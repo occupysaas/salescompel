@@ -80,12 +80,14 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
 | D34-27 | Sharing in `WITH` clauses over the API | Sharing applies in every mode; `SYSTEM_MODE` grants nothing extra | assumed | The modes are documented for Apex only ([user mode][a2]). G34-09. |
 | D34-28 | `COUNT()` and aggregates | Count admitted rows only | assumed | No source found; anything else would leak existence. |
 | D34-29 | Upsert by external ID matching a hidden record | Fails as a duplicate external ID (`DUPLICATE_VALUE`); doesn't update or create | assumed | Not documented; a known issue shows non-unique external-ID lookups returning 404 without View All Data ([known issue][k1]). G34-10. |
-| D34-30 | Owner-based sharing rules | Records owned by members of a source group or role shared with a target group or role at Read or Edit; never more restrictive than the OWD; at most 300 per object. Managed by `salescompel sharing rule` until Plan 35. | documented | [Sharing rules][h15]. Rule rows aren't returned by share queries yet (G34-14). |
+| D34-30 | Owner-based sharing rules | Records owned by members of a source group or role shared with a target group or role at Read or Edit; never more restrictive than the OWD; at most 300 per object. An Account rule's contact access (None, Read, Edit) grants the target group the Contacts under the source group's Accounts while Contact is Private. Managed by `salescompel sharing rule` until Plan 35. | documented | [Sharing rules][h15]. Rule rows aren't returned by share queries yet (G34-14). |
 | D34-31 | Static-token principals | Own nothing; records they create go to the default owner (the first active System Administrator by ID) | assumed | No Salesforce equivalent; G34-02. The migration backfills existing records to the same user. |
 | D34-32 | Delete under Public Read/Write | Needs owner-level access: the owner, a user above the owner, Modify All on the object or Modify All Data. Edit access alone isn't enough. | documented | [Record access levels][h1]. Behaviour change: before this plan, any user with Delete on the object could delete any record. |
 | D34-33 | Contacts with no Account after migration | Owned by the default owner (D34-31) and, under the new-tenant Contact default, visible only to that owner and View All / Modify All holders (D34-23) | documented (rule); assumed (migration) | Behaviour change for existing tenants: Standard Users lose access to Account-less contacts until an admin sets Contact to Read or Edit. |
 | D34-34 | Share objects in the catalog | AccountShare and ContactShare appear in describe and SOQL only while the parent's default is None or Read. Every share query returns the computed `Owner` row plus `Manual` rows. Any API user can create a share; the record-level rule (D34-04) decides. | implied | Extends D34-08. |
 | D34-35 | Sharing setup objects | UserRole, Group and GroupMember are readable by every API user; writes need Manage Users. Changing a role, group, membership or user rebuilds the tenant's sharing closure in the same transaction. | assumed | Read access mirrors the Setup UI; G34-16. |
+| D34-36 | Manual share to an inactive user | Refused: HTTP 400, `INACTIVE_OWNER_OR_USER`, field `UserOrGroupId` | documented (code); status and rule assumed | Code in the StatusCode list ([StatusCode][r3]). A share to an inactive user would grant nothing (D34-25). |
+| D34-37 | PATCH or DELETE of a computed Owner share row | HTTP 403 `INSUFFICIENT_ACCESS_OR_READONLY` when the record is readable; as an unknown ID (404) when it is hidden | assumed | The row ID derives from the record ID, so anything else would reveal hidden records (D34-01, D34-03). |
 
 ## Gaps
 
@@ -120,7 +122,10 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
 - **Roles and groups (Task 4):** UserRole, Group and GroupMember are setup
   objects. Every role, group, membership or user write rebuilds the tenant's
   `sc_sharing.user_groups` and `user_principals` closure in the same
-  transaction (D34-17, D34-35).
+  transaction (D34-17, D34-35). Rebuilds lock the tenant's revision row, so
+  concurrent ones (a `user create` and a role change, say) run one after
+  the other. A role's system groups carry its name, cut to 40 characters,
+  follow a rename, and lose their memberships when the role is deleted.
 - **Access check (Tasks 5-7):** one SQL predicate per object and level is
   added to every SOQL root, child subquery, semi-join, parent join and
   locator page, and to REST reads. Owner in the caller's principals, manual
@@ -153,6 +158,14 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
   `sharing/python-hierarchy` (simple-salesforce: a manager above the owner's
   role reads and edits; a peer outside the hierarchy gets an empty query
   and 404). The default goes back to Public Read/Write afterwards.
+- **Review fixes (2026-11-30):** Account rules' contact access is
+  enforced (`TestSharingRuleContactAccess`), role group names are cut by
+  character, computed Owner share IDs no longer reveal hidden records,
+  shares to inactive users are refused, the closure rebuild is serialized
+  per tenant (`TestRebuildSharingSerializes`) and restores the caller's
+  `enable_nestloop`, and the web editor exempts `OwnerId` from required
+  only on create (`TestRoleGroupsFollowTheRole`,
+  `TestOwnerShareRowsAndInactiveGrantees`).
 - **Existing suites adjusted for the new rules:** fixture cleanup deletes
   records made by the static `restricted` token as the admin (G34-02), and
   the Plan 33 time-zone Contact sits under an Account (D34-33).
