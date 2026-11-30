@@ -94,9 +94,10 @@ export function fromApiValue(f: FieldInfo, raw: unknown): ControlValue {
   return String(raw);
 }
 
-/** A value is required when the field can't be null and the server
- * doesn't fill it in on create (OwnerId, for example). */
-export const isRequired = (f: FieldInfo) => !f.nillable && !f.defaultedOnCreate;
+/** A value is required when the field can't be null, except on create
+ * when the server fills it in (OwnerId, for example). */
+export const isRequired = (f: FieldInfo, creating: boolean) =>
+  !f.nillable && !(creating && f.defaultedOnCreate);
 
 /** Convert an editor control value to the request value. */
 export function toApiValue(f: FieldInfo, input: ControlValue): unknown {

@@ -21,6 +21,7 @@ const props = defineProps<{
   locale: string;
   currency: string;
   lookupOptions: { id: string; name: string }[];
+  creating: boolean;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: ControlValue] }>();
 
@@ -60,7 +61,7 @@ const lookups = computed(() => {
 // Stable element ids for the datalist and the described-by hint.
 const listId = `lookup-${props.field.name}`;
 const hintId = `hint-${props.field.name}`;
-const required = computed(() => isRequired(props.field));
+const required = computed(() => isRequired(props.field, props.creating));
 const textArea = computed(() => props.field.type === "textarea");
 const inputType = computed(
   () =>
