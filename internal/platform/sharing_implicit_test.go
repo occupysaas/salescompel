@@ -131,3 +131,43 @@ func TestMasterDetailControlledByParent(t *testing.T) {
 		t.Fatal("detail didn't follow a share on its master")
 	}
 }
+
+// D34-30: an Account owner rule's contact access grants the target group
+// the source group's Contacts when Contact is Private.
+func TestSharingRuleContactAccess(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	owner, reader := sharingUser(t, f, "rc-owner", "Standard User"), sharingUser(t, f, "rc-reader", "Standard User")
+	sellers := f.created("Group", `{"Name":"Sellers","DeveloperName":"Sellers"}`)
+	readers := f.created("Group", `{"Name":"Readers","DeveloperName":"Readers"}`)
+	f.created("GroupMember", `{"GroupId":"`+sellers+`","UserOrGroupId":"`+owner+`"}`)
+	f.created("GroupMember", `{"GroupId":"`+readers+`","UserOrGroupId":"`+reader+`"}`)
+	setOWD(t, f, "Account", "None")
+	setOWD(t, f, "Contact", "None")
+	acct := mustCreate(t, f, owner, "Account", map[string]any{"Name": "Ruled"})
+	contact := mustCreate(t, f, owner, "Contact", map[string]any{"LastName": "Ruled", "AccountId": acct})
+	q := "SELECT Id FROM Contact WHERE Id = '" + contact + "'"
+	rule := func(name, contactAccess string) string {
+		id, e := f.s.AddSharingRule(ctx, f.tenant, SharingRule{Object: "Account", Name: name, Source: sellers, Target: readers, Access: "Read", ContactAccess: contactAccess})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return id
+	}
+	none := rule("No contacts", "None")
+	if got := queryAs(t, f, reader, q).TotalSize; got != 0 {
+		t.Fatal("contact access None grants the contact")
+	}
+	f.s.RemoveSharingRule(ctx, f.tenant, none)
+	read := rule("Read contacts", "Read")
+	if got := queryAs(t, f, reader, q).TotalSize; got != 1 {
+		t.Fatal("contact access Read doesn't grant the contact")
+	}
+	wantCode(t, "edit with contact access Read", updateAs(t, f, reader, "Contact", contact, map[string]any{"Title": "x"}), "INSUFFICIENT_ACCESS_OR_READONLY")
+	f.s.RemoveSharingRule(ctx, f.tenant, read)
+	rule("Edit contacts", "Edit")
+	if e := updateAs(t, f, reader, "Contact", contact, map[string]any{"Title": "Edited"}); e != nil {
+		t.Fatalf("edit with contact access Edit: %v", e)
+	}
+	wantCode(t, "delete through a rule", deleteAs(t, f, reader, "Contact", contact), "INSUFFICIENT_ACCESS_OR_READONLY")
+}

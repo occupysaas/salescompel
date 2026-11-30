@@ -172,9 +172,10 @@ func (s *sharer) implicitParent(alias string) string {
 }
 
 // accountOwnerChild gives a Private Contact's access to the parent
-// Account's owner (and their managers) at the owner's role setting, and to
-// grantees of an AccountShare whose ContactAccessLevel covers level
-// (D34-22, D34-06).
+// Account's owner (and their managers) at the owner's role setting, to
+// grantees of an AccountShare whose ContactAccessLevel covers level, and to
+// target groups of an Account owner rule whose contact access covers level
+// (D34-22, D34-06, D34-30).
 func (s *sharer) accountOwnerChild(alias string, contact metadata.Object, level Level) []string {
 	account, ok := s.object("Account")
 	col := column(contact, "AccountId")
@@ -192,6 +193,10 @@ func (s *sharer) accountOwnerChild(alias string, contact metadata.Object, level 
 			" WHERE ia.tenant_id=" + alias + ".tenant_id AND ia.id=" + alias + "." + col + " AND ia.owner_id IN " + s.principals(alias) + roleLevel + ")",
 		"EXISTS(SELECT 1 FROM sc_sharing.shares cs WHERE cs.tenant_id=" + alias + ".tenant_id AND cs.record_id=" + alias + "." + col +
 			" AND cs.contact_access_level IN " + levels(level) + " AND cs.user_or_group_id IN " + s.principals(alias) + ")",
+		"EXISTS(SELECT 1 FROM " + account.TableSQL() + " ra JOIN sc_sharing.user_groups rsrc ON rsrc.tenant_id=ra.tenant_id AND rsrc.user_id=ra.owner_id" +
+			" JOIN sc_sharing.owner_rules cr ON cr.tenant_id=ra.tenant_id AND cr.source_group_id=rsrc.group_id" +
+			" WHERE ra.tenant_id=" + alias + ".tenant_id AND ra.id=" + alias + "." + col + " AND cr.object_id=$" + itoa(s.addArg(account.ID)) +
+			" AND cr.contact_access_level IN " + levels(level) + " AND cr.target_group_id IN " + s.principals(alias) + ")",
 	}
 }
 
