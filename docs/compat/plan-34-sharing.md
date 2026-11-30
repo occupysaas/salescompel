@@ -173,6 +173,7 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
 | Full attempt | Revision | UTC interval | Outcome | Run ID | Summary SHA-256 |
 | --- | --- | --- | --- | --- | --- |
 | A | `882a74992c9f34859fe17ee983eef70067df804d` | 2026-11-17T08:51:26.195Z → 2026-11-17T08:59:03.995Z | passed / 0 | `0c8906da32021327ecc45cc3` | `517f1ef26f5f3e705a6f70cccaa28a95b4751007b9d29137fc068f094e4a8a56` |
+| B (after review) | `8ef3f502b85483b1d75eac29cd7e89d7fa8bf54c` | 2026-11-30T10:40:13.405Z → 2026-11-30T10:49:06.242Z | passed / 0 | `3c59e88a6b76be4adc00621d` | `9d78ab8cbe4b17d96442c99db05ebf4740d7430646acf5ea85d038ee15699526` |
 
 The run used a disposable PostgreSQL 17 database in a Linux container with
 the Playwright Chromium build. Earlier attempts on this branch failed and
