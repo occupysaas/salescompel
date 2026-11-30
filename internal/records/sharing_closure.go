@@ -61,12 +61,23 @@ INSERT INTO sc_sharing.user_principals(tenant_id,user_id,principal_id)
 // transaction as any change to roles, groups, members, User.UserRoleId or
 // User.IsActive.
 func RebuildSharing(ctx context.Context, db Executor, tenant string) error {
+	// Serialize rebuilds per tenant on the row setup writes update
+	// (bumpRevision): two concurrent rebuilds would otherwise both insert
+	// the same closure rows.
+	if _, err := db.Exec(ctx, "SELECT 1 FROM sc_setup.revisions WHERE tenant_id=$1 FOR UPDATE", tenant); err != nil {
+		return err
+	}
 	// The closure tables are rewritten wholesale, so their planner
 	// statistics are always stale and a nested loop over them is
-	// quadratic. Hash joins for these statements only; the setting reverts
-	// to the transaction's previous value afterwards.
-	if _, err := db.Exec(ctx, "SET LOCAL enable_nestloop = off"); err != nil {
-		return err
+	// quadratic. Hash joins for these statements only; the transaction's
+	// previous setting is restored afterwards.
+	for _, stmt := range []string{
+		"SELECT set_config('salescompel.nestloop',current_setting('enable_nestloop'),true)",
+		"SET LOCAL enable_nestloop = off",
+	} {
+		if _, err := db.Exec(ctx, stmt); err != nil {
+			return err
+		}
 	}
 	// Parameters need one statement per call.
 	for _, stmt := range strings.Split(closureSQL, ";\n") {
@@ -74,6 +85,6 @@ func RebuildSharing(ctx context.Context, db Executor, tenant string) error {
 			return err
 		}
 	}
-	_, err := db.Exec(ctx, "SET LOCAL enable_nestloop = on")
+	_, err := db.Exec(ctx, "SELECT set_config('enable_nestloop',current_setting('salescompel.nestloop'),true)")
 	return err
 }

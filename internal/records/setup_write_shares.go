@@ -39,10 +39,16 @@ func shareWrite(w setupWriter, op, object, id string, data map[string]any) (stri
 	var record string
 	err = w.db.QueryRow(w.ctx, "SELECT record_id FROM sc_sharing.shares WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&record)
 	if err == pgx.ErrNoRows {
-		// A computed Owner row can't be changed; anything else is unknown.
-		var computed bool
-		if qerr := w.db.QueryRow(w.ctx, "SELECT EXISTS(SELECT FROM sc_setup."+tableOf(object)+" WHERE tenant_id=$1 AND id=$2)", w.p.Tenant, id).Scan(&computed); qerr == nil && computed {
-			return "", errInsufficientAccess
+		// A computed Owner row can't be changed. Its ID derives from the
+		// record ID, so it is unknown unless the record is readable
+		// (D34-01, D34-03).
+		var owned string
+		if qerr := w.db.QueryRow(w.ctx, "SELECT "+pgx.Identifier{columnOf(shape.parentField)}.Sanitize()+" FROM sc_setup."+tableOf(object)+" WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&owned); qerr == nil {
+			if read, _, aerr := recordAccess(w.ctx, w.db, w.p, parent, owned, soql.LevelRead); aerr != nil {
+				return "", aerr
+			} else if read {
+				return "", errInsufficientAccess
+			}
 		}
 		return "", dbError(err)
 	}
@@ -100,6 +106,9 @@ func (w setupWriter) createShare(object string, shape shareShape, parent Object,
 	if grantee, err = w.memberID(grantee); err != nil {
 		return "", err
 	}
+	if err = w.activeGrantee(grantee); err != nil {
+		return "", err
+	}
 	sets, args, err := w.shareLevels(shape, parent, data, true)
 	if err != nil {
 		return "", err
@@ -126,6 +135,30 @@ func (w setupWriter) createShare(object string, shape shareShape, parent Object,
 	err = w.db.QueryRow(w.ctx, "INSERT INTO sc_sharing.shares("+strings.Join(cols, ",")+") VALUES("+strings.Join(marks, ",")+
 		") ON CONFLICT(tenant_id,record_id,user_or_group_id,row_cause) DO UPDATE SET "+strings.Join(updates, ",")+" RETURNING id", vals...).Scan(&id)
 	return id, dbError(err)
+}
+
+// activeGrantee refuses a share to an inactive user: it would grant
+// nothing (D34-25).
+func (w setupWriter) activeGrantee(id string) error {
+	if !strings.HasPrefix(id, "005") {
+		return nil
+	}
+	var active bool
+	if err := w.db.QueryRow(w.ctx, "SELECT is_active FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&active); err != nil {
+		return dbError(err)
+	}
+	if !active {
+		return fieldProblem("INACTIVE_OWNER_OR_USER", "operation performed with inactive user", "UserOrGroupId")
+	}
+	return nil
+}
+
+// columnOf is the share view column holding the parent record ID.
+func columnOf(field string) string {
+	if field == "AccountId" {
+		return "account_id"
+	}
+	return "contact_id"
 }
 
 func prefixOf(w setupWriter, object string) string {

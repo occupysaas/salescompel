@@ -29,10 +29,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		if err != nil {
 			return "", err
 		}
-		name, _ := data["Name"].(string)
-		if len(name) > 40 {
-			name = name[:40]
-		}
+		name := roleGroupName(data["Name"])
 		for _, kind := range roleGroupTypes {
 			gid, err := recordid.New("00G")
 			if err != nil {
@@ -62,6 +59,12 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		if err := updateRecord(w.ctx, w.db, w.p, "UserRole", id, data, nil); err != nil {
 			return "", err
 		}
+		if v, ok := data["Name"]; ok {
+			// The role's system groups carry its name (D34-12).
+			if _, err := w.db.Exec(w.ctx, "UPDATE sc_setup.groups SET name=$3 WHERE tenant_id=$1 AND related_id=$2", w.p.Tenant, id, roleGroupName(v)); err != nil {
+				return "", dbError(err)
+			}
+		}
 		return id, w.rebuild()
 	}
 	var busy bool
@@ -73,14 +76,28 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		// D34-15 (assumed): a role with users or child roles can't be deleted.
 		return "", invalid("DELETE_FAILED", "Cannot delete a role that has users or subordinate roles.")
 	}
-	if _, err := w.db.Exec(w.ctx, `DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND user_or_group_id IN
-		(SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND related_id=$2)`, w.p.Tenant, id); err != nil {
-		return "", dbError(err)
+	// Shares and memberships naming the role's groups go with them; neither
+	// has a foreign key to the group.
+	for _, table := range []string{"sc_sharing.shares", "sc_setup.group_members"} {
+		if _, err := w.db.Exec(w.ctx, `DELETE FROM `+table+` WHERE tenant_id=$1 AND user_or_group_id IN
+			(SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND related_id=$2)`, w.p.Tenant, id); err != nil {
+			return "", dbError(err)
+		}
 	}
 	if err := removeRecord(w.ctx, w.db, w.p, "UserRole", id); err != nil {
 		return "", err
 	}
 	return id, w.rebuild()
+}
+
+// roleGroupName is a role's Name cut to the 40 characters of Group.Name,
+// counting characters, not bytes.
+func roleGroupName(v any) string {
+	name, _ := v.(string)
+	if r := []rune(name); len(r) > 40 {
+		return string(r[:40])
+	}
+	return name
 }
 
 // roleCycle refuses a parent that is the role itself or one of its
