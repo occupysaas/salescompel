@@ -60,6 +60,10 @@ for (const locator of [
   '/services/data/v65.0/query/safe?extra=1',
   '/services/data/v65.0/query/safe#extra',
   'query?anything',
+  'https://user:password@app.example.test/services/data/v65.0/query/safe',
+  '/services/data/v65.0/query/safe%20',
+  '/services/data/v65.0/query/ safe',
+  '/services/data/v65.0/./query/safe',
 ]) test(`rejects unsafe locator without a Bearer request: ${locator}`, async () => {
   const oldLocation = globalThis.location;
   Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
@@ -67,7 +71,7 @@ for (const locator of [
     const paths: string[] = [];
     await setup(async path => { paths.push(path); return Response.json({ records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: locator }); });
     const state = new ObjectListState(); await state.open('Thing__c'); await state.more();
-    assert.equal(paths.length, 1); assert.equal(state.error, 'REQUEST_FAILED'); assert.equal(state.rows.length, 50);
+    assert.equal(paths.length, 1); assert.equal(state.error, 'INVALID_LOCATOR'); assert.equal(state.rows.length, 50);
   } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
 });
 for (const locator of ['/services/data/v64.0/query/abc-123', 'https://app.example.test/services/data/v64.0/query/abc-123']) test(`accepts same-origin locator and uses our API version: ${locator}`, async () => {

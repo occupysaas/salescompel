@@ -132,5 +132,7 @@
   "a11y.formErrors": "Form has {count} errors",
   "a11y.saved": "Record saved",
   "a11y.deleted": "Record deleted",
-  "app.signInFailed": "Sign-in failed. Please try again."
+  "app.signInFailed": "Sign-in failed. Please try again.",
+  "record.editDenied": "You can't edit this record.",
+  "record.deleteDenied": "You can't delete this record."
 }

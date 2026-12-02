@@ -2,6 +2,7 @@ import { api, ApiError, type Description, type Field, type RecordData } from '..
 import { describe, layouts, type RelatedList } from './metadata.ts';
 import { relatedQuery, recordId } from './layout.ts';
 import { corporateCurrency, readableRelated, errorCode, type ResolvedRelatedList } from './record-data.ts';
+import { queryLocator } from './query-locator.ts';
 import { fieldPath } from './columns.ts';
 export class RelatedState {
   object = ''; id = ''; relationship = ''; description: Description | null = null; related: RelatedList | null = null;
@@ -62,9 +63,6 @@ export class RelatedState {
     else await this.open(this.object, this.id, this.relationship, this.limit);
   }
   private async fetchPage(path: string, version: number): Promise<void> {
-    const prefix = '/services/data/v65.0/';
-    if (path.startsWith(prefix)) path = path.slice(prefix.length);
-    if (!path.startsWith('query/') && !path.startsWith('query?')) throw new Error('INVALID_LOCATOR');
     const page = await api<{ records: RecordData[]; nextRecordsUrl?: string }>(path);
     if (version !== this.version) return;
     this.buffered.push(...page.records); this.next = page.nextRecordsUrl ?? '';
@@ -74,7 +72,7 @@ export class RelatedState {
     const version = this.version; this.loading = true; this.error = '';
     try {
       while (this.buffered.length < 50 && this.next) {
-        await this.fetchPage(this.next, version);
+        await this.fetchPage(queryLocator(this.next), version);
         if (version !== this.version) return;
       }
       this.rows.push(...this.buffered.splice(0, 50));

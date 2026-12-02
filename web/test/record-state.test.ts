@@ -4,6 +4,7 @@ import { actionAnnouncement } from '../src/app/announcements.ts';
 import { RecordState } from '../src/records/record-state.ts';
 import { RelatedState } from '../src/records/related-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
+Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
 const originalFetch = globalThis.fetch;
 const id = '001000000000001AAA';
 const related = { name: 'Children', label: 'Children', sobject: 'Child__c', field: 'Parent__c', columns: [{ name: 'Name', label: 'Name' }], sort: [{ column: 'Name', ascending: true }], limitRows: 5 };
@@ -139,4 +140,49 @@ test('embedded related list uses resolved context with exactly one child-query r
   fail = false; requests.length = 0; await state.retry(); assert.equal(requests.length, 1); assert.equal(state.rows.length, 2);
   requests.length = 0; await state.openEmbedded({ ...resolved, limitRows: 0 }, id, 'USD');
   assert.equal(requests.length, 1); assert.match(requests[0]!, /LIMIT 5$/); assert.equal(state.rows.length, 5);
+});
+
+test('read-only record delete is localized and announced while retaining the record page', async () => {
+  await setup((_url, method) => method === 'DELETE' ? Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY', message: 'private' }], { status: 403 }) : undefined);
+  const state = new RecordState(); await state.open('Thing__c', id);
+  assert.equal(await state.remove(), false);
+  assert.equal(state.error, 'record.deleteDenied'); assert.equal(actionAnnouncement.value, 'record.deleteDenied');
+  assert.equal(state.id, id); assert.equal(state.record.Name, 'Example'); assert.equal(state.notFound, false); assert.equal(state.deleting, false);
+});
+
+for (const locator of [
+  '/services/data/v65.0/query/../../../../x',
+  '/services/data/v65.0/query/../query/safe',
+  '/services/data/v65.0/query/%2e%2e/query/safe',
+  '/services/data/v65.0/query/%2E%2E/query/safe',
+  '/services/data/v65.0/query/..\\query\\safe',
+  '/services/data/v65.0/query//safe',
+  '//app.example.test/services/data/v65.0/query/safe',
+  'https://elsewhere.test/services/data/v65.0/query/safe',
+  '/services/data/v65.0/query/safe?extra=1',
+  '/services/data/v65.0/query/safe#extra',
+  'query?anything',
+  'https://user:password@app.example.test/services/data/v65.0/query/safe',
+  '/services/data/v65.0/query/safe%20',
+  '/services/data/v65.0/query/ safe',
+  '/services/data/v65.0/./query/safe',
+]) test(`rejects unsafe locator without a Bearer request: ${locator}`, async () => {
+  const oldLocation = globalThis.location;
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
+  try {
+    const paths: string[] = [];
+    await setup(async path => { if (!path.includes('FROM Child__c') && !path.includes('/query/')) return undefined; paths.push(path); return Response.json({ records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: locator }); });
+    const state = new RelatedState(); await state.open('Thing__c', id, 'Children'); await state.more();
+    assert.equal(paths.length, 1); assert.equal(state.error, 'INVALID_LOCATOR'); assert.equal(state.rows.length, 50);
+  } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
+});
+for (const locator of ['/services/data/v64.0/query/abc-123', 'https://app.example.test/services/data/v64.0/query/abc-123']) test(`accepts same-origin locator and uses our API version: ${locator}`, async () => {
+  const oldLocation = globalThis.location;
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
+  try {
+    const paths: string[] = [];
+    await setup(async path => { if (!path.includes('FROM Child__c') && !path.includes('/query/')) return undefined; paths.push(path); return Response.json(path.includes('?') ? { records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: locator } : { records: [{ Id: 'last' }] }); });
+    const state = new RelatedState(); await state.open('Thing__c', id, 'Children'); await state.more();
+    assert.deepEqual(paths.slice(1), ['/services/data/v65.0/query/abc-123']); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
+  } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
 });

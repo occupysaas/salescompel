@@ -31,7 +31,8 @@ async function remove() {
       <button v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
     </div>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+    <p v-if="state.error" class="p-error" role="alert"><template v-if="state.error === 'record.deleteDenied'">{{ t(state.error) }}</template>
+      <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
     </p>
     <template v-if="state.description">

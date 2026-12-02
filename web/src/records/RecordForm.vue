@@ -47,7 +47,8 @@ function cancel() {
   <section v-else :aria-busy="state.loading || state.saving">
     <h1 tabindex="-1">{{ t(id ? 'editor.edit' : 'editor.new') }} <bdi>{{ state.description?.label ?? object }}</bdi></h1>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" ref="topError" class="p-error" role="alert" tabindex="-1">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+    <p v-if="state.error" ref="topError" class="p-error" role="alert" tabindex="-1"><template v-if="state.error === 'record.editDenied'">{{ t(state.error) }}</template>
+      <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button v-if="!state.description" :disabled="state.loading" @click="load">{{ t('app.retry') }}</button>
     </p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>

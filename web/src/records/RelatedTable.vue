@@ -20,7 +20,7 @@ defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
       </td></tr></tbody>
     </table></div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('list.empty') }}</p>
-    <p role="status" class="p-sr-only">{{ t('record.rowsLoaded') }} {{ state.rows.length }}</p>
+    <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>
     <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
   </div>
 </template>

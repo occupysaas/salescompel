@@ -2,7 +2,7 @@ import { api, ApiError, type Description } from '../api.ts';
 import { describe, sobjects, type RelatedList } from './metadata.ts';
 export interface ResolvedRelatedList extends RelatedList { description: Description }
 export interface StoredField { name: string; label: string; type: string }
-export function errorCode(e: unknown): string { return e instanceof ApiError ? e.code : e instanceof Error && /^INVALID_/.test(e.message) ? e.message : 'REQUEST_FAILED'; }
+export { errorCode } from './errors.ts';
 export async function readableRelated(lists: RelatedList[]): Promise<ResolvedRelatedList[]> {
   if (!lists.length) return [];
   const objects = await sobjects();

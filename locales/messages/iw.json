@@ -80,5 +80,7 @@
   "a11y.formErrors": "בטופס יש {count} שגיאות",
   "a11y.saved": "הרשומה נשמרה",
   "a11y.deleted": "הרשומה נמחקה",
-  "app.signInFailed": "הכניסה נכשלה. נסו שוב."
+  "app.signInFailed": "הכניסה נכשלה. נסו שוב.",
+  "record.editDenied": "אין לך הרשאה לערוך רשומה זו.",
+  "record.deleteDenied": "אין לך הרשאה למחוק רשומה זו."
 }

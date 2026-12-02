@@ -1,4 +1,6 @@
-import { api, ApiError, type Description, type Field, type RecordData } from '../api.ts';
+import { api, type Description, type Field, type RecordData } from '../api.ts';
+import { queryLocator } from './query-locator.ts';
+import { errorCode } from './errors.ts';
 import { describe, layouts } from './metadata.ts';
 import { listColumns, listQuery } from './columns.ts';
 interface QueryPage { records: RecordData[]; nextRecordsUrl?: string }
@@ -45,12 +47,7 @@ export class ObjectListState {
     if (version === this.version) this.rows = this.buffered.splice(0, 50);
   }
   private async fetchPage(path: string, version: number): Promise<void> {
-    // Reject ambiguous raw paths before URL parsing can normalize traversal.
-    if (/[\\%\s]/.test(path) || path.includes('..') || /(^|\/)\.(\/|$)/.test(path) || path.startsWith('//')) throw new Error('INVALID_LOCATOR');
-    const url = new URL(path, location.origin);
-    const match = url.pathname.match(/^\/services\/data\/v\d+\.\d+\/query\/([A-Za-z0-9-]+)$/);
-    if (url.origin !== location.origin || !match || url.search || url.hash || url.username || url.password) throw new Error('INVALID_LOCATOR');
-    const page = await api<QueryPage>(`query/${match[1]}`);
+    const page = await api<QueryPage>(queryLocator(path));
     this.acceptPage(page, version);
   }
   private acceptPage(page: QueryPage, version: number): void {
@@ -87,7 +84,6 @@ export class ObjectListState {
     finally { if (version === this.version) this.loading = false; }
   }
 }
-function errorCode(error: unknown): string { return error instanceof ApiError ? error.code : 'REQUEST_FAILED'; }
 export function cell(object: string, row: RecordData, field: Field): { text: string; to?: string } {
   if (field.type === 'reference') {
     const related = row[field.relationshipName ?? ''] as RecordData | null;

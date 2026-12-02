@@ -73,5 +73,7 @@
   "form.unsavedHint": "Sair deste formulário e descartar as alterações não salvas?",
   "form.keepEditing": "Continuar editando",
   "form.discard": "Descartar alterações",
-  "app.signInFailed": "Falha ao entrar. Tente novamente."
+  "app.signInFailed": "Falha ao entrar. Tente novamente.",
+  "record.editDenied": "Você não pode editar este registro.",
+  "record.deleteDenied": "Você não pode excluir este registro."
 }
