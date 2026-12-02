@@ -6,7 +6,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
     { path: '/signed-out', component: components.signedOut ?? {} },
     { path: '/', component: components.frame ?? {}, children: [
       { path: '', component: components.home ?? {} },
-      { path: 'o/:object', component: placeholder, props: true },
+      { path: 'o/:object', component: components.objectList ?? placeholder, props: true },
       { path: 'o/:object/new', component: placeholder, props: true },
       { path: 'r/:object/:id', component: placeholder, props: true },
       { path: 'r/:object/:id/edit', component: placeholder, props: true },

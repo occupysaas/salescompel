@@ -1,0 +1,47 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectListState, cell } from '../src/records/list-state.ts';
+import { bootstrap, signOut } from '../src/session.ts';
+import type { Field } from '../src/api.ts';
+const originalFetch = globalThis.fetch;
+afterEach(async () => { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = originalFetch; });
+async function setup(query: (path: string) => Promise<Response>) {
+  globalThis.fetch = async path => {
+    const url = String(path);
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [] }] }] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Thing__c', labelPlural: 'Things', createable: true, fields: [{ name: 'Name', nameField: true, type: 'string' }] });
+    return query(url);
+  };
+  await bootstrap();
+}
+test('list reveals 50 rows, buffers a server batch, follows nextRecordsUrl, and sorts', async () => {
+  const queries: string[] = [];
+  await setup(async path => { queries.push(path); return Response.json(path.endsWith('/next') ? { records: [{ Id: 'last', Name: 'Last' }] } : { records: Array.from({ length: 75 }, (_, i) => ({ Id: String(i), Name: `Name${i}` })), nextRecordsUrl: '/services/data/v65.0/query/next' }); });
+  const state = new ObjectListState(); await state.open('Thing__c');
+  assert.equal(state.rows.length, 50); assert.equal(state.hasMore, true); assert.equal(state.description?.createable, true);
+  await state.more(); assert.equal(state.rows.length, 76); assert.equal(state.hasMore, false); assert.equal(queries[1], '/services/data/v65.0/query/next');
+  await state.sortBy('Name'); assert.match(decodeURIComponent(queries[2]!), /ORDER BY Name DESC NULLS LAST, Id/); assert.equal(state.rows.length, 50);
+});
+test('errors expose a code only and a failed next page retries without losing rows', async () => {
+  let fail = true;
+  await setup(async path => path.includes('?') ? Response.json({ records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: '/services/data/v65.0/query/next' }) : fail ? Response.json([{ errorCode: 'INSUFFICIENT_ACCESS', message: 'private text' }], { status: 403 }) : Response.json({ records: [] }));
+  const state = new ObjectListState(); await state.open('Thing__c'); await state.more();
+  assert.equal(state.error, 'INSUFFICIENT_ACCESS'); assert.equal(state.rows.length, 50); assert.equal(state.hasMore, true);
+  fail = false; await state.more(); assert.equal(state.error, ''); assert.equal(state.hasMore, false);
+});
+test('old query completion cannot overwrite a newer object or sort', async () => {
+  let finish!: (r: Response) => void; let calls = 0;
+  await setup(async () => ++calls === 1 ? new Promise(resolve => { finish = resolve; }) : Response.json({ records: [{ Id: 'new' }] }));
+  const state = new ObjectListState(); const old = state.open('Thing__c');
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
+  await state.open('Other__c'); finish(Response.json({ records: [{ Id: 'old' }] })); await old;
+  assert.equal(state.rows[0]?.Id, 'new'); assert.equal(state.loading, false);
+});
+test('name and lookup links use canonical public record URLs; null lookups have no link', () => {
+  const name = { name: 'Name', type: 'string', nameField: true } as Field;
+  const owner = { name: 'OwnerId', type: 'reference', relationshipName: 'Owner', referenceTo: ['User'] } as Field;
+  assert.deepEqual(cell('Thing__c', { Id: '001', Name: 'Example' }, name), { text: 'Example', to: '/r/Thing__c/001' });
+  assert.deepEqual(cell('Thing__c', { Owner: { Name: 'Person', attributes: { url: '/services/data/v65.0/sobjects/User/005' } } }, owner), { text: 'Person', to: '/r/User/005' });
+  assert.deepEqual(cell('Thing__c', { Owner: null }, owner), { text: '—' });
+});

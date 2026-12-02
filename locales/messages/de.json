@@ -65,5 +65,7 @@
   "app.signInHint": "Melden Sie sich an, um Ihre Datensätze anzuzeigen.",
   "app.signIn": "Anmelden",
   "app.signOut": "Abmelden",
-  "app.logoutError": "Die Abmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut."
+  "app.logoutError": "Die Abmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+  "list.loadMore": "Mehr laden",
+  "list.empty": "Keine Datensätze vorhanden."
 }

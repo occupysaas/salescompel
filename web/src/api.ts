@@ -40,6 +40,8 @@ export interface Field {
   picklistValues?: PicklistValue[];
   restrictedPicklist?: boolean;
   referenceTo?: string[];
+  relationshipName?: string | null;
+  sortable?: boolean;
   autoNumber?: boolean;
   compoundFieldName?: string | null;
   defaultValue?: unknown;
@@ -47,6 +49,9 @@ export interface Field {
 }
 export interface Description {
   name: string;
+  label?: string;
+  labelPlural?: string;
+  createable?: boolean;
   fields: Field[];
 }
 export type RecordData = Record<string, unknown>;

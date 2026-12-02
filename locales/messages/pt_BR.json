@@ -65,5 +65,7 @@
   "app.signInHint": "Entre para ver seus registros.",
   "app.signIn": "Entrar",
   "app.signOut": "Sair",
-  "app.logoutError": "Não foi possível confirmar a saída. Tente novamente."
+  "app.logoutError": "Não foi possível confirmar a saída. Tente novamente.",
+  "list.loadMore": "Carregar mais",
+  "list.empty": "Nenhum registro para exibir."
 }

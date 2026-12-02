@@ -186,5 +186,7 @@
   "app.signInHint": "Sign in to view your records.",
   "app.signIn": "Sign in",
   "app.signOut": "Sign out",
-  "app.logoutError": "Sign-out could not be confirmed. Please try again."
+  "app.logoutError": "Sign-out could not be confirmed. Please try again.",
+  "list.loadMore": "Load more",
+  "list.empty": "No records to display."
 }

@@ -26,3 +26,9 @@ test('session language maps Salesforce keys before stored preference and English
   assert.equal(sessionLanguage('unknown', 'iw'), 'iw');
   assert.equal(sessionLanguage('unknown', 'unknown'), 'en_US');
 });
+test('only object lists replace the Task 7 placeholder', () => {
+  const list = { render: () => null }; const placeholder = { render: () => null };
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ objectList: list, placeholder }) });
+  assert.equal(router.resolve('/o/Thing__c').matched.at(-1)?.components?.default, list);
+  assert.equal(router.resolve('/o/Thing__c/new').matched.at(-1)?.components?.default, placeholder);
+});
