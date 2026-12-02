@@ -1,0 +1,28 @@
+{
+  "schema_version": "devgate.openspec.package/v1",
+  "package_id": "salescompel.plan-36-application-shell",
+  "package_version": "1.0.0",
+  "normative_inventory": [
+    {
+      "path": "specs/application-shell/spec.md",
+      "kind": "normative",
+      "digest": "sha256:d7f64f519bd2ee238c93568f4508f163515f28de10482a6f634a9d7b4e8f9f28"
+    },
+    {
+      "path": "proposal.md",
+      "kind": "normative",
+      "digest": "sha256:4750b2e9a0a345b2ba4ad7e0a7489c4a55b3516809ee68d19abda775b4eee673"
+    },
+    {
+      "path": "design.md",
+      "kind": "normative",
+      "digest": "sha256:7e40676574ae0f0141d7311a2d1bc806567f0a037627d337e27709b7abb219cb"
+    },
+    {
+      "path": "tasks.md",
+      "kind": "informative",
+      "digest": "sha256:9ff15faa2fdbba4a89635436ed0e77ab2a5b8291db28989d7785768f6e21866d"
+    }
+  ],
+  "imports": []
+}
