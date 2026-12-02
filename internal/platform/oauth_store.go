@@ -105,11 +105,16 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 	if _, e = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant); e != nil {
 		return "", e
 	}
-	if e = metadata.SeedTenant(ctx, tx, tenant); e != nil {
+	seeded, e := metadata.SeedTenant(ctx, tx, tenant)
+	if e != nil {
 		return "", e
 	}
-	if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
-		return "", e
+	// Seed with a new catalog, even when OAuth app creation inserted the tenant.
+	// Later user creation must preserve administrator layout deletions.
+	if seeded {
+		if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
+			return "", e
+		}
 	}
 	if _, e = tx.Exec(ctx, "INSERT INTO users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$4,$5,$6)", id, tenant, username, strings.ToLower(username), h, role); e != nil {
 		return "", errors.New("user could not be created; username may already exist")

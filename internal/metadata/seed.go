@@ -124,32 +124,37 @@ func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, or
 	return e
 }
 
-func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) error {
+// SeedTenant initializes the catalog and reports whether it was newly seeded.
+// The caller must commit the transaction for the seeded state to persist.
+func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	if _, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
-		return e
+		return false, e
 	}
 	tag, e := tx.Exec(ctx, "INSERT INTO sc_catalog.revisions(tenant_id,revision) VALUES($1,1) ON CONFLICT DO NOTHING", tenant)
 	if e != nil || tag.RowsAffected() == 0 {
-		return e
+		return false, e
 	}
 	if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.settings(tenant_id) VALUES($1)", tenant); e != nil {
-		return e
+		return false, e
 	}
 	for _, o := range StandardObjects() {
 		id := randomID()
 		if _, e = tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) VALUES($1,$2,$3,$4,$5,true,$6,$7,$8)`, id, tenant, o.Name, o.Label, o.PluralLabel, o.Schema, o.Table, o.Prefix); e != nil {
-			return e
+			return false, e
 		}
 		for i, f := range o.Fields {
 			if e = insertField(ctx, tx, tenant, id, f, i); e != nil {
-				return e
+				return false, e
 			}
 		}
 	}
 	if e = seedProfiles(ctx, tx, tenant); e != nil {
-		return e
+		return false, e
 	}
-	return seedSharing(ctx, tx, tenant)
+	if e = seedSharing(ctx, tx, tenant); e != nil {
+		return false, e
+	}
+	return true, nil
 }
 
 var systemFields = map[string]bool{
