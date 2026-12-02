@@ -144,7 +144,7 @@ func TestMigration7MapsRoles(t *testing.T) {
 			continue // reached only through system permissions
 		}
 		for _, f := range o.Fields {
-			hidden := o.Name == "Account" && f.Name == "Compat_Text__c"
+			hidden := (o.Name == "Account" && f.Name == "Compat_Text__c") || o.Name == "OpportunityHistory"
 			if restricted.FieldRead(o.Name, f) == hidden || !admin.FieldRead(o.Name, f) {
 				t.Fatalf("%s.%s: restricted read=%v admin read=%v", o.Name, f.Name, restricted.FieldRead(o.Name, f), admin.FieldRead(o.Name, f))
 			}
@@ -303,7 +303,7 @@ func TestSetupTablesForceRLS(t *testing.T) {
 		tables = append(tables, name)
 	}
 	rows.Close()
-	want := "field_permissions,group_members,groups,layout_assignments,layouts,object_permissions,permission_set_assignments,permission_sets,profiles,revisions,user_roles,users"
+	want := "field_permissions,group_members,groups,layout_assignments,layouts,object_permissions,opportunity_stages,permission_set_assignments,permission_sets,profiles,revisions,user_roles,users"
 	if strings.Join(tables, ",") != want {
 		t.Fatalf("sc_setup tables = %v", tables)
 	}

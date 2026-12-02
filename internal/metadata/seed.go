@@ -50,7 +50,7 @@ var (
 	salutations  = picklist("Mr.", "Ms.", "Mrs.", "Dr.", "Prof.", "Mx.")
 )
 
-// StandardObjects returns the seeded Account and Contact definitions, then
+// StandardObjects returns Account, Contact and Opportunity definitions, then
 // the Plan 33 setup objects. Plan 27 fields keep their order, labels and
 // columns; Plan 28 fields follow.
 func StandardObjects() []Object {
@@ -103,7 +103,7 @@ func StandardObjects() []Object {
 	return append([]Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
-	}, SetupObjects()...)
+	}, append(OpportunityObjects(), SetupObjects()...)...)
 }
 
 func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, ordinal int) error {
@@ -148,6 +148,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 			}
 		}
 	}
+	if e = seedOpportunityStages(ctx, tx, tenant); e != nil {
+		return false, e
+	}
 	if e = seedProfiles(ctx, tx, tenant); e != nil {
 		return false, e
 	}
@@ -184,7 +187,8 @@ var seededProfiles = []struct {
 
 // seedProfiles gives a new tenant the four profiles, each owning one
 // permission set, matching migration 7. Standard User and Read Only cover
-// Account and Contact; Standard User has no grant on Account.Compat_Text__c.
+// Account, Contact, Opportunity and contact roles; Standard User has no grant
+// on Account.Compat_Text__c.
 func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 	if _, e := tx.Exec(ctx, "INSERT INTO sc_setup.revisions(tenant_id,revision) VALUES($1,1)", tenant); e != nil {
 		return e
@@ -212,7 +216,7 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		var ids, objects, fields []string
 		var edits []bool
 		for _, o := range StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" {
+			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
 				continue
 			}
 			id, e := recordid.New("110")
@@ -231,7 +235,9 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 					return e
 				}
 				ids, objects, fields = append(ids, id), append(objects, o.Name), append(fields, o.Name+"."+f.Name)
-				edits = append(edits, edit && (f.Createable || f.Updateable))
+				// Plan 38 seeds Edit on every permissionable Opportunity field;
+				// intrinsic read-only flags still prevent derived-field writes.
+				edits = append(edits, edit && (f.Createable || f.Updateable || o.Name == "Opportunity" || o.Name == "OpportunityContactRole"))
 			}
 		}
 		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.field_permissions(id,tenant_id,parent_id,sobject_type,field,permissions_read,permissions_edit)

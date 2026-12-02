@@ -1110,6 +1110,14 @@
     "field": "AccountId",
     "relationshipName": "Contacts",
     "restrictedDelete": true
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "Opportunity",
+    "deprecatedAndHidden": false,
+    "field": "AccountId",
+    "relationshipName": "Opportunities",
+    "restrictedDelete": true
    }
   ]
  },
@@ -1969,7 +1977,16 @@
    "unique": false,
    "updateable": true
   },
-  "childRelationships": []
+  "childRelationships": [
+   {
+    "cascadeDelete": true,
+    "childSObject": "OpportunityContactRole",
+    "deprecatedAndHidden": false,
+    "field": "ContactId",
+    "relationshipName": "OpportunityContactRoles",
+    "restrictedDelete": false
+   }
+  ]
  },
  "Item__c": {
   "Amount__c": {

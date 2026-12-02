@@ -18,7 +18,8 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		// Plan 34 sharing objects.
 		"UserRole": {"00E", true, true, true}, "Group": {"00G", true, true, true},
 		"GroupMember": {"011", true, false, true}, "AccountShare": {"00r", true, true, true},
-		"ContactShare": {"03s", true, true, true},
+		"ContactShare":     {"03s", true, true, true},
+		"OpportunityStage": {"01J", false, false, false},
 	}
 	objects := SetupObjects()
 	if len(objects) != len(want) {

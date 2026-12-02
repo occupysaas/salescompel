@@ -26,7 +26,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
-		"layouts": true, "layout_assignments": true, "user_roles": true, "groups": true, "group_members": true}
+		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "user_roles": true, "groups": true, "group_members": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
 	for rows.Next() {
 		var schema, table string
@@ -37,11 +37,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			return false, e
 		}
 		want := make([]bool, 8)
-		record := (schema == "public" && (table == "accounts" || table == "contacts")) || (schema == "sc_records" && regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table))
+		record := (schema == "public" && (table == "accounts" || table == "contacts" || table == "opportunities" || table == "opportunity_contact_roles")) || (schema == "sc_records" && regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table))
+		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
-		if (record || meta || locator || setup) && (!rls || !force || !closed) {
+		if (record || history || meta || locator || setup) && (!rls || !force || !closed) {
 			return false, nil
 		}
 		if schema == "sc_control" && table == "schema_migrations" {
@@ -56,8 +57,10 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		}
 		want[0] = want[0] || organization && group == "salescompel_records"
 		if group == "salescompel_records" {
-			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments") {
+			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages") {
 				want[0] = true
+			} else if history {
+				want[0], want[1] = true, true
 			} else if record || setup {
 				for i := 0; i < 4; i++ {
 					want[i] = true

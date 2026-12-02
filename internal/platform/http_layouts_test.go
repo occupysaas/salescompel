@@ -132,7 +132,7 @@ func TestLayoutSkipsMissingAndUnreadableItems(t *testing.T) {
 	}
 	// Hidden child objects cannot leak through related-list metadata.
 	f.revoke("Standard User", "Contact")
-	if related := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)["relatedLists"].([]any); len(related) != 0 {
+	if related := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)["relatedLists"].([]any); len(related) != 1 || related[0].(map[string]any)["name"] != "Opportunities" {
 		t.Fatal(related)
 	}
 }
@@ -191,7 +191,8 @@ func TestDescribeLayoutsRuntimeIsolation(t *testing.T) {
 	defer runtime.Close()
 	f.h = NewHandler(runtime, "")
 	l := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)
-	if len(l["relatedLists"].([]any)) != 1 {
+	related := l["relatedLists"].([]any)
+	if len(related) != 2 || related[0].(map[string]any)["name"] != "Contacts" || related[1].(map[string]any)["name"] != "Opportunities" {
 		t.Fatal(l)
 	}
 	f.profile("Read Only")

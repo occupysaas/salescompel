@@ -98,6 +98,12 @@ func manifest() []change {
 	}
 	sum9 := sha256.Sum256(sql9)
 	m = append(m, change{Entry{9, "page layouts", hex.EncodeToString(sum9[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql9)); return e }})
+	sql10, err := sources.ReadFile("migrations/0010_opportunities.sql")
+	if err != nil {
+		panic("migration: embedded 0010_opportunities.sql unreadable")
+	}
+	sum10 := sha256.Sum256(sql10)
+	m = append(m, change{Entry{10, "opportunities", hex.EncodeToString(sum10[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql10)); return e }})
 	return m
 
 }

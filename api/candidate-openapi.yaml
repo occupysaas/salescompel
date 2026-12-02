@@ -2835,6 +2835,7 @@ paths:
         - name: object
           in: path
           required: true
+          example: Opportunity
           schema:
             type: string
       responses:
@@ -3114,6 +3115,496 @@ paths:
             type: string
             minLength: 1
       description: "Candidate default: tenant-defined objects and typed fields. Describe and server-side validation enforce the tenant catalog; schema writes are operator-only."
+  /services/data/v65.0/sobjects/Opportunity/describe:
+    get:
+      operationId: candidateDescribeOpportunity
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Opportunity/{recordId}:
+    get:
+      operationId: candidateReadOpportunity
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/OpportunityRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateOpportunity
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteOpportunity
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Opportunity:
+    post:
+      operationId: candidateCreateOpportunity
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityCreate'
+  /services/data/v65.0/sobjects/OpportunityContactRole/describe:
+    get:
+      operationId: candidateDescribeOpportunityContactRole
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/OpportunityContactRole/{recordId}:
+    get:
+      operationId: candidateReadOpportunityContactRole
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/OpportunityContactRoleRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateOpportunityContactRole
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityContactRolePatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteOpportunityContactRole
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/OpportunityContactRole:
+    post:
+      operationId: candidateCreateOpportunityContactRole
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityContactRoleCreate'
+  /services/data/v65.0/sobjects/OpportunityHistory/describe:
+    get:
+      operationId: candidateDescribeOpportunityHistory
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/OpportunityHistory/{recordId}:
+    get:
+      operationId: candidateReadOpportunityHistory
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/OpportunityHistoryRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/OpportunityStage/describe:
+    get:
+      operationId: candidateDescribeOpportunityStage
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/OpportunityStage/{recordId}:
+    get:
+      operationId: candidateReadOpportunityStage
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/OpportunityStageRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
 components:
   parameters:
     SessionHeader:
@@ -4069,6 +4560,10 @@ components:
       required:
         - attributes
       properties:
+        Opportunities:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ChildResult"
         OwnerId:
           anyOf:
             - type: string
@@ -4202,6 +4697,10 @@ components:
       required:
         - attributes
       properties:
+        OpportunityContactRoles:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ChildResult"
         OwnerId:
           anyOf:
             - type: string
@@ -4447,6 +4946,10 @@ components:
             oneOf:
               - $ref: "#/components/schemas/AccountProjection"
               - $ref: "#/components/schemas/ContactProjection"
+              - $ref: "#/components/schemas/OpportunityProjection"
+              - $ref: "#/components/schemas/OpportunityContactRoleProjection"
+              - $ref: "#/components/schemas/OpportunityHistoryProjection"
+              - $ref: "#/components/schemas/OpportunityStageProjection"
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
               - $ref: "#/components/schemas/ProfileProjection"
@@ -4566,7 +5069,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -5035,7 +5538,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -7140,6 +7643,645 @@ components:
         anyOf:
           - type: "null"
           - $ref: "#/components/schemas/CollectionsRetrieveRecord"
+    OpportunityAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Opportunity
+        url:
+          type: string
+    OpportunityRead:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 120
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CloseDate:
+          type: string
+          format: date
+        Amount:
+          type:
+          - number
+          - 'null'
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Probability:
+          type:
+          - number
+          - 'null'
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        NextStep:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        IsClosed:
+          type: boolean
+        IsWon:
+          type: boolean
+        ForecastCategoryName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      required:
+      - attributes
+    OpportunityProjection:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      properties:
+        OpportunityHistories:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ChildResult"
+        OpportunityContactRoles:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ChildResult"
+        Owner:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        Account:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        attributes:
+          $ref: '#/components/schemas/OpportunityAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 120
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CloseDate:
+          type: string
+          format: date
+        Amount:
+          type:
+          - number
+          - 'null'
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Probability:
+          type:
+          - number
+          - 'null'
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        NextStep:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        IsClosed:
+          type: boolean
+        IsWon:
+          type: boolean
+        ForecastCategoryName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      required:
+      - attributes
+    OpportunityCreate:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      properties:
+        Name:
+          type: string
+          maxLength: 120
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CloseDate:
+          type: string
+          format: date
+        Amount:
+          type:
+          - number
+          - 'null'
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Probability:
+          type:
+          - number
+          - 'null'
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        NextStep:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+      required:
+      - Name
+      - CloseDate
+      - StageName
+    OpportunityPatch:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      properties:
+        Name:
+          type: string
+          maxLength: 120
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CloseDate:
+          type: string
+          format: date
+        Amount:
+          type:
+          - number
+          - 'null'
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Probability:
+          type:
+          - number
+          - 'null'
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        NextStep:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+    OpportunityContactRoleAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: OpportunityContactRole
+        url:
+          type: string
+    OpportunityContactRoleRead:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityContactRoleAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Role:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsPrimary:
+          type: boolean
+      required:
+      - attributes
+    OpportunityContactRoleProjection:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      properties:
+        Contact:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        Opportunity:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        attributes:
+          $ref: '#/components/schemas/OpportunityContactRoleAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Role:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsPrimary:
+          type: boolean
+      required:
+      - attributes
+    OpportunityContactRoleCreate:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      properties:
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Role:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsPrimary:
+          type: boolean
+          default: false
+      required:
+      - OpportunityId
+      - ContactId
+    OpportunityContactRolePatch:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      properties:
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Role:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsPrimary:
+          type: boolean
+          default: false
+    OpportunityHistoryAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: OpportunityHistory
+        url:
+          type: string
+    OpportunityHistoryRead:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityHistoryAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Amount:
+          type:
+          - number
+          - 'null'
+        Probability:
+          type:
+          - number
+          - 'null'
+        CloseDate:
+          type: string
+          format: date
+        ForecastCategory:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        CreatedById:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CreatedDate:
+          type: string
+          format: date-time
+      required:
+      - attributes
+    OpportunityHistoryProjection:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      properties:
+        CreatedBy:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        Opportunity:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        attributes:
+          $ref: '#/components/schemas/OpportunityHistoryAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        StageName:
+          type: string
+          maxLength: 255
+          enum:
+          - Prospecting
+          - Qualification
+          - Needs Analysis
+          - Value Proposition
+          - ID Decision Makers
+          - Perception Analysis
+          - Proposal/Price Quote
+          - Negotiation/Review
+          - Closed Won
+          - Closed Lost
+        Amount:
+          type:
+          - number
+          - 'null'
+        Probability:
+          type:
+          - number
+          - 'null'
+        CloseDate:
+          type: string
+          format: date
+        ForecastCategory:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        CreatedById:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CreatedDate:
+          type: string
+          format: date-time
+      required:
+      - attributes
+    OpportunityStageAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: OpportunityStage
+        url:
+          type: string
+    OpportunityStageRead:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityStageAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        MasterLabel:
+          type: string
+          maxLength: 255
+        ApiName:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        IsClosed:
+          type: boolean
+        IsWon:
+          type: boolean
+        DefaultProbability:
+          type: number
+        ForecastCategoryName:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type: number
+      required:
+      - attributes
+    OpportunityStageProjection:
+      type: object
+      additionalProperties: false
+      x-source:
+      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityStageAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        MasterLabel:
+          type: string
+          maxLength: 255
+        ApiName:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        IsClosed:
+          type: boolean
+        IsWon:
+          type: boolean
+        DefaultProbability:
+          type: number
+        ForecastCategoryName:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type: number
+      required:
+      - attributes
   responses:
     Error:
       description: Current candidate response

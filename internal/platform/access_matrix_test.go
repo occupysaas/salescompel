@@ -24,7 +24,9 @@ type matrixSubject struct {
 
 func none(string, string) bool { return false }
 
-func businessObject(o string) bool { return o == "Account" || o == "Contact" }
+func businessObject(o string) bool {
+	return o == "Account" || o == "Contact" || o == "Opportunity" || o == "OpportunityContactRole"
+}
 
 // Every catalog object × field × subject has exactly the access the spec
 // grants: no cell is allowed that the table doesn't name.
@@ -53,16 +55,16 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 	f.created("FieldPermissions", `{"ParentId":"`+set+`","SobjectType":"Matrix__c","Field":"Matrix__c.Note__c","PermissionsRead":true,"PermissionsEdit":true}`)
 	f.created("PermissionSetAssignment", `{"AssigneeId":"`+custom+`","PermissionSetId":"`+set+`"}`)
 
-	crud := map[string][4]bool{"Account": {true, true, true, true}, "Contact": {true, true, true, true}}
+	crud := map[string][4]bool{"Account": {true, true, true, true}, "Contact": {true, true, true, true}, "Opportunity": {true, true, true, true}, "OpportunityContactRole": {true, true, true, true}}
 	stdRead := func(o, fl string) bool { return businessObject(o) && o+"."+fl != "Account.Compat_Text__c" }
 	subjects := []matrixSubject{
 		{name: "System Administrator", user: f.user, admin: true, api: true, read: none, edit: none},
 		{name: "Standard User", user: std, api: true, objects: crud, read: stdRead, edit: stdRead},
-		{name: "Read Only", user: ro, api: true, objects: map[string][4]bool{"Account": {true}, "Contact": {true}},
+		{name: "Read Only", user: ro, api: true, objects: map[string][4]bool{"Account": {true}, "Contact": {true}, "Opportunity": {true}, "OpportunityContactRole": {true}},
 			read: func(o, _ string) bool { return businessObject(o) }, edit: none},
 		{name: "Minimum Access", user: min, read: none, edit: none},
 		{name: "Standard User + custom set", user: custom, api: true,
-			objects: map[string][4]bool{"Account": crud["Account"], "Contact": crud["Contact"], "Matrix__c": {true, true, true, false}},
+			objects: map[string][4]bool{"Account": crud["Account"], "Contact": crud["Contact"], "Opportunity": crud["Opportunity"], "OpportunityContactRole": crud["OpportunityContactRole"], "Matrix__c": {true, true, true, false}},
 			read: func(o, fl string) bool {
 				return stdRead(o, fl) || o+"."+fl == "Account.Compat_Text__c" || o+"."+fl == "Matrix__c.Note__c"
 			},
@@ -76,7 +78,7 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				want := sub.objects[obj.Name]
 				if sub.admin {
 					want = [4]bool{true, true, true, true}
-				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || metadata.IsSharingSetupObject(obj.Name)) {
+				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || metadata.IsSharingSetupObject(obj.Name)) {
 					want = [4]bool{true}
 				} else if sub.api && metadata.IsShareObject(obj.Name) {
 					// Plan 34: share rows are filtered by the share rules.

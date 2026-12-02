@@ -101,7 +101,7 @@ func expectedGrants(profile string) []string {
 	edit := profile == "Standard User"
 	if edit || profile == "Read Only" {
 		for _, o := range metadata.StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" {
+			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
 				continue
 			}
 			out = append(out, fmt.Sprintf("object %s r=true c=%v e=%v d=%v va=false ma=false", o.Name, edit, edit, edit))
@@ -109,7 +109,7 @@ func expectedGrants(profile string) []string {
 				if !policy.Permissionable(f) || (edit && o.Name == "Account" && f.Name == "Compat_Text__c") {
 					continue
 				}
-				out = append(out, fmt.Sprintf("field %s.%s r=true e=%v", o.Name, f.Name, edit && (f.Createable || f.Updateable)))
+				out = append(out, fmt.Sprintf("field %s.%s r=true e=%v", o.Name, f.Name, edit && (f.Createable || f.Updateable || o.Name == "Opportunity" || o.Name == "OpportunityContactRole")))
 			}
 		}
 	}

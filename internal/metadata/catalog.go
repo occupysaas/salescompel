@@ -40,6 +40,9 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 		if flags, ok := setupFlags[strings.ToLower(o.Name)]; ok && o.Standard && o.Schema == SetupSchema {
 			o.Createable, o.Updateable, o.Deletable = flags.Createable, flags.Updateable, flags.Deletable
 		}
+		if o.Standard && o.Schema == "public" && o.Name == "OpportunityHistory" {
+			o.Createable, o.Updateable, o.Deletable = false, false, false
+		}
 		if o.Table == "" {
 			continue // registered without storage: not served
 		}
