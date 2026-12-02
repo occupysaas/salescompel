@@ -192,3 +192,62 @@ for (const locale of ['en_US', 'iw']) {
     }
   });
 }
+
+for (const theme of ['light', 'dark']) {
+  test(`application Save hover contrast ${theme}`, async ({ page, users }) => {
+    await signIn(page, users.admin, '#/o/Account/new');
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+    await page.locator('header select').nth(1).selectOption(theme);
+    const save = page.locator('form button[type=submit]');
+    await expect(save).toHaveClass(/p-primary/);
+    await save.hover();
+    const ratio = await save.evaluate(element => {
+      const style = getComputedStyle(element);
+      const luminance = (color: string) => {
+        const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(c => {
+          const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722;
+      };
+      const a = luminance(style.color), b = luminance(style.backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(ratio, `hovered Save contrast in ${theme}`).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test('application works with blocked storage', async ({ browser, users }) => {
+  const context = await browser.newContext({ locale: 'en-US', colorScheme: 'dark', ignoreHTTPSErrors: true, baseURL: process.env.CANDIDATE_URL });
+  try {
+    await context.addInitScript(() => {
+      for (const method of ['getItem', 'setItem']) Object.defineProperty(Storage.prototype, method, {
+        configurable: true, value() { throw new DOMException('Storage blocked', 'SecurityError'); },
+      });
+    });
+    const page = await context.newPage();
+    const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/#/');
+    await expect(page).toHaveURL(/#\/signed-out/);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByLabel('Username', { exact: true }).fill(users.admin.username);
+    await page.getByLabel('Password', { exact: true }).fill(users.admin.password);
+    await page.getByRole('button', { name: 'Allow', exact: true }).click();
+    await expect(page.locator('nav')).toBeVisible();
+    await expect(page.locator('header select').first()).toHaveValue('en_US');
+    await page.locator('header select').nth(1).selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.locator('header select').first().selectOption('iw');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.p-nav-group').first().click();
+    await page.locator('nav a[href="#/o/Account"]').first().click();
+    await expect(page).toHaveURL(/#\/o\/Account$/);
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('header select').first()).toHaveValue('iw');
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});

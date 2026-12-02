@@ -68,7 +68,7 @@ function cancel() {
             </div>
           </div>
         </section>
-        <button type="submit">{{ t('action.save') }}</button>
+        <button class="p-primary" type="submit">{{ t('action.save') }}</button>
         <button type="button" @click="cancel">{{ t('action.cancel') }}</button>
       </fieldset>
     </form>
