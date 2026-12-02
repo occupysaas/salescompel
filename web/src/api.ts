@@ -1,4 +1,4 @@
-import { parseBody, serializeBody } from "./connected/fields.ts";
+import { parseBody, serializeBody } from "./records/fields.ts";
 import { accessToken, refreshAfterUnauthorized, endSession, SessionError } from "./session.ts";
 export class ApiError extends Error {
   status: number;

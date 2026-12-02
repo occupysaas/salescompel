@@ -68,5 +68,9 @@
   "app.logoutError": "La déconnexion n’a pas pu être confirmée. Veuillez réessayer.",
   "list.loadMore": "Charger plus",
   "list.empty": "Aucun enregistrement à afficher.",
-  "app.serverUnavailable": "Impossible de joindre le serveur. Veuillez réessayer."
+  "app.serverUnavailable": "Impossible de joindre le serveur. Veuillez réessayer.",
+  "form.unsavedTitle": "Modifications non enregistrées",
+  "form.unsavedHint": "Quitter ce formulaire et abandonner vos modifications non enregistrées ?",
+  "form.keepEditing": "Continuer la modification",
+  "form.discard": "Abandonner les modifications"
 }

@@ -195,5 +195,9 @@
   "record.viewAll": "View all",
   "record.back": "Back to record",
   "record.rowsLoaded": "Records loaded:",
-  "record.storedHeading": "Stored, not enforced"
+  "record.storedHeading": "Stored, not enforced",
+  "form.unsavedTitle": "Unsaved changes",
+  "form.unsavedHint": "Leave this form and discard your unsaved changes?",
+  "form.keepEditing": "Keep editing",
+  "form.discard": "Discard changes"
 }

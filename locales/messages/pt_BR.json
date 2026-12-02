@@ -68,5 +68,9 @@
   "app.logoutError": "Não foi possível confirmar a saída. Tente novamente.",
   "list.loadMore": "Carregar mais",
   "list.empty": "Nenhum registro para exibir.",
-  "app.serverUnavailable": "Não foi possível acessar o servidor. Tente novamente."
+  "app.serverUnavailable": "Não foi possível acessar o servidor. Tente novamente.",
+  "form.unsavedTitle": "Alterações não salvas",
+  "form.unsavedHint": "Sair deste formulário e descartar as alterações não salvas?",
+  "form.keepEditing": "Continuar editando",
+  "form.discard": "Descartar alterações"
 }

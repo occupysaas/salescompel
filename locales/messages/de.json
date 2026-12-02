@@ -68,5 +68,9 @@
   "app.logoutError": "Die Abmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
   "list.loadMore": "Mehr laden",
   "list.empty": "Keine Datensätze vorhanden.",
-  "app.serverUnavailable": "Der Server ist nicht erreichbar. Bitte versuchen Sie es erneut."
+  "app.serverUnavailable": "Der Server ist nicht erreichbar. Bitte versuchen Sie es erneut.",
+  "form.unsavedTitle": "Ungespeicherte Änderungen",
+  "form.unsavedHint": "Dieses Formular verlassen und ungespeicherte Änderungen verwerfen?",
+  "form.keepEditing": "Weiter bearbeiten",
+  "form.discard": "Änderungen verwerfen"
 }
