@@ -5,14 +5,12 @@ import { join } from "node:path";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
-import type {
-  Passed,
-  SalesforceCli,
-} from "./candidate-oauth-worker-clients.ts";
+import type { SalesforceCli } from "./candidate-oauth-worker-clients.ts";
+import { sharingUser } from "./candidate-sharing.ts";
 import {
-  opportunityUser,
-  type OpportunityOptions,
-} from "./candidate-opportunity-users.ts";
+  withOpportunityDiagnostics,
+  withOpportunityCleanup,
+} from "./candidate-opportunity-diagnostics.ts";
 import { ROOT } from "./versions.ts";
 
 export const opportunitySteps = [
@@ -199,246 +197,295 @@ async function pythonQuery(c: GateContext, token: string, query: string) {
 
 export async function opportunityFlows(
   c: GateContext,
-  o: OpportunityOptions & { passed: Passed; sf: SalesforceCli },
+  o: Parameters<typeof sharingUser>[1] & { sf: SalesforceCli },
 ) {
-  const passed = (id: string) => o.passed(id, "opportunities");
-  assertOpportunityDescribe(
-    await o.admin.sobject("Opportunity").describe(),
-    await o.admin.sobject("OpportunityStage").describe(),
-  );
-  assertStageOrder(
-    (
-      await o.admin.query<{ ApiName: string }>(
-        "SELECT ApiName FROM OpportunityStage ORDER BY SortOrder",
-      )
-    ).records.map((row) => ({ value: row.ApiName })),
-  );
-  passed("jsforce-describe");
-  const owner = await opportunityUser(c, o, "owner");
-  const peer = await opportunityUser(c, o, "peer");
-  const manager = await opportunityUser(c, o, "manager");
-  const name = `p38-${c.runId}`;
-  const account = await fixture(c, owner.conn, "account", "Account", {
-    Name: name + " account",
-  });
-  const opportunity = await fixture(c, owner.conn, "path", "Opportunity", {
-    Name: name,
-    AccountId: account,
-    CloseDate: "2026-12-31",
-    StageName: "Prospecting",
-  });
-  assertPathRecord(
-    await owner.conn.sobject("Opportunity").retrieve(opportunity),
-    "Prospecting",
-    10,
-  );
-  const stages = [
-    "Prospecting",
-    "Qualification",
-    "Needs Analysis",
-    "Closed Won",
-  ];
-  for (const [stage, probability] of [
-    ["Qualification", 10],
-    ["Needs Analysis", 20],
-    ["Closed Won", 100],
-  ] as const) {
+  const context = { step: "jsforce-describe", check: "start" };
+  return withOpportunityDiagnostics(context, async () => {
+    const passed = (id: string) => o.passed(id, "opportunities");
+    context.check = "describe-fields-and-stage-flags";
+    assertOpportunityDescribe(
+      await o.admin.sobject("Opportunity").describe(),
+      await o.admin.sobject("OpportunityStage").describe(),
+    );
+    context.check = "stage-query-order";
+    assertStageOrder(
+      (
+        await o.admin.query<{ ApiName: string }>(
+          "SELECT ApiName FROM OpportunityStage ORDER BY SortOrder",
+        )
+      ).records.map((row) => ({ value: row.ApiName })),
+    );
+    passed("jsforce-describe");
+    context.step = "jsforce-path";
+    context.check = "provision-users";
+    const owner = await sharingUser(c, o, "opportunity-owner");
+    const peer = await sharingUser(c, o, "opportunity-peer");
+    const manager = await sharingUser(c, o, "opportunity-manager");
+    const name = `p38-${c.runId}`;
+    context.check = "create-fixtures";
+    const account = await fixture(c, owner.conn, "account", "Account", {
+      Name: name + " account",
+    });
+    const opportunity = await fixture(c, owner.conn, "path", "Opportunity", {
+      Name: name,
+      AccountId: account,
+      CloseDate: "2026-12-31",
+      StageName: "Prospecting",
+    });
+    context.check = "initial-stage-defaults";
+    assertPathRecord(
+      await owner.conn.sobject("Opportunity").retrieve(opportunity),
+      "Prospecting",
+      10,
+    );
+    const stages = [
+      "Prospecting",
+      "Qualification",
+      "Needs Analysis",
+      "Closed Won",
+    ];
+    for (const [stage, probability] of [
+      ["Qualification", 10],
+      ["Needs Analysis", 20],
+      ["Closed Won", 100],
+    ] as const) {
+      context.check = "update-and-read-" + stage;
+      assert.ok(
+        (
+          await owner.conn
+            .sobject("Opportunity")
+            .update({ Id: opportunity, StageName: stage })
+        ).success,
+      );
+      assertPathRecord(
+        await owner.conn.sobject("Opportunity").retrieve(opportunity),
+        stage,
+        probability,
+        stage === "Closed Won",
+      );
+    }
+    passed("jsforce-path");
+    context.step = "jsforce-contact-roles";
+    context.check = "create-contacts-and-roles";
+    const contacts = [];
+    for (const tag of ["one", "two"])
+      contacts.push(
+        await fixture(c, owner.conn, `contact-${tag}`, "Contact", {
+          LastName: name + " " + tag,
+          AccountId: account,
+        }),
+      );
+    const roles: string[] = [];
+    for (const [i, contact] of contacts.entries()) {
+      const role = await owner.conn.sobject("OpportunityContactRole").create({
+        OpportunityId: opportunity,
+        ContactId: contact,
+        Role: "Decision Maker",
+        IsPrimary: i === 0,
+      });
+      assert.ok(role.success && role.id);
+      roles.push(role.id!);
+    }
+    context.check = "switch-primary-and-read-back";
+    const roleQuery = `SELECT Id, IsPrimary FROM OpportunityContactRole WHERE OpportunityId = '${opportunity}'`;
+    assertPrimaryRoles(await owner.conn.query(roleQuery), roles[0]);
     assert.ok(
       (
         await owner.conn
-          .sobject("Opportunity")
-          .update({ Id: opportunity, StageName: stage })
+          .sobject("OpportunityContactRole")
+          .update({ Id: roles[1], IsPrimary: true })
       ).success,
     );
-    assertPathRecord(
-      await owner.conn.sobject("Opportunity").retrieve(opportunity),
-      stage,
-      probability,
-      stage === "Closed Won",
+    assertPrimaryRoles(await owner.conn.query(roleQuery), roles[1]);
+    passed("jsforce-contact-roles");
+    context.step = "python-history";
+    context.check = "history-count-snapshots-and-order";
+    assertHistoryRows(
+      await pythonQuery(
+        c,
+        owner.token,
+        `SELECT OpportunityId, StageName, CreatedDate FROM OpportunityHistory WHERE OpportunityId = '${opportunity}' ORDER BY CreatedDate DESC`,
+      ),
+      opportunity,
+      stages,
     );
-  }
-  passed("jsforce-path");
-  const contacts = [];
-  for (const tag of ["one", "two"])
-    contacts.push(
-      await fixture(c, owner.conn, `contact-${tag}`, "Contact", {
-        LastName: name + " " + tag,
-        AccountId: account,
-      }),
+    passed("python-history");
+    context.step = "cli-create";
+    context.check = "create-record";
+    const cliName = name + " cli";
+    const cli = await trackFixtureAttempt(
+      c.fixtureJournal,
+      {
+        schemaVersion: 1,
+        runId: c.runId,
+        operationId: "p38-cli",
+        principal: "admin",
+        object: "Opportunity",
+        names: [cliName],
+        kind: "intent",
+      },
+      async () => {
+        const response = await o.sf([
+          "data",
+          "create",
+          "record",
+          "--api-version",
+          "65.0",
+          "--target-org",
+          "oauth-" + c.runId,
+          "-s",
+          "Opportunity",
+          "--values",
+          `Name='${cliName}' StageName=Prospecting CloseDate=2026-12-31`,
+        ]);
+        return response.result as { id: string; success: boolean };
+      },
     );
-  const roles: string[] = [];
-  for (const [i, contact] of contacts.entries()) {
-    const role = await owner.conn.sobject("OpportunityContactRole").create({
-      OpportunityId: opportunity,
-      ContactId: contact,
-      Role: "Decision Maker",
-      IsPrimary: i === 0,
-    });
-    assert.ok(role.success && role.id);
-    roles.push(role.id!);
-  }
-  const roleQuery = `SELECT Id, IsPrimary FROM OpportunityContactRole WHERE OpportunityId = '${opportunity}'`;
-  assertPrimaryRoles(await owner.conn.query(roleQuery), roles[0]);
-  assert.ok(
-    (
-      await owner.conn
-        .sobject("OpportunityContactRole")
-        .update({ Id: roles[1], IsPrimary: true })
-    ).success,
-  );
-  assertPrimaryRoles(await owner.conn.query(roleQuery), roles[1]);
-  passed("jsforce-contact-roles");
-  assertHistoryRows(
-    await pythonQuery(
-      c,
-      owner.token,
-      `SELECT OpportunityId, StageName, CreatedDate FROM OpportunityHistory WHERE OpportunityId = '${opportunity}' ORDER BY CreatedDate DESC`,
-    ),
-    opportunity,
-    stages,
-  );
-  passed("python-history");
-  const cliName = name + " cli";
-  const cli = await trackFixtureAttempt(
-    c.fixtureJournal,
-    {
-      schemaVersion: 1,
-      runId: c.runId,
-      operationId: "p38-cli",
-      principal: "admin",
-      object: "Opportunity",
-      names: [cliName],
-      kind: "intent",
-    },
-    async () => {
-      const response = await o.sf([
-        "data",
-        "create",
-        "record",
-        "--target-org",
-        "oauth-" + c.runId,
-        "-s",
-        "Opportunity",
-        "--values",
-        `Name='${cliName}' StageName=Prospecting CloseDate=2026-12-31`,
-      ]);
-      return response.result as { id: string; success: boolean };
-    },
-  );
-  assert.ok(cli.success && cli.id);
-  const cliRows = await o.sf([
-    "data",
-    "query",
-    "--target-org",
-    "oauth-" + c.runId,
-    "--query",
-    `SELECT Id, Name, StageName FROM Opportunity WHERE Id = '${cli.id}'`,
-  ]);
-  assert.ok(cliRows.result);
-  assertVisible(
-    cliRows.result as { records: Row[]; totalSize: number },
-    cli.id,
-    true,
-  );
-  assert.equal(cliRows.result.records[0].Name, cliName);
-  assert.equal(cliRows.result.records[0].StageName, "Prospecting");
-  passed("cli-create");
-  assertRefusal(
-    await errorCode(
-      owner.conn
-        .sobject("OpportunityHistory")
-        .create({ OpportunityId: opportunity, StageName: "Prospecting" }),
-    ),
-    "INVALID_TYPE_FOR_OPERATION",
-  );
-  passed("history-refused");
-
-  const setDefault = (access: string) =>
-    o.command([
-      "sharing",
-      "set-default",
-      "--tenant",
-      c.tenants.first,
-      "--object",
-      "Opportunity",
-      "--access",
-      access,
+    assert.ok(cli.success && cli.id);
+    context.check = "query-round-trip";
+    const cliRows = await o.sf([
+      "data",
+      "query",
+      "--api-version",
+      "65.0",
+      "--target-org",
+      "oauth-" + c.runId,
+      "--query",
+      `SELECT Id, Name, StageName FROM Opportunity WHERE Id = '${cli.id}'`,
     ]);
-  let share: string | undefined;
-  const hierarchy: string[] = [];
-  try {
-    await setDefault("None");
-    const q = `SELECT Id FROM Opportunity WHERE Id = '${opportunity}'`;
-    assertVisible(await peer.conn.query(q), opportunity, false);
+    assert.ok(cliRows.result);
+    assertVisible(
+      cliRows.result as { records: Row[]; totalSize: number },
+      cli.id,
+      true,
+    );
+    assert.equal(cliRows.result.records[0].Name, cliName);
+    assert.equal(cliRows.result.records[0].StageName, "Prospecting");
+    passed("cli-create");
+    context.step = "history-refused";
+    context.check = "history-write-error-code";
+    assertRefusal(
+      await errorCode(
+        owner.conn
+          .sobject("OpportunityHistory")
+          .create({ OpportunityId: opportunity, StageName: "Prospecting" }),
+      ),
+      "INVALID_TYPE_FOR_OPERATION",
+    );
+    passed("history-refused");
+
+    context.step = "jsforce-account-share";
+    context.check = "private-default-and-peer-hidden";
+    const setDefault = (access: string) =>
+      o.command([
+        "sharing",
+        "set-default",
+        "--tenant",
+        c.tenants.first,
+        "--object",
+        "Opportunity",
+        "--access",
+        access,
+      ]);
+    let share: string | undefined;
+    const hierarchy: string[] = [];
     try {
-      const r = await owner.conn.sobject("AccountShare").create({
-        AccountId: account,
-        UserOrGroupId: peer.id,
-        AccountAccessLevel: "Read",
-        OpportunityAccessLevel: "Read",
-      });
-      share = r.id;
-      assert.ok(r.success && share);
-      assertVisible(await peer.conn.query(q), opportunity, true);
-      assertRefusal(
-        await errorCode(
-          peer.conn
-            .sobject("Opportunity")
-            .update({ Id: opportunity, Amount: 999 }),
-        ),
-        "INSUFFICIENT_ACCESS_OR_READONLY",
-      );
-      passed("jsforce-account-share");
-    } finally {
-      if (share) {
-        assert.ok(
-          (await o.admin.sobject("AccountShare").destroy(share)).success,
+      await setDefault("None");
+      const q = `SELECT Id FROM Opportunity WHERE Id = '${opportunity}'`;
+      assertVisible(await peer.conn.query(q), opportunity, false);
+      try {
+        context.check = "account-share-read-grant";
+        const r = await owner.conn.sobject("AccountShare").create({
+          AccountId: account,
+          UserOrGroupId: peer.id,
+          AccountAccessLevel: "Read",
+          OpportunityAccessLevel: "Read",
+        });
+        share = r.id;
+        assert.ok(r.success && share);
+        assertVisible(await peer.conn.query(q), opportunity, true);
+        context.check = "peer-update-refused";
+        assertRefusal(
+          await errorCode(
+            peer.conn
+              .sobject("Opportunity")
+              .update({ Id: opportunity, Amount: 999 }),
+          ),
+          "INSUFFICIENT_ACCESS_OR_READONLY",
         );
-        share = undefined;
+        passed("jsforce-account-share");
+      } finally {
+        await withOpportunityCleanup(
+          context,
+          "remove-account-share",
+          async () => {
+            if (share) {
+              assert.ok(
+                (await o.admin.sobject("AccountShare").destroy(share)).success,
+              );
+              share = undefined;
+            }
+          },
+        );
       }
-    }
-    for (const tag of ["manager", "rep"]) {
-      const role = await o.admin.sobject("UserRole").create({
-        Name: `${name} ${tag}`,
-        DeveloperName: `p38_${tag}_${c.runId}`,
-        ...(hierarchy.length ? { ParentRoleId: hierarchy[0] } : {}),
-      });
-      assert.ok(role.success && role.id);
-      hierarchy.push(role.id!);
-    }
-    for (const [user, role] of [
-      [manager.id, hierarchy[0]],
-      [owner.id, hierarchy[1]],
-    ])
-      assert.ok(
-        (await o.admin.sobject("User").update({ Id: user, UserRoleId: role }))
-          .success,
-      );
-    // Negative controls exclude public/default visibility or an unrelated share.
-    assertVisible(await pythonQuery(c, peer.token, q), opportunity, false);
-    assertVisible(await pythonQuery(c, manager.token, q), opportunity, true);
-    passed("python-hierarchy");
-  } finally {
-    try {
-      if (share)
+      context.step = "python-hierarchy";
+      context.check = "provision-role-hierarchy";
+      for (const tag of ["manager", "rep"]) {
+        const role = await o.admin.sobject("UserRole").create({
+          Name: `${name} ${tag}`,
+          DeveloperName: `p38_${tag}_${c.runId}`,
+          ...(hierarchy.length ? { ParentRoleId: hierarchy[0] } : {}),
+        });
+        assert.ok(role.success && role.id);
+        hierarchy.push(role.id!);
+      }
+      for (const [user, role] of [
+        [manager.id, hierarchy[0]],
+        [owner.id, hierarchy[1]],
+      ])
         assert.ok(
-          (await o.admin.sobject("AccountShare").destroy(share)).success,
+          (await o.admin.sobject("User").update({ Id: user, UserRoleId: role }))
+            .success,
         );
+      // Negative controls exclude public/default visibility or an unrelated share.
+      context.check = "peer-hidden-and-manager-visible";
+      assertVisible(await pythonQuery(c, peer.token, q), opportunity, false);
+      assertVisible(await pythonQuery(c, manager.token, q), opportunity, true);
+      passed("python-hierarchy");
     } finally {
       try {
-        for (const user of [owner.id, manager.id])
-          assert.ok(
-            (
-              await o.admin
-                .sobject("User")
-                .update({ Id: user, UserRoleId: null })
-            ).success,
-          );
-        for (const role of hierarchy.reverse())
-          assert.ok((await o.admin.sobject("UserRole").destroy(role)).success);
+        await withOpportunityCleanup(context, "cleanup-share", async () => {
+          if (share)
+            assert.ok(
+              (await o.admin.sobject("AccountShare").destroy(share)).success,
+            );
+        });
       } finally {
-        await setDefault("Edit");
+        try {
+          await withOpportunityCleanup(
+            context,
+            "cleanup-role-hierarchy",
+            async () => {
+              for (const user of [owner.id, manager.id])
+                assert.ok(
+                  (
+                    await o.admin
+                      .sobject("User")
+                      .update({ Id: user, UserRoleId: null })
+                  ).success,
+                );
+              for (const role of hierarchy.reverse())
+                assert.ok(
+                  (await o.admin.sobject("UserRole").destroy(role)).success,
+                );
+            },
+          );
+        } finally {
+          await withOpportunityCleanup(context, "restore-default", () =>
+            setDefault("Edit"),
+          );
+        }
       }
     }
-  }
+  });
 }

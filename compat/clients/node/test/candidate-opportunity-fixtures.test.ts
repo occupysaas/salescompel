@@ -22,7 +22,7 @@ for (const orphan of [
     try {
       await writeFile(path, "", { mode: 0o600 });
       const c = { fixtureJournal: path, runId: "a".repeat(24) } as GateContext;
-      const objects = ["Account", "Contact", "Opportunity"];
+      const objects = ["Account", "Fixture__c", "Contact", "Opportunity"];
       const ids = objects.map((_, i) => `${i}`.repeat(18));
       for (const [i, object] of objects.entries()) {
         const e: FixtureEvent = {
@@ -46,7 +46,11 @@ for (const orphan of [
           if (url.includes("/query?")) {
             const q = decodeURIComponent(url.split("q=")[1]);
             queries.push(q);
-            assert.ok(q.includes(ids[2]));
+            assert.ok(q.includes(ids[objects.indexOf("Opportunity")]));
+            assert.ok(
+              deleted.has("Opportunity"),
+              "child checks follow parent deletion",
+            );
             if (orphan === "failed-query") return { status: 500, body: null };
             const remains = q.includes(`FROM ${orphan} `);
             return {
@@ -69,7 +73,12 @@ for (const orphan of [
             : { status: 200, body: { Name: object, LastName: object } };
         },
       );
-      assert.deepEqual(order, ["Opportunity", "Contact", "Account"]);
+      assert.deepEqual(order, [
+        "Opportunity",
+        "Contact",
+        "Account",
+        "Fixture__c",
+      ]);
       assert.equal(queries.length, 2);
       assert.equal(result.verified, orphan === "none");
     } finally {

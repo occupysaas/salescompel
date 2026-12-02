@@ -8358,7 +8358,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CreatedDate:
           type: string
-          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$
+          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:?\d{2})$
       required:
       - attributes
     OpportunityHistoryProjection:
@@ -8418,7 +8418,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CreatedDate:
           type: string
-          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$
+          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:?\d{2})$
       required:
       - attributes
     OpportunityStageAttributes:

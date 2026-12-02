@@ -134,3 +134,50 @@ test("Plan 38 compiles in the bounded traffic validator and validates opportunit
   ])
     assert.deepEqual(validate(bad).requestIssues, ["request-schema"]);
 });
+
+test("history schemas accept the server's compact-offset datetime wire format", async () => {
+  const d = (await loadCandidateOpenAPI()) as Record<string, any>;
+  const definitions = JSON.parse(
+    JSON.stringify(d.components.schemas).replaceAll(
+      "#/components/schemas/",
+      "#/$defs/",
+    ),
+  );
+  for (const name of [
+    "OpportunityHistoryRead",
+    "OpportunityHistoryProjection",
+  ]) {
+    const validate = new Ajv2020({ strict: true }).compile({
+      $defs: definitions,
+      $ref: "#/$defs/" + name,
+    });
+    const history = {
+      attributes: { type: "OpportunityHistory" },
+      OpportunityId: "006000000000001AAA",
+      StageName: "Prospecting",
+      CloseDate: "2026-12-31",
+      CreatedDate: "2026-12-02T14:00:00.000+0000",
+    };
+    for (const CreatedDate of [
+      history.CreatedDate,
+      "2026-12-02T14:00:00.000Z",
+      "2026-12-02T14:00:00.000+00:00",
+      "2026-12-02T14:00:00.000-0500",
+    ])
+      assert.equal(
+        validate({ ...history, CreatedDate }),
+        true,
+        `${name}: ${CreatedDate}`,
+      );
+    for (const CreatedDate of [
+      "not-a-date",
+      "2026-12-02T14:00:00.000+00",
+      "2026-12-02T14:00:00.000",
+    ])
+      assert.equal(
+        validate({ ...history, CreatedDate }),
+        false,
+        `${name}: ${CreatedDate}`,
+      );
+  }
+});

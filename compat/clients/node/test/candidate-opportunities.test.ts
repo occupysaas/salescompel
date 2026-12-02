@@ -90,13 +90,11 @@ test("history checks exact snapshots, count and newest-first dates", async () =>
     "Needs Analysis",
     "Closed Won",
   ];
-  const records = [...stages]
-    .reverse()
-    .map((StageName, i) => ({
-      OpportunityId: "opp",
-      StageName,
-      CreatedDate: `2026-12-0${4 - i}T00:00:00Z`,
-    }));
+  const records = [...stages].reverse().map((StageName, i) => ({
+    OpportunityId: "opp",
+    StageName,
+    CreatedDate: `2026-12-0${4 - i}T00:00:00Z`,
+  }));
   assert.doesNotThrow(() => assertHistoryRows({ records }, "opp", stages));
   for (const bad of [
     records.slice(1),
@@ -214,4 +212,70 @@ test("describe requires D38 fields, derived write flags and read-only queryable 
   assert.throws(() =>
     assertOpportunityDescribe({ fields }, { ...stage, createable: true }),
   );
+});
+
+test("opportunity failures report the current step and check without exception secrets", async () => {
+  const { withOpportunityDiagnostics } =
+    await import("../src/candidate-opportunity-diagnostics.ts");
+  const context = { step: "jsforce-path", check: "probability-default" };
+  const messages: string[] = [];
+  const failure = new Error("synthetic-token-must-stay-private");
+  await assert.rejects(
+    withOpportunityDiagnostics(
+      context,
+      async () => {
+        context.step = "python-history";
+        context.check = "history-order";
+        throw failure;
+      },
+      (message) => messages.push(message),
+    ),
+    (error) => error === failure,
+  );
+  assert.deepEqual(messages, [
+    "Opportunity check failed: python-history history-order",
+  ]);
+  assert.ok(!messages.join().includes(failure.message));
+  assert.equal(
+    await withOpportunityDiagnostics(
+      context,
+      async () => 42,
+      (message) => messages.push(message),
+    ),
+    42,
+  );
+  assert.equal(messages.length, 1);
+});
+
+test("cleanup diagnostics preserve the failed proof unless cleanup itself fails", async () => {
+  const { withOpportunityCleanup, withOpportunityDiagnostics } =
+    await import("../src/candidate-opportunity-diagnostics.ts");
+  for (const cleanupFails of [false, true]) {
+    const context = {
+      step: "jsforce-account-share",
+      check: "peer-update-refused",
+    };
+    const messages: string[] = [];
+    const proof = new Error("private proof detail"),
+      cleanup = new Error("private cleanup detail");
+    await assert.rejects(
+      withOpportunityDiagnostics(
+        context,
+        async () => {
+          try {
+            throw proof;
+          } finally {
+            await withOpportunityCleanup(context, "remove-share", async () => {
+              if (cleanupFails) throw cleanup;
+            });
+          }
+        },
+        (message) => messages.push(message),
+      ),
+      (error) => error === (cleanupFails ? cleanup : proof),
+    );
+    assert.deepEqual(messages, [
+      `Opportunity check failed: jsforce-account-share ${cleanupFails ? "remove-share" : "peer-update-refused"}`,
+    ]);
+  }
 });
