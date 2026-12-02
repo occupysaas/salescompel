@@ -30,6 +30,9 @@ for (const mutation of ['save', 'delete']) test(`a failed refresh after ${mutati
   const name = `Refresh failure ${mutation} ${process.env.CANDIDATE_RUN_ID}`;
   const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
   await signIn(page, users.admin, `#/r/Account/${id}`);
+  // Inject the readback failure only after initial record and related reads finish.
+  await expect(page.locator('main h1')).toHaveText(name);
+  await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
   if (mutation === 'save') {
     await page.locator('.p-title > a[href$="/edit"]').click();
     await page.getByLabel('Name', { exact: true }).fill(name + ' updated');
