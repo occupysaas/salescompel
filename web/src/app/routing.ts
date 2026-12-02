@@ -16,7 +16,7 @@ interface CurrentRoute {
 }
 export function sessionEndedRedirect(current: CurrentRoute, reason: 'expired' | 'signedOut', logoutError = false) {
   // During initial navigation the guard owns the requested deep-link redirect.
-  if (!current.matched.length || current.path === '/preview' || current.path.startsWith('/preview/')) return null;
+  if (!current.matched.length) return null;
   const returnRoute = current.path === '/signed-out' ? current.query.return : `#${current.fullPath}`;
   return { path: '/signed-out', query: {
     ...(typeof returnRoute === 'string' ? { return: returnRoute } : {}), reason, ...(logoutError ? { logoutError: '1' } : {}),

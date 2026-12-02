@@ -280,7 +280,8 @@ skipped on read.
 
 **Which layout a user gets.** The layout assigned to their profile for that
 object, then the object's layout named "<Label> Layout", then a generated
-layout. The generated layout puts every field in describe order in one
+layout. The generated layout uses the stable synthetic ID
+`00h000000000000AAA` (valid 18-character checksum, no stored row) and puts every field in describe order in one
 two-column section and every child relationship in a related list with the
 child's name field as its column. Custom objects therefore work right away,
 and an admin can store a real layout later.
