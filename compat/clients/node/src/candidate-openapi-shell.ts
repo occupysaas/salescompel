@@ -1,0 +1,99 @@
+// Candidate browser sessions have cookie/header authentication and are outside
+// the Salesforce compatibility traffic model. Only these declared paths may
+// use the extension marker; it cannot exempt arbitrary public API operations.
+export const sessionOperations = [
+  ["/candidate/session/start", "get", "candidateSessionStart", ["302"], []],
+  [
+    "/candidate/session/callback",
+    "get",
+    "candidateSessionCallback",
+    ["302"],
+    [],
+  ],
+  [
+    "/candidate/session/token",
+    "post",
+    "candidateSessionToken",
+    ["200"],
+    [{ browserSession: [] }],
+  ],
+  [
+    "/candidate/session/logout",
+    "post",
+    "candidateSessionLogout",
+    ["204"],
+    [{ browserSession: [] }, {}],
+  ],
+] as const;
+
+export const layoutOperations = [
+  [
+    "/services/data/v65.0/sobjects/{object}/describe/layouts",
+    "get",
+    "candidateDescribeLayouts",
+    ["200"],
+  ],
+  [
+    "/services/data/v65.0/sobjects/{object}/describe/layouts/{recordTypeId}",
+    "get",
+    "candidateDescribeLayoutRecordType",
+    ["200"],
+  ],
+] as const;
+
+export function compatibilityPaths(paths: Record<string, any>) {
+  return Object.fromEntries(
+    Object.entries(paths).filter(([path, item]) => {
+      const session = sessionOperations.find(([p]) => p === path);
+      if (!session) {
+        if (Object.hasOwn(item, "x-candidate-extension"))
+          throw new Error("candidate-openapi-extension");
+        return true;
+      }
+      const [, method, id, statuses, security] = session;
+      const op = item[method];
+      if (
+        item["x-candidate-extension"] !== true ||
+        Object.keys(item).some(
+          (key) => key !== "x-candidate-extension" && key !== method,
+        ) ||
+        op?.operationId !== id ||
+        JSON.stringify(op.security) !== JSON.stringify(security) ||
+        statuses.some((status) => !op.responses?.[status]) ||
+        Object.hasOwn(op, "x-source")
+      )
+        throw new Error("candidate-openapi-extension");
+      return false;
+    }),
+  );
+}
+
+export function operationPolicy(
+  path: string,
+  operation: Record<string, any>,
+  sourceUrls: ReadonlySet<string>,
+) {
+  if (sessionOperations.some(([p]) => p === path)) return;
+  const id = operation.operationId as string;
+  if (
+    id.startsWith("candidateOAuth") && id !== "candidateOAuthIdentity"
+      ? JSON.stringify(operation.security) !== "[]"
+      : operation.security !== undefined
+  )
+    throw 0;
+  if (operation.security === undefined && !operation.responses["403"]) throw 0;
+  const source = operation["x-source"];
+  if (layoutOperations.some(([p, , op]) => p === path && op === id)) {
+    if (source !== "documented") throw 0;
+  } else if (
+    !Array.isArray(source) ||
+    !source.length ||
+    source.some(
+      (url: unknown) =>
+        typeof url !== "string" ||
+        !url.startsWith("https://") ||
+        !sourceUrls.has(url),
+    )
+  )
+    throw 0;
+}

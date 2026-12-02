@@ -1,0 +1,325 @@
+import {
+  layoutOperations,
+  sessionOperations,
+} from "./candidate-openapi-shell.ts";
+
+// Inventory guard for this bounded delivery; schemas remain in the YAML source.
+const base = "/services/data/v65.0";
+export const candidateOperations: readonly (readonly [
+  string,
+  string,
+  string,
+  readonly string[],
+])[] = [
+  ...layoutOperations,
+  ...sessionOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
+  [
+    "/services/oauth2/authorize",
+    "get",
+    "candidateOAuthAuthorizeForm",
+    ["200", "302"],
+  ],
+  [
+    "/services/oauth2/authorize",
+    "post",
+    "candidateOAuthAuthorizeSubmit",
+    ["200", "303"],
+  ],
+  ["/services/oauth2/token", "post", "candidateOAuthToken", ["200"]],
+  ["/services/oauth2/revoke", "post", "candidateOAuthRevoke", ["200"]],
+  ["/services/oauth2/introspect", "post", "candidateOAuthIntrospect", ["200"]],
+  [
+    "/.well-known/openid-configuration",
+    "get",
+    "candidateOAuthDiscovery",
+    ["200"],
+  ],
+  ["/id/{orgId}/{userId}", "get", "candidateOAuthIdentity", ["200"]],
+  [base + "/composite", "post", "candidateCompositeAtomic", ["200"]],
+  ...(
+    [
+      ["/composite/sobjects", "post", "candidateCollectionsCreate"],
+      ["/composite/sobjects", "patch", "candidateCollectionsUpdate"],
+      ["/composite/sobjects", "delete", "candidateCollectionsDelete"],
+      ["/composite/sobjects/{object}", "get", "candidateCollectionsRetrieve"],
+      [
+        "/composite/sobjects/{object}",
+        "post",
+        "candidateCollectionsRetrievePost",
+      ],
+      [
+        "/composite/sobjects/Account/Compat_Key__c",
+        "patch",
+        "candidateCollectionsUpsertAccount",
+      ],
+    ] as const
+  ).map(([p, m, id]) => [base + p, m, id, ["200"]] as const),
+  ["/services/data", "get", "candidateVersions", ["200"]],
+  [base, "get", "candidateResources", ["200"]],
+  ["/services/oauth2/userinfo", "get", "candidateUserInfo", ["200"]],
+  ...["51", "65"].map(
+    (v) =>
+      [
+        `/services/data/v${v}.0/sobjects/User/{userId}`,
+        "get",
+        `candidateOwnUser${v}`,
+        ["200"],
+      ] as const,
+  ),
+  [base + "/sobjects", "get", "candidateDescribeGlobal", ["200"]],
+  [
+    base + "/sobjects/Organization/describe",
+    "get",
+    "candidateDescribeOrganization",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/Organization/{recordId}",
+    "get",
+    "candidateReadOrganization",
+    ["200"],
+  ],
+  [base + "/sobjects/User/describe", "get", "candidateDescribeUser", ["200"]],
+  [base + "/sobjects/User", "post", "candidateCreateUser", ["201"]],
+  [
+    base + "/sobjects/Profile/describe",
+    "get",
+    "candidateDescribeProfile",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/Profile/{recordId}",
+    "get",
+    "candidateReadProfile",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/PermissionSet/describe",
+    "get",
+    "candidateDescribePermissionSet",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/PermissionSet",
+    "post",
+    "candidateCreatePermissionSet",
+    ["201"],
+  ],
+  [
+    base + "/sobjects/PermissionSet/{recordId}",
+    "get",
+    "candidateReadPermissionSet",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/PermissionSet/{recordId}",
+    "patch",
+    "candidateUpdatePermissionSet",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/PermissionSet/{recordId}",
+    "delete",
+    "candidateDeletePermissionSet",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/ObjectPermissions/describe",
+    "get",
+    "candidateDescribeObjectPermissions",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/ObjectPermissions",
+    "post",
+    "candidateCreateObjectPermissions",
+    ["201"],
+  ],
+  [
+    base + "/sobjects/ObjectPermissions/{recordId}",
+    "get",
+    "candidateReadObjectPermissions",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/ObjectPermissions/{recordId}",
+    "patch",
+    "candidateUpdateObjectPermissions",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/ObjectPermissions/{recordId}",
+    "delete",
+    "candidateDeleteObjectPermissions",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/FieldPermissions/describe",
+    "get",
+    "candidateDescribeFieldPermissions",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/FieldPermissions",
+    "post",
+    "candidateCreateFieldPermissions",
+    ["201"],
+  ],
+  [
+    base + "/sobjects/FieldPermissions/{recordId}",
+    "get",
+    "candidateReadFieldPermissions",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/FieldPermissions/{recordId}",
+    "patch",
+    "candidateUpdateFieldPermissions",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/FieldPermissions/{recordId}",
+    "delete",
+    "candidateDeleteFieldPermissions",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/PermissionSetAssignment/describe",
+    "get",
+    "candidateDescribePermissionSetAssignment",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/PermissionSetAssignment",
+    "post",
+    "candidateCreatePermissionSetAssignment",
+    ["201"],
+  ],
+  [
+    base + "/sobjects/PermissionSetAssignment/{recordId}",
+    "get",
+    "candidateReadPermissionSetAssignment",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/PermissionSetAssignment/{recordId}",
+    "delete",
+    "candidateDeletePermissionSetAssignment",
+    ["204"],
+  ],
+  // Plan 34 sharing objects: describe, create, read, then update/delete as
+  // each object allows.
+  ...(
+    [
+      ["UserRole", true, true],
+      ["Group", true, true],
+      ["GroupMember", false, true],
+      ["AccountShare", true, true],
+      ["ContactShare", true, true],
+    ] as const
+  ).flatMap(([o, update, remove]) => [
+    [
+      base + "/sobjects/" + o + "/describe",
+      "get",
+      "candidateDescribe" + o,
+      ["200"],
+    ] as const,
+    [base + "/sobjects/" + o, "post", "candidateCreate" + o, ["201"]] as const,
+    [
+      base + "/sobjects/" + o + "/{recordId}",
+      "get",
+      "candidateRead" + o,
+      ["200"],
+    ] as const,
+    ...(update
+      ? [
+          [
+            base + "/sobjects/" + o + "/{recordId}",
+            "patch",
+            "candidateUpdate" + o,
+            ["204"],
+          ] as const,
+        ]
+      : []),
+    ...(remove
+      ? [
+          [
+            base + "/sobjects/" + o + "/{recordId}",
+            "delete",
+            "candidateDelete" + o,
+            ["204"],
+          ] as const,
+        ]
+      : []),
+  ]),
+  [base + "/sobjects/User/{userId}", "patch", "candidateUpdateUser", ["204"]],
+  [
+    base + "/candidate/sobjects/{object}/storedFields",
+    "get",
+    "candidateStoredFields",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/{object}/describe",
+    "get",
+    "candidateDescribeDynamic",
+    ["200"],
+  ],
+  [base + "/sobjects/{object}", "post", "candidateCreateDynamic", ["201"]],
+  [
+    base + "/sobjects/{object}/{recordId}",
+    "get",
+    "candidateReadDynamic",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/{object}/{recordId}",
+    "patch",
+    "candidateUpdateDynamic",
+    ["204"],
+  ],
+  [
+    base + "/sobjects/{object}/{recordId}",
+    "delete",
+    "candidateDeleteDynamic",
+    ["204"],
+  ],
+  ...["Account", "Contact"].flatMap((o) => [
+    [
+      base + `/sobjects/${o}/describe`,
+      "get",
+      `candidateDescribe${o}`,
+      ["200"],
+    ] as const,
+    [base + `/sobjects/${o}`, "post", `candidateCreate${o}`, ["201"]] as const,
+    [
+      base + `/sobjects/${o}/{recordId}`,
+      "get",
+      `candidateRead${o}`,
+      ["200"],
+    ] as const,
+    [
+      base + `/sobjects/${o}/{recordId}`,
+      "patch",
+      `candidateUpdate${o}`,
+      ["204"],
+    ] as const,
+    [
+      base + `/sobjects/${o}/{recordId}`,
+      "delete",
+      `candidateDelete${o}`,
+      ["204"],
+    ] as const,
+  ]),
+  [
+    base + "/sobjects/Account/Compat_Key__c/{externalId}",
+    "patch",
+    "candidateUpsertAccount",
+    ["200", "201"],
+  ],
+  [base + "/query", "get", "candidateQuery", ["200"]],
+  [base + "/query/{locator}", "get", "candidateQueryMore", ["200"]],
+  [base + "/openapi.yaml", "get", "candidateOpenAPI", ["200"]],
+];

@@ -142,9 +142,10 @@ test("OAuth schemas are closed offline contracts including errors and Organizati
   });
   assert.equal(error({ error_description: "missing error" }), false);
   for (const item of Object.values(d.paths) as Record<string, any>[])
-    for (const operation of Object.values(item) as Record<string, any>[])
-      if (operation.security === undefined)
-        assert.ok(operation.responses["403"]);
+    for (const [method, operation] of Object.entries(item))
+      if (["get", "post", "patch", "delete"].includes(method))
+        if (operation.security === undefined)
+          assert.ok(operation.responses["403"]);
 });
 
 test("OAuth flows and secured scope failures cannot be removed from the contract", async () => {

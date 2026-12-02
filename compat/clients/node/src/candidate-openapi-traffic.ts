@@ -1,6 +1,7 @@
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ValidateFunction } from "ajv";
 import { validateOpenApi } from "./openapi.ts";
+import { compatibilityPaths } from "./candidate-openapi-shell.ts";
 import type {
   CandidateExchange,
   CandidateTrafficValidator,
@@ -220,7 +221,7 @@ export async function createCandidateTrafficValidator(
     };
     const routes: Route[] = [];
     for (const [path, item] of Object.entries(
-      (d.paths ?? {}) as Record<string, Record<string, any>>,
+      compatibilityPaths(d.paths ?? {}),
     )) {
       if (!path.startsWith("/") || path.includes("?") || path.includes("#"))
         return fail();
