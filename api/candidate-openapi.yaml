@@ -2811,6 +2811,98 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/data/v65.0/sobjects/{object}/describe/layouts:
+    get:
+      operationId: candidateDescribeLayouts
+      x-source: documented
+      description: >-
+        Returns the caller's resolved layout and master record type mapping.
+        Uses the same permissions as object describe. Assigned profile layout,
+        then the layout named <Label> Layout, then a generated layout.
+        Generated layouts use the stable synthetic ID 00h000000000000000,
+        which does not identify a stored row. Unreadable or deleted fields,
+        empty rows and sections, hidden child relationships, and related lists
+        with no readable columns are omitted. Field editability follows effective
+        field and object permissions. Empty edit sections remain empty so clients
+        can fall back to detail sections. Related sort is ascending; a hidden or
+        deleted sort field yields an empty sort array.
+        Unserved properties include buttonLayoutSection, quickActionList,
+        highlightsPanelLayoutSection, miniLayout, multirowEditLayoutSections,
+        feedView, offlineLinks, relatedContent, saveOptions, custom links,
+        non-Field components, related-list buttons/custom, column format/lookupId,
+        record-type picklists/URLs, and non-master record types.
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Caller-filtered page layout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DescribeLayouts"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/{object}/describe/layouts/{recordTypeId}:
+    get:
+      operationId: candidateDescribeLayoutRecordType
+      x-source: documented
+      description: >-
+        Returns a single layout object for the master record type; any other recordTypeId returns 404 NOT_FOUND.
+        Uses the same permissions as object describe. Assigned profile layout,
+        then the layout named <Label> Layout, then a generated layout.
+        Generated layouts use the stable synthetic ID 00h000000000000000,
+        which does not identify a stored row. Unreadable or deleted fields,
+        empty rows and sections, hidden child relationships, and related lists
+        with no readable columns are omitted. Field editability follows effective
+        field and object permissions. Empty edit sections remain empty so clients
+        can fall back to detail sections. Related sort is ascending; a hidden or
+        deleted sort field yields an empty sort array.
+        Unserved properties include buttonLayoutSection, quickActionList,
+        highlightsPanelLayoutSection, miniLayout, multirowEditLayoutSections,
+        feedView, offlineLinks, relatedContent, saveOptions, custom links,
+        non-Field components, related-list buttons/custom, column format/lookupId,
+        record-type picklists/URLs, and non-master record types.
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: recordTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Only 012000000000000AAA (master) is supported.
+      responses:
+        "200":
+          description: Caller-filtered page layout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DescribeLayout"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/sobjects/{object}/describe:
     get:
       operationId: candidateDescribeDynamic
@@ -3065,6 +3157,133 @@ components:
             api: Data API
             id: Identity
   schemas:
+    DescribeLayouts:
+      type: object
+      additionalProperties: false
+      required: [layouts, recordTypeMappings, recordTypeSelectorRequired]
+      properties:
+        layouts:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            $ref: "#/components/schemas/DescribeLayout"
+        recordTypeMappings:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [recordTypeId, layoutId, name, available, defaultRecordTypeMapping, master]
+            properties:
+              recordTypeId: {type: string, const: '012000000000000AAA'}
+              layoutId: {type: string}
+              name: {type: string, const: Master}
+              available: {type: boolean, const: true}
+              defaultRecordTypeMapping: {type: boolean, const: true}
+              master: {type: boolean, const: true}
+        recordTypeSelectorRequired: {type: boolean, const: false}
+    DescribeLayout:
+      type: object
+      additionalProperties: false
+      required: [id, detailLayoutSections, editLayoutSections, relatedLists]
+      properties:
+        id: {type: string}
+        detailLayoutSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LayoutSection"
+        editLayoutSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LayoutSection"
+        relatedLists:
+          type: array
+          items:
+            $ref: "#/components/schemas/LayoutRelatedList"
+    LayoutSection:
+      type: object
+      additionalProperties: false
+      required: [heading, useHeading, columns, rows, layoutRows]
+      properties:
+        heading: {type: string}
+        useHeading: {type: boolean}
+        columns: {type: integer, enum: [1, 2]}
+        rows: {type: integer, minimum: 1}
+        layoutRows:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [layoutItems]
+            properties:
+              layoutItems:
+                type: array
+                minItems: 1
+                maxItems: 2
+                items:
+                  $ref: "#/components/schemas/LayoutItem"
+    LayoutItem:
+      type: object
+      additionalProperties: false
+      required: [label, editableForNew, editableForUpdate, required, placeholder, layoutComponents]
+      properties:
+        label: {type: string}
+        editableForNew: {type: boolean}
+        editableForUpdate: {type: boolean}
+        required:
+          type: boolean
+          description: True for createable, non-nillable fields without a create default.
+        placeholder: {type: boolean, const: false}
+        layoutComponents:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, value]
+            properties:
+              type: {type: string, const: Field}
+              value: {type: string}
+    LayoutRelatedList:
+      type: object
+      additionalProperties: false
+      required: [name, label, sobject, field, columns, limitRows, sort]
+      properties:
+        name: {type: string}
+        label: {type: string}
+        sobject: {type: string}
+        field: {type: string}
+        limitRows: {type: integer, minimum: 1, maximum: 50}
+        columns:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, fieldApiName, name, label]
+            properties:
+              field:
+                type: string
+                description: Qualified child object and field API name, e.g. Contact.Name.
+              fieldApiName: {type: string}
+              name:
+                type: string
+                description: Unqualified field API name for querying the child object.
+              label: {type: string}
+        sort:
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [column, ascending]
+            properties:
+              column: {type: string}
+              ascending: {type: boolean, const: true}
     BrowserSessionError:
       type: object
       additionalProperties: false
