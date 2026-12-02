@@ -1,8 +1,10 @@
+import { previewDestination } from './navigation.ts';
 import type { Component } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 export function appRoutes(components: Record<string, Component>): RouteRecordRaw[] {
   const placeholder = components.placeholder ?? {};
   return [
+    { path: '/preview/:pathMatch(.*)*', redirect: to => ({ path: previewDestination(to.path), query: to.query, hash: to.hash }) },
     { path: '/signed-out', component: components.signedOut ?? {} },
     { path: '/', component: components.frame ?? {}, children: [
       { path: '', component: components.home ?? {} },

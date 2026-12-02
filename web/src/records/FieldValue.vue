@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { valueDirection } from './direction.ts';
 import { computed } from 'vue';
 import type { Field, RecordData } from '../api.ts';
 import { formatValue } from './fields.ts';
@@ -25,5 +26,5 @@ const text = computed(() => {
 </script>
 <template>
   <RouterLink v-if="field.type === 'reference' && link.to" :to="link.to"><bdi>{{ text }}</bdi></RouterLink>
-  <bdi v-else>{{ text }}</bdi>
+  <bdi v-else :dir="valueDirection(field)">{{ text }}</bdi>
 </template>

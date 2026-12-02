@@ -72,5 +72,12 @@
   "form.unsavedTitle": "שינויים שלא נשמרו",
   "form.unsavedHint": "לצאת מהטופס ולבטל את השינויים שלא נשמרו?",
   "form.keepEditing": "המשך עריכה",
-  "form.discard": "בטל שינויים"
+  "form.discard": "בטל שינויים",
+  "a11y.rowsLoaded": "נטענו {count} רשומות",
+  "a11y.sorted": "מיון לפי {field}, {direction}",
+  "a11y.ascending": "בסדר עולה",
+  "a11y.descending": "בסדר יורד",
+  "a11y.formErrors": "בטופס יש {count} שגיאות",
+  "a11y.saved": "הרשומה נשמרה",
+  "a11y.deleted": "הרשומה נמחקה"
 }

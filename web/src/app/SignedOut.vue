@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router';
 import { t } from '../i18n';
+import { sessionEndedRedirect } from './routing';
 import { signIn, signOut } from '../session';
 import './app.css';
 const route = useRoute();
 const router = useRouter();
 async function retryLogout() {
-  try { await signOut(); } catch { await router.replace({ path: "/signed-out", query: { logoutError: "1" } }); }
+  const target = sessionEndedRedirect(route, 'signedOut', true);
+  try { await signOut(); } catch { if (target) await router.replace(target); }
 }
 function login() {
   const target = typeof route.query.return === 'string' ? route.query.return : '#/';

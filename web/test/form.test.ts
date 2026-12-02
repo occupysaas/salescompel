@@ -2,6 +2,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { parentPrefill } from '../src/records/form.ts';
 import { reactive } from 'vue';
+import { actionAnnouncement } from '../src/app/announcements.ts';
 import { FormState } from '../src/records/form-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
 import type { Description, Field } from '../src/api.ts';
@@ -44,6 +45,7 @@ test('create loads edit layout, prefill and 200 lookup options; saves only visib
   assert.ok(queries.some(q => q.includes('LIMIT 200'))); assert.equal(state.lookupOptions.Parent__c[0]?.name, 'Parent');
   state.values.Name = 'Created'; state.values.Locked = 'Attack'; state.values.Absent = 'Attack'; state.values.Amount = '1234567890123456.79';
   assert.equal(state.dirty, true); assert.equal(await state.save(), id);
+  assert.equal(actionAnnouncement.value, 'a11y.saved');
   assert.equal(path, '/services/data/v65.0/sobjects/Child__c'); assert.equal(method, 'POST');
   assert.match(body, /"Amount":1234567890123456.79/);
   assert.deepEqual(JSON.parse(body), { Name: 'Created', Parent__c: id, Amount: 1234567890123456.79, Multi: null });
@@ -62,7 +64,8 @@ test('server field errors attach to writable visible fields; other errors remain
   await setup((_url, init) => init?.method === 'POST' ? Response.json([{ errorCode: 'INVALID_FIELD', fields, message: 'private' }], { status: 400 }) : undefined);
   const state = new FormState(); await state.open('Child__c'); state.values.Name = 'Draft';
   assert.equal(await state.save(), null); assert.deepEqual(state.fieldErrors, { Name: 'INVALID_FIELD', Parent__c: 'INVALID_FIELD' }); assert.equal(state.error, ''); assert.equal(state.dirty, true);
-  fields = ['Secret']; await state.save(); assert.equal(state.error, 'INVALID_FIELD'); assert.deepEqual(state.fieldErrors, {});
+  assert.equal(state.errorCount, 2);
+  fields = ['Secret']; await state.save(); assert.equal(state.error, 'INVALID_FIELD'); assert.deepEqual(state.fieldErrors, {}); assert.equal(state.errorCount, 1);
 });
 test('404 is not-found; failed lookup queries retain manual entry; late loads cannot overwrite another form', async () => {
   await setup(url => url.endsWith('/'+id) ? Response.json([{ errorCode: 'NOT_FOUND' }], { status: 404 }) : undefined);
