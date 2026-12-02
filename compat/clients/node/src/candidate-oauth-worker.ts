@@ -18,6 +18,7 @@ import { createFixture } from "./candidate-acceptance-fixtures.ts";
 import { redactOAuthEvidence } from "./candidate-oauth.ts";
 import { permissionFlows } from "./candidate-permissions.ts";
 import { sharingFlows } from "./candidate-sharing.ts";
+import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
 import {
   addSecret,
@@ -403,6 +404,7 @@ async function main(c: GateContext) {
     const restricted = users.restricted;
     await permissionFlows(c, { ...flows, sfEnv, account, restricted, passed });
     await sharingFlows(c, { ...flows, passed });
+    await layoutFlows(c, { ...flows, passed });
     await evidenceScan(c);
     const result = stepResult(c, "oauth", steps);
     ensure(
