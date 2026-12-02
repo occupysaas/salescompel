@@ -9,6 +9,123 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /candidate/session/start:
+    x-candidate-extension: true
+    get:
+      operationId: candidateSessionStart
+      summary: Begin first-party browser sign-in with PKCE
+      security: []
+      parameters:
+        - name: return
+          in: query
+          description: App hash route. Invalid or foreign routes become "#/".
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to OAuth authorization; sets sc_session_req (HttpOnly, SameSite=Strict, ten minutes, Path=/candidate/session/callback).
+          headers:
+            Location:
+              schema:
+                type: string
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /candidate/session/callback:
+    x-candidate-extension: true
+    get:
+      operationId: candidateSessionCallback
+      summary: Validate state and exchange the authorization code server-side
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: sc_session_req
+          in: cookie
+          required: true
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Sets sc_session refresh cookie (HttpOnly, SameSite=Strict, Path=/candidate/session), clears the request cookie, and redirects to the saved app route. Cookies are Secure except on loopback HTTP.
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          description: Missing, expired or invalid state, request cookie or code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrowserSessionError"
+        "405":
+          $ref: "#/components/responses/MethodError"
+  /candidate/session/token:
+    x-candidate-extension: true
+    post:
+      operationId: candidateSessionToken
+      summary: Issue an access token from the first-party refresh cookie
+      security:
+        - browserSession: []
+      parameters:
+        - $ref: "#/components/parameters/SessionHeader"
+        - $ref: "#/components/parameters/SessionOrigin"
+      responses:
+        "200":
+          description: Access token and current user settings; Cache-Control no-store. The refresh token is never returned in the body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrowserSessionToken"
+        "401":
+          description: No valid session; clears the refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrowserSessionError"
+        "403":
+          description: Missing or invalid session header or Origin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrowserSessionError"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /candidate/session/logout:
+    x-candidate-extension: true
+    post:
+      operationId: candidateSessionLogout
+      summary: Revoke the browser refresh token and clear its cookie
+      security:
+        - browserSession: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/SessionHeader"
+        - $ref: "#/components/parameters/SessionOrigin"
+      responses:
+        "204":
+          description: Session revoked or already absent; clears sc_session with Max-Age=0
+        "403":
+          description: Missing or invalid session header or Origin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrowserSessionError"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data:
     get:
       operationId: candidateVersions
@@ -2906,7 +3023,27 @@ paths:
             minLength: 1
       description: "Candidate default: tenant-defined objects and typed fields. Describe and server-side validation enforce the tenant catalog; schema writes are operator-only."
 components:
+  parameters:
+    SessionHeader:
+      name: X-SalesCompel-Session
+      in: header
+      required: true
+      schema:
+        type: string
+        const: "1"
+    SessionOrigin:
+      name: Origin
+      in: header
+      required: true
+      description: Must exactly equal the configured public URL, including scheme, host and port. Missing Origin is rejected.
+      schema:
+        type: string
   securitySchemes:
+    browserSession:
+      type: apiKey
+      in: cookie
+      name: sc_session
+      description: First-party HttpOnly refresh cookie, SameSite=Strict, Secure except on loopback HTTP; Path=/candidate/session.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2928,6 +3065,41 @@ components:
             api: Data API
             id: Identity
   schemas:
+    BrowserSessionError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [no_session, forbidden, invalid_request]
+    BrowserSessionToken:
+      type: object
+      additionalProperties: false
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          description: Access token lifetime in seconds
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, name, username, language, locale, timeZone]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            username:
+              type: string
+            language:
+              type: string
+            locale:
+              type: string
+            timeZone:
+              type: string
     Error:
       type: object
       additionalProperties: false

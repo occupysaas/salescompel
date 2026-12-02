@@ -154,7 +154,7 @@ func handleToken(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		}
 		id = claims.Issuer
 	}
-	a, e := s.LookupApp(r.Context(), id)
+	a, e := o.lookupApp(r.Context(), s, id)
 	if e != nil || !a.Active {
 		code := "invalid_client_id"
 		if grant == jwtGrant {
@@ -272,7 +272,7 @@ func handleIntrospect(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 		writeOAuthError(w, e)
 		return
 	}
-	a, e := s.LookupApp(r.Context(), id)
+	a, e := o.lookupApp(r.Context(), s, id)
 	if e != nil || !a.Active || !validClientSecret(a, sec) {
 		writeOAuthError(w, grantError("invalid_client"))
 		return

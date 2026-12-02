@@ -357,8 +357,8 @@ func (s *Store) CreateApp(ctx context.Context, in AppInput, now time.Time) (stri
 	return id, secret, nil
 }
 func (s *Store) LookupApp(ctx context.Context, id string) (OAuthApp, error) {
-	if id == PlatformCLIClientID {
-		return OAuthApp{ClientID: id, Name: id, Public: true, Active: true, RedirectURIs: []string{"http://localhost:1717/OauthRedirect"}, Grants: []string{"authorization_code", "refresh_token"}, Scopes: []string{"api", "web", "refresh_token"}}, nil
+	if a, ok := builtInClient(id); ok {
+		return a, nil
 	}
 	var a OAuthApp
 	e := s.authPool().QueryRow(ctx, "SELECT client_id,tenant_id,name,secret_hash,jwt_cert_pem,COALESCE(run_as_user_id,''),public,active,redirect_uris,grants,scopes FROM oauth_apps WHERE client_id=$1", id).Scan(&a.ClientID, &a.Tenant, &a.Name, &a.SecretHash, &a.JWTCertPEM, &a.RunAsUserID, &a.Public, &a.Active, &a.RedirectURIs, &a.Grants, &a.Scopes)
