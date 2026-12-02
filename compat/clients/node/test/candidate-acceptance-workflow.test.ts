@@ -69,6 +69,7 @@ test("platform workflow runs only on plan branches, pull requests and dispatch",
 test("platform matrix comes from the groups job", () => {
   const groups = platform.jobs.groups;
   assert.ok(groups);
+  assert.equal(groups["timeout-minutes"], 10);
   const discovery = groups.steps.find((step) => step.id === "groups")!;
   assert.match(
     discovery.run!,
@@ -103,12 +104,17 @@ test("platform matrix comes from the groups job", () => {
   );
 });
 
-test("dispatch group input reaches the shell only through env", () => {
-  for (const job of Object.values(platform.jobs)) {
-    for (const step of job.steps) {
-      assert.doesNotMatch(step.run ?? "", /\$\{\{[^}]*inputs\.group/);
+test("workflow run strings reject all GitHub expression interpolation", () => {
+  for (const name of ["platform", "compat"]) {
+    for (const [id, job] of Object.entries(load(name).jobs)) {
+      for (const step of job.steps) {
+        assert.doesNotMatch(step.run ?? "", /\$\{\{/, `${name}.${id}`);
+      }
     }
   }
+});
+
+test("dispatch group input reaches the shell only through env", () => {
   const select = platform.jobs.groups.steps.find(
     (step) => step.id === "groups",
   )!;
@@ -163,6 +169,7 @@ test("group selection accepts registered groups and rejects shell payloads", asy
 test("combine job runs even when a group fails", () => {
   const combine = platform.jobs.combine;
   assert.ok(combine);
+  assert.equal(combine["timeout-minutes"], 10);
   assert.equal(combine.needs, "acceptance");
   assert.equal(combine.if, "always() && inputs.group == ''");
   const download = combine.steps.find(
