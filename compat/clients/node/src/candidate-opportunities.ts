@@ -5,7 +5,8 @@ import { join } from "node:path";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
-import type { SalesforceCli } from "./candidate-oauth-worker-clients.ts";
+import { sfAs } from "./candidate-permissions.ts";
+import { opportunityCli } from "./candidate-opportunity-cli.ts";
 import { sharingUser } from "./candidate-sharing.ts";
 import { withOpportunitySharing } from "./candidate-opportunity-sharing.ts";
 import {
@@ -198,7 +199,7 @@ async function pythonQuery(c: GateContext, token: string, query: string) {
 
 export async function opportunityFlows(
   c: GateContext,
-  o: Parameters<typeof sharingUser>[1] & { sf: SalesforceCli },
+  o: Parameters<typeof sharingUser>[1] & { sfEnv: NodeJS.ProcessEnv },
 ) {
   const context = { step: "jsforce-describe", check: "start" };
   return withOpportunityDiagnostics(context, async () => {
@@ -312,6 +313,14 @@ export async function opportunityFlows(
     );
     passed("python-history");
     context.step = "cli-create";
+    context.check = "login-access-token";
+    assert.ok(o.admin.accessToken);
+    const adminEnv = { ...o.sfEnv, SF_ACCESS_TOKEN: o.admin.accessToken };
+    const sf = await opportunityCli(
+      (args) => sfAs(c, adminEnv, args),
+      c.runId,
+      c.url,
+    );
     context.check = "create-record";
     const cliName = name + " cli";
     const cli = await trackFixtureAttempt(
@@ -325,43 +334,14 @@ export async function opportunityFlows(
         names: [cliName],
         kind: "intent",
       },
-      async () => {
-        const response = await o.sf([
-          "data",
-          "create",
-          "record",
-          "--api-version",
-          "65.0",
-          "--target-org",
-          "oauth-" + c.runId,
-          "-s",
-          "Opportunity",
-          "--values",
-          `Name='${cliName}' StageName=Prospecting CloseDate=2026-12-31`,
-        ]);
-        return response.result as { id: string; success: boolean };
-      },
+      () => sf.create(cliName),
     );
     assert.ok(cli.success && cli.id);
     context.check = "query-round-trip";
-    const cliRows = await o.sf([
-      "data",
-      "query",
-      "--api-version",
-      "65.0",
-      "--target-org",
-      "oauth-" + c.runId,
-      "--query",
-      `SELECT Id, Name, StageName FROM Opportunity WHERE Id = '${cli.id}'`,
-    ]);
-    assert.ok(cliRows.result);
-    assertVisible(
-      cliRows.result as { records: Row[]; totalSize: number },
-      cli.id,
-      true,
-    );
-    assert.equal(cliRows.result.records[0].Name, cliName);
-    assert.equal(cliRows.result.records[0].StageName, "Prospecting");
+    const cliRows = await sf.query(cli.id);
+    assertVisible(cliRows, cli.id, true);
+    assert.equal(cliRows.records[0].Name, cliName);
+    assert.equal(cliRows.records[0].StageName, "Prospecting");
     passed("cli-create");
     context.step = "history-refused";
     context.check = "history-write-error-code";

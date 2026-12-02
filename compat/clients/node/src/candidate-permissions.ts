@@ -99,7 +99,7 @@ async function compatSet(admin: Connection, name: string) {
   return set.id!;
 }
 
-async function sfAs(c: GateContext, env: NodeJS.ProcessEnv, args: string[]) {
+export async function sfAs(c: GateContext, env: NodeJS.ProcessEnv, args: string[]) {
   let stdout = "";
   const r = await runCommand(
     {

@@ -46,6 +46,22 @@ test('SSR path has a current ordered step, hides actions without edit and render
       assert.match(dialog, /Won label/); assert.match(dialog, /Lost label/);
       assert.doesNotMatch(await render(Dialog, { stages, busy: false, error: 'INVALID_STAGE' }), /role="alert"/);
     }
+    // Verify the read-only browser assertions without launching a browser.
+    i18n.global.locale.value = 'en_US'; language.value = 'en_US';
+    const names = ['Prospecting', 'Qualification', 'Needs Analysis', 'Value Proposition', 'ID Decision Makers', 'Perception Analysis', 'Proposal/Price Quote', 'Negotiation/Review', 'Closed Won', 'Closed Lost'];
+    const seeded = names.map((name, index) => ({ ApiName: name, MasterLabel: name, SortOrder: index + 1, IsClosed: index >= 8, IsWon: index === 8 }));
+    const readOnlyPath = await render(Path, { stages: seeded, current: 'Prospecting', canEdit: false, busy: false });
+    const buttons = [...readOnlyPath.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
+    assert.equal(buttons.length, 9);
+    assert.ok(buttons.every(button => button[1].includes('aria-disabled="true"')));
+    const current = buttons.filter(button => button[1].includes('aria-current="step"'));
+    assert.equal(current.length, 1);
+    assert.equal(current[0][2].replace(/<[^>]*>/g, '').trim(), 'Prospecting');
+    assert.match(readOnlyPath, /<section[^>]*aria-label="Sales path"/);
+    assert.doesNotMatch(readOnlyPath, /data-path-action|<dialog/);
+    const readOnlyState = { object: 'Opportunity', id: '006000000000001AAA', stages: seeded, record: { Name: 'Read-only deal', StageName: 'Prospecting' }, canEditStage: false, savingStage: false, description: { name: 'Opportunity', fields: [{ name: 'Name', nameField: true }], updateable: false, createable: false }, sections: [], related: [], stored: [], currency: 'USD' };
+    const readOnlyView = await render({ render: () => h('main', [h(View, { state: readOnlyState })]) }, {});
+    assert.match(readOnlyView, /<main><section[^>]*>[\s\S]*?<h1[^>]*><bdi>Read-only deal<\/bdi><\/h1>/);
     const labels = [{ value: 'start', label: 'Describe start' }, { value: 'won', label: 'Describe won' }];
     assert.match(await render(Path, { stages, current: 'start', canEdit: true, busy: false, labels }), /Describe start/);
     assert.match(await render(Path, { stages, current: 'won', canEdit: true, busy: false, labels }), /Describe won/);

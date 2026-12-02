@@ -59,7 +59,7 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   expect(axe.violations).toEqual([]);
 });
 
-test('opportunity read-only path', async ({ page, request }) => {
+test('opportunity read-only path', async ({ page, users }) => {
   const tag = `p38-readonly-${process.env.CANDIDATE_RUN_ID}-${randomBytes(4).toString('hex')}`;
   const username = tag + '@example.invalid';
   const password = 'P38!' + randomBytes(24).toString('hex');
@@ -71,8 +71,18 @@ test('opportunity read-only path', async ({ page, request }) => {
   const retained = JSON.parse(readFileSync(principals, 'utf8'));
   retained.users.push(id);
   writeFileSync(principals, JSON.stringify(retained), { mode: 0o600 });
-  const { id: opportunity } = await (await createBrowserFixture(request, 'Opportunity', { Name: tag, StageName: 'Prospecting', CloseDate: '2026-12-31' })).json();
+  // History.CreatedById requires a real setup User. The harness's provisioned
+  // token has a synthetic principal, so create through the admin browser session.
+  await signIn(page, users.admin, '#/o/Opportunity/new');
+  await page.getByLabel('Opportunity Name', { exact: true }).fill(tag);
+  await page.getByLabel('Close Date', { exact: true }).fill('2026-12-31');
+  await page.getByLabel('Stage', { exact: true }).selectOption('Prospecting');
+  await save(page);
+  const opportunity = page.url().split('/').at(-1)!;
+  await page.locator('.p-sidebar-bottom button').click();
+  await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, { id, username, password }, `#/r/Opportunity/${opportunity}`);
+  await page.locator('header select').first().selectOption('en_US');
   const path = page.getByRole('region', { name: messagesFor('en_US')['path.label'], exact: true });
   await expect(path).toBeVisible();
   await expect(path.locator('ol button')).toHaveCount(9);

@@ -406,7 +406,7 @@ async function main(c: GateContext) {
     await permissionFlows(c, { ...flows, sfEnv, account, restricted, passed });
     await sharingFlows(c, { ...flows, passed });
     await layoutFlows(c, { ...flows, passed });
-    await opportunityFlows(c, { ...flows, sf, passed });
+    await opportunityFlows(c, { ...flows, sfEnv, passed });
     await evidenceScan(c);
     const result = stepResult(c, "oauth", steps);
     ensure(
