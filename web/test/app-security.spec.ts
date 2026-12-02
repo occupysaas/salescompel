@@ -56,7 +56,7 @@ test('session ends when the user is deactivated', async ({ page, request, users 
   try {
     await page.locator('main a[href="#/o/Account"]').click();
     await expect(page).toHaveURL(/#\/signed-out\?.*reason=expired/);
-    await expect(page.getByRole('status')).toContainText('session');
+    await expect(page.locator('main').getByRole('status')).toContainText('session');
     await expect(page.locator('table, form')).toHaveCount(0);
   } finally {
     await api(request, `sobjects/User/${users.restricted.id}`, 'PATCH', { IsActive: true });
