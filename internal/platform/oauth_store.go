@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"net/url"
+	"salescompel/internal/layout"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
@@ -105,6 +106,9 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 		return "", e
 	}
 	if e = metadata.SeedTenant(ctx, tx, tenant); e != nil {
+		return "", e
+	}
+	if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
 		return "", e
 	}
 	if _, e = tx.Exec(ctx, "INSERT INTO users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$4,$5,$6)", id, tenant, username, strings.ToLower(username), h, role); e != nil {

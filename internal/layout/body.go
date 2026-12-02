@@ -1,0 +1,50 @@
+// Package layout stores page placement independently of caller permissions.
+package layout
+
+type Body struct {
+	Version int           `json:"version"`
+	Detail  []Section     `json:"detailSections"`
+	Edit    []Section     `json:"editSections"`
+	Related []RelatedList `json:"relatedLists"`
+}
+type Section struct {
+	Heading    string     `json:"heading"`
+	UseHeading bool       `json:"useHeading"`
+	Columns    int        `json:"columns"`
+	Rows       [][]string `json:"rows"`
+}
+type RelatedList struct {
+	Relationship string   `json:"relationship"`
+	Columns      []string `json:"columns"`
+	Sort         string   `json:"sort"`
+	Limit        int      `json:"limit"`
+}
+
+func section(heading string, columns int, fields ...string) Section {
+	s := Section{Heading: heading, UseHeading: true, Columns: columns, Rows: [][]string{}}
+	for i := 0; i < len(fields); i += columns {
+		end := i + columns
+		if end > len(fields) {
+			end = len(fields)
+		}
+		s.Rows = append(s.Rows, fields[i:end])
+	}
+	return s
+}
+
+// DefaultBody returns a fresh seeded layout, with empty edit sections so forms
+// fall back to detail sections. Unknown objects have no seeded layout.
+func DefaultBody(object string) Body {
+	b := Body{Version: 1, Detail: []Section{}, Edit: []Section{}, Related: []RelatedList{}}
+	switch object {
+	case "Account":
+		b.Detail = []Section{
+			section("Account Information", 2, "Name", "OwnerId", "Phone", "Website", "Type", "Industry", "Compat_Text__c", "Compat_Key__c", "Fax", "AnnualRevenue", "NumberOfEmployees", "Description"),
+			section("Address Information", 2, "BillingAddress", "ShippingAddress"),
+		}
+		b.Related = []RelatedList{{Relationship: "Contacts", Columns: []string{"Name", "Title", "Email", "Phone"}, Sort: "Name", Limit: 5}}
+	case "Contact":
+		b.Detail = []Section{section("Contact Information", 2, "Name", "AccountId", "OwnerId", "Title", "Email", "Phone"), section("Address Information", 1, "MailingAddress")}
+	}
+	return b
+}
