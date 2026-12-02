@@ -1,9 +1,12 @@
-import { test, afterEach } from 'node:test';
+import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectListState, cell } from '../src/records/list-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
 import type { Field } from '../src/api.ts';
 const originalFetch = globalThis.fetch;
+const originalLocation = globalThis.location;
+beforeEach(() => { Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') }); });
+afterEach(() => { Object.defineProperty(globalThis, 'location', { configurable: true, value: originalLocation }); });
 afterEach(async () => { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = originalFetch; });
 async function setup(query: (path: string) => Promise<Response>) {
   globalThis.fetch = async path => {
@@ -44,4 +47,36 @@ test('name and lookup links use canonical public record URLs; null lookups have 
   assert.deepEqual(cell('Thing__c', { Id: '001', Name: 'Example' }, name), { text: 'Example', to: '/r/Thing__c/001' });
   assert.deepEqual(cell('Thing__c', { Owner: { Name: 'Person', attributes: { url: '/services/data/v65.0/sobjects/User/005' } } }, owner), { text: 'Person', to: '/r/User/005' });
   assert.deepEqual(cell('Thing__c', { Owner: null }, owner), { text: '—' });
+});
+for (const locator of [
+  '/services/data/v65.0/query/../../../../x',
+  '/services/data/v65.0/query/../query/safe',
+  '/services/data/v65.0/query/%2e%2e/query/safe',
+  '/services/data/v65.0/query/%2E%2E/query/safe',
+  '/services/data/v65.0/query/..\\query\\safe',
+  '/services/data/v65.0/query//safe',
+  '//app.example.test/services/data/v65.0/query/safe',
+  'https://elsewhere.test/services/data/v65.0/query/safe',
+  '/services/data/v65.0/query/safe?extra=1',
+  '/services/data/v65.0/query/safe#extra',
+  'query?anything',
+]) test(`rejects unsafe locator without a Bearer request: ${locator}`, async () => {
+  const oldLocation = globalThis.location;
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
+  try {
+    const paths: string[] = [];
+    await setup(async path => { paths.push(path); return Response.json({ records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: locator }); });
+    const state = new ObjectListState(); await state.open('Thing__c'); await state.more();
+    assert.equal(paths.length, 1); assert.equal(state.error, 'REQUEST_FAILED'); assert.equal(state.rows.length, 50);
+  } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
+});
+for (const locator of ['/services/data/v64.0/query/abc-123', 'https://app.example.test/services/data/v64.0/query/abc-123']) test(`accepts same-origin locator and uses our API version: ${locator}`, async () => {
+  const oldLocation = globalThis.location;
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
+  try {
+    const paths: string[] = [];
+    await setup(async path => { paths.push(path); return Response.json(path.includes('?') ? { records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: locator } : { records: [{ Id: 'last' }] }); });
+    const state = new ObjectListState(); await state.open('Thing__c'); await state.more();
+    assert.deepEqual(paths.slice(1), ['/services/data/v65.0/query/abc-123']); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
+  } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
 });

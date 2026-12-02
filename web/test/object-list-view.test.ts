@@ -7,7 +7,7 @@ import { renderToString } from 'vue/server-renderer';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { readFile } from 'node:fs/promises';
 test('list view renders sorting, links, permission and localized loading, empty and safe errors', async () => {
-  const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: '/tmp/p36-t8-vite-cache', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null }, appType: 'custom' });
+  const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: '/tmp/p36-t8-vite-cache', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
   try {
     const { default: View } = await server.ssrLoadModule('/src/records/ObjectListView.vue');
     const { ObjectListState } = await server.ssrLoadModule('/src/records/list-state.ts');

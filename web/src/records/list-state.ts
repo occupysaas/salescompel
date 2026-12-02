@@ -40,15 +40,20 @@ export class ObjectListState {
   private async first(version: number): Promise<void> {
     const cols = this.columns.some(f => f.name === this.sort) ? this.columns : [...this.columns, { name: 'Id', type: 'id' } as Field];
     const query = listQuery(this.object, cols, this.sort, this.direction);
-    await this.fetchPage(`query?q=${encodeURIComponent(query)}`, version);
+    const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
+    this.acceptPage(page, version);
     if (version === this.version) this.rows = this.buffered.splice(0, 50);
   }
   private async fetchPage(path: string, version: number): Promise<void> {
-    // Locators are public API paths; never send a token to a supplied origin.
-    const prefix = '/services/data/v65.0/';
-    if (path.startsWith(prefix)) path = path.slice(prefix.length);
-    if (!path.startsWith('query/') && !path.startsWith('query?')) throw new Error('INVALID_LOCATOR');
-    const page = await api<QueryPage>(path);
+    // Reject ambiguous raw paths before URL parsing can normalize traversal.
+    if (/[\\%\s]/.test(path) || path.includes('..') || /(^|\/)\.(\/|$)/.test(path) || path.startsWith('//')) throw new Error('INVALID_LOCATOR');
+    const url = new URL(path, location.origin);
+    const match = url.pathname.match(/^\/services\/data\/v\d+\.\d+\/query\/([A-Za-z0-9-]+)$/);
+    if (url.origin !== location.origin || !match || url.search || url.hash || url.username || url.password) throw new Error('INVALID_LOCATOR');
+    const page = await api<QueryPage>(`query/${match[1]}`);
+    this.acceptPage(page, version);
+  }
+  private acceptPage(page: QueryPage, version: number): void {
     if (version !== this.version) return;
     this.buffered.push(...page.records);
     this.next = page.nextRecordsUrl ?? '';

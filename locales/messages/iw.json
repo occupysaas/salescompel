@@ -67,5 +67,6 @@
   "app.signOut": "יציאה",
   "app.logoutError": "לא ניתן לאשר את היציאה. נסו שוב.",
   "list.loadMore": "טעינת עוד",
-  "list.empty": "אין רשומות להצגה."
+  "list.empty": "אין רשומות להצגה.",
+  "app.serverUnavailable": "לא ניתן להתחבר לשרת. נסו שוב."
 }

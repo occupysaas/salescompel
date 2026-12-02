@@ -77,6 +77,8 @@ async function refresh(): Promise<SessionUser | null> {
     } catch (error) {
       if (current !== generation) return null;
       refreshError = error;
+      // First-load recovery belongs to the visible Retry action, not a hidden timer.
+      if (!initialized && !token) throw error;
       const delay = [5000, 15000, 60000][Math.min(failures++, 2)]!;
       retryAt = Date.now() + delay;
       schedule(delay);

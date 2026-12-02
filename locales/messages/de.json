@@ -67,5 +67,6 @@
   "app.signOut": "Abmelden",
   "app.logoutError": "Die Abmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
   "list.loadMore": "Mehr laden",
-  "list.empty": "Keine Datensätze vorhanden."
+  "list.empty": "Keine Datensätze vorhanden.",
+  "app.serverUnavailable": "Der Server ist nicht erreichbar. Bitte versuchen Sie es erneut."
 }

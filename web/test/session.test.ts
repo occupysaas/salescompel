@@ -134,3 +134,17 @@ test('overlapping logouts keep bootstrap blocked until every logout finishes', a
   try { assert.equal(await session.bootstrap(), null); }
   finally { finishes[1]!(new Response(null, { status: 204 })); await second; }
 });
+for (const failure of ['network', '503']) test(`first bootstrap rejects ${failure} without signing out or creating a hidden session`, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100000 });
+  let calls = 0; const reasons: string[] = [];
+  const off = session.onSessionEnded(reason => reasons.push(reason));
+  globalThis.fetch = async () => { calls++; if (failure === 'network') throw new Error('offline'); return new Response(null, { status: 503 }); };
+  try {
+    await assert.rejects(session.bootstrap(), /offline|503/);
+    await assert.rejects(session.accessToken(), /offline|503/);
+    globalThis.fetch = async () => { calls++; return token('retry'); };
+    t.mock.timers.tick(120000); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls, 1); assert.deepEqual(reasons, []);
+    assert.deepEqual(await session.bootstrap(), user); assert.equal(await session.accessToken(), 'retry');
+  } finally { off(); }
+});

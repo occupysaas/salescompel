@@ -44,3 +44,14 @@ test('initial session expiry does not cancel the pending deep-link guard', async
   assert.equal(sessionEndedRedirect({ path: '/', fullPath: '/', query: {}, matched: [] }, 'expired'), null);
   assert.deepEqual(sessionEndedRedirect({ path: '/r/Thing__c/001', fullPath: '/r/Thing__c/001', query: {}, matched: [{}] }, 'expired'), { path: '/signed-out', query: { return: '#/r/Thing__c/001', reason: 'expired' } });
 });
+test('first-load failure shows unavailable with the deep link and allows Retry to recover', async () => {
+  let failed = true; let calls = 0;
+  const { router } = setup(async () => { calls++; if (failed) throw new Error('offline'); return user; });
+  await router.push('/r/Thing__c/001?x=1');
+  assert.equal(router.currentRoute.value.path, '/unavailable');
+  assert.equal(router.currentRoute.value.query.return, '/r/Thing__c/001?x=1');
+  assert.equal(calls, 1);
+  failed = false;
+  await router.replace(String(router.currentRoute.value.query.return));
+  assert.equal(router.currentRoute.value.fullPath, '/r/Thing__c/001?x=1');
+});

@@ -11,8 +11,11 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
   return {
     reset() { languageUser = ''; },
     async beforeEach(to) {
-      if (to.path.startsWith('/preview/') || to.path === '/preview' || to.path === '/signed-out') return;
-      const user = await services.bootstrap();
+      if (to.path.startsWith('/preview/') || to.path === '/preview' || to.path === '/signed-out' || to.path === '/unavailable') return;
+      const unavailable = { path: '/unavailable', query: { return: to.fullPath }, replace: true };
+      let user: SessionUser | null;
+      try { user = await services.bootstrap(); }
+      catch { return unavailable; }
       if (!user) return signedOutRedirect(to.fullPath);
       const identity = `${user.id}:${user.language}`;
       if (identity !== languageUser) {
@@ -32,8 +35,10 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
           }
         }
       } catch {
-        if (!(await services.bootstrap())) return { path: '/signed-out', query: { return: `#${to.fullPath}`, reason: 'expired' } };
-        return { path: '/unavailable', replace: true };
+        try {
+          if (!(await services.bootstrap())) return { path: '/signed-out', query: { return: `#${to.fullPath}`, reason: 'expired' } };
+        } catch { return unavailable; }
+        return unavailable;
       }
     },
   };
