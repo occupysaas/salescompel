@@ -174,8 +174,8 @@ Salesforce resources. The constant public client `SalesCompelWeb` uses
 | Method and path | Behavior |
 | --- | --- |
 | `GET /candidate/session/start` | Make PKCE verifier and state, sign a short-lived request cookie, validate optional `return` against allowed app hash routes, redirect to OAuth authorize. |
-| `GET /candidate/session/callback` | Validate cookie signature, expiry and state; redeem the code server-side; set refresh cookie and redirect to the saved app route. Clear request cookie even on failure. |
-| `POST /candidate/session/token` | Refresh access and return `accessToken`, `expiresIn`, and user `id`, `name`, `username`, `language`, `locale`, `timeZone`. Invalid session returns 401 `no_session` and clears its cookie. |
+| `GET /candidate/session/callback` | Validate cookie signature, expiry and state; redeem the code server-side; set refresh cookie and redirect to the saved app route. On any failure, clear the request cookie and redirect (303) to `#/signed-out?reason=signInFailed`; no request data goes into that URL. |
+| `POST /candidate/session/token` | Refresh access and return `accessToken`, `expiresIn`, and user `id`, `name`, `username`, `language`, `locale`, `timeZone`. Invalid session returns 401 `no_session` and clears its cookie. A transient database error returns 503 and keeps the cookie, so the app shows its retry page. |
 | `POST /candidate/session/logout` | Revoke this client's refresh token, clear the session cookie, return 204. |
 
 Exact cookie settings from `internal/platform/session_http.go`:
@@ -192,6 +192,17 @@ exactly one `X-SalesCompel-Session: 1` header and exactly one `Origin` equal
 to the configured public URL; missing, duplicate or mismatched values return
 403 `forbidden`. This accompanies SameSite protection. Plan 26's token
 lifetimes and non-rotating refresh behavior remain unchanged.
+
+Shared token path: the 401-versus-503 rule lives in the OAuth store
+(`tokenLookupError` in `internal/platform/oauth_tokens.go`), not only in the
+session endpoint. So it also applies to the OAuth `refresh_token` grant,
+`client_credentials` and JWT bearer issuance, and authorization-code
+issuance and redemption. That covers the `salescompel` CLI and every other
+OAuth client. A missing token or user still gives 400 `invalid_grant`, as
+does a revoked token, an inactive user, an inactive app, or a client or
+tenant mismatch. Any other database error now gives 500 `server_error`
+instead of `invalid_grant`, so clients retry rather than discard a valid
+refresh token.
 
 ## Acceptance coverage and evidence limits
 
