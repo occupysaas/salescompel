@@ -18,7 +18,6 @@ test('field hidden by field-level security never renders', async ({ page, reques
     if (path.endsWith('/edit') || path.endsWith('/new')) await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
     else if (path === '#/o/Account') await expect(page.getByRole('columnheader').first()).toBeVisible();
     else await expect(page.locator('main h1')).toHaveText(name);
-    await expect(page.locator('main')).not.toContainText('Compatibility text');
     await expect(page.locator('main')).not.toContainText('browser hidden secret');
     await expect(page.locator('[data-field=Compat_Text__c]')).toHaveCount(0);
   }

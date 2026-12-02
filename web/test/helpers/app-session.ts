@@ -73,3 +73,8 @@ export async function screenshots(page: Page, name: string) {
     await page.screenshot({ path: test.info().outputPath(`${name}-${theme}.png`), fullPage: true });
   }
 }
+
+export function messagesFor(locale: string): Record<string, string> {
+  const read = (code: string) => JSON.parse(readFileSync(new URL(`../../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
+  return { ...read('en_US'), ...read(locale) };
+}

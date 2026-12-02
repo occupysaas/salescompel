@@ -58,7 +58,8 @@ test('connected/restricted', async ({ page, request, users }) => {
   const name = `p36-restricted-${process.env.CANDIDATE_RUN_ID}`;
   const { id } = await (await createBrowserFixture(request, 'Account', { Name: name, Compat_Text__c: 'private value' })).json();
   await signIn(page, users.restricted, `#/r/Account/${id}/edit`);
-  await expect(page.getByLabel('Compatibility text')).toHaveCount(0);
+  await expect(page.locator('[data-field=Compat_Text__c]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('private value');
   await page.getByLabel('Name', { exact: true }).fill(name + ' edited');
   await save(page);
   expect((await api(request, `sobjects/Account/${id}`)).Compat_Text__c).toBe('private value');

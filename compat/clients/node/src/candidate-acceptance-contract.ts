@@ -207,6 +207,12 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "restart/oauth-refresh",
   ],
   "connected-browser": [
+    "application starts light when the browser prefers dark",
+    ...["en_US", "iw"].flatMap((locale) => [
+      `application narrow navigation ${locale}`,
+      `application long text ${locale}`,
+    ]),
+    "connected/dynamic-restricted",
     ...["en_US", "fr", "de", "pt_BR", "iw"].map(
       (locale) => `application journey ${locale}`,
     ),

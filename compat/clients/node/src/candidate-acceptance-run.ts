@@ -63,6 +63,26 @@ export const databaseTestArgs = () => [
   "-json",
   "./...",
 ];
+// Mocked frame specs need the served assets and reporter, never live credentials.
+export function mockedBrowserEnvironment(
+  env: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  const allowed = [
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "SYSTEMROOT",
+    "NODE_EXTRA_CA_CERTS",
+    "CHROMIUM_PATH",
+    "CANDIDATE_URL",
+    "CANDIDATE_ACCEPTANCE",
+  ];
+  return Object.fromEntries(
+    Object.entries(env).filter(([key]) => allowed.includes(key)),
+  );
+}
 // Step results use a separate namespace from persistence fixtures (restart.json).
 export async function publishStepResult(
   c: GateContext,
@@ -365,7 +385,7 @@ export async function runAcceptance(
       await step("preview", async () => {
         const path = join(ctx.scratch, "preview.json");
         const previewEnv: NodeJS.ProcessEnv = {
-          ...ctx.env,
+          ...mockedBrowserEnvironment(ctx.env),
           CANDIDATE_BROWSER_REPORT: path,
           CANDIDATE_BROWSER_OUTPUT: join(ctx.scratch, "preview-browser"),
         };

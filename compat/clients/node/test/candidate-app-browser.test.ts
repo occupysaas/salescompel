@@ -44,3 +44,40 @@ test("acceptance database tests serialize packages", async () => {
   const args = databaseTestArgs();
   assert.equal(args[args.indexOf("-p") + 1], "1");
 });
+
+test("application acceptance retains theme, narrow navigation and long-text coverage", () => {
+  for (const id of [
+    "application starts light when the browser prefers dark",
+    "application narrow navigation en_US",
+    "application narrow navigation iw",
+    "application long text en_US",
+    "application long text iw",
+    "connected/dynamic-restricted",
+  ])
+    assert.ok(requiredCoverage["connected-browser"].includes(id), id);
+});
+
+test("mocked browser environment excludes live credentials and fixture journals", async () => {
+  const { mockedBrowserEnvironment } =
+    await import("../src/candidate-acceptance-run.ts");
+  const env = {
+    PATH: "/bin",
+    HOME: "/tmp/example",
+    CHROMIUM_PATH: "/bin/chromium",
+    CANDIDATE_URL: "https://localhost:58461",
+    CANDIDATE_ACCEPTANCE: "1",
+    CANDIDATE_TOKEN: "admin",
+    CANDIDATE_OTHER_TOKEN: "other",
+    CANDIDATE_RESTRICTED_TOKEN: "restricted",
+    CANDIDATE_FIXTURE_JOURNAL: "/tmp/journal",
+    MIGRATION_DATABASE_URL: "database-credential",
+  };
+  assert.deepEqual(mockedBrowserEnvironment(env), {
+    PATH: env.PATH,
+    HOME: env.HOME,
+    CHROMIUM_PATH: env.CHROMIUM_PATH,
+    CANDIDATE_URL: env.CANDIDATE_URL,
+    CANDIDATE_ACCEPTANCE: "1",
+  });
+  assert.equal(env.CANDIDATE_TOKEN, "admin");
+});

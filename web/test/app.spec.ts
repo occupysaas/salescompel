@@ -1,5 +1,6 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
-import { test, signIn, save, remove, screenshots } from './helpers/app-session';
+import { test, signIn, save, remove, screenshots, messagesFor } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
 
 for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
@@ -25,8 +26,9 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await screenshots(page, `home-${locale}`);
     await page.locator('.p-nav-group').first().click();
-    // The first Sales destination is Leads in every catalog.
-    const leads = page.locator('nav ul.p-nav-children').first().locator('button.p-nav-planned').first();
+    const leadsText = messagesFor(locale)['preview.nav.leads'];
+    const leads = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${leadsText}$`) }) }).first();
+    await expect(leads.locator('span').first()).toHaveText(leadsText);
     await expect(leads).toBeDisabled();
     await expect(leads).toHaveAttribute('aria-disabled', 'true');
     await expect(leads.locator('.p-planned-tag')).toBeVisible();
@@ -42,9 +44,16 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     await screenshots(page, `list-${locale}`);
     // Follow the actual name cell after paging back to ascending order.
     await header.getByRole('button').click();
-    while (!(await page.locator(`a[href="#/r/Account/${id}"]`).count()))
-      await page.locator('main section > button').click();
-    await page.locator(`a[href="#/r/Account/${id}"]`).click();
+    const target = page.locator(`a[href="#/r/Account/${id}"]`);
+    for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+      await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+      if (await target.count()) break;
+      const more = page.locator('main section > button');
+      if (!(await more.count())) break;
+      await more.click();
+    }
+    await expect(target, `Account ${id} was not found within 20 list pages`).toHaveCount(1);
+    await target.click();
     const contacts = page.locator('section.p-panel').filter({ has: page.getByRole('heading', { name: 'Contacts', exact: true }) });
     await expect(contacts).toBeVisible();
     await screenshots(page, `record-${locale}`);
@@ -71,5 +80,110 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     await page.goto('/#/');
     await expect(page).toHaveURL(/#\/signed-out/);
     await screenshots(page, `signed-out-${locale}`);
+  });
+}
+
+test('application starts light when the browser prefers dark', async ({ page, users }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await signIn(page, users.admin);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.preview-app')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.locator('header select').nth(1).selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('.preview-app')).toHaveCSS('background-color', 'rgb(18, 18, 18)');
+});
+
+for (const locale of ['en_US', 'iw']) {
+  test(`application narrow navigation ${locale}`, async ({ page, users }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, users.admin);
+    await page.locator('header select').first().selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
+    const menu = page.locator('button.p-menu');
+    const drawer = page.locator('#app-nav');
+    await expect(drawer).toBeHidden();
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer).toBeVisible();
+    // Reach the Sales group and a real destination using Tab, without focus injection.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.p-nav-group').first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    const accounts = page.locator('nav a[href="#/o/Account"]').first();
+    for (let tabs = 0; tabs < 12; tabs++) {
+      if (await accounts.evaluate(element => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(accounts, 'Accounts must be reachable within 12 Tab presses').toBeFocused();
+    if (locale === 'iw') {
+      const bounds = await drawer.boundingBox();
+      expect(Math.abs(bounds!.x + bounds!.width - 390)).toBeLessThanOrEqual(1);
+      const textLeft = await accounts.evaluate(element => {
+        const range = document.createRange(); range.selectNodeContents(element);
+        return range.getBoundingClientRect().x;
+      });
+      expect(textLeft, 'RTL drawer item text must be on the right').toBeGreaterThan(195);
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#\/o\/Account$/);
+    await expect(drawer).toBeHidden();
+    await expect(page.getByRole('columnheader').first()).toBeVisible();
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+    // Pointer opens/closes the drawer; Escape closes it and returns focus.
+    await menu.click(); await expect(drawer).toBeVisible();
+    await menu.click(); await expect(drawer).toBeHidden();
+    await menu.click(); await expect(drawer).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    await test.info().attach('narrow-axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+    expect(results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`narrow-navigation-${locale}.png`), fullPage: true });
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden(); await expect(menu).toBeFocused();
+    await menu.click();
+    await page.locator('nav a[href="#/o/Contact"]').first().click();
+    await expect(page).toHaveURL(/#\/o\/Contact$/);
+    await expect(drawer).toBeHidden();
+  });
+
+  test(`application long text ${locale}`, async ({ page, request, users }) => {
+    test.setTimeout(90000);
+    const name = `p36-long-${process.env.CANDIDATE_RUN_ID}-${locale}-${'X'.repeat(240)}`.slice(0, 250);
+    const description = 'Long'.repeat(1000);
+    const { id } = await (await createBrowserFixture(request, 'Account', { Name: name, Description: description }, [name])).json();
+    await signIn(page, users.admin);
+    await page.locator('header select').first().selectOption(locale);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const kind of ['list', 'record', 'form']) {
+        const path = kind === 'list' ? '/o/Account' : `/r/Account/${id}${kind === 'form' ? '/edit' : ''}`;
+        await page.goto(`/#${path}`);
+        if (kind === 'list') {
+          await expect(page.getByRole('columnheader').first()).toBeVisible();
+          const target = page.locator(`a[href="#/r/Account/${id}"]`);
+          for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+            await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+            if (await target.count()) break;
+            const more = page.locator('main section > button');
+            if (!(await more.count())) break;
+            await more.click();
+          }
+          await expect(target, 'Long-text record must appear within 20 list pages').toHaveText(name);
+        } else if (kind === 'record') {
+          await expect(page.locator('main h1')).toHaveText(name);
+          await expect(page.locator('main dd').filter({ hasText: description })).toHaveCount(1);
+        } else {
+          await expect(page.locator('input[data-field=Name]')).toHaveValue(name);
+          await expect(page.locator('textarea[data-field=Description]')).toHaveValue(description);
+        }
+        await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => {
+          const root = document.scrollingElement!;
+          return root.scrollWidth - root.clientWidth;
+        }), { message: `${kind} page must not overflow at ${width}px (${locale})` }).toBeLessThanOrEqual(1);
+        await page.screenshot({ path: test.info().outputPath(`long-${kind}-${width}-${locale}.png`), fullPage: true });
+      }
+    }
   });
 }

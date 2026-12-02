@@ -36,3 +36,11 @@ test('connected/dynamic-stale-response', async ({ page, users }) => {
   await expect(page).toHaveURL(/#\/signed-out/);
   await expect(page.locator('table, form')).toHaveCount(0);
 });
+
+// Standard User can read the custom object's name, but not its custom fields.
+test('connected/dynamic-restricted', async ({ page, users }) => {
+  await signIn(page, users.restricted, `#/o/${process.env.CANDIDATE_CUSTOM_OBJECT}`);
+  await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader')).toHaveCount(1);
+  await expect(page.getByRole('columnheader')).toHaveText(['Name']);
+});
