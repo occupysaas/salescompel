@@ -3119,8 +3119,8 @@ paths:
     get:
       operationId: candidateDescribeOpportunity
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3144,8 +3144,8 @@ paths:
     get:
       operationId: candidateReadOpportunity
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3191,8 +3191,8 @@ paths:
     patch:
       operationId: candidateUpdateOpportunity
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '204':
           description: No content
@@ -3228,8 +3228,8 @@ paths:
     delete:
       operationId: candidateDeleteOpportunity
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '204':
           description: No content
@@ -3260,8 +3260,8 @@ paths:
     post:
       operationId: candidateCreateOpportunity
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '201':
           description: Current candidate response
@@ -3291,8 +3291,8 @@ paths:
     get:
       operationId: candidateDescribeOpportunityContactRole
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3316,8 +3316,8 @@ paths:
     get:
       operationId: candidateReadOpportunityContactRole
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3363,8 +3363,8 @@ paths:
     patch:
       operationId: candidateUpdateOpportunityContactRole
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '204':
           description: No content
@@ -3400,8 +3400,8 @@ paths:
     delete:
       operationId: candidateDeleteOpportunityContactRole
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '204':
           description: No content
@@ -3432,8 +3432,8 @@ paths:
     post:
       operationId: candidateCreateOpportunityContactRole
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '201':
           description: Current candidate response
@@ -3463,8 +3463,8 @@ paths:
     get:
       operationId: candidateDescribeOpportunityHistory
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3488,8 +3488,8 @@ paths:
     get:
       operationId: candidateReadOpportunityHistory
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
       responses:
         '200':
           description: Current candidate response
@@ -3536,8 +3536,8 @@ paths:
     get:
       operationId: candidateDescribeOpportunityStage
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-01-stage-table
       responses:
         '200':
           description: Current candidate response
@@ -3561,8 +3561,8 @@ paths:
     get:
       operationId: candidateReadOpportunityStage
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
-      - https://github.com/occupysaas/salescompel/blob/plan-38-opportunities/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-01-stage-table
       responses:
         '200':
           description: Current candidate response
@@ -7657,7 +7657,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityAttributes'
@@ -7737,7 +7737,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         OpportunityHistories:
           anyOf:
@@ -7833,7 +7833,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         Name:
           type: string
@@ -7901,7 +7901,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunity.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         Name:
           type: string
@@ -7975,7 +7975,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityContactRoleAttributes'
@@ -8003,7 +8003,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         Contact:
           anyOf:
@@ -8039,7 +8039,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         OpportunityId:
           type: string
@@ -8064,7 +8064,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitycontactrole.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         OpportunityId:
           type: string
@@ -8096,7 +8096,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityHistoryAttributes'
@@ -8150,7 +8150,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       properties:
         CreatedBy:
           anyOf:
@@ -8222,7 +8222,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityStageAttributes'
@@ -8254,7 +8254,7 @@ components:
       type: object
       additionalProperties: false
       x-source:
-      - https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunitystage.htm
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityStageAttributes'

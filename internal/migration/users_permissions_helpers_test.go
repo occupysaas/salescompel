@@ -109,7 +109,7 @@ func expectedGrants(profile string) []string {
 				if !policy.Permissionable(f) || (edit && o.Name == "Account" && f.Name == "Compat_Text__c") {
 					continue
 				}
-				out = append(out, fmt.Sprintf("field %s.%s r=true e=%v", o.Name, f.Name, edit && (f.Createable || f.Updateable || o.Name == "Opportunity" || o.Name == "OpportunityContactRole")))
+				out = append(out, fmt.Sprintf("field %s.%s r=true e=%v", o.Name, f.Name, edit && (f.Createable || f.Updateable)))
 			}
 		}
 	}

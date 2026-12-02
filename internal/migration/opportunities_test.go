@@ -158,6 +158,13 @@ func TestMigrationOpportunitiesKeepsAccess(t *testing.T) {
 	if e := p.QueryRow(ctx, "SELECT count(*) FROM sc_setup.layouts WHERE tenant_id='opp-other' AND body->'detailSections'->0->>'heading'='Custom heading'").Scan(&n); e != nil || n != 2 {
 		t.Fatal(n, e)
 	}
+	if e := p.QueryRow(ctx, `SELECT count(*) FROM sc_setup.layouts l
+ JOIN sc_catalog.objects o ON o.tenant_id=l.tenant_id AND o.id=l.object_id
+ WHERE l.tenant_id='opp-other' AND o.api_name IN ('Account','Contact')
+ AND EXISTS (SELECT FROM jsonb_array_elements(l.body->'relatedLists') r
+  WHERE r->>'relationship'=CASE o.api_name WHEN 'Account' THEN 'Opportunities' ELSE 'OpportunityContactRoles' END)`).Scan(&n); e != nil || n != 0 {
+		t.Fatal("new related lists appended to edited layouts:", n, e)
+	}
 }
 
 func TestMigrationOpportunitiesRLS(t *testing.T) {

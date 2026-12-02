@@ -235,9 +235,7 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 					return e
 				}
 				ids, objects, fields = append(ids, id), append(objects, o.Name), append(fields, o.Name+"."+f.Name)
-				// Plan 38 seeds Edit on every permissionable Opportunity field;
-				// intrinsic read-only flags still prevent derived-field writes.
-				edits = append(edits, edit && (f.Createable || f.Updateable || o.Name == "Opportunity" || o.Name == "OpportunityContactRole"))
+				edits = append(edits, edit && (f.Createable || f.Updateable))
 			}
 		}
 		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.field_permissions(id,tenant_id,parent_id,sobject_type,field,permissions_read,permissions_edit)

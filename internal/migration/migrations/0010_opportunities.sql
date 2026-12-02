@@ -154,7 +154,7 @@ INSERT INTO sc_setup.object_permissions(id,tenant_id,parent_id,sobject_type,perm
  JOIN sc_catalog.objects o ON o.tenant_id=p.tenant_id AND o.api_name IN ('Opportunity','OpportunityContactRole')
  WHERE p.tenant_id=tid AND p.name IN ('Standard User','Read Only');
 INSERT INTO sc_setup.field_permissions(id,tenant_id,parent_id,sobject_type,field,permissions_read,permissions_edit)
- SELECT sc_setup.opportunity_seed_id('01k'),p.tenant_id,s.id,o.api_name,o.api_name||'.'||f.api_name,true,p.name='Standard User'
+ SELECT sc_setup.opportunity_seed_id('01k'),p.tenant_id,s.id,o.api_name,o.api_name||'.'||f.api_name,true,p.name='Standard User' AND ((f.definition->'field'->>'createable')::boolean OR (f.definition->'field'->>'updateable')::boolean)
  FROM sc_setup.profiles p JOIN sc_setup.permission_sets s ON s.tenant_id=p.tenant_id AND s.id=p.permission_set_id AND s.profile_id=p.id AND s.is_owned_by_profile
  JOIN sc_catalog.objects o ON o.tenant_id=p.tenant_id AND o.api_name IN ('Opportunity','OpportunityContactRole')
  JOIN sc_catalog.fields f ON f.tenant_id=o.tenant_id AND f.object_id=o.id

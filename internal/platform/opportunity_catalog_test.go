@@ -41,7 +41,7 @@ func TestOpportunitySeededGrants(t *testing.T) {
 					t.Fatal(e)
 				}
 				allowed := want && metadata.Permissionable(field)
-				if (n == 1) != allowed || r != allowed || w != (allowed && profile == "Standard User") {
+				if (n == 1) != allowed || r != allowed || w != (allowed && profile == "Standard User" && (field.Createable || field.Updateable)) {
 					t.Fatal(profile, o.Name, field.Name, n, r, w)
 				}
 			}
