@@ -17,18 +17,17 @@ import {
 } from "./fields";
 import {
   api as request,
-  setToken,
   type Description,
   type Field,
   type RecordData,
 } from "../api";
+import { bootstrap, signIn } from "../session";
 import { language, languages, setLanguage, t } from "../i18n";
 const lifetime = new AbortController();
 const objects = ref<ObjectSummary[]>([]);
 let generation = 0;
 onUnmounted(() => {
   lifetime.abort();
-  setToken("");
 });
 async function api<T>(
   path: string,
@@ -171,7 +170,10 @@ async function load() {
 }
 async function connect() {
   await action(async () => {
-    setToken(draftToken.value.trim());
+    if (!(await bootstrap())) {
+      signIn("#/");
+      return;
+    }
     objects.value = await loadCatalog(lifetime.signal);
     currency.value = await loadCurrency(lifetime.signal);
     object.value = objects.value.some((o) => o.name === "Account")
@@ -182,12 +184,10 @@ async function connect() {
     connected.value = true;
     draftToken.value = "";
   });
-  if (!lifetime.signal.aborted && !connected.value) setToken("");
 }
 function disconnect() {
   generation++;
   objects.value = [];
-  setToken("");
   draftToken.value = "";
   connected.value = false;
   records.value = [];

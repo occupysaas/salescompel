@@ -173,5 +173,18 @@
   "field.timeZone": "Date/time values are shown in your browser's time zone.",
   "field.lookupManual": "Record ID",
   "field.invalidNumber": "Enter a number using digits and an optional decimal point.",
-  "field.numberRange": "This number has too many digits for the field."
+  "field.numberRange": "This number has too many digits for the field.",
+  "app.objects": "Objects",
+  "app.home": "Home",
+  "app.homeHint": "Choose an object to view your records.",
+  "app.notFound": "Page not found",
+  "app.notFoundHint": "This page is unavailable.",
+  "app.retry": "Try again",
+  "app.placeholder": "This page is coming soon.",
+  "app.signedOut": "Signed out",
+  "app.sessionExpired": "Your session ended. Sign in again to continue.",
+  "app.signInHint": "Sign in to view your records.",
+  "app.signIn": "Sign in",
+  "app.signOut": "Sign out",
+  "app.logoutError": "Sign-out could not be confirmed. Please try again."
 }

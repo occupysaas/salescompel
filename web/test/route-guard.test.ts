@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRouter, createMemoryHistory } from 'vue-router';
+import { appRoutes } from '../src/app/routes.ts';
+import { createSessionGuard, updatePage } from '../src/app/route-guard.ts';
+const user = { id: 'u', name: 'User', username: 'user', language: 'iw', locale: 'he_IL', timeZone: 'Asia/Jerusalem' };
+const objects = [{ name: 'Thing__c', queryable: true }];
+function setup(bootstrap = async () => user as typeof user | null) {
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  const languages: string[] = [];
+  const guard = createSessionGuard({ bootstrap, loadObjects: async () => objects, applyLanguage: async u => { languages.push(u.language); } });
+  router.beforeEach(guard.beforeEach);
+  return { router, languages };
+}
+test('the guard waits for bootstrap and preserves signed-out return routes', async () => {
+  let finish: (u: typeof user | null) => void = () => {};
+  const { router } = setup(() => new Promise(resolve => { finish = resolve; }));
+  const loading = router.push('/r/Thing__c/001?x=1');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(router.currentRoute.value.matched.length, 0);
+  finish(null); await loading;
+  assert.equal(router.currentRoute.value.path, '/signed-out');
+  assert.equal(router.currentRoute.value.query.return, '#/r/Thing__c/001?x=1');
+});
+test('the guard canonicalizes object names, hides unknown objects and applies session language once', async () => {
+  const { router, languages } = setup();
+  await router.push('/o/thing__C/new?parent=Parent__c:001');
+  assert.equal(router.currentRoute.value.path, '/o/Thing__c/new');
+  assert.equal(router.currentRoute.value.query.parent, 'Parent__c:001');
+  await router.push('/r/Thing__c/001'); assert.deepEqual(languages, ['iw']);
+  await router.push('/o/Hidden__c'); assert.equal(router.currentRoute.value.name, 'not-found');
+});
+test('page effects focus the heading and announce its document title', () => {
+  let focused = false;
+  const heading = { textContent: 'Things', tabIndex: 0, focus: () => { focused = true; } };
+  const announcement = { textContent: '' };
+  const doc = { title: '', querySelector: () => heading, getElementById: () => announcement };
+  updatePage(doc as unknown as Document);
+  assert.equal(focused, true); assert.equal(heading.tabIndex, -1);
+  assert.equal(doc.title, 'Things | SalesCompel'); assert.equal(announcement.textContent, doc.title);
+});
+test('initial session expiry does not cancel the pending deep-link guard', async () => {
+  const { sessionEndedRedirect } = await import('../src/app/routing.ts');
+  assert.equal(sessionEndedRedirect({ path: '/', fullPath: '/', query: {}, matched: [] }, 'expired'), null);
+  assert.deepEqual(sessionEndedRedirect({ path: '/r/Thing__c/001', fullPath: '/r/Thing__c/001', query: {}, matched: [{}] }, 'expired'), { path: '/signed-out', query: { return: '#/r/Thing__c/001', reason: 'expired' } });
+});

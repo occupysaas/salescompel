@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canonicalObject, sessionLanguage, signedOutRedirect } from '../src/app/routing.ts';
+import { createRouter, createMemoryHistory } from 'vue-router';
+import { appRoutes } from '../src/app/routes.ts';
+test('app routes resolve all page shapes and preserve new-record query', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  for (const path of ['/', '/signed-out', '/o/Thing__c', '/o/Thing__c/new?parent=Parent__c:001', '/r/Thing__c/001', '/r/Thing__c/001/edit', '/r/Thing__c/001/related/Children']) {
+    assert.ok(router.resolve(path).matched.length, path);
+    assert.notEqual(router.resolve(path).name, 'not-found');
+  }
+  assert.equal(router.resolve('/o/Thing__c/new?parent=Parent__c:001').query.parent, 'Parent__c:001');
+  assert.equal(router.resolve('/unknown').name, 'not-found');
+});
+test('object matching is case insensitive and excludes unavailable objects', () => {
+  const objects = [{ name: 'Thing__c', queryable: true }, { name: 'Hidden__c', queryable: false }];
+  assert.equal(canonicalObject('thing__C', objects), 'Thing__c');
+  assert.equal(canonicalObject('Hidden__c', objects), null);
+  assert.equal(canonicalObject('Unknown', objects), null);
+});
+test('signed-out redirects preserve the full hash return route', () => {
+  assert.deepEqual(signedOutRedirect('/r/Thing__c/001?x=1'), { path: '/signed-out', query: { return: '#/r/Thing__c/001?x=1' } });
+});
+test('session language maps Salesforce keys before stored preference and English', () => {
+  for (const [key, code] of Object.entries({ en_US: 'en_US', fr: 'fr', de: 'de', pt_BR: 'pt_BR', iw: 'iw', he: 'iw' })) assert.equal(sessionLanguage(key, 'de'), code);
+  assert.equal(sessionLanguage('unknown', 'iw'), 'iw');
+  assert.equal(sessionLanguage('unknown', 'unknown'), 'en_US');
+});

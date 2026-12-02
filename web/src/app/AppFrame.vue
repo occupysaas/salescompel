@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { ref, watch, nextTick, computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { t, languages } from "../i18n";
+import { usePreferencesStore, type Theme } from "../stores/preferences";
+import { signOut } from "../session";
+import { objects } from "./catalog";
+import "./app.css";
+import NavItem from "./NavItem.vue";
+import { navigation as inventory, liveNavigation } from "./navigation";
+const navigation = computed(() => liveNavigation(inventory, objects.value));
+const preferences = usePreferencesStore();
+const route = useRoute(),
+  router = useRouter();
+const open = ref(false),
+  menuButton = ref<HTMLButtonElement>();
+const main = ref<HTMLElement>();
+const loadError = ref("");
+const names: Record<string, string> = {
+  en_US: "English",
+  fr: "Français",
+  de: "Deutsch",
+  pt_BR: "Português (Brasil)",
+  iw: "עברית",
+};
+async function close() {
+  open.value = false;
+  await nextTick();
+  menuButton.value?.focus();
+}
+watch(
+  () => route.fullPath,
+  () => { open.value = false; },
+);
+async function chooseLocale(event: Event) {
+  try {
+    await preferences.setLocale((event.target as HTMLSelectElement).value);
+    loadError.value = "";
+  } catch {
+    loadError.value = "preview.languageError";
+  }
+}
+async function logout() {
+  try { await signOut(); }
+  catch { await router.replace({ path: "/signed-out", query: { logoutError: "1" } }); }
+}
+</script>
+<template>
+  <div class="preview-app" @keydown.esc="open && close()">
+    <a class="p-skip" href="#main" @click.prevent="main?.focus()">{{
+      t("preview.skip")
+    }}</a>
+    <header class="p-header">
+      <RouterLink class="p-brand" to="/"
+        >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
+      >
+
+      <div class="p-preferences">
+        <label
+          ><span aria-hidden="true">◎ </span>{{ t("language.label")
+          }}<select :value="preferences.locale" @change="chooseLocale">
+            <option
+              v-for="lang in languages"
+              :key="lang.code"
+              :value="lang.code"
+            >
+              {{ names[lang.code] ?? lang.code }}
+            </option>
+          </select></label
+        >
+        <label
+          >{{ t("preview.theme")
+          }}<select
+            :value="preferences.theme"
+            @change="
+              preferences.setTheme(
+                ($event.target as HTMLSelectElement).value as Theme,
+              )
+            "
+          >
+            <option value="system">{{ t("preview.system") }}</option>
+            <option value="light">{{ t("preview.light") }}</option>
+            <option value="dark">{{ t("preview.dark") }}</option>
+          </select></label
+        >
+      </div>
+      <button
+        ref="menuButton"
+        class="p-menu"
+        :aria-expanded="open"
+        aria-controls="app-nav"
+        @click="open = !open"
+      >
+        {{ t(open ? "preview.closeNav" : "preview.openNav") }}
+      </button>
+    </header>
+    <div class="p-frame">
+      <aside id="app-nav" class="p-sidebar" :class="{ 'p-open': open }">
+        <div class="p-nav-label">{{ t("preview.workspace") }}</div>
+        <nav :aria-label="t('preview.navigation')">
+          <ul class="p-nav-items">
+            <NavItem
+              v-for="item in navigation"
+              :key="item.key"
+              :item="item"
+            />
+          </ul>
+        </nav>
+        <div class="p-sidebar-bottom"><button @click="logout">{{ t("app.signOut") }}</button></div>
+      </aside>
+      <main id="main" ref="main" class="p-main" tabindex="-1">
+        <p v-if="loadError" role="alert" class="p-error">{{ t(loadError) }}</p>
+        <RouterView :key="route.path" />
+      </main>
+    </div>
+  </div>
+</template>

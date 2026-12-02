@@ -1,4 +1,24 @@
-import { parseBody, serializeBody } from "./connected/fields";
+import { parseBody, serializeBody } from "./connected/fields.ts";
+import { accessToken, refreshAfterUnauthorized, endSession, SessionError } from "./session.ts";
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  fields: string[];
+  constructor(status: number, code: string, fields: string[] = []) {
+    super(code);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+export interface ObjectSummary {
+  name: string;
+  label: string;
+  labelPlural: string;
+  createable: boolean;
+  queryable: boolean;
+}
 export interface PicklistValue {
   active: boolean;
   defaultValue: boolean;
@@ -30,34 +50,43 @@ export interface Description {
   fields: Field[];
 }
 export type RecordData = Record<string, unknown>;
-let token = "";
-export function setToken(value: string) {
-  token = value;
-}
 export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(`/services/data/v65.0/${path}`, {
-    method,
-    signal,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(data ? { "Content-Type": "application/json" } : {}),
-    },
-    body: data ? serializeBody(data) : undefined,
-  });
-  if (!response.ok) {
-    let code = "REQUEST_FAILED";
-    try {
-      const errors = await response.json();
-      code = errors[0]?.errorCode ?? code;
-    } catch {}
-    throw new Error(code);
+  try {
+    let token = await accessToken();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(`/services/data/v65.0/${path}`, {
+        method, signal,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        body: data !== undefined ? serializeBody(data) : undefined,
+      });
+      if (response.status === 401 && attempt === 0) {
+        token = await refreshAfterUnauthorized(token);
+        continue;
+      }
+      if (!response.ok) {
+        if (response.status === 401) endSession();
+        let code = "REQUEST_FAILED";
+        let fields: string[] = [];
+        try {
+          const errors = await response.json();
+          if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
+          if (Array.isArray(errors[0]?.fields)) fields = errors[0].fields.filter((f: unknown) => typeof f === "string");
+        } catch {}
+        throw new ApiError(response.status, code, fields);
+      }
+      return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;
+    }
+    throw new ApiError(401, "SESSION_EXPIRED");
+  } catch (error) {
+    if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    throw error;
   }
-  return response.status === 204
-    ? (undefined as T)
-    : (parseBody(await response.text()) as T);
 }
