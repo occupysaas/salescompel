@@ -109,7 +109,7 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
 | G34-14 | Rule rows in share queries | Sharing rules grant access but AccountShare and ContactShare queries don't list `Rule` rows. |
 | G34-15 | Custom `__Share` objects | Only AccountShare and ContactShare exist. Custom objects get OWDs, ownership and hierarchy access but no manual shares. |
 | G34-16 | Setup-object visibility | Every API user can read UserRole, Group and GroupMember. Salesforce's exact read rule wasn't found. |
-| G34-17 | Browser leg | The access matrix runs through JSforce and simple-salesforce. The web app has no record pages for a browser check yet; it follows when it does. |
+| G34-17 | Browser leg — closed by Plan 36 | `web/test/app-security.spec.ts`: `hidden record matches unknown id` and the field-level security test cover hidden-record non-disclosure and field visibility on list, record and form pages. Task 12b lands in parallel; see the [Plan 36 record](plan-36-application-shell.md#acceptance-coverage-and-evidence-limits) for integration/verification status. |
 | G34-18 | Transfer Record permission | Stored, not enforced (D34-09). |
 
 ## Implementation and verification
