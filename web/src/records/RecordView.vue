@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { t } from '../i18n';
+import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
 import NotFound from '../app/NotFound.vue';
 import LayoutSection from './LayoutSection.vue';
@@ -10,6 +11,12 @@ import RelatedList from './RelatedList.vue';
 import DeleteDialog from './DeleteDialog.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
 const router = useRouter();
+const path = ref<InstanceType<typeof SalesPath>>();
+async function saveStage(stage: string) {
+  if (!await props.state.saveStage(stage)) return;
+  await nextTick();
+  path.value?.restoreFocus(props.state.stageFocusTarget);
+}
 const dialog = ref<InstanceType<typeof DeleteDialog>>();
 const title = computed(() => {
   const name = props.state.description?.fields.find(f => f.nameField);
@@ -36,9 +43,9 @@ async function remove() {
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
     </p>
-    <p v-if="state.stageError" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
+    <p v-if="stageErrorLocation(state.stageError, state.stageDialogOpen) === 'record'" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
     <template v-if="state.description">
-      <SalesPath v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="state.saveStage($event)" />
+      <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h2>{{ t('record.storedHeading') }}</h2><p>{{ t('field.storedHint') }}</p>

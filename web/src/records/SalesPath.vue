@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { t, language, languages } from '../i18n';
-import { pathSteps, pathActions, nextFocus, type Stage } from './path-state.ts';
+import { pathSteps, pathActions, nextFocus, stepButtonState, type Stage } from './path-state.ts';
 import CloseStageDialog from './CloseStageDialog.vue';
 const props = defineProps<{ stages: Stage[]; current: string; canEdit: boolean; busy: boolean; labels?: { value: string; label: string }[]; error?: string }>();
-const emit = defineEmits<{ save: [stage: string] }>();
+const emit = defineEmits<{ save: [stage: string]; dialogOpen: []; dialogClose: [] }>();
 const steps = computed(() => pathSteps(props.stages, props.current));
 const selected = ref(props.current);
 const dialog = ref<InstanceType<typeof CloseStageDialog>>();
@@ -12,9 +12,16 @@ const list = ref<HTMLOListElement>();
 const rtl = computed(() => languages.find(l => l.code === language.value)?.direction === 'rtl');
 watch(() => props.current, value => { selected.value = value; });
 function choose(apiName: string, closed: boolean) {
+  if (!props.canEdit) return;
   selected.value = apiName;
   if (closed && props.canEdit && !props.busy) dialog.value?.open();
 }
+function restoreFocus(target: string) {
+  if (dialog.value?.close()) return;
+  const index = steps.value.findIndex(step => step.apiName === target);
+  list.value?.querySelectorAll('button')[index]?.focus();
+}
+defineExpose({ restoreFocus });
 function focus(event: KeyboardEvent, index: number) {
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
@@ -25,13 +32,13 @@ function focus(event: KeyboardEvent, index: number) {
   <section class="p-panel" :aria-label="t('path.label')" :aria-busy="busy" :dir="rtl ? 'rtl' : 'ltr'">
     <ol ref="list">
       <li v-for="(step, index) in steps" :key="step.apiName" :data-state="step.state">
-        <button type="button" :aria-current="step.apiName === current ? 'step' : undefined" :aria-pressed="selected === step.apiName" @click="choose(step.apiName, step.state === 'closed')" @keydown="focus($event, index)">
-          <bdi>{{ step.label === 'path.closed' ? t('path.closed') : step.label }}</bdi>
+        <button type="button" :aria-current="step.apiName === current ? 'step' : undefined" v-bind="stepButtonState(step, selected, canEdit)" @click="choose(step.apiName, step.state === 'closed')" @keydown="focus($event, index)">
+          <bdi>{{ step.collapsedClosed ? t('path.closed') : step.label }}</bdi>
         </button>
       </li>
     </ol>
     <button v-for="action in pathActions(steps, selected, canEdit)" :key="action.key" data-path-action type="button" :disabled="busy" @click="action.target === null ? dialog?.open() : emit('save', action.target)">{{ t(action.key) }}</button>
-    <CloseStageDialog v-if="canEdit" ref="dialog" :stages="stages" :labels="labels" :busy="busy" :error="error" @confirm="emit('save', $event)" />
+    <CloseStageDialog v-if="canEdit" ref="dialog" :stages="stages" :labels="labels" :busy="busy" :error="error" @confirm="emit('save', $event)" @open="emit('dialogOpen')" @close="emit('dialogClose')" />
   </section>
 </template>
 <style scoped>

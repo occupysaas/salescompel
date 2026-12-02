@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathSteps, nextStage, pathActions, nextFocus, closeChoices, pathError } from '../src/records/path-state.ts';
+import { pathSteps, nextStage, pathActions, nextFocus, closeChoices, pathError, stageErrorLocation, dialogTabStops, stepButtonState } from '../src/records/path-state.ts';
 const names = ['Prospecting', 'Qualification', 'Needs Analysis', 'Value Proposition', 'ID Decision Makers', 'Perception Analysis', 'Proposal/Price Quote', 'Negotiation/Review', 'Closed Won', 'Closed Lost'];
 const stages = names.map((name, i) => ({ ApiName: name, MasterLabel: `Label ${name}`, SortOrder: i + 1, IsClosed: i >= 8, IsWon: i === 8 }));
 test('D38-01 steps collapse closed stages and mark progression', () => {
   const steps = pathSteps(stages, names[2]!);
   assert.deepEqual(steps.map(s => s.state), ['complete', 'complete', 'current', 'open', 'open', 'open', 'open', 'open', 'closed']);
   assert.equal(steps[2]?.label, 'Label Needs Analysis');
-  assert.equal(steps.at(-1)?.label, 'path.closed');
+  assert.equal(steps.at(-1)?.collapsedClosed, true);
+  assert.notEqual(steps.at(-1)?.label, 'path.closed');
   assert.equal(nextStage(stages, names[2]!), names[3]);
   assert.equal(nextStage(stages, names[7]!), null);
   assert.equal(nextStage(stages, names[9]!), null);
@@ -39,4 +40,36 @@ test('arrow focus wraps and reverses horizontally for RTL; other keys keep focus
 test('record-level denial maps to the existing localized form denial key', () => {
   assert.equal(pathError('INSUFFICIENT_ACCESS_OR_READONLY'), 'record.editDenied');
   assert.equal(pathError('INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST'), 'INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST');
+});
+
+test('collapsed-closed flag does not confuse a data label with a translation key', () => {
+  const literal = stages.map(s => ({ ...s, MasterLabel: 'path.closed' }));
+  const steps = pathSteps(literal, names[9]!);
+  assert.equal(steps.at(-1)?.collapsedClosed, false);
+  assert.equal(steps.at(-1)?.label, 'path.closed');
+});
+test('stage errors have one location, inside an open dialog or outside a closed one', () => {
+  assert.equal(stageErrorLocation('INVALID_STAGE', true), 'dialog');
+  assert.equal(stageErrorLocation('INVALID_STAGE', false), 'record');
+  assert.equal(stageErrorLocation('record.editDenied', true), 'dialog');
+  assert.equal(stageErrorLocation('', true), null);
+});
+test('dialog tab stops include only the checked radio or first enabled radio', () => {
+  const won = { type: 'radio', name: 'stage', checked: false, disabled: false };
+  const lost = { type: 'radio', name: 'stage', checked: true, disabled: false };
+  const cancel = { type: 'button', name: '', disabled: false };
+  const save = { type: 'submit', name: '', disabled: false };
+  assert.deepEqual(dialogTabStops([won, lost, cancel, save]), [lost, cancel, save]);
+  lost.checked = false;
+  assert.deepEqual(dialogTabStops([won, lost, cancel, save]), [won, cancel, save]);
+  won.disabled = true;
+  assert.deepEqual(dialogTabStops([won, lost, cancel, save]), [lost, cancel, save]);
+  lost.disabled = true; save.disabled = true;
+  assert.deepEqual(dialogTabStops([won, lost, cancel, save]), [cancel]);
+});
+test('read-only steps are aria-disabled, focusable, and have no pressed state', () => {
+  const step = pathSteps(stages, names[2]!)[2]!;
+  assert.deepEqual(stepButtonState(step, step.apiName, false), { 'aria-disabled': true, 'aria-pressed': undefined });
+  assert.deepEqual(stepButtonState(step, step.apiName, true), { 'aria-disabled': undefined, 'aria-pressed': true });
+  assert.deepEqual(stepButtonState(step, names[0]!, true), { 'aria-disabled': undefined, 'aria-pressed': false });
 });

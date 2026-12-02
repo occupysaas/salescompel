@@ -9,15 +9,22 @@ export class RecordState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = [];
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
-  stages: Stage[] = []; stageError = ''; savingStage = false; reloadKey = 0;
+  stages: Stage[] = []; stageError = ''; stageDialogOpen = false; savingStage = false; reloadKey = 0;
   get canEditStage(): boolean { return !!this.description?.updateable && !!this.description.fields.find(f => f.name === 'StageName')?.updateable; }
+  get stageFocusTarget(): string { return String(this.record.StageName ?? ''); }
+  openStageDialog(): void { this.stageError = ''; this.stageDialogOpen = true; }
   private version = 0;
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
-    const version = ++this.version;
     this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = [];
-    this.stages = []; this.stageError = '';
-    this.currency = 'USD'; this.error = ''; this.notFound = false; this.loading = true;
+    this.stages = []; this.stageError = ''; this.stageDialogOpen = false;
+    this.currency = 'USD';
+    await this.refresh();
+  }
+  async refresh(): Promise<void> {
+    const version = ++this.version;
+    const { object, id } = this;
+    this.error = ''; this.notFound = false; this.loading = true;
     try {
       if (!recordId.test(id)) { this.notFound = true; return; }
       const [d, l, record, stages] = await Promise.all([describe(object), layouts(object), api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`),
@@ -53,7 +60,7 @@ export class RecordState {
     try {
       await api(`sobjects/Opportunity/${this.id}`, 'PATCH', { StageName: stage });
       if (version !== this.version) return false;
-      await this.open(this.object, this.id);
+      await this.refresh();
       if (this.version !== version + 1) return false;
       await announceAction('a11y.saved');
       return true;
@@ -61,7 +68,7 @@ export class RecordState {
       if (version !== this.version) return false;
       const message = pathError(errorCode(e));
       if (message === 'record.editDenied') {
-        await this.open(this.object, this.id);
+        await this.refresh();
         if (this.version !== version + 1) return false;
         this.stageError = message;
         await announceAction(message);

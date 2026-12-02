@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
-import { createSSRApp, h } from 'vue';
+import { watch, reactive, createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { liveNavigation, navigation } from '../src/app/navigation.ts';
@@ -35,12 +35,15 @@ test('SSR path has a current ordered step, hides actions without edit and render
       assert.match(html, /<ol/); assert.match(html, /aria-current="step"/); assert.match(html, /Start label/);
       assert.doesNotMatch(html, /Mark Stage as Complete|data-path-action/);
       assert.doesNotMatch(html, /<dialog/);
+      assert.match(html, /aria-disabled="true"/);
+      assert.doesNotMatch(html, /aria-pressed=|<button[^>]* disabled/);
       const closed = await render(Path, { stages, current: 'lost', canEdit: false, busy: false });
       assert.match(closed, /aria-current="step"[^>]*><bdi[^>]*>Lost label/);
       const editable = await render(Path, { stages, current: 'start', canEdit: true, busy: false });
       assert.match(editable, /data-path-action/);
       const dialog = await render(Dialog, { stages, busy: false, error: '' });
       assert.match(dialog, /Won label/); assert.match(dialog, /Lost label/);
+      assert.doesNotMatch(await render(Dialog, { stages, busy: false, error: 'INVALID_STAGE' }), /role="alert"/);
     }
     const state = { object: 'Opportunity', id: '006000000000001AAA', stages, record: { StageName: 'start' }, canEditStage: false, savingStage: false,
       description: { name: 'Opportunity', fields: [], updateable: false }, sections: [], related: [], stored: [], currency: 'USD' };
@@ -83,11 +86,20 @@ test('stage saves PATCH only StageName, reload record and related lists, and rel
     reads++; return Response.json({ Id: '006000000000001AAA', StageName: stage });
   };
   try {
-    await bootstrap(); const state = new RecordState(); await state.open('Opportunity', '006000000000001AAA');
+    await bootstrap(); const state = reactive(new RecordState()); await state.open('Opportunity', '006000000000001AAA');
     assert.equal(state.canEditStage, true); assert.deepEqual(state.stages, stages);
     const initialReload = state.reloadKey;
+    const descriptionChanges: unknown[] = [];
+    const stop = watch(() => state.description, value => descriptionChanges.push(value), { flush: 'sync' });
     assert.equal(await state.saveStage('next'), true); assert.ok(state.reloadKey > initialReload); assert.deepEqual(writes[0], { StageName: 'next' }); assert.equal(state.record.StageName, 'next');
+    assert.ok(!descriptionChanges.includes(null), 'successful save must never clear describe');
+    assert.equal(state.stageFocusTarget, 'next');
+    state.stageError = 'INVALID_STAGE'; state.openStageDialog();
+    assert.equal(state.stageError, ''); assert.equal(state.stageDialogOpen, true);
+    state.stageDialogOpen = false;
     assert.equal(await state.saveStage('won'), true); assert.deepEqual(writes[1], { StageName: 'won' });
+    assert.ok(!descriptionChanges.includes(null), 'closing must also preserve describe');
+    assert.equal(state.stageFocusTarget, 'won'); stop();
     const before = reads; deny = true;
     assert.equal(await state.saveStage('lost'), false); assert.equal(state.stageError, 'record.editDenied'); assert.ok(reads > before); assert.equal(state.record.StageName, 'won');
     state.description!.fields[0]!.updateable = false; assert.equal(state.canEditStage, false);
