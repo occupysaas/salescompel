@@ -102,14 +102,18 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 		return "", e
 	}
 	defer tx.Rollback(ctx)
-	if _, e = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant); e != nil {
+	tenantInsert, e := tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant)
+	if e != nil {
 		return "", e
 	}
 	if e = metadata.SeedTenant(ctx, tx, tenant); e != nil {
 		return "", e
 	}
-	if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
-		return "", e
+	// Seed only new tenants; later user creation must preserve admin deletions.
+	if tenantInsert.RowsAffected() != 0 {
+		if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
+			return "", e
+		}
 	}
 	if _, e = tx.Exec(ctx, "INSERT INTO users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$4,$5,$6)", id, tenant, username, strings.ToLower(username), h, role); e != nil {
 		return "", errors.New("user could not be created; username may already exist")

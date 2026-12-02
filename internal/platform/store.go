@@ -65,14 +65,18 @@ func (s *Store) Provision(ctx context.Context, token string, p Principal) error 
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", p.Tenant); err != nil {
+	tenantInsert, err := tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", p.Tenant)
+	if err != nil {
 		return err
 	}
 	if err = metadata.SeedTenant(ctx, tx, p.Tenant); err != nil {
 		return err
 	}
-	if err = layout.SeedDefaults(ctx, tx, p.Tenant); err != nil {
-		return err
+	// Seed only new tenants; later user creation must preserve admin deletions.
+	if tenantInsert.RowsAffected() != 0 {
+		if err = layout.SeedDefaults(ctx, tx, p.Tenant); err != nil {
+			return err
+		}
 	}
 	// A token cannot silently be reassigned to a different principal.
 	_, err = tx.Exec(ctx, "INSERT INTO principals(token_hash,tenant_id,user_id,role) VALUES($1,$2,$3,$4) ON CONFLICT(token_hash) DO NOTHING", digest(token), p.Tenant, p.User, p.Role)

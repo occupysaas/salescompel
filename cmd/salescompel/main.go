@@ -48,6 +48,8 @@ func dispatch(args []string, out io.Writer) error {
 	switch args[0] {
 	case "user", "oauth-app", "org":
 		return adminCommand(ctx, s, args, out)
+	case "layout":
+		return layoutCommand(ctx, s, args, out)
 	case "sharing":
 		return sharingCommand(ctx, s, args, out)
 	case "provision":
