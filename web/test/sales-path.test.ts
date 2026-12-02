@@ -7,6 +7,7 @@ import { watch, reactive, createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { liveNavigation, navigation } from '../src/app/navigation.ts';
+import { stageErrorLocation } from '../src/records/path-state.ts';
 import { RecordState } from '../src/records/record-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
 const stages = [
@@ -112,4 +113,53 @@ test('stage saves PATCH only StageName, reload record and related lists, and rel
     await state.open('Account', '001000000000001AAA'); releaseReload(); await pending;
     assert.equal(state.object, 'Account'); assert.equal(state.stageError, '');
   } finally { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = original; }
+});
+
+test('denial remains localized on the record when refresh removes stage edit permission', async () => {
+  const original = globalThis.fetch;
+  const state = new RecordState();
+  let revoked = false;
+  globalThis.fetch = async (path, init) => {
+    const url = decodeURIComponent(String(path));
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'test', expiresIn: 300, user: { id: 'u' } });
+    if (init?.method === 'PATCH') {
+      revoked = true;
+      return Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY' }], { status: 403 });
+    }
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [], relatedLists: [] }] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Opportunity', updateable: true, fields: [{ name: 'StageName', updateable: true }] });
+    if (url.includes('FROM OpportunityStage')) return Response.json({ records: stages });
+    if (url.includes('FROM Organization')) return Response.json({ records: [] });
+    if (url.endsWith('/storedFields')) return Response.json({ storedFields: [] });
+    // Describe is cached; model its permission changing while the denied record reloads.
+    if (revoked) state.description!.fields[0]!.updateable = false;
+    return Response.json({ Id: '006000000000001AAA', StageName: 'start' });
+  };
+  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  try {
+    await bootstrap(); await state.open('Opportunity', '006000000000001AAA');
+    assert.equal(state.canEditStage, true); state.openStageDialog();
+    assert.equal(state.stageDialogOpen, true);
+    assert.equal(await state.saveStage('lost'), false);
+    assert.equal(state.canEditStage, false);
+    assert.equal(state.stageDialogOpen, false);
+    assert.equal(stageErrorLocation(state.stageError, state.stageDialogOpen), 'record');
+    assert.equal(state.stageError, 'record.editDenied');
+    server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: '/tmp/p38-t5-sales-path-denial-vite-cache', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
+    const { default: View } = await server.ssrLoadModule('/src/records/RecordView.vue');
+    const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: {} }] }); await router.push('/');
+    for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
+      const messages = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
+      i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code;
+      const app = createSSRApp({ render: () => h(View, { state }) }); app.use(router).use(i18n);
+      const html = await renderToString(app);
+      assert.ok(html.includes(messages['record.editDenied'].replaceAll("'", '&#39;')), code);
+      assert.equal((html.match(/role="alert"/g) ?? []).length, 1);
+      assert.doesNotMatch(html, /<dialog|INSUFFICIENT_ACCESS_OR_READONLY|record.editDenied/);
+    }
+  } finally {
+    await server?.close();
+    globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = original;
+  }
 });

@@ -51,7 +51,12 @@ export class RecordState {
       if (version !== this.version) return;
       if (e instanceof ApiError && e.status === 404) this.notFound = true;
       else this.error = errorCode(e);
-    } finally { if (version === this.version) this.loading = false; }
+    } finally {
+      if (version === this.version) {
+        this.loading = false;
+        if (!this.canEditStage || this.notFound || this.object !== 'Opportunity') this.stageDialogOpen = false;
+      }
+    }
   }
   async saveStage(stage: string): Promise<boolean> {
     if (this.object !== 'Opportunity' || !this.canEditStage || this.loading || this.savingStage || !this.stages.some(s => s.ApiName === stage)) return false;

@@ -17,9 +17,13 @@ function open() {
   emit('open');
   dialog.value?.showModal(); isOpen.value = true; cancel.value?.focus();
 }
+function closed() {
+  if (!isOpen.value) return;
+  isOpen.value = false; emit('close');
+}
 function close(): boolean {
   if (!isOpen.value) return false;
-  dialog.value?.close(); isOpen.value = false; emit('close');
+  dialog.value?.close(); closed();
   if (!opener?.isConnected) return false;
   opener.focus(); return true;
 }
@@ -30,11 +34,13 @@ function trap(event: KeyboardEvent) {
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 }
-onBeforeUnmount(() => dialog.value?.close());
+onBeforeUnmount(() => {
+  dialog.value?.close(); isOpen.value = false; emit('close');
+});
 defineExpose({ open, close });
 </script>
 <template>
-  <dialog ref="dialog" :aria-labelledby="titleId" @cancel.prevent="close" @keydown="trap">
+  <dialog ref="dialog" :aria-labelledby="titleId" @cancel.prevent="close" @close="closed" @keydown="trap">
     <h2 :id="titleId">{{ t('path.closeTitle') }}</h2>
     <p v-if="stageErrorLocation(error ?? '', isOpen) === 'dialog'" role="alert">{{ error === 'record.editDenied' ? t(error) : error }}</p>
     <form @submit.prevent="emit('confirm', selected)">
