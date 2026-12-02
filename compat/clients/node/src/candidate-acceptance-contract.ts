@@ -171,6 +171,8 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "sharing/jsforce-private-share",
     "sharing/jsforce-transfer",
     "sharing/python-hierarchy",
+    "layouts/jsforce-seeded",
+    "layouts/jsforce-profile-assignment",
   ],
   schema: [
     "schema/provision",
