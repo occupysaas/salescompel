@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { t } from '../i18n';
+import type { RecordState } from './record-state.ts';
+import NotFound from '../app/NotFound.vue';
+import LayoutSection from './LayoutSection.vue';
+import RelatedList from './RelatedList.vue';
+import DeleteDialog from './DeleteDialog.vue';
+const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
+const router = useRouter();
+const dialog = ref<InstanceType<typeof DeleteDialog>>();
+const title = computed(() => {
+  const name = props.state.description?.fields.find(f => f.nameField);
+  const raw = name ? props.state.record[name.name] : undefined;
+  if (raw && typeof raw === 'object') return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => (raw as Record<string, unknown>)[k]).filter(Boolean).join(' ');
+  return String(raw ?? props.state.description?.label ?? props.state.object);
+});
+async function remove() {
+  const object = props.state.object;
+  const deleted = await props.state.remove();
+  dialog.value?.close();
+  if (deleted) await router.push(`/o/${encodeURIComponent(object)}`);
+}
+</script>
+<template>
+  <NotFound v-if="state.notFound" />
+  <section v-else :aria-busy="state.loading">
+    <div class="p-title"><h1 tabindex="-1"><bdi>{{ title }}</bdi></h1>
+      <RouterLink v-if="state.description?.updateable" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
+      <button v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
+    </div>
+    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+      <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
+    </p>
+    <template v-if="state.description">
+      <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
+      <RelatedList v-for="rl in state.related" :key="rl.name" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
+      <section v-if="state.stored.length" class="p-panel" role="note"><h2>{{ t('record.storedHeading') }}</h2><p>{{ t('field.storedHint') }}</p>
+        <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
+      </section>
+    </template>
+    <DeleteDialog v-if="state.description?.deletable" ref="dialog" :busy="state.deleting" @confirm="remove" />
+  </section>
+</template>

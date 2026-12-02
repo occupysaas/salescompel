@@ -189,5 +189,11 @@
   "app.logoutError": "Sign-out could not be confirmed. Please try again.",
   "list.loadMore": "Load more",
   "list.empty": "No records to display.",
-  "app.serverUnavailable": "Can’t reach the server. Please try again."
+  "app.serverUnavailable": "Can’t reach the server. Please try again.",
+  "record.edit": "Edit",
+  "record.deleteConfirm": "Delete this record? This cannot be undone.",
+  "record.viewAll": "View all",
+  "record.back": "Back to record",
+  "record.rowsLoaded": "Records loaded:",
+  "record.storedHeading": "Stored, not enforced"
 }
