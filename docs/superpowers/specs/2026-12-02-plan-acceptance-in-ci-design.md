@@ -57,8 +57,9 @@ together with its per-suite CI matrix.
    - `lab`
    - `web` (web unit tests and build, plus the mocked `preview` browser specs)
    - `clients` (`jsforce`, `python`, `cli`)
-   - `oauth`
-   - `schema` (`schema`, `restart`)
+   - `api` (`oauth`, `schema`, `restart`). These stay together because
+     `restart` checks OAuth and schema state that the two earlier gates
+     created on the same server.
    - `browser` (`connected-browser`)
 
    Every group runs `bindings` first and `cleanup` last. A gate belongs to
