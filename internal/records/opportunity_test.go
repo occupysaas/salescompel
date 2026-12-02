@@ -65,3 +65,19 @@ func TestOpportunityHistoryCategoryMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestOpportunityProbabilityRange(t *testing.T) {
+	for _, value := range []string{"-1", "101", "-5", "150", "999", "0", "100"} {
+		err := opportunityBefore(context.Background(), nil, Principal{}, "update", "006", map[string]any{"Probability": value})
+		if value == "0" || value == "100" {
+			if err != nil {
+				t.Fatal(value, err)
+			}
+			continue
+		}
+		var api *APIError
+		if !errors.As(err, &api) || api.Code != "NUMBER_OUTSIDE_VALID_RANGE" || len(api.Fields) != 1 || api.Fields[0] != "Probability" {
+			t.Errorf("%s: %v", value, err)
+		}
+	}
+}

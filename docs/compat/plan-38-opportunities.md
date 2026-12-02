@@ -155,6 +155,7 @@ checks can reject requests earlier under the existing security contract.
 | --- | --- | --- | --- | --- | --- |
 | Create/update with unknown StageName | 400 | `INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST` | `Invalid or inactive stage: <value>` | assumed | [StatusCode][errors] documents invalid restricted values; exact operation/message unobserved. Field: `StageName`. |
 | Assign an inactive StageName | 400 | `INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST` | `Invalid or inactive stage: <value>` | assumed | [OpportunityStage][stages] excludes inactive choices; candidate rejects assignment. Fixed seed currently has none inactive. Field: `StageName`. |
+| Create/update Probability outside 0..100 | 400 | `NUMBER_OUTSIDE_VALID_RANGE` | `Number is outside the field's valid range` | assumed | Reuses the existing numeric precision-overflow code and message; the candidate range and exact response are unobserved (G38-03). Field: `Probability`. |
 | Write IsClosed | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsClosed`. |
 | Write IsWon | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsWon`. |
 | Write ForecastCategoryName | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | Approved candidate restriction; Salesforce permits edits ([mapping][mapping]). Field: `ForecastCategoryName`; G38-05. |
@@ -169,6 +170,8 @@ StageName uses the shared `REQUIRED_FIELD_MISSING` validation; this table
 does not replace existing required-field validation or security checks.
 
 ### D38-06 History semantics.
+
+The spec's "Stage History" related list is displayed as **Opportunity Histories**, the object's plural label.
 
 | Question | Decision | Status | Source / reason |
 | --- | --- | --- | --- |
@@ -225,9 +228,10 @@ Opportunity object and StageName field describe updateable flags. Users
 without those permissions see no path actions. Users with those permissions
 and only Read through sharing can see actions; the server refuses their
 save, and the app displays a localized edit-denied message and refreshes.
-UserRecordAccess is absent (G38-08 / G36-16). This qualifies the OpenSpec
-sharing scenario and unauthorized-action visibility requirement; it does
-not establish effective record-level action hiding.
+This deviates from spec Review Focus 4 ("sees no path actions") for
+share-limited editors. The maintainer accepted this deviation until
+UserRecordAccess exists (G38-08 / G36-16); it does not establish effective
+record-level action hiding.
 
 ### Fixture-journal extension
 
@@ -292,7 +296,7 @@ Node implementation suite, candidate acceptance or Playwright run is claimed.
 | G38-05 | Forecast category is read-only in the candidate | assumed | [Salesforce permits owner edits][mapping]; approved Plan 38 derives the value from stage and refuses writes. Revisit with future forecasting scope; don't claim this refusal is Salesforce parity. |
 | G38-06 | Closing-date automation outside the selected contract | assumed | [Opportunity Fields][fields] describes moving a future CloseDate to the current UTC date when closing won. The approved hook only derives stage flags/category/probability. Record this compatibility limit for maintainer follow-up; do not silently add date automation in later tasks. |
 | G38-07 | Implicit Account read opens ControlledByParent contacts | assumed | Pending authorized trial observation of D38-08: own an opportunity on another user's private Account, then query that Account and its ControlledByParent contacts. Candidate tests prove implementation behavior, not Salesforce parity. |
-| G38-08 | Path record-level edit visibility (G36-16) | assumed | UserRecordAccess is not implemented. Path actions use Opportunity and StageName describe updateable flags and can show for share-limited users. A refused save displays the localized edit-denied message and reloads the record. Effective record-level action visibility remains deferred until UserRecordAccess exists. Controller ruling for Task 5; see G36-16 in the [Plan 36 compatibility record](plan-36-application-shell.md). |
+| G38-08 | Path record-level edit visibility (G36-16) | assumed | UserRecordAccess is not implemented. Path actions use Opportunity and StageName describe updateable flags and can show for share-limited users. A refused save displays the localized edit-denied message and reloads the record. This deviates from spec Review Focus 4 ("sees no path actions") for share-limited editors. The maintainer accepted the deviation until UserRecordAccess exists. Task 5 and final-review rulings; see G36-16 in the [Plan 36 compatibility record](plan-36-application-shell.md). |
 
 ## Sources
 

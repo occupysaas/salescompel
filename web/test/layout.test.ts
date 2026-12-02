@@ -17,3 +17,8 @@ test('related query uses layout columns, validated parent ID, stable sort and li
   assert.throws(() => relatedQuery({ ...related, field: 'Bad field' }, 'a'.repeat(15), 5));
   assert.throws(() => relatedQuery(related, 'a'.repeat(15), -1));
 });
+
+test('opportunity history honours describe descending direction before limiting to five rows', () => {
+  const history = { name: 'OpportunityHistories', label: 'Opportunity Histories', sobject: 'OpportunityHistory', field: 'OpportunityId', columns: [{ name: 'StageName', label: 'Stage' }, { name: 'CreatedDate', label: 'Created Date' }], sort: [{ column: 'CreatedDate', ascending: false }] };
+  assert.equal(relatedQuery(history, '006000000000001AAA', 5), "SELECT Id,StageName,CreatedDate FROM OpportunityHistory WHERE OpportunityId = '006000000000001AAA' ORDER BY CreatedDate DESC NULLS LAST, Id LIMIT 5");
+});

@@ -111,7 +111,7 @@ func ForCaller(l Layout, s metadata.Snapshot, describe func(object string) (reco
 				break
 			}
 			if f, ok := describedField(child, placement.Sort); ok {
-				r.Sort = append(r.Sort, RelatedSort{Column: f.Name, Ascending: true})
+				r.Sort = append(r.Sort, RelatedSort{Column: f.Name, Ascending: !placement.SortDescending})
 			}
 			result.RelatedLists = append(result.RelatedLists, r)
 			break

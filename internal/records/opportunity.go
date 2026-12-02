@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/recordid"
 	"salescompel/internal/soql"
 )
@@ -34,6 +35,17 @@ func invalidStage(stage string) error {
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	// Validate uses the same decimal coercion before this hook. Null/empty stay nullable.
+	if v := data["Probability"]; v != nil && v != "" {
+		text, err := fieldtype.Decimal(v, 3, 0)
+		if err != nil {
+			return fieldProblem("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range", "Probability")
+		}
+		number, _ := strconv.Atoi(text)
+		if number < 0 || number > 100 {
+			return fieldProblem("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range", "Probability")
+		}
+	}
 	stage, present := data["StageName"]
 	if !present {
 		return nil

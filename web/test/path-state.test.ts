@@ -73,3 +73,13 @@ test('read-only steps are aria-disabled, focusable, and have no pressed state', 
   assert.deepEqual(stepButtonState(step, step.apiName, true), { 'aria-disabled': undefined, 'aria-pressed': true });
   assert.deepEqual(stepButtonState(step, names[0]!, true), { 'aria-disabled': undefined, 'aria-pressed': false });
 });
+
+test('path and close choices use describe picklist labels with MasterLabel fallback', () => {
+  const labels = [{ value: names[0]!, label: 'Localized prospect' }, { value: names[8]!, label: 'Localized win' }];
+  const open = pathSteps(stages, names[0]!, labels);
+  assert.equal(open[0]?.label, 'Localized prospect');
+  assert.equal(open[1]?.label, 'Label Qualification');
+  const closed = pathSteps(stages, names[8]!, labels);
+  assert.equal(closed.at(-1)?.label, 'Localized win');
+  assert.equal(closeChoices(stages, labels)[0]?.MasterLabel, closed.at(-1)?.label);
+});

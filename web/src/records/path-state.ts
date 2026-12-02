@@ -1,12 +1,12 @@
 export interface Stage { ApiName: string; MasterLabel: string; SortOrder: number; IsClosed: boolean; IsWon: boolean }
 export type Step = { apiName: string; label: string; state: 'complete' | 'current' | 'open' | 'closed'; collapsedClosed?: boolean };
-export function pathSteps(stages: Stage[], current: string): Step[] {
+export function pathSteps(stages: Stage[], current: string, labels: { value: string; label: string }[] = []): Step[] {
   const sorted = [...stages].sort((a, b) => a.SortOrder - b.SortOrder);
   const active = sorted.find(s => s.ApiName === current);
-  const steps: Step[] = sorted.filter(s => !s.IsClosed).map(s => ({ apiName: s.ApiName, label: s.MasterLabel,
+  const steps: Step[] = sorted.filter(s => !s.IsClosed).map(s => ({ apiName: s.ApiName, label: labels.find(p => p.value === s.ApiName)?.label ?? s.MasterLabel,
     state: s.ApiName === current ? 'current' : active && (active.IsClosed || s.SortOrder < active.SortOrder) ? 'complete' : 'open' }));
   const closed = sorted.filter(s => s.IsClosed);
-  if (closed.length) steps.push({ apiName: active?.IsClosed ? active.ApiName : closed[0]!.ApiName, label: active?.IsClosed ? active.MasterLabel : '', state: 'closed', collapsedClosed: !active?.IsClosed });
+  if (closed.length) steps.push({ apiName: active?.IsClosed ? active.ApiName : closed[0]!.ApiName, label: active?.IsClosed ? labels.find(p => p.value === active.ApiName)?.label ?? active.MasterLabel : '', state: 'closed', collapsedClosed: !active?.IsClosed });
   return steps;
 }
 export function nextStage(stages: Stage[], current: string): string | null {

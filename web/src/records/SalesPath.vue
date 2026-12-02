@@ -5,7 +5,7 @@ import { pathSteps, pathActions, nextFocus, stepButtonState, type Stage } from '
 import CloseStageDialog from './CloseStageDialog.vue';
 const props = defineProps<{ stages: Stage[]; current: string; canEdit: boolean; busy: boolean; labels?: { value: string; label: string }[]; error?: string }>();
 const emit = defineEmits<{ save: [stage: string]; dialogOpen: []; dialogClose: [] }>();
-const steps = computed(() => pathSteps(props.stages, props.current));
+const steps = computed(() => pathSteps(props.stages, props.current, props.labels));
 const selected = ref(props.current);
 const dialog = ref<InstanceType<typeof CloseStageDialog>>();
 const list = ref<HTMLOListElement>();

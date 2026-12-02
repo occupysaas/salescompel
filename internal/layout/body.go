@@ -14,10 +14,11 @@ type Section struct {
 	Rows       [][]string `json:"rows"`
 }
 type RelatedList struct {
-	Relationship string   `json:"relationship"`
-	Columns      []string `json:"columns"`
-	Sort         string   `json:"sort"`
-	Limit        int      `json:"limit"`
+	Relationship   string   `json:"relationship"`
+	Columns        []string `json:"columns"`
+	Sort           string   `json:"sort"`
+	SortDescending bool     `json:"sortDescending,omitempty"`
+	Limit          int      `json:"limit"`
 }
 
 func section(heading string, columns int, fields ...string) Section {
@@ -51,7 +52,7 @@ func DefaultBody(object string) Body {
 		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
 			{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
-			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", Limit: 5},
+			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
 		}
 	}
 	return b

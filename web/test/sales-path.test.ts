@@ -46,11 +46,15 @@ test('SSR path has a current ordered step, hides actions without edit and render
       assert.match(dialog, /Won label/); assert.match(dialog, /Lost label/);
       assert.doesNotMatch(await render(Dialog, { stages, busy: false, error: 'INVALID_STAGE' }), /role="alert"/);
     }
+    const labels = [{ value: 'start', label: 'Describe start' }, { value: 'won', label: 'Describe won' }];
+    assert.match(await render(Path, { stages, current: 'start', canEdit: true, busy: false, labels }), /Describe start/);
+    assert.match(await render(Path, { stages, current: 'won', canEdit: true, busy: false, labels }), /Describe won/);
+    assert.match(await render(Dialog, { stages, busy: false, labels }), /Describe won/);
     const state = { object: 'Opportunity', id: '006000000000001AAA', stages, record: { StageName: 'start' }, canEditStage: false, savingStage: false,
       description: { name: 'Opportunity', fields: [], updateable: false }, sections: [], related: [], stored: [], currency: 'USD' };
     assert.match(await render(View, { state }), /Start label/);
     state.object = 'Account'; assert.doesNotMatch(await render(View, { state }), /Start label/);
-    const related = { name: 'OpportunityHistories', label: 'Stage History', sobject: 'OpportunityHistory', field: 'OpportunityId', columns: [], description: { name: 'OpportunityHistory', fields: [], createable: false } };
+    const related = { name: 'OpportunityHistories', label: 'Opportunity Histories', sobject: 'OpportunityHistory', field: 'OpportunityId', columns: [], description: { name: 'OpportunityHistory', fields: [], createable: false } };
     const html = await render(Related, { object: 'Opportunity', id: '006000000000001AAA', related, currency: 'USD' });
     assert.doesNotMatch(html, /\/new/);
     related.description.createable = true;
