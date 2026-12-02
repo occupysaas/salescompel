@@ -102,15 +102,16 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 		return "", e
 	}
 	defer tx.Rollback(ctx)
-	tenantInsert, e := tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant)
+	if _, e = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant); e != nil {
+		return "", e
+	}
+	seeded, e := metadata.SeedTenant(ctx, tx, tenant)
 	if e != nil {
 		return "", e
 	}
-	if e = metadata.SeedTenant(ctx, tx, tenant); e != nil {
-		return "", e
-	}
-	// Seed only new tenants; later user creation must preserve admin deletions.
-	if tenantInsert.RowsAffected() != 0 {
+	// Seed with a new catalog, even when OAuth app creation inserted the tenant.
+	// Later user creation must preserve administrator layout deletions.
+	if seeded {
 		if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
 			return "", e
 		}

@@ -58,8 +58,11 @@ func TestTenantCatalogNames(t *testing.T) {
 	p.Exec(ctx, "INSERT INTO tenants(id) VALUES($1)", tenant)
 	defer p.Exec(ctx, "DELETE FROM tenants WHERE id=$1", tenant)
 	tx, _ := p.Begin(ctx)
-	if e := SeedTenant(ctx, tx, tenant); e != nil {
-		t.Fatal(e)
+	if seeded, e := SeedTenant(ctx, tx, tenant); e != nil || !seeded {
+		t.Fatalf("first catalog seed: seeded=%v error=%v", seeded, e)
+	}
+	if seeded, e := SeedTenant(ctx, tx, tenant); e != nil || seeded {
+		t.Fatalf("existing catalog seed: seeded=%v error=%v", seeded, e)
 	}
 	tx.Commit(ctx)
 	obj, e := CreateObject(ctx, p, tenant, ObjectInput{Name: "Project__c", Label: "Project", PluralLabel: "Projects"})
@@ -100,7 +103,7 @@ func seed(t *testing.T, p *pgxpool.Pool, tenant string) {
 	if _, e = tx.Exec(ctx, "INSERT INTO tenants VALUES($1)", tenant); e != nil {
 		t.Fatal(e)
 	}
-	if e = SeedTenant(ctx, tx, tenant); e != nil {
+	if _, e = SeedTenant(ctx, tx, tenant); e != nil {
 		t.Fatal(e)
 	}
 	if e = tx.Commit(ctx); e != nil {

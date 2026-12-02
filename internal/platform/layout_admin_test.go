@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/layout"
@@ -154,5 +155,43 @@ func TestLayoutWriteRevisionsAndRollback(t *testing.T) {
 	var body layout.Body
 	if e != nil || json.Unmarshal(got, &body) != nil || body.Version != 1 {
 		t.Fatalf("failed replacement changed body: %s %v", got, e)
+	}
+}
+
+func TestOAuthAppBeforeLayoutCatalog(t *testing.T) {
+	for _, createUser := range []bool{true, false} {
+		t.Run(fmt.Sprint(createUser), func(t *testing.T) {
+			s := testStore(t)
+			ctx := context.Background()
+			tenant := fmt.Sprintf("app-layouts-%d", time.Now().UnixNano())
+			t.Cleanup(func() {
+				if _, e := s.pool.Exec(ctx, "DELETE FROM tenants WHERE id=$1", tenant); e != nil {
+					t.Error(e)
+				}
+			})
+			if _, _, e := s.CreateApp(ctx, AppInput{Tenant: tenant, Name: "First app"}, time.Now()); e != nil {
+				t.Fatal(e)
+			}
+			if createUser {
+				if _, e := s.CreateUserWithProfile(ctx, tenant, "first@"+tenant+".example.com", "secret-password", "Standard User"); e != nil {
+					t.Fatal(e)
+				}
+			} else {
+				if e := s.Provision(ctx, "token-"+tenant, Principal{Tenant: tenant, User: "first", Role: "admin"}); e != nil {
+					t.Fatal(e)
+				}
+			}
+			layouts, e := s.Layouts(ctx, tenant, "")
+			if e != nil || len(layouts) != 2 {
+				t.Fatalf("default layouts after OAuth-app-first setup: %#v %v", layouts, e)
+			}
+			for _, object := range []string{"Account", "Contact"} {
+				got, e := s.ShowLayout(ctx, tenant, object, object+" Layout")
+				expected, _ := json.MarshalIndent(layout.DefaultBody(object), "", "  ")
+				if e != nil || string(got) != string(expected)+"\n" {
+					t.Fatalf("default %s layout: %s %v", object, got, e)
+				}
+			}
+		})
 	}
 }

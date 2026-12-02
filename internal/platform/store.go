@@ -65,15 +65,16 @@ func (s *Store) Provision(ctx context.Context, token string, p Principal) error 
 		return err
 	}
 	defer tx.Rollback(ctx)
-	tenantInsert, err := tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", p.Tenant)
+	if _, err = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", p.Tenant); err != nil {
+		return err
+	}
+	seeded, err := metadata.SeedTenant(ctx, tx, p.Tenant)
 	if err != nil {
 		return err
 	}
-	if err = metadata.SeedTenant(ctx, tx, p.Tenant); err != nil {
-		return err
-	}
-	// Seed only new tenants; later user creation must preserve admin deletions.
-	if tenantInsert.RowsAffected() != 0 {
+	// Seed with a new catalog, even when OAuth app creation inserted the tenant.
+	// Later user creation must preserve administrator layout deletions.
+	if seeded {
 		if err = layout.SeedDefaults(ctx, tx, p.Tenant); err != nil {
 			return err
 		}

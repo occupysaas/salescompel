@@ -47,7 +47,7 @@ func TestCatalogSeedParity(t *testing.T) {
 	}
 	p.Exec(ctx, "INSERT INTO tenants(id) VALUES('new')")
 	tx, _ := p.Begin(ctx)
-	if e := metadata.SeedTenant(ctx, tx, "new"); e != nil {
+	if _, e := metadata.SeedTenant(ctx, tx, "new"); e != nil {
 		t.Fatal(e)
 	}
 	tx.Commit(ctx)

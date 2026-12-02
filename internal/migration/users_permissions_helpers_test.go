@@ -24,7 +24,8 @@ func seedTenant(t *testing.T, p *pgxpool.Pool, tenant string) {
 		if _, e := tx.Exec(context.Background(), "INSERT INTO public.tenants(id) VALUES($1)", tenant); e != nil {
 			return e
 		}
-		return metadata.SeedTenant(context.Background(), tx, tenant)
+		_, e := metadata.SeedTenant(context.Background(), tx, tenant)
+		return e
 	}); e != nil {
 		t.Fatal(e)
 	}

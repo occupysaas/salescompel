@@ -51,7 +51,7 @@ func layoutPool(t *testing.T) *pgxpool.Pool {
 	if _, e = tx.Exec(ctx, "INSERT INTO tenants VALUES('layouts')"); e != nil {
 		t.Fatal(e)
 	}
-	if e = metadata.SeedTenant(ctx, tx, "layouts"); e != nil {
+	if _, e = metadata.SeedTenant(ctx, tx, "layouts"); e != nil {
 		t.Fatal(e)
 	}
 	if e = layout.SeedDefaults(ctx, tx, "layouts"); e != nil {

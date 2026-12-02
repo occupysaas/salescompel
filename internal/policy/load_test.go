@@ -41,7 +41,7 @@ func loadFixture(t *testing.T) (*pgxpool.Pool, string, string) {
 		if _, e := tx.Exec(ctx, "INSERT INTO public.tenants(id) VALUES($1)", tenant); e != nil {
 			return e
 		}
-		if e := metadata.SeedTenant(ctx, tx, tenant); e != nil {
+		if _, e := metadata.SeedTenant(ctx, tx, tenant); e != nil {
 			return e
 		}
 		if _, e := tx.Exec(ctx, "INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$3,'','restricted')", user, tenant, tenant+"@example.invalid"); e != nil {
