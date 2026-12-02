@@ -11,9 +11,10 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plans 31, 33, 34 and 36 have landed. Plans **30** and **35** retain their
-existing dependency eligibility. Plan 36 now satisfies the direct dependency
-for **37**, **38**, **40** and **42**, as shown in the Needs table below.
+Plans 31, 33, 34 and 36 have landed. Plans **30** and **35** are free to claim.
+Plans **37**, **38**, **40** and **42** become unblocked by Plan 36 once
+[#26](https://github.com/occupysaas/salescompel/issues/26) closes, as shown in
+the Needs table below and required by the issue-closure rule under Free items.
 Plans 37, 38 and 40 are independent track C items; Plan 42 follows 36 in
 track A. All remain subject to the live claim rules below. Plan 39 still
 needs 38, Plan 41 needs 37 and 38, and Plan 43 needs 42.

@@ -342,7 +342,6 @@ obtained from the candidate with `instance_url` and `session_id`; its own login
 is outside this delivery. Historical identity contracts retain their original
 unobserved status.
 
-
 ## Live application shell (Plan 36)
 
 [Plan 36](plan-36-application-shell.md) records the live metadata-driven CRM
