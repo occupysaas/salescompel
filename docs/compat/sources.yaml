@@ -619,3 +619,39 @@ sources:
     version: Plan 36 design at 4f4a7ec
     claim: Application shell, page layouts and browser sessions
     extraction: documentation-reviewed
+  - id: opportunities-plan38-opportunity
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
+    accessedAt: 2026-12-02
+    version: Rolling public Object Reference; Task 1 review recorded in docs/compat/plan-38-opportunities.md
+    claim: Opportunity fields and public object operations; candidate subset and unobserved details are qualified in D38
+    extraction: reverify
+  - id: opportunities-plan38-contact-role
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
+    accessedAt: 2026-12-02
+    version: Rolling public Object Reference; Task 1 review recorded in docs/compat/plan-38-opportunities.md
+    claim: Opportunity contact roles and primary flags; candidate subset and unobserved details are qualified in D38
+    extraction: reverify
+  - id: opportunities-plan38-history
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
+    accessedAt: 2026-12-02
+    version: Rolling public Object Reference; Task 1 review recorded in docs/compat/plan-38-opportunities.md
+    claim: System-written Opportunity history snapshots; candidate subset and unobserved details are qualified in D38
+    extraction: reverify
+  - id: opportunities-plan38-stage
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
+    accessedAt: 2026-12-02
+    version: Rolling public Object Reference; Task 1 review recorded in docs/compat/plan-38-opportunities.md
+    claim: Queryable Opportunity stage catalog; candidate subset and unobserved details are qualified in D38
+    extraction: reverify
+  - id: opportunities-plan38-design
+    url: https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md
+    accessedAt: 2026-12-02
+    version: Pinned candidate documentation at commit 85814c62f824b06879002551e9c5f9392e4f220c
+    claim: Approved candidate Opportunity sharing and object scope; not a live Salesforce observation
+    extraction: documentation-reviewed
+  - id: opportunities-plan38-contract
+    url: https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
+    accessedAt: 2026-12-02
+    version: Pinned candidate documentation at commit 24f5fc459a077ab165c752c287238524071f02d2
+    claim: D38 candidate stage and field contracts, source review and explicit compatibility gaps
+    extraction: documentation-reviewed

@@ -2815,7 +2815,7 @@ paths:
     get:
       operationId: candidateDescribeOpportunityShare
       x-source:
-        - "https://github.com/occupysaas/salescompel/blob/85814c6/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+        - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
       responses:
         "200":
           description: "Current candidate response"
@@ -2839,7 +2839,7 @@ paths:
     post:
       operationId: candidateCreateOpportunityShare
       x-source:
-        - "https://github.com/occupysaas/salescompel/blob/85814c6/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+        - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
       responses:
         "201":
           description: "Current candidate response"
@@ -2870,7 +2870,7 @@ paths:
     get:
       operationId: candidateReadOpportunityShare
       x-source:
-        - "https://github.com/occupysaas/salescompel/blob/85814c6/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+        - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
       responses:
         "200":
           description: "Current candidate response"
@@ -2902,7 +2902,7 @@ paths:
     patch:
       operationId: candidateUpdateOpportunityShare
       x-source:
-        - "https://github.com/occupysaas/salescompel/blob/85814c6/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+        - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
       responses:
         "204":
           description: "Current candidate response"
@@ -2936,7 +2936,7 @@ paths:
     delete:
       operationId: candidateDeleteOpportunityShare
       x-source:
-        - "https://github.com/occupysaas/salescompel/blob/85814c6/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+        - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
       responses:
         "204":
           description: "Current candidate response"
@@ -2985,7 +2985,7 @@ paths:
         - name: object
           in: path
           required: true
-          example: Opportunity
+          description: Object API name, for example Opportunity.
           schema:
             type: string
       responses:
@@ -3270,7 +3270,7 @@ paths:
       operationId: candidateDescribeOpportunity
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3295,7 +3295,7 @@ paths:
       operationId: candidateReadOpportunity
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3342,7 +3342,7 @@ paths:
       operationId: candidateUpdateOpportunity
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '204':
           description: No content
@@ -3379,7 +3379,7 @@ paths:
       operationId: candidateDeleteOpportunity
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '204':
           description: No content
@@ -3411,7 +3411,7 @@ paths:
       operationId: candidateCreateOpportunity
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '201':
           description: Current candidate response
@@ -3442,7 +3442,7 @@ paths:
       operationId: candidateDescribeOpportunityContactRole
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3467,7 +3467,7 @@ paths:
       operationId: candidateReadOpportunityContactRole
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3514,7 +3514,7 @@ paths:
       operationId: candidateUpdateOpportunityContactRole
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '204':
           description: No content
@@ -3551,7 +3551,7 @@ paths:
       operationId: candidateDeleteOpportunityContactRole
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '204':
           description: No content
@@ -3583,7 +3583,7 @@ paths:
       operationId: candidateCreateOpportunityContactRole
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '201':
           description: Current candidate response
@@ -3614,7 +3614,7 @@ paths:
       operationId: candidateDescribeOpportunityHistory
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3639,7 +3639,7 @@ paths:
       operationId: candidateReadOpportunityHistory
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-02-opportunity-fields
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3687,7 +3687,7 @@ paths:
       operationId: candidateDescribeOpportunityStage
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-01-stage-table
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -3712,7 +3712,7 @@ paths:
       operationId: candidateReadOpportunityStage
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
-      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md#d38-01-stage-table
+      - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
         '200':
           description: Current candidate response
@@ -7411,7 +7411,7 @@ components:
                 - Edit
             - type: "null"
         OpportunityAccessLevel:
-          default: None
+          description: Omission defaults to None (D38-07).
           anyOf:
             - enum:
                 - None
@@ -7595,6 +7595,7 @@ components:
     SharingRule:
       description: Operator sharing rule, managed by the sharing rule CLI.
       type: object
+      additionalProperties: false
       properties:
         Object:
           type: string
@@ -7604,7 +7605,6 @@ components:
           enum: [None, Read, Edit]
         OpportunityAccess:
           description: Account rules only; --opportunity-access. Omission stores None (D38-07, assumed).
-          default: None
           enum: [None, Read, Edit]
     DynamicAttributes:
       type: object
@@ -7889,8 +7889,6 @@ components:
     OpportunityRead:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityAttributes'
@@ -7912,7 +7910,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         Amount:
           type:
           - number
@@ -7969,8 +7967,6 @@ components:
     OpportunityProjection:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         OpportunityHistories:
           anyOf:
@@ -8008,7 +8004,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         Amount:
           type:
           - number
@@ -8065,8 +8061,6 @@ components:
     OpportunityCreate:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         Name:
           type: string
@@ -8083,7 +8077,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         Amount:
           type:
           - number
@@ -8133,8 +8127,6 @@ components:
     OpportunityPatch:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       properties:
         Name:
           type: string
@@ -8151,7 +8143,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         Amount:
           type:
           - number
@@ -8207,8 +8199,6 @@ components:
     OpportunityContactRoleRead:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityContactRoleAttributes'
@@ -8235,8 +8225,6 @@ components:
     OpportunityContactRoleProjection:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         Contact:
           anyOf:
@@ -8271,8 +8259,6 @@ components:
     OpportunityContactRoleCreate:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         OpportunityId:
           type: string
@@ -8289,15 +8275,13 @@ components:
           maxLength: 255
         IsPrimary:
           type: boolean
-          default: false
+          description: Omission defaults to false on create.
       required:
       - OpportunityId
       - ContactId
     OpportunityContactRolePatch:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       properties:
         OpportunityId:
           type: string
@@ -8314,7 +8298,7 @@ components:
           maxLength: 255
         IsPrimary:
           type: boolean
-          default: false
+          description: Omission leaves the primary flag unchanged on update.
     OpportunityHistoryAttributes:
       type: object
       additionalProperties: false
@@ -8328,8 +8312,6 @@ components:
     OpportunityHistoryRead:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityHistoryAttributes'
@@ -8364,7 +8346,7 @@ components:
           - 'null'
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         ForecastCategory:
           type:
           - string
@@ -8376,14 +8358,12 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CreatedDate:
           type: string
-          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$
       required:
       - attributes
     OpportunityHistoryProjection:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       properties:
         CreatedBy:
           anyOf:
@@ -8426,7 +8406,7 @@ components:
           - 'null'
         CloseDate:
           type: string
-          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
         ForecastCategory:
           type:
           - string
@@ -8438,7 +8418,7 @@ components:
           pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
         CreatedDate:
           type: string
-          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$
       required:
       - attributes
     OpportunityStageAttributes:
@@ -8454,8 +8434,6 @@ components:
     OpportunityStageRead:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityStageAttributes'
@@ -8486,8 +8464,6 @@ components:
     OpportunityStageProjection:
       type: object
       additionalProperties: false
-      x-source:
-      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
       properties:
         attributes:
           $ref: '#/components/schemas/OpportunityStageAttributes'

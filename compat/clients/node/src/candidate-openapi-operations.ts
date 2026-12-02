@@ -286,7 +286,13 @@ export const candidateOperations: readonly (readonly [
     "candidateDeleteDynamic",
     ["204"],
   ],
-  ...["Account", "Contact"].flatMap((o) => [
+  ...[
+    "Account",
+    "Contact",
+    "Opportunity",
+    "OpportunityContactRole",
+    "OpportunityShare",
+  ].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,
       "get",
@@ -311,6 +317,21 @@ export const candidateOperations: readonly (readonly [
       "delete",
       `candidateDelete${o}`,
       ["204"],
+    ] as const,
+  ]),
+  // Plan 38 system-written history and fixed stages expose reads only.
+  ...["OpportunityHistory", "OpportunityStage"].flatMap((o) => [
+    [
+      base + `/sobjects/${o}/describe`,
+      "get",
+      `candidateDescribe${o}`,
+      ["200"],
+    ] as const,
+    [
+      base + `/sobjects/${o}/{recordId}`,
+      "get",
+      `candidateRead${o}`,
+      ["200"],
     ] as const,
   ]),
   [
