@@ -29,7 +29,9 @@ Restated from the roadmap. If anything here seems to need more, raise it under "
 Likely to touch:
 
 - new bulk job storage and worker
-- `internal/records` write path
+- `internal/records` write path. Bulk writes must go through its `create`/`update`
+  operations so [Plan 38](../compat/plan-38-opportunities.md) hooks (stage rules
+  and history) run.
 - `internal/soql` for query jobs
 - `api/candidate-openapi.yaml`
 

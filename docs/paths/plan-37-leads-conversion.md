@@ -26,7 +26,8 @@ Restated from the roadmap. If anything here seems to need more, raise it under "
 Likely to touch:
 
 - `internal/metadata` catalog
-- `internal/records`
+- `internal/records`. Opportunity exists since [Plan 38](../compat/plan-38-opportunities.md).
+  Conversion creates it through the records service.
 - `web/src`
 
 ## Decisions needed

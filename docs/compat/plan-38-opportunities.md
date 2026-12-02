@@ -1,9 +1,11 @@
 # Plan 38 — Opportunities: observations and decisions
 
-Status: Task 1 documentation record, 2026-12-02; no live observation or
-Salesforce compatibility certification. Tasks 2–7 consume the D38 values
-below. These are implementation inputs, not a claim that implementation or
-acceptance has passed.
+Status: implementation record finalized 2026-12-02 after Tasks 1–7.
+Candidate behavior is implemented; the D38 classifications below describe
+reference evidence, not implementation test results. No live Salesforce
+observation or compatibility certification was obtained. Acceptance steps
+and browser coverage are added; first run in CI on plan-38-opportunities.
+They have not run yet and are not recorded as passed.
 
 Design: [approved Plan 38 spec](../superpowers/specs/2026-12-02-plan-38-opportunities-design.md).
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). Only public Salesforce
@@ -198,6 +200,86 @@ are outside the approved snapshot subset.
 | Question | Decision | Status | Source / reason |
 | --- | --- | --- | --- |
 | Does implicit Account read via an owned opportunity open that account's ControlledByParent contacts? | Yes. Ownership grants implicit Read on the Account; that Account Read also opens its ControlledByParent contacts. | assumed | Candidate sharing-predicate composition; pending trial observation (G38-07). |
+
+## Implemented candidate behavior
+
+The implementation history is `5955c7c..26db3e5` (Tasks 1–6); Task 7
+finalizes this record. The source and tests below establish candidate scope;
+they do not turn documented or assumed D38 values into observed Salesforce
+behavior. Earlier focused-check results are recorded in the task reports;
+this documentation task does not rerun or certify those implementation suites.
+
+| Contract | Enforced candidate behavior | Implementation / focused test source |
+| --- | --- | --- |
+| D38-01–04 | Opportunity, read-only OpportunityStage, OpportunityContactRole and read-only OpportunityHistory are cataloged. New and upgraded tenants get fixed stages, picklists, permissions and layouts; Opportunity OWD starts at Edit. Edited default layouts are preserved. | [Catalog seeds](../../internal/metadata/seed_opportunity.go), [upgrade tests](../../internal/migration/opportunities_test.go), [catalog/API tests](../../internal/platform/opportunity_catalog_test.go). |
+| D38-05–06 | Records-service hooks validate active stages, derive flags/category, default Probability on create or actual stage change, and preserve an explicit Probability. History snapshots are transactional; no-op/nontracked updates add none. History writes and derived-field writes are refused. Account deletion is restricted while opportunities exist. | [Hooks](../../internal/records/opportunity.go), [write tests](../../internal/platform/opportunity_write_test.go), [history/security tests](../../internal/platform/opportunity_history_test.go). G38-02/05/06 remain intentional limits. |
+| Contact roles | Primary writes clear other primaries atomically, with parent-before-child locking. Writes require Opportunity Edit and Contact Read; hidden/missing requested parents return INVALID_CROSS_REFERENCE_KEY. Opportunity/Contact deletion cascades roles; Opportunity deletion also removes history and manual shares. | [Hooks](../../internal/records/opportunity.go), [concurrency tests](../../internal/platform/opportunity_concurrency_test.go), [lookup tests](../../internal/platform/opportunity_sharing_review_test.go), [deletion tests](../../internal/platform/opportunity_history_test.go). |
+| D38-07–08 | Opportunity access follows its OWD, ownership, hierarchy, manual shares, AccountShare opportunity levels, account-owner role levels and owner rules. Legacy NULL share levels grant none; new omitted levels default to None, while re-sharing with an omitted level preserves the existing level. Delete requires owner-level access. Opportunity readers through ownership/hierarchy/shares/rules gain implicit Account Read; ownership also opens that Account's ControlledByParent contacts (D38-08, assumed; G38-07). | [Sharing predicates](../../internal/soql/sharing.go), [sharing tests](../../internal/platform/opportunity_sharing_test.go), [API/query-path tests](../../internal/platform/opportunity_sharing_paths_test.go), [sharing follow-ups](../../internal/platform/opportunity_sharing_review_test.go). |
+| Child security | Contact-role and history reads follow the parent Opportunity. History values require corresponding Opportunity field read permissions, including queries, subqueries and aggregates. | [Permission mapping](../../internal/policy/permissions.go), [history tests](../../internal/platform/opportunity_history_test.go). |
+| Application | The Opportunities tab opens the live list. Record pages show a metadata-driven sales path, a Won/Lost close dialog, Contact Roles and newest-first history; Account and Contact get their related lists. Path controls support localization, keyboard focus and RTL; path state stays outside layout JSON. | [Path](../../web/src/records/SalesPath.vue), [state tests](../../web/test/path-state.test.ts), [render tests](../../web/test/sales-path.test.ts). Browser interactions await CI below. |
+
+### Path action visibility ruling
+
+Candidate behavior is `assumed` relative to Salesforce: actions depend on
+Opportunity object and StageName field describe updateable flags. Users
+without those permissions see no path actions. Users with those permissions
+and only Read through sharing can see actions; the server refuses their
+save, and the app displays a localized edit-denied message and refreshes.
+UserRecordAccess is absent (G38-08 / G36-16). This qualifies the OpenSpec
+sharing scenario and unauthorized-action visibility requirement; it does
+not establish effective record-level action hiding.
+
+### Fixture-journal extension
+
+This is candidate harness behavior (`assumed`, with no Salesforce parity
+claim). The [shared fixture journal](../../compat/clients/node/src/candidate-acceptance-fixtures.ts)
+and [browser fixture helper](../../web/test/helpers/candidate-fixtures.ts)
+now accept Opportunity, validated by Name. Cleanup deletes Opportunity
+before Contact and Account. OpportunityContactRole and OpportunityHistory
+are not journaled separately: they cascade with their parents, and cleanup
+checks that neither remains for journaled opportunities. The client flow
+removes temporary AccountShare rows, resets temporary user roles and removes
+the role hierarchy, and restores Opportunity OWD to Edit in finally blocks.
+See [fixture unit tests](../../compat/clients/node/test/candidate-opportunity-fixtures.test.ts).
+
+## Acceptance evidence inventory
+
+Every row has status **added; first run in CI on plan-38-opportunities**.
+These steps and browser scenarios have not run yet; no acceptance pass,
+Salesforce observation, artifact or run URL is claimed here. Definitions are
+in [candidate-opportunities.ts](../../compat/clients/node/src/candidate-opportunities.ts)
+and [browser coverage](../../compat/clients/node/src/candidate-acceptance-browser-coverage.ts).
+
+| Step ID / coverage name | Added assertions |
+| --- | --- |
+| `opportunities/jsforce-describe` | Opportunity field presence/read-only derived flags, StageName order and read-only/queryable stage object; stage query order. |
+| `opportunities/jsforce-path` | Create at Prospecting; advance through Qualification, Needs Analysis and Closed Won; verify effective probabilities and closed/won flags. |
+| `opportunities/jsforce-contact-roles` | Create two roles and switch the single primary. |
+| `opportunities/python-history` | simple-salesforce reads four stage snapshots, parent IDs and newest-first timestamps. |
+| `opportunities/cli-create` | Unmodified sf CLI creates and queries an Opportunity using API 65.0. |
+| `opportunities/history-refused` | JSforce history insert returns INVALID_TYPE_FOR_OPERATION. |
+| `opportunities/jsforce-account-share` | Private OWD hides a peer's opportunity, an AccountShare Read grant reveals it, and a peer update is refused. |
+| `opportunities/python-hierarchy` | simple-salesforce sees manager access with an unrelated peer hidden. |
+| `opportunity journey en_US` | Browser create, stage advance, Won dialog/save, history and contact-role related list, with accessibility assertions. |
+| `opportunity journey iw` | Same browser journey in Hebrew/RTL. |
+| `opportunity read-only path` | Read Only profile sees the path and disabled steps, with no path actions or dialog. |
+
+The [browser journey](../../web/test/opportunities.spec.ts) is included in
+the [connected Playwright configuration](../../web/playwright.config.ts).
+It does not prove action hiding for share-limited users (G38-08), a Lost
+save, or every keyboard interaction. Focused unit tests cover additional
+path-state, focus and denial rendering behavior; CI remains the first
+browser/acceptance execution. Full candidate acceptance runs in CI only.
+
+### Task 7 documentation checks
+
+On 2026-12-02, `sh scripts/check-file-size.sh` and
+`sh scripts/check-dco.sh main HEAD` passed. Relative links in all changed
+Markdown files resolve; all four OpenSpec manifest SHA-256 digests match the
+final file bytes. Filename searches in `web/test` and
+`compat/clients/node/test` found no tests reading the changed documentation
+or this OpenSpec package. This task changes no runtime code; no Go, web or
+Node implementation suite, candidate acceptance or Playwright run is claimed.
 
 ## Gaps
 

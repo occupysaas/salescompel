@@ -210,6 +210,21 @@ Tax Rates · Tax Treatment Items · Tax Treatments · User Provisioning Requests
 Video Call Participants · Video Calls · Voice Calls · Work Plan Templates ·
 Work Plans · Work Step Templates · Your Account
 
+## SalesCompel implementation status (2026-12-02)
+
+Plan 38 makes **Sales → Opportunities** live when the caller's queryable
+catalog includes Opportunity. It opens `/o/Opportunity`, with record/create
+routes and a sales path on Opportunity records. Navigation still derives
+availability from the caller's catalog. The reference sub-menu entries above
+(All Opportunities, Opportunity Pipelines, My Opportunities, New Opportunities,
+Won) are not implemented as separate saved list views by this plan.
+
+This is candidate implementation status, separate from the 2026-10-17
+reference observation. See the [Plan 38 implementation and evidence record](../plan-38-opportunities.md)
+and [navigation implementation](../../../web/src/app/navigation.ts).
+Opportunity browser coverage is added; first run in CI on
+plan-38-opportunities. It has not run yet.
+
 ## Next steps
 
 - Retrieve `CustomApplication`, `CustomTab` and `ListView` metadata from the reference
