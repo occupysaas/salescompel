@@ -193,6 +193,12 @@ are outside the approved snapshot subset.
 | Omitted new value / legacy NULL | Candidate stores/defaults `None`; legacy NULL grants no opportunity access. New owner-rule opportunity access also defaults to `None`. | assumed | Approved spec's fallback; [AccountShare][accountshare] does not identify the omitted-input default. Do not infer `Edit` from D38-04 for stored shares. |
 | Values and Salesforce restrictions | `None`, `Read`, `Edit`; Salesforce describes a floor at Opportunity OWD and disallows changing the account owner's row via API. | documented | [AccountShare][accountshare]; these source restrictions do not make an omitted input required. Candidate visibility/enforcement follows the approved sharing design. |
 
+### D38-08 Implicit Account read and ControlledByParent contacts.
+
+| Question | Decision | Status | Source / reason |
+| --- | --- | --- | --- |
+| Does implicit Account read via an owned opportunity open that account's ControlledByParent contacts? | Yes. Ownership grants implicit Read on the Account; that Account Read also opens its ControlledByParent contacts. | assumed | Candidate sharing-predicate composition; pending trial observation (G38-07). |
+
 ## Gaps
 
 | ID | Gap | Status | Why and where to fix |
@@ -203,6 +209,7 @@ are outside the approved snapshot subset.
 | G38-04 | Changelog review incomplete | assumed | Readable [change log][changes] reviewed, but [object][objects-changes] and [Sales][sales-changes] indexes returned only shells. Maintainer browser review must finish the 2026-12-01–02 window for the three objects and Path. |
 | G38-05 | Forecast category is read-only in the candidate | assumed | [Salesforce permits owner edits][mapping]; approved Plan 38 derives the value from stage and refuses writes. Revisit with future forecasting scope; don't claim this refusal is Salesforce parity. |
 | G38-06 | Closing-date automation outside the selected contract | assumed | [Opportunity Fields][fields] describes moving a future CloseDate to the current UTC date when closing won. The approved hook only derives stage flags/category/probability. Record this compatibility limit for maintainer follow-up; do not silently add date automation in later tasks. |
+| G38-07 | Implicit Account read opens ControlledByParent contacts | assumed | Pending authorized trial observation of D38-08: own an opportunity on another user's private Account, then query that Account and its ControlledByParent contacts. Candidate tests prove implementation behavior, not Salesforce parity. |
 
 ## Sources
 

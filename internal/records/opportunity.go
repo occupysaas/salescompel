@@ -112,7 +112,7 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 		if err := db.QueryRow(ctx, "SELECT opportunity_id,contact_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&parent, &contact); err != nil {
 			return dbError(err)
 		}
-		if err := contactRoleAccess(ctx, db, p, parent, contact); err != nil {
+		if err := contactRoleAccess(ctx, db, p, parent, contact, false); err != nil {
 			return err
 		}
 		originalParent, originalContact = parent, contact
@@ -123,7 +123,8 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 	if v, ok := data["ContactId"].(string); ok {
 		contact = v
 	}
-	if err := contactRoleAccess(ctx, db, p, parent, contact); err != nil {
+	requested := op == "create" || parent != originalParent
+	if err := contactRoleAccess(ctx, db, p, parent, contact, requested); err != nil {
 		return err
 	}
 	parents := []string{parent}
@@ -134,6 +135,9 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 	for _, parentID := range parents {
 		var locked string
 		if err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, parentID).Scan(&locked); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) && parentID == parent && requested {
+				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
+			}
 			return dbError(err)
 		}
 	}
@@ -148,27 +152,39 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 		if currentParent != originalParent || currentContact != originalContact {
 			return dbError(pgx.ErrNoRows)
 		}
-		if err := contactRoleAccess(ctx, db, p, originalParent, originalContact); err != nil {
+		if err := contactRoleAccess(ctx, db, p, originalParent, originalContact, false); err != nil {
 			return err
 		}
 	}
 	// Ownership may also have changed before the parent lock was granted.
-	return contactRoleAccess(ctx, db, p, parent, contact)
+	return contactRoleAccess(ctx, db, p, parent, contact, requested)
 }
 
-func contactRoleAccess(ctx context.Context, db database, p Principal, parent, contact string) error {
+// requested distinguishes an input lookup from an existing role's parent:
+// hidden input lookups are invalid references; hidden existing rows are unknown.
+func contactRoleAccess(ctx context.Context, db database, p Principal, parent, contact string, requested bool) error {
 	o, err := p.Catalog.Object("Opportunity")
 	if err != nil {
 		return err
 	}
-	if err = requireAccess(ctx, db, p, o, parent, soql.LevelEdit); err != nil {
+	read, edit, err := recordAccess(ctx, db, p, o, parent, soql.LevelEdit)
+	if err != nil {
 		return err
+	}
+	if !read {
+		if requested {
+			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
+		}
+		return dbError(pgx.ErrNoRows)
+	}
+	if !edit {
+		return errInsufficientAccess
 	}
 	c, err := p.Catalog.Object("Contact")
 	if err != nil {
 		return err
 	}
-	read, _, err := recordAccess(ctx, db, p, c, contact, soql.LevelRead)
+	read, _, err = recordAccess(ctx, db, p, c, contact, soql.LevelRead)
 	if err != nil {
 		return err
 	}

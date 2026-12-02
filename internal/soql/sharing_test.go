@@ -56,6 +56,15 @@ func TestSharingClauseTerms(t *testing.T) {
 		{"private contact read honours None", std, map[string]string{"Account": "None", "Contact": "None"}, "Contact", LevelRead, []string{"coalesce(ro.contact_access_for_account_owner,'Read')<>'None'"}, nil},
 		{"share rows follow the parent", std, map[string]string{"Account": "None"}, "AccountShare", LevelRead, []string{"EXISTS(SELECT 1 FROM \"public\".\"accounts\" sp1"}, nil},
 		{"setup objects unaffected", std, map[string]string{"Account": "None"}, "User", LevelRead, nil, nil},
+		{"Opportunity private Read", std, map[string]string{"Opportunity": "None"}, "Opportunity", LevelRead, []string{".owner_id IN", "sh.access_level IN ('Read','Edit')", "cs.opportunity_access_level IN ('Read','Edit')", "cr.opportunity_access_level IN ('Read','Edit')", "coalesce(ro.opportunity_access_for_account_owner,'Read')<>'None'"}, []string{"contact_access_for_account_owner", "contact_access_level"}},
+		{"Opportunity private Edit", std, map[string]string{"Opportunity": "None"}, "Opportunity", LevelEdit, []string{".owner_id IN", "sh.access_level IN ('Edit')", "cs.opportunity_access_level IN ('Edit')", "cr.opportunity_access_level IN ('Edit')", "ro.opportunity_access_for_account_owner='Edit'"}, []string{"contact_access_for_account_owner", "contact_access_level", "('Read','Edit')", "coalesce(ro."}},
+		{"Opportunity private Delete", std, map[string]string{"Opportunity": "None"}, "Opportunity", LevelDelete, []string{".owner_id IN"}, []string{"contact_access_for_account_owner", "contact_access_level", "sc_sharing.shares", "owner_rules", "opportunity_access_for_account_owner", "opportunity_access_level", "\"accounts\""}},
+		{"OpportunityContactRole private Read", std, map[string]string{"Opportunity": "None"}, "OpportunityContactRole", LevelRead, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\"", "sh.access_level IN ('Read','Edit')", "cs.opportunity_access_level IN ('Read','Edit')", "cr.opportunity_access_level IN ('Read','Edit')", "coalesce(ro.opportunity_access_for_account_owner,'Read')<>'None'"}, []string{"contact_access_for_account_owner", "contact_access_level"}},
+		{"OpportunityContactRole private Edit", std, map[string]string{"Opportunity": "None"}, "OpportunityContactRole", LevelEdit, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\"", "sh.access_level IN ('Edit')", "cs.opportunity_access_level IN ('Edit')", "cr.opportunity_access_level IN ('Edit')", "ro.opportunity_access_for_account_owner='Edit'"}, []string{"contact_access_for_account_owner", "contact_access_level", "('Read','Edit')", "coalesce(ro."}},
+		{"OpportunityContactRole private Delete", std, map[string]string{"Opportunity": "None"}, "OpportunityContactRole", LevelDelete, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\""}, []string{"contact_access_for_account_owner", "contact_access_level", "sc_sharing.shares", "owner_rules", "opportunity_access_for_account_owner", "opportunity_access_level", "\"accounts\""}},
+		{"OpportunityHistory private Read", std, map[string]string{"Opportunity": "None"}, "OpportunityHistory", LevelRead, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\"", "sh.access_level IN ('Read','Edit')", "cs.opportunity_access_level IN ('Read','Edit')", "cr.opportunity_access_level IN ('Read','Edit')", "coalesce(ro.opportunity_access_for_account_owner,'Read')<>'None'"}, []string{"contact_access_for_account_owner", "contact_access_level"}},
+		{"OpportunityHistory private Edit", std, map[string]string{"Opportunity": "None"}, "OpportunityHistory", LevelEdit, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\"", "sh.access_level IN ('Edit')", "cs.opportunity_access_level IN ('Edit')", "cr.opportunity_access_level IN ('Edit')", "ro.opportunity_access_for_account_owner='Edit'"}, []string{"contact_access_for_account_owner", "contact_access_level", "('Read','Edit')", "coalesce(ro."}},
+		{"OpportunityHistory private Delete", std, map[string]string{"Opportunity": "None"}, "OpportunityHistory", LevelDelete, []string{".owner_id IN", "FROM \"public\".\"opportunities\" sp1", "r.\"opportunity_id\""}, []string{"contact_access_for_account_owner", "contact_access_level", "sc_sharing.shares", "owner_rules", "opportunity_access_for_account_owner", "opportunity_access_level", "\"accounts\""}},
 	}
 	for _, c := range cases {
 		got, _ := clauseFor(sharingPrincipal(c.perms, c.owd), c.object, c.level)
@@ -82,5 +91,24 @@ func TestSharingClauseArgs(t *testing.T) {
 	got, args := clauseFor(p, "Account", LevelRead)
 	if len(args) != 3 || args[0] != "t" || args[1] != "005u" || args[2] != "obj-Account" || !strings.Contains(got, "up.tenant_id=$2 AND up.user_id=$3") || !strings.Contains(got, "ru.object_id=$4") {
 		t.Fatalf("args %v in %s", args, got)
+	}
+}
+
+func TestSharingImplicitParentUnknownChildOWD(t *testing.T) {
+	for _, child := range []string{"Contact", "Opportunity"} {
+		for _, owd := range []string{"Transfer", "", "None", "Read", "Edit", "ControlledByParent"} {
+			t.Run(child+"/"+owd, func(t *testing.T) {
+				p := sharingPrincipal(policytest.Admin(), map[string]string{"Contact": "ControlledByParent", "Opportunity": "ControlledByParent", child: owd})
+				s := &sharer{p: p, addArg: func(any) int { return 1 }}
+				got := s.implicitParent("a")
+				valid := owd == "None" || owd == "Read" || owd == "Edit"
+				if valid && !strings.Contains(got, "ic.") {
+					t.Fatalf("valid %s OWD %q omitted: %s", child, owd, got)
+				}
+				if !valid && got != "FALSE" {
+					t.Fatalf("invalid %s OWD %q implies parent: %s", child, owd, got)
+				}
+			})
+		}
 	}
 }

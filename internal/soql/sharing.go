@@ -182,8 +182,13 @@ func (s *sharer) implicitParent(alias string) string {
 		}
 		child, ok := s.object(name)
 		col := column(child, "AccountId")
-		if !ok || col == "" || s.p.Sharing.Access(child) == metadata.AccessControlledByParent {
+		if !ok || col == "" {
 			continue
+		}
+		switch s.p.Sharing.Access(child) {
+		case metadata.AccessNone, metadata.AccessRead, metadata.AccessEdit:
+		default:
+			continue // a child that fails closed cannot imply Account Read
 		}
 		out = append(out, "EXISTS(SELECT 1 FROM "+child.TableSQL()+" ic WHERE ic.tenant_id="+alias+".tenant_id AND ic."+col+"="+alias+".id AND ("+strings.Join(s.terms("ic", child, LevelRead), " OR ")+"))")
 	}

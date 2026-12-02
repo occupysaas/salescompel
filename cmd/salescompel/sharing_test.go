@@ -128,3 +128,32 @@ func TestSharingRuleOpportunityAccess(t *testing.T) {
 		t.Fatalf("list %q %v", out.String(), e)
 	}
 }
+
+func TestSharingRuleNonAccountOpportunityColumnEmpty(t *testing.T) {
+	pool := adminFixture(t)
+	var out bytes.Buffer
+	if e := dispatch([]string{"user", "create"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	tenant := os.Getenv("SALESCOMPEL_TENANT")
+	var group string
+	if e := pool.QueryRow(context.Background(), "SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND type='Organization'", tenant).Scan(&group); e != nil {
+		t.Fatal(e)
+	}
+	for _, obj := range []string{"Contact", "Opportunity"} {
+		out.Reset()
+		if e := dispatch([]string{"sharing", "rule", "add", "--tenant", tenant, "--object", obj, "--name", obj + " rule", "--source", group, "--target", group, "--access", "Read"}, &out); e != nil {
+			t.Fatal(e)
+		}
+	}
+	out.Reset()
+	if e := dispatch([]string{"sharing", "rule", "list", "--tenant", tenant}, &out); e != nil {
+		t.Fatal(e)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		cols := strings.Split(line, "\t")
+		if len(cols) != 8 || cols[7] != "" {
+			t.Fatalf("non-Account opportunity column: %q", line)
+		}
+	}
+}

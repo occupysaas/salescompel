@@ -54,7 +54,11 @@ func sharingCommand(ctx context.Context, s *platform.Store, args []string, out i
 			return e
 		}
 		for _, r := range rules {
-			if _, e = fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Object, r.Name, r.Source, r.Target, r.Access, r.ContactAccess, r.OpportunityAccess); e != nil {
+			opportunityAccess := ""
+			if r.Object == "Account" {
+				opportunityAccess = r.OpportunityAccess
+			}
+			if _, e = fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Object, r.Name, r.Source, r.Target, r.Access, r.ContactAccess, opportunityAccess); e != nil {
 				return e
 			}
 		}

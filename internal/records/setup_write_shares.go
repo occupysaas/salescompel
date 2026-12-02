@@ -128,6 +128,11 @@ func (w setupWriter) createShare(object string, shape shareShape, parent Object,
 		col := s[:strings.Index(s, "=")]
 		cols = append(cols, col)
 		vals = append(vals, args[i])
+		// The None fallback belongs only to the INSERT. A repeated share
+		// preserves omitted child levels, including opportunity access.
+		if col == "opportunity_access_level" && data["OpportunityAccessLevel"] == nil {
+			continue
+		}
 		updates = append(updates, col+"=excluded."+col)
 	}
 	marks := make([]string, len(vals))
