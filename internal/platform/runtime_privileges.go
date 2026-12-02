@@ -26,7 +26,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
-		"user_roles": true, "groups": true, "group_members": true}
+		"layouts": true, "layout_assignments": true, "user_roles": true, "groups": true, "group_members": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
 	for rows.Next() {
 		var schema, table string
@@ -56,7 +56,9 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		}
 		want[0] = want[0] || organization && group == "salescompel_records"
 		if group == "salescompel_records" {
-			if record || setup {
+			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments") {
+				want[0] = true
+			} else if record || setup {
 				for i := 0; i < 4; i++ {
 					want[i] = true
 				}
