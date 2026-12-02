@@ -210,6 +210,7 @@ are outside the approved snapshot subset.
 | G38-05 | Forecast category is read-only in the candidate | assumed | [Salesforce permits owner edits][mapping]; approved Plan 38 derives the value from stage and refuses writes. Revisit with future forecasting scope; don't claim this refusal is Salesforce parity. |
 | G38-06 | Closing-date automation outside the selected contract | assumed | [Opportunity Fields][fields] describes moving a future CloseDate to the current UTC date when closing won. The approved hook only derives stage flags/category/probability. Record this compatibility limit for maintainer follow-up; do not silently add date automation in later tasks. |
 | G38-07 | Implicit Account read opens ControlledByParent contacts | assumed | Pending authorized trial observation of D38-08: own an opportunity on another user's private Account, then query that Account and its ControlledByParent contacts. Candidate tests prove implementation behavior, not Salesforce parity. |
+| G38-08 | Path record-level edit visibility (G36-16) | assumed | UserRecordAccess is not implemented. Path actions use Opportunity and StageName describe updateable flags and can show for share-limited users. A refused save displays the localized edit-denied message and reloads the record. Effective record-level action visibility remains deferred until UserRecordAccess exists. Controller ruling for Task 5; see G36-16 in the [Plan 36 compatibility record](plan-36-application-shell.md). |
 
 ## Sources
 

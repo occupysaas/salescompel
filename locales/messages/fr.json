@@ -75,5 +75,14 @@
   "form.discard": "Abandonner les modifications",
   "app.signInFailed": "La connexion a échoué. Veuillez réessayer.",
   "record.editDenied": "Vous ne pouvez pas modifier cet enregistrement.",
-  "record.deleteDenied": "Vous ne pouvez pas supprimer cet enregistrement."
+  "record.deleteDenied": "Vous ne pouvez pas supprimer cet enregistrement.",
+  "path.markComplete": "Marquer l’étape comme terminée",
+  "path.markCurrent": "Définir comme étape actuelle",
+  "path.closed": "Clôturée",
+  "path.closeTitle": "Clôturer l’opportunité",
+  "path.closeWon": "Gagnée",
+  "path.closeLost": "Perdue",
+  "path.save": "Enregistrer",
+  "path.cancel": "Annuler",
+  "path.label": "Parcours de vente"
 }

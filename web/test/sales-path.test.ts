@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'vite';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { createRouter, createMemoryHistory } from 'vue-router';
+import { liveNavigation, navigation } from '../src/app/navigation.ts';
+import { RecordState } from '../src/records/record-state.ts';
+import { bootstrap, signOut } from '../src/session.ts';
+const stages = [
+  { ApiName: 'start', MasterLabel: 'Start label', SortOrder: 1, IsClosed: false, IsWon: false },
+  { ApiName: 'next', MasterLabel: 'Next label', SortOrder: 2, IsClosed: false, IsWon: false },
+  { ApiName: 'won', MasterLabel: 'Won label', SortOrder: 3, IsClosed: true, IsWon: true },
+  { ApiName: 'lost', MasterLabel: 'Lost label', SortOrder: 4, IsClosed: true, IsWon: false },
+];
+test('SSR path has a current ordered step, hides actions without edit and renders localized choices', async () => {
+  const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: '/tmp/p38-t5-sales-path-vite-cache', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
+  try {
+    const { default: Path } = await server.ssrLoadModule('/src/records/SalesPath.vue');
+    const { default: Dialog } = await server.ssrLoadModule('/src/records/CloseStageDialog.vue');
+    const { default: View } = await server.ssrLoadModule('/src/records/RecordView.vue');
+    const { default: Related } = await server.ssrLoadModule('/src/records/RelatedList.vue');
+    const { i18n, language } = await server.ssrLoadModule('/src/i18n.ts');
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
+    async function render(component: any, props: any) { const app = createSSRApp({ render: () => h(component, props) }); app.use(router).use(i18n); return renderToString(app); }
+    for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
+      const messages = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
+      i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code; language.value = code;
+      for (const key of ['markComplete', 'markCurrent', 'closed', 'closeTitle', 'closeWon', 'closeLost', 'save', 'cancel', 'label']) assert.ok(messages[`path.${key}`]);
+      const html = await render(Path, { stages, current: 'start', canEdit: false, busy: false });
+      assert.ok(html.includes(messages['path.label']));
+      assert.match(html, code === 'iw' ? /dir="rtl"/ : /dir="ltr"/);
+      assert.match(html, /<ol/); assert.match(html, /aria-current="step"/); assert.match(html, /Start label/);
+      assert.doesNotMatch(html, /Mark Stage as Complete|data-path-action/);
+      assert.doesNotMatch(html, /<dialog/);
+      const closed = await render(Path, { stages, current: 'lost', canEdit: false, busy: false });
+      assert.match(closed, /aria-current="step"[^>]*><bdi[^>]*>Lost label/);
+      const editable = await render(Path, { stages, current: 'start', canEdit: true, busy: false });
+      assert.match(editable, /data-path-action/);
+      const dialog = await render(Dialog, { stages, busy: false, error: '' });
+      assert.match(dialog, /Won label/); assert.match(dialog, /Lost label/);
+    }
+    const state = { object: 'Opportunity', id: '006000000000001AAA', stages, record: { StageName: 'start' }, canEditStage: false, savingStage: false,
+      description: { name: 'Opportunity', fields: [], updateable: false }, sections: [], related: [], stored: [], currency: 'USD' };
+    assert.match(await render(View, { state }), /Start label/);
+    state.object = 'Account'; assert.doesNotMatch(await render(View, { state }), /Start label/);
+    const related = { name: 'OpportunityHistories', label: 'Stage History', sobject: 'OpportunityHistory', field: 'OpportunityId', columns: [], description: { name: 'OpportunityHistory', fields: [], createable: false } };
+    const html = await render(Related, { object: 'Opportunity', id: '006000000000001AAA', related, currency: 'USD' });
+    assert.doesNotMatch(html, /\/new/);
+    related.description.createable = true;
+    assert.match(await render(Related, { object: 'Opportunity', id: '006000000000001AAA', related, currency: 'USD' }), /\/new/);
+  } finally { await server.close(); }
+});
+test('Opportunities navigation targets the real object list', () => {
+  const items = liveNavigation(navigation, [{ name: 'Opportunity', label: 'Opportunity', labelPlural: 'Opportunities', createable: true, queryable: true }]);
+  const item = items.find(i => i.key === 'sales')!.children!.find(i => i.key === 'opportunities')!;
+  assert.equal(item.state, 'live'); assert.equal(item.path, '/o/Opportunity');
+});
+test('stage saves PATCH only StageName, reload record and related lists, and reload after denial', async () => {
+  const original = globalThis.fetch;
+  const writes: unknown[] = []; let reads = 0; let deny = false; let stage = 'start';
+  let waitForReload = false;
+  let releaseReload!: () => void;
+  let startedReload!: () => void;
+  const reloadStarted = new Promise<void>(resolve => { startedReload = resolve; });
+  const reloadGate = new Promise<void>(resolve => { releaseReload = resolve; });
+  globalThis.fetch = async (path, init) => {
+    const url = decodeURIComponent(String(path));
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'test', expiresIn: 300, user: { id: 'u' } });
+    if (init?.method === 'PATCH') {
+      writes.push(JSON.parse(String(init.body)));
+      if (deny) return Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY' }], { status: 403 });
+      stage = JSON.parse(String(init.body)).StageName; return new Response(null, { status: 204 });
+    }
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [], relatedLists: [] }] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Opportunity', updateable: true, fields: [{ name: 'StageName', updateable: true }] });
+    if (url.includes('FROM OpportunityStage')) return Response.json({ records: stages });
+    if (url.includes('FROM Organization')) return Response.json({ records: [] });
+    if (url.endsWith('/storedFields')) return Response.json({ storedFields: [] });
+    if (waitForReload) { waitForReload = false; startedReload(); await reloadGate; }
+    reads++; return Response.json({ Id: '006000000000001AAA', StageName: stage });
+  };
+  try {
+    await bootstrap(); const state = new RecordState(); await state.open('Opportunity', '006000000000001AAA');
+    assert.equal(state.canEditStage, true); assert.deepEqual(state.stages, stages);
+    const initialReload = state.reloadKey;
+    assert.equal(await state.saveStage('next'), true); assert.ok(state.reloadKey > initialReload); assert.deepEqual(writes[0], { StageName: 'next' }); assert.equal(state.record.StageName, 'next');
+    assert.equal(await state.saveStage('won'), true); assert.deepEqual(writes[1], { StageName: 'won' });
+    const before = reads; deny = true;
+    assert.equal(await state.saveStage('lost'), false); assert.equal(state.stageError, 'record.editDenied'); assert.ok(reads > before); assert.equal(state.record.StageName, 'won');
+    state.description!.fields[0]!.updateable = false; assert.equal(state.canEditStage, false);
+    const count = writes.length; await state.saveStage('next'); assert.equal(writes.length, count);
+    state.description!.fields[0]!.updateable = true;
+    state.description!.updateable = false; assert.equal(state.canEditStage, false);
+    state.description!.updateable = true;
+    waitForReload = true;
+    const pending = state.saveStage('lost'); await reloadStarted;
+    await state.open('Account', '001000000000001AAA'); releaseReload(); await pending;
+    assert.equal(state.object, 'Account'); assert.equal(state.stageError, '');
+  } finally { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = original; }
+});

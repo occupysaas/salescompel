@@ -134,5 +134,14 @@
   "a11y.deleted": "Record deleted",
   "app.signInFailed": "Sign-in failed. Please try again.",
   "record.editDenied": "You can't edit this record.",
-  "record.deleteDenied": "You can't delete this record."
+  "record.deleteDenied": "You can't delete this record.",
+  "path.markComplete": "Mark Stage as Complete",
+  "path.markCurrent": "Mark as Current Stage",
+  "path.closed": "Closed",
+  "path.closeTitle": "Close Opportunity",
+  "path.closeWon": "Won",
+  "path.closeLost": "Lost",
+  "path.save": "Save",
+  "path.cancel": "Cancel",
+  "path.label": "Sales path"
 }

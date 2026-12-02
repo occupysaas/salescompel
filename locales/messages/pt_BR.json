@@ -75,5 +75,14 @@
   "form.discard": "Descartar alterações",
   "app.signInFailed": "Falha ao entrar. Tente novamente.",
   "record.editDenied": "Você não pode editar este registro.",
-  "record.deleteDenied": "Você não pode excluir este registro."
+  "record.deleteDenied": "Você não pode excluir este registro.",
+  "path.markComplete": "Marcar etapa como concluída",
+  "path.markCurrent": "Marcar como etapa atual",
+  "path.closed": "Fechada",
+  "path.closeTitle": "Fechar oportunidade",
+  "path.closeWon": "Ganha",
+  "path.closeLost": "Perdida",
+  "path.save": "Salvar",
+  "path.cancel": "Cancelar",
+  "path.label": "Caminho de vendas"
 }

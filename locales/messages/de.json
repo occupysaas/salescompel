@@ -75,5 +75,14 @@
   "form.discard": "Änderungen verwerfen",
   "app.signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "record.editDenied": "Sie können diesen Datensatz nicht bearbeiten.",
-  "record.deleteDenied": "Sie können diesen Datensatz nicht löschen."
+  "record.deleteDenied": "Sie können diesen Datensatz nicht löschen.",
+  "path.markComplete": "Phase als abgeschlossen markieren",
+  "path.markCurrent": "Als aktuelle Phase markieren",
+  "path.closed": "Abgeschlossen",
+  "path.closeTitle": "Verkaufschance abschließen",
+  "path.closeWon": "Gewonnen",
+  "path.closeLost": "Verloren",
+  "path.save": "Speichern",
+  "path.cancel": "Abbrechen",
+  "path.label": "Vertriebsphasen"
 }

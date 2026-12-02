@@ -82,5 +82,14 @@
   "a11y.deleted": "הרשומה נמחקה",
   "app.signInFailed": "הכניסה נכשלה. נסו שוב.",
   "record.editDenied": "אין לך הרשאה לערוך רשומה זו.",
-  "record.deleteDenied": "אין לך הרשאה למחוק רשומה זו."
+  "record.deleteDenied": "אין לך הרשאה למחוק רשומה זו.",
+  "path.markComplete": "סימון השלב כהושלם",
+  "path.markCurrent": "הגדרה כשלב הנוכחי",
+  "path.closed": "סגורה",
+  "path.closeTitle": "סגירת הזדמנות",
+  "path.closeWon": "זכייה",
+  "path.closeLost": "הפסד",
+  "path.save": "שמירה",
+  "path.cancel": "ביטול",
+  "path.label": "מסלול מכירה"
 }

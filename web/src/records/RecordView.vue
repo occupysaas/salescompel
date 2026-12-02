@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import type { RecordState } from './record-state.ts';
 import NotFound from '../app/NotFound.vue';
 import LayoutSection from './LayoutSection.vue';
+import SalesPath from './SalesPath.vue';
 import RelatedList from './RelatedList.vue';
 import DeleteDialog from './DeleteDialog.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
@@ -35,9 +36,11 @@ async function remove() {
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
     </p>
+    <p v-if="state.stageError" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
     <template v-if="state.description">
+      <SalesPath v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="state.saveStage($event)" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
-      <RelatedList v-for="rl in state.related" :key="rl.name" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
+      <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h2>{{ t('record.storedHeading') }}</h2><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>
