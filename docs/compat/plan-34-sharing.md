@@ -104,7 +104,7 @@ No change to `OwnerId`, manual shares or OWD values was found for Winter '27.
 | G34-09 | `WITH` modes over the API | D34-27 is a candidate choice. |
 | G34-10 | Upsert onto a hidden match | D34-29 is a candidate choice. |
 | G34-11 | Teams, territories, restriction rules, criteria rules, queues as owners, external OWDs | Out of scope; fail closed. |
-| G34-12 | Opportunity and Case access levels | Stored on AccountShare and UserRole, enforced when those objects arrive. |
+| G34-12 | Opportunity and Case access levels | Opportunity: closed by Plan 38. Case remains stored on AccountShare and UserRole until that object arrives. |
 | G34-13 | Key prefixes | Not confirmed by a readable page. Chosen: AccountShare `00r`, ContactShare `03s`, UserRole `00E`, Group `00G`, GroupMember `011`, sharing rules `02c`. A session should confirm them. |
 | G34-14 | Rule rows in share queries | Sharing rules grant access but AccountShare and ContactShare queries don't list `Rule` rows. |
 | G34-15 | Custom `__Share` objects | Only AccountShare and ContactShare exist. Custom objects get OWDs, ownership and hierarchy access but no manual shares. |

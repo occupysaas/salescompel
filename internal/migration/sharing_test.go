@@ -12,8 +12,8 @@ import (
 
 // A Plan 33 database with users and records upgrades to Plan 34 storage:
 // owners backfilled to the default owner, Salesforce's new-org defaults
-// (no object_settings rows), one Organization group per tenant holding every
-// active user, and the derived closure (shr-13).
+// (no Account/Contact object_settings rows), one Organization group per
+// tenant holding every active user, and the derived closure (shr-13).
 func TestMigrationSharingUpgrade(t *testing.T) {
 	p := testPool(t)
 	ctx := context.Background()
@@ -74,7 +74,7 @@ func TestMigrationSharingUpgrade(t *testing.T) {
 		t.Fatalf("empty owners %q", got)
 	}
 	var settings, orgGroups, closure, principals int
-	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_sharing.object_settings),
+	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.tenant_id=s.tenant_id AND o.id=s.object_id WHERE o.api_name <> 'Opportunity'),
 		(SELECT count(*) FROM sc_setup.groups WHERE type='Organization'),
 		(SELECT count(*) FROM sc_sharing.user_groups ug JOIN sc_setup.groups g ON g.tenant_id=ug.tenant_id AND g.id=ug.group_id AND g.type='Organization'),
 		(SELECT count(*) FROM sc_sharing.user_principals)`).Scan(&settings, &orgGroups, &closure, &principals); e != nil {

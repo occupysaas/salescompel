@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"sort"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/recordid"
+	"salescompel/internal/soql"
 )
 
 func init() {
@@ -103,21 +105,77 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	return dbError(err)
 }
 
-// Serialize primary assignments on the parent, including concurrent creates.
-// Task 4 can add the parent/contact access checks here before this lock.
+// Check access before locking the parent; locks remain parent before child.
 func contactRoleBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
-	parent, supplied := data["OpportunityId"]
-	if !supplied && op == "update" {
-		if err := db.QueryRow(ctx, "SELECT opportunity_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&parent); err != nil {
+	var parent, contact, originalParent, originalContact string
+	if op != "create" {
+		if err := db.QueryRow(ctx, "SELECT opportunity_id,contact_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&parent, &contact); err != nil {
+			return dbError(err)
+		}
+		if err := contactRoleAccess(ctx, db, p, parent, contact); err != nil {
+			return err
+		}
+		originalParent, originalContact = parent, contact
+	}
+	if v, ok := data["OpportunityId"].(string); ok {
+		parent = v
+	}
+	if v, ok := data["ContactId"].(string); ok {
+		contact = v
+	}
+	if err := contactRoleAccess(ctx, db, p, parent, contact); err != nil {
+		return err
+	}
+	parents := []string{parent}
+	if op != "create" && originalParent != parent {
+		parents = append(parents, originalParent)
+		sort.Strings(parents)
+	}
+	for _, parentID := range parents {
+		var locked string
+		if err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, parentID).Scan(&locked); err != nil {
 			return dbError(err)
 		}
 	}
-	var locked string
-	err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, parent).Scan(&locked)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if op != "create" {
+		// The child may have moved while we waited for its parent. Lock it
+		// only after the parents, and fail closed rather than write using
+		// authorization and primary-role serialization for the wrong parent.
+		var currentParent, currentContact string
+		if err := db.QueryRow(ctx, "SELECT opportunity_id,contact_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&currentParent, &currentContact); err != nil {
+			return dbError(err)
+		}
+		if currentParent != originalParent || currentContact != originalContact {
+			return dbError(pgx.ErrNoRows)
+		}
+		if err := contactRoleAccess(ctx, db, p, originalParent, originalContact); err != nil {
+			return err
+		}
+	}
+	// Ownership may also have changed before the parent lock was granted.
+	return contactRoleAccess(ctx, db, p, parent, contact)
+}
+
+func contactRoleAccess(ctx context.Context, db database, p Principal, parent, contact string) error {
+	o, err := p.Catalog.Object("Opportunity")
+	if err != nil {
+		return err
+	}
+	if err = requireAccess(ctx, db, p, o, parent, soql.LevelEdit); err != nil {
+		return err
+	}
+	c, err := p.Catalog.Object("Contact")
+	if err != nil {
+		return err
+	}
+	read, _, err := recordAccess(ctx, db, p, c, contact, soql.LevelRead)
+	if err != nil {
+		return err
+	}
+	if !read {
 		return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 	}
-	return dbError(err)
+	return nil
 }
 
 func contactRoleAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {

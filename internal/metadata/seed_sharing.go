@@ -61,6 +61,8 @@ func ShareParent(name string) (string, bool) {
 		return "Account", true
 	case "contactshare":
 		return "Contact", true
+	case "opportunityshare":
+		return "Opportunity", true
 	}
 	return "", false
 }
@@ -118,16 +120,20 @@ func sharingObjects() []Object {
 		grantee.Createable = true
 		return []Field{id, parent, grantee, level, cause}
 	}
+	opportunityAccess := childAccess("OpportunityAccessLevel", "Opportunity Access", "opportunity_access_level")
+	opportunityAccess.DefaultValue = "None" // D38-07 (assumed); Complete marks it defaulted on create.
 	accountShare := append(shareCommon("AccountId", "Account ID", "account_id", "Account", "AccountAccessLevel", "Account Access", "account_access_level"),
 		childAccess("ContactAccessLevel", "Contact Access", "contact_access_level"),
-		childAccess("OpportunityAccessLevel", "Opportunity Access", "opportunity_access_level"),
+		opportunityAccess,
 		childAccess("CaseAccessLevel", "Case Access", "case_access_level"))
+	opportunityShare := shareCommon("OpportunityId", "Opportunity ID", "opportunity_id", "Opportunity", "OpportunityAccessLevel", "Opportunity Access", "opportunity_access_level")
 	contactShare := shareCommon("ContactId", "Contact ID", "contact_id", "Contact", "ContactAccessLevel", "Contact Access", "contact_access_level")
 	return []Object{
 		{Name: "UserRole", Label: "Role", PluralLabel: "Roles", Table: "user_roles", Prefix: "00E", Fields: role, Createable: true, Updateable: true, Deletable: true},
 		{Name: "Group", Label: "Group", PluralLabel: "Groups", Table: "groups", Prefix: "00G", Fields: group, Createable: true, Updateable: true, Deletable: true},
 		{Name: "GroupMember", Label: "Group Member", PluralLabel: "Group Members", Table: "group_members", Prefix: "011", Fields: member, Createable: true, Deletable: true},
 		{Name: "AccountShare", Label: "Account Share", PluralLabel: "Account Share", Table: "account_shares", Prefix: "00r", Fields: accountShare, Createable: true, Updateable: true, Deletable: true},
+		{Name: "OpportunityShare", Label: "Opportunity Share", PluralLabel: "Opportunity Share", Table: "opportunity_shares", Prefix: "00t", Fields: opportunityShare, Createable: true, Updateable: true, Deletable: true},
 		{Name: "ContactShare", Label: "Contact Share", PluralLabel: "Contact Share", Table: "contact_shares", Prefix: "03s", Fields: contactShare, Createable: true, Updateable: true, Deletable: true},
 	}
 }
@@ -155,5 +161,10 @@ func seedSharing(ctx context.Context, tx pgx.Tx, tenant string) error {
 		return e
 	}
 	_, e = tx.Exec(ctx, "INSERT INTO sc_setup.groups(id,tenant_id,name,type) VALUES($1,$2,'All Internal Users','Organization')", id, tenant)
+	if e != nil {
+		return e
+	}
+	_, e = tx.Exec(ctx, `INSERT INTO sc_sharing.object_settings(tenant_id,object_id,internal_access)
+        SELECT tenant_id,id,'Edit' FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Opportunity'`, tenant)
 	return e
 }

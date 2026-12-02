@@ -66,7 +66,7 @@ func TestLayoutCommands(t *testing.T) {
 		t.Fatalf("replacement changed identity/assignments: %q -> %q (%v)", before, after, e)
 	}
 	lines := strings.Split(strings.TrimSpace(after), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[0], "\tAccount\tAccount Layout\tStandard User") || !strings.HasSuffix(lines[1], "\tContact\tContact Layout") {
+	if len(lines) != 3 || !strings.Contains(lines[0], "\tAccount\tAccount Layout\tStandard User") || !strings.HasSuffix(strings.TrimSpace(lines[1]), "\tContact\tContact Layout") || !strings.HasSuffix(strings.TrimSpace(lines[2]), "\tOpportunity\tOpportunity Layout") {
 		t.Fatalf("list %q", after)
 	}
 	if _, e = call("delete", account...); e == nil || e.Error() != "layout is assigned to: Standard User" {

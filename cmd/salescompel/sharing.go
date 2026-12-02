@@ -26,6 +26,7 @@ func sharingCommand(ctx context.Context, s *platform.Store, args []string, out i
 	source := fs.String("source", "", "source group ID or developer name")
 	target := fs.String("target", "", "target group ID or developer name")
 	contact := fs.String("contact-access", "", "Account rules: contact access")
+	opportunity := fs.String("opportunity-access", "", "Account rules: opportunity access")
 	id := fs.String("id", "", "rule ID")
 	rest := args[2:]
 	if args[1] == "rule" {
@@ -41,7 +42,7 @@ func sharingCommand(ctx context.Context, s *platform.Store, args []string, out i
 	case args[1] == "set-default":
 		return s.SetDefaultAccess(ctx, *tenant, *object, *access)
 	case args[1] == "rule" && args[2] == "add":
-		ruleID, e := s.AddSharingRule(ctx, *tenant, platform.SharingRule{Object: *object, Name: *name, Source: *source, Target: *target, Access: *access, ContactAccess: *contact})
+		ruleID, e := s.AddSharingRule(ctx, *tenant, platform.SharingRule{Object: *object, Name: *name, Source: *source, Target: *target, Access: *access, ContactAccess: *contact, OpportunityAccess: *opportunity})
 		if e != nil {
 			return e
 		}
@@ -53,7 +54,7 @@ func sharingCommand(ctx context.Context, s *platform.Store, args []string, out i
 			return e
 		}
 		for _, r := range rules {
-			if _, e = fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Object, r.Name, r.Source, r.Target, r.Access, r.ContactAccess); e != nil {
+			if _, e = fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.ID, r.Object, r.Name, r.Source, r.Target, r.Access, r.ContactAccess, r.OpportunityAccess); e != nil {
 				return e
 			}
 		}

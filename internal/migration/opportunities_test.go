@@ -56,7 +56,7 @@ func TestMigrationOpportunitiesUpgrade(t *testing.T) {
 	}
 	objects := metadata.OpportunityObjects()
 	for _, o := range metadata.SetupObjects() {
-		if o.Name == "OpportunityStage" {
+		if o.Name == "OpportunityStage" || o.Name == "OpportunityShare" {
 			objects = append(objects, o)
 		}
 	}
@@ -89,6 +89,7 @@ func TestMigrationOpportunitiesUpgrade(t *testing.T) {
 	}
 	// Compare logical rows; record and catalog IDs are tenant-specific.
 	for _, query := range []string{
+		"SELECT jsonb_agg(jsonb_build_array(o.api_name,s.internal_access) ORDER BY o.api_name) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.tenant_id=s.tenant_id AND o.id=s.object_id WHERE s.tenant_id=$1 AND o.api_name='Opportunity'",
 		"SELECT jsonb_agg(to_jsonb(s)-'id'-'tenant_id' ORDER BY sort_order) FROM sc_setup.opportunity_stages s WHERE tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,l.name,l.body) ORDER BY o.api_name) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE l.tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.sobject_type,p.permissions_read,p.permissions_create,p.permissions_edit,p.permissions_delete) ORDER BY pr.name,p.sobject_type) FROM sc_setup.object_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND p.sobject_type LIKE 'Opportunity%'",
@@ -245,7 +246,7 @@ func TestMigrationOpportunitiesOwnerUpgrade(t *testing.T) {
    (SELECT count(*) FROM sc_setup.opportunity_stages WHERE tenant_id=$1),
    (SELECT count(*) FROM sc_setup.object_permissions WHERE tenant_id=$1 AND sobject_type LIKE 'Opportunity%'),
    (SELECT count(*) FROM sc_setup.layouts WHERE tenant_id=$1)`, tenant).Scan(&objects, &stages, &grants, &layouts)
-		if e != nil || objects != 4 || stages != 10 || grants != 4 || layouts != 3 {
+		if e != nil || objects != 5 || stages != 10 || grants != 4 || layouts != 3 {
 			t.Fatal(tenant, objects, stages, grants, layouts, e)
 		}
 	}

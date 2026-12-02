@@ -138,10 +138,8 @@ func Permissionable(f metadata.Field) bool { return metadata.Permissionable(f) }
 // SystemWrittenObject identifies snapshots that never accept client writes.
 func SystemWrittenObject(object string) bool { return strings.EqualFold(object, "OpportunityHistory") }
 
-// ReadParent is the object whose record access controls these child rows.
+// ReadParent is the record object controlling a share row's read access.
+// Other controlled children use ControllingField.
 func ReadParent(object string) (string, bool) {
-	if SystemWrittenObject(object) {
-		return "Opportunity", true
-	}
 	return metadata.ShareParent(object)
 }

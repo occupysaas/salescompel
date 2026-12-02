@@ -51,7 +51,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		// Organization is a view over the settings; it must run as the
 		// caller so the settings table's RLS applies.
 		// The Plan 34 share views likewise run as the caller.
-		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares")
+		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares" || table == "opportunity_shares")
 		if organization && !invoker {
 			return false, nil
 		}

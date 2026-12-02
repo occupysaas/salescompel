@@ -270,6 +270,15 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 		_, err = setupWrite(ctx, db, p, "delete", o.Name, id, nil)
 		return err
 	}
+	if o.Name == "OpportunityContactRole" {
+		nid, e := normalizeID(p, o.Name, id)
+		if e != nil {
+			return dbError(pgx.ErrNoRows)
+		}
+		if e = contactRoleBefore(ctx, db, p, "delete", nid, nil); e != nil {
+			return e
+		}
+	}
 	nid, err := checkDelete(ctx, db, p, o, id)
 	if err != nil {
 		return err

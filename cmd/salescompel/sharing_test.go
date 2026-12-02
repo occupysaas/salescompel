@@ -102,3 +102,29 @@ func TestSharingRuleCommands(t *testing.T) {
 		t.Fatal("removed twice")
 	}
 }
+
+func TestSharingRuleOpportunityAccess(t *testing.T) {
+	pool := adminFixture(t)
+	var out bytes.Buffer
+	if e := dispatch([]string{"user", "create"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	tenant := os.Getenv("SALESCOMPEL_TENANT")
+	var group string
+	if e := pool.QueryRow(context.Background(), "SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND type='Organization'", tenant).Scan(&group); e != nil {
+		t.Fatal(e)
+	}
+	args := []string{"sharing", "rule", "add", "--tenant", tenant, "--object", "Account", "--name", "Opportunity rule", "--source", group, "--target", group, "--access", "Read", "--opportunity-access", "Read"}
+	out.Reset()
+	if e := dispatch(args, &out); e != nil {
+		t.Fatal(e)
+	}
+	var level string
+	if e := pool.QueryRow(context.Background(), "SELECT opportunity_access_level FROM sc_sharing.owner_rules WHERE tenant_id=$1 AND id=$2", tenant, strings.TrimSpace(out.String())).Scan(&level); e != nil || level != "Read" {
+		t.Fatalf("%s %v", level, e)
+	}
+	out.Reset()
+	if e := dispatch([]string{"sharing", "rule", "list", "--tenant", tenant}, &out); e != nil || !strings.HasSuffix(out.String(), "\tRead\n") {
+		t.Fatalf("list %q %v", out.String(), e)
+	}
+}

@@ -18,7 +18,7 @@ import (
 
 // SharingRule is one owner-based rule as the operator sees it.
 type SharingRule struct {
-	ID, Object, Name, Source, Target, Access, ContactAccess string
+	ID, Object, Name, Source, Target, Access, ContactAccess, OpportunityAccess string
 }
 
 func (s *Store) tenantTx(ctx context.Context, tenant string, fn func(pgx.Tx, metadata.Snapshot) error) error {
@@ -119,6 +119,12 @@ func (s *Store) AddSharingRule(ctx context.Context, tenant string, r SharingRule
 		if r.ContactAccess != "" && (!strings.EqualFold(o.Name, "Account") || r.ContactAccess != "None" && r.ContactAccess != "Read" && r.ContactAccess != "Edit") {
 			return errors.New("contact access applies to Account rules and is None, Read or Edit")
 		}
+		if r.OpportunityAccess != "" && (!strings.EqualFold(o.Name, "Account") || r.OpportunityAccess != "None" && r.OpportunityAccess != "Read" && r.OpportunityAccess != "Edit") {
+			return errors.New("opportunity access applies to Account rules and is None, Read or Edit")
+		}
+		if r.OpportunityAccess == "" {
+			r.OpportunityAccess = "None"
+		}
 		source, e := groupID(ctx, tx, tenant, r.Source)
 		if e != nil {
 			return e
@@ -130,8 +136,8 @@ func (s *Store) AddSharingRule(ctx context.Context, tenant string, r SharingRule
 		if id, e = recordid.New("02c"); e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, `INSERT INTO sc_sharing.owner_rules(tenant_id,id,object_id,name,source_group_id,target_group_id,access_level,contact_access_level)
-			VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''))`, tenant, id, o.ID, r.Name, source, target, r.Access, r.ContactAccess)
+		_, e = tx.Exec(ctx, `INSERT INTO sc_sharing.owner_rules(tenant_id,id,object_id,name,source_group_id,target_group_id,access_level,contact_access_level,opportunity_access_level)
+			VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),$9)`, tenant, id, o.ID, r.Name, source, target, r.Access, r.ContactAccess, r.OpportunityAccess)
 		return e
 	})
 	return id, e
@@ -141,7 +147,7 @@ func (s *Store) AddSharingRule(ctx context.Context, tenant string, r SharingRule
 func (s *Store) SharingRules(ctx context.Context, tenant string) ([]SharingRule, error) {
 	var out []SharingRule
 	e := s.tenantTx(ctx, tenant, func(tx pgx.Tx, _ metadata.Snapshot) error {
-		rows, e := tx.Query(ctx, `SELECT r.id,o.api_name,r.name,r.source_group_id,r.target_group_id,r.access_level,coalesce(r.contact_access_level,'')
+		rows, e := tx.Query(ctx, `SELECT r.id,o.api_name,r.name,r.source_group_id,r.target_group_id,r.access_level,coalesce(r.contact_access_level,''),r.opportunity_access_level
 			FROM sc_sharing.owner_rules r JOIN sc_catalog.objects o ON o.tenant_id=r.tenant_id AND o.id=r.object_id
 			WHERE r.tenant_id=$1 ORDER BY o.api_name,r.name`, tenant)
 		if e != nil {
@@ -149,7 +155,7 @@ func (s *Store) SharingRules(ctx context.Context, tenant string) ([]SharingRule,
 		}
 		out, e = pgx.CollectRows(rows, func(row pgx.CollectableRow) (SharingRule, error) {
 			var r SharingRule
-			return r, row.Scan(&r.ID, &r.Object, &r.Name, &r.Source, &r.Target, &r.Access, &r.ContactAccess)
+			return r, row.Scan(&r.ID, &r.Object, &r.Name, &r.Source, &r.Target, &r.Access, &r.ContactAccess, &r.OpportunityAccess)
 		})
 		return e
 	})

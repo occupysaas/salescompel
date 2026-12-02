@@ -19,8 +19,9 @@ type shareShape struct {
 }
 
 var shareShapes = map[string]shareShape{
-	"AccountShare": {"AccountId", "AccountAccessLevel", []string{"ContactAccessLevel", "OpportunityAccessLevel", "CaseAccessLevel"}},
-	"ContactShare": {"ContactId", "ContactAccessLevel", nil},
+	"AccountShare":     {"AccountId", "AccountAccessLevel", []string{"ContactAccessLevel", "OpportunityAccessLevel", "CaseAccessLevel"}},
+	"ContactShare":     {"ContactId", "ContactAccessLevel", nil},
+	"OpportunityShare": {"OpportunityId", "OpportunityAccessLevel", nil},
 }
 
 var childColumns = map[string]string{"ContactAccessLevel": "contact_access_level", "OpportunityAccessLevel": "opportunity_access_level", "CaseAccessLevel": "case_access_level"}
@@ -75,6 +76,9 @@ func shareWrite(w setupWriter, op, object, id string, data map[string]any) (stri
 }
 
 func tableOf(object string) string {
+	if object == "OpportunityShare" {
+		return "opportunity_shares"
+	}
 	if object == "AccountShare" {
 		return "account_shares"
 	}
@@ -155,6 +159,9 @@ func (w setupWriter) activeGrantee(id string) error {
 
 // columnOf is the share view column holding the parent record ID.
 func columnOf(field string) string {
+	if field == "OpportunityId" {
+		return "opportunity_id"
+	}
 	if field == "AccountId" {
 		return "account_id"
 	}
@@ -187,7 +194,11 @@ func (w setupWriter) shareLevels(shape shareShape, parent Object, data map[strin
 		return nil, nil, fieldProblem("REQUIRED_FIELD_MISSING", "Required fields are missing: ["+shape.levelField+"]", shape.levelField)
 	}
 	for _, f := range shape.children {
-		if v, ok := data[f]; ok {
+		v, ok := data[f]
+		if required && f == "OpportunityAccessLevel" && (!ok || v == nil) {
+			v, ok = "None", true
+		}
+		if ok {
 			sets, args = append(sets, childColumns[f]+"=$"+itoa(len(args)+1)), append(args, v)
 		}
 	}

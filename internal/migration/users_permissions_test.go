@@ -144,7 +144,7 @@ func TestMigration7MapsRoles(t *testing.T) {
 			continue // reached only through system permissions
 		}
 		for _, f := range o.Fields {
-			hidden := (o.Name == "Account" && f.Name == "Compat_Text__c") || o.Name == "OpportunityHistory"
+			hidden := (o.Name == "Account" && f.Name == "Compat_Text__c")
 			if restricted.FieldRead(o.Name, f) == hidden || !admin.FieldRead(o.Name, f) {
 				t.Fatalf("%s.%s: restricted read=%v admin read=%v", o.Name, f.Name, restricted.FieldRead(o.Name, f), admin.FieldRead(o.Name, f))
 			}

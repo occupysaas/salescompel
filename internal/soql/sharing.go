@@ -83,13 +83,21 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		return "FALSE"
 	}
 	if parent, ok := policy.ReadParent(obj.Name); ok {
-		// Share rows and system snapshots inherit their parent record access.
+		// Share rows inherit their parent record access.
 		po, ok := s.object(parent)
 		col := column(obj, parent+"Id")
 		if !ok || col == "" {
 			return "FALSE"
 		}
 		return s.parent(alias, col, po, LevelRead, depth)
+	}
+	if strings.EqualFold(obj.Name, "OpportunityContactRole") || strings.EqualFold(obj.Name, "OpportunityHistory") {
+		f, ok := policy.ControllingField(obj)
+		po, found := s.object(firstOf(f.ReferenceTo))
+		if !ok || !found {
+			return "FALSE"
+		}
+		return s.parent(alias, pgx.Identifier{f.Column}.Sanitize(), po, level, depth)
 	}
 	if metadata.IsSetupObject(obj.Name) || column(obj, "OwnerId") == "" {
 		return "" // setup objects keep Plan 33's rules; they have no owner
@@ -128,7 +136,10 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		terms = append(terms, s.implicitParent(alias))
 	}
 	if strings.EqualFold(obj.Name, "Contact") {
-		terms = append(terms, s.accountOwnerChild(alias, obj, level)...)
+		terms = append(terms, s.accountChild(alias, obj, "contact_access_for_account_owner", "contact_access_level", "contact_access_level", level)...)
+	}
+	if strings.EqualFold(obj.Name, "Opportunity") {
+		terms = append(terms, s.accountChild(alias, obj, "opportunity_access_for_account_owner", "opportunity_access_level", "opportunity_access_level", level)...)
 	}
 	return "(" + strings.Join(terms, " OR ") + ")"
 }
@@ -158,45 +169,56 @@ func (s *sharer) parent(alias, col string, po metadata.Object, level Level, dept
 	return "EXISTS(SELECT 1 FROM " + po.TableSQL() + " " + pa + " WHERE " + pa + ".tenant_id=" + alias + ".tenant_id AND " + pa + ".id=" + alias + "." + col + " AND " + c + ")"
 }
 
-// implicitParent gives Read on an Account to users who reach one of its
-// Contacts through ownership, the hierarchy, a share or a rule (D34-21).
-// View All on Contact doesn't count, and nothing is implied while Contact is
-// ControlledByParent.
+// implicitParent gives Read on an Account through ownership, the hierarchy,
+// shares or rules on its Contacts or Opportunities. View All does not count;
+// ControlledByParent children imply nothing (D34-21).
 func (s *sharer) implicitParent(alias string) string {
-	contact, ok := s.object("Contact")
-	col := column(contact, "AccountId")
-	if !ok || col == "" || s.p.Sharing.Access(contact) == metadata.AccessControlledByParent {
+	var out []string
+	for _, name := range []string{"Contact", "Opportunity"} {
+		// Opportunity can imply an Account read only when the caller can
+		// read the child object. Keep Contact's Plan 34 terms unchanged.
+		if name == "Opportunity" && !s.p.Perms.Object(name).Read {
+			continue
+		}
+		child, ok := s.object(name)
+		col := column(child, "AccountId")
+		if !ok || col == "" || s.p.Sharing.Access(child) == metadata.AccessControlledByParent {
+			continue
+		}
+		out = append(out, "EXISTS(SELECT 1 FROM "+child.TableSQL()+" ic WHERE ic.tenant_id="+alias+".tenant_id AND ic."+col+"="+alias+".id AND ("+strings.Join(s.terms("ic", child, LevelRead), " OR ")+"))")
+	}
+	if len(out) == 0 {
 		return "FALSE"
 	}
-	return "EXISTS(SELECT 1 FROM " + contact.TableSQL() + " ic WHERE ic.tenant_id=" + alias + ".tenant_id AND ic." + col + "=" + alias + ".id AND (" + strings.Join(s.terms("ic", contact, LevelRead), " OR ") + "))"
+	return "(" + strings.Join(out, " OR ") + ")"
 }
 
-// accountOwnerChild gives a Private Contact's access to the parent
+// accountChild gives a private child access through the parent
 // Account's owner (and their managers) at the owner's role setting, to
-// grantees of an AccountShare whose ContactAccessLevel covers level, and to
-// target groups of an Account owner rule whose contact access covers level
+// grantees of an AccountShare whose child access covers level, and to
+// target groups of an Account owner rule whose child access covers level
 // (D34-22, D34-06, D34-30).
-func (s *sharer) accountOwnerChild(alias string, contact metadata.Object, level Level) []string {
+func (s *sharer) accountChild(alias string, child metadata.Object, roleColumn, shareColumn, ruleColumn string, level Level) []string {
 	account, ok := s.object("Account")
-	col := column(contact, "AccountId")
+	col := column(child, "AccountId")
 	if !ok || col == "" || level == LevelDelete {
 		return nil
 	}
 	// A role set to None gives nothing; no role or no setting reads.
-	roleLevel := " AND coalesce(ro.contact_access_for_account_owner,'Read')<>'None'"
+	roleLevel := " AND coalesce(ro." + roleColumn + ",'Read')<>'None'"
 	if level == LevelEdit {
-		roleLevel = " AND ro.contact_access_for_account_owner='Edit'"
+		roleLevel = " AND ro." + roleColumn + "='Edit'"
 	}
 	return []string{
 		"EXISTS(SELECT 1 FROM " + account.TableSQL() + " ia JOIN sc_setup.users ow ON ow.tenant_id=ia.tenant_id AND ow.id=ia.owner_id" +
 			" LEFT JOIN sc_setup.user_roles ro ON ro.tenant_id=ow.tenant_id AND ro.id=ow.user_role_id" +
 			" WHERE ia.tenant_id=" + alias + ".tenant_id AND ia.id=" + alias + "." + col + " AND ia.owner_id IN " + s.principals(alias) + roleLevel + ")",
 		"EXISTS(SELECT 1 FROM sc_sharing.shares cs WHERE cs.tenant_id=" + alias + ".tenant_id AND cs.record_id=" + alias + "." + col +
-			" AND cs.contact_access_level IN " + levels(level) + " AND cs.user_or_group_id IN " + s.principals(alias) + ")",
+			" AND cs." + shareColumn + " IN " + levels(level) + " AND cs.user_or_group_id IN " + s.principals(alias) + ")",
 		"EXISTS(SELECT 1 FROM " + account.TableSQL() + " ra JOIN sc_sharing.user_groups rsrc ON rsrc.tenant_id=ra.tenant_id AND rsrc.user_id=ra.owner_id" +
 			" JOIN sc_sharing.owner_rules cr ON cr.tenant_id=ra.tenant_id AND cr.source_group_id=rsrc.group_id" +
 			" WHERE ra.tenant_id=" + alias + ".tenant_id AND ra.id=" + alias + "." + col + " AND cr.object_id=$" + itoa(s.addArg(account.ID)) +
-			" AND cr.contact_access_level IN " + levels(level) + " AND cr.target_group_id IN " + s.principals(alias) + ")",
+			" AND cr." + ruleColumn + " IN " + levels(level) + " AND cr.target_group_id IN " + s.principals(alias) + ")",
 	}
 }
 

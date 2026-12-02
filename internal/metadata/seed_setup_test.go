@@ -19,6 +19,7 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"UserRole": {"00E", true, true, true}, "Group": {"00G", true, true, true},
 		"GroupMember": {"011", true, false, true}, "AccountShare": {"00r", true, true, true},
 		"ContactShare":     {"03s", true, true, true},
+		"OpportunityShare": {"00t", true, true, true},
 		"OpportunityStage": {"01J", false, false, false},
 	}
 	objects := SetupObjects()
