@@ -80,7 +80,7 @@ func (s *Store) AuthenticateAt(ctx context.Context, token string, now time.Time)
 	if token == "" {
 		return p, problem(401, "INVALID_SESSION_ID", "Bearer token required")
 	}
-	e := s.authPool().QueryRow(ctx, `SELECT u.tenant_id,u.id,u.username,t.scope FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.expires_at>$2 AND u.active AND (t.client_id=$3 OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), now, PlatformCLIClientID).Scan(&p.Tenant, &p.User, &p.Username, &p.Scope)
+	e := s.authPool().QueryRow(ctx, `SELECT u.tenant_id,u.id,u.username,t.scope FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.expires_at>$2 AND u.active AND (t.client_id=ANY($3) OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), now, builtInClientIDs).Scan(&p.Tenant, &p.User, &p.Username, &p.Scope)
 	if e == nil {
 		e = s.authorized(ctx, &p)
 		return p, e
@@ -120,7 +120,7 @@ func (s *Store) authorized(ctx context.Context, p *Principal) error {
 func lockTokenUser(ctx context.Context, tx pgx.Tx, client, user string) (User, error) {
 	var u User
 	var tenant string
-	if client != PlatformCLIClientID {
+	if _, builtIn := builtInClient(client); !builtIn {
 		var active bool
 		if e := tx.QueryRow(ctx, "SELECT tenant_id,active FROM oauth_apps WHERE client_id=$1 FOR UPDATE", client).Scan(&tenant, &active); e != nil || !active {
 			return u, grantError("invalid_grant")
@@ -347,7 +347,7 @@ func (s *Store) Introspect(ctx context.Context, token, clientID string, now time
 	var i Introspection
 	var issued time.Time
 	var expires *time.Time
-	e := s.authPool().QueryRow(ctx, `SELECT t.scope,t.client_id,u.username,u.id,t.kind,t.issued_at,t.expires_at FROM (SELECT token_hash,scope,client_id,user_id,'access_token' AS kind,issued_at,expires_at FROM oauth_access_tokens UNION ALL SELECT token_hash,scope,client_id,user_id,'refresh_token',issued_at,NULL::timestamptz FROM oauth_refresh_tokens) t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.client_id=$2 AND u.active AND (t.expires_at IS NULL OR t.expires_at>$3) AND (t.client_id=$4 OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), clientID, now, PlatformCLIClientID).Scan(&i.Scope, &i.ClientID, &i.Username, &i.Sub, &i.TokenType, &issued, &expires)
+	e := s.authPool().QueryRow(ctx, `SELECT t.scope,t.client_id,u.username,u.id,t.kind,t.issued_at,t.expires_at FROM (SELECT token_hash,scope,client_id,user_id,'access_token' AS kind,issued_at,expires_at FROM oauth_access_tokens UNION ALL SELECT token_hash,scope,client_id,user_id,'refresh_token',issued_at,NULL::timestamptz FROM oauth_refresh_tokens) t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.client_id=$2 AND u.active AND (t.expires_at IS NULL OR t.expires_at>$3) AND (t.client_id=ANY($4) OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), clientID, now, builtInClientIDs).Scan(&i.Scope, &i.ClientID, &i.Username, &i.Sub, &i.TokenType, &issued, &expires)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return Introspection{}, nil
 	}

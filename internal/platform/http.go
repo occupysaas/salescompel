@@ -104,6 +104,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		if o.PublicURL != "" {
 			var oauth func(*Store, Options, http.ResponseWriter, *http.Request)
 			switch requestPath {
+			case "/candidate/session/start", "/candidate/session/callback", "/candidate/session/token", "/candidate/session/logout":
+				oauth = handleSession
 			case "/.well-known/openid-configuration":
 				oauth = handleDiscovery
 			case "/services/oauth2/authorize":

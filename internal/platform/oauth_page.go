@@ -174,7 +174,7 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 			fail()
 			return
 		}
-		app, e := s.LookupApp(r.Context(), in.ClientID)
+		app, e := o.lookupApp(r.Context(), s, in.ClientID)
 		if e != nil || !app.Active || !slices.Contains(app.RedirectURIs, in.RedirectURI) || !slices.Contains(app.Grants, "authorization_code") {
 			fail()
 			return
@@ -224,7 +224,7 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
-	app, e := s.LookupApp(r.Context(), q.Get("client_id"))
+	app, e := o.lookupApp(r.Context(), s, q.Get("client_id"))
 	if e != nil || !app.Active || !slices.Contains(app.RedirectURIs, q.Get("redirect_uri")) {
 		fail()
 		return
