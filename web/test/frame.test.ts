@@ -13,17 +13,21 @@ test('rendered navigation has disabled planned items and a current live destinat
   try {
     const { default: NavItem } = await server.ssrLoadModule('/src/app/NavItem.vue');
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/r/:object/:id', component: { render: () => null } }, { path: '/o/:object', component: { render: () => null } }] });
-    await router.push('/r/Thing__c/001');
+    await router.push('/o/Thing__c');
     const app = createSSRApp({ render: () => h('nav', [
       h(NavItem, { item: { key: 'thing', label: 'Things', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c', state: 'live' } }),
+      h(NavItem, { item: { key: 'duplicate', label: 'Things again', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c', state: 'live', currentEligible: false } }),
       h(NavItem, { item: { key: 'later', label: 'Later', literalLabel: true, state: 'planned' } }),
     ]) });
     app.use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: { 'preview.planned': 'Planned' } } }));
     const html = await renderToString(app);
-    assert.match(html, /<a[^>]*aria-current="page"[^>]*href="\/o\/Thing__c"/);
+    assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/o\/Thing__c")[^>]*>/);
     assert.match(html, /aria-disabled="true" disabled/);
     assert.match(html, />Planned<\/span>/);
-    assert.equal((html.match(/<a /g) ?? []).length, 1);
+    assert.equal((html.match(/<a /g) ?? []).length, 2);
+    assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
+    await router.push('/r/Thing__c/001');
+    assert.doesNotMatch(await renderToString(app), /aria-current="page"/);
   } finally { await server.close(); }
 });
 

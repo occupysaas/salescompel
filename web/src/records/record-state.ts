@@ -3,6 +3,7 @@ import { describe, layouts } from './metadata.ts';
 import { sections, recordId, type ViewSection } from './layout.ts';
 import { fieldPath } from './columns.ts';
 import { corporateCurrency, readableRelated, errorCode, type StoredField, type ResolvedRelatedList } from './record-data.ts';
+import { announceAction } from '../app/announcements.ts';
 export class RecordState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = [];
@@ -45,7 +46,9 @@ export class RecordState {
     this.deleting = true; this.error = '';
     try {
       await api(`sobjects/${encodeURIComponent(this.object)}/${this.id}`, 'DELETE');
-      return version === this.version;
+      if (version !== this.version) return false;
+      await announceAction('a11y.deleted');
+      return true;
     } catch (e) { if (version === this.version) this.error = errorCode(e); return false; }
     finally { this.deleting = false; }
   }

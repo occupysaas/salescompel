@@ -1,7 +1,7 @@
 .preview-app {
   background: var(--p-bg);
   color: var(--p-ink);
-  min-height: 100vh;
+  min-block-size: 100vh;
   font-family: "Glacial Indifference", system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -58,11 +58,11 @@
   unicode-bidi: isolate;
 }
 .preview-app .p-header {
-  min-height: 90px;
+  min-block-size: 90px;
   padding: 18px 32px;
   background: var(--p-header);
   color: #fff;
-  border-bottom: 3px solid var(--p-rule);
+  border-block-end: 3px solid var(--p-rule);
   display: flex;
   align-items: center;
   justify-content: start;
@@ -109,12 +109,12 @@
   color: #fff;
   border: 1px solid #777;
   padding: 7px;
-  max-width: 160px;
+  max-inline-size: 160px;
 }
 .p-frame {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  min-height: calc(100vh - 90px);
+  min-block-size: calc(100vh - 90px);
 }
 .p-sidebar {
   border-inline-end: 3px solid var(--p-rule);
@@ -155,14 +155,14 @@
 }
 .p-sidebar-bottom {
   padding: 24px 26px 0;
-  margin-top: auto;
+  margin-block-start: auto;
   display: grid;
   gap: 18px;
 }
 .p-sidebar-bottom p {
   font-size: 13px;
   color: var(--p-muted);
-  max-width: 145px;
+  max-inline-size: 145px;
 }
 .p-sidebar-bottom a {
   font-size: 12px;
@@ -173,7 +173,7 @@
 }
 .preview-app .p-main {
   padding: 28px clamp(24px, 4vw, 64px) 24px;
-  min-width: 0;
+  min-inline-size: 0;
   outline: none;
 }
 .p-notice {
@@ -200,7 +200,7 @@
 .preview-app .p-announcement {
   font-size: 13px;
   color: var(--p-muted);
-  min-height: 22px;
+  min-block-size: 22px;
   margin: 12px 0;
 }
 .p-title {
@@ -213,7 +213,7 @@
 .p-title p:not(.p-eyebrow) {
   color: var(--p-muted);
   font-size: 15px;
-  margin-bottom: 0;
+  margin-block-end: 0;
 }
 .preview-app .p-eyebrow {
   font-size: 10px;
@@ -241,14 +241,14 @@
   border: 1px solid var(--p-hair);
   padding: 28px;
   margin: 0 0 24px;
-  min-width: 0;
+  min-inline-size: 0;
 }
 .p-table-wrap {
   border: 1px solid var(--p-hair);
   overflow-x: auto;
 }
 .preview-app table {
-  width: 100%;
+  inline-size: 100%;
   border-collapse: collapse;
   text-align: start;
 }
@@ -264,7 +264,7 @@
 }
 .preview-app td {
   padding: 20px;
-  border-top: 1px solid var(--p-hair);
+  border-block-start: 1px solid var(--p-hair);
   font-size: 14px;
   color: var(--p-ink);
   vertical-align: top;
@@ -282,7 +282,7 @@
   font-size: 11px;
   color: var(--p-muted);
   display: block;
-  margin-top: 6px;
+  margin-block-start: 6px;
   overflow-wrap: anywhere;
 }
 .p-count {
@@ -290,7 +290,7 @@
   font-size: 12px;
   padding: 12px 20px;
   border: 1px solid var(--p-hair);
-  border-top: 0;
+  border-block-start: 0;
   display: flex;
   justify-content: space-between;
 }
@@ -305,10 +305,10 @@
 .preview-app dt {
   font-size: 11px;
   color: var(--p-muted);
-  margin-top: 20px;
+  margin-block-start: 20px;
 }
 .preview-app dt:first-child {
-  margin-top: 0;
+  margin-block-start: 0;
 }
 .preview-app dd {
   margin: 5px 0 0;
@@ -321,14 +321,14 @@
 }
 .p-related-list li {
   padding: 14px 0;
-  border-top: 1px solid var(--p-hair);
+  border-block-start: 1px solid var(--p-hair);
 }
 .preview-app .p-related-hint {
   font-size: 12px;
   color: var(--p-muted);
 }
 .preview-app .p-form {
-  max-width: 740px;
+  max-inline-size: 740px;
 }
 .preview-app .p-form label {
   font-weight: 700;
@@ -338,8 +338,8 @@
 }
 .preview-app .p-form :is(input, select) {
   display: block;
-  margin-top: 9px;
-  width: 100%;
+  margin-block-start: 9px;
+  inline-size: 100%;
   padding: 12px;
   border: 1px solid var(--p-rule);
   background: var(--p-bg);
@@ -350,7 +350,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 22px;
-  margin-top: 30px;
+  margin-block-start: 30px;
 }
 .preview-app .p-error {
   border: 2px solid var(--p-accent);
@@ -384,9 +384,9 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  border-top: 1px solid var(--p-hair);
-  padding-top: 24px;
-  margin-top: 64px;
+  border-block-start: 1px solid var(--p-hair);
+  padding-block-start: 24px;
+  margin-block-start: 64px;
   font-size: 11px;
   color: var(--p-muted);
 }
@@ -400,13 +400,13 @@
 .p-skip {
   position: absolute;
   inset-inline-start: 10px;
-  top: -100px;
+  inset-block-start: -100px;
   background: var(--p-bg);
   padding: 10px;
   z-index: 5;
 }
 .p-skip:focus {
-  top: 10px;
+  inset-block-start: 10px;
 }
 @media (max-width: 1000px) {
   .preview-app .p-header {
@@ -446,12 +446,12 @@
   }
   .p-preferences {
     order: 3;
-    width: 100%;
+    inline-size: 100%;
     gap: 12px;
     flex-wrap: wrap;
   }
   .preview-app .p-preferences select {
-    max-width: 125px;
+    max-inline-size: 125px;
   }
   .preview-app .p-menu {
     display: block;
@@ -461,17 +461,17 @@
   .p-sidebar {
     display: none;
     border-inline-end: 0;
-    border-bottom: 3px solid var(--p-rule);
+    border-block-end: 3px solid var(--p-rule);
     padding: 20px 0;
   }
   .p-sidebar.p-open {
     display: flex;
   }
   .p-sidebar-bottom {
-    margin-top: 20px;
+    margin-block-start: 20px;
   }
   .p-sidebar-bottom p {
-    max-width: none;
+    max-inline-size: none;
   }
   .preview-app .p-main {
     padding: 20px 16px;
@@ -480,7 +480,7 @@
     align-items: start;
     flex-direction: column;
     gap: 18px;
-    margin-top: 24px;
+    margin-block-start: 24px;
   }
   .p-panel {
     padding: 20px;
@@ -490,13 +490,13 @@
     padding: 14px;
   }
   .p-table-wrap {
-    max-width: 100%;
+    max-inline-size: 100%;
   }
   .preview-app td {
     overflow-wrap: anywhere;
   }
   .p-footer {
-    margin-top: 40px;
+    margin-block-start: 40px;
   }
   .p-endpoints > div {
     flex-wrap: wrap;
@@ -519,11 +519,11 @@
 .p-nav-row {
   display: flex;
   align-items: stretch;
-  min-width: 0;
+  min-inline-size: 0;
 }
 .preview-app .p-sidebar .p-nav-row > a {
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
 }
 .preview-app .p-sidebar .p-nav-row > button {
   border: 0;
@@ -540,7 +540,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  inline-size: 100%;
   padding: 14px 26px;
   text-align: start;
 }
@@ -557,11 +557,8 @@
   line-height: 1;
   transition: transform 0.15s;
 }
-[dir="rtl"] .p-chevron {
-  transform: rotate(180deg);
-}
 .p-chevron.p-expanded,
-[dir="rtl"] .p-chevron.p-expanded {
+[dir="rtl"] .p-chevron.flip-rtl.p-expanded {
   transform: rotate(90deg);
 }
 .p-planned-tag {

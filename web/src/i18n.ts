@@ -35,6 +35,6 @@ export const setLanguage = latestLocaleLoader(
     document.documentElement.dir = selected.direction;
   },
 );
-export function t(key: string): string {
-  return i18n.global.t(key);
+export function t(key: string, values: Record<string, string | number> = {}): string {
+  return i18n.global.t(key, values);
 }

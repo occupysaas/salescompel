@@ -5,7 +5,7 @@ import { useRoute } from "vue-router";
 import type { NavItem } from "./navigation";
 const props = defineProps<{ item: NavItem }>();
 const route = useRoute();
-const current = computed(() => props.item.path === "/" ? route.path === "/" : !!props.item.object && String(route.params.object).toLowerCase() === props.item.object.toLowerCase());
+const current = computed(() => props.item.currentEligible !== false && props.item.path === route.path && /^\/o\/[^/]+$/.test(route.path));
 const label = computed(() => props.item.literalLabel ? props.item.label : t(props.item.label));
 const { t } = useI18n({ useScope: "global" });
 const expanded = ref(false);
@@ -14,9 +14,9 @@ const submenuId = `app-submenu-${useId()}`;
 <template>
   <li>
     <div class="p-nav-row">
-      <RouterLink v-if="item.state === 'live' && item.path" :to="item.path" :aria-current="current ? 'page' : undefined">{{
+      <RouterLink custom v-slot="{ href, navigate }" v-if="item.state === 'live' && item.path" :to="item.path"><a :href="href" :aria-current="current ? 'page' : undefined" @click="navigate">{{
         label
-      }}</RouterLink>
+      }}</a></RouterLink>
       <button v-else-if="item.object || !item.children" class="p-nav-planned" aria-disabled="true" disabled>
         <span>{{ label }}</span
         ><span class="p-planned-tag">{{ t("preview.planned") }}</span>
@@ -32,7 +32,7 @@ const submenuId = `app-submenu-${useId()}`;
       >
         <span v-if="!item.path && !item.object">{{ label }}</span
         ><span
-          class="p-chevron"
+          class="p-chevron flip-rtl"
           :class="{ 'p-expanded': expanded }"
           aria-hidden="true"
           >›</span

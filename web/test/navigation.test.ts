@@ -18,3 +18,13 @@ test('custom objects are sorted by plural label and nonqueryable objects stay un
   assert.equal(flatten(items).find(i => i.key === 'accounts')?.state, 'planned');
   assert.equal(flatten(items).some(i => i.object === 'Hidden__c'), false);
 });
+
+test('only the first live entry for an object can be current across groups', () => {
+  const items = flatten(liveNavigation(navigation, [object('Account'), object('Contact')]));
+  for (const name of ['Account', 'Contact']) {
+    const duplicates = items.filter(i => i.object === name && i.state === 'live');
+    assert.ok(duplicates.length > 1);
+    assert.equal(duplicates[0]?.currentEligible, true);
+    assert.ok(duplicates.slice(1).every(i => i.currentEligible === false));
+  }
+});

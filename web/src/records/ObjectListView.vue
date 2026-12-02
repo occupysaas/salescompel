@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { valueDirection } from './direction.ts';
 import { t } from '../i18n';
 import { cell, type ObjectListState } from './list-state.ts';
 defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
@@ -25,12 +26,14 @@ defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
         <tbody><tr v-for="row in state.rows" :key="String(row.Id)">
           <td v-for="column in state.columns" :key="column.name">
             <RouterLink v-if="cell(state.object, row, column).to" :to="cell(state.object, row, column).to!"><bdi>{{ cell(state.object, row, column).text }}</bdi></RouterLink>
-            <bdi v-else>{{ cell(state.object, row, column).text }}</bdi>
+            <bdi v-else :dir="valueDirection(column)">{{ cell(state.object, row, column).text }}</bdi>
           </td>
         </tr></tbody>
       </table>
     </div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('list.empty') }}</p>
+    <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>
+    <p role="status" aria-atomic="true" class="p-sr-only">{{ state.sort ? t('a11y.sorted', { field: state.columns.find(c => c.name === state.sort)?.label ?? state.sort, direction: t(state.direction === 'ASC' ? 'a11y.ascending' : 'a11y.descending') }) : '' }}</p>
     <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
   </section>
 </template>

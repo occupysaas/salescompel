@@ -12,8 +12,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:e2e": "playwright test",
-    "test:preview": "playwright test -c playwright.preview.config.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:a11y": "playwright test -c playwright.a11y.config.ts"
   },
   "dependencies": {
     "pinia": "3.0.4",
@@ -22,6 +22,7 @@
     "vue-router": "4.6.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.11.0",
     "@intlify/devtools-types": "11.1.12",
     "@playwright/test": "1.56.1",
     "@types/node": "24.7.2",

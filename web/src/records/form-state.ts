@@ -4,6 +4,7 @@ import { sections, recordId, type ViewSection } from './layout.ts';
 import { changedFields, fromApiValue, toApiValue, type ControlValue } from './fields.ts';
 import { corporateCurrency, errorCode } from './record-data.ts';
 import { parentPrefill } from './form.ts';
+import { announceAction } from '../app/announcements.ts';
 export class FormState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = [];
@@ -12,6 +13,7 @@ export class FormState {
   fieldErrors: Record<string, string> = {};
   currency = 'USD'; loading = false; saving = false; error = ''; notFound = false;
   private version = 0;
+  get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
     const names = new Set(this.sections.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
     return this.description?.fields.filter(f => names.has(f.name)) ?? [];
@@ -72,7 +74,9 @@ export class FormState {
       const result = await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data);
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
-      return this.id || result?.id || null;
+      const id = this.id || result?.id || null;
+      if (id) await announceAction('a11y.saved');
+      return id;
     } catch (e) {
       if (version !== this.version) return null;
       const fields = e instanceof ApiError ? e.fields : [];

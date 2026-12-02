@@ -1,5 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { actionAnnouncement } from '../src/app/announcements.ts';
 import { RecordState } from '../src/records/record-state.ts';
 import { RelatedState } from '../src/records/related-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
@@ -28,7 +29,7 @@ test('record loads layout, readable related lists, currency and stored definitio
   await setup((url, method) => { if (method === 'DELETE') { deleted = url; return new Response(null, { status: 204 }); } return undefined; });
   const state = new RecordState(); await state.open('Thing__c', id);
   assert.equal(state.record.Name, 'Example'); assert.equal(state.related.length, 1); assert.equal(state.currency, 'EUR'); assert.equal(state.stored[0]?.name, 'Formula__c'); assert.equal(state.description?.updateable, true);
-  assert.equal(await state.remove(), true); assert.equal(deleted, `/services/data/v65.0/sobjects/Thing__c/${id}`);
+  assert.equal(await state.remove(), true); assert.equal(actionAnnouncement.value, 'a11y.deleted'); assert.equal(deleted, `/services/data/v65.0/sobjects/Thing__c/${id}`);
 });
 test('record 404 becomes shared not-found state; other errors reveal code only', async () => {
   await setup(url => url.endsWith(id) ? Response.json([{ errorCode: 'NOT_FOUND', message: 'private' }], { status: 404 }) : undefined);

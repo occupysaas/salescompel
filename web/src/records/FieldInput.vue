@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { valueDirection } from './direction.ts';
 import { computed, useId } from "vue";
 import type { Field } from "../api";
 import {
@@ -113,9 +114,9 @@ function checkDecimal(event: Event) {
 <template>
   <label v-if="readonly" class="read-only"
     >{{ label
-    }}<output :data-field="field.name">{{
+    }}<output :data-field="field.name"><bdi :dir="valueDirection(field)">{{
       formatValue(field, display, locale, currency)
-    }}</output></label
+    }}</bdi></output></label
   >
   <label v-else-if="field.type === 'boolean'" class="checkbox"
     ><input v-bind="errorAttrs" v-model="checked" type="checkbox" :disabled="disabled" />{{
@@ -161,6 +162,7 @@ function checkDecimal(event: Event) {
       }}<input v-bind="errorAttrs"
         v-model="text"
         type="text"
+        dir="ltr"
         autocomplete="off"
         :list="listId"
         :required="required"
@@ -178,6 +180,7 @@ function checkDecimal(event: Event) {
       }}<input v-bind="errorAttrs"
         v-model="text"
         type="text"
+        dir="ltr"
         inputmode="decimal"
         autocomplete="off"
         :aria-describedby="described(!!preview)"
@@ -188,6 +191,7 @@ function checkDecimal(event: Event) {
       v-if="preview"
       :id="hintId"
       class="hint field-hint"
+      dir="ltr"
       data-testid="number-preview"
       >{{ preview }}</small
     >
@@ -207,6 +211,7 @@ function checkDecimal(event: Event) {
       }}<input v-bind="errorAttrs"
         v-model="text"
         :type="inputType"
+        :dir="valueDirection(field)"
         :inputmode="field.type === 'url' ? 'url' : undefined"
         :aria-describedby="described(field.type === 'datetime')"
         :required="required"

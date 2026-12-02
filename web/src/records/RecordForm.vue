@@ -50,6 +50,7 @@ function cancel() {
     <p v-if="state.error" ref="topError" class="p-error" role="alert" tabindex="-1">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
       <button v-if="!state.description" :disabled="state.loading" @click="load">{{ t('app.retry') }}</button>
     </p>
+    <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
     <form v-if="state.description" ref="form" class="record-form" @submit.prevent="save">
       <fieldset :disabled="state.loading || state.saving">
         <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
@@ -78,13 +79,13 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .layout-row { display: grid; gap: 1rem; }
 .record-form :deep(label) { margin-block: 1rem; }
 .record-form :deep(input), .record-form :deep(select), .record-form :deep(textarea) {
-  display: block; width: 100%; padding: .75rem; margin-block-start: .5rem;
+  display: block; inline-size: 100%; padding: .75rem; margin-block-start: .5rem;
   border: 1px solid var(--p-rule); background: var(--p-bg); color: var(--p-ink); font: inherit;
 }
 .record-form :deep(textarea) { min-block-size: 6rem; resize: vertical; }
 .record-form :deep(input:focus-visible), .record-form :deep(select:focus-visible), .record-form :deep(textarea:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
 .record-form :deep(.checkbox), .record-form :deep(.multi label) { display: flex; align-items: center; gap: .5rem; }
-.record-form :deep(input[type=checkbox]) { width: auto; margin: 0; }
+.record-form :deep(input[type=checkbox]) { inline-size: auto; margin: 0; }
 .record-form :deep(output) { display: block; margin-block-start: .5rem; white-space: pre-line; overflow-wrap: anywhere; }
 @media (max-width: 40rem) { .layout-row { grid-template-columns: minmax(0, 1fr) !important; } }
 </style>

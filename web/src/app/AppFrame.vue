@@ -3,6 +3,7 @@ import { ref, watch, nextTick, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { t, languages } from "../i18n";
 import { usePreferencesStore, type Theme } from "../stores/preferences";
+import { sessionEndedRedirect } from './routing';
 import { signOut } from "../session";
 import { objects } from "./catalog";
 import "./app.css";
@@ -41,8 +42,9 @@ async function chooseLocale(event: Event) {
   }
 }
 async function logout() {
+  const target = sessionEndedRedirect(route, 'signedOut', true);
   try { await signOut(); }
-  catch { await router.replace({ path: "/signed-out", query: { logoutError: "1" } }); }
+  catch { if (target) await router.replace(target); }
 }
 </script>
 <template>

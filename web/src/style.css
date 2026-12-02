@@ -48,7 +48,7 @@ a:focus-visible {
   outline-offset: 3px;
 }
 .shell {
-  max-width: 1440px;
+  max-inline-size: 1440px;
   margin: auto;
 }
 header {
@@ -57,7 +57,7 @@ header {
   justify-content: space-between;
   gap: 24px;
   padding: 28px 5%;
-  border-bottom: 1px solid #dce4dc;
+  border-block-end: 1px solid #dce4dc;
 }
 .brand {
   font-size: 24px;
@@ -99,15 +99,15 @@ main {
   padding: 40px 5% 70px;
 }
 .welcome {
-  min-height: 65vh;
+  min-block-size: 65vh;
   display: grid;
   grid-template-columns: 1.2fr 1fr;
   align-items: center;
   gap: 12%;
 }
 .mark {
-  width: 68px;
-  height: 68px;
+  inline-size: 68px;
+  block-size: 68px;
   border-radius: 20px;
   background: #dcecdf;
   color: #2c624d;
@@ -116,20 +116,20 @@ main {
   font-size: 22px;
   font-weight: 750;
   transform: rotate(-6deg);
-  margin-bottom: 36px;
+  margin-block-end: 36px;
 }
 .welcome h1 {
   font-size: clamp(36px, 5vw, 64px);
   line-height: 1.08;
   letter-spacing: -2px;
   font-weight: 600;
-  max-width: 540px;
+  max-inline-size: 540px;
   margin: 0 0 26px;
 }
 .welcome p {
   color: #61746b;
   font-size: 17px;
-  max-width: 480px;
+  max-inline-size: 480px;
 }
 .login-card {
   padding: 36px;
@@ -139,8 +139,8 @@ main {
   box-shadow: 0 16px 48px #143e2110;
 }
 .login-card button {
-  width: 100%;
-  margin-top: 18px;
+  inline-size: 100%;
+  margin-block-start: 18px;
 }
 label {
   display: block;
@@ -150,12 +150,12 @@ label {
 }
 input {
   display: block;
-  width: 100%;
+  inline-size: 100%;
   border: 1px solid #cbd7cd;
   background: #fbfcfa;
   border-radius: 7px;
   padding: 12px;
-  margin-top: 8px;
+  margin-block-start: 8px;
   color: #173d33;
 }
 .primary {
@@ -170,10 +170,10 @@ nav {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 36px;
+  margin-block-end: 36px;
 }
 nav button {
-  max-width: 100%;
+  max-inline-size: 100%;
   overflow-wrap: anywhere;
   border-color: transparent;
   background: transparent;
@@ -186,11 +186,11 @@ nav .active {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 26px;
+  margin-block-end: 26px;
   gap: 20px;
 }
 .section-heading > div {
-  min-width: 0;
+  min-inline-size: 0;
 }
 h1 {
   overflow-wrap: anywhere;
@@ -223,11 +223,11 @@ h2 {
   border: 1px solid #dce4dc;
   border-radius: 12px;
   overflow: auto;
-  min-height: 250px;
+  min-block-size: 250px;
 }
 table {
   border-collapse: collapse;
-  width: 100%;
+  inline-size: 100%;
   text-align: start;
 }
 th {
@@ -240,7 +240,7 @@ th {
 }
 td {
   padding: 12px 20px;
-  border-top: 1px solid #edf0eb;
+  border-block-start: 1px solid #edf0eb;
 }
 .record-link {
   padding: 4px 0;
@@ -269,28 +269,28 @@ td {
   border-radius: 12px;
 }
 .editor label {
-  margin-bottom: 18px;
+  margin-block-end: 18px;
 }
 .editor fieldset {
   padding: 0;
   margin: 0;
   border: 0;
-  min-width: 0;
+  min-inline-size: 0;
 }
 .editor select,
 .editor textarea {
   display: block;
-  width: 100%;
+  inline-size: 100%;
   border: 1px solid #cbd7cd;
   background: #fbfcfa;
   border-radius: 7px;
   padding: 12px;
-  margin-top: 8px;
+  margin-block-start: 8px;
   color: #173d33;
   font: inherit;
 }
 .editor textarea {
-  min-height: 96px;
+  min-block-size: 96px;
   resize: vertical;
 }
 .editor label.checkbox,
@@ -302,23 +302,23 @@ td {
 }
 .editor label.checkbox input,
 .editor fieldset.multi input {
-  width: auto;
+  inline-size: auto;
   margin: 0;
 }
 .editor fieldset.multi {
-  margin-bottom: 18px;
+  margin-block-end: 18px;
 }
 .editor fieldset.multi legend {
   font-size: 14px;
   font-weight: 550;
-  margin-bottom: 8px;
+  margin-block-end: 8px;
 }
 .editor fieldset.multi label {
-  margin-bottom: 6px;
+  margin-block-end: 6px;
 }
 .editor .read-only output {
   display: block;
-  margin-top: 8px;
+  margin-block-start: 8px;
   padding: 12px 0;
   font-weight: 450;
   overflow-wrap: anywhere;
@@ -328,12 +328,12 @@ td {
 }
 .editor .hint {
   display: block;
-  margin-top: 6px;
+  margin-block-start: 6px;
   font-weight: 400;
   color: #4f6a60;
 }
 .stored-note {
-  margin-top: 24px;
+  margin-block-start: 24px;
   padding: 18px;
   border: 1px dashed #b9c8bb;
   border-radius: 12px;
@@ -359,8 +359,8 @@ td {
   overflow-wrap: anywhere;
 }
 .confirmation {
-  padding-top: 16px;
-  border-top: 1px solid #e6eae3;
+  padding-block-start: 16px;
+  border-block-start: 1px solid #e6eae3;
   font-size: 14px;
 }
 .confirmation button {
@@ -376,7 +376,7 @@ td {
 .error code {
   display: block;
   font-size: 12px;
-  margin-top: 4px;
+  margin-block-start: 4px;
 }
 .loading {
   color: #61746b;
@@ -399,13 +399,13 @@ td {
   .welcome {
     grid-template-columns: 1fr;
     gap: 28px;
-    min-height: 0;
+    min-block-size: 0;
   }
   .welcome h1 {
     font-size: 40px;
   }
   .mark {
-    margin-bottom: 22px;
+    margin-block-end: 22px;
   }
   .workspace.with-editor {
     grid-template-columns: 1fr;
@@ -417,7 +417,7 @@ td {
     align-items: start;
   }
   main {
-    padding-top: 28px;
+    padding-block-start: 28px;
   }
   .brand {
     font-size: 21px;

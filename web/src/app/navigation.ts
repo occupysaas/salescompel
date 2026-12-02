@@ -6,6 +6,7 @@ export interface NavItem {
   path?: string;
   object?: string;
   state: 'live' | 'planned';
+  currentEligible?: boolean;
   children?: NavItem[];
   literalLabel?: boolean;
 }
@@ -13,6 +14,17 @@ const destinations: Record<string, string> = {
   leads: 'Lead', contacts: 'Contact', accounts: 'Account',
   opportunities: 'Opportunity', products: 'Product2', priceBooks: 'Pricebook2',
 };
+// One-release redirects for bookmarks into the retired fixture preview.
+const previewDestinations: Record<string, string> = { accounts: 'Account', contacts: 'Contact' };
+export function previewDestination(path: string): string {
+  const [, , object, id, action] = path.split('/');
+  const name = previewDestinations[object ?? ''];
+  if (!name) return '/';
+  if (!id) return `/o/${name}`;
+  if (id === 'new') return `/o/${name}/new`;
+  return `/r/${name}/${id}${action === 'edit' ? '/edit' : ''}`;
+}
+
 const planned = (key: string, children?: NavItem[]): NavItem => ({
   key, label: key === 'accounts' || key === 'contacts' ? `nav.${key}` : `preview.nav.${key}`,
   state: 'planned', ...(destinations[key] ? { object: destinations[key] } : {}),
@@ -33,9 +45,12 @@ export const navigation: NavItem[] = [
 ];
 export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): NavItem[] {
   const available = sobjects.filter(o => o.queryable);
+  const seen = new Set<string>();
   const map = (entries: NavItem[]): NavItem[] => entries.map(item => {
     const object = available.find(o => o.name.toLowerCase() === item.object?.toLowerCase());
-    return { ...item, state: object ? 'live' : 'planned',
+    const currentEligible = !!object && !seen.has(object.name);
+    if (object) seen.add(object.name);
+    return { ...item, currentEligible, state: object ? 'live' : 'planned',
       path: object ? `/o/${encodeURIComponent(object.name)}` : undefined,
       ...(item.children ? { children: map(item.children) } : {}),
     };
@@ -43,7 +58,7 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
   const result = map(items);
   const custom = available.filter(o => o.name.endsWith('__c')).sort((a, b) => a.labelPlural.localeCompare(b.labelPlural));
   if (custom.length) result.splice(2, 0, { key: 'objects', label: 'app.objects', state: 'live', children: custom.map(o => ({
-    key: o.name, label: o.labelPlural, literalLabel: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`, state: 'live',
+    key: o.name, label: o.labelPlural, literalLabel: true, currentEligible: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`, state: 'live',
   })) });
   return result;
 }
