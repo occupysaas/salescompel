@@ -601,3 +601,21 @@ sources:
     version: Plan 34 design at ace43b2
     claim: Sharing objects, OwnerId and record-level access
     extraction: documentation-reviewed
+  - id: shell-plan36-layouts-rest
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_sobject_layouts.htm
+    accessedAt: 2026-12-01
+    version: Public mutable documentation; automated fetch returned HTTP 403 on 2026-12-01
+    claim: describe/layouts URI forms and response keys (G36-01)
+    extraction: reverify
+  - id: shell-plan36-describelayoutresult
+    url: https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_calls_describelayout_describelayoutresult.htm
+    accessedAt: 2026-12-01
+    version: Public mutable documentation; automated fetch returned HTTP 403 on 2026-12-01
+    claim: Layout, section, item, component and related list keys; master record type (G36-01)
+    extraction: reverify
+  - id: shell-plan36-spec
+    url: https://github.com/occupysaas/salescompel/blob/4f4a7ec/docs/superpowers/specs/2026-12-01-plan-36-application-shell-design.md
+    accessedAt: 2026-12-01
+    version: Plan 36 design at 4f4a7ec
+    claim: Application shell, page layouts and browser sessions
+    extraction: documentation-reviewed
