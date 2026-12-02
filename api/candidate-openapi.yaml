@@ -2819,7 +2819,7 @@ paths:
         Returns the caller's resolved layout and master record type mapping.
         Uses the same permissions as object describe. Assigned profile layout,
         then the layout named <Label> Layout, then a generated layout.
-        Generated layouts use the stable synthetic ID 00h000000000000000,
+        Generated layouts use the stable synthetic ID 00h000000000000AAA,
         which does not identify a stored row. Unreadable or deleted fields,
         empty rows and sections, hidden child relationships, and related lists
         with no readable columns are omitted. Field editability follows effective
@@ -2862,7 +2862,7 @@ paths:
         Returns a single layout object for the master record type; any other recordTypeId returns 404 NOT_FOUND.
         Uses the same permissions as object describe. Assigned profile layout,
         then the layout named <Label> Layout, then a generated layout.
-        Generated layouts use the stable synthetic ID 00h000000000000000,
+        Generated layouts use the stable synthetic ID 00h000000000000AAA,
         which does not identify a stored row. Unreadable or deleted fields,
         empty rows and sections, hidden child relationships, and related lists
         with no readable columns are omitted. Field editability follows effective

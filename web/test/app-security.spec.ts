@@ -65,7 +65,7 @@ test('custom object works without a stored layout', async ({ page, request, user
   // The schema acceptance CLI fixture creates Projects without layout set/assign.
   const object = process.env.CANDIDATE_CUSTOM_OBJECT!;
   const layout = await api(request, `sobjects/${object}/describe/layouts`);
-  expect(layout.layouts[0].id).toBe('00h000000000000000');
+  expect(layout.layouts[0].id).toBe('00h000000000000AAA');
   expect(layout.layouts[0].detailLayoutSections.length).toBeGreaterThan(0);
   await signIn(page, users.admin, `#/o/${object}`);
   await expect(page.locator('main h1')).toHaveText('Projects');

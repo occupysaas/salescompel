@@ -44,6 +44,10 @@ func Describe(p Principal, object string) (Object, error) {
 		return Object{}, invalid("INVALID_TYPE", "Unsupported object")
 	}
 	access := p.Perms.Object(d.Name)
+	setup := metadata.IsSetupObject(d.Name) && !metadata.IsShareObject(d.Name)
+	if setup {
+		access.Create, access.Edit, access.Delete = setupWriteAllowed(p), setupWriteAllowed(p), setupWriteAllowed(p)
+	}
 	d.Createable = d.Createable && access.Create
 	d.Updateable = d.Updateable && access.Edit
 	d.Deletable = d.Deletable && access.Delete
@@ -51,6 +55,9 @@ func Describe(p Principal, object string) (Object, error) {
 	for _, f := range fields {
 		if policy.Allowed(p, d.Name, f) {
 			editable := p.Perms.FieldEdit(d.Name, f)
+			if setup {
+				editable = setupWriteAllowed(p)
+			}
 			f.Createable = f.Createable && editable && access.Create
 			f.Updateable = f.Updateable && editable && access.Edit
 			if f.Label == "" {

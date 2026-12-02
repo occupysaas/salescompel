@@ -40,7 +40,7 @@ The black-box check is Task 12a: unmodified JSforce 3.11 uses
 Both layout read paths now serve the subset above. The master-record-type
 path returns one layout object; the collection path wraps it in `layouts`
 and supplies its master mapping. Generated layouts have the stable synthetic
-ID `00h000000000000000` (no stored row). Empty edit sections stay empty;
+ID `00h000000000000AAA` (no stored row). Empty edit sections stay empty;
 clients can fall back to detail sections.
 
 Deleted/unreadable fields, empty rows and sections, hidden children or reference
