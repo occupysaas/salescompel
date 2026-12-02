@@ -94,3 +94,57 @@ test('signIn sends an encoded hash route by browser navigation', () => {
     assert.equal(location, '/candidate/session/start?return=%23%2Fo%2FThing__c%2Fnew%3Fparent%3DP%3A001');
   } finally { Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow }); }
 });
+for (const failure of ['network', '503']) test(`transient ${failure} retains valid token, backs off and never ends session`, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100000 });
+  globalThis.fetch = async () => token(); await session.bootstrap();
+  const reasons: string[] = []; const off = session.onSessionEnded(r => reasons.push(r));
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; if (failure === 'network') throw new Error('offline'); return new Response(null, { status: 503 }); };
+  try {
+    t.mock.timers.tick(61000);
+    assert.equal(await session.accessToken(), 'secret'); assert.equal(calls, 1);
+    assert.equal(await session.accessToken(), 'secret'); assert.equal(calls, 1);
+    t.mock.timers.tick(5000); assert.equal(await session.accessToken(), 'secret'); assert.equal(calls, 2);
+    t.mock.timers.tick(15000); assert.equal(await session.accessToken(), 'secret'); assert.equal(calls, 3);
+    t.mock.timers.tick(40000); await assert.rejects(session.accessToken(), /offline|503/);
+    assert.deepEqual(reasons, []);
+    globalThis.fetch = async () => token('recovered');
+    t.mock.timers.tick(20000); assert.equal(await session.accessToken(), 'recovered');
+  } finally { off(); }
+});
+test('logout blocks bootstrap and token access throughout the logout POST', async () => {
+  globalThis.fetch = async () => token(); await session.bootstrap();
+  let finish!: (response: Response) => void;
+  let tokenCalls = 0;
+  globalThis.fetch = async path => {
+    if (path === '/candidate/session/logout') return new Promise(resolve => { finish = resolve; });
+    tokenCalls++; return token();
+  };
+  const off = session.onSessionEnded(() => { void session.bootstrap(); });
+  const logout = session.signOut();
+  assert.equal(await session.bootstrap(), null); await assert.rejects(session.accessToken());
+  assert.equal(tokenCalls, 0); finish(new Response(null, { status: 204 })); await logout; off();
+});
+test('overlapping logouts keep bootstrap blocked until every logout finishes', async () => {
+  globalThis.fetch = async () => token(); await session.bootstrap();
+  const finishes: ((response: Response) => void)[] = [];
+  globalThis.fetch = async path => path === '/candidate/session/logout' ? new Promise(resolve => finishes.push(resolve)) : token();
+  const first = session.signOut(); const second = session.signOut();
+  finishes[0]!(new Response(null, { status: 204 })); await first;
+  try { assert.equal(await session.bootstrap(), null); }
+  finally { finishes[1]!(new Response(null, { status: 204 })); await second; }
+});
+for (const failure of ['network', '503']) test(`first bootstrap rejects ${failure} without signing out or creating a hidden session`, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100000 });
+  let calls = 0; const reasons: string[] = [];
+  const off = session.onSessionEnded(reason => reasons.push(reason));
+  globalThis.fetch = async () => { calls++; if (failure === 'network') throw new Error('offline'); return new Response(null, { status: 503 }); };
+  try {
+    await assert.rejects(session.bootstrap(), /offline|503/);
+    await assert.rejects(session.accessToken(), /offline|503/);
+    globalThis.fetch = async () => { calls++; return token('retry'); };
+    t.mock.timers.tick(120000); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls, 1); assert.deepEqual(reasons, []);
+    assert.deepEqual(await session.bootstrap(), user); assert.equal(await session.accessToken(), 'retry');
+  } finally { off(); }
+});

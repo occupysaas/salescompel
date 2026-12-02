@@ -65,5 +65,8 @@
   "app.signInHint": "היכנסו כדי להציג את הרשומות שלכם.",
   "app.signIn": "כניסה",
   "app.signOut": "יציאה",
-  "app.logoutError": "לא ניתן לאשר את היציאה. נסו שוב."
+  "app.logoutError": "לא ניתן לאשר את היציאה. נסו שוב.",
+  "list.loadMore": "טעינת עוד",
+  "list.empty": "אין רשומות להצגה.",
+  "app.serverUnavailable": "לא ניתן להתחבר לשרת. נסו שוב."
 }

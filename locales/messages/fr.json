@@ -65,5 +65,8 @@
   "app.signInHint": "Connectez-vous pour consulter vos enregistrements.",
   "app.signIn": "Se connecter",
   "app.signOut": "Se déconnecter",
-  "app.logoutError": "La déconnexion n’a pas pu être confirmée. Veuillez réessayer."
+  "app.logoutError": "La déconnexion n’a pas pu être confirmée. Veuillez réessayer.",
+  "list.loadMore": "Charger plus",
+  "list.empty": "Aucun enregistrement à afficher.",
+  "app.serverUnavailable": "Impossible de joindre le serveur. Veuillez réessayer."
 }
