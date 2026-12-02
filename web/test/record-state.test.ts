@@ -1,0 +1,100 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { RecordState } from '../src/records/record-state.ts';
+import { RelatedState } from '../src/records/related-state.ts';
+import { bootstrap, signOut } from '../src/session.ts';
+const originalFetch = globalThis.fetch;
+const id = '001000000000001AAA';
+const related = { name: 'Children', label: 'Children', sobject: 'Child__c', field: 'Parent__c', columns: [{ name: 'Name', label: 'Name' }], sort: [{ column: 'Name', ascending: true }], limitRows: 5 };
+const fields = [{ name: 'Name', nameField: true, type: 'string' }, { name: 'Parent__c', type: 'reference', relationshipName: 'Parent__r', referenceTo: ['Thing__c'] }];
+afterEach(async () => { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = originalFetch; });
+async function setup(handler?: (url: string, method?: string) => Response | undefined | Promise<Response | undefined>, hidden = false) {
+  globalThis.fetch = async (path, init) => {
+    const url = decodeURIComponent(String(path));
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u', locale: 'en_US' } });
+    const response = await handler?.(url, init?.method); if (response) return response;
+    if (url.endsWith('/sobjects')) return Response.json({ sobjects: hidden ? [] : [{ name: 'Child__c', queryable: true }] });
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ heading: 'Main', columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: [{ type: 'Field', value: 'Name' }, { type: 'Field', value: 'Secret__c' }] }] }] }], relatedLists: [related] }] });
+    if (url.endsWith('/describe')) return Response.json({ name: url.includes('/Child__c/') ? 'Child__c' : 'Thing__c', fields, updateable: true, deletable: true, createable: true });
+    if (url.endsWith('/storedFields')) return Response.json({ storedFields: [{ name: 'Formula__c', label: 'Formula', type: 'formula' }] });
+    if (url.includes('FROM Organization')) return Response.json({ records: [{ DefaultCurrencyIsoCode: 'EUR' }] });
+    if (url.includes('/query')) return Response.json({ records: [] });
+    return Response.json({ Id: id, Name: 'Example' });
+  };
+  await bootstrap();
+}
+test('record loads layout, readable related lists, currency and stored definitions; deletes through public REST', async () => {
+  let deleted = '';
+  await setup((url, method) => { if (method === 'DELETE') { deleted = url; return new Response(null, { status: 204 }); } return undefined; });
+  const state = new RecordState(); await state.open('Thing__c', id);
+  assert.equal(state.record.Name, 'Example'); assert.equal(state.related.length, 1); assert.equal(state.currency, 'EUR'); assert.equal(state.stored[0]?.name, 'Formula__c'); assert.equal(state.description?.updateable, true);
+  assert.equal(await state.remove(), true); assert.equal(deleted, `/services/data/v65.0/sobjects/Thing__c/${id}`);
+});
+test('record 404 becomes shared not-found state; other errors reveal code only', async () => {
+  await setup(url => url.endsWith(id) ? Response.json([{ errorCode: 'NOT_FOUND', message: 'private' }], { status: 404 }) : undefined);
+  const state = new RecordState(); await state.open('Thing__c', id); assert.equal(state.notFound, true); assert.equal(state.error, '');
+  await setup(url => url.endsWith(id) ? Response.json([{ errorCode: 'DENIED', message: 'private' }], { status: 403 }) : undefined);
+  await state.open('Thing__c', id); assert.equal(state.notFound, false); assert.equal(state.error, 'DENIED');
+});
+test('unreadable child objects and columns suppress related lists', async () => {
+  await setup(undefined, true); const state = new RecordState(); await state.open('Thing__c', id); assert.equal(state.related.length, 0);
+  await signOut(); await setup(url => url.includes('/Child__c/describe') ? Response.json({ name: 'Child__c', fields: [] }) : undefined);
+  await state.open('Thing__c', id); assert.equal(state.related.length, 0);
+});
+test('related full page buffers 50 rows and follows safe locators; preview is limited to five', async () => {
+  const queries: string[] = [];
+  await setup(url => {
+    if (!url.includes('/query')) return undefined;
+    queries.push(url);
+    return Response.json(url.endsWith('/next') ? { records: [{ Id: 'last' }] } : { records: Array.from({ length: 75 }, (_, i) => ({ Id: String(i), Name: `Child ${i}` })), nextRecordsUrl: '/services/data/v65.0/query/next' });
+  });
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Children');
+  assert.equal(state.rows.length, 50); assert.equal(state.hasMore, true); assert.doesNotMatch(queries[0]!, / LIMIT /);
+  await state.more(); assert.equal(state.rows.length, 76); assert.equal(state.hasMore, false);
+  const preview = new RelatedState(); await preview.open('Thing__c', id, 'Children', 5); assert.equal(preview.rows.length, 5); assert.match(queries.at(-1)!, /LIMIT 5/); assert.equal(preview.hasMore, false);
+});
+test('related unknown relationship is not found and malicious locator never receives token', async () => {
+  await setup(url => url.includes('/query') ? Response.json({ records: [], nextRecordsUrl: 'https://evil.invalid/query/next' }) : undefined);
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Missing'); assert.equal(state.notFound, true);
+  await state.open('Thing__c', id, 'Children'); await state.more(); assert.equal(state.error, 'INVALID_LOCATOR');
+});
+test('related preview retry stays limited', async () => {
+  let fail = true; const queries: string[] = [];
+  await setup(url => {
+    if (!url.includes('/query')) return undefined;
+    if (url.includes('FROM Organization')) return undefined;
+    queries.push(url);
+    if (fail) return Response.json([{ errorCode: 'DENIED', message: 'private text' }], { status: 403 });
+    return Response.json({ records: [{ Id: 'child' }] });
+  });
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Children', 5);
+  assert.equal(state.error, 'DENIED'); fail = false; await state.retry();
+  assert.equal(state.rows.length, 1); assert.match(queries.at(-1)!, /LIMIT 5/); assert.equal(state.error, '');
+});
+test('stale record and related completions cannot overwrite a newer route', async () => {
+  let finish: ((r: Response) => void) | undefined; let calls = 0;
+  await setup(url => url.endsWith(id) && ++calls === 1 ? new Promise(resolve => { finish = resolve; }) : undefined);
+  const state = new RecordState(); const old = state.open('Thing__c', id);
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
+  await state.open('Other__c', 'a'.repeat(15)); finish(Response.json({ Name: 'Old' })); await old;
+  assert.equal(state.object, 'Other__c'); assert.equal(state.record.Name, 'Example'); assert.equal(state.loading, false);
+  await signOut(); calls = 0;
+  await setup(url => url.includes('FROM Child__c') && ++calls === 1 ? new Promise(resolve => { finish = resolve; }) : undefined);
+  const relatedState = new RelatedState(); finish = undefined;
+  const previous = relatedState.open('Thing__c', id, 'Children');
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
+  await relatedState.open('Thing__c', id, 'Missing'); finish(Response.json({ records: [{ Id: 'old' }] })); await previous;
+  assert.equal(relatedState.notFound, true); assert.equal(relatedState.rows.length, 0);
+});
+test('related page rejects hidden parents and retries failed locators without losing existing rows', async () => {
+  await setup(url => url.endsWith(id) ? Response.json([{ errorCode: 'NOT_FOUND' }], { status: 404 }) : undefined);
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Children'); assert.equal(state.notFound, true);
+  await signOut(); let fail = true;
+  await setup(url => {
+    if (url.includes('FROM Child__c')) return Response.json({ records: Array.from({ length: 50 }, (_, i) => ({ Id: String(i) })), nextRecordsUrl: '/services/data/v65.0/query/next' });
+    if (url.endsWith('/query/next')) return fail ? Response.json([{ errorCode: 'DENIED', message: 'private' }], { status: 403 }) : Response.json({ records: [{ Id: 'last' }] });
+    return undefined;
+  });
+  await state.open('Thing__c', id, 'Children'); await state.more(); assert.equal(state.error, 'DENIED'); assert.equal(state.rows.length, 50); assert.equal(state.hasMore, true);
+  fail = false; await state.retry(); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
+});

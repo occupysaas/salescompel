@@ -48,6 +48,8 @@ export interface Field {
   nameField?: boolean;
 }
 export interface Description {
+  updateable?: boolean;
+  deletable?: boolean;
   name: string;
   label?: string;
   labelPlural?: string;

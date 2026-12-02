@@ -15,8 +15,13 @@ export interface LayoutSection {
   rows?: number;
   layoutRows: { layoutItems: LayoutItem[] }[];
 }
+export interface RelatedList {
+  name: string; label: string; sobject: string; field: string;
+  columns: { field?: string; name: string; label: string }[];
+  limitRows?: number; sort?: { column: string; ascending: boolean }[];
+}
 export interface DescribeLayout {
-  layouts: { id?: string; detailLayoutSections: LayoutSection[]; editLayoutSections?: LayoutSection[] }[];
+  layouts: { id?: string; detailLayoutSections: LayoutSection[]; editLayoutSections?: LayoutSection[]; relatedLists?: RelatedList[] }[];
   recordTypeMappings?: unknown[];
   recordTypeSelectorRequired?: boolean;
 }

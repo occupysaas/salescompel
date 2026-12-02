@@ -1,0 +1,41 @@
+import { test, expect } from '@playwright/test';
+const id = '001000000000001AAA';
+test('record sections, related links, dialog focus trap, cancellation, deletion and shared 404', async ({ page }) => {
+  let removed = false;
+  await page.route('**/candidate/session/token', route => route.fulfill({ json: { accessToken: 'mock', expiresIn: 300, user: { id: 'u', language: 'en_US' } } }));
+  await page.route('**/services/data/v65.0/**', async route => {
+    const url = decodeURIComponent(route.request().url());
+    let json: unknown;
+    if (route.request().method() === 'DELETE') { removed = true; await route.fulfill({ status: 204 }); return; }
+    if (url.endsWith('/sobjects')) json = { sobjects: [{ name: 'Thing__c', label: 'Thing', labelPlural: 'Things', queryable: true }, { name: 'Child__c', label: 'Child', labelPlural: 'Children', queryable: true }] };
+    else if (url.endsWith('/describe/layouts')) json = { layouts: [{ detailLayoutSections: [{ heading: 'Details', useHeading: true, columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: [{ type: 'Field', value: 'Name' }] }] }] }], relatedLists: [{ name: 'Children', label: 'Children', sobject: 'Child__c', field: 'Parent__c', columns: [{ name: 'Name', label: 'Name' }], sort: [{ column: 'Name', ascending: true }], limitRows: 5 }] }] };
+    else if (url.endsWith('/describe')) json = { name: url.includes('/Child__c/') ? 'Child__c' : 'Thing__c', updateable: true, deletable: true, createable: true, fields: [{ name: 'Name', label: 'Name', nameField: true, type: 'string' }, { name: 'Parent__c', type: 'reference' }] };
+    else if (url.endsWith('/storedFields')) json = { storedFields: [] };
+    else if (url.includes('FROM Organization')) json = { records: [{ DefaultCurrencyIsoCode: 'USD' }] };
+    else if (url.includes('/query')) json = { records: [{ Id: '003000000000001AAA', Name: 'Child sample' }] };
+    else if (url.endsWith('404000000000000AAA')) { await route.fulfill({ status: 404, json: [{ errorCode: 'NOT_FOUND' }] }); return; }
+    else json = { Id: id, Name: 'Example record' };
+    await route.fulfill({ json });
+  });
+  await page.goto(`/#/r/Thing__c/${id}`);
+  await expect(page.getByRole('heading', { name: 'Example record' })).toBeVisible();
+  const heading = page.getByRole('button', { name: 'Details' });
+  await heading.click(); await expect(heading).toHaveAttribute('aria-expanded', 'false');
+  await heading.click(); await expect(heading).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('link', { name: 'View all' })).toHaveAttribute('href', `#/r/Thing__c/${id}/related/Children`);
+  await expect(page.getByRole('link', { name: 'New record', exact: true })).toHaveAttribute('href', `#/o/Child__c/new?parent=Parent__c:${id}`);
+  await page.getByRole('link', { name: 'View all' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Children');
+  await expect(page.getByRole('link', { name: 'Child sample' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to record' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Example record');
+  const remove = page.getByRole('button', { name: 'Delete record', exact: true });
+  await remove.click(); await expect(page.getByRole('dialog')).toBeVisible(); await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(page.getByRole('button', { name: 'Confirm delete' })).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).not.toBeVisible(); await expect(remove).toBeFocused(); expect(removed).toBe(false);
+  await remove.click(); await page.getByRole('button', { name: 'Confirm delete' }).click(); await expect(page).toHaveURL(/#\/o\/Thing__c$/); expect(removed).toBe(true);
+  await page.goto('/#/r/Thing__c/404000000000000AAA'); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  const missing = await page.locator('main').innerText();
+  await page.goto('/#/unknown'); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found'); expect(await page.locator('main').innerText()).toBe(missing);
+});

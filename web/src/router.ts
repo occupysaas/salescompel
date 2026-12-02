@@ -6,6 +6,8 @@ import SignedOut from "./app/SignedOut.vue";
 import AppNotFound from "./app/NotFound.vue";
 import Unavailable from "./app/Unavailable.vue";
 import ObjectList from "./records/ObjectList.vue";
+import RecordPage from "./records/RecordPage.vue";
+import RelatedListPage from "./records/RelatedListPage.vue";
 import Placeholder from "./records/Placeholder.vue";
 import { appRoutes } from "./app/routes";
 import { sessionLanguage, sessionEndedRedirect } from "./app/routing";
@@ -29,7 +31,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ frame: AppFrame, home: Home, signedOut: SignedOut,
-      objectList: ObjectList, placeholder: Placeholder, notFound: AppNotFound, unavailable: Unavailable }),
+      objectList: ObjectList, recordPage: RecordPage, relatedListPage: RelatedListPage, placeholder: Placeholder, notFound: AppNotFound, unavailable: Unavailable }),
     {
       path: "/preview",
       component: PreviewLayout,

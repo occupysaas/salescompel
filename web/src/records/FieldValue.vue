@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { Field, RecordData } from '../api.ts';
+import { formatValue } from '../connected/fields.ts';
+import { language, languages } from '../i18n';
+import { cell } from './list-state.ts';
+const props = defineProps<{ object: string; record: RecordData; field: Field; currency: string }>();
+const link = computed(() => {
+  const result = cell(props.object, props.record, props.field);
+  if (props.field.type === 'reference' && !result.to && props.record[props.field.name] && props.field.referenceTo?.length === 1) {
+    return { text: String(props.record[props.field.name]), to: `/r/${props.field.referenceTo[0]}/${props.record[props.field.name]}` };
+  }
+  return result;
+});
+const text = computed(() => {
+  const raw = props.record[props.field.name];
+  if (props.field.type === 'reference') return link.value.text;
+  if (props.field.nameField && raw && typeof raw === 'object') {
+    const name = raw as Record<string, unknown>;
+    return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => name[k]).filter(Boolean).join(' ');
+  }
+  const locale = languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US';
+  return formatValue(props.field, raw, locale, props.currency);
+});
+</script>
+<template>
+  <RouterLink v-if="field.type === 'reference' && link.to" :to="link.to"><bdi>{{ text }}</bdi></RouterLink>
+  <bdi v-else>{{ text }}</bdi>
+</template>
