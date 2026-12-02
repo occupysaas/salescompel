@@ -174,9 +174,11 @@ salescompel schema inspect --tenant example
 
 Schema operations are additive and transactional. Names/labels/types/lengths are
 validated before commit. Contended schema operations time out with no partial
-DDL or definition. Refresh objects in the connected editor to see newly created
-definitions; reconnecting always reloads the tenant catalog. Tenant labels are
-escaped text and do not enter shipped translation catalogs.
+DDL or definition. Plan 36 replaces the connected editor and its pasted-token
+workflow with OAuth sign-in and the live metadata-driven shell. Reload the app to load
+newly created definitions; queryable custom objects appear in its Objects
+group. See the [Plan 36 session and layout record](plan-36-application-shell.md).
+Tenant labels are escaped text and do not enter shipped translation catalogs.
 
 ## Boundaries and follow-ups
 

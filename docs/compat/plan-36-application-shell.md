@@ -2,7 +2,8 @@
 
 Implementation and candidate decisions. No claim of reference-platform parity.
 Design: [Plan 36 spec](../superpowers/specs/2026-12-01-plan-36-application-shell-design.md).
-Status: in progress (2026-12-01).
+Status: implementation landed (2026-12-01); parallel acceptance tasks awaiting
+integration/verification; visual acceptance pending maintainer review.
 
 ## Task 1: observation and changelog review
 
@@ -30,15 +31,9 @@ with G36-01.
 | Master record type ID | documented, unverified | `012000000000000AAA` |
 | Field-level security in the layout response | default (candidate) | Unreadable fields and related lists removed, `editableFor*` follows field permissions |
 
-The black-box check is Task 12: unmodified JSforce `describeLayout()` must
-read the served layout.
-
-## Gaps
-
-| ID | Gap |
-| --- | --- |
-| G36-01 | `describe/layouts` key names not re-checked against the documentation pages (automated fetch refused) or observed on a trial org |
-| G36-02 | Changelog review since Plan 34 not done (automated fetch refused) |
+The black-box check is Task 12a: unmodified JSforce 3.11 uses
+`conn.request()` to read the served layout (G36-04). The spec names
+`describeLayout()`, which this pinned client does not provide.
 
 ## Task 4: caller-filtered layout read API
 
@@ -69,3 +64,205 @@ Search excerpts exposed the related-list column and sort types; direct page
 fetch remained unavailable. These are independently implemented candidate
 choices with synthetic tests, not live Salesforce observations. G36-01 and
 G36-02 remain open; no live org was contacted.
+
+## Implementation record (2026-12-01)
+
+The live metadata-driven app replaces the token-paste connected editor and
+fixture preview. Plan 36's implementation has landed; Tasks 12a (JSforce
+acceptance) and 12b (live Playwright journeys and security) are landing in
+parallel and are recorded below as part of this plan. This record does not
+claim those parallel tasks or full candidate acceptance passed on this branch.
+Interactive visual acceptance remains pending the maintainer.
+
+## Decisions
+
+| ID | Decision | Reason and boundary |
+| --- | --- | --- |
+| D36-01 | Reuse the preview frame with live describe, layouts and SOQL under the user's token. | Preserve Plan 13's selected visual direction; no privileged app data endpoint or layout-based grant. |
+| D36-02 | Keep hash routes and one-release `#/preview/...` redirects. | Existing asset serving supports `/`; old Account/Contact bookmarks map to live routes. |
+| D36-03 | Plan 36 owns layout storage and profile assignment; operators use the CLI. | Plan 35 maps Layout XML and Profile assignments into the same storage, including future stored-not-enforced extensions. |
+| D36-04 | Resolve profile assignment → `<Label> Layout` → generated layout. | Custom objects work without shell changes; generated layouts use describe order, two columns, and child name fields. |
+| D36-05 | Layouts place fields; server describe and permissions decide visibility and editing. | Drop unreadable or removed fields and related lists; combine field and object write flags. |
+| D36-06 | First-party OAuth authorization code with PKCE; refresh token in HttpOnly cookie, access token in module memory. | Reload restores the session without tokens in browser storage, Pinia, URLs or JavaScript-readable cookies. |
+| D36-07 | Refresh 60 seconds before expiry or once after a 401. | Concurrent refreshes share a request; transient failures back off, while invalid sessions clear memory and show signed-out UI. |
+| D36-08 | Object navigation follows queryable global describe; custom objects form an Objects group after Sales. | Unavailable and future destinations remain visibly planned and disabled. |
+| D36-09 | The session language/locale supplies defaults; the switcher is a browser preference. | Partial catalogs fall back to English; User is not updated. |
+| D36-10 | External OpenID Connect SSO is a separate follow-up plan. | Built-in OAuth sign-in ships here; provider federation has its own scope and tests (G36-14). |
+
+Lists page 50 rows with `nextRecordsUrl`, select layout-driven columns and
+sort through SOQL. Record pages use detail sections and related lists; forms
+use edit sections, falling back to detail sections when edit is empty, and
+send only changed editable fields on update. Related-list New prefills the
+parent lookup. Stored-not-enforced metadata stays visibly marked. Unknown
+objects, unknown IDs and hidden records share the not-found presentation.
+
+## Layout body format: version 1
+
+This is the stored SalesCompel body, not the REST `DescribeLayoutResult`
+shape. Source: `internal/layout/body.go` (`Body`, `Section`, `RelatedList`,
+`DefaultBody`). The Account default is:
+
+```json
+{
+  "version": 1,
+  "detailSections": [
+    {
+      "heading": "Account Information",
+      "useHeading": true,
+      "columns": 2,
+      "rows": [
+        ["Name", "OwnerId"],
+        ["Phone", "Website"],
+        ["Type", "Industry"],
+        ["Compat_Text__c", "Compat_Key__c"],
+        ["Fax", "AnnualRevenue"],
+        ["NumberOfEmployees", "Description"]
+      ]
+    },
+    {
+      "heading": "Address Information",
+      "useHeading": true,
+      "columns": 2,
+      "rows": [["BillingAddress", "ShippingAddress"]]
+    }
+  ],
+  "editSections": [],
+  "relatedLists": [
+    {
+      "relationship": "Contacts",
+      "columns": ["Name", "Title", "Email", "Phone"],
+      "sort": "Name",
+      "limit": 5
+    }
+  ]
+}
+```
+
+`rows` holds arrays of field API names. Sections accept one or two columns;
+rows cannot exceed that count, and a field cannot repeat within detail or
+within edit sections. Version must be 1. Related relationships, columns and
+sort fields must exist; related limits are 1–50. Writes validate against the
+complete catalog, independently of the caller's field visibility. Later
+removed fields are skipped on read. Empty edit sections trigger the form's
+detail fallback. Contact has Contact Information and Address Information
+sections; both defaults are seeded for new and existing tenants, preserving
+existing stored layouts.
+
+Operator example (requires `MIGRATION_DATABASE_URL`; `T` is the tenant):
+
+```sh
+go run ./cmd/salescompel layout list --tenant T --object Account
+go run ./cmd/salescompel layout show --tenant T --object Account --name 'Account Layout' > layout.json
+# Edit layout.json, then validate and replace the stored body:
+go run ./cmd/salescompel layout set --tenant T --object Account --name 'Account Layout' --file layout.json
+go run ./cmd/salescompel layout assign --tenant T --object Account --profile 'Standard User' --name 'Account Layout'
+go run ./cmd/salescompel layout delete --tenant T --object Account --name 'Old Layout'
+```
+
+`show` emits the body for round-trip editing; `set` creates or replaces while
+preserving an existing layout's identity and assignments. Assigned layouts
+cannot be deleted. Writes bump the tenant setup revision. Storage lives in
+`sc_setup.layouts` and `sc_setup.layout_assignments` with tenant RLS; no
+browser editor or separate Plan 35 storage is introduced.
+
+## Session endpoints and cookies
+
+These are candidate extensions, described in `api/openapi.yaml`, not
+Salesforce resources. The constant public client `SalesCompelWeb` uses
+`api refresh_token` and the configured public URL's callback.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /candidate/session/start` | Make PKCE verifier and state, sign a short-lived request cookie, validate optional `return` against allowed app hash routes, redirect to OAuth authorize. |
+| `GET /candidate/session/callback` | Validate cookie signature, expiry and state; redeem the code server-side; set refresh cookie and redirect to the saved app route. Clear request cookie even on failure. |
+| `POST /candidate/session/token` | Refresh access and return `accessToken`, `expiresIn`, and user `id`, `name`, `username`, `language`, `locale`, `timeZone`. Invalid session returns 401 `no_session` and clears its cookie. |
+| `POST /candidate/session/logout` | Revoke this client's refresh token, clear the session cookie, return 204. |
+
+Exact cookie settings from `internal/platform/session_http.go`:
+
+| Cookie | Path | Lifetime | Flags |
+| --- | --- | --- | --- |
+| `sc_session_req` | `/candidate/session/callback` | `Max-Age=600`; signed payload expires after 10 minutes; callback clears it. | `HttpOnly`, `SameSite=Strict`, `Secure` except when the configured public URL is loopback HTTP; no Domain. |
+| `sc_session` | `/candidate/session` | Browser-session cookie: no `Max-Age` or `Expires`. Server-side lifetime is the refresh token's validity, including expiry, revocation and user deactivation. | `HttpOnly`, `SameSite=Strict`, `Secure` except when the configured public URL is loopback HTTP; no Domain. |
+
+Clearing uses the same path and flags with negative MaxAge (Go emits a
+cookie deletion). The request-cookie signing key is ephemeral: a server
+restart during sign-in requires a fresh sign-in. Both POST endpoints require
+exactly one `X-SalesCompel-Session: 1` header and exactly one `Origin` equal
+to the configured public URL; missing, duplicate or mismatched values return
+403 `forbidden`. This accompanies SameSite protection. Plan 26's token
+lifetimes and non-rotating refresh behavior remain unchanged.
+
+## Acceptance coverage and evidence limits
+
+Go tests cover layout validation, resolution, caller filtering, CLI round
+trip, migration upgrade, session state/PKCE, cookies and POST guards,
+refresh/logout and isolation. Web units cover navigation, routes, list
+columns, layout/form mapping and session behavior. Existing browser suites
+cover record/form journeys, dynamic schema and field types on the live shell.
+`web/test/a11y.spec.ts` uses synthetic public-API responses to scan page types
+with axe in light/dark and English/Hebrew, rejecting serious or critical
+violations and saving screenshots. Those screenshots are review evidence,
+not golden-image assertions or maintainer sign-off.
+
+Parallel Task 12a adds acceptance steps `layouts/jsforce-seeded` and
+`layouts/jsforce-profile-assignment`: pinned unmodified JSforce 3.11 calls
+`conn.request()` against the documented layouts endpoint for the seeded
+layout and a CLI-assigned profile layout. JSforce 3.11 has no
+`describeLayout()` method, so this replaces the spec's named method without
+changing the public endpoint under test (G36-04).
+
+Parallel Task 12b adds `web/test/app.spec.ts`: login, reload/session restore,
+Accounts navigation, sort/page, record and Contacts related list, Contact
+create with parent prefill, edit/delete, planned destination, sign-out, and
+Hebrew direction/mirroring across all five catalog languages (`en_US`, `fr`,
+`de`, `pt_BR`, `iw`). `web/test/app-security.spec.ts` adds field-level
+security on list/record/form and the `hidden record matches unknown id`
+sharing check; it closes Plan 34's deferred browser coverage (G34-17).
+
+These two tasks are documented as part of Plan 36 but were not present in
+this documentation worktree at review time. Their integration and full
+candidate acceptance results must be checked by the controller; no run ID,
+pass count or live Salesforce observation is asserted here.
+
+## Visual acceptance
+
+Status: pending maintainer review
+
+Date:
+
+Findings:
+
+- [ ] Review the live app interactively in light and dark themes.
+- [ ] Review English and Hebrew (including right-to-left mirroring).
+- [ ] Review desktop and a narrow window.
+- [ ] Complete one full journey using only the keyboard.
+- [ ] Review Playwright screenshots of each page type in each theme and direction.
+- [ ] Fix each finding or record it as a follow-up, and record the date and findings above.
+
+Plan 13's interactive visual acceptance item remains open; its spec status
+line is unchanged. Automated accessibility checks do not close that item.
+
+## Gaps
+
+These remain open unless marked closed. Candidate choices and synthetic
+checks do not establish reference parity. Each row records why it remains
+and where it would be fixed.
+
+| ID | Gap | Why and where to fix |
+| --- | --- | --- |
+| G36-01 | Layout key names unverified | Documentation fetch was refused and no trial session was available; maintainer browser documentation review and a future authorized observation must check the served subset. |
+| G36-02 | Changelog review incomplete | Automated release-note fetch was refused; complete the reference/changelog review alongside G36-01. |
+| G36-03 | Incomplete Hebrew catalog | `iw` was reported to lack about 81 `en_US` keys; this snapshot has 52 missing keys, including navigation labels, which fall back to English; complete `locales/messages/iw.json` in a localization follow-up. |
+| G36-04 | JSforce layout convenience method unavailable | JSforce 3.11 has no `describeLayout()`; Task 12a uses `conn.request()` against the documented endpoint. Revisit the acceptance adapter if a future client provides that method. |
+| G36-05 | Raw server error codes in forms | Form banners use the existing unlocalized error-code pattern; add localized code-to-message mapping in form state/UI and catalogs in a follow-up. |
+| G36-06 | No browser layout editor | CLI layout management is the bounded scope; a future layout-editor plan would add browser editing, while Plan 35 adds Metadata API deploy/retrieve. |
+| G36-07 | Master record type only | Record types and per-record-type layout assignment are out of scope; future record-type work must extend resolution and `describe/layouts` beyond `012000000000000AAA`. |
+| G36-08 | Omitted layout features | Compact layouts, highlights panel, buttons, quick actions, custom links and non-Field components are outside this renderer; future layout work adds them, and Plan 35 owns stored-not-enforced extensions. See the unserved API subset above. |
+| G36-09 | No inline editing | Plan 36 uses separate edit forms; a future record-page editing feature would add inline behavior. |
+| G36-10 | No saved list views, Recently Viewed or global search | Layout-driven columns are an interim choice; Plan 42 owns saved views, filters, search and navigation sub-items. |
+| G36-11 | Non-rotating refresh tokens | Existing Plan 26 behavior is unchanged; token rotation belongs in a future identity/session change. |
+| G36-12 | Language preference is browser-only | The switcher does not update User; a future preference-persistence change would write `LanguageLocaleKey` through the public API. |
+| G36-13 | Limited lookup picker | Existing 200-option lookup list plus manual ID entry is retained; Plan 42 owns better lookup search. |
+| G36-14 | External SSO deferred | Maintainer chose a separate follow-up plan: OpenID Connect code/PKCE, discovery and ID-token checks, Federation ID matching to existing users without automatic creation, and zeroauthy-container E2E. Maintainer assigns its number and roadmap/path entries; no new MFA, password-reset or social-login implementation here. |
+| G36-15 | Visual acceptance pending | Maintainer has not performed the interactive review; complete the checklist above in a later visual-acceptance commit before closing Plan 13's item. |

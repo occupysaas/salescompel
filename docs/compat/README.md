@@ -341,3 +341,13 @@ CLI and JSforce use the configured login URL. simple-salesforce uses a token
 obtained from the candidate with `instance_url` and `session_id`; its own login
 is outside this delivery. Historical identity contracts retain their original
 unobserved status.
+
+## Live application shell (Plan 36)
+
+[Plan 36](plan-36-application-shell.md) records the live metadata-driven CRM
+shell, OAuth browser sessions and cookie contract, version-1 layout body and
+operator CLI, caller-filtered `describe/layouts` subset, decisions and gaps.
+The implementation has landed; JSforce layout acceptance (Task 12a) and live
+Playwright journeys/security (Task 12b) land in parallel. Their results await
+integration verification. Plan 13's interactive visual acceptance remains
+pending maintainer review. SSO is a separate follow-up plan.
