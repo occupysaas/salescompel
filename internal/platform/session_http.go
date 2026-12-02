@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -95,21 +96,38 @@ func sessionStartHTTP(o Options, w http.ResponseWriter, r *http.Request) {
 		writeError(w, e)
 		return
 	}
-	sessionSetCookie(w, o, "sc_session_req", base64.RawURLEncoding.EncodeToString(b), sessionRequestPath, 600)
+	mac := hmac.New(sha256.New, o.sessionRequestKey[:])
+	_, _ = mac.Write(b)
+	value := base64.RawURLEncoding.EncodeToString(b) + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	sessionSetCookie(w, o, "sc_session_req", value, sessionRequestPath, 600)
 	challenge := sha256.Sum256([]byte(verifier))
 	q := url.Values{"response_type": {"code"}, "client_id": {WebClientID}, "redirect_uri": {o.PublicURL + sessionRequestPath}, "scope": {"api refresh_token"}, "state": {state}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}}
 	http.Redirect(w, r, "/services/oauth2/authorize?"+q.Encode(), 302)
 }
 
 func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
+	sessionSetCookie(w, o, "sc_session_req", "", sessionRequestPath, -1)
 	fail := func() { writeJSON(w, 400, map[string]string{"error": "invalid_request"}) }
 	c, e := r.Cookie("sc_session_req")
 	if e != nil || len(c.Value) > 4096 {
 		fail()
 		return
 	}
-	b, e := base64.RawURLEncoding.DecodeString(c.Value)
+	payload, signature, ok := strings.Cut(c.Value, ".")
+	if !ok {
+		fail()
+		return
+	}
+	b, e := base64.RawURLEncoding.DecodeString(payload)
 	if e != nil {
+		fail()
+		return
+	}
+	gotMAC, e := base64.RawURLEncoding.DecodeString(signature)
+	mac := hmac.New(sha256.New, o.sessionRequestKey[:])
+	_, _ = mac.Write(b)
+	// The handler key is ephemeral: a server restart mid-login requires signing in again.
+	if e != nil || !hmac.Equal(gotMAC, mac.Sum(nil)) {
 		fail()
 		return
 	}
@@ -119,7 +137,15 @@ func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Req
 		return
 	}
 	q, e := url.ParseQuery(r.URL.RawQuery)
-	if e != nil || len(q["state"]) != 1 || len(q["code"]) != 1 || q.Get("code") == "" || q.Has("error") || subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(data.State)) != 1 {
+	if e != nil || len(q["state"]) != 1 || subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(data.State)) != 1 {
+		fail()
+		return
+	}
+	if q.Has("error") {
+		http.Redirect(w, r, "/#/signed-out", 302)
+		return
+	}
+	if len(q["code"]) != 1 || q.Get("code") == "" {
 		fail()
 		return
 	}
@@ -128,7 +154,6 @@ func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Req
 		fail()
 		return
 	}
-	sessionSetCookie(w, o, "sc_session_req", "", sessionRequestPath, -1)
 	sessionSetCookie(w, o, "sc_session", tokens.Refresh, sessionPath, 0)
 	http.Redirect(w, r, "/"+sessionReturn(data.Return), 302)
 }
@@ -136,6 +161,16 @@ func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Req
 func sessionNoSession(o Options, w http.ResponseWriter) {
 	sessionSetCookie(w, o, "sc_session", "", sessionPath, -1)
 	writeJSON(w, 401, map[string]string{"error": "no_session"})
+}
+
+func sessionTokenError(o Options, w http.ResponseWriter, err error) {
+	var grant *oauthError
+	var api *APIError
+	if (errors.As(err, &grant) && grant.Code == "invalid_grant") || (errors.As(err, &api) && api.Status == 401) {
+		sessionNoSession(o, w)
+		return
+	}
+	writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 }
 
 func sessionTokenHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
@@ -146,12 +181,12 @@ func sessionTokenHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 	}
 	tokens, e := s.RefreshAccess(r.Context(), c.Value, WebClientID, o.now(), o.ttl())
 	if e != nil {
-		sessionNoSession(o, w)
+		sessionTokenError(o, w, e)
 		return
 	}
 	p, e := s.AuthenticateAt(r.Context(), tokens.Access, o.now())
 	if e != nil {
-		sessionNoSession(o, w)
+		sessionTokenError(o, w, e)
 		return
 	}
 	var user sessionUser
@@ -163,7 +198,7 @@ func sessionTokenHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if e != nil {
-		writeError(w, e)
+		sessionTokenError(o, w, e)
 		return
 	}
 	writeJSON(w, 200, struct {
