@@ -7,6 +7,7 @@ import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
 import type { SalesforceCli } from "./candidate-oauth-worker-clients.ts";
 import { sharingUser } from "./candidate-sharing.ts";
+import { withOpportunitySharing } from "./candidate-opportunity-sharing.ts";
 import {
   withOpportunityDiagnostics,
   withOpportunityCleanup,
@@ -376,116 +377,116 @@ export async function opportunityFlows(
 
     context.step = "jsforce-account-share";
     context.check = "private-default-and-peer-hidden";
-    const setDefault = (access: string) =>
-      o.command([
-        "sharing",
-        "set-default",
-        "--tenant",
-        c.tenants.first,
-        "--object",
-        "Opportunity",
-        "--access",
-        access,
-      ]);
+    const setDefault = (object: string, access: string) =>
+      withOpportunityCleanup(context, `default-${object}-${access}`, () =>
+        o.command([
+          "sharing",
+          "set-default",
+          "--tenant",
+          c.tenants.first,
+          "--object",
+          object,
+          "--access",
+          access,
+        ]),
+      );
     let share: string | undefined;
     const hierarchy: string[] = [];
-    try {
-      await setDefault("None");
-      const q = `SELECT Id FROM Opportunity WHERE Id = '${opportunity}'`;
-      assertVisible(await peer.conn.query(q), opportunity, false);
-      try {
-        context.check = "account-share-read-grant";
-        const r = await owner.conn.sobject("AccountShare").create({
-          AccountId: account,
-          UserOrGroupId: peer.id,
-          AccountAccessLevel: "Read",
-          OpportunityAccessLevel: "Read",
-        });
-        share = r.id;
-        assert.ok(r.success && share);
-        assertVisible(await peer.conn.query(q), opportunity, true);
-        context.check = "peer-update-refused";
-        assertRefusal(
-          await errorCode(
-            peer.conn
-              .sobject("Opportunity")
-              .update({ Id: opportunity, Amount: 999 }),
-          ),
-          "INSUFFICIENT_ACCESS_OR_READONLY",
+    await withOpportunitySharing(
+      setDefault,
+      async () => {
+        const q = `SELECT Id FROM Opportunity WHERE Id = '${opportunity}'`;
+        assertVisible(await peer.conn.query(q), opportunity, false);
+        try {
+          context.check = "account-share-read-grant";
+          const r = await owner.conn.sobject("AccountShare").create({
+            AccountId: account,
+            UserOrGroupId: peer.id,
+            AccountAccessLevel: "Read",
+            OpportunityAccessLevel: "Read",
+          });
+          share = r.id;
+          assert.ok(r.success && share);
+          assertVisible(await peer.conn.query(q), opportunity, true);
+          context.check = "peer-update-refused";
+          assertRefusal(
+            await errorCode(
+              peer.conn
+                .sobject("Opportunity")
+                .update({ Id: opportunity, Amount: 999 }),
+            ),
+            "INSUFFICIENT_ACCESS_OR_READONLY",
+          );
+          passed("jsforce-account-share");
+        } finally {
+          await withOpportunityCleanup(
+            context,
+            "remove-account-share",
+            async () => {
+              if (share) {
+                assert.ok(
+                  (await o.admin.sobject("AccountShare").destroy(share))
+                    .success,
+                );
+                share = undefined;
+              }
+            },
+          );
+        }
+        context.step = "python-hierarchy";
+        context.check = "provision-role-hierarchy";
+        for (const tag of ["manager", "rep"]) {
+          const role = await o.admin.sobject("UserRole").create({
+            Name: `${name} ${tag}`,
+            DeveloperName: `p38_${tag}_${c.runId}`,
+            ...(hierarchy.length ? { ParentRoleId: hierarchy[0] } : {}),
+          });
+          assert.ok(role.success && role.id);
+          hierarchy.push(role.id!);
+        }
+        for (const [user, role] of [
+          [manager.id, hierarchy[0]],
+          [owner.id, hierarchy[1]],
+        ])
+          assert.ok(
+            (
+              await o.admin
+                .sobject("User")
+                .update({ Id: user, UserRoleId: role })
+            ).success,
+          );
+        // Negative controls exclude public/default visibility or an unrelated share.
+        context.check = "peer-hidden-and-manager-visible";
+        assertVisible(await pythonQuery(c, peer.token, q), opportunity, false);
+        assertVisible(
+          await pythonQuery(c, manager.token, q),
+          opportunity,
+          true,
         );
-        passed("jsforce-account-share");
-      } finally {
-        await withOpportunityCleanup(
-          context,
-          "remove-account-share",
-          async () => {
-            if (share) {
-              assert.ok(
-                (await o.admin.sobject("AccountShare").destroy(share)).success,
-              );
-              share = undefined;
-            }
-          },
-        );
-      }
-      context.step = "python-hierarchy";
-      context.check = "provision-role-hierarchy";
-      for (const tag of ["manager", "rep"]) {
-        const role = await o.admin.sobject("UserRole").create({
-          Name: `${name} ${tag}`,
-          DeveloperName: `p38_${tag}_${c.runId}`,
-          ...(hierarchy.length ? { ParentRoleId: hierarchy[0] } : {}),
-        });
-        assert.ok(role.success && role.id);
-        hierarchy.push(role.id!);
-      }
-      for (const [user, role] of [
-        [manager.id, hierarchy[0]],
-        [owner.id, hierarchy[1]],
-      ])
-        assert.ok(
-          (await o.admin.sobject("User").update({ Id: user, UserRoleId: role }))
-            .success,
-        );
-      // Negative controls exclude public/default visibility or an unrelated share.
-      context.check = "peer-hidden-and-manager-visible";
-      assertVisible(await pythonQuery(c, peer.token, q), opportunity, false);
-      assertVisible(await pythonQuery(c, manager.token, q), opportunity, true);
-      passed("python-hierarchy");
-    } finally {
-      try {
-        await withOpportunityCleanup(context, "cleanup-share", async () => {
+        passed("python-hierarchy");
+      },
+      () =>
+        withOpportunityCleanup(context, "cleanup-share", async () => {
           if (share)
             assert.ok(
               (await o.admin.sobject("AccountShare").destroy(share)).success,
             );
-        });
-      } finally {
-        try {
-          await withOpportunityCleanup(
-            context,
-            "cleanup-role-hierarchy",
-            async () => {
-              for (const user of [owner.id, manager.id])
-                assert.ok(
-                  (
-                    await o.admin
-                      .sobject("User")
-                      .update({ Id: user, UserRoleId: null })
-                  ).success,
-                );
-              for (const role of hierarchy.reverse())
-                assert.ok(
-                  (await o.admin.sobject("UserRole").destroy(role)).success,
-                );
-            },
-          );
-        } finally {
-          await withOpportunityCleanup(context, "restore-default", () =>
-            setDefault("Edit"),
-          );
-        }
-      }
-    }
+        }),
+      () =>
+        withOpportunityCleanup(context, "cleanup-role-hierarchy", async () => {
+          for (const user of [owner.id, manager.id])
+            assert.ok(
+              (
+                await o.admin
+                  .sobject("User")
+                  .update({ Id: user, UserRoleId: null })
+              ).success,
+            );
+          for (const role of hierarchy.reverse())
+            assert.ok(
+              (await o.admin.sobject("UserRole").destroy(role)).success,
+            );
+        }),
+    );
   });
 }
