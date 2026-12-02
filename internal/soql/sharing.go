@@ -82,8 +82,8 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
-	if parent, ok := metadata.ShareParent(obj.Name); ok {
-		// A share row is visible when its record is readable (D34-06).
+	if parent, ok := policy.ReadParent(obj.Name); ok {
+		// Share rows and system snapshots inherit their parent record access.
 		po, ok := s.object(parent)
 		col := column(obj, parent+"Id")
 		if !ok || col == "" {

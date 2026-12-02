@@ -60,6 +60,9 @@ func (p Permissions) System() SystemPerms { return p.system }
 
 // Object returns the effective access, applying Modify All Data and View All Data.
 func (p Permissions) Object(object string) ObjectAccess {
+	if SystemWrittenObject(object) {
+		return ObjectAccess{Read: p.Object("Opportunity").Read}
+	}
 	if p.system.ModifyAllData {
 		return ObjectAccess{true, true, true, true, true, true}
 	}
@@ -92,6 +95,15 @@ func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
 
 // FieldRead reports whether the field can be read on the object.
 func (p Permissions) FieldRead(object string, f metadata.Field) bool {
+	if SystemWrittenObject(object) {
+		switch f.Name {
+		case "ForecastCategory":
+			f.Name = "ForecastCategoryName"
+			return p.FieldRead("Opportunity", f)
+		case "StageName", "Amount", "Probability", "CloseDate":
+			return p.FieldRead("Opportunity", f)
+		}
+	}
 	o := p.Object(object)
 	if !o.Read {
 		return false
@@ -122,3 +134,14 @@ func fieldKey(object string, f metadata.Field) string {
 // Permissionable reports whether field-level security can be set on f. It is
 // false for Id, required (non-nillable), name, generated and system fields.
 func Permissionable(f metadata.Field) bool { return metadata.Permissionable(f) }
+
+// SystemWrittenObject identifies snapshots that never accept client writes.
+func SystemWrittenObject(object string) bool { return strings.EqualFold(object, "OpportunityHistory") }
+
+// ReadParent is the object whose record access controls these child rows.
+func ReadParent(object string) (string, bool) {
+	if SystemWrittenObject(object) {
+		return "Opportunity", true
+	}
+	return metadata.ShareParent(object)
+}

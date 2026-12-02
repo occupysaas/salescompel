@@ -84,6 +84,10 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// Plan 34: share rows are filtered by the share rules.
 					want = [4]bool{true, true, true, true}
 				}
+				if obj.Name == "OpportunityHistory" {
+					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
+					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}
+				}
 				a := p.Perms.Object(obj.Name)
 				if got := [4]bool{a.Read, a.Create, a.Edit, a.Delete}; got != want {
 					wrong = append(wrong, fmt.Sprintf("%s %s: {read,create,edit,delete} %v, want %v", sub.name, obj.Name, got, want))
@@ -91,7 +95,14 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				cells++
 				for _, fl := range obj.Fields {
 					perm, setup := policy.Permissionable(fl), metadata.IsSetupObject(obj.Name)
-					read := want[0] && (!perm || sub.admin || setup || sub.read(obj.Name, fl.Name))
+					readObject, readField := obj.Name, fl.Name
+					if obj.Name == "OpportunityHistory" {
+						readObject = "Opportunity"
+						if fl.Name == "ForecastCategory" {
+							readField = "ForecastCategoryName"
+						}
+					}
+					read := want[0] && (!perm || sub.admin || setup || sub.read(readObject, readField))
 					edit := (want[1] || want[2]) && (fl.Createable || fl.Updateable) && (!perm || sub.admin || sub.edit(obj.Name, fl.Name))
 					gr, ge := p.Perms.FieldRead(obj.Name, fl), p.Perms.FieldEdit(obj.Name, fl)
 					if gr != read || ge != edit {

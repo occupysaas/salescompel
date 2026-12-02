@@ -123,11 +123,11 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 	if err := ownerOnCreate(ctx, db, p, o, data); err != nil {
 		return "", err
 	}
-	return insertRecord(ctx, db, p, o.Name, data, "", nil)
+	return hookCreate(ctx, db, p, o.Name, data)
 }
 
 // insertRecord writes a new row. id is generated when empty; extra holds
-// physical columns that no catalog field maps (setup rows only).
+// physical columns supplied by setup writes or validated system hooks.
 func insertRecord(ctx context.Context, db database, p Principal, object string, data map[string]any, id string, extra map[string]any) (string, error) {
 	var err error
 	data, err = canonicalFields(p, object, data)
@@ -207,7 +207,7 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 	if err != nil {
 		return err
 	}
-	if err = updateRecord(ctx, db, p, o.Name, id, data, nil); err != nil || transfer == nil {
+	if err = hookUpdate(ctx, db, p, o.Name, id, data); err != nil || transfer == nil {
 		return err
 	}
 	return transfer()
@@ -427,6 +427,9 @@ func writeAccess(p Principal, object, op string, data map[string]any) (Object, e
 	o, err := p.Catalog.Object(object)
 	if err != nil || !Readable(p, o.Name) {
 		return Object{}, errObjectNotFound // D33-02
+	}
+	if err := systemWriteError(o.Name); err != nil {
+		return Object{}, err
 	}
 	if !(op == "create" && o.Createable || op == "update" && o.Updateable || op == "delete" && o.Deletable || op == "upsert" && (o.Createable || o.Updateable)) {
 		return Object{}, errInsufficientAccess // D33-31

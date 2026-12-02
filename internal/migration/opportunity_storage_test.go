@@ -46,7 +46,7 @@ func TestMigrationOpportunityForeignKeys(t *testing.T) {
 	}
 	var pe *pgconn.PgError
 	_, e := p.Exec(ctx, "DELETE FROM accounts WHERE tenant_id='opp-old'")
-	if !errors.As(e, &pe) || pe.Code != "23503" {
+	if !errors.As(e, &pe) || pe.Code != "23503" || pe.ConstraintName != "fk_opportunities_account_id" {
 		t.Fatalf("account restriction: %v", e)
 	}
 	_, e = p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-other','006000000000002AAA','Other deal','001000000000001AAA','2027-01-01','Prospecting')")

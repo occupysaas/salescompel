@@ -153,11 +153,14 @@ checks can reject requests earlier under the existing security contract.
 | --- | --- | --- | --- | --- | --- |
 | Create/update with unknown StageName | 400 | `INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST` | `Invalid or inactive stage: <value>` | assumed | [StatusCode][errors] documents invalid restricted values; exact operation/message unobserved. Field: `StageName`. |
 | Assign an inactive StageName | 400 | `INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST` | `Invalid or inactive stage: <value>` | assumed | [OpportunityStage][stages] excludes inactive choices; candidate rejects assignment. Fixed seed currently has none inactive. Field: `StageName`. |
-| Write IsClosed | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable: IsClosed` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsClosed`. |
-| Write IsWon | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable: IsWon` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsWon`. |
-| Write ForecastCategoryName | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable: ForecastCategoryName` | assumed | Approved candidate restriction; Salesforce permits edits ([mapping][mapping]). Field: `ForecastCategoryName`; G38-05. |
+| Write IsClosed | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsClosed`. |
+| Write IsWon | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | [Opportunity][opportunity], [StatusCode][errors]; read-only-field response unobserved. Field: `IsWon`. |
+| Write ForecastCategoryName | 400 | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Field is not writable` | assumed | Approved candidate restriction; Salesforce permits edits ([mapping][mapping]). Field: `ForecastCategoryName`; G38-05. |
 | Insert/update/delete OpportunityHistory | 400 | `INVALID_TYPE_FOR_OPERATION` | `OpportunityHistory does not support client writes` | assumed | [OpportunityHistory][history] lists no write operations; [StatusCode][errors] supplies code family. Exact refusal unobserved. No field. |
 | Delete Account with any Opportunity | 400 | `DELETE_FAILED` | `Record is referenced by another record` | assumed | Candidate restriction from spec and existing `internal/records/write.go` foreign-key mapping. Salesforce normally cascades related records ([account deletion][delete-account]); G38-02. No field. |
+
+For the three derived-field refusals, clients rely on the code and field;
+the message retains the shared validation text. These responses remain assumed.
 
 `<value>` is the supplied stage string, not a literal seed. Missing required
 StageName uses the shared `REQUIRED_FIELD_MISSING` validation; this table

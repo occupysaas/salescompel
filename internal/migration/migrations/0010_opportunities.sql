@@ -1,7 +1,7 @@
 -- Plan 38 Task 2: frozen catalog and layout seeds from metadata.EncodeDefinition.
 -- Sharing objects and Opportunity OWD are added by Task 4.
 CREATE TABLE public.opportunities(
- tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ tenant_id text NOT NULL CONSTRAINT fk_opportunities_tenant_id REFERENCES public.tenants(id) ON DELETE CASCADE,
  id varchar(18) NOT NULL,
  name varchar(120) NOT NULL CHECK(length(trim(name))>0),
  account_id varchar(18),
@@ -18,25 +18,25 @@ CREATE TABLE public.opportunities(
  is_won boolean NOT NULL DEFAULT false,
  forecast_category_name varchar(255),
  PRIMARY KEY(tenant_id,id),
- FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE RESTRICT
+ CONSTRAINT fk_opportunities_account_id FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE RESTRICT
 );
 CREATE INDEX opportunities_account ON public.opportunities(tenant_id,account_id);
 CREATE INDEX opportunities_owner ON public.opportunities(tenant_id,owner_id);
 CREATE TABLE public.opportunity_contact_roles(
- tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ tenant_id text NOT NULL CONSTRAINT fk_opportunity_contact_roles_tenant_id REFERENCES public.tenants(id) ON DELETE CASCADE,
  id varchar(18) NOT NULL,
  opportunity_id varchar(18) NOT NULL,
  contact_id varchar(18) NOT NULL,
  role varchar(255),
  is_primary boolean NOT NULL DEFAULT false,
  PRIMARY KEY(tenant_id,id),
- FOREIGN KEY(tenant_id,opportunity_id) REFERENCES public.opportunities(tenant_id,id) ON DELETE CASCADE,
- FOREIGN KEY(tenant_id,contact_id) REFERENCES public.contacts(tenant_id,id) ON DELETE CASCADE
+ CONSTRAINT fk_opportunity_contact_roles_opportunity_id FOREIGN KEY(tenant_id,opportunity_id) REFERENCES public.opportunities(tenant_id,id) ON DELETE CASCADE,
+ CONSTRAINT fk_opportunity_contact_roles_contact_id FOREIGN KEY(tenant_id,contact_id) REFERENCES public.contacts(tenant_id,id) ON DELETE CASCADE
 );
 CREATE INDEX opportunity_contact_roles_opportunity ON public.opportunity_contact_roles(tenant_id,opportunity_id);
 CREATE INDEX opportunity_contact_roles_contact ON public.opportunity_contact_roles(tenant_id,contact_id);
 CREATE TABLE public.opportunity_history(
- tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ tenant_id text NOT NULL CONSTRAINT fk_opportunity_history_tenant_id REFERENCES public.tenants(id) ON DELETE CASCADE,
  id varchar(18) NOT NULL,
  opportunity_id varchar(18) NOT NULL,
  stage_name varchar(255) NOT NULL,
@@ -47,12 +47,12 @@ CREATE TABLE public.opportunity_history(
  created_by_id varchar(18),
  created_date timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(tenant_id,id),
- FOREIGN KEY(tenant_id,opportunity_id) REFERENCES public.opportunities(tenant_id,id) ON DELETE CASCADE,
- FOREIGN KEY(tenant_id,created_by_id) REFERENCES sc_setup.users(tenant_id,id) ON DELETE RESTRICT
+ CONSTRAINT fk_opportunity_history_opportunity_id FOREIGN KEY(tenant_id,opportunity_id) REFERENCES public.opportunities(tenant_id,id) ON DELETE CASCADE,
+ CONSTRAINT fk_opportunity_history_created_by_id FOREIGN KEY(tenant_id,created_by_id) REFERENCES sc_setup.users(tenant_id,id) ON DELETE RESTRICT
 );
 CREATE INDEX opportunity_history_opportunity ON public.opportunity_history(tenant_id,opportunity_id,created_date);
 CREATE TABLE sc_setup.opportunity_stages(
- tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ tenant_id text NOT NULL CONSTRAINT fk_opportunity_stages_tenant_id REFERENCES public.tenants(id) ON DELETE CASCADE,
  id varchar(18) NOT NULL,
  api_name varchar(255) NOT NULL,
  master_label varchar(255) NOT NULL,
