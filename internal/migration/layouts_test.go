@@ -83,19 +83,9 @@ func TestMigrationLayoutsRLS(t *testing.T) {
 	if !errors.As(e, &pe) || pe.Code != "23503" {
 		t.Fatalf("assigned delete: %v", e)
 	}
-	// Exercise the actual records login against this disposable database.
-	cfg, e := pgxpool.ParseConfig(p.Config().ConnString())
-	if e != nil {
-		t.Fatal(e)
-	}
-	cfg.ConnConfig.Database = p.Config().ConnConfig.Database
-	cfg.ConnConfig.User = "rt_records"
-	cfg.ConnConfig.Password = "rt-local"
-	runtime, e := pgxpool.NewWithConfig(ctx, cfg)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer runtime.Close()
+	// Exercise the actual records login (TEST_RECORDS_URL) against this
+	// disposable database.
+	runtime := recordsPool(t, p)
 	tx, e := runtime.Begin(ctx)
 	if e != nil {
 		t.Fatal(e)
