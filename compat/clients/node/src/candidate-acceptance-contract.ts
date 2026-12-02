@@ -1,3 +1,4 @@
+import { groupGates, type GroupID } from "./candidate-acceptance-groups.ts";
 import {
   connectedBrowserCoverage,
   previewBrowserCoverage,
@@ -25,7 +26,7 @@ export const gateIDs = [
 ] as const;
 export type GateID = (typeof gateIDs)[number];
 export type Outcome = "passed" | "failed" | "blocked";
-export type Scope = "full" | "candidate-only";
+export type Scope = "full" | "candidate-only" | "group";
 export interface ParsedResult {
   schemaVersion: 1;
   runId: string;
@@ -256,6 +257,7 @@ export interface AcceptanceReport {
   kind: "candidate-acceptance";
   runId: string;
   scope: Scope;
+  group?: GroupID;
   outcome: Outcome;
   acceptanceEligible: boolean;
   startedAt: string;
@@ -271,12 +273,14 @@ export interface AcceptanceReport {
   };
   evidence: { gate: GateID; sha256: string }[];
 }
-export const scopeGates = (s: Scope) =>
-  s === "full"
-    ? gateIDs
-    : gateIDs.filter(
-        (id) => !["database", "lab", "web", "preview"].includes(id),
-      );
+export const scopeGates = (s: Scope, group?: GroupID) =>
+  s === "group"
+    ? groupGates(group!)
+    : s === "full"
+      ? gateIDs
+      : gateIDs.filter(
+          (id) => !["database", "lab", "web", "preview"].includes(id),
+        );
 export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
   const expected = [...requiredCoverage[id]],
     allowed = id === "lab" ? candidateNames : [],
@@ -315,13 +319,18 @@ export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
     finishedAt: null,
   };
 }
-export function newReport(runId: string, scope: Scope): AcceptanceReport {
+export function newReport(
+  runId: string,
+  scope: Scope,
+  group?: GroupID,
+): AcceptanceReport {
   const now = new Date().toISOString();
   return {
     schemaVersion: 1,
     kind: "candidate-acceptance",
     runId,
     scope,
+    ...(group ? { group } : {}),
     outcome: "blocked",
     acceptanceEligible: false,
     startedAt: now,
@@ -361,8 +370,10 @@ export function newReport(runId: string, scope: Scope): AcceptanceReport {
   };
 }
 export function aggregateReport(r: AcceptanceReport): AcceptanceReport {
-  const required = r.gates.filter((g) => scopeGates(r.scope).includes(g.id));
+  const ids = scopeGates(r.scope, r.group);
+  const required = r.gates.filter((g) => ids.includes(g.id));
   const all =
+    required.length === ids.length &&
     required.every((g) => g.outcome === "passed") &&
     r.cleanup.verified &&
     r.cleanup.processesStopped &&
@@ -378,7 +389,8 @@ export function aggregateReport(r: AcceptanceReport): AcceptanceReport {
   return {
     ...r,
     outcome: all
-      ? r.scope === "full" && !eligible
+      ? (r.scope === "full" && !eligible) ||
+        (r.scope === "group" && !r.bindings.clean)
         ? "blocked"
         : "passed"
       : required.some((g) => g.outcome === "failed")

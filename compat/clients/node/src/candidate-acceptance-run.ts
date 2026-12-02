@@ -1,14 +1,15 @@
+import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
+import {
+  provisionGroupFixtures,
+  auditGroupEvidence,
+} from "./candidate-acceptance-group-setup.ts";
 import {
   bootstrapSchemaDatabase,
   runSchemaGate,
   verifySchemaRestart,
   cleanupSchema,
 } from "./candidate-schema.ts";
-import {
-  runOAuthGate,
-  verifyOAuthRestart,
-  verifyOAuthEvidence,
-} from "./candidate-oauth.ts";
+import { runOAuthGate, verifyOAuthRestart } from "./candidate-oauth.ts";
 import { readFile, writeFile, readdir, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -164,7 +165,11 @@ export async function runAcceptance(
 ): Promise<AcceptanceReport> {
   if (!signals)
     return withAcceptanceSignals((owned) => runAcceptance(options, env, owned));
-  let report = newReport(randomBytes(12).toString("hex"), options.scope),
+  let report = newReport(
+      randomBytes(12).toString("hex"),
+      options.scope,
+      options.group,
+    ),
     c: GateContext | undefined,
     service: OwnedService | undefined,
     active: GateID = "bindings";
@@ -180,6 +185,7 @@ export async function runAcceptance(
     g.startedAt ??= g.finishedAt;
   };
   const step = async (id: GateID, fn: () => Promise<ParsedResult>) => {
+    if (!includesGate(options.scope, options.group, id)) return;
     active = id;
     const startedAt = new Date().toISOString();
     report.gates.find((g) => g.id === id)!.startedAt = startedAt;
@@ -204,7 +210,7 @@ export async function runAcceptance(
       signals.attach(context.processes);
     });
     const ctx = c;
-    report = newReport(c.runId, options.scope);
+    report = newReport(c.runId, options.scope, options.group);
     report.bindings = c.bindings;
     const command = async (
       executable: string,
@@ -256,8 +262,22 @@ export async function runAcceptance(
               : "PROCESS",
         );
     };
+    const bindCandidate = async () => {
+      active = "bindings";
+      await prepareCandidate(ctx);
+      ctx.bindings.binary = digest(await readFile(ctx.binary));
+      ctx.bindings.assets = await assetDigest();
+      await step("bindings", async () =>
+        stepResult(ctx, "bindings", [
+          "bindings/source",
+          "bindings/tools",
+          "bindings/artifacts",
+        ]),
+      );
+    };
     await bootstrapSchemaDatabase(ctx);
-    if (options.scope === "full") {
+    if (options.scope === "group") await bindCandidate();
+    if (options.scope !== "candidate-only") {
       await step("database", async () => {
         const tests = await command("go", databaseTestArgs(), "database");
         const parsed = await load("go", tests.resultPath, "database");
@@ -314,18 +334,10 @@ export async function runAcceptance(
         ]);
       });
     }
-    active = "bindings";
-    await prepareCandidate(ctx);
-    ctx.bindings.binary = digest(await readFile(ctx.binary));
-    ctx.bindings.assets = await assetDigest();
-    await step("bindings", async () =>
-      stepResult(ctx, "bindings", [
-        "bindings/source",
-        "bindings/tools",
-        "bindings/artifacts",
-      ]),
-    );
-    service = await startCandidate(ctx);
+    if (options.scope !== "group") await bindCandidate();
+    if (options.scope !== "group" || needsServer(options.group))
+      service = await startCandidate(ctx);
+    await provisionGroupFixtures(options, ctx);
     await step("jsforce", async () => {
       const path = join(ctx.scratch, "jsforce.jsonl"),
         r = await command(
@@ -381,7 +393,7 @@ export async function runAcceptance(
       await bind(path, r, "connected-browser");
       return load("playwright", path, "connected-browser");
     });
-    if (options.scope === "full")
+    if (options.scope !== "candidate-only")
       await step("preview", async () => {
         const path = join(ctx.scratch, "preview.json");
         const previewEnv: NodeJS.ProcessEnv = {
@@ -411,12 +423,12 @@ export async function runAcceptance(
         await bind(path, r, "preview");
         return load("playwright", path, "preview");
       });
-    await verifyOAuthEvidence(ctx, report);
+    await auditGroupEvidence(options, ctx, report);
     const final = await collectSourceBindings();
     if (
       final.source !== ctx.bindings.source ||
       final.revision !== ctx.bindings.revision ||
-      (options.scope === "full" && !final.clean) ||
+      (options.scope !== "candidate-only" && !final.clean) ||
       (await assetDigest()) !== ctx.bindings.assets ||
       digest(await readFile(ctx.binary)) !== ctx.bindings.binary
     )

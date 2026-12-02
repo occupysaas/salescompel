@@ -1,3 +1,4 @@
+import type { GroupID } from "./candidate-acceptance-groups.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
@@ -24,6 +25,7 @@ import type { Bindings, Scope } from "./candidate-acceptance-contract.ts";
 const exec = promisify(execFile);
 export interface AcceptanceOptions {
   scope: Scope;
+  group?: GroupID;
   out: string;
   port?: number;
 }
@@ -175,7 +177,8 @@ export async function preflightAcceptance(
   await validateOutputDestination(options.out);
   const out = resolve(options.out);
   const bindings = await collectSourceBindings();
-  if (options.scope === "full" && !bindings.clean) throw new Error("SOURCE");
+  if (options.scope !== "candidate-only" && !bindings.clean)
+    throw new Error("SOURCE");
   const scratch = await mkdtemp(join(tmpdir(), "salescompel-acceptance-")),
     runId = randomBytes(12).toString("hex"),
     deadline = Date.now() + 1200000,

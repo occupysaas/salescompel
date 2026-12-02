@@ -13,7 +13,11 @@
       "pattern": "^[a-f0-9]{24}$"
     },
     "scope": {
-      "enum": ["full", "candidate-only"]
+      "enum": ["full", "candidate-only", "group"]
+    },
+    "group": {
+      "type": "string",
+      "enum": ["database", "lab", "web", "clients", "api", "browser"]
     },
     "outcome": {
       "enum": ["passed", "failed", "blocked"]
@@ -270,6 +274,12 @@
     "gates",
     "cleanup",
     "evidence"
+  ],
+  "allOf": [
+    {
+      "if": { "properties": { "scope": { "const": "group" } } },
+      "then": { "required": ["group"] }
+    }
   ],
   "$schema": "http://json-schema.org/draft-07/schema#"
 }

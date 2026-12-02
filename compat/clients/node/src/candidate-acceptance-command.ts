@@ -8,6 +8,13 @@ import {
   withAcceptanceSignals,
 } from "./candidate-acceptance-run.ts";
 import { validateOutputDestination } from "./candidate-acceptance-preflight.ts";
+import {
+  groupIDs,
+  acceptanceGroups,
+  validateGroups,
+  type GroupID,
+} from "./candidate-acceptance-groups.ts";
+import type { Scope } from "./candidate-acceptance-contract.ts";
 import { publishAcceptanceReport } from "./candidate-acceptance-contract.ts";
 const say = (s: string) => process.stdout.write(s + "\n");
 export async function candidateAcceptanceMain(
@@ -19,18 +26,58 @@ export async function candidateAcceptanceMain(
     args = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { out: { type: "string" }, port: { type: "string" } },
+      options: {
+        out: { type: "string" },
+        port: { type: "string" },
+        group: { type: "string" },
+        list: { type: "boolean" },
+        json: { type: "boolean" },
+      },
     });
-    if (
+    if (args.values.list || args.values.json) {
+      if (
+        args.positionals.length ||
+        args.values.out ||
+        args.values.port ||
+        args.values.group ||
+        (args.values.list && args.values.json)
+      )
+        return 1;
+      validateGroups();
+      say(
+        args.values.json
+          ? JSON.stringify(groupIDs)
+          : groupIDs
+              .map((g) => `${g}: ${acceptanceGroups[g].join(" ")}`)
+              .join("\n"),
+      );
+      return 0;
+    }
+    if (args.values.group) {
+      if (args.positionals.length) return 1;
+      args.positionals = ["group", args.values.group];
+    }
+    const [scope, group] = args.positionals;
+    if (scope === "group") {
+      if (
+        args.positionals.length !== 2 ||
+        !groupIDs.includes(group as GroupID) ||
+        !args.values.out
+      )
+        return 1;
+      validateGroups();
+    } else if (
       args.positionals.length !== 1 ||
-      !["full", "candidate-only"].includes(args.positionals[0]) ||
-      (args.positionals[0] === "full" && !args.values.out)
+      !["full", "candidate-only"].includes(scope) ||
+      (scope === "full" && !args.values.out)
     )
       return 1;
   } catch {
     return 1;
   }
-  const scope = args.positionals[0] as "full" | "candidate-only";
+  const scope = args.positionals[0] as Scope;
+  const group =
+    scope === "group" ? (args.positionals[1] as GroupID) : undefined;
   const out =
     args.values.out ??
     join(
@@ -44,6 +91,7 @@ export async function candidateAcceptanceMain(
       const report = await runAcceptance(
         {
           scope,
+          ...(group ? { group } : {}),
           out: resolve(out),
           ...(args.values.port ? { port: Number(args.values.port) } : {}),
         },
@@ -69,7 +117,8 @@ if (
     process.argv.slice(2),
     process.env,
   );
-  say(
-    `Candidate acceptance ${process.exitCode === 0 ? "passed" : process.exitCode === 1 ? "failed" : "blocked"}; no Salesforce compatibility certification.`,
-  );
+  if (!process.argv.includes("--json") && !process.argv.includes("--list"))
+    say(
+      `Candidate acceptance ${process.exitCode === 0 ? "passed" : process.exitCode === 1 ? "failed" : "blocked"}; no Salesforce compatibility certification.`,
+    );
 }
