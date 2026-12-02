@@ -7,6 +7,10 @@ case "${1:-}" in
     shift
     set -- group "$@"
     ;;
+  --combine)
+    shift
+    set -- combine "$@"
+    ;;
   --list|--json) ;;
   *) set -- full "$@" ;;
 esac

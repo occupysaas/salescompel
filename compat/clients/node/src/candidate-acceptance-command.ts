@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,6 +16,7 @@ import {
 } from "./candidate-acceptance-groups.ts";
 import type { Scope } from "./candidate-acceptance-contract.ts";
 import { publishAcceptanceReport } from "./candidate-acceptance-contract.ts";
+import { combineGroupReports } from "./candidate-acceptance-combine.ts";
 const say = (s: string) => process.stdout.write(s + "\n");
 export async function candidateAcceptanceMain(
   argv: string[],
@@ -41,6 +42,33 @@ async function executeCandidateAcceptance(
         json: { type: "boolean" },
       },
     });
+    if (args.positionals[0] === "combine") {
+      if (
+        !args.values.out ||
+        args.values.port ||
+        args.values.group ||
+        args.values.list ||
+        args.values.json
+      )
+        return 2;
+      try {
+        await validateOutputDestination(args.values.out);
+        const reports = await Promise.all(
+          args.positionals
+            .slice(1)
+            .map(async (file) => JSON.parse(await readFile(file, "utf8"))),
+        );
+        const report = combineGroupReports(reports);
+        await publishAcceptanceReport(args.values.out, report);
+        return report.outcome === "passed"
+          ? 0
+          : report.outcome === "failed"
+            ? 1
+            : 2;
+      } catch {
+        return 2;
+      }
+    }
     if (args.values.list || args.values.json) {
       if (
         args.positionals.length ||
@@ -81,7 +109,7 @@ async function executeCandidateAcceptance(
     )
       return 1;
   } catch {
-    return 1;
+    return argv[0] === "combine" ? 2 : 1;
   }
   const scope = args.positionals[0] as Scope;
   const group =

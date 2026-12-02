@@ -253,6 +253,7 @@ export interface AcceptanceReport {
   runId: string;
   scope: Scope;
   group?: GroupID;
+  groups?: { group: GroupID; runId: string; outcome: Outcome }[];
   outcome: Outcome;
   acceptanceEligible: boolean;
   startedAt: string;
