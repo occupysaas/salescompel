@@ -29,12 +29,6 @@ func handleDescribeLayouts(s *Store, p Principal, w http.ResponseWriter, r *http
 			if err != nil {
 				return records.Object{}, false
 			}
-			access := p.Perms.Object(d.Name)
-			for i, f := range d.Fields {
-				editable := p.Perms.FieldEdit(d.Name, f)
-				d.Fields[i].Createable = f.Createable && editable && access.Create
-				d.Fields[i].Updateable = f.Updateable && editable && access.Edit
-			}
 			return d, true
 		})
 		return nil

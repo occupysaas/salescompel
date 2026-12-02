@@ -5020,6 +5020,7 @@ components:
                   - Geolocation
                   - RichTextArea
     ObjectDescribe:
+      description: Object and field write flags reflect the current user's permissions.
       type: object
       additionalProperties: false
       required:
