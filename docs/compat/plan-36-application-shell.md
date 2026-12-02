@@ -39,3 +39,33 @@ read the served layout.
 | --- | --- |
 | G36-01 | `describe/layouts` key names not re-checked against the documentation pages (automated fetch refused) or observed on a trial org |
 | G36-02 | Changelog review since Plan 34 not done (automated fetch refused) |
+
+## Task 4: caller-filtered layout read API
+
+Both layout read paths now serve the subset above. The master-record-type
+path returns one layout object; the collection path wraps it in `layouts`
+and supplies its master mapping. Generated layouts have the stable synthetic
+ID `00h000000000000000` (no stored row). Empty edit sections stay empty;
+clients can fall back to detail sections.
+
+Deleted/unreadable fields, empty rows and sections, hidden children or reference
+fields, and related lists with no readable columns are omitted. Write flags
+combine catalog capabilities, field permissions, and object create/update
+permissions. A hidden/deleted sort field produces an empty sort array.
+Related columns serve `field` and `fieldApiName` as qualified child field names,
+`name` as the unqualified field name, and the describe label; sort serves
+`column` and `ascending: true`.
+
+Unserved: `buttonLayoutSection`, `quickActionList`,
+`highlightsPanelLayoutSection`, `miniLayout`, `multirowEditLayoutSections`,
+`feedView`, `offlineLinks`, `relatedContent`, `saveOptions`, custom links,
+non-Field components, related-list buttons/custom, column format/lookupId,
+record-type picklists/URLs, and non-master record types.
+
+Public documentation consulted (2026-12-01):
+[DescribeLayoutResult](https://developer.salesforce.com/docs/platform/api/guide/sforce-api-calls-describelayout-describelayoutresult.html)
+and the [REST API guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf).
+Search excerpts exposed the related-list column and sort types; direct page
+fetch remained unavailable. These are independently implemented candidate
+choices with synthetic tests, not live Salesforce observations. G36-01 and
+G36-02 remain open; no live org was contacted.

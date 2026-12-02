@@ -339,6 +339,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeError(w, problem(404, "NOT_FOUND", "Object not found"))
 			return
 		}
+		if len(parts) >= 4 && parts[2] == "describe" && parts[3] == "layouts" {
+			handleDescribeLayouts(s, p, w, r, object, parts)
+			return
+		}
 		if len(parts) == 3 && parts[2] == "describe" {
 			if method(w, r, "GET") {
 				d, dErr := records.Describe(p, object)
