@@ -1,13 +1,53 @@
 name: Platform candidate (not parity certification)
 on:
   push:
+    branches: ["plan-*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Optional acceptance group (empty runs all groups)
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  candidate:
+  groups:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    outputs:
+      jobs: ${{ steps.groups.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: compat/clients/node/package-lock.json
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - name: Select acceptance groups
+        id: groups
+        env:
+          GROUP: ${{ inputs.group }}
+        run: |
+          groups=$(scripts/check-candidate-acceptance.sh --json)
+          GROUPS_JSON="$groups" node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
+          const groups = JSON.parse(process.env.GROUPS_JSON);
+          const selected = process.env.GROUP;
+          if (selected && !groups.includes(selected)) throw new Error("Unknown acceptance group");
+          console.log(`jobs=${JSON.stringify(selected ? [selected] : groups)}`);
+          NODE
+  acceptance:
+    needs: groups
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.groups.outputs.jobs) }}
     services:
       postgres:
         image: postgres:17
@@ -44,8 +84,41 @@ jobs:
       - run: |
           python -m venv compat/clients/python/.venv
           compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
-      - name: Full candidate acceptance
-        run: scripts/check-candidate-acceptance.sh --out "$RUNNER_TEMP/candidate-acceptance.json"
+      - name: Group candidate acceptance
+        env:
+          GROUP: ${{ matrix.group }}
+        run: scripts/check-candidate-acceptance.sh --group "$GROUP" --out "$RUNNER_TEMP/acceptance-$GROUP.json"
+      - name: Retain sanitized group report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-${{ matrix.group }}
+          path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+          if-no-files-found: warn
+  combine:
+    needs: acceptance
+    if: always() && inputs.group == ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: compat/clients/node/package-lock.json
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acceptance-*
+          path: ${{ runner.temp }}/acceptance-reports
+          merge-multiple: true
+      - name: Combine acceptance reports
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/acceptance-reports"
+          mapfile -d '' -t reports < <(find "$RUNNER_TEMP/acceptance-reports" -type f -name 'acceptance-*.json' -print0)
+          scripts/check-candidate-acceptance.sh --combine --out "$RUNNER_TEMP/candidate-acceptance.json" "${reports[@]}"
       - name: Retain sanitized acceptance summary
         if: always()
         uses: actions/upload-artifact@v4

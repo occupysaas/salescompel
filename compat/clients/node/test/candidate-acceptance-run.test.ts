@@ -45,13 +45,13 @@ test("command requires explicit output and rejects arbitrary gate selectors", as
     1,
   );
 });
-test("CI invokes acceptance once and preserves its failure without selecting private artifacts", async (t) => {
+test("CI invokes each acceptance group once and preserves its failure without selecting private artifacts", async (t) => {
   const { readDoc } = await import("../src/validate.ts");
   const workflow = await readDoc(".github/workflows/platform.yml");
-  const steps = workflow.jobs.candidate.steps;
+  const steps = workflow.jobs.acceptance.steps;
   const stage = steps.find(
     (s: { name?: string; run?: string }) =>
-      s.name === "Full candidate acceptance",
+      s.name === "Group candidate acceptance",
   );
   assert.ok(stage);
   const dir = await mkdtemp(join(tmpdir(), "p15-ci-"));
@@ -60,16 +60,19 @@ test("CI invokes acceptance once and preserves its failure without selecting pri
   await mkdir(join(dir, "scripts"));
   await writeFile(
     join(dir, "scripts/check-candidate-acceptance.sh"),
-    '#!/bin/sh\nprintf "called\\n" >> "$RUNNER_TEMP/calls"\nprintf "{}" > "$RUNNER_TEMP/candidate-acceptance.json"\nexit 1\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$RUNNER_TEMP/calls"\nprintf "{}" > "$RUNNER_TEMP/acceptance-$GROUP.json"\nexit 1\n',
     { mode: 0o700 },
   );
   const { spawnSync } = await import("node:child_process");
   const r = spawnSync("bash", ["-e", "-c", stage.run], {
     cwd: dir,
-    env: { ...process.env, RUNNER_TEMP: dir },
+    env: { ...process.env, RUNNER_TEMP: dir, GROUP: "api" },
   });
   assert.equal(r.status, 1);
-  assert.equal((await readFile(join(dir, "calls"), "utf8")).trim(), "called");
+  assert.equal(
+    (await readFile(join(dir, "calls"), "utf8")).trim(),
+    `--group api --out ${dir}/acceptance-api.json`,
+  );
   const upload = steps.find(
     (s: { uses?: string; if?: string; with?: Record<string, string> }) =>
       s.uses?.startsWith("actions/upload-artifact"),
@@ -77,7 +80,7 @@ test("CI invokes acceptance once and preserves its failure without selecting pri
   assert.equal(upload.if, "always()");
   assert.equal(
     upload.with.path,
-    "${{ runner.temp }}/candidate-acceptance.json",
+    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json",
   );
 });
 test("documented shell entry point works from repository root before any prerequisites", async (t) => {
