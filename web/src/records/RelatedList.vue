@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { reactive, watch, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
-import type { RelatedList } from './metadata.ts';
+import type { ResolvedRelatedList } from './record-data.ts';
 import { RelatedState } from './related-state.ts';
 import RelatedTable from './RelatedTable.vue';
-const props = defineProps<{ object: string; id: string; related: RelatedList }>();
+const props = defineProps<{ object: string; id: string; related: ResolvedRelatedList; currency: string }>();
 const state = reactive(new RelatedState());
-watch(() => [props.object, props.id, props.related.name], () => { void state.open(props.object, props.id, props.related.name, 5); }, { immediate: true });
+watch(() => [props.id, props.related], () => { void state.openEmbedded(props.related, props.id, props.currency); }, { immediate: true });
+watch(() => props.currency, currency => { state.currency = currency; });
 onBeforeUnmount(() => state.cancel());
 </script>
 <template>

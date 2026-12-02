@@ -1,11 +1,11 @@
 import { api, ApiError, type Description, type RecordData } from '../api.ts';
-import { describe, layouts, type RelatedList } from './metadata.ts';
+import { describe, layouts } from './metadata.ts';
 import { sections, recordId, type ViewSection } from './layout.ts';
 import { fieldPath } from './columns.ts';
-import { corporateCurrency, readableRelated, errorCode, type StoredField } from './record-data.ts';
+import { corporateCurrency, readableRelated, errorCode, type StoredField, type ResolvedRelatedList } from './record-data.ts';
 export class RecordState {
   object = ''; id = ''; description: Description | null = null;
-  record: RecordData = {}; sections: ViewSection[] = []; related: RelatedList[] = []; stored: StoredField[] = [];
+  record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = [];
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
   private version = 0;
   cancel(): void { this.version++; }
@@ -19,15 +19,20 @@ export class RecordState {
       const view = sections(l, 'detail');
       const visible = new Set(view.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
       const lookups = d.fields.filter(f => visible.has(f.name) && f.type === 'reference' && f.relationshipName);
-      const [related, stored, currency, parents] = await Promise.all([
+      const [related, parents] = await Promise.all([
         readableRelated(l.layouts[0]?.relatedLists ?? []),
-        api<{ storedFields: StoredField[] }>(`candidate/sobjects/${encodeURIComponent(object)}/storedFields`),
-        corporateCurrency(),
         lookups.length ? api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(`SELECT Id,${lookups.map(fieldPath).join(',')} FROM ${d.name} WHERE Id = '${id}'`)}`) : Promise.resolve({ records: [] }),
       ]);
       if (version !== this.version) return;
       this.description = d; this.record = { ...record, ...parents.records[0] }; this.sections = view;
-      this.related = related; this.stored = stored.storedFields; this.currency = currency;
+      this.related = related;
+      this.loading = false;
+      // Optional decorations never block or fail the record itself.
+      await Promise.all([
+        api<{ storedFields: StoredField[] }>(`candidate/sobjects/${encodeURIComponent(object)}/storedFields`)
+          .then(result => { if (version === this.version) this.stored = result.storedFields; }).catch(() => {}),
+        corporateCurrency().then(currency => { if (version === this.version) this.currency = currency; }).catch(() => {}),
+      ]);
     } catch (e) {
       if (version !== this.version) return;
       if (e instanceof ApiError && e.status === 404) this.notFound = true;

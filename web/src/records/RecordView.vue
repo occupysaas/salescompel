@@ -36,7 +36,7 @@ async function remove() {
     </p>
     <template v-if="state.description">
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
-      <RelatedList v-for="rl in state.related" :key="rl.name" :object="state.object" :id="state.id" :related="rl" />
+      <RelatedList v-for="rl in state.related" :key="rl.name" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h2>{{ t('record.storedHeading') }}</h2><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>

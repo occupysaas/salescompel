@@ -8,7 +8,7 @@ const props = defineProps<{ object: string; record: RecordData; field: Field; cu
 const link = computed(() => {
   const result = cell(props.object, props.record, props.field);
   if (props.field.type === 'reference' && !result.to && props.record[props.field.name] && props.field.referenceTo?.length === 1) {
-    return { text: String(props.record[props.field.name]), to: `/r/${props.field.referenceTo[0]}/${props.record[props.field.name]}` };
+    return { text: String(props.record[props.field.name]), to: `/r/${encodeURIComponent(props.field.referenceTo[0])}/${encodeURIComponent(String(props.record[props.field.name]))}` };
   }
   return result;
 });

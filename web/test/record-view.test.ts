@@ -19,6 +19,12 @@ test('record view renders readable layout fields, formatted compound values, act
     let html = await render();
     assert.match(html, /aria-expanded="true"/); assert.match(html, /Ada Example/); assert.match(html, /1 Main, Test/); assert.match(html, /€123.50/); assert.match(html, /\/r\/User\/005000000000001AAA/); assert.doesNotMatch(html, /private|Secret|\[object Object\]/);
     assert.match(html, /\/edit/); assert.match(html, /Delete record/); assert.match(html, /Stored, not enforced/); assert.match(html, /Formula/);
+    const controls = /aria-controls="([^"]+)"/.exec(html)?.[1];
+    assert.ok(controls); assert.ok(html.includes(`id="${controls}"`));
+    state.record.Owner = null as never; state.record.OwnerId = 'id/with?#parts';
+    state.description.fields[2]!.referenceTo = ['Object/with?#parts'];
+    html = await render();
+    assert.match(html, /href="\/r\/Object%2Fwith%3F%23parts\/id%2Fwith%3F%23parts"/);
     state.description.updateable = false; state.description.deletable = false; html = await render(); assert.doesNotMatch(html, /\/edit|Delete record/);
     state.notFound = true; assert.equal(await render(), await render(NotFound));
   } finally { await server.close(); }

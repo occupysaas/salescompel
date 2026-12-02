@@ -98,3 +98,44 @@ test('related page rejects hidden parents and retries failed locators without lo
   await state.open('Thing__c', id, 'Children'); await state.more(); assert.equal(state.error, 'DENIED'); assert.equal(state.rows.length, 50); assert.equal(state.hasMore, true);
   fail = false; await state.retry(); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
 });
+for (const failed of ['currency', 'stored', 'both']) test(`optional ${failed} failure preserves the record and independent defaults`, async () => {
+  await setup(url => {
+    if ((failed !== 'stored' && url.includes('FROM Organization')) || (failed !== 'currency' && url.endsWith('/storedFields'))) {
+      return Response.json([{ errorCode: 'INSUFFICIENT_ACCESS' }], { status: 403 });
+    }
+    return undefined;
+  });
+  const state = new RecordState(); await state.open('Thing__c', id);
+  assert.equal(state.record.Name, 'Example'); assert.equal(state.error, ''); assert.equal(state.notFound, false);
+  assert.equal(state.currency, failed === 'stored' ? 'EUR' : 'USD');
+  assert.equal(state.stored.length, failed === 'currency' ? 1 : 0);
+  assert.equal(state.description?.name, 'Thing__c'); assert.equal(state.loading, false);
+});
+test('record renders before optional loads finish and stale extras cannot overwrite a newer record', async () => {
+  let finish!: (response: Response) => void; let calls = 0;
+  await setup(url => url.includes('FROM Organization') && ++calls === 1 ? new Promise(resolve => { finish = resolve; }) : undefined);
+  const state = new RecordState(); const old = state.open('Thing__c', id);
+  while (!finish) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.record.Name, 'Example'); assert.equal(state.loading, false);
+  await state.open('Other__c', 'a'.repeat(15)); finish(Response.json({ records: [{ DefaultCurrencyIsoCode: 'GBP' }] })); await old;
+  assert.equal(state.currency, 'EUR'); assert.equal(state.object, 'Other__c');
+});
+test('embedded related list uses resolved context with exactly one child-query request, layout limit and reusable retry', async () => {
+  const requests: string[] = []; let fail = false;
+  await setup(url => {
+    requests.push(url);
+    if (url.includes('FROM Child__c')) return fail ? Response.json([{ errorCode: 'DENIED' }], { status: 403 }) : Response.json({ records: Array.from({ length: 7 }, (_, i) => ({ Id: String(i), Name: `Child ${i}` })) });
+    return undefined;
+  });
+  const parent = new RecordState(); await parent.open('Thing__c', id);
+  const resolved = { ...parent.related[0]!, limitRows: 2 };
+  requests.length = 0;
+  const state = new RelatedState(); await state.openEmbedded(resolved, id, parent.currency);
+  assert.equal(requests.length, 1); assert.match(requests[0]!, /SELECT Id,Name FROM Child__c WHERE Parent__c = .*LIMIT 2$/);
+  assert.equal(state.rows.length, 2); assert.equal(state.currency, 'EUR'); assert.equal(state.description?.createable, true);
+  assert.equal(state.hasMore, false); assert.equal(state.columns[0]?.nameField, true);
+  requests.length = 0; fail = true; await state.openEmbedded(resolved, id, 'EUR'); assert.equal(state.error, 'DENIED');
+  fail = false; requests.length = 0; await state.retry(); assert.equal(requests.length, 1); assert.equal(state.rows.length, 2);
+  requests.length = 0; await state.openEmbedded({ ...resolved, limitRows: 0 }, id, 'USD');
+  assert.equal(requests.length, 1); assert.match(requests[0]!, /LIMIT 5$/); assert.equal(state.rows.length, 5);
+});

@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useId } from 'vue';
 import type { Description, RecordData } from '../api.ts';
 import type { ViewSection } from './layout.ts';
 import FieldValue from './FieldValue.vue';
 defineProps<{ section: ViewSection; description: Description; record: RecordData; currency: string }>();
 const expanded = ref(true);
+const bodyId = useId();
 </script>
 <template>
   <section class="p-panel">
-    <h2 v-if="section.useHeading"><button :aria-expanded="expanded" @click="expanded = !expanded"><bdi>{{ section.heading }}</bdi></button></h2>
-    <div v-show="!section.useHeading || expanded">
+    <h2 v-if="section.useHeading"><button :aria-expanded="expanded" :aria-controls="bodyId" @click="expanded = !expanded"><bdi>{{ section.heading }}</bdi></button></h2>
+    <div :id="bodyId" v-show="!section.useHeading || expanded">
       <div v-for="(row, index) in section.rows" :key="index" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
         <div v-for="(item, itemIndex) in row" :key="itemIndex">
           <dl v-for="field in description.fields.filter(f => item.fields.includes(f.name)).sort((a, b) => item.fields.indexOf(a.name) - item.fields.indexOf(b.name))" :key="field.name">
