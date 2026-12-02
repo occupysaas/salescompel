@@ -1,3 +1,7 @@
+import {
+  connectedBrowserCoverage,
+  previewBrowserCoverage,
+} from "./candidate-acceptance-browser-coverage.ts";
 import { readFileSync } from "node:fs";
 import { open, link, unlink, realpath, lstat } from "node:fs/promises";
 import { resolve, dirname, join } from "node:path";
@@ -123,8 +127,8 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "i18n.test.ts::language selection preserves aliases, variants and fallback",
     "preferences.test.ts::only latest async locale selection commits, even when promises resolve backwards",
     "preferences.test.ts::preferences accept valid values and survive unavailable storage",
-    "preview-store.test.ts::preview stores isolate fixtures and reject invalid references without mutation",
-    "preview-store.test.ts::reset does not reuse record identities retained in browser history",
+    "navigation.test.ts::live destinations follow the queryable catalog without changing the inventory",
+    "navigation.test.ts::custom objects are sorted by plural label and nonqueryable objects stay unavailable",
     "web/build",
   ],
   jsforce: candidateNames,
@@ -206,35 +210,8 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "restart/policy",
     "restart/oauth-refresh",
   ],
-  "connected-browser": [
-    "connected/dynamic-schema",
-    "connected/dynamic-isolation",
-    "connected/dynamic-stale-response",
-    "connected/field-types-edit",
-    "connected/field-types-stored",
-    "connected/field-types-locale",
-    "connected/admin",
-    "invalid session displays an error without entering records",
-    "connected/restricted",
-    "connected/other-tenant",
-    "connected/locales",
-    "connected/token-boundary",
-    "a failed refresh after save cannot leave a stale actionable record",
-    "a failed refresh after delete cannot leave a stale actionable record",
-  ],
-  preview: [
-    "routed frame has evidence, history, safe unknown routes and no API calls",
-    "synthetic edit, cancel, create, validation, reload and reset",
-    "contacts link to accounts and related lists stay scoped",
-    "theme, language and RTL mobile drawer remain usable",
-    "blocked storage falls back and connected page remains reachable",
-    "long sample text, forms and evidence fit desktop and mobile in both themes",
-    "leaving the connected route returns to a credential-free preview and requires reconnect",
-    "pending connected reads cannot dispatch follow-up requests inside preview",
-    "primary save button retains AA contrast on hover in both themes",
-    "light is the default even when the browser prefers dark",
-    "observed sidebar groups expose supported records and disable planned destinations",
-  ],
+  "connected-browser": connectedBrowserCoverage,
+  preview: previewBrowserCoverage,
   cleanup: ["cleanup/records", "cleanup/processes"],
 };
 export const categories = [

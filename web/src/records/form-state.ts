@@ -1,9 +1,9 @@
 import { api, ApiError, type Description, type Field, type RecordData } from '../api.ts';
 import { describe, layouts } from './metadata.ts';
-import { sections, recordId, type ViewSection } from './layout.ts';
+import { recordId, type ViewSection } from './layout.ts';
 import { changedFields, fromApiValue, toApiValue, type ControlValue } from './fields.ts';
 import { corporateCurrency, errorCode } from './record-data.ts';
-import { parentPrefill } from './form.ts';
+import { parentPrefill, formSections } from './form.ts';
 import { announceAction } from '../app/announcements.ts';
 export class FormState {
   object = ''; id = ''; description: Description | null = null;
@@ -32,7 +32,7 @@ export class FormState {
         describe(object), layouts(object), id ? api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`) : Promise.resolve<RecordData>({}), corporateCurrency(),
       ]);
       if (version !== this.version) return;
-      this.description = d; this.sections = sections(l, 'edit'); this.record = record; this.currency = currency;
+      this.description = d; this.sections = formSections(l, d); this.record = record; this.currency = currency;
       const prefill = !id ? parentPrefill(parent, d) : null;
       for (const f of this.fields) {
         const defaultValue = f.defaultValue ?? (f.type === 'multipicklist'

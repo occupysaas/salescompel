@@ -21,8 +21,8 @@ test('object matching is case insensitive and excludes unavailable objects', () 
 test('signed-out redirects preserve the full hash return route', () => {
   assert.deepEqual(signedOutRedirect('/r/Thing__c/001?x=1'), { path: '/signed-out', query: { return: '#/r/Thing__c/001?x=1' } });
 });
-test('session language maps Salesforce keys before stored preference and English', () => {
-  for (const [key, code] of Object.entries({ en_US: 'en_US', fr: 'fr', de: 'de', pt_BR: 'pt_BR', iw: 'iw', he: 'iw' })) assert.equal(sessionLanguage(key, 'de'), code);
+test('session language maps Salesforce keys with browser preference and English fallback', () => {
+  for (const [key, code] of Object.entries({ en_US: 'en_US', fr: 'fr', de: 'de', pt_BR: 'pt_BR', iw: 'iw', he: 'iw' })) assert.equal(sessionLanguage(key, ''), code);
   assert.equal(sessionLanguage('unknown', 'iw'), 'iw');
   assert.equal(sessionLanguage('unknown', 'unknown'), 'en_US');
 });
@@ -31,4 +31,9 @@ test('only object lists replace the Task 7 placeholder', () => {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ objectList: list, placeholder }) });
   assert.equal(router.resolve('/o/Thing__c').matched.at(-1)?.components?.default, list);
   assert.equal(router.resolve('/o/Thing__c/new').matched.at(-1)?.components?.default, placeholder);
+});
+
+test('an explicit browser language survives a new session bootstrap', () => {
+  assert.equal(sessionLanguage('en_US', 'iw'), 'iw');
+  assert.equal(sessionLanguage('fr', ''), 'fr');
 });

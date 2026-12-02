@@ -1,220 +1,96 @@
-import { expect } from "@playwright/test";
-import { test, createBrowserFixture } from "./helpers/candidate-fixtures";
-test("connected/admin", async ({ page }) => {
-  if (!process.env.CANDIDATE_URL || !process.env.CANDIDATE_TOKEN)
-    throw new Error("candidate URL/token required");
-  const name = `Browser ${Date.now()}`;
-  await page.goto("/");
-  await page.getByLabel("Access token").fill(process.env.CANDIDATE_TOKEN);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("button", { name: "New record" }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Compatibility text").fill("Canonical value");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name, exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name + " edited");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: name + " edited", exact: true }),
-  ).toBeVisible();
-  await page.getByLabel("Language").selectOption("fr");
-  await expect(
-    page.getByRole("button", { name: "Nouvel enregistrement" }),
-  ).toBeVisible();
-  await page.getByLabel("Langue").selectOption("pt_BR");
-  await expect(
-    page.getByRole("button", { name: "Novo registro" }),
-  ).toBeVisible();
-  await page.getByLabel("Idioma").selectOption("iw");
-  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.getByLabel("שפה").selectOption("en_US");
-  await page
-    .getByRole("button", { name: name + " edited", exact: true })
-    .click();
-  await expect(page.getByLabel("Compatibility text")).toHaveValue(
-    "Canonical value",
-  );
-  await page.screenshot({
-    path: test.info().outputPath("desktop.png"),
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBeLessThanOrEqual(390);
-  await page.screenshot({
-    path: test.info().outputPath("mobile.png"),
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const parentID = await page.getByTestId("record-id").textContent();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("button", { name: "Contacts", exact: true }).click();
-  await page.getByRole("button", { name: "New record" }).click();
-  await page.getByLabel("Last name").fill(name + " contact");
-  await page.getByLabel("Account ID").fill(parentID!);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page
-    .getByRole("button", { name: name + " contact", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Delete record", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Confirm delete", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: name + " contact", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Accounts", exact: true }).click();
-  await page
-    .getByRole("button", { name: name + " edited", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Delete record", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Confirm delete", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: name + " edited", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(page.getByLabel("Access token")).toHaveValue("");
-  // Only non-sensitive display preferences may persist after disconnect.
-  const stored = await page.evaluate(() =>
-    Object.fromEntries(Object.entries(localStorage)),
-  );
-  expect(Object.keys(stored).sort()).toEqual([
-    "salescompel.locale",
-    "salescompel.theme",
-  ]);
-  expect(stored["salescompel.locale"]).toBe("en_US");
-  expect(JSON.stringify(stored)).not.toContain(process.env.CANDIDATE_TOKEN);
-});
-test("invalid session displays an error without entering records", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByLabel("Access token").fill("invalid-token");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByRole("button", { name: "New record" })).toHaveCount(0);
-});
+import { expect } from '@playwright/test';
+import { test, signIn, save, remove, api } from './helpers/app-session';
+import { createBrowserFixture } from './helpers/candidate-fixtures';
 
-for (const mutation of ["save", "delete"])
-  test(`a failed refresh after ${mutation} cannot leave a stale actionable record`, async ({
-    page,
-    request,
-  }) => {
-    const name = `Refresh failure ${Date.now()}`;
-    const response = await createBrowserFixture(request, "Account", {
-      Name: name,
-    });
-    expect(response.status()).toBe(201);
-    const { id } = await response.json();
-    try {
-      await page.goto("/");
-      await page.getByLabel("Access token").fill(process.env.CANDIDATE_TOKEN!);
-      await page.getByRole("button", { name: "Connect", exact: true }).click();
-      await page.getByRole("button", { name, exact: true }).click();
-      // Keep writes real; reproduce a network failure specifically on readback.
-      await page.route("**/query?*", (route) => route.abort("failed"));
-      if (mutation === "delete") {
-        await page
-          .getByRole("button", { name: "Delete record", exact: true })
-          .click();
-        await page
-          .getByRole("button", { name: "Confirm delete", exact: true })
-          .click();
-      } else {
-        await page.getByLabel("Name", { exact: true }).fill(name + " updated");
-        await page.getByRole("button", { name: "Save", exact: true }).click();
-      }
-      await expect(page.getByRole("alert")).toBeVisible();
-      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
-        0,
-      );
-      await expect(
-        page.getByRole("button", { name: "New record" }),
-      ).toBeDisabled();
-      await page.unroute("**/query?*");
-      await page.getByRole("button", { name: "Accounts", exact: true }).click();
-      await expect(
-        page.getByRole("button", { name: "New record" }),
-      ).toBeEnabled();
-      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
-        0,
-      );
-      if (mutation === "save")
-        await expect(
-          page.getByRole("button", { name: name + " updated", exact: true }),
-        ).toBeVisible();
-    } finally {
-      await request.delete(
-        `${process.env.CANDIDATE_URL}/services/data/v65.0/sobjects/Account/${id}`,
-        { headers: { Authorization: `Bearer ${process.env.CANDIDATE_TOKEN}` } },
-      );
-    }
-  });
-async function connect(page: import("@playwright/test").Page, token: string) {
-  await page.goto("/#/");
-  await page.getByLabel("Access token").fill(token);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByRole("button", { name: "New record" })).toBeVisible();
-}
-test("connected/restricted", async ({ page, request }) => {
-  const name = "p15-restricted-" + Date.now();
-  const response = await createBrowserFixture(request, "Account", {
-    Name: name,
-    Compat_Text__c: "private value",
-  });
-  const { id } = await response.json();
-  await connect(page, process.env.CANDIDATE_RESTRICTED_TOKEN!);
-  await page.getByRole("button", { name, exact: true }).click();
-  await expect(page.getByLabel("Compatibility text")).toHaveCount(0);
-  await page.getByLabel("Name", { exact: true }).fill(name + " edited");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: name + " edited", exact: true }),
-  ).toBeVisible();
-  const read = await request.get(
-    `${process.env.CANDIDATE_URL}/services/data/v65.0/sobjects/Account/${id}`,
-    { headers: { Authorization: `Bearer ${process.env.CANDIDATE_TOKEN}` } },
-  );
-  expect((await read.json()).Compat_Text__c).toBe("private value");
+test('connected/admin', async ({ page, users }) => {
+  const name = `Browser ${process.env.CANDIDATE_RUN_ID}`;
+  await signIn(page, users.admin, '#/o/Account/new');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.locator('input[data-field=Compat_Text__c]').fill('Canonical value');
+  await save(page);
+  const record = page.url();
+  await expect(page.locator('main h1')).toHaveText(name);
+  await page.locator('.p-title > a[href$="/edit"]').click();
+  await expect(page.locator('input[data-field=Compat_Text__c]')).toHaveValue('Canonical value');
+  await page.getByLabel('Name', { exact: true }).fill(name + ' edited');
+  await save(page);
+  await expect(page.locator('main h1')).toHaveText(name + ' edited');
+  await page.reload();
+  await expect(page.locator('main h1')).toHaveText(name + ' edited');
+  await remove(page);
+  await page.goto(record);
+  await expect(page.locator('main h1')).toHaveText('Page not found');
 });
-test("connected/other-tenant", async ({ page, request }) => {
-  const name = "p15-other-" + Date.now();
-  await createBrowserFixture(request, "Account", { Name: name });
-  await connect(page, process.env.CANDIDATE_OTHER_TOKEN!);
-  await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+test('invalid session displays an error without entering records', async ({ page }) => {
+  await page.goto('/#/o/Account');
+  await expect(page).toHaveURL(/#\/signed-out/);
+  await expect(page.locator('table, form')).toHaveCount(0);
 });
-test("connected/locales", async ({ page }) => {
-  await connect(page, process.env.CANDIDATE_TOKEN!);
-  for (const [code, lang, dir, label] of [
-    ["en_US", "en-US", "ltr", "New record"],
-    ["fr", "fr", "ltr", "Nouvel enregistrement"],
-    ["de", "de", "ltr", "Neuer Datensatz"],
-    ["pt_BR", "pt-BR", "ltr", "Novo registro"],
-    ["iw", "he", "rtl", "רשומה חדשה"],
-  ]) {
-    await page.locator("header select").selectOption(code);
-    await expect(page.locator("html")).toHaveAttribute("lang", lang);
-    await expect(page.locator("html")).toHaveAttribute("dir", dir);
-    await expect(page.getByRole("button", { name: label })).toBeVisible();
+for (const mutation of ['save', 'delete']) test(`a failed refresh after ${mutation} cannot leave a stale actionable record`, async ({ page, request, users }) => {
+  const name = `Refresh failure ${mutation} ${process.env.CANDIDATE_RUN_ID}`;
+  const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
+  await signIn(page, users.admin, `#/r/Account/${id}`);
+  // Inject the readback failure only after initial record and related reads finish.
+  await expect(page.locator('main h1')).toHaveText(name);
+  await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+  if (mutation === 'save') {
+    await page.locator('.p-title > a[href$="/edit"]').click();
+    await page.getByLabel('Name', { exact: true }).fill(name + ' updated');
+    await page.route(`**/sobjects/Account/${id}`, route => route.request().method() === 'GET' ? route.abort('failed') : route.continue());
+    await page.locator('form button[type=submit]').click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('main h1')).not.toHaveText(name);
+    await page.unroute(`**/sobjects/Account/${id}`);
+    await page.getByRole('alert').getByRole('button').click();
+    await expect(page.locator('main h1')).toHaveText(name + ' updated');
+  } else {
+    await page.route('**/query?*', route => route.abort('failed'));
+    await remove(page);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(0);
+    await page.unroute('**/query?*');
+    await page.getByRole('alert').getByRole('button').click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+  if (mutation === 'save') await api(request, `sobjects/Account/${id}`, 'DELETE');
+});
+test('connected/restricted', async ({ page, request, users }) => {
+  const name = `p36-restricted-${process.env.CANDIDATE_RUN_ID}`;
+  const { id } = await (await createBrowserFixture(request, 'Account', { Name: name, Compat_Text__c: 'private value' })).json();
+  await signIn(page, users.restricted, `#/r/Account/${id}/edit`);
+  await expect(page.locator('[data-field=Compat_Text__c]')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('private value');
+  await page.getByLabel('Name', { exact: true }).fill(name + ' edited');
+  await save(page);
+  expect((await api(request, `sobjects/Account/${id}`)).Compat_Text__c).toBe('private value');
+});
+test('connected/other-tenant', async ({ page, request, users }) => {
+  const name = `p36-other-${process.env.CANDIDATE_RUN_ID}`;
+  const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
+  await signIn(page, users.other, '#/o/Account');
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+  await page.goto(`/#/r/Account/${id}`);
+  await expect(page.locator('main h1')).toHaveText('Page not found');
+});
+test('connected/locales', async ({ page, users }) => {
+  await signIn(page, users.admin);
+  for (const [code, lang, dir] of [['en_US', 'en-US', 'ltr'], ['fr', 'fr', 'ltr'], ['de', 'de', 'ltr'], ['pt_BR', 'pt-BR', 'ltr'], ['iw', 'he', 'rtl']]) {
+    await page.locator('header select').first().selectOption(code);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
   }
 });
-test("connected/token-boundary", async ({ page }) => {
-  await connect(page, process.env.CANDIDATE_TOKEN!);
-  await page.goto("/#/preview/accounts");
-  await expect(
-    page.getByRole("heading", { name: "Accounts", exact: true }),
-  ).toBeVisible();
-  await page.goto("/#/");
-  await expect(page.getByLabel("Access token")).toHaveValue("");
-  await expect(page.getByRole("button", { name: "New record" })).toHaveCount(0);
-  await connect(page, process.env.CANDIDATE_TOKEN!);
-  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
-  await expect(page.getByLabel("Access token")).toHaveValue("");
+test('connected/token-boundary', async ({ page, context, users }) => {
+  await signIn(page, users.admin);
+  await page.reload();
+  await expect(page.locator('nav')).toBeVisible();
+  const storage = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }));
+  expect(Object.keys(storage.local).every(key => ['salescompel.locale', 'salescompel.theme'].includes(key))).toBe(true);
+  expect(storage.session).toEqual({});
+  expect(storage.cookie).not.toMatch(/refresh|session/i);
+  const cookies = await context.cookies();
+  expect(cookies.some(c => c.path === '/candidate/session' && c.httpOnly && c.secure && c.sameSite === 'Strict')).toBe(true);
+  await page.locator('.p-sidebar-bottom button').click();
+  await page.goto('/#/');
+  await expect(page).toHaveURL(/#\/signed-out/);
 });

@@ -6,7 +6,7 @@ export function signedOutRedirect(fullPath: string) {
 }
 export function sessionLanguage(key: string, stored: string): string {
   const map: Record<string, string> = { en_US: 'en_US', fr: 'fr', de: 'de', pt_BR: 'pt_BR', iw: 'iw', he: 'iw' };
-  return map[key] ?? map[stored] ?? 'en_US';
+  return map[stored] ?? map[key] ?? 'en_US';
 }
 interface CurrentRoute {
   path: string;

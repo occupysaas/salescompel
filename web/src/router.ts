@@ -15,7 +15,8 @@ import { sessionLanguage } from "./app/routing";
 import { createSessionGuard, updatePage } from "./app/route-guard";
 import { loadObjects } from "./app/catalog";
 import { bootstrap, onSessionEnded } from "./session";
-import { language, setLanguage } from "./i18n";
+import { languages, setLanguage } from "./i18n";
+import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
@@ -27,7 +28,7 @@ export const router = createRouter({
 
 const guard = createSessionGuard({
   bootstrap, loadObjects,
-  applyLanguage: user => setLanguage(sessionLanguage(user.language, language.value)),
+  applyLanguage: user => setLanguage(sessionLanguage(user.language, readPreference(browserStorage(), 'salescompel.locale', languages.map(l => l.code), ''))),
 });
 router.beforeEach(guard.beforeEach);
 onSessionEnded(reason => {

@@ -56,11 +56,33 @@ import {
 } from "./candidate-acceptance-clients.ts";
 export const databaseTestArgs = () => [
   "test",
+  "-p",
+  "1",
   "-race",
   "-count=1",
   "-json",
   "./...",
 ];
+// Mocked frame specs need the served assets and reporter, never live credentials.
+export function mockedBrowserEnvironment(
+  env: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  const allowed = [
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "SYSTEMROOT",
+    "NODE_EXTRA_CA_CERTS",
+    "CHROMIUM_PATH",
+    "CANDIDATE_URL",
+    "CANDIDATE_ACCEPTANCE",
+  ];
+  return Object.fromEntries(
+    Object.entries(env).filter(([key]) => allowed.includes(key)),
+  );
+}
 // Step results use a separate namespace from persistence fixtures (restart.json).
 export async function publishStepResult(
   c: GateContext,
@@ -363,22 +385,23 @@ export async function runAcceptance(
       await step("preview", async () => {
         const path = join(ctx.scratch, "preview.json");
         const previewEnv: NodeJS.ProcessEnv = {
-          ...ctx.env,
+          ...mockedBrowserEnvironment(ctx.env),
           CANDIDATE_BROWSER_REPORT: path,
           CANDIDATE_BROWSER_OUTPUT: join(ctx.scratch, "preview-browser"),
         };
-        for (const key of [
-          "CANDIDATE_URL",
-          "CANDIDATE_TOKEN",
-          "CANDIDATE_OTHER_TOKEN",
-          "CANDIDATE_RESTRICTED_TOKEN",
-          "CANDIDATE_FIXTURE_JOURNAL",
-        ])
-          delete previewEnv[key];
         const r = await runCommand(
           {
             executable: "npm",
-            argv: ["--prefix", "web", "run", "test:preview"],
+            argv: [
+              "--prefix",
+              "web",
+              "run",
+              "test:e2e",
+              "--",
+              "record-page.spec.ts",
+              "form.spec.ts",
+              "a11y.spec.ts",
+            ],
             cwd: ROOT,
             env: previewEnv,
           },
