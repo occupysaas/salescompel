@@ -424,6 +424,7 @@ async function changeLanguage(event: Event) {
                     :label="label(field)"
                     :disabled="busy"
                     :readonly="!writable(field)"
+                    :creating="!recordID"
                     :display="current[field.name]"
                     :locale="locale"
                     :currency="currency"

@@ -9,6 +9,7 @@ import {
   toApiValue,
   fromApiValue,
   changedFields,
+  isRequired,
   type FieldInfo,
 } from "../src/connected/fields.ts";
 
@@ -126,4 +127,15 @@ test("updates send only the fields the user changed", () => {
     ["M__c"],
   );
   assert.deepEqual(changedFields(fields, original, { ...original }), []);
+});
+
+test("fields the server defaults are optional on create only", () => {
+  assert.equal(isRequired(f("string", { nillable: false }), true), true);
+  assert.equal(isRequired(f("string"), true), false);
+  // OwnerId: not nillable; the server picks the owner on create, but an
+  // edit can't clear it.
+  const owner = f("reference", { nillable: false, defaultedOnCreate: true });
+  assert.equal(isRequired(owner, true), false);
+  assert.equal(isRequired(owner, false), true);
+  assert.equal(toApiValue(owner, ""), null);
 });
