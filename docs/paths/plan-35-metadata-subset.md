@@ -31,6 +31,15 @@ Likely to touch:
 - `internal/migration` (dynamic schema)
 - `api/candidate-openapi.yaml`
 
+## Decided elsewhere
+
+- **Layout storage belongs to Plan 36** (maintainer decision, 2026-12-01).
+  Plan 36 adds `sc_setup.layouts`, `sc_setup.layout_assignments` and the
+  `describe/layouts` endpoint. Plan 35 deploys and retrieves `Layout`
+  metadata into and out of that storage rather than adding its own, and owns
+  keeping the Layout features Plan 36 doesn't render as stored, not
+  enforced. See the Plan 36 design, "Boundary with Plan 35".
+
 ## Decisions needed
 
 - The type list.
