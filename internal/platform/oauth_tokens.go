@@ -115,6 +115,15 @@ func (s *Store) authorized(ctx context.Context, p *Principal) error {
 	return dbError(e)
 }
 
+// tokenLookupError treats a missing grant as invalid, preserving storage failures
+// so callers can retry without discarding a valid refresh token.
+func tokenLookupError(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return grantError("invalid_grant")
+	}
+	return err
+}
+
 // Locks always follow app -> user -> code/refresh/access. Admin invalidation locks
 // the corresponding parent first, so issuance cannot commit after invalidation.
 func lockTokenUser(ctx context.Context, tx pgx.Tx, client, user string) (User, error) {
@@ -122,12 +131,18 @@ func lockTokenUser(ctx context.Context, tx pgx.Tx, client, user string) (User, e
 	var tenant string
 	if _, builtIn := builtInClient(client); !builtIn {
 		var active bool
-		if e := tx.QueryRow(ctx, "SELECT tenant_id,active FROM oauth_apps WHERE client_id=$1 FOR UPDATE", client).Scan(&tenant, &active); e != nil || !active {
+		if e := tx.QueryRow(ctx, "SELECT tenant_id,active FROM oauth_apps WHERE client_id=$1 FOR UPDATE", client).Scan(&tenant, &active); e != nil {
+			return u, tokenLookupError(e)
+		}
+		if !active {
 			return u, grantError("invalid_grant")
 		}
 	}
 	e := tx.QueryRow(ctx, "SELECT id,tenant_id,username,role,active,auth_version FROM users WHERE id=$1 FOR UPDATE", user).Scan(&u.ID, &u.Tenant, &u.Username, &u.Role, &u.Active, &u.authVersion)
-	if e != nil || !u.Active || (tenant != "" && tenant != u.Tenant) {
+	if e != nil {
+		return User{}, tokenLookupError(e)
+	}
+	if !u.Active || (tenant != "" && tenant != u.Tenant) {
 		return User{}, grantError("invalid_grant")
 	}
 	return u, nil
@@ -288,7 +303,10 @@ func (s *Store) RefreshAccess(ctx context.Context, refresh, clientID string, now
 	var user, client, scope string
 	var code *string
 	e = tx.QueryRow(ctx, "SELECT client_id,user_id FROM oauth_refresh_tokens WHERE token_hash=$1", hash).Scan(&client, &user)
-	if e != nil || client != clientID {
+	if e != nil {
+		return IssuedTokens{}, tokenLookupError(e)
+	}
+	if client != clientID {
 		return IssuedTokens{}, grantError("invalid_grant")
 	}
 	u, e := lockTokenUser(ctx, tx, client, user)
@@ -297,7 +315,7 @@ func (s *Store) RefreshAccess(ctx context.Context, refresh, clientID string, now
 	}
 	e = tx.QueryRow(ctx, "SELECT scope,code_hash FROM oauth_refresh_tokens WHERE token_hash=$1 FOR UPDATE", hash).Scan(&scope, &code)
 	if e != nil {
-		return IssuedTokens{}, grantError("invalid_grant")
+		return IssuedTokens{}, tokenLookupError(e)
 	}
 	g := TokenGrant{ClientID: client, User: u, Scope: scope}
 	if code != nil {

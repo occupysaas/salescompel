@@ -116,18 +116,18 @@ func TestSessionCallback(t *testing.T) {
 		q.Set("state", state)
 		u.RawQuery = q.Encode()
 		w := sessionRequest(h, "GET", u.String(), req)
-		if w.Code != 400 || sessionCookie(t, w, "sc_session_req").MaxAge != -1 {
+		if w.Code != 303 || sessionCookie(t, w, "sc_session_req").MaxAge != -1 {
 			t.Fatalf("invalid state: status %d", w.Code)
 		}
 	}
 	for _, c := range []*http.Cookie{nil, {Name: "sc_session_req", Value: "malformed"}} {
 		w := sessionRequest(h, "GET", callback, c)
-		if w.Code != 400 {
+		if w.Code != 303 {
 			t.Fatalf("invalid cookie: %d", w.Code)
 		}
 	}
 	expired := sessionRequest(sessionHandler(s, n.Add(10*time.Minute)), "GET", callback, req)
-	if expired.Code != 400 {
+	if expired.Code != 303 {
 		t.Fatalf("expired request: %d", expired.Code)
 	}
 	w := sessionRequest(h, "GET", callback, req)
@@ -141,7 +141,7 @@ func TestSessionCallback(t *testing.T) {
 	if sessionCookie(t, w, "sc_session_req").MaxAge != -1 {
 		t.Fatal("request cookie retained")
 	}
-	if replay := sessionRequest(h, "GET", callback, req); replay.Code != 400 {
+	if replay := sessionRequest(h, "GET", callback, req); replay.Code != 303 {
 		t.Fatal("replayed callback accepted")
 	}
 }

@@ -131,5 +131,6 @@
   "a11y.descending": "descending",
   "a11y.formErrors": "Form has {count} errors",
   "a11y.saved": "Record saved",
-  "a11y.deleted": "Record deleted"
+  "a11y.deleted": "Record deleted",
+  "app.signInFailed": "Sign-in failed. Please try again."
 }

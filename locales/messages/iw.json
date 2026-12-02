@@ -79,5 +79,6 @@
   "a11y.descending": "בסדר יורד",
   "a11y.formErrors": "בטופס יש {count} שגיאות",
   "a11y.saved": "הרשומה נשמרה",
-  "a11y.deleted": "הרשומה נמחקה"
+  "a11y.deleted": "הרשומה נמחקה",
+  "app.signInFailed": "הכניסה נכשלה. נסו שוב."
 }

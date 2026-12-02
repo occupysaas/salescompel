@@ -72,5 +72,6 @@
   "form.unsavedTitle": "Alterações não salvas",
   "form.unsavedHint": "Sair deste formulário e descartar as alterações não salvas?",
   "form.keepEditing": "Continuar editando",
-  "form.discard": "Descartar alterações"
+  "form.discard": "Descartar alterações",
+  "app.signInFailed": "Falha ao entrar. Tente novamente."
 }

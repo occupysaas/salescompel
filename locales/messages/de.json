@@ -72,5 +72,6 @@
   "form.unsavedTitle": "Ungespeicherte Änderungen",
   "form.unsavedHint": "Dieses Formular verlassen und ungespeicherte Änderungen verwerfen?",
   "form.keepEditing": "Weiter bearbeiten",
-  "form.discard": "Änderungen verwerfen"
+  "form.discard": "Änderungen verwerfen",
+  "app.signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
 }

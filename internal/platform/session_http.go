@@ -107,7 +107,7 @@ func sessionStartHTTP(o Options, w http.ResponseWriter, r *http.Request) {
 
 func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 	sessionSetCookie(w, o, "sc_session_req", "", sessionRequestPath, -1)
-	fail := func() { writeJSON(w, 400, map[string]string{"error": "invalid_request"}) }
+	fail := func() { http.Redirect(w, r, o.PublicURL+"/#/signed-out?reason=signInFailed", http.StatusSeeOther) }
 	c, e := r.Cookie("sc_session_req")
 	if e != nil || len(c.Value) > 4096 {
 		fail()
@@ -142,7 +142,7 @@ func sessionCallbackHTTP(s *Store, o Options, w http.ResponseWriter, r *http.Req
 		return
 	}
 	if q.Has("error") {
-		http.Redirect(w, r, "/#/signed-out", 302)
+		fail()
 		return
 	}
 	if len(q["code"]) != 1 || q.Get("code") == "" {
