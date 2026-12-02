@@ -11,15 +11,15 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: opportunityBefore, After: opportunityAfter})
+	registerHook("Opportunity", Hook{Before: opportunityBefore, After: opportunityAfter, ValidationError: opportunityValidationError})
 	registerHook("OpportunityContactRole", Hook{Before: contactRoleBefore, After: contactRoleAfter})
 }
 
 // opportunityValidationError supplies D38-05's stage-specific text without
 // changing shared validation or any other object's restricted picklists.
-func opportunityValidationError(object string, data map[string]any, err error) error {
+func opportunityValidationError(data map[string]any, err error) error {
 	var api *APIError
-	if object == "Opportunity" && errors.As(err, &api) && api.Code == "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST" && len(api.Fields) == 1 && api.Fields[0] == "StageName" {
+	if errors.As(err, &api) && api.Code == "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST" && len(api.Fields) == 1 && api.Fields[0] == "StageName" {
 		if stage, ok := data["StageName"].(string); ok {
 			return invalidStage(stage)
 		}
@@ -53,7 +53,7 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	}
 	if op == "update" {
 		var stored string
-		if err = db.QueryRow(ctx, "SELECT stage_name FROM public.opportunities WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&stored); err != nil {
+		if err = db.QueryRow(ctx, "SELECT stage_name FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&stored); err != nil {
 			return dbError(err)
 		}
 		if stage == stored {
@@ -67,6 +67,16 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 var opportunityTracked = []string{"StageName", "Amount", "Probability", "CloseDate", "ForecastCategoryName"}
 var historyCategories = map[string]string{"Pipeline": "Pipeline", "Best Case": "BestCase", "Commit": "Forecast", "Closed": "Closed", "Omitted": "Omitted"}
 
+// historyCategory rejects corrupt/unrecognized setup data instead of silently
+// persisting a category outside the D38-06 snapshot encoding.
+func historyCategory(category string) (string, error) {
+	code, ok := historyCategories[category]
+	if !ok {
+		return "", problem(500, "SERVER_UNAVAILABLE", "Unknown forecast category")
+	}
+	return code, nil
+}
+
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	changed := op == "create"
 	for _, name := range opportunityTracked {
@@ -77,15 +87,19 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	if !changed {
 		return nil
 	}
+	category, _ := data["ForecastCategoryName"].(string)
+	code, err := historyCategory(category)
+	if err != nil {
+		return err
+	}
 	historyID, err := recordid.New("008")
 	if err != nil {
 		return dbError(err)
 	}
-	category, _ := data["ForecastCategoryName"].(string)
 	_, err = db.Exec(ctx, `INSERT INTO public.opportunity_history
  (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,created_date)
  SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,$5,now()
- FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, historyCategories[category], p.User)
+ FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, code, p.User)
 	return dbError(err)
 }
 

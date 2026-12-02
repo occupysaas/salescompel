@@ -111,6 +111,13 @@ func TestOpportunityHistoryFieldSecurity(t *testing.T) {
 	}
 	code, out := std.query("SELECT Amount FROM OpportunityHistory")
 	wantFailure(t, "hidden history amount", code, out, 400, "INVALID_FIELD")
+	for _, q := range []string{
+		"SELECT Id,(SELECT Amount FROM OpportunityHistories) FROM Opportunity",
+		"SELECT SUM(Amount) FROM OpportunityHistory",
+	} {
+		code, out = std.query(q)
+		wantFailure(t, q, code, out, 400, "INVALID_FIELD")
+	}
 	code, out = std.query("SELECT Id,StageName FROM OpportunityHistory")
 	if code != 200 {
 		t.Fatal(code, out)
@@ -202,5 +209,44 @@ func TestOpportunityRuntimeHistory(t *testing.T) {
 	code, out = f.do("DELETE", "sobjects/Opportunity/"+id, "", false)
 	if code != 204 || historyCount(f) != 0 {
 		t.Fatal(code, out, historyCount(f))
+	}
+}
+
+func TestOpportunityHistoryCollectionsRefusesWrites(t *testing.T) {
+	f := newWriteFixture(t)
+	mustCreate(t, f, f.user, "Opportunity", opportunityData())
+	hid := f.one("SELECT Id FROM OpportunityHistory", "Id")
+	for _, request := range []struct{ method, path, body string }{
+		{"POST", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"OpportunityHistory"},"StageName":"Prospecting"}]}`},
+		{"PATCH", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"OpportunityHistory"},"Id":"` + hid + `","StageName":"Closed Won"}]}`},
+		{"DELETE", "composite/sobjects?ids=" + hid + "&allOrNone=false", ""},
+	} {
+		code, out := f.do(request.method, request.path, request.body, false)
+		rows, ok := out.([]any)
+		if code != 200 || !ok || len(rows) != 1 {
+			t.Fatalf("%s: %d %v", request.method, code, out)
+		}
+		item := rows[0].(map[string]any)
+		if item["success"] != false || itemCode(item) != "INVALID_TYPE_FOR_OPERATION" {
+			t.Fatalf("%s: %v", request.method, item)
+		}
+	}
+	if n := historyCount(f); n != 1 {
+		t.Fatal(n)
+	}
+}
+
+func TestOpportunityHistoryUnknownCategoryRollsBack(t *testing.T) {
+	f := newWriteFixture(t)
+	if _, err := f.s.pool.Exec(context.Background(), "UPDATE sc_setup.opportunity_stages SET forecast_category_name='Unmapped' WHERE tenant_id=$1 AND api_name='Prospecting'", f.tenant); err != nil {
+		t.Fatal(err)
+	}
+	code, out := f.do("POST", "sobjects/Opportunity", opportunityJSON(t, opportunityData()), false)
+	wantFailure(t, "unmapped category", code, out, 500, "SERVER_UNAVAILABLE")
+	if n := f.setupCount("SELECT count(*) FROM public.opportunities WHERE tenant_id=$1"); n != 0 {
+		t.Fatal(n)
+	}
+	if n := historyCount(f); n != 0 {
+		t.Fatal(n)
 	}
 }

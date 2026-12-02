@@ -1,7 +1,9 @@
 package records
 
 import (
+	"context"
 	"errors"
+	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"testing"
@@ -21,5 +23,45 @@ func TestOpportunityHistoryWriteAccess(t *testing.T) {
 	p.Perms = policy.Permissions{}
 	if _, err := writeAccess(p, "OpportunityHistory", "create", nil); err != errObjectNotFound {
 		t.Fatal(err)
+	}
+}
+
+// An unknown mapping must fail before any history INSERT is attempted.
+type historyWriteProbe struct {
+	database
+	wrote bool
+}
+
+func (db *historyWriteProbe) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	db.wrote = true
+	return pgconn.CommandTag{}, nil
+}
+func TestOpportunityHistoryUnknownCategoryDoesNotWrite(t *testing.T) {
+	db := &historyWriteProbe{}
+	err := opportunityAfter(context.Background(), db, Principal{}, "create", "006", nil, map[string]any{"ForecastCategoryName": "Unmapped"})
+	var api *APIError
+	if !errors.As(err, &api) || api.Status < 500 || api.Status > 599 {
+		t.Errorf("expected internal error, got %v", err)
+	}
+	if db.wrote {
+		t.Error("attempted history write with an unmapped category")
+	}
+}
+
+func TestOpportunityHistoryCategoryMapping(t *testing.T) {
+	for _, tc := range []struct{ input, code string }{
+		{"Pipeline", "Pipeline"}, {"Best Case", "BestCase"}, {"Commit", "Forecast"}, {"Closed", "Closed"}, {"Omitted", "Omitted"},
+	} {
+		got, err := historyCategory(tc.input)
+		if err != nil || got != tc.code {
+			t.Fatalf("%q: %q, %v", tc.input, got, err)
+		}
+	}
+	for _, input := range []string{"", "Unmapped", "BestCase", "Forecast"} {
+		got, err := historyCategory(input)
+		var api *APIError
+		if got != "" || !errors.As(err, &api) || api.Status < 500 || api.Status > 599 {
+			t.Fatalf("%q: %q, %v", input, got, err)
+		}
 	}
 }

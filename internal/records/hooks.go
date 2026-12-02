@@ -14,8 +14,9 @@ import (
 // Before receives validated caller values and may add system-written fields.
 // After receives the stored row, and the locked pre-update row or nil on create.
 type Hook struct {
-	Before func(ctx context.Context, db database, p Principal, op string, id string, data map[string]any) error
-	After  func(ctx context.Context, db database, p Principal, op string, id string, before, data map[string]any) error
+	ValidationError func(data map[string]any, err error) error
+	Before          func(ctx context.Context, db database, p Principal, op string, id string, data map[string]any) error
+	After           func(ctx context.Context, db database, p Principal, op string, id string, before, data map[string]any) error
 }
 
 // Registration happens during package initialization, before requests run.
@@ -62,18 +63,22 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 		applyDefaults(o, data)
 	}
 	if err = Validate(p, object, data, op == "create"); err != nil {
-		return "", opportunityValidationError(object, data, err)
-	}
-	var before map[string]any
-	if op == "update" && h.After != nil {
-		before, err = hookRow(ctx, db, p, o, id, true)
-		if err != nil {
-			return "", err
+		if h.ValidationError != nil {
+			err = h.ValidationError(data, err)
 		}
+		return "", err
 	}
 	caller := maps.Clone(data)
 	if h.Before != nil {
 		if err = h.Before(ctx, db, p, op, id, data); err != nil {
+			return "", err
+		}
+	}
+	// Before acquires parent locks before the snapshot locks a child row.
+	var before map[string]any
+	if op == "update" && h.After != nil {
+		before, err = hookRow(ctx, db, p, o, id, true)
+		if err != nil {
 			return "", err
 		}
 	}
