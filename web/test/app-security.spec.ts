@@ -13,8 +13,11 @@ test('field hidden by field-level security never renders', async ({ page, reques
   await signIn(page, users.restricted, '#/o/Account');
   for (const path of ['#/o/Account', `#/r/Account/${id}`, `#/r/Account/${id}/edit`, '#/o/Account/new']) {
     await page.goto('/' + path);
-    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+    if (path.endsWith('/edit') || path.endsWith('/new')) await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
+    else if (path === '#/o/Account') await expect(page.getByRole('columnheader').first()).toBeVisible();
+    else await expect(page.locator('main h1')).toHaveText(name);
     await expect(page.locator('main')).not.toContainText('Compatibility text');
     await expect(page.locator('main')).not.toContainText('browser hidden secret');
     await expect(page.locator('[data-field=Compat_Text__c]')).toHaveCount(0);
@@ -63,6 +66,7 @@ test('custom object works without a stored layout', async ({ page, request, user
   // The schema acceptance CLI fixture creates Projects without layout set/assign.
   const object = process.env.CANDIDATE_CUSTOM_OBJECT!;
   const layout = await api(request, `sobjects/${object}/describe/layouts`);
+  expect(layout.layouts[0].id).toBe('00h000000000000000');
   expect(layout.layouts[0].detailLayoutSections.length).toBeGreaterThan(0);
   await signIn(page, users.admin, `#/o/${object}`);
   await expect(page.locator('main h1')).toHaveText('Projects');

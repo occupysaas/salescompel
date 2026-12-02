@@ -47,7 +47,7 @@ for (const mutation of ['save', 'delete']) test(`a failed refresh after ${mutati
     await page.getByRole('alert').getByRole('button').click();
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
-  await api(request, `sobjects/Account/${id}`, 'DELETE');
+  if (mutation === 'save') await api(request, `sobjects/Account/${id}`, 'DELETE');
 });
 test('connected/restricted', async ({ page, request, users }) => {
   const name = `p36-restricted-${process.env.CANDIDATE_RUN_ID}`;

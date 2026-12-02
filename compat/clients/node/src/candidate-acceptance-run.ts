@@ -56,6 +56,8 @@ import {
 } from "./candidate-acceptance-clients.ts";
 export const databaseTestArgs = () => [
   "test",
+  "-p",
+  "1",
   "-race",
   "-count=1",
   "-json",
