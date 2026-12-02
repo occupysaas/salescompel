@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/layout"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -68,6 +69,9 @@ func (s *Store) Provision(ctx context.Context, token string, p Principal) error 
 		return err
 	}
 	if err = metadata.SeedTenant(ctx, tx, p.Tenant); err != nil {
+		return err
+	}
+	if err = layout.SeedDefaults(ctx, tx, p.Tenant); err != nil {
 		return err
 	}
 	// A token cannot silently be reassigned to a different principal.
