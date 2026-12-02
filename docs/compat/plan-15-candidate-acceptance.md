@@ -2,7 +2,65 @@
 
 The consolidated acceptance harness is implemented. The original Plan 15 invocations below failed the native CLI's required nonempty query. [Plan 16](plan-16-cli-query-column-metadata.md) subsequently resolved the bounded metadata contract and a restart result/fixture filename collision; two fresh sequential full runs now pass every gate. The tested candidate walking slice is accepted locally. Reference parity and the full M1/M2 milestone gates remain open.
 
-The entry point is `scripts/check-candidate-acceptance.sh --out /absolute/new-summary.json`. It runs fresh database tests/vet, the complete offline lab check, web units/build, owned HTTPS service and real clients, restart, connected browser, isolated preview, and cleanup/publication. Required identities, terminal events, exit status and digest-bound results all participate in the result. Later gates remain `not-run` after a failure. Reports distinguish `full` from legacy `candidate-only`; only a full passing report can be eligible.
+The entry point is `scripts/check-candidate-acceptance.sh --out /absolute/new-summary.json`. It runs fresh database tests/vet, the complete offline lab check, web units/build, owned HTTPS service and real clients, restart, connected browser, isolated preview, and cleanup/publication. Required identities, terminal events, exit status and digest-bound results all participate in the result. Later gates remain `not-run` after a failure. Reports distinguish `full`, legacy `candidate-only` and `group`; only a full passing report can be eligible.
+
+## Group acceptance in CI
+
+Full candidate acceptance now runs in GitHub Actions after a plan is finished.
+Contributors' pull requests trigger it automatically. The
+[Platform candidate workflow](../../.github/workflows/platform.yml) also runs
+on pushes to `plan-*` branches and on `workflow_dispatch`, with an optional
+`group` input. It does not run on pushes to `main`. A newer platform run on
+the same branch cancels the superseded run.
+
+The matrix is generated from the harness registry, with these six groups:
+
+| Group | Gates |
+| --- | --- |
+| `database` | `database` |
+| `lab` | `lab` |
+| `web` | `web` (unit tests/build), `preview` (mocked browser specs) |
+| `clients` | `jsforce`, `python`, `cli` |
+| `api` | `oauth`, `schema`, `restart` |
+| `browser` | `connected-browser` |
+
+Every group runs `bindings` first and `cleanup` last. The API gates share a
+server so restart can verify state created by OAuth and schema. Each matrix
+job has its own PostgreSQL 17 service and retains a sanitized JSON report in
+an `acceptance-<group>` artifact. The group job timeout is 20 minutes; the
+`groups` discovery and `combine` jobs each have a 10-minute timeout.
+
+For a complete run, `combine` runs even if a group fails, downloads the
+reports from that workflow run and checks their source and run bindings.
+It requires the full set of gates, required coverage and verified cleanup
+before publishing a passing plan verdict. Missing group results block
+acceptance. The `candidate-acceptance-summary` artifact contains the merged
+`candidate-acceptance.json` report; a passing verdict has `outcome: "passed"`
+and `acceptanceEligible: true`. Candidate acceptance does not certify
+Salesforce parity.
+
+In Actions, select the plan branch and leave the dispatch `group` input
+empty to run all groups and combine them. Set it to one registered group
+for a focused recheck. Unknown names fail selection. A single-group run
+uploads its group report, skips `combine` and is never full-plan acceptance.
+
+The harness options are:
+
+- `scripts/check-candidate-acceptance.sh --list`: print `group: gate gate…`
+  lines without running gates; `bindings` and `cleanup` are implicit.
+- `scripts/check-candidate-acceptance.sh --json`: print the JSON array of
+  group names without running gates; CI uses this to build the matrix.
+- `scripts/check-candidate-acceptance.sh --group api --out /absolute/new-summary.json`:
+  run that group's gates, with bindings and cleanup, and publish a
+  `scope: "group"` report. Put `--group` first when using the shell wrapper.
+- `scripts/check-candidate-acceptance.sh --combine --out /absolute/new-summary.json <report…>`:
+  combine group reports into one full-scope report without rerunning gates.
+
+During development, use focused unit tests and typechecks. Agents never run
+acceptance or Playwright suites locally by default. Local `--group` debugging
+is available only when the maintainer explicitly asks; the setup below is
+for that authorized use and documents the harness prerequisites. The
+historical results below remain evidence for their recorded revisions.
 
 ## Setup and invocation
 
@@ -24,7 +82,7 @@ CANDIDATE_DISPOSABLE=yes scripts/check-candidate-acceptance.sh \
 
 Conflicting database URLs, dirty full-run source, missing tools/browser, occupied service/preview ports, unsafe or existing output paths block acceptance. `CANDIDATE_PORT` (default 58443), `CANDIDATE_PYTHON`, and `CHROMIUM_PATH` can select local prerequisites. The server destination and credentials are generated by the runner. Keep the database URL out of shared logs.
 
-Exits are 0 passed, 1 failed, 2 blocked. Output must be a new `.json` file outside the repository with a real, existing parent directory. `scripts/check-candidate.sh [--out /absolute/new-summary.json]` remains the smaller candidate-only command and allocates/prints a private summary path when omitted. Both commands print the private diagnostic directory after context creation. The 20-minute command deadline is separate from CI's 30-minute job limit.
+Exits are 0 passed, 1 failed, 2 blocked. Output must be a new `.json` file outside the repository with a real, existing parent directory. `scripts/check-candidate.sh [--out /absolute/new-summary.json]` remains the smaller candidate-only command and allocates/prints a private summary path when omitted. Both commands print the private diagnostic directory after context creation. The 20-minute command deadline is separate from CI's 20-minute group job limit, which also covers dependency setup.
 
 ## Historical Plan 15 result
 
@@ -85,7 +143,7 @@ A fresh whole-change review found four Important issues. Corrections enforce `go
 
 Only exact run-owned Account/Contact IDs with matching allowed names are deleted, children first, followed by independent absence reads. Provisioned tenant/principal token digests intentionally remain in the disposable database. The local database was an agent-owned PostgreSQL 17 container shared across sequential attempts; its teardown is recorded below. The harness never drops an operator-supplied database. Raw logs, CLI auth state, fixture journals and browser artifacts remain private; only the allowlisted summary is eligible for CI upload. Linux shutdown treats killed orphan zombies waiting for the host reaper as stopped; live descendants must be absent.
 
-Platform CI is configured to install locked prerequisites and call acceptance once, preserving its exit status and uploading only the sanitized summary with `always()`. No actual GitHub Actions execution was observed in this session.
+At the time of Plan 15, platform CI installed locked prerequisites and called acceptance once, preserving its exit status and uploading only the sanitized summary with `always()`. No actual GitHub Actions execution was observed in that session. The current group matrix and combine behavior are described above.
 
 The original acceptance condition required resolving the CLI contract and two fresh sequential full runs with every gate executed. Plan 16 now records both passes and their source/report bindings. This package does not establish Salesforce parity, close M1/full M2, execute Plan 10/14 reference collection, choose external-ID normalization semantics, or close Plan 13's interactive visual gate. No reference credentials or private reference evidence were read.
 

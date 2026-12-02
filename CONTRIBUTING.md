@@ -50,7 +50,8 @@ experience.
 
 - Take roadmap items in order and follow the spec, plan, implement steps
   below.
-- Keep one pull request open per plan and push each finished task to it.
+- Keep one pull request open per plan. Push the finished `plan-*` branch
+  after all implementation tasks, focused local checks and final review.
 - Split a file before it reaches the limit, in its own pull request, rather
   than inside a feature.
 
@@ -159,15 +160,31 @@ Contributors work from a fork. Nobody pushes directly to this repository.
 1. Fork the repository and create a branch from `main`.
 2. Claim the plan or bug (see above), then make your change. Keep each pull
    request focused on one plan or fix.
-3. Run the relevant tests, for example `go test ./...`, the compatibility
-   laboratory checks (see the README) and
-   `scripts/check-candidate-acceptance.sh` for changes that affect the
-   candidate, and `sh scripts/check-file-size.sh`. CI (`.github/workflows/`) also runs on every pull request.
+3. Run focused local checks for the code you changed: unit tests, typechecks
+   and `sh scripts/check-file-size.sh`. Full candidate acceptance runs in
+   GitHub Actions after the plan is finished. Do not run
+   `scripts/check-candidate-acceptance.sh` or Playwright suites locally.
    Note the commands and results in the pull request.
 4. Sign off every commit (see below).
 5. Open a pull request against `main`. Say how the change follows
    `CLEAN_ROOM.md`, and cite the public source or recorded evidence for any
    new or changed compatibility behavior.
+
+The [Platform candidate workflow](.github/workflows/platform.yml) runs acceptance
+on pushes to `plan-*` branches, on pull requests (including contributors'
+pull requests), and on manual dispatch. Pushes to `main` do not trigger it.
+Its matrix discovers six groups with `--json`: `database`, `lab`, `web`,
+`clients`, `api` and `browser`. Each group runs independently; the `combine`
+job merges their reports into the plan verdict and uploads
+`candidate-acceptance-summary` containing `candidate-acceptance.json`.
+
+For a manual recheck, choose the plan branch in Actions and set the optional
+`group` input to one of those names. Leave it empty for all six groups and
+the combined verdict. A single-group dispatch skips `combine` and cannot
+establish full-plan acceptance. See the [acceptance guide](docs/compat/plan-15-candidate-acceptance.md#group-acceptance-in-ci)
+for the group gates, `--list`, `--json` and `--group` options. The compatibility
+laboratory also runs on `plan-*` pushes and pull requests; its manual dispatch
+retains separate live-capture inputs.
 
 **Migration numbers.** Several plans run at once, so a new migration in
 `internal/migration/migrations/` takes its number when your branch merges:
