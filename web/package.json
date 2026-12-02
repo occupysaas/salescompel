@@ -12,8 +12,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:e2e": "playwright test",
-    "preview": "vite preview",
-    "test:a11y": "playwright test -c playwright.a11y.config.ts"
+    "preview": "vite preview"
   },
   "dependencies": {
     "pinia": "3.0.4",

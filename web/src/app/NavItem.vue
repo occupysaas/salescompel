@@ -43,7 +43,6 @@ const submenuId = `app-submenu-${useId()}`;
       v-if="item.children"
       v-show="expanded"
       :id="submenuId"
-      role="group"
       :aria-label="label"
       class="p-nav-children"
     >

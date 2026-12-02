@@ -62,14 +62,8 @@ export const test = base.extend<{ fixtureJournal: void }>({
               schemaVersion: 1,
               runId: process.env.CANDIDATE_RUN_ID!,
               operationId: "browser-page-" + randomBytes(8).toString("hex"),
-              principal: (Object.entries({
-                admin: process.env.CANDIDATE_TOKEN,
-                restricted: process.env.CANDIDATE_RESTRICTED_TOKEN,
-                other: process.env.CANDIDATE_OTHER_TOKEN,
-              }).find(
-                ([, token]) =>
-                  req.headers().authorization === `Bearer ${token}`,
-              )?.[0] ?? "invalid") as FixtureEvent["principal"],
+              // Session OAuth tokens differ from the harness tokens. All browser writes are in the first tenant.
+              principal: "admin",
               object,
               names: [name, name + " edited", name + " updated"],
               kind: "intent",

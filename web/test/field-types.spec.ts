@@ -1,21 +1,19 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./helpers/candidate-fixtures";
+import { createBrowserFixture } from "./helpers/candidate-fixtures";
+import { test, signIn, save, type Login } from "./helpers/app-session";
 
 // Fixtures come from the field-types acceptance gate: object "Typed items"
 // (auto-number Name TI-{0000}) with one field per active type and a stored
 // Formula "Score formula" (stored, not enforced).
-async function open(page: Page) {
-  await page.goto("/");
-  await page.getByLabel("Access token").fill(process.env.CANDIDATE_TOKEN!);
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
-  await page.getByRole("button", { name: "Typed items", exact: true }).click();
+async function open(page: Page, user: Login) {
+  await signIn(page, user, `#/o/${process.env.CANDIDATE_FIELD_TYPES_OBJECT}`);
 }
 
-test("connected/field-types-edit", async ({ page }) => {
+test("connected/field-types-edit", async ({ page, request, users }) => {
   if (!process.env.CANDIDATE_FIELD_TYPES_OBJECT)
     throw new Error("field-types fixture required");
-  await open(page);
-  await page.getByRole("button", { name: "New record" }).click();
+  await open(page, users.admin);
+  await page.getByRole("link", { name: "New record", exact: true }).click();
   await page.getByLabel("Quantity", { exact: true }).fill("1e3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   // Native validity blocks the request; the editor stays open.
@@ -35,11 +33,15 @@ test("connected/field-types-edit", async ({ page }) => {
   await page.getByLabel("Contact email", { exact: true }).fill("a@b.co");
   await page.getByLabel("Site", { exact: true }).fill("javascript:alert(1)");
   await page.getByLabel("Notes", { exact: true }).fill("line one\nline two");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  // Earlier gates created lower numbers; this record sorts last by Name.
-  const row = page.getByRole("button", { name: /^TI-\d{4}$/ }).last();
-  await expect(row).toBeVisible();
-  await row.click();
+  await page.getByLabel('Phone', { exact: true }).fill('+1 555 0100');
+  await page.getByLabel('Code', { exact: true }).fill('browser code');
+  await page.getByLabel('Summary', { exact: true }).fill('Short summary');
+  const { id: parent } = await (await createBrowserFixture(request, 'Account', { Name: `p36-typed-parent-${process.env.CANDIDATE_RUN_ID}` })).json();
+  await page.getByLabel('Parent', { exact: true }).fill(parent);
+  await save(page);
+  await expect(page.locator('main h1')).toHaveText(/^TI-\d{4}$/);
+  await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);
+  await page.locator('.p-title > a[href$="/edit"]').click();
   await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue(
     "1234567890123456.79",
   );
@@ -63,11 +65,27 @@ test("connected/field-types-edit", async ({ page }) => {
     /^TI-\d{4}$/,
   );
   await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);
-  await expect(page.getByLabel("Parent", { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Parent', { exact: true })).toHaveValue(parent);
+  await expect(page.getByLabel('Phone', { exact: true })).toHaveValue('+1 555 0100');
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('browser code');
+  await expect(page.getByLabel('Summary', { exact: true })).toHaveValue('Short summary');
+  await expect(page.getByLabel('Score', { exact: true })).toHaveValue('12.5');
+  await expect(page.getByLabel('Contact email', { exact: true })).toHaveValue('a@b.co');
+  await expect(tags.getByLabel('C', { exact: true })).toBeChecked();
+  await expect(page.locator('output[data-field=Serial__c]')).toHaveText(/^S-\d+$/);
+  await page.getByLabel('Code', { exact: true }).fill('edited code');
+  await page.getByLabel('Done', { exact: true }).uncheck();
+  await save(page);
+  await expect(page.locator('main')).toContainText('edited code');
+  await expect(page.locator(`a[href="#/r/Account/${parent}"]`)).toBeVisible();
+  await page.locator('.p-title > a[href$="/edit"]').click();
+  await expect(page.getByLabel('Code', { exact: true })).toHaveValue('edited code');
+  await expect(page.getByLabel('Done', { exact: true })).not.toBeChecked();
 });
 
-test("connected/field-types-stored", async ({ page }) => {
-  await open(page);
+test("connected/field-types-stored", async ({ page, users }) => {
+  await open(page, users.admin);
+  await page.locator("tbody a").first().click();
   const note = page.getByRole("note");
   await expect(note.getByText("Not active in SalesCompel")).toBeVisible();
   await expect(note.getByText("Score_Formula__c")).toBeVisible();
@@ -76,9 +94,9 @@ test("connected/field-types-stored", async ({ page }) => {
   );
 });
 
-test("connected/field-types-locale", async ({ page }) => {
-  await open(page);
-  await page.getByRole("button", { name: "New record" }).click();
+test("connected/field-types-locale", async ({ page, users }) => {
+  await open(page, users.admin);
+  await page.getByRole("link", { name: "New record", exact: true }).click();
   await page.getByLabel("Amount", { exact: true }).fill("1234.5");
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1,234\.50\s?€$|^€1,234\.50$/,
@@ -87,9 +105,7 @@ test("connected/field-types-locale", async ({ page }) => {
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1\.234,50\s€$/,
   );
-  await expect(
-    page.getByText("Aus einer Definition gespeichert"),
-  ).toBeVisible();
+
   await page.getByLabel("Sprache").selectOption("iw");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });

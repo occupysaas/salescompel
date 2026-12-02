@@ -367,18 +367,19 @@ export async function runAcceptance(
           CANDIDATE_BROWSER_REPORT: path,
           CANDIDATE_BROWSER_OUTPUT: join(ctx.scratch, "preview-browser"),
         };
-        for (const key of [
-          "CANDIDATE_URL",
-          "CANDIDATE_TOKEN",
-          "CANDIDATE_OTHER_TOKEN",
-          "CANDIDATE_RESTRICTED_TOKEN",
-          "CANDIDATE_FIXTURE_JOURNAL",
-        ])
-          delete previewEnv[key];
         const r = await runCommand(
           {
             executable: "npm",
-            argv: ["--prefix", "web", "run", "test:preview"],
+            argv: [
+              "--prefix",
+              "web",
+              "run",
+              "test:e2e",
+              "--",
+              "record-page.spec.ts",
+              "form.spec.ts",
+              "a11y.spec.ts",
+            ],
             cwd: ROOT,
             env: previewEnv,
           },
