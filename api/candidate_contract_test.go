@@ -35,7 +35,7 @@ func TestCandidateLayoutsOpenAPI(t *testing.T) {
 	for _, marker := range []string{
 		"/services/data/v65.0/sobjects/{object}/describe/layouts:",
 		"/services/data/v65.0/sobjects/{object}/describe/layouts/{recordTypeId}:",
-		"candidateDescribeLayouts", "candidateDescribeLayoutRecordType", "x-source:\n        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_sobject_layouts.htm",
+		"candidateDescribeLayouts", "candidateDescribeLayoutRecordType", "x-source: documented",
 		"DescribeLayouts:", "DescribeLayout:", "LayoutSection:", "LayoutItem:",
 		"00h000000000000000", "012000000000000AAA", "buttonLayoutSection", "quickActionList",
 	} {
