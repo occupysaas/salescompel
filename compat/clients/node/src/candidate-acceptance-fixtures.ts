@@ -101,7 +101,9 @@ export async function recordFixtureEvent(path: string, e: FixtureEvent) {
     e.schemaVersion !== 1 ||
     !/^[a-f0-9]{24}$/.test(e.runId) ||
     !e.operationId ||
-    !/^(Account|Contact|[A-Za-z][A-Za-z0-9_]*__c)$/.test(e.object) ||
+    !/^(Account|Contact|Opportunity|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
+      e.object,
+    ) ||
     !["admin", "restricted", "other"].includes(e.principal) ||
     !["intent", "known", "deleted", "absent", "rejected"].includes(e.kind) ||
     !e.names.length ||
@@ -154,9 +156,11 @@ export async function cleanupFixtures(
         states.set(e.operationId, e);
       }
     }
+    // Preserve existing Contact-before-other behavior, with Opportunity first.
+    const priority = (object: string) =>
+      object === "Opportunity" ? 0 : object === "Contact" ? 1 : 2;
     for (const e of [...states.values()].sort(
-      (a, b) =>
-        (a.object === "Contact" ? 0 : 1) - (b.object === "Contact" ? 0 : 1),
+      (a, b) => priority(a.object) - priority(b.object),
     )) {
       if (e.kind === "rejected") continue;
       if (!e.id) {
@@ -184,6 +188,28 @@ export async function cleanupFixtures(
         const absent = await request(c, e.principal, path);
         if (absent.status !== 404) throw new Error("CLEANUP");
         await recordFixtureEvent(c.fixtureJournal, { ...e, kind: "absent" });
+        if (e.object === "Opportunity") {
+          // Children are system-written or unnamed; their journaled parent owns cleanup.
+          for (const child of [
+            "OpportunityContactRole",
+            "OpportunityHistory",
+          ]) {
+            const q = `SELECT Id FROM ${child} WHERE OpportunityId = '${e.id}'`;
+            const rows = await request(
+              c,
+              "admin",
+              `/services/data/v65.0/query?q=${encodeURIComponent(q)}`,
+            );
+            if (
+              rows.status !== 200 ||
+              rows.body?.totalSize !== 0 ||
+              !Array.isArray(rows.body?.records) ||
+              rows.body.records.length !== 0 ||
+              rows.body.done !== true
+            )
+              verified = false;
+          }
+        }
       } catch {
         verified = false;
       }

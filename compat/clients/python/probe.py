@@ -21,6 +21,14 @@ def main():
     result = {'version': version('simple-salesforce'), 'assertions': [], 'observations': {}, 'identities': {}, 'cleanup': []}
     record_id = None
     sf = Salesforce(instance_url=os.environ['COMPAT_PROBE_URL'], session_id=os.environ['COMPAT_PROBE_TOKEN'], version=os.environ['COMPAT_API_VERSION'], session=BoundedSession())
+    if sys.argv[1:] == ['--opportunities-query']:
+        # Read-only public SOQL probe; the parent checks the returned rows.
+        try:
+            print(json.dumps(sf.query_all(os.environ['COMPAT_PROBE_QUERY'])))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     try:
         name = 'SC ' + os.environ['COMPAT_RUN_ID'] + ' python'
         with open(os.environ['COMPAT_PROBE_JOURNAL'], 'a', encoding='utf-8') as journal:
