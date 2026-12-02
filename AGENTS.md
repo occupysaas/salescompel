@@ -70,6 +70,54 @@ the issues before starting.
 
 Then ask what is next, showing the free items again.
 
+## Plan verification in CI
+
+The full candidate acceptance (`scripts/check-candidate-acceptance.sh`) runs
+once per finished plan, in GitHub Actions only. It never runs locally
+(maintainer, 2026-12-02).
+
+- During a task, run only that task's focused checks: the unit tests for the
+  code it touches, `go vet`, `gofmt -l .`, the web and Node type checks and
+  build, `sh scripts/check-file-size.sh`, and `sh scripts/check-dco.sh`.
+  Don't run the acceptance script or the Playwright suites locally, and
+  don't ask delegated agents (Codex, subagents) to.
+- Push the plan branch (`plan-*`, never `main`) only after every
+  implementation task, its local checks and the final review are done. Don't
+  push partial plan work just to start CI. Pushing a finished plan branch
+  needs no further approval. CI runs the acceptance on it.
+- Start the next plan while CI runs. Fix CI failures on the finished plan's
+  branch and push again.
+- Merging to `main` still needs green CI and maintainer approval.
+- Report CI results with the run URL, each failed job and its actual
+  failure.
+
+## Long-running test suites
+
+These rules apply to any command expected to take more than a few minutes,
+including a CI run you are waiting on:
+
+- Start the command once, write its output to a log, and keep its
+  process/session handle and exit status.
+- Prefer completion notifications or a blocking process wait over
+  model-driven polling. If you must poll, check no more often than every 15
+  minutes while the command runs.
+- Assign one agent to monitor the run. Controllers and other agents must not
+  poll the same process, scan its logs, or ask the monitoring agent for
+  routine updates between checks.
+- Report completion, a stage transition, or an actionable failure promptly
+  when notified. An explicit status request from the user is also fine;
+  minute-by-minute updates are not required.
+- Don't rerun a suite only because it has been quiet or slow. Investigate
+  only after a recorded failure, a timeout, or evidence that the process has
+  stopped.
+- Keep the commands, logs, snapshot identity, actual exit codes, failures and
+  skips for the final report. Don't fill waiting time with extra review
+  agents or audits unless the user asks for them.
+
+These rules apply to delegated agents (Codex, subagents) as well as the
+controller. They change how often you check, not the test coverage required
+or the accuracy of what you report.
+
 ## Other rules
 
 - Every commit is signed off (`git commit -s`), see CONTRIBUTING.md.
