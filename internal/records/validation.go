@@ -43,9 +43,16 @@ func Describe(p Principal, object string) (Object, error) {
 	if oErr != nil || !Readable(p, d.Name) {
 		return Object{}, invalid("INVALID_TYPE", "Unsupported object")
 	}
+	access := p.Perms.Object(d.Name)
+	d.Createable = d.Createable && access.Create
+	d.Updateable = d.Updateable && access.Edit
+	d.Deletable = d.Deletable && access.Delete
 	d.Fields = []Field{}
 	for _, f := range fields {
 		if policy.Allowed(p, d.Name, f) {
+			editable := p.Perms.FieldEdit(d.Name, f)
+			f.Createable = f.Createable && editable && access.Create
+			f.Updateable = f.Updateable && editable && access.Edit
 			if f.Label == "" {
 				f.Label = f.Name
 			}
