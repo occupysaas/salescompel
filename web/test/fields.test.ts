@@ -11,7 +11,7 @@ import {
   changedFields,
   isRequired,
   type FieldInfo,
-} from "../src/connected/fields.ts";
+} from "../src/records/fields.ts";
 
 const f = (type: string, extra: Partial<FieldInfo> = {}): FieldInfo => ({
   name: "X__c",

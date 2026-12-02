@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Field, RecordData } from '../api.ts';
-import { formatValue } from '../connected/fields.ts';
+import { formatValue } from './fields.ts';
 import { language, languages } from '../i18n';
 import { cell } from './list-state.ts';
 const props = defineProps<{ object: string; record: RecordData; field: Field; currency: string }>();

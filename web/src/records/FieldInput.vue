@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import type { Field } from "../api";
 import {
   bounds,
@@ -22,6 +22,7 @@ const props = defineProps<{
   currency: string;
   lookupOptions: { id: string; name: string }[];
   creating: boolean;
+  error?: string;
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: ControlValue] }>();
 
@@ -59,8 +60,16 @@ const lookups = computed(() => {
   return props.lookupOptions;
 });
 // Stable element ids for the datalist and the described-by hint.
-const listId = `lookup-${props.field.name}`;
-const hintId = `hint-${props.field.name}`;
+const uid = useId();
+const listId = `lookup-${uid}`;
+const hintId = `hint-${uid}`;
+const errorId = `error-${uid}`;
+const errorAttrs = computed(() => ({
+  'data-field': props.field.name,
+  'aria-invalid': props.error ? 'true' as const : undefined,
+  'aria-describedby': props.error ? errorId : undefined,
+}));
+function described(hint: boolean) { return [props.error ? errorId : '', hint ? hintId : ''].filter(Boolean).join(' ') || undefined; }
 const required = computed(() => isRequired(props.field, props.creating));
 const textArea = computed(() => props.field.type === "textarea");
 const inputType = computed(
@@ -109,16 +118,16 @@ function checkDecimal(event: Event) {
     }}</output></label
   >
   <label v-else-if="field.type === 'boolean'" class="checkbox"
-    ><input v-model="checked" type="checkbox" :disabled="disabled" />{{
+    ><input v-bind="errorAttrs" v-model="checked" type="checkbox" :disabled="disabled" />{{
       label
     }}</label
   >
-  <fieldset v-else-if="field.type === 'multipicklist'" class="multi">
+  <fieldset v-bind="errorAttrs" tabindex="-1" v-else-if="field.type === 'multipicklist'" class="multi">
     <legend>{{ label }}</legend>
     <label
       v-for="option in (field.picklistValues ?? []).filter((p) => p.active)"
       :key="option.value"
-      ><input
+      ><input v-bind="errorAttrs"
         type="checkbox"
         :checked="selected.includes(option.value)"
         :disabled="disabled"
@@ -130,7 +139,7 @@ function checkDecimal(event: Event) {
   </fieldset>
   <label v-else-if="field.type === 'picklist'"
     >{{ label
-    }}<select
+    }}<select v-bind="errorAttrs"
       v-model="text"
       :aria-label="label"
       :required="required"
@@ -149,7 +158,7 @@ function checkDecimal(event: Event) {
   <template v-else-if="field.type === 'reference'">
     <label
       >{{ label
-      }}<input
+      }}<input v-bind="errorAttrs"
         v-model="text"
         type="text"
         autocomplete="off"
@@ -166,12 +175,12 @@ function checkDecimal(event: Event) {
   <template v-else-if="isNumeric(field)">
     <label
       >{{ label
-      }}<input
+      }}<input v-bind="errorAttrs"
         v-model="text"
         type="text"
         inputmode="decimal"
         autocomplete="off"
-        :aria-describedby="preview ? hintId : undefined"
+        :aria-describedby="described(!!preview)"
         :required="required"
         :disabled="disabled"
         @input="checkDecimal" /></label
@@ -185,7 +194,7 @@ function checkDecimal(event: Event) {
   </template>
   <label v-else-if="textArea"
     >{{ label
-    }}<textarea
+    }}<textarea v-bind="errorAttrs"
       v-model="text"
       :required="required"
       :maxlength="field.length || undefined"
@@ -195,11 +204,11 @@ function checkDecimal(event: Event) {
   <template v-else>
     <label
       >{{ label
-      }}<input
+      }}<input v-bind="errorAttrs"
         v-model="text"
         :type="inputType"
         :inputmode="field.type === 'url' ? 'url' : undefined"
-        :aria-describedby="field.type === 'datetime' ? hintId : undefined"
+        :aria-describedby="described(field.type === 'datetime')"
         :required="required"
         :maxlength="field.length || undefined"
         :disabled="disabled" /></label
@@ -210,4 +219,5 @@ function checkDecimal(event: Event) {
       >{{ t("field.timeZone") }}</small
     >
   </template>
+  <p v-if="error && !readonly" :id="errorId" class="p-error"><bdi dir="ltr">{{ error }}</bdi></p>
 </template>

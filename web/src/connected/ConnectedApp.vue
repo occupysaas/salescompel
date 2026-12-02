@@ -7,14 +7,14 @@ import {
   type ObjectSummary,
   type StoredField,
 } from "./catalog";
-import FieldInput from "./FieldInput.vue";
+import FieldInput from "../records/FieldInput.vue";
 import {
   changedFields,
   formatValue,
   fromApiValue,
   toApiValue,
   type ControlValue,
-} from "./fields";
+} from "../records/fields";
 import {
   api as request,
   type Description,

@@ -68,5 +68,9 @@
   "app.logoutError": "לא ניתן לאשר את היציאה. נסו שוב.",
   "list.loadMore": "טעינת עוד",
   "list.empty": "אין רשומות להצגה.",
-  "app.serverUnavailable": "לא ניתן להתחבר לשרת. נסו שוב."
+  "app.serverUnavailable": "לא ניתן להתחבר לשרת. נסו שוב.",
+  "form.unsavedTitle": "שינויים שלא נשמרו",
+  "form.unsavedHint": "לצאת מהטופס ולבטל את השינויים שלא נשמרו?",
+  "form.keepEditing": "המשך עריכה",
+  "form.discard": "בטל שינויים"
 }
