@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
@@ -93,6 +94,11 @@ func NewHandler(s *Store, assetDir string) http.Handler {
 	return NewHandlerWithOptions(s, assetDir, Options{})
 }
 func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
+	if o.PublicURL != "" {
+		if _, err := rand.Read(o.sessionRequestKey[:]); err != nil {
+			panic("session request key: " + err.Error())
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.

@@ -116,7 +116,7 @@ func TestSessionCallback(t *testing.T) {
 		q.Set("state", state)
 		u.RawQuery = q.Encode()
 		w := sessionRequest(h, "GET", u.String(), req)
-		if w.Code != 400 || len(w.Result().Cookies()) != 0 {
+		if w.Code != 400 || sessionCookie(t, w, "sc_session_req").MaxAge != -1 {
 			t.Fatalf("invalid state: status %d", w.Code)
 		}
 	}

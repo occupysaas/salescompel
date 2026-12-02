@@ -17,9 +17,10 @@ import (
 )
 
 type Options struct {
-	PublicURL      string
-	AccessTokenTTL time.Duration
-	Now            func() time.Time
+	sessionRequestKey [32]byte
+	PublicURL         string
+	AccessTokenTTL    time.Duration
+	Now               func() time.Time
 }
 
 func (o Options) now() time.Time {
