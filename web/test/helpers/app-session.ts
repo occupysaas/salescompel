@@ -62,7 +62,13 @@ export async function remove(page: Page) {
 }
 export async function screenshots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {
-    await page.locator('header select').nth(1).selectOption(theme);
+    if (await page.locator('header select').count()) {
+      await page.locator('header select').nth(1).selectOption(theme);
+    } else {
+      await page.evaluate(value => localStorage.setItem('salescompel.theme', value), theme);
+      await page.reload();
+      await expect(page.locator('main h1')).toBeVisible();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.screenshot({ path: test.info().outputPath(`${name}-${theme}.png`), fullPage: true });
   }

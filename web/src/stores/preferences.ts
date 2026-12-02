@@ -28,7 +28,7 @@ export const usePreferencesStore = defineStore("preferences", () => {
         "light",
       ) as Theme,
     );
-    await setLocale(
+    await setLanguage(
       readPreference(
         browserStorage(),
         "salescompel.locale",

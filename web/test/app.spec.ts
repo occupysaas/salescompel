@@ -12,8 +12,11 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       await createBrowserFixture(request, 'Account', { Name: `${name}-page-${String(n).padStart(2, '0')}` });
     await signIn(page, users.admin);
     await page.locator('header select').first().selectOption(locale);
+    await expect(page.locator('header select').first()).toHaveValue(locale);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('salescompel.locale'))).toBe(locale);
     await page.reload();
     await expect(page.locator('nav')).toBeVisible();
+    await expect(page.locator('header select').first()).toHaveValue(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     if (locale === 'iw') {
       const nav = await page.locator('nav').boundingBox();
@@ -60,10 +63,13 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     await expect(page.locator('main h1')).toContainText(name + ' edited');
     await remove(page);
     await expect(page.getByRole('link', { name: name + ' edited', exact: true })).toHaveCount(0);
+    await page.goto('/#/r/Account/001000000000000AAA');
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
+    await screenshots(page, `not-found-${locale}`);
     await page.locator('.p-sidebar-bottom button').click();
     await expect(page).toHaveURL(/#\/signed-out/);
     await page.goto('/#/');
     await expect(page).toHaveURL(/#\/signed-out/);
-    await page.screenshot({ path: test.info().outputPath(`signed-out-${locale}.png`) });
+    await screenshots(page, `signed-out-${locale}`);
   });
 }

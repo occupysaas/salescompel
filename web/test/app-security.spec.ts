@@ -28,7 +28,7 @@ test('hidden record matches unknown id', async ({ page, request, users }) => {
   const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
   const childName = name + '-contact';
   await createBrowserFixture(request, 'Contact', { LastName: childName, AccountId: id });
-  owner(['sharing', 'set-default', '--tenant', tenant(), '--object', 'Account', '--access', 'Private']);
+  owner(['sharing', 'set-default', '--tenant', tenant(), '--object', 'Account', '--access', 'None']);
   try {
     await signIn(page, users.restricted, `#/r/Account/${id}`);
     await expect(page.locator('main h1')).toHaveText('Page not found');

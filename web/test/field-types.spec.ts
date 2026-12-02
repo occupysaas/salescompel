@@ -87,7 +87,7 @@ test("connected/field-types-stored", async ({ page, users }) => {
   await open(page, users.admin);
   await page.locator("tbody a").first().click();
   const note = page.getByRole("note");
-  await expect(note.getByText("Not active in SalesCompel")).toBeVisible();
+  await expect(note.getByRole("heading", { name: "Stored, not enforced" })).toBeVisible();
   await expect(note.getByText("Score_Formula__c")).toBeVisible();
   await expect(page.getByLabel("Score formula", { exact: true })).toHaveCount(
     0,
