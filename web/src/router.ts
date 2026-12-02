@@ -1,5 +1,17 @@
 import { createRouter, createWebHashHistory } from "vue-router";
-import ConnectedApp from "./connected/ConnectedApp.vue";
+import { nextTick } from "vue";
+import AppFrame from "./app/AppFrame.vue";
+import Home from "./app/Home.vue";
+import SignedOut from "./app/SignedOut.vue";
+import AppNotFound from "./app/NotFound.vue";
+import Unavailable from "./app/Unavailable.vue";
+import Placeholder from "./records/Placeholder.vue";
+import { appRoutes } from "./app/routes";
+import { sessionLanguage, sessionEndedRedirect } from "./app/routing";
+import { createSessionGuard, updatePage } from "./app/route-guard";
+import { loadObjects } from "./app/catalog";
+import { bootstrap, onSessionEnded } from "./session";
+import { language, setLanguage } from "./i18n";
 import PreviewLayout from "./preview/PreviewLayout.vue";
 import RecordList from "./preview/RecordList.vue";
 import RecordDetail from "./preview/RecordDetail.vue";
@@ -15,7 +27,8 @@ const objectRoutes = (["accounts", "contacts"] as const).flatMap((object) => [
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: "/", component: ConnectedApp },
+    ...appRoutes({ frame: AppFrame, home: Home, signedOut: SignedOut,
+      placeholder: Placeholder, notFound: AppNotFound, unavailable: Unavailable }),
     {
       path: "/preview",
       component: PreviewLayout,
@@ -26,11 +39,22 @@ export const router = createRouter({
         { path: ":pathMatch(.*)*", component: NotFound },
       ],
     },
-    {
-      path: "/:pathMatch(.*)*",
-      component: PreviewLayout,
-      children: [{ path: "", component: NotFound }],
-    },
   ],
   scrollBehavior: () => ({ top: 0 }),
+});
+
+const guard = createSessionGuard({
+  bootstrap, loadObjects,
+  applyLanguage: user => setLanguage(sessionLanguage(user.language, language.value)),
+});
+router.beforeEach(guard.beforeEach);
+onSessionEnded(reason => {
+  guard.reset();
+  const target = sessionEndedRedirect(router.currentRoute.value, reason);
+  if (target) void router.replace(target);
+});
+router.afterEach(async (_to, _from, failure) => {
+  if (failure) return;
+  await nextTick();
+  updatePage();
 });

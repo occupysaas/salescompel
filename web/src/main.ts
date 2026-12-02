@@ -8,6 +8,7 @@ import "./style.css";
 import "./theme.css";
 const app = createApp(App);
 const pinia = createPinia();
-app.use(pinia).use(i18n).use(router);
+app.use(pinia).use(i18n);
 await usePreferencesStore(pinia).initialize();
+app.use(router);
 app.mount("#app");

@@ -52,5 +52,18 @@
   "field.timeZone": "Datums- und Zeitwerte werden in der Zeitzone Ihres Browsers angezeigt.",
   "field.lookupManual": "Datensatz-ID",
   "field.invalidNumber": "Geben Sie eine Zahl aus Ziffern und optionalem Dezimalpunkt ein.",
-  "field.numberRange": "Diese Zahl hat zu viele Stellen für das Feld."
+  "field.numberRange": "Diese Zahl hat zu viele Stellen für das Feld.",
+  "app.objects": "Objekte",
+  "app.home": "Startseite",
+  "app.homeHint": "Wählen Sie ein Objekt, um Ihre Datensätze anzuzeigen.",
+  "app.notFound": "Seite nicht gefunden",
+  "app.notFoundHint": "Diese Seite ist nicht verfügbar.",
+  "app.retry": "Erneut versuchen",
+  "app.placeholder": "Diese Seite ist bald verfügbar.",
+  "app.signedOut": "Abgemeldet",
+  "app.sessionExpired": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+  "app.signInHint": "Melden Sie sich an, um Ihre Datensätze anzuzeigen.",
+  "app.signIn": "Anmelden",
+  "app.signOut": "Abmelden",
+  "app.logoutError": "Die Abmeldung konnte nicht bestätigt werden. Bitte versuchen Sie es erneut."
 }

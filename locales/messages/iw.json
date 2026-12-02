@@ -52,5 +52,18 @@
   "field.timeZone": "תאריכים ושעות מוצגים באזור הזמן של הדפדפן שלך.",
   "field.lookupManual": "מזהה רשומה",
   "field.invalidNumber": "הזינו מספר המורכב מספרות ומנקודה עשרונית אופציונלית.",
-  "field.numberRange": "למספר זה יש יותר מדי ספרות עבור השדה."
+  "field.numberRange": "למספר זה יש יותר מדי ספרות עבור השדה.",
+  "app.objects": "אובייקטים",
+  "app.home": "דף הבית",
+  "app.homeHint": "בחרו אובייקט כדי להציג את הרשומות שלכם.",
+  "app.notFound": "הדף לא נמצא",
+  "app.notFoundHint": "הדף הזה אינו זמין.",
+  "app.retry": "נסו שוב",
+  "app.placeholder": "הדף הזה יהיה זמין בקרוב.",
+  "app.signedOut": "יצאתם מהמערכת",
+  "app.sessionExpired": "תוקף ההפעלה פג. היכנסו שוב כדי להמשיך.",
+  "app.signInHint": "היכנסו כדי להציג את הרשומות שלכם.",
+  "app.signIn": "כניסה",
+  "app.signOut": "יציאה",
+  "app.logoutError": "לא ניתן לאשר את היציאה. נסו שוב."
 }

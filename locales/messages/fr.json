@@ -52,5 +52,18 @@
   "field.timeZone": "Les dates et heures sont affichées dans le fuseau horaire de votre navigateur.",
   "field.lookupManual": "ID d'enregistrement",
   "field.invalidNumber": "Saisissez un nombre composé de chiffres et d'un point décimal facultatif.",
-  "field.numberRange": "Ce nombre comporte trop de chiffres pour ce champ."
+  "field.numberRange": "Ce nombre comporte trop de chiffres pour ce champ.",
+  "app.objects": "Objets",
+  "app.home": "Accueil",
+  "app.homeHint": "Choisissez un objet pour consulter vos enregistrements.",
+  "app.notFound": "Page introuvable",
+  "app.notFoundHint": "Cette page est indisponible.",
+  "app.retry": "Réessayer",
+  "app.placeholder": "Cette page sera bientôt disponible.",
+  "app.signedOut": "Déconnecté",
+  "app.sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer.",
+  "app.signInHint": "Connectez-vous pour consulter vos enregistrements.",
+  "app.signIn": "Se connecter",
+  "app.signOut": "Se déconnecter",
+  "app.logoutError": "La déconnexion n’a pas pu être confirmée. Veuillez réessayer."
 }

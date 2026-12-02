@@ -1,0 +1,18 @@
+import type { Component } from 'vue';
+import type { RouteRecordRaw } from 'vue-router';
+export function appRoutes(components: Record<string, Component>): RouteRecordRaw[] {
+  const placeholder = components.placeholder ?? {};
+  return [
+    { path: '/signed-out', component: components.signedOut ?? {} },
+    { path: '/', component: components.frame ?? {}, children: [
+      { path: '', component: components.home ?? {} },
+      { path: 'o/:object', component: placeholder, props: true },
+      { path: 'o/:object/new', component: placeholder, props: true },
+      { path: 'r/:object/:id', component: placeholder, props: true },
+      { path: 'r/:object/:id/edit', component: placeholder, props: true },
+      { path: 'r/:object/:id/related/:relationship', component: placeholder, props: true },
+      { path: 'unavailable', component: components.unavailable ?? {} },
+      { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },
+    ] },
+  ];
+}
