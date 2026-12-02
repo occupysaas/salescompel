@@ -392,9 +392,6 @@
 }
 .preview-app .p-menu {
   display: none;
-  background: #111;
-  color: #fff;
-  border-color: #777;
   font-size: 12px;
 }
 .p-skip {

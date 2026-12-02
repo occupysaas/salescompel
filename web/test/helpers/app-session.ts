@@ -78,3 +78,8 @@ export function messagesFor(locale: string): Record<string, string> {
   const read = (code: string) => JSON.parse(readFileSync(new URL(`../../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
   return { ...read('en_US'), ...read(locale) };
 }
+
+export function candidateTenant(): string {
+  const scratch = dirname(process.env.CANDIDATE_FIXTURE_JOURNAL!);
+  return JSON.parse(readFileSync(join(scratch, 'principals.json'), 'utf8')).tenants.first;
+}

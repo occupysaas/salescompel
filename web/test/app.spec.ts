@@ -134,10 +134,15 @@ for (const locale of ['en_US', 'iw']) {
     await menu.click(); await expect(drawer).toBeVisible();
     await menu.click(); await expect(drawer).toBeHidden();
     await menu.click(); await expect(drawer).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    await test.info().attach('narrow-axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
-    expect(results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
-    await page.screenshot({ path: test.info().outputPath(`narrow-navigation-${locale}.png`), fullPage: true });
+    for (const theme of ['light', 'dark']) {
+      await page.locator('header select').nth(1).selectOption(theme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await menu.hover();
+      const results = await new AxeBuilder({ page }).analyze();
+      await test.info().attach(`narrow-axe-${theme}`, { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+      expect(results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath(`narrow-navigation-${locale}-${theme}.png`), fullPage: true });
+    }
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden(); await expect(menu).toBeFocused();
     await menu.click();

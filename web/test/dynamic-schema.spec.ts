@@ -1,5 +1,6 @@
+import { writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-import { test, signIn, save } from './helpers/app-session';
+import { test, signIn, save, api, owner, candidateTenant } from './helpers/app-session';
 
 test('connected/dynamic-schema', async ({ page, users }) => {
   const object = process.env.CANDIDATE_CUSTOM_OBJECT!;
@@ -37,10 +38,37 @@ test('connected/dynamic-stale-response', async ({ page, users }) => {
   await expect(page.locator('table, form')).toHaveCount(0);
 });
 
-// Standard User can read the custom object's name, but not its custom fields.
-test('connected/dynamic-restricted', async ({ page, users }) => {
-  await signIn(page, users.restricted, `#/o/${process.env.CANDIDATE_CUSTOM_OBJECT}`);
-  await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible();
-  await expect(page.getByRole('columnheader')).toHaveCount(1);
-  await expect(page.getByRole('columnheader')).toHaveText(['Name']);
+// Grant only object read: Name follows object access; Notes remains hidden by FLS.
+test('connected/dynamic-restricted', async ({ page, request, users }) => {
+  const object = process.env.CANDIDATE_CUSTOM_OBJECT!;
+  const name = `P36_Browser_${process.env.CANDIDATE_RUN_ID}`;
+  const { id: permissionSet } = await api(request, 'sobjects/PermissionSet', 'POST', { Name: name, Label: name });
+  const description = await api(request, `sobjects/${object}/describe`);
+  const layoutName = `${description.label} Layout`;
+  const layoutFile = test.info().outputPath('restricted-layout.json');
+  writeFileSync(layoutFile, JSON.stringify({ version: 1, detailSections: [
+    { heading: 'Restricted fields', useHeading: true, columns: 2, rows: [['Name', 'Notes__c']] },
+  ], editSections: [], relatedLists: [] }));
+  const layoutArgs = ['--tenant', candidateTenant(), '--object', object, '--name', layoutName];
+  let assignment: string | undefined;
+  let layoutCreated = false;
+  try {
+    await api(request, 'sobjects/ObjectPermissions', 'POST', {
+      ParentId: permissionSet, SobjectType: object, PermissionsRead: true, PermissionsViewAllRecords: true,
+    });
+    assignment = (await api(request, 'sobjects/PermissionSetAssignment', 'POST', {
+      AssigneeId: users.restricted.id, PermissionSetId: permissionSet,
+    })).id;
+    owner(['layout', 'set', ...layoutArgs, '--file', layoutFile]);
+    layoutCreated = true;
+    await signIn(page, users.restricted, `#/o/${object}`);
+    await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible();
+    await expect(page.getByRole('columnheader')).toHaveCount(1);
+    await expect(page.getByRole('columnheader')).toHaveText(['Name']);
+    await expect(page.locator('main')).not.toContainText('Browser custom value');
+  } finally {
+    if (layoutCreated) owner(['layout', 'delete', ...layoutArgs]);
+    if (assignment) await api(request, `sobjects/PermissionSetAssignment/${assignment}`, 'DELETE');
+    await api(request, `sobjects/PermissionSet/${permissionSet}`, 'DELETE');
+  }
 });
