@@ -222,3 +222,14 @@ test("group command publishes its group even when preflight is blocked", async (
     validateAcceptanceReport(r);
   }
 });
+
+test("schema forbids group identity on full and candidate-only reports", () => {
+  for (const scope of ["full", "candidate-only"] as const) {
+    const r = newReport("a".repeat(24), scope);
+    validateAcceptanceReport(r);
+    assert.throws(
+      () => validateAcceptanceReport({ ...r, group: "api" }),
+      /RESULT/,
+    );
+  }
+});

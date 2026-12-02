@@ -21,6 +21,13 @@ export async function candidateAcceptanceMain(
   argv: string[],
   env: NodeJS.ProcessEnv,
 ): Promise<0 | 1 | 2> {
+  return executeCandidateAcceptance(argv, env);
+}
+async function executeCandidateAcceptance(
+  argv: string[],
+  env: NodeJS.ProcessEnv,
+  discovery: () => void = () => {},
+): Promise<0 | 1 | 2> {
   let args;
   try {
     args = parseArgs({
@@ -43,6 +50,7 @@ export async function candidateAcceptanceMain(
         (args.values.list && args.values.json)
       )
         return 1;
+      discovery();
       validateGroups();
       say(
         args.values.json
@@ -113,11 +121,15 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  process.exitCode = await candidateAcceptanceMain(
+  let discovery = false;
+  process.exitCode = await executeCandidateAcceptance(
     process.argv.slice(2),
     process.env,
+    () => {
+      discovery = true;
+    },
   );
-  if (!process.argv.includes("--json") && !process.argv.includes("--list"))
+  if (!discovery)
     say(
       `Candidate acceptance ${process.exitCode === 0 ? "passed" : process.exitCode === 1 ? "failed" : "blocked"}; no Salesforce compatibility certification.`,
     );

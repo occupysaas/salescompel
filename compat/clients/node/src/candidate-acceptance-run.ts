@@ -1,6 +1,7 @@
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
 import {
   provisionGroupFixtures,
+  prepareGroupBindings,
   auditGroupEvidence,
 } from "./candidate-acceptance-group-setup.ts";
 import {
@@ -276,7 +277,8 @@ export async function runAcceptance(
       );
     };
     await bootstrapSchemaDatabase(ctx);
-    if (options.scope === "group") await bindCandidate();
+    if (options.scope === "group")
+      await prepareGroupBindings(options, ctx, bindCandidate);
     if (options.scope !== "candidate-only") {
       await step("database", async () => {
         const tests = await command("go", databaseTestArgs(), "database");
@@ -337,7 +339,9 @@ export async function runAcceptance(
     if (options.scope !== "group") await bindCandidate();
     if (options.scope !== "group" || needsServer(options.group))
       service = await startCandidate(ctx);
-    await provisionGroupFixtures(options, ctx);
+    await provisionGroupFixtures(options, ctx, (id) => {
+      active = id;
+    });
     await step("jsforce", async () => {
       const path = join(ctx.scratch, "jsforce.jsonl"),
         r = await command(

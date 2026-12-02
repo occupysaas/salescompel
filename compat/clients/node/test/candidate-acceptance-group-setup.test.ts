@@ -117,3 +117,96 @@ test("OAuth evidence audit runs only when the oauth gate is in scope", async () 
     /ASSERTION/,
   );
 });
+
+test("group bindings never digest assets before the setup build", async (t) => {
+  const { prepareGroupBindings } =
+    await import("../src/candidate-acceptance-group-setup.ts");
+  const { assetDigest } =
+    await import("../src/candidate-acceptance-preflight.ts");
+  const { mkdir } = await import("node:fs/promises");
+  const scratch = await mkdtemp(join(tmpdir(), "group-assets-"));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const bin = join(scratch, "bin");
+  await mkdir(bin);
+  await writeFile(
+    join(bin, "npm"),
+    '#!/bin/sh\n[ "$*" = "--prefix web run build" ] || exit 99\nmkdir -p "$ASSET_DIR"\nprintf "built" > "$ASSET_DIR/index.html"\n',
+    { mode: 0o700 },
+  );
+  for (const group of groupIDs) {
+    const assets = join(scratch, group);
+    const c = {
+      scratch,
+      env: { PATH: `${bin}:/usr/bin:/bin`, ASSET_DIR: assets },
+      processes: newProcessContext("a".repeat(24), scratch, Date.now() + 30000),
+    } as unknown as GateContext;
+    await assert.rejects(assetDigest(assets), { code: "ENOENT" });
+    let bindings = 0;
+    await prepareGroupBindings(
+      { scope: "group", group, out: "unused" },
+      c,
+      async () => {
+        assert.match(await assetDigest(assets), /^[a-f0-9]{64}$/);
+        assert.equal(
+          await readFile(join(assets, "index.html"), "utf8"),
+          "built",
+        );
+        bindings++;
+      },
+    );
+    assert.equal(bindings, 1, group);
+  }
+  // A failed build must not reach bindings, even if stale assets exist.
+  await writeFile(join(bin, "npm"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  const c = {
+    scratch,
+    env: { PATH: bin },
+    processes: newProcessContext("a".repeat(24), scratch, Date.now() + 30000),
+  } as unknown as GateContext;
+  await assert.rejects(
+    prepareGroupBindings(
+      { scope: "group", group: "api", out: "unused" },
+      c,
+      async () => {
+        assert.fail("failed build reached asset binding");
+      },
+    ),
+    /PROCESS/,
+  );
+  // Existing scopes bind without building.
+  for (const scope of ["full", "candidate-only"] as const) {
+    let bound = false;
+    await prepareGroupBindings({ scope, out: "unused" }, c, async () => {
+      bound = true;
+    });
+    assert.equal(bound, true);
+  }
+});
+
+test("browser provisioning failure is activated as connected-browser before it throws", async (t) => {
+  const scratch = await mkdtemp(join(tmpdir(), "browser-provision-failure-"));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const binary = join(scratch, "owner");
+  await writeFile(binary, "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+  const c = {
+    scratch,
+    binary,
+    runId: "a".repeat(24),
+    database: "unused",
+    env: {},
+    tenants: { first: "first", other: "other" },
+    processes: newProcessContext("a".repeat(24), scratch, Date.now() + 30000),
+  } as unknown as GateContext;
+  let active = "bindings";
+  await assert.rejects(
+    provisionGroupFixtures(
+      { scope: "group", group: "browser", out: "unused" },
+      c,
+      (id) => {
+        active = id;
+      },
+    ),
+    /PROCESS/,
+  );
+  assert.equal(active, "connected-browser");
+});

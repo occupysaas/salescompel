@@ -75,3 +75,19 @@ test("direct CLI discovery emits only machine-readable data without an acceptanc
       );
   }
 });
+
+test("positional discovery-looking arguments do not suppress the failure banner", () => {
+  for (const name of ["--json", "--list"]) {
+    const r = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "src/candidate-acceptance-command.ts", "--", name],
+      {
+        cwd: join(ROOT, "compat/clients/node"),
+        env: { PATH: process.env.PATH },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /Candidate acceptance failed;/);
+  }
+});

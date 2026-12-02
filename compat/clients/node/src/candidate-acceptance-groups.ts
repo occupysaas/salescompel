@@ -1,17 +1,11 @@
 import {
   gateIDs,
+  groupIDs,
   type GateID,
   type Scope,
-} from "./candidate-acceptance-contract.ts";
-export const groupIDs = [
-  "database",
-  "lab",
-  "web",
-  "clients",
-  "api",
-  "browser",
-] as const;
-export type GroupID = (typeof groupIDs)[number];
+  type GroupID,
+} from "./candidate-acceptance-ids.ts";
+export { groupIDs, type GroupID } from "./candidate-acceptance-ids.ts";
 export const acceptanceGroups: Record<GroupID, readonly GateID[]> = {
   database: ["database"],
   lab: ["lab"],
@@ -48,16 +42,19 @@ export function includesGate(
   group: GroupID | undefined,
   id: GateID,
 ): boolean {
-  if (scope === "group") {
-    if (!group) throw new Error("RESULT");
-    return groupGates(group).includes(id);
-  }
-  return (
-    scope === "full" || !["database", "lab", "web", "preview"].includes(id)
-  );
+  return scopeGates(scope, group).includes(id);
 }
 export function needsServer(group?: GroupID): boolean {
   return (
     group === undefined || ["web", "clients", "api", "browser"].includes(group)
   );
 }
+
+export const scopeGates = (s: Scope, group?: GroupID) =>
+  s === "group"
+    ? groupGates(group!)
+    : s === "full"
+      ? gateIDs
+      : gateIDs.filter(
+          (id) => !["database", "lab", "web", "preview"].includes(id),
+        );

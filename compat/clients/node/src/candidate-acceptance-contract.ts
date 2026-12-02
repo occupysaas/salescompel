@@ -1,4 +1,10 @@
-import { groupGates, type GroupID } from "./candidate-acceptance-groups.ts";
+import { scopeGates } from "./candidate-acceptance-groups.ts";
+import {
+  gateIDs,
+  type GateID,
+  type Scope,
+  type GroupID,
+} from "./candidate-acceptance-ids.ts";
 import {
   connectedBrowserCoverage,
   previewBrowserCoverage,
@@ -9,24 +15,13 @@ import { resolve, dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
-export const gateIDs = [
-  "bindings",
-  "database",
-  "lab",
-  "web",
-  "jsforce",
-  "python",
-  "cli",
-  "oauth",
-  "schema",
-  "restart",
-  "connected-browser",
-  "preview",
-  "cleanup",
-] as const;
-export type GateID = (typeof gateIDs)[number];
+export {
+  gateIDs,
+  type GateID,
+  type Scope,
+} from "./candidate-acceptance-ids.ts";
+export { scopeGates } from "./candidate-acceptance-groups.ts";
 export type Outcome = "passed" | "failed" | "blocked";
-export type Scope = "full" | "candidate-only" | "group";
 export interface ParsedResult {
   schemaVersion: 1;
   runId: string;
@@ -273,14 +268,6 @@ export interface AcceptanceReport {
   };
   evidence: { gate: GateID; sha256: string }[];
 }
-export const scopeGates = (s: Scope, group?: GroupID) =>
-  s === "group"
-    ? groupGates(group!)
-    : s === "full"
-      ? gateIDs
-      : gateIDs.filter(
-          (id) => !["database", "lab", "web", "preview"].includes(id),
-        );
 export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
   const expected = [...requiredCoverage[id]],
     allowed = id === "lab" ? candidateNames : [],
