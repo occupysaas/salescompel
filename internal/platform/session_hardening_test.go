@@ -51,8 +51,8 @@ func TestSessionCallbackRejectsForgedCookie(t *testing.T) {
 	}
 	for _, value := range []string{base64.RawURLEncoding.EncodeToString(forged), tampered, req.Value + ".extra"} {
 		w := sessionRequest(h, "GET", callback, &http.Cookie{Name: "sc_session_req", Value: value})
-		if w.Code != 400 {
-			t.Errorf("forged cookie: status %d, want 400", w.Code)
+		if w.Code != 303 {
+			t.Errorf("forged cookie: status %d, want 303", w.Code)
 		}
 		assertRequestCleared(t, w)
 	}
@@ -75,17 +75,17 @@ func TestSessionCallbackClearsEveryFailure(t *testing.T) {
 		expired     bool
 		status      int
 	}{
-		{"missing cookie", "state=x&code=x", nil, false, 400},
-		{"malformed cookie", "state=x&code=x", &http.Cookie{Name: "sc_session_req", Value: "malformed"}, false, 400},
-		{"oversized cookie", "state=x&code=x", &http.Cookie{Name: "sc_session_req", Value: strings.Repeat("x", 4097)}, false, 400},
-		{"wrong state", "state=wrong&code=x", req, false, 400},
-		{"duplicate state", "state=" + state + "&state=" + state + "&code=x", req, false, 400},
-		{"missing code", "state=" + state, req, false, 400},
-		{"bad query", "state=%zz&code=x", req, false, 400},
-		{"bad code", "state=" + state + "&code=invalid", req, false, 400},
-		{"expired", "state=" + state + "&code=x", req, true, 400},
-		{"denied", "state=" + state + "&error=access_denied", req, false, 302},
-		{"denied wrong state", "state=wrong&error=access_denied", req, false, 400},
+		{"missing cookie", "state=x&code=x", nil, false, 303},
+		{"malformed cookie", "state=x&code=x", &http.Cookie{Name: "sc_session_req", Value: "malformed"}, false, 303},
+		{"oversized cookie", "state=x&code=x", &http.Cookie{Name: "sc_session_req", Value: strings.Repeat("x", 4097)}, false, 303},
+		{"wrong state", "state=wrong&code=x", req, false, 303},
+		{"duplicate state", "state=" + state + "&state=" + state + "&code=x", req, false, 303},
+		{"missing code", "state=" + state, req, false, 303},
+		{"bad query", "state=%zz&code=x", req, false, 303},
+		{"bad code", "state=" + state + "&code=invalid", req, false, 303},
+		{"expired", "state=" + state + "&code=x", req, true, 303},
+		{"denied", "state=" + state + "&error=access_denied", req, false, 303},
+		{"denied wrong state", "state=wrong&error=access_denied", req, false, 303},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clock = n
@@ -96,7 +96,7 @@ func TestSessionCallbackClearsEveryFailure(t *testing.T) {
 			if w.Code != tc.status {
 				t.Errorf("status %d, want %d", w.Code, tc.status)
 			}
-			if tc.status == 302 && w.Header().Get("Location") != "/#/signed-out" {
+			if tc.status == 303 && w.Header().Get("Location") != sessionOrigin+"/#/signed-out?reason=signInFailed" {
 				t.Errorf("redirect %q", w.Header().Get("Location"))
 			}
 			assertRequestCleared(t, w)
@@ -109,7 +109,7 @@ func TestSessionCallbackRejectsOtherHandlerKey(t *testing.T) {
 	req, authorize := sessionStart(t, sessionHandler(nil, n), "#/")
 	u, _ := url.Parse(authorize)
 	w := sessionRequest(sessionHandler(nil, n), "GET", "/candidate/session/callback?state="+url.QueryEscape(u.Query().Get("state"))+"&error=access_denied", req)
-	if w.Code != 400 {
+	if w.Code != 303 {
 		t.Fatalf("foreign handler cookie: %d", w.Code)
 	}
 	assertRequestCleared(t, w)

@@ -10,7 +10,7 @@ import (
 const MasterRecordTypeID = "012000000000000AAA"
 
 // GeneratedLayoutID is a stable placeholder, not a stored layout identifier.
-const GeneratedLayoutID = "00h000000000000000"
+const GeneratedLayoutID = "00h000000000000AAA"
 
 type DescribeLayouts struct {
 	Layouts                    []DescribeLayout    `json:"layouts"`

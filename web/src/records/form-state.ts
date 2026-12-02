@@ -79,6 +79,11 @@ export class FormState {
       return id;
     } catch (e) {
       if (version !== this.version) return null;
+      if (errorCode(e) === 'INSUFFICIENT_ACCESS_OR_READONLY') {
+        this.error = 'record.editDenied';
+        await announceAction(this.error);
+        return null;
+      }
       const fields = e instanceof ApiError ? e.fields : [];
       const mapped = this.fields.filter(f => this.writable(f) && fields.includes(f.name));
       for (const f of mapped) this.fieldErrors[f.name] = errorCode(e);

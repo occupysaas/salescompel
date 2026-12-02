@@ -167,7 +167,7 @@ func TestDescribeLayoutsStaticGenerated(t *testing.T) {
 	p, _ := principals(t, s)
 	f := readFixture{t: t, s: s, h: NewHandler(s, ""), tenant: p.Tenant, token: "token-" + p.Tenant}
 	stored := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)["id"]
-	if stored == "00h000000000000000" {
+	if stored == "00h000000000000AAA" {
 		t.Fatal("expected stored default")
 	}
 	if e := s.DeleteLayout(context.Background(), p.Tenant, "Account", "Account Layout"); e != nil {
@@ -175,7 +175,7 @@ func TestDescribeLayoutsStaticGenerated(t *testing.T) {
 	}
 	for range 2 {
 		l := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)
-		if l["id"] != "00h000000000000000" || len(l["detailLayoutSections"].([]any)) != 1 {
+		if l["id"] != "00h000000000000AAA" || len(l["detailLayoutSections"].([]any)) != 1 {
 			t.Fatal(l)
 		}
 	}

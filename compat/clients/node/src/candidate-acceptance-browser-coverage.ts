@@ -1,5 +1,8 @@
 export const connectedBrowserCoverage = [
   "application starts light when the browser prefers dark",
+  "application Save hover contrast light",
+  "application Save hover contrast dark",
+  "application works with blocked storage",
   ...["en_US", "iw"].flatMap((locale) => [
     `application narrow navigation ${locale}`,
     `application long text ${locale}`,

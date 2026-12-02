@@ -45,3 +45,9 @@ test('legacy preview routes redirect to live lists, records and forms with queri
     ['/preview/accounts/new?parent=X:001', '/o/Account/new?parent=X:001'], ['/preview/evidence', '/'],
   ]) { await router.push(old!); assert.equal(router.currentRoute.value.fullPath, target); }
 });
+
+test('matched legacy routes do not suppress session end handling', () => {
+  for (const path of ['/preview', '/preview/accounts']) {
+    assert.equal(sessionEndedRedirect({ path, fullPath: path, query: {}, matched: [{}] }, 'expired')?.path, '/signed-out');
+  }
+});

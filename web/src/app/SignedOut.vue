@@ -22,6 +22,7 @@ function login() {
     <main id="main" ref="main" class="p-main" tabindex="-1">
       <h1 tabindex="-1">{{ t('app.signedOut') }}</h1>
       <p v-if="route.query.reason === 'expired'" role="status">{{ t('app.sessionExpired') }}</p>
+      <p v-else-if="route.query.reason === 'signInFailed'" role="status">{{ t('app.signInFailed') }}</p>
       <p v-else>{{ t('app.signInHint') }}</p>
       <p v-if="route.query.logoutError" role="alert">{{ t('app.logoutError') }}</p>
       <button v-if="route.query.logoutError" @click="retryLogout">{{ t('app.signOut') }}</button>

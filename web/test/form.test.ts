@@ -81,3 +81,11 @@ test('form state supports Vue reactive values when taking draft snapshots', asyn
   await setup(); const state = reactive(new FormState()); await state.open('Child__c');
   assert.equal(state.error, ''); state.values.Name = 'Draft'; assert.equal(state.dirty, true);
 });
+
+test('read-only record save is localized and announced without discarding the dirty draft', async () => {
+  await setup((_url, init) => init?.method === 'PATCH' ? Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY', message: 'private' }], { status: 403 }) : undefined);
+  const state = new FormState(); await state.open('Child__c', id); state.values.Name = 'Unsaved draft';
+  assert.equal(await state.save(), null);
+  assert.equal(state.error, 'record.editDenied'); assert.equal(actionAnnouncement.value, 'record.editDenied');
+  assert.equal(state.dirty, true); assert.equal(state.values.Name, 'Unsaved draft'); assert.equal(state.id, id);
+});

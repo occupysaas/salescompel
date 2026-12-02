@@ -37,7 +37,7 @@ func TestCandidateLayoutsOpenAPI(t *testing.T) {
 		"/services/data/v65.0/sobjects/{object}/describe/layouts/{recordTypeId}:",
 		"candidateDescribeLayouts", "candidateDescribeLayoutRecordType", "x-source: documented",
 		"DescribeLayouts:", "DescribeLayout:", "LayoutSection:", "LayoutItem:",
-		"00h000000000000000", "012000000000000AAA", "buttonLayoutSection", "quickActionList",
+		"00h000000000000AAA", "012000000000000AAA", "buttonLayoutSection", "quickActionList",
 	} {
 		if !strings.Contains(contract, marker) {
 			t.Errorf("missing layout contract marker %s", marker)

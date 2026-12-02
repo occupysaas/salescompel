@@ -49,7 +49,13 @@ export class RecordState {
       if (version !== this.version) return false;
       await announceAction('a11y.deleted');
       return true;
-    } catch (e) { if (version === this.version) this.error = errorCode(e); return false; }
+    } catch (e) {
+      if (version === this.version) {
+        this.error = errorCode(e) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? 'record.deleteDenied' : errorCode(e);
+        if (this.error === 'record.deleteDenied') await announceAction(this.error);
+      }
+      return false;
+    }
     finally { this.deleting = false; }
   }
 }

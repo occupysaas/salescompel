@@ -40,7 +40,7 @@ The black-box check is Task 12a: unmodified JSforce 3.11 uses
 Both layout read paths now serve the subset above. The master-record-type
 path returns one layout object; the collection path wraps it in `layouts`
 and supplies its master mapping. Generated layouts have the stable synthetic
-ID `00h000000000000000` (no stored row). Empty edit sections stay empty;
+ID `00h000000000000AAA` (no stored row). Empty edit sections stay empty;
 clients can fall back to detail sections.
 
 Deleted/unreadable fields, empty rows and sections, hidden children or reference
@@ -253,9 +253,9 @@ and where it would be fixed.
 | --- | --- | --- |
 | G36-01 | Layout key names unverified | Documentation fetch was refused and no trial session was available; maintainer browser documentation review and a future authorized observation must check the served subset. |
 | G36-02 | Changelog review incomplete | Automated release-note fetch was refused; complete the reference/changelog review alongside G36-01. |
-| G36-03 | Incomplete Hebrew catalog | `iw` was reported to lack about 81 `en_US` keys; this snapshot has 52 missing keys, including navigation labels, which fall back to English; complete `locales/messages/iw.json` in a localization follow-up. |
+| G36-03 | Incomplete non-English catalogs | A key-set recount on 2026-12-02 found `fr`: 59, `de`: 59, `pt_BR`: 59, and `iw`: 52 missing `en_US` keys. Missing keys, including navigation labels, fall back to English; complete these catalogs in a localization follow-up. |
 | G36-04 | JSforce layout convenience method unavailable | JSforce 3.11 has no `describeLayout()`; Task 12a uses `conn.request()` against the documented endpoint. Revisit the acceptance adapter if a future client provides that method. |
-| G36-05 | Raw server error codes in forms | Form banners use the existing unlocalized error-code pattern; add localized code-to-message mapping in form state/UI and catalogs in a follow-up. |
+| G36-05 | Raw server error codes in forms | Other form banners use the existing unlocalized error-code pattern (record access denial is localized); add localized code-to-message mapping in form state/UI and catalogs in a follow-up. |
 | G36-06 | No browser layout editor | CLI layout management is the bounded scope; a future layout-editor plan would add browser editing, while Plan 35 adds Metadata API deploy/retrieve. |
 | G36-07 | Master record type only | Record types and per-record-type layout assignment are out of scope; future record-type work must extend resolution and `describe/layouts` beyond `012000000000000AAA`. |
 | G36-08 | Omitted layout features | Compact layouts, highlights panel, buttons, quick actions, custom links and non-Field components are outside this renderer; future layout work adds them, and Plan 35 owns stored-not-enforced extensions. See the unserved API subset above. |
@@ -266,3 +266,35 @@ and where it would be fixed.
 | G36-13 | Limited lookup picker | Existing 200-option lookup list plus manual ID entry is retained; Plan 42 owns better lookup search. |
 | G36-14 | External SSO deferred | Maintainer chose a separate follow-up plan: OpenID Connect code/PKCE, discovery and ID-token checks, Federation ID matching to existing users without automatic creation, and zeroauthy-container E2E. Maintainer assigns its number and roadmap/path entries; no new MFA, password-reset or social-login implementation here. |
 | G36-15 | Visual acceptance pending | Maintainer has not performed the interactive review; complete the checklist above in a later visual-acceptance commit before closing Plan 13's item. |
+| G36-16 | Edit and Delete follow object permissions, not per-record access | Describe supplies object capabilities only. Plan 34 Read shares and read-only org-wide defaults can make an individual record read-only; UserRecordAccess is not implemented, so the shell cannot preflight that access. A follow-up implementing UserRecordAccess must gate these actions per record. Until then the public API enforces access; failed writes show localized edit/delete denial messages, retain the draft or record page, and announce the failure. |
+
+
+## Vite development
+
+Vite proxies `/services` and `/candidate/session` to `http://127.0.0.1:8080`.
+Start the candidate with Vite's origin as its public URL, for example:
+
+```sh
+# Set DATABASE_URL and AUTH_DATABASE_URL to the runtime database roles first.
+go run ./cmd/salescompel serve -addr 127.0.0.1:8080 --public-url http://localhost:5173
+npm --prefix web run dev -- --host localhost --port 5173 --strictPort
+```
+
+Use that exact Vite origin in the browser. A different hostname, scheme or
+port makes token refresh and logout return 403: their Origin guard compares
+against the candidate's configured public URL. The OAuth callback also uses
+that public URL, reaching the candidate through Vite's session proxy.
+
+Recount G36-03 with this script (counts absent keys, not translation quality):
+
+```sh
+python3 - <<'PYCOUNT'
+import json
+from pathlib import Path
+root = Path('locales/messages')
+english = set(json.loads((root / 'en_US.json').read_text()))
+for code in ['fr', 'de', 'pt_BR', 'iw']:
+    chosen = set(json.loads((root / f'{code}.json').read_text()))
+    print(code, len(english - chosen))
+PYCOUNT
+```

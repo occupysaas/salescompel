@@ -16,6 +16,13 @@ type setupWriter struct {
 	p   Principal
 }
 
+// setupWriteAllowed is the permission gate for non-share setup writes.
+// Object and field capabilities still decide which operations are supported.
+func setupWriteAllowed(p Principal) bool {
+	s := p.Perms.System()
+	return s.ManageUsers || s.ModifyAllData
+}
+
 // setupWrite applies the setup-object rules (spec "Consistency rules") to a
 // create, update or delete of User, PermissionSet, ObjectPermissions,
 // FieldPermissions or PermissionSetAssignment, and bumps the tenant's
@@ -36,7 +43,7 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
 	}
-	if s := p.Perms.System(); !s.ManageUsers && !s.ModifyAllData {
+	if !setupWriteAllowed(p) {
 		return "", errInsufficientAccess // D33-08
 	}
 	var err error
