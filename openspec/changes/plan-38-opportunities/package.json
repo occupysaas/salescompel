@@ -1,0 +1,28 @@
+{
+  "schema_version": "devgate.openspec.package/v1",
+  "package_id": "salescompel.plan-38-opportunities",
+  "package_version": "1.0.0",
+  "normative_inventory": [
+    {
+      "path": "specs/opportunities/spec.md",
+      "kind": "normative",
+      "digest": "sha256:a54f54c99358de3dcd883d78c30ec11c0f84aba78fbfe707844047fa6e409f5f"
+    },
+    {
+      "path": "proposal.md",
+      "kind": "normative",
+      "digest": "sha256:f54ecf3c72054b3a400b28b2e32299f5face7c2ff92505e4545a235e5f9c6607"
+    },
+    {
+      "path": "design.md",
+      "kind": "normative",
+      "digest": "sha256:1ceac7f1d412d206df7d8e39343bc44a45d6164f927ac5fae48df028ebe7f3a0"
+    },
+    {
+      "path": "tasks.md",
+      "kind": "informative",
+      "digest": "sha256:e1145dd302207dbc9e8378c7cdb6d359a80da1c05884815ac337f2329ef16d7c"
+    }
+  ],
+  "imports": []
+}
