@@ -6,12 +6,12 @@ test('connected/admin', async ({ page, users }) => {
   const name = `Browser ${process.env.CANDIDATE_RUN_ID}`;
   await signIn(page, users.admin, '#/o/Account/new');
   await page.getByLabel('Name', { exact: true }).fill(name);
-  await page.getByLabel('Compatibility text', { exact: true }).fill('Canonical value');
+  await page.locator('input[data-field=Compat_Text__c]').fill('Canonical value');
   await save(page);
   const record = page.url();
   await expect(page.locator('main h1')).toHaveText(name);
   await page.locator('.p-title > a[href$="/edit"]').click();
-  await expect(page.getByLabel('Compatibility text', { exact: true })).toHaveValue('Canonical value');
+  await expect(page.locator('input[data-field=Compat_Text__c]')).toHaveValue('Canonical value');
   await page.getByLabel('Name', { exact: true }).fill(name + ' edited');
   await save(page);
   await expect(page.locator('main h1')).toHaveText(name + ' edited');
