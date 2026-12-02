@@ -27,8 +27,8 @@ func TestOpportunityReadOnlyRecordPageRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer runtime.Close()
-	// A provisioned harness principal has no setup User row. This is the
-	// former browser fixture failure: history's actor FK rejects its write.
+	// Provisioned tokens are supported: history attributes their writes to the
+	// tenant's default owner. They must not require a synthetic setup User row.
 	const staticToken = "opportunity-browser-static-admin"
 	if err = f.s.Provision(ctx, staticToken, Principal{Tenant: f.tenant, User: "005000000000001AAA", Role: "admin"}); err != nil {
 		t.Fatal(err)
@@ -36,12 +36,7 @@ func TestOpportunityReadOnlyRecordPageRequests(t *testing.T) {
 	staticAdmin := f.readFixture
 	staticAdmin.token = staticToken
 	staticAdmin.h = NewHandler(runtime, "")
-	code, body := staticAdmin.do("POST", "sobjects/Opportunity", opportunityJSON(t, opportunityData()), false)
-	wantFailure(t, "synthetic principal has no history actor", code, body, 400, "INVALID_CROSS_REFERENCE_KEY")
-	// The fixed spec uses the real admin OAuth session to create the fixture.
-	admin := f.readFixture
-	admin.h = NewHandler(runtime, "")
-	opportunity := admin.created("Opportunity", opportunityJSON(t, opportunityData()))
+	opportunity := staticAdmin.created("Opportunity", opportunityJSON(t, opportunityData()))
 	// Exercise the browser's actual cookie/refresh path for the new Read Only user.
 	cookie, _ := sessionLogin(t, f.s, user, f.now, "#/r/Opportunity/"+opportunity)
 	session := sessionRequest(sessionHandler(runtime, f.now), "POST", "/candidate/session/token", cookie)

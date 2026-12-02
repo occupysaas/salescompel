@@ -106,6 +106,16 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	if err != nil {
 		return err
 	}
+	// Provisioned principals use D34-31's default owner; OAuth users keep
+	// their own ID. A tenant with no active users has no history actor.
+	actorID, err := defaultOwner(ctx, db, p)
+	if err != nil {
+		return err
+	}
+	var actor any
+	if actorID != "" {
+		actor = actorID
+	}
 	historyID, err := recordid.New("008")
 	if err != nil {
 		return dbError(err)
@@ -113,7 +123,7 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	_, err = db.Exec(ctx, `INSERT INTO public.opportunity_history
  (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,created_date)
  SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,$5,now()
- FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, code, p.User)
+ FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, code, actor)
 	return dbError(err)
 }
 

@@ -317,7 +317,12 @@ export async function opportunityFlows(
     assert.ok(o.admin.accessToken);
     const adminEnv = { ...o.sfEnv, SF_ACCESS_TOKEN: o.admin.accessToken };
     const sf = await opportunityCli(
-      (args) => sfAs(c, adminEnv, args),
+      (args) =>
+        sfAs(c, adminEnv, args, {
+          prefix: "Opportunity",
+          stage: context.step,
+          check: context.check,
+        }),
       c.runId,
       c.url,
     );

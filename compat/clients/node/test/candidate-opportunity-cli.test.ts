@@ -39,6 +39,10 @@ test("opportunity CLI logs in first under its own alias and pins both data comma
     assert.ok(!args.includes("oauth-run"));
   }
   assert.deepEqual(calls[1].slice(0, 3), ["data", "create", "record"]);
+  assert.equal(
+    calls[1][calls[1].indexOf("--values") + 1],
+    "Name='p38 cli' StageName=Prospecting CloseDate=2026-12-31",
+  );
   assert.deepEqual(calls[2].slice(0, 2), ["data", "query"]);
 });
 

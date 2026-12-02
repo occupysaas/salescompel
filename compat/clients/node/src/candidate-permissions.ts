@@ -99,7 +99,12 @@ async function compatSet(admin: Connection, name: string) {
   return set.id!;
 }
 
-export async function sfAs(c: GateContext, env: NodeJS.ProcessEnv, args: string[]) {
+export async function sfAs(
+  c: GateContext,
+  env: NodeJS.ProcessEnv,
+  args: string[],
+  label = { prefix: "Permissions", stage, check: "c4" },
+) {
   let stdout = "";
   const r = await runCommand(
     {
@@ -115,7 +120,11 @@ export async function sfAs(c: GateContext, env: NodeJS.ProcessEnv, args: string[
     c.processes,
     "oauth",
   );
-  check("c4", r.complete);
+  if (!r.complete)
+    console.error(
+      label.prefix + " check failed: " + label.stage + " " + label.check,
+    );
+  ensure(r.complete);
   // Successful output can carry tokens. Error output never does, and its
   // "code" field would otherwise become a "secret" that matches ordinary
   // evidence.
@@ -126,7 +135,8 @@ export async function sfAs(c: GateContext, env: NodeJS.ProcessEnv, args: string[
       ? json.name
       : "";
   console.error(
-    "Permissions sf " +
+    label.prefix +
+      " sf " +
       args.slice(0, 3).join(" ") +
       ": exit " +
       r.exitCode +
