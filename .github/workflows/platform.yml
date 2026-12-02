@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: platform-${{ github.ref }}
+  group: platform-${{ github.ref }}-${{ inputs.group }}
   cancel-in-progress: true
 jobs:
   groups:
@@ -70,14 +70,14 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.22.3'
           cache: npm
           cache-dependency-path: |
             web/package-lock.json
             compat/clients/node/package-lock.json
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.12.16'
       - run: go mod download
       - run: npm ci --prefix compat/clients/node --ignore-scripts
       - run: npm ci --prefix web --ignore-scripts
@@ -98,7 +98,7 @@ jobs:
           if-no-files-found: warn
   combine:
     needs: acceptance
-    if: always() && inputs.group == ''
+    if: ${{ !cancelled() && inputs.group == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

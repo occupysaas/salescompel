@@ -303,3 +303,116 @@ test("combine CLI rejects invalid input and publication failures with exit 2", a
   assert.equal(await readFile(out, "utf8"), "existing");
   assert.equal(await candidateAcceptanceMain(["combine"], {}), 2);
 });
+
+test("preflight-blocked groups remain present without supplying identity", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "acceptance-preflight-blocked-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const blocked = (group: GroupID) =>
+    aggregateReport(newReport(randomBytes(12).toString("hex"), "group", group));
+  for (const index of [0, 5, -1]) {
+    const inputs = sixGroups().map((r, i) =>
+      index === -1 || i === index ? blocked(r.group!) : r,
+    );
+    const before = structuredClone(inputs);
+    const files = inputs.map((_, i) => join(dir, `${index}-${i}.json`));
+    await Promise.all(
+      inputs.map((r, i) => writeFile(files[i], JSON.stringify(r))),
+    );
+    const out = join(dir, `summary-${index}.json`);
+    assert.equal(
+      await candidateAcceptanceMain(["combine", "--out", out, ...files], {}),
+      2,
+    );
+    const combined = JSON.parse(await readFile(out, "utf8"));
+    validateAcceptanceReport(combined);
+    assert.equal(combined.outcome, "blocked");
+    assert.equal(combined.acceptanceEligible, false);
+    assert.ok(combined.groups);
+    assert.equal(combined.groups.length, 6);
+    assert.deepEqual(
+      combined.bindings,
+      index === -1
+        ? inputs[0].bindings
+        : inputs.find((r) => r.bindings.revision)!.bindings,
+    );
+    for (const input of inputs.filter((r) => !r.bindings.revision)) {
+      assert.equal(
+        combined.groups.find((g) => g.group === input.group)!.outcome,
+        "blocked",
+      );
+      for (const id of groupGates(input.group!))
+        assert.ok(
+          ["not-run", "blocked"].includes(
+            combined.gates.find((g) => g.id === id)!.outcome,
+          ),
+        );
+    }
+    assert.deepEqual(inputs, before);
+  }
+});
+
+test("combine CLI explains rejections without exposing untrusted values", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "acceptance-combine-diagnostic-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let stderr = "";
+  t.mock.method(process.stderr, "write", (chunk: string) => {
+    stderr += chunk;
+    return true;
+  });
+  const secret = "PRIVATE_TOKEN_DO_NOT_PRINT";
+  const cases: [AcceptanceReport[], RegExp][] = [];
+  for (const field of ["revision", "source", "binary", "assets"] as const) {
+    const inputs = [passingGroup("api"), passingGroup("web")];
+    inputs[1].bindings[field] = "f".repeat(field === "revision" ? 40 : 64);
+    cases.push([
+      inputs,
+      new RegExp(`^combine: SOURCE: bindings\\.${field} differs`),
+    ]);
+  }
+  const tools = [passingGroup("api"), passingGroup("web")];
+  tools[1].bindings.tools.node = "24.23.0";
+  cases.push([tools, /^combine: SOURCE: bindings\.tools\.node differs/]);
+  const privateValue = [passingGroup("api"), passingGroup("web")];
+  privateValue[1].bindings.tools.node = secret;
+  cases.push([privateValue, /^combine: SOURCE: bindings\.tools\.node differs/]);
+  const privateKey = [passingGroup("api"), passingGroup("web")];
+  privateKey[1].bindings.tools[secret] = secret;
+  cases.push([privateKey, /^combine: SOURCE: bindings\.tools/]);
+  const duplicate = passingGroup("api");
+  cases.push([[duplicate, duplicate], /^combine: RESULT: duplicate group api/]);
+  cases.push([
+    [{ ...passingGroup("api"), extra: secret } as AcceptanceReport],
+    /^combine: RESULT: /,
+  ]);
+  for (const [index, [inputs, expected]] of cases.entries()) {
+    stderr = "";
+    const files = inputs.map((_, i) => join(dir, `${index}-${i}.json`));
+    await Promise.all(
+      inputs.map((r, i) => writeFile(files[i], JSON.stringify(r))),
+    );
+    const out = join(dir, `summary-${index}.json`);
+    assert.equal(
+      await candidateAcceptanceMain(["combine", "--out", out, ...files], {}),
+      2,
+    );
+    assert.match(stderr, expected);
+    assert.doesNotMatch(stderr, new RegExp(secret));
+    await assert.rejects(readFile(out));
+  }
+});
+
+test("empty preflight bindings cannot promote passed gates into full acceptance", () => {
+  const inputs = sixGroups();
+  inputs[0].bindings = newReport("a".repeat(24), "group", "database").bindings;
+  inputs[0] = aggregateReport(inputs[0]);
+  assert.equal(inputs[0].outcome, "blocked");
+  const combined = combineGroupReports(inputs);
+  assert.equal(combined.outcome, "blocked");
+  assert.equal(combined.acceptanceEligible, false);
+  assert.equal(
+    combined.gates.find((g) => g.id === "database")!.outcome,
+    "blocked",
+  );
+  assert.deepEqual(combined.bindings, inputs[1].bindings);
+  validateAcceptanceReport(combined);
+});

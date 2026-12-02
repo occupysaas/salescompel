@@ -16,7 +16,10 @@ import {
 } from "./candidate-acceptance-groups.ts";
 import type { Scope } from "./candidate-acceptance-contract.ts";
 import { publishAcceptanceReport } from "./candidate-acceptance-contract.ts";
-import { combineGroupReports } from "./candidate-acceptance-combine.ts";
+import {
+  combineGroupReports,
+  CombineRejection,
+} from "./candidate-acceptance-combine.ts";
 const say = (s: string) => process.stdout.write(s + "\n");
 export async function candidateAcceptanceMain(
   argv: string[],
@@ -65,7 +68,14 @@ async function executeCandidateAcceptance(
           : report.outcome === "failed"
             ? 1
             : 2;
-      } catch {
+      } catch (error) {
+        const category =
+          error instanceof CombineRejection ? error.message : "RESULT";
+        const reason =
+          error instanceof CombineRejection
+            ? error.reason
+            : "report input or output invalid";
+        process.stderr.write(`combine: ${category}: ${reason}\n`);
         return 2;
       }
     }

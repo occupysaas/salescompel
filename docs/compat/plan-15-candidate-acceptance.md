@@ -11,7 +11,8 @@ Contributors' pull requests trigger it automatically. The
 [Platform candidate workflow](../../.github/workflows/platform.yml) also runs
 on pushes to `plan-*` branches and on `workflow_dispatch`, with an optional
 `group` input. It does not run on pushes to `main`. A newer platform run on
-the same branch cancels the superseded run.
+the same branch with the same group selection cancels the superseded run.
+A single-group recheck does not cancel a full run.
 
 The matrix is generated from the harness registry, with these six groups:
 
@@ -27,11 +28,14 @@ The matrix is generated from the harness registry, with these six groups:
 Every group runs `bindings` first and `cleanup` last. The API gates share a
 server so restart can verify state created by OAuth and schema. Each matrix
 job has its own PostgreSQL 17 service and retains a sanitized JSON report in
-an `acceptance-<group>` artifact. The group job timeout is 20 minutes; the
-`groups` discovery and `combine` jobs each have a 10-minute timeout.
+an `acceptance-<group>` artifact. Acceptance jobs pin Node 24.22.3 and
+Python 3.12.16 so tool bindings match across runners. The group job timeout
+is 20 minutes; the `groups` discovery and `combine` jobs each have a
+10-minute timeout.
 
-For a complete run, `combine` runs even if a group fails, downloads the
-reports from that workflow run and checks their source and run bindings.
+For a complete run, `combine` runs even if a group fails, unless the workflow
+is cancelled. It downloads the reports from that workflow run and checks
+their source and run bindings.
 It requires the full set of gates, required coverage and verified cleanup
 before publishing a passing plan verdict. Missing group results block
 acceptance. The `candidate-acceptance-summary` artifact contains the merged

@@ -61,7 +61,7 @@ test("platform workflow runs only on plan branches, pull requests and dispatch",
   });
   assert.deepEqual(platform.permissions, { contents: "read" });
   assert.deepEqual(platform.concurrency, {
-    group: "platform-${{ github.ref }}",
+    group: "platform-${{ github.ref }}-${{ inputs.group }}",
     "cancel-in-progress": true,
   });
 });
@@ -171,7 +171,7 @@ test("combine job runs even when a group fails", () => {
   assert.ok(combine);
   assert.equal(combine["timeout-minutes"], 10);
   assert.equal(combine.needs, "acceptance");
-  assert.equal(combine.if, "always() && inputs.group == ''");
+  assert.equal(combine.if, "${{ !cancelled() && inputs.group == '' }}");
   const download = combine.steps.find(
     (step) => step.uses === "actions/download-artifact@v4",
   )!;
@@ -230,7 +230,7 @@ test("every acceptance group retains the platform tool and dependency setup", ()
     );
   }
   const node = steps.find((step) => step.uses === "actions/setup-node@v4")!;
-  assert.equal(node.with?.["node-version"], "24");
+  assert.equal(node.with?.["node-version"], "24.22.3");
   assert.equal(node.with?.cache, "npm");
   assert.match(
     String(node.with?.["cache-dependency-path"]),
@@ -250,7 +250,7 @@ test("every acceptance group retains the platform tool and dependency setup", ()
     steps.find((step) => step.uses === "actions/setup-python@v5")!.with?.[
       "python-version"
     ],
-    "3.12",
+    "3.12.16",
   );
   const runs = steps.map((step) => step.run ?? "").join("\n");
   for (const command of [
