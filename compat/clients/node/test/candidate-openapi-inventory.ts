@@ -262,6 +262,11 @@ export const expected = [
     "candidateStoredFields",
   ],
   [
+    "/services/data/v65.0/candidate/leads/{leadId}/convert",
+    "post",
+    "candidateConvertLead",
+  ],
+  [
     "/services/data/v65.0/sobjects/Account/describe",
     "get",
     "candidateDescribeAccount",

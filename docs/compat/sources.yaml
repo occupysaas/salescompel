@@ -673,3 +673,9 @@ sources:
     version: Rolling public Object Reference; review recorded in docs/compat/plan-37-leads-conversion.md
     claim: Lead sharing entries and access levels; candidate subset and unobserved details are qualified in D37
     extraction: documentation-reviewed
+  - id: leads-plan37-convert
+    url: https://developer.salesforce.com/docs/platform/api/guide/sforce-api-calls-convertlead.html
+    accessedAt: 2026-12-03
+    version: Rolling public SOAP API Developer Guide; review recorded in docs/compat/plan-37-leads-conversion.md
+    claim: Lead conversion arguments, permissions and results; candidate subset and unobserved details are qualified in D37
+    extraction: documentation-reviewed

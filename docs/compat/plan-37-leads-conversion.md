@@ -1,10 +1,10 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 to 4 are implemented: storage, catalog, seeded grants, the
-default layouts, the Convert Leads permission
-and the four Account and Contact target fields, the Lead write rules, Lead
-sharing with the Public Read/Write/Transfer default, and conversion inside the
-server. Nothing calls conversion yet: its route and the app are still missing.
+Status: 2026-12-03. Tasks 2 to 5 are implemented: storage, catalog, seeded
+grants, the default layouts, the Convert Leads permission and the four Account and Contact target fields, the Lead write rules, Lead
+sharing with the Public Read/Write/Transfer default, and conversion through
+`POST /services/data/v65.0/candidate/leads/{leadId}/convert`. The app does not
+offer conversion yet, and no unmodified client has run against it.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -193,6 +193,12 @@ choice of code where the list is silent, are `assumed` (G37-03).
 | Missing permission, or no Edit on a readable record | 403 | `INSUFFICIENT_ACCESS_OR_READONLY` | code documented |
 
 Messages are written for the candidate. Each names the argument or field.
+
+The route refuses an unknown argument, a duplicate, a wrong type and a name in
+the wrong case with 400 `JSON_PARSER_ERROR` (`assumed`). That includes
+`sendNotificationEmail` and the arguments documented as internal or for person
+accounts. An empty ID is `MALFORMED_ID`. `null` means that an argument is absent,
+and so does an empty `opportunityName`.
 
 ## Prefixes
 

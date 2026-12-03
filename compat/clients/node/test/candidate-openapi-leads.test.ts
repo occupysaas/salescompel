@@ -82,3 +82,63 @@ test("lead schemas accept the supported fields and refuse conversion fields", as
     true,
   );
 });
+
+test("the conversion route accepts only the supported documented arguments", async () => {
+  const { createCandidateTrafficValidator } =
+    await import("../src/candidate-openapi-traffic.ts");
+  const v = await createCandidateTrafficValidator(await loadCandidateOpenAPI());
+  const result = {
+    leadId: "00Q000000000001AAA",
+    accountId: "001000000000001AAA",
+    contactId: "003000000000001AAA",
+    opportunityId: "006000000000001AAA",
+    success: true,
+    errors: [],
+  };
+  const validate = (
+    request: Record<string, unknown>,
+    response: Record<string, unknown> = result,
+  ) =>
+    v.validate({
+      method: "POST",
+      path: "/services/data/v65.0/candidate/leads/00Q000000000001AAA/convert",
+      request: {
+        contentType: "application/json",
+        body: Buffer.from(JSON.stringify(request)),
+      },
+      response: {
+        status: 200,
+        contentType: "application/json",
+        body: Buffer.from(JSON.stringify(response)),
+      },
+    });
+  for (const request of [
+    { convertedStatus: "Qualified" },
+    {
+      convertedStatus: "Qualified",
+      accountId: "001000000000001",
+      contactId: "003000000000001AAA",
+      opportunityId: null,
+      opportunityName: null,
+      ownerId: "005000000000001AAA",
+      doNotCreateOpportunity: true,
+      overwriteLeadSource: false,
+    },
+  ]) {
+    const checked = validate(request, { ...result, opportunityId: null });
+    assert.deepEqual([checked.requestIssues, checked.responseIssues], [[], []]);
+  }
+  for (const request of [
+    {},
+    { convertedStatus: null },
+    { convertedStatus: "Qualified", sendNotificationEmail: true },
+    { convertedStatus: "Qualified", opportunityName: "x".repeat(81) },
+    { convertedStatus: "Qualified", doNotCreateOpportunity: "true" },
+  ])
+    assert.deepEqual(validate(request).requestIssues, ["request-schema"]);
+  assert.deepEqual(
+    validate({ convertedStatus: "Qualified" }, { ...result, success: false })
+      .responseIssues,
+    ["response-schema"],
+  );
+});

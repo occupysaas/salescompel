@@ -309,6 +309,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeJSON(w, 200, map[string]any{"storedFields": stored})
 			return
 		}
+		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "leads" && parts[3] == "convert" {
+			serveConvertLead(s, p, w, r, parts[2], o.now())
+			return
+		}
 		if parts[0] != "sobjects" {
 			writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 			return

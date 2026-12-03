@@ -391,11 +391,11 @@ Convert Leads permission and the four target fields.
   `compat/clients/node/src/candidate-openapi-operations.ts`
 - Test: `internal/platform/http_lead_convert_test.go`
 
-- [ ] Write failing tests: success with each argument, each error from Task 1,
+- [x] Write failing tests: success with each argument, each error from Task 1,
   wrong method, unknown or mistyped argument, missing scope, API Enabled off, and
   a hidden lead answering like an unknown one.
-- [ ] Implement, and describe the route in the OpenAPI file with `x-source`.
-- [ ] Run the focused checks. Commit: `feat: add the lead conversion route`.
+- [x] Implement, and describe the route in the OpenAPI file with `x-source`.
+- [x] Run the focused checks. Commit: `feat: add the lead conversion route`.
 
 ### Task 6: Web app
 

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/soql"
 )
 
@@ -163,9 +164,12 @@ func (c *conversion) arguments(ctx context.Context) error {
 	case utf8.RuneCountInString(in.OpportunityName) > maxOpportunityName:
 		return fieldProblem("STRING_TOO_LONG", "opportunityName holds at most 80 characters", "opportunityName")
 	}
-	converted, err := convertedLeadStatus(ctx, c.db, c.p, in.ConvertedStatus)
-	if err != nil {
-		return err
+	// The database refuses text such as a NUL character, which no status has.
+	converted := fieldtype.ValidText(in.ConvertedStatus, 255)
+	if converted {
+		if converted, err = convertedLeadStatus(ctx, c.db, c.p, in.ConvertedStatus); err != nil {
+			return err
+		}
 	}
 	if !converted {
 		return conflict("convertedStatus must be a lead status for converted leads", "convertedStatus")

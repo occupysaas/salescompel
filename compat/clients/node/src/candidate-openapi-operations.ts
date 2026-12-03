@@ -262,6 +262,12 @@ export const candidateOperations: readonly (readonly [
     ["200"],
   ],
   [
+    base + "/candidate/leads/{leadId}/convert",
+    "post",
+    "candidateConvertLead",
+    ["200"],
+  ],
+  [
     base + "/sobjects/{object}/describe",
     "get",
     "candidateDescribeDynamic",

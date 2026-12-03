@@ -2095,6 +2095,47 @@ paths:
           schema:
             type: string
             pattern: ^[A-Za-z][A-Za-z0-9_]*$
+  /services/data/v65.0/candidate/leads/{leadId}/convert:
+    post:
+      operationId: candidateConvertLead
+      x-source:
+        - https://developer.salesforce.com/docs/platform/api/guide/sforce-api-calls-convertlead.html
+      description: "Candidate-only route, not a Salesforce resource: converts one lead into an account, a contact and, unless declined, an opportunity, in one transaction. Salesforce documents conversion as the SOAP call convertLead(); the argument and result names are the documented ones. It needs Convert Leads, Edit on Lead, and Create and Edit on Account, Contact and, unless declined, Opportunity. A converted lead returns 400 CANNOT_UPDATE_CONVERTED_LEAD."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadConvertResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeadConvertRequest"
+      parameters:
+        - name: leadId
+          description: Accepts a 15 or 18 character lead ID. Malformed, wrong-prefix, unknown and hidden IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
   /services/data/v65.0/sobjects/UserRole/describe:
     get:
       operationId: candidateDescribeUserRole
@@ -9611,6 +9652,71 @@ components:
           enum:
             - Read
             - Edit
+    LeadConvertRequest:
+      type: object
+      additionalProperties: false
+      description: null means the argument is absent. A name that appears twice, also in another case, is refused.
+      required:
+        - convertedStatus
+      properties:
+        convertedStatus:
+          type: string
+          minLength: 1
+          description: A LeadStatus ApiName with IsConverted true.
+        accountId:
+          type: [string, "null"]
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Existing account to convert into. Only its empty fields are filled.
+        contactId:
+          type: [string, "null"]
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Existing contact of that account. Needs accountId.
+        opportunityId:
+          type: [string, "null"]
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Existing opportunity of that account. Needs accountId and excludes opportunityName.
+        opportunityName:
+          type: [string, "null"]
+          maxLength: 80
+          description: Name of the new opportunity. Absent or empty, the lead's company is used.
+        ownerId:
+          type: [string, "null"]
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Owner of new records. The lead's owner by default.
+        doNotCreateOpportunity:
+          type: [boolean, "null"]
+          description: Convert without an opportunity. Excludes opportunityId and opportunityName.
+        overwriteLeadSource:
+          type: [boolean, "null"]
+          description: Replace the LeadSource of the existing contact. Needs contactId.
+    LeadConvertResult:
+      type: object
+      additionalProperties: false
+      required:
+        - leadId
+        - accountId
+        - contactId
+        - opportunityId
+        - success
+        - errors
+      properties:
+        leadId:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        accountId:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        contactId:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        opportunityId:
+          type: [string, "null"]
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        success:
+          const: true
+        errors:
+          type: array
+          maxItems: 0
   responses:
     Error:
       description: |
