@@ -1,8 +1,9 @@
 # Plan 42 — List views and search: observations and decisions
 
-Status: Task 1 observation record, 2026-12-03; runtime Tasks 2–11 are pending.
-This is an implementation contract, not parity certification or a claim that
-candidate acceptance has passed.
+Status: implementation record, 2026-12-03; Tasks 2–10 implemented on the
+Plan 42 branch, with Task 11 documenting the result. Full candidate acceptance
+and Playwright verification remain CI-only and pending. This record does not
+claim Salesforce parity certification or a completed CI run.
 
 Design: [approved Plan 42 spec](../superpowers/specs/2026-12-03-plan-42-list-views-search-design.md).
 Plan: [implementation plan](../superpowers/plans/2026-12-03-plan-42-list-views-search.md).
@@ -66,7 +67,7 @@ explicit overrides must be consumed by later tasks instead of the older text.
 | Envelope | `{"searchRecords":[{"attributes":{"type":"Account","url":"/services/data/v65.0/sobjects/Account/<AccountId>"},"Name":"Zephyrine Probe Co"}]}` | observed | F5; FIND with RETURNING Account(Name) does not implicitly add Id. |
 | Without RETURNING | Each record has only attributes and Id; flat array, cross-object relevance order (Contact before Account in capture). | observed | F5; object scope differs per F14. |
 | With RETURNING | Flat array grouped in RETURNING object order (Account then Contact in capture). Rank within each object unless its ORDER BY is supplied. | observed | F5; rank-within-group is the controller's candidate ruling. |
-| Candidate relevance | Best readable-field ts_rank_cd plus Name boost, then LastModifiedDate DESC, then Id. | assumed | Approved candidate ranking; no Salesforce ranking parity claim. |
+| Candidate relevance | Best readable-field ts_rank_cd plus Name boost, then LastModifiedDate DESC only if that field exists in the object's catalog, then Id ASC. No object has LastModifiedDate today. | assumed | SalesCompel's own order, not Salesforce parity; Plan 30 adds audit fields (G42-43). Explicit ORDER BY skips ranking (G42-45). |
 | Defaults | Overall 2,000; per object 200. Limits and offset apply after permissions, never consume slots for hidden rows. | assumed | Approved design defaults, not established by the small fixture. |
 
 Redacted capture excerpt (HTTP 200, no RETURNING):
@@ -214,6 +215,44 @@ Redacted /recent excerpt (HTTP 200):
 | --- | --- | --- | --- |
 | Since 2026-12-02 through 2026-12-03: search, list views, recent items | Pending maintainer review; no conclusion about changes or absence of changes. | assumed | No web access permitted for this task. G42-39, analogous to Plan 38 G38-04; review [release changes][changes] and [API changes][api-changes]. |
 
+## Implemented behavior (2026-12-03)
+
+The D42-01–07 tables retain Task 1's `observed`, `documented` and `assumed`
+statuses. Implementation and local tests do not upgrade reference evidence.
+The following describes candidate behavior built in Tasks 2–10, not new
+Salesforce observations.
+
+| Area | Implemented candidate behavior | Contract / evidence status |
+| --- | --- | --- |
+| Object scope | Describe exposes `searchable`. Account, Contact, Opportunity and custom objects are searchable and receive built-in views. Setup/sharing objects and OpportunityStage, OpportunityHistory and OpportunityContactRole are excluded. | D42-03/06 observed reference scope; catalog policy assumed, G42-29. |
+| Index | `sc_search.field_terms` stores a `simple` tsvector per tenant/record/field, field class and object ID, keyed by tenant/record/field with a GIN terms index and forced tenant RLS. Name/string/textarea/email/phone/url follow F7–F9; picklists are excluded. | D42-03 observed field findings; storage assumed candidate design. |
+| Maintenance | Generic create/update synchronizes in the record transaction, including Composite and Collections. Delete collects master-detail descendants and removes index rows in that transaction. Searchable field addition indexes existing values; field deletion removes terms. FLS changes need no reindex. | Assumed candidate design; Plan 30 must retain these hooks for lifecycle changes. |
+| Startup | `BackfillSearch` completes missing tenant backfills before serving requests; completion is stored in `sc_search.backfill`. App-only, unprovisioned tenants stay unmarked. Migration 0013 grants the records role only `SELECT(id)` on `public.tenants` for enumeration; catalog/record/index reads stay in tenant transactions under forced RLS. Production statistics rely on autovacuum/autoanalyze; the records role cannot ANALYZE. | Assumed operational policy, G42-48/49. Migration numbers are finalized at merge under CONTRIBUTING.md. |
+| Search API | GET `search` implements the SOSL subset; GET `parameterizedSearch` escapes raw input. Readable fields alone contribute matches/rank; records load through Plan 29 sharing/FLS before limits and offsets count. Explicit unreadable objects/fields fail safely. | D42-01–04 retain their individual Task 1 statuses; no-echo wording remains candidate policy. |
+| Terms and order | Case-insensitive words, adjacent phrases, AND/OR/AND NOT, grouping and suffix prefixes; AND must match within one field. Without explicit ORDER BY, use the best readable-field rank plus Name boost, conditional LastModifiedDate DESC, then Id ASC. With ORDER BY, match membership only and let SOQL apply the requested order. | Term syntax observed in D42-03; ranking and per-field AND are assumed candidate choices, G42-43–45. |
+| Saved view storage | `sc_ui.list_views` uses tenant RLS, deterministic 00B built-in IDs, unique developer names per object, owner, Private/Everyone visibility, scope, typed filter JSON, columns, one sort and audit data. Up to 10 ANDed filters and 15 columns; compile through Plan 29. | D42-05 observed wire shapes; storage/limits assumed, G42-31–33. |
+| View permissions | Private views belong to their owner; Everyone views and built-ins are visible to object readers. Manage Public List Views governs public changes and built-in customization; built-ins cannot be renamed/deleted. Unreadable filter fields fail INVALID_FIELD; unreadable columns are omitted. | Assumed candidate security policy; D42-05 observed shapes do not establish write parity. |
+| View APIs | Salesforce-shaped collection/individual/describe/results reads; candidate POST/PATCH/DELETE definitions, GET `candidate/sobjects/{o}/listviews[/{id}]`, and GET `candidate/sobjects/{o}/listviews/{id}/soql`. Definition GET refuses unreadable filter fields, omits unreadable columns and other users' owner IDs; PATCH preserves hidden stored columns. Deleting a custom field strips it from every view's columns/filters/sort in the same transaction. | D42-05 observed read shapes; candidate definition/FLS and deletion policies assumed, G42-46/47. |
+| Recent storage and reads | `sc_ui.recent_views` has tenant RLS and tenant/user/record primary key, object ID and viewed_at. FOR VIEW records root record identities only, prunes to 200 per user/object and records none for COUNT(). GET /recent defaults to 200, rechecks sharing/FLS and returns newest first. Create does not record views. | D42-06 keeps observed FOR VIEW/response findings and assumed retention/aggregate details; G42-25–28. |
+| Recently Viewed view | Describe reports Name ascending per D42-05, independent of saved sort. Results are newest first; candidate soql returns security-filtered `recentIds` newest first, which the web uses to reorder query rows after collecting pages. | Observed describe ordering; candidate recency/query behavior assumed, G42-38. |
+| Web | Saved-view picker/editor and columns, filters, visibility and sort; record pages issue FOR VIEW. Global search uses parameterizedSearch, per-object results and load more, recent items for empty input, keyboard/IME handling and live announcements, with en/de/es/fr/pt_BR strings. | Candidate implementation; D42-04 observed raw-input contract and D42-06 observed recent shape. Browser acceptance remains pending CI. |
+
+Ranking is **SalesCompel's own order, not Salesforce parity**. No hidden field
+contributes a match or boost; sharing removes hidden records before visible
+limits are counted. Multi-term AND operates within a field's tsvector rather
+than combining terms from different fields of a record (G42-44).
+
+Task 10 local performance evidence: p95 at 50,000 indexed records, all
+matching, LIMIT 25 per object across Account/Contact/Opportunity (75 results),
+20 searches per path: **257 ms unordered, 209 ms ordered**. Both were below
+the unchanged 300 ms threshold. These are local measurements, not CI results.
+The final dedicated non-race rerun measured 255/213 ms. Fixture setup explicitly
+ANALYZEs as the test operator before timing; runtime still relies on
+autovacuum/autoanalyze. CI's database gate passes `SEARCH_PERF=1` to a dedicated
+non-race invocation of `TestSearchPerformance`; the race suite deliberately
+skips timing. Full acceptance, browser journeys and CI performance remain
+pending (G42-50).
+
 ## Gaps
 
 Owner plan means follow-up responsibility, not an expansion of that plan's
@@ -246,10 +285,10 @@ and highlight syntax are accepted; their unimplemented enrichment is separate.
 | G42-22 | Parent lookup names not indexed on child | observed | Plan 42 follow-up. |
 | G42-23 | Extra Salesforce default list views not seeded | observed | Plan 42 follow-up; D42-05 enumerates them. |
 | G42-24 | Recently used listviews/recent absent | observed | Plan 42 follow-up; distinct from /recent records. |
-| G42-25 | Record creation does not record a view | observed | Plan 42 follow-up. |
-| G42-26 | LastViewedDate absent | observed | Plan 42 follow-up. |
+| G42-25 | Record creation does not record a view | observed | Plan 30 lifecycle follow-up. |
+| G42-26 | LastViewedDate absent | observed | Plan 30 audit-field follow-up. |
 | G42-27 | RecentlyViewed object absent | assumed | Plan 42 follow-up. |
-| G42-28 | FOR REFERENCE and LastReferencedDate absent | assumed | Plan 42 follow-up. |
+| G42-28 | FOR REFERENCE and LastReferencedDate absent | assumed | Plan 30 lifecycle/audit follow-up. |
 | G42-29 | Setup objects excluded from search and /recent | observed | Plan 42 follow-up; Searchable flag deliberately limits scope. |
 | G42-30 | Numbers/dates, formulas, encrypted, long/rich text not indexed | assumed | Plan 42 follow-up; unsupported field types. |
 | G42-31 | View sharing only Private/Everyone; no groups/roles | assumed | Plan 42 follow-up. |
@@ -259,11 +298,19 @@ and highlight syntax are accepted; their unimplemented enrichment is separate.
 | G42-35 | Inline list editing, charts, Kanban, split view absent | assumed | Plan 42 follow-up. |
 | G42-36 | Ranking is candidate relevance, not Salesforce parity | assumed | Plan 42 owns stable ordering documentation and performance evidence. |
 | G42-37 | Error wording omits Salesforce excerpts/terms | observed | Plan 42 owns no-echo divergence; reuse Plan 29 object/field messages. |
-| G42-38 | describe.query uses WHERE/Id IN instead of USING SCOPE; Recent orders newest first instead of captured Name ASC | observed | Plan 42 owns executable candidate SOQL and explicit ordering divergence. |
+| G42-38 | describe.query uses WHERE/Id IN instead of USING SCOPE; Recent describe reports Name ASC while results are newest first and candidate soql returns recentIds for web ordering | observed | Plan 42 owns executable candidate SOQL and explicit ordering divergence. |
 | G42-39 | Changelog review incomplete since 2026-12-02 | assumed | Plan 42 maintainer review pending, like G38-04; no claim of no changes. |
 | G42-40 | Exact CLI version, admin profile name and large-fixture limit clamp unverified | assumed | Plan 42 owns evidence follow-up; no certification inferred from small probes. |
 | G42-41 | Picklist values not searched | observed | Plan 42 owns exclusion under F7; one trial picklist is not universal Salesforce coverage. |
 | G42-42 | Numeric/temporal list-column ascending/descending labels are assumed candidate values (High to Low/Low to High; Newest to Oldest/Oldest to Newest); only string Z-A/A-Z was observed | assumed | Plan 42 reference-label follow-up. |
+| G42-43 | Ranking uses LastModifiedDate DESC only when the catalog has that field; none today, so ties fall through to Id ASC | assumed | Plan 30 adds system/audit fields. |
+| G42-44 | Multi-term AND must match within one field, not across fields of a record | assumed | unassigned. |
+| G42-45 | Explicit ORDER BY skips relevance ranking; matches establish membership and SOQL supplies the requested order | assumed | unassigned; intentional candidate execution policy. |
+| G42-46 | Custom-field deletion strips that field from every list view's columns/filters/sort; dropping a filter widens the view, while sharing/FLS still apply | assumed | unassigned; candidate metadata-deletion policy. |
+| G42-47 | Candidate definition GET refuses unreadable filter fields (INVALID_FIELD), omits unreadable columns; PATCH preserves hidden stored columns | assumed | unassigned; candidate editor security contract. |
+| G42-48 | Migration 0013 exposes tenant IDs to the records role via SELECT(id) on public.tenants for startup search backfill only | assumed | unassigned; least-privilege operational tradeoff, migration number finalized at merge. |
+| G42-49 | Search backfill blocks startup and scales with tenant data; production relies on autovacuum/autoanalyze because the records role cannot ANALYZE | assumed | unassigned; upgrade/startup and statistics operations. |
+| G42-50 | Local 50,000-record p95 evidence is not CI verification; full candidate acceptance, browser and SEARCH_PERF=1 performance gates pending | assumed | Plan 42 CI verification before merge. |
 
 ## Sources
 
