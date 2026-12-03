@@ -21,13 +21,13 @@ Object Reference pages are rolling documentation, not a pinned org describe.
 - `documented`: the fetched public source supports the stated fact.
 - `assumed`: a concrete candidate choice, inference, or unverified detail;
   its reason accompanies the row. An inaccessible source is never treated
-  as verification. The subsequent trial observation below adds `observed` evidence.
+  as verification.
+- `observed`: supplied public API captures establish the stated behavior in the trial org.
 
 Object Reference pages and two Help articles yielded substantive content.
 Some other Help URLs yielded only a loading/CSS-error shell. Search results
 helped locate sources; successful full-page reads are distinguished below.
 G38-03 now covers the remaining unobserved details.
-- `observed`: supplied public API captures establish the stated behavior in the trial org.
 
 ### Changelog review
 
@@ -84,32 +84,30 @@ An update can omit required fields. References accept Salesforce IDs (18
 characters served; standard 15-character input handling remains shared).
 Precision uses total digits, scale. `—` means not applicable.
 
-The table preserves the original approved candidate tuples (`assumed` at the
-initial review). The trial section below supersedes their pending-observation
-notes, records matched tuples as `observed`, and identifies the Name label
-and forecast write-flag differences. [Opportunity][opportunity] supplies types and
-write capabilities and [Opportunity Fields][fields] supplies several limits,
-but no authenticated describe confirms the complete label/length/flags
-tuple. These are concrete candidate metadata inputs. Picklist length 255
+Rows were `assumed` at the initial review and are now `observed` against the
+trial describe (see Trial observation); the Name label and forecast write flags
+are recorded differences. [Opportunity][opportunity] supplies types and
+write capabilities and [Opportunity Fields][fields] supplies several limits;
+the trial describe confirms the label/length/flags tuples. Picklist length 255
 is the candidate describe/storage width, not a claim about Help's 40-character
 configured-value limit. The table does not add fields outside the spec.
 
 | API name | label | type | length/precision | required | createable | updateable | Status | Source / reason |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Name | Opportunity Name | string | 120 | true | true | true | assumed | [Opportunity][opportunity], [fields][fields] (120); complete describe tuple pending. |
-| AccountId | Account ID | reference(Account) | 18 | false | true | true | assumed | [Opportunity][opportunity] marks lookup nullable; API rules take precedence over page-layout requirements in Help. Label/width unobserved. |
-| OwnerId | Owner ID | reference(User) | 18 | false | true | true | assumed | [Opportunity][opportunity]; existing Plan 34 owner/default conventions, no org describe. |
-| CloseDate | Close Date | date | — | true | true | true | assumed | [Opportunity][opportunity]; required by approved spec; tuple unobserved. |
-| Amount | Amount | currency | 18,2 | false | true | true | assumed | [Opportunity][opportunity]; single-currency candidate precision chosen without describe. |
-| StageName | Stage | picklist (unrestricted) | 255 | true | true | true | assumed | [Opportunity][opportunity], [fields][fields]; restrictedPicklist=false observed; describe lists six active values. |
-| Probability | Probability (%) | percent | 3,0 | false | true | true | assumed | [Opportunity][opportunity], [fields][fields]; integer percentage precision unobserved. |
-| Type | Opportunity Type | picklist | 255 | false | true | true | assumed | [Opportunity][opportunity], [fields][fields]; width/label unobserved. |
-| LeadSource | Lead Source | picklist | 255 | false | true | true | assumed | [Opportunity][opportunity], [fields][fields]; width unobserved. |
-| NextStep | Next Step | string | 255 | false | true | true | assumed | [Opportunity][opportunity], [fields][fields] (255); tuple unobserved. |
-| Description | Description | textarea | 32000 | false | true | true | assumed | [Opportunity][opportunity], [fields][fields] (32 KB); exact character limit pending describe. |
-| IsClosed | Closed | boolean | — | false | false | false | assumed | [Opportunity][opportunity]; derived by spec, label/flags pending describe. |
-| IsWon | Won | boolean | — | false | false | false | assumed | [Opportunity][opportunity]; derived by spec, label/flags pending describe. |
-| ForecastCategoryName | Forecast Category | picklist | 255 | false | false | false | assumed | Candidate deliberately makes it derived/read-only; [Opportunity][opportunity] and [mapping][mapping] allow Salesforce edits. G38-05. |
+| Name | Opportunity Name | string | 120 | true | true | true | observed | Type, length and flags matched the trial describe, 2026-12-02; the trial label is `Name`, not `Opportunity Name` (recorded difference, not changed). |
+| AccountId | Account ID | reference(Account) | 18 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| OwnerId | Owner ID | reference(User) | 18 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| CloseDate | Close Date | date | — | true | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| Amount | Amount | currency | 18,2 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| StageName | Stage | picklist (unrestricted) | 255 | true | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| Probability | Probability (%) | percent | 3,0 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| Type | Opportunity Type | picklist | 255 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| LeadSource | Lead Source | picklist | 255 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| NextStep | Next Step | string | 255 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| Description | Description | textarea | 32000 | false | true | true | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| IsClosed | Closed | boolean | — | false | false | false | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| IsWon | Won | boolean | — | false | false | false | observed | Matched the trial describe, 2026-12-02 (see Trial observation). |
+| ForecastCategoryName | Forecast Category | picklist | 255 | false | false | false | observed | Candidate keeps it derived/read-only; the trial describe shows createable/updateable true and restricted (G38-05). |
 
 Id and the shared system/audit fields retain the existing platform contract;
 this table defines the new business fields, not a replacement for that base.
@@ -291,7 +289,8 @@ The maintainer supplied captures from an authorized Salesforce trial reporting O
 
 Findings retained for later plans, with no implementation in this follow-up:
 
-- **G38-02, observed:** deleting an account deletes open opportunities; a closed-won opportunity prevents deletion. The observed refusal starts `Your attempt to delete <name> could not be completed because some opportunities in that account were closed won…`. The candidate always refuses while opportunities exist.
+- **G38-02, observed:** deleting an account deletes open opportunities; a closed-won opportunity prevents deletion. The observed refusal starts `Your attempt to delete <name> could not be completed because some opportunities in that account were closed won…`. The candidate always refuses while opportunities exist. Evidence: separate CLI probes on 2026-12-02 (delete refused with a closed-won opportunity; deleting an account with only an open opportunity left that opportunity `IsDeleted = true`), not part of the saved REST capture file.
+- **Same stage resent on a record at a now-inactive classic stage:** the candidate re-derives ForecastCategoryName from the inactive stage row (for example `Commit` becomes `Closed`) and writes a history row, while Probability is kept. Salesforce behavior for this case was not observed (`assumed`). The web app sends only changed fields, so only API clients that resend StageName see it.
 - **G38-05, observed:** ForecastCategoryName is createable, updateable and restricted; the candidate derives it and rejects client writes.
 - **G38-06, observed:** winning moved CloseDate from `2027-06-30` to the current date; candidate date automation remains absent.
 - **Observed:** the Name label differs, and OpportunityHistory exposes `PrevAmount`, `PrevCloseDate` and `ExpectedRevenue`, outside our subset.
