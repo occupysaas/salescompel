@@ -92,7 +92,7 @@ Steps, all inside one savepoint:
      given with `DoNotCreateOpportunity`.
    - `OverwriteLeadSource` needs ContactId.
    - OpportunityName is at most 80 characters.
-3. **Lock the lead** (`FOR UPDATE`), check the caller's Edit access, and refuse
+3. **Lock the lead** (`FOR NO KEY UPDATE`), check the caller's Edit access, and refuse
    a lead that is already converted.
 4. **Account.** Create one named after Company, or lock the given one, check
    Edit access and fill only its empty fields. Each empty part of an
@@ -325,7 +325,7 @@ Convert Leads permission and the four target fields.
   - each default at Read, Edit, Transfer and Delete
   - ownership, hierarchy, LeadShare and owner rules under Private
   - `ReadEditTransfer` refused for Account, Contact and Opportunity
-- [x] The hook locks the lead `FOR UPDATE` before it checks IsConverted.
+- [x] The hook locks the lead `FOR NO KEY UPDATE` before it checks IsConverted.
 - [x] Implement. An organization-wide default the code does not know must keep
   granting nothing.
 - [x] Run the focused checks. Commit: `feat: enforce lead write rules and sharing`.
@@ -349,9 +349,10 @@ Convert Leads permission and the four target fields.
 - System values reach a new record only through `hookCreateWith` or
   `insertSystemRecord`, and only `lead_convert.go` calls them. The lead's own
   conversion fields go through `updateRecord`.
-- The lead is locked `FOR UPDATE`. An existing account and contact are locked
-  `FOR NO KEY UPDATE`: the foreign keys of other writers take `KEY SHARE` on
-  them, which a plain `FOR UPDATE` would block and turn into a deadlock.
+- The lead and an existing account and contact are locked `FOR NO KEY UPDATE`:
+  the foreign keys of other writers, also of custom lookups to Lead, take
+  `KEY SHARE` on them, which a plain `FOR UPDATE` would block and could turn into
+  a deadlock.
 
 - [x] Write failing tests:
   - new account, contact and opportunity: every row of the mapping table
@@ -430,24 +431,33 @@ keeps every assertion.
 
 **Files:**
 - Create: `compat/clients/node/src/candidate-leads.ts`,
-  `compat/clients/node/test/candidate-leads.test.ts`, `web/test/leads.spec.ts`
+  `compat/clients/node/test/candidate-leads.test.ts`,
+  `compat/clients/node/test/candidate-lead-fixtures.test.ts`,
+  `web/test/leads.spec.ts`
 - Modify: `compat/clients/node/src/candidate-oauth-worker.ts`,
   `candidate-acceptance-contract.ts`, `candidate-acceptance-fixtures.ts`,
   `candidate-acceptance-browser-coverage.ts`,
   and the Python probe in `compat/clients/python/probe.py`
+- Modify, to share Plan 38's and Plan 34's helpers:
+  `candidate-opportunities.ts`, `candidate-opportunity-cli.ts`,
+  `candidate-opportunity-diagnostics.ts`, `candidate-sharing.ts`
+- Modify: `web/test/helpers/candidate-fixtures.ts`,
+  `web/test/helpers/app-session.ts`, `web/playwright.config.ts`,
+  `web/tsconfig.json`
 - Modify: `docs/compat/plan-37-leads-conversion.md`,
   `docs/compat/ui/navigation-inventory.md`, `docs/paths/plan-41-campaigns.md`
   (Lead exists), the OpenSpec `tasks.md`
 
-- [ ] `candidate-oauth-worker.ts` is at 490 of 500 lines. Split it first, in a
-  commit that only moves code.
-- [ ] Client steps: describe, create, query LeadStatus, convert through the
+- [x] `candidate-oauth-worker.ts` was at 490 of 500 lines. The lead steps add two
+  lines, so it isn't split here: CONTRIBUTING.md asks for a split in its own pull
+  request.
+- [x] Client steps: describe, create, query LeadStatus, convert through the
   client's generic request call, query the results, refused edits of a converted lead, and conversion by role.
-- [ ] Browser journey in English and Hebrew: create a lead, convert it, open the
+- [x] Browser journey in English and Hebrew: create a lead, convert it, open the
   account, contact and opportunity, and check the lead is read-only.
-- [ ] Finish the record: what is enforced, the remaining gaps, and the evidence.
+- [x] Finish the record: what is enforced, the remaining gaps, and the evidence.
   Nothing that only runs in CI is recorded as passed before CI has run it.
-- [ ] Run all local checks and the final review. Commit:
+- [x] Run all local checks and the final review. Commit:
   `test: add lead acceptance steps and finish Plan 37 docs`.
 
 ## Done when

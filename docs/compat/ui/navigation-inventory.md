@@ -210,7 +210,7 @@ Tax Rates · Tax Treatment Items · Tax Treatments · User Provisioning Requests
 Video Call Participants · Video Calls · Voice Calls · Work Plan Templates ·
 Work Plans · Work Step Templates · Your Account
 
-## SalesCompel implementation status (2026-12-02)
+## SalesCompel implementation status (2026-12-03)
 
 Plan 38 makes **Sales → Opportunities** live when the caller's queryable
 catalog includes Opportunity. It opens `/o/Opportunity`, with record/create
@@ -224,6 +224,13 @@ reference observation. See the [Plan 38 implementation and evidence record](../p
 and [navigation implementation](../../../web/src/app/navigation.ts).
 Opportunity browser coverage is added; first run in CI on
 plan-38-opportunities. It has not run yet.
+
+Plan 37 makes **Leads** live in the same way, under Sales and Marketing. The
+tab opens `/o/Lead`, one list of every unconverted lead the user can read. The
+reference sub-menu entries (All Open Leads, My Unread Leads, Today's Leads) are
+not implemented. Lead records offer Convert. See the
+[Plan 37 record](../plan-37-leads-conversion.md). Its browser journeys first run
+in CI on plan-37-leads-conversion and have not run yet.
 
 ## Next steps
 

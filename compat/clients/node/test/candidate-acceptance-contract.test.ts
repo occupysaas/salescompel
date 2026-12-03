@@ -310,6 +310,12 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "opportunities/history-refused",
     "opportunities/jsforce-account-share",
     "opportunities/python-hierarchy",
+    "leads/jsforce-describe",
+    "leads/jsforce-convert",
+    "leads/python-convert",
+    "leads/cli-create",
+    "leads/converted-refused",
+    "leads/jsforce-by-role",
   ];
   const base: ParsedResult = {
     schemaVersion: 1,

@@ -29,6 +29,15 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
+    if sys.argv[1:] == ['--lead-convert']:
+        # The candidate route through the public REST call; the parent checks the result.
+        try:
+            path = 'candidate/leads/' + os.environ['COMPAT_PROBE_LEAD'] + '/convert'
+            print(json.dumps(sf.restful(path, method='POST', data=os.environ['COMPAT_PROBE_BODY'])))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     try:
         name = 'SC ' + os.environ['COMPAT_RUN_ID'] + ' python'
         with open(os.environ['COMPAT_PROBE_JOURNAL'], 'a', encoding='utf-8') as journal:

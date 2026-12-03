@@ -1,11 +1,8 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 to 6 are implemented: storage, catalog, seeded
-grants, the default layouts, the Convert Leads permission, the four Account and
-Contact target fields, the Lead write rules, Lead sharing with the Public
-Read/Write/Transfer default, conversion through
-`POST /services/data/v65.0/candidate/leads/{leadId}/convert`, and the app's Leads
-tab and Convert dialog. No unmodified client has run against it yet.
+Status: 2026-12-03. Tasks 1 to 7 are implemented. The acceptance steps with
+unmodified clients and the browser journeys are written, but they run only in CI
+and have not run yet, so nothing here records them as passed.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -207,9 +204,10 @@ Every row is `assumed`: candidate behavior, designed without the reference UI.
 
 | Question | Decision |
 | --- | --- |
-| Which leads does the Leads tab list? | Every unconverted lead the user can read. Converted leads stay reachable by link and query. If the user can't read IsConverted, the list is not filtered |
+| Which leads does the Leads tab list? | Every unconverted lead the user can read. Converted leads stay reachable by link and query |
 | Who sees Convert? | A user whose describe allows editing leads, on an unconverted lead. Only the server checks Convert Leads and the access to the record, so it can refuse a user who sees the button (D37-09, as G38-08). The dialog shows the refusal and keeps the choices |
-| What does the dialog offer? | A new or an existing account, a new contact or an existing one of that account, an opportunity with or without a name of its own, or none, and the converted statuses of LeadStatus. Another owner, an existing opportunity and overwriting the lead source are for API callers |
+| What does the dialog offer? | A new or an existing account, a new contact or an existing one of that account, an opportunity with or without a name of its own, or none, and the converted statuses of LeadStatus. Another owner, an existing opportunity and overwriting the lead source are for API callers. A user who can't create opportunities has to decline the opportunity |
+| How is a conversion confirmed? | Only with the Convert button. Enter in a field does nothing, because a conversion can't be undone |
 | How is an existing record chosen? | By record ID with suggestions, like every lookup of the app (G36-13) |
 | What opens afterwards? | The account. New records belong to the lead's owner; a user who can't see the account stays on the lead, which then shows its links |
 | Someone else converted the lead meanwhile? | The dialog closes, and the lead is read again and says so |
@@ -233,6 +231,46 @@ record:
 - **Addresses.** The plan first filled an address only as a whole. The
   documentation says each empty part is filled.
 
+## Implemented behavior
+
+The code and tests below show what the candidate does. They don't turn an
+`assumed` row into an observed Salesforce fact.
+
+| Contract | What is enforced | Code and tests |
+| --- | --- | --- |
+| Catalog and upgrade | New and upgraded tenants get Lead, read-only LeadStatus, LeadShare, the four target fields and Convert Leads, with forced row-level security. Only the seeded profiles gain access, and edited layouts stay as they are | [seeds](../../internal/metadata/seed_lead.go), [upgrade tests](../../internal/migration/leads_test.go), [catalog tests](../../internal/platform/lead_catalog_test.go) |
+| Write rules | An ordinary write can't set a converted Status or one of the five conversion fields. A converted lead refuses every update and stays readable. An update that waited for a conversion sees its result | [hook](../../internal/records/lead.go), [tests](../../internal/platform/lead_write_test.go) |
+| Sharing | The organization-wide default is None, Read, Edit or ReadEditTransfer, and the last one is for Lead only. It lets others transfer a lead, not delete it. LeadShare exists under None and Read | [predicates](../../internal/soql/sharing.go), [tests](../../internal/platform/lead_sharing_test.go) |
+| Conversion | One transaction. A failure leaves no record, and of two conversions of one lead exactly one succeeds. Existing records only gain empty fields. A record hidden from the caller answers like an unknown one, before the conversion waits for that record's lock (one exception: G37-17) | [conversion](../../internal/records/lead_convert.go), [mapping](../../internal/records/lead_convert_map.go), [result tests](../../internal/platform/lead_convert_test.go), [access tests](../../internal/platform/lead_convert_access_test.go), [concurrency tests](../../internal/platform/lead_convert_race_test.go) |
+| Route | The checks of every data request, and only the documented arguments. An unknown one is refused, not ignored. `ownerId` has no effect when no record is created (`assumed`) | [handler](../../internal/platform/http_lead_convert.go), [tests](../../internal/platform/http_lead_convert_test.go) |
+| Application | The rows of "Application" above, in five languages | [dialog](../../web/src/records/ConvertLeadDialog.vue), [state](../../web/src/records/convert-state.ts), [tests](../../web/test/convert-lead.test.ts), [its requests against the server](../../internal/platform/lead_app_test.go) |
+
+## Acceptance evidence
+
+Every row is **added; first run in CI on plan-37-leads-conversion**. None has run
+yet. The steps are in [candidate-leads.ts](../../compat/clients/node/src/candidate-leads.ts)
+and the journeys in [leads.spec.ts](../../web/test/leads.spec.ts). The candidate has
+no `convertLead()` (G37-01), so JSforce and simple-salesforce convert through their
+generic REST calls.
+
+| Step or journey | What it proves |
+| --- | --- |
+| `leads/jsforce-describe` | Lead has the recorded fields, LastName and Company are required, the conversion fields are read-only, and Status and LeadStatus have the recorded values, order and flags |
+| `leads/jsforce-convert` | A Standard User creates and converts a lead. The lead, account, contact, opportunity and primary contact role read back as mapped |
+| `leads/python-convert` | simple-salesforce converts a second lead into the same account and contact without an opportunity. Only empty fields are filled |
+| `leads/cli-create` | The Salesforce CLI creates a lead and queries it back as open |
+| `leads/converted-refused` | A converted lead refuses an update and a second conversion. An open one refuses a converted Status and IsConverted |
+| `leads/jsforce-by-role` | A Read Only user sees a lead but can't convert it. Under a Private default a peer gets the answer for an unknown lead, and converts it after an Edit share. The new records belong to the lead's owner |
+| `lead journey en_US`, `lead journey iw` | Create a lead from the Leads tab, use the dialog by keyboard, convert, open the account, contact and opportunity, find the lead read-only and off the list. No accessibility violation with the dialog open |
+| `lead converts into existing records` | A refused account ID keeps the dialog and its values. Then the conversion goes into an existing account and contact, without an opportunity |
+| `lead converted elsewhere` | Another client converts the lead while the dialog is open. The page says so and becomes read-only |
+| `lead read-only view` | A Read Only user sees neither Edit, Convert nor Delete |
+
+A conversion creates records that no create request names. The
+[fixture journal](../../compat/clients/node/src/candidate-acceptance-fixtures.ts)
+therefore records what a conversion will create before the request goes out, and
+cleanup deletes leads first, then opportunities, contacts and accounts.
+
 ## Gaps
 
 | ID | Gap | What would settle it |
@@ -249,9 +287,11 @@ record:
 | G37-10 | Field-level security during conversion is assumed: a value is copied only if the caller can read the source and edit the target. A caller who can edit an account and a contact or opportunity, but can't read its AccountId, learns from the answer whether the two belong together | convert as a user without edit on a mapped field |
 | G37-11 | The changelog review covered one page | a browser review of the Winter '27 object and Sales release notes |
 | G37-12 | Queues, assignment rules, person accounts, campaign members, activities, files, merge, duplicate rules, custom field mapping, record types, notification emails, unread leads, Do Not Call, the opt-out fields, MiddleName and Suffix are not modelled | later plans; campaigns are Plan 41, activities Plan 40 |
-| G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one | describe Account in an authorized org and look for child object Lead |
+| G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one. The catalog still keeps the name Leads for them, so a custom lookup from Lead to one of these objects needs its own child relationship name | describe Account in an authorized org and look for child object Lead |
 | G37-14 | `PermissionsConvertLeads` can be read and set on PermissionSet. On Profile it is described, but selecting it fails with a storage error, like the four older permission fields there since Plan 33 | a fix for all five Profile permission fields, outside Plan 37 |
 | G37-15 | The lead form lists the converted statuses, because describe does. Saving one is refused on the Status field | hide converted statuses in the form of an unconverted lead |
+| G37-16 | Statuses are matched exactly, as for opportunity stages. Status is an unrestricted picklist, so `qualified` is an ordinary value outside the list, and a query for `Status = 'Qualified'` finds it, because SOQL compares picklist values without case. IsConverted, not Status, tells whether a lead is converted | write a case variant in an authorized org and read it back |
+| G37-17 | Under a Private default, a record without an owner answers with a server error instead of a refusal, because the access rule has no owner to compare. This is older than Lead and the same for every object. Nothing is shown or changed | a fix of the shared access check, outside Plan 37 |
 
 ### Questions for one authorized session
 

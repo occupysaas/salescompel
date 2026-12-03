@@ -79,6 +79,21 @@ export function messagesFor(locale: string): Record<string, string> {
   return { ...read('en_US'), ...read(locale) };
 }
 
+/** A password user on this profile in the first tenant, retained like the users above. */
+export function createUser(profile: string, tag: string): Login {
+  const username = `${tag}-${process.env.CANDIDATE_RUN_ID}-${randomBytes(4).toString('hex')}@example.invalid`;
+  const password = 'P37!' + randomBytes(24).toString('hex');
+  const id = owner(['user', 'create'], {
+    SALESCOMPEL_TENANT: candidateTenant(), SALESCOMPEL_USERNAME: username,
+    SALESCOMPEL_PASSWORD: password, SALESCOMPEL_PROFILE: profile, SALESCOMPEL_ROLE: '',
+  });
+  const path = join(dirname(process.env.CANDIDATE_FIXTURE_JOURNAL!), 'principals.json');
+  const retained = JSON.parse(readFileSync(path, 'utf8'));
+  retained.users.push(id);
+  writeFileSync(path, JSON.stringify(retained), { mode: 0o600 });
+  return { id, username, password };
+}
+
 export function candidateTenant(): string {
   const scratch = dirname(process.env.CANDIDATE_FIXTURE_JOURNAL!);
   return JSON.parse(readFileSync(join(scratch, 'principals.json'), 'utf8')).tenants.first;

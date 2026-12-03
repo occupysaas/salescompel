@@ -37,13 +37,18 @@ function check(label: string, condition: unknown) {
   ensure(condition);
 }
 
-export async function sharingUser(c: GateContext, o: Options, tag: string) {
+export async function sharingUser(
+  c: GateContext,
+  o: Options,
+  tag: string,
+  profile = "Standard User",
+) {
   const username = `p34-${c.runId}-${tag}@example.invalid`;
   const id = await o.command(["user", "create"], {
     SALESCOMPEL_TENANT: c.tenants.first,
     SALESCOMPEL_USERNAME: username,
     SALESCOMPEL_PASSWORD: o.password,
-    SALESCOMPEL_PROFILE: "Standard User",
+    SALESCOMPEL_PROFILE: profile,
     SALESCOMPEL_ROLE: "",
   });
   await retainPrincipal(c, "users", id);

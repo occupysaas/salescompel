@@ -27,7 +27,10 @@ Restated from the roadmap. If anything here seems to need more, raise it under "
 Likely to touch:
 
 - `internal/metadata` catalog
-- `internal/records`
+- `internal/records`. Lead and its conversion exist since
+  [Plan 37](../compat/plan-37-leads-conversion.md). Conversion
+  (`lead_convert.go`) creates the contact and opportunity in one transaction
+  and does not know campaign members yet (G37-12).
 - `web/src`
 
 ## Decisions needed

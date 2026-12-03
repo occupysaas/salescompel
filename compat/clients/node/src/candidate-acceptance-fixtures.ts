@@ -101,7 +101,7 @@ export async function recordFixtureEvent(path: string, e: FixtureEvent) {
     e.schemaVersion !== 1 ||
     !/^[a-f0-9]{24}$/.test(e.runId) ||
     !e.operationId ||
-    !/^(Account|Contact|Opportunity|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
+    !/^(Account|Contact|Lead|Opportunity|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
       e.object,
     ) ||
     !["admin", "restricted", "other"].includes(e.principal) ||
@@ -121,6 +121,10 @@ export async function recordFixtureEvent(path: string, e: FixtureEvent) {
   } finally {
     await f.close();
   }
+}
+/** The field whose value cleanup compares with the journaled names. */
+export function fixtureNameField(object: string) {
+  return ["Contact", "Lead"].includes(object) ? "LastName" : "Name";
 }
 export async function cleanupFixtures(
   c: GateContext,
@@ -156,9 +160,11 @@ export async function cleanupFixtures(
         states.set(e.operationId, e);
       }
     }
-    // Preserve existing Contact-before-other behavior, with Opportunity first.
+    // A converted lead goes before the records it names, and children go before
+    // their parents.
+    const first = ["Lead", "Opportunity", "Contact"];
     const priority = (object: string) =>
-      object === "Opportunity" ? 0 : object === "Contact" ? 1 : 2;
+      first.includes(object) ? first.indexOf(object) : first.length;
     for (const e of [...states.values()].sort(
       (a, b) => priority(a.object) - priority(b.object),
     )) {
@@ -173,9 +179,8 @@ export async function cleanupFixtures(
       try {
         let r = await request(c, e.principal, path);
         if (r.status !== 404) {
-          const nameValue = r.body?.[
-            e.object === "Contact" ? "LastName" : "Name"
-          ] as string | undefined;
+          const nameValue = r.body?.[fixtureNameField(e.object)] as
+            string | undefined;
           if (r.status !== 200 || !e.names.some((n) => n === nameValue))
             throw new Error("FIXTURES");
           // Static restricted tokens own nothing, so they can't delete
@@ -287,4 +292,55 @@ export async function trackFixtureAttempt<T extends { id?: string }>(
       await recordFixtureEvent(path, { ...event, kind: "rejected" });
     throw error;
   }
+}
+
+/** The records that the answer to a lead conversion names. */
+export interface ConvertedRecords {
+  accountId: string;
+  contactId: string;
+  opportunityId: string | null;
+}
+/**
+ * Journals the records a lead conversion creates, which no create request
+ * names. The intents are written before the request. Call the returned function
+ * with the answer, or with null when the server refused. Without an answer,
+ * don't call it: the intents then stay unknown, and cleanup reports them.
+ */
+export async function trackConversion(
+  path: string,
+  event: Pick<FixtureEvent, "runId" | "operationId" | "principal">,
+  lead: { Company: string; LastName: string },
+  args: Record<string, unknown>,
+) {
+  const intents = new Map<keyof ConvertedRecords, FixtureEvent>();
+  const intend = (key: keyof ConvertedRecords, object: string, name: string) =>
+    intents.set(key, {
+      schemaVersion: 1,
+      runId: event.runId,
+      operationId: `${event.operationId}-${object}`,
+      principal: event.principal,
+      object,
+      names: [name],
+      kind: "intent",
+    });
+  if (!args.accountId) intend("accountId", "Account", lead.Company);
+  if (!args.contactId) intend("contactId", "Contact", lead.LastName);
+  if (!args.doNotCreateOpportunity && !args.opportunityId)
+    intend(
+      "opportunityId",
+      "Opportunity",
+      String(args.opportunityName || lead.Company),
+    );
+  for (const e of intents.values()) await recordFixtureEvent(path, e);
+  return async (result: ConvertedRecords | null) => {
+    for (const [key, e] of intents) {
+      if (!result) {
+        await recordFixtureEvent(path, { ...e, kind: "rejected" });
+        continue;
+      }
+      // A record the answer does not name stays unknown.
+      const id = result[key];
+      if (id) await recordFixtureEvent(path, { ...e, kind: "known", id });
+    }
+  };
 }

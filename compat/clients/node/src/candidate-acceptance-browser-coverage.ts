@@ -1,4 +1,9 @@
 export const connectedBrowserCoverage = [
+  "lead journey en_US",
+  "lead journey iw",
+  "lead converts into existing records",
+  "lead converted elsewhere",
+  "lead read-only view",
   "opportunity journey en_US",
   "opportunity journey iw",
   "opportunity read-only path",

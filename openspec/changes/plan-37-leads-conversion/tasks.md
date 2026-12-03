@@ -11,4 +11,4 @@ run.
 - [x] 4. Conversion in one transaction.
 - [x] 5. Conversion route.
 - [x] 6. Web app: Leads tab, convert dialog, read-only converted leads.
-- [ ] 7. Client acceptance steps, browser journey and documentation.
+- [x] 7. Client acceptance steps, browser journey and documentation.

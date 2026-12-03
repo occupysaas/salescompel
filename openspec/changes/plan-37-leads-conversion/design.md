@@ -11,8 +11,8 @@ the literal values and their evidence.
   calls it, so the rules cannot differ between protocols.
 - New and existing records are written through the records service, so
   Opportunity hooks, history, permissions and sharing apply.
-- The lead is locked first. Existing accounts and contacts use a lock that other
-  writers' foreign keys do not conflict with.
+- The lead is locked first. It and an existing account and contact use a lock that
+  other writers' foreign keys do not conflict with.
 - Links between the records, and the contact role, are system-written. Each names
   a record the conversion created, or one it checked for Edit access and locked.
   So the caller can convert a lead for another owner without any exception to the
