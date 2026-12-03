@@ -95,18 +95,18 @@ Steps, all inside one savepoint:
 3. **Lock the lead** (`FOR UPDATE`), check the caller's Edit access, and refuse
    a lead that is already converted.
 4. **Account.** Create one named after Company, or lock the given one, check
-   Edit access and fill only its empty fields. An address is filled as a whole,
-   and only when every part of the target address is empty, so two addresses
-   never mix.
+   Edit access and fill only its empty fields. Each empty part of an
+   address is filled on its own, as documented.
 5. **Contact.** The same, under that account. `OverwriteLeadSource` replaces
    LeadSource on an existing contact, and nothing else.
 6. **Opportunity**, unless declined. Create one with the given name or
    Company, the first active stage, and CloseDate on the last day of the
-   current calendar quarter in the organization's time zone. Or use the given one after checking Edit access and that it belongs to the account.
+   current calendar quarter in the organization's time zone. Or use the given
+   one after checking Edit access and that it belongs to the account.
    Opportunity.Name holds 120 characters: a longer Company without a given name
    is refused with `STRING_TOO_LONG`, not cut, as documented since API 15.0.
 7. **Contact role.** Link the contact to the opportunity, if no role links
-   them yet. This is a system step: it runs the contact-role hook but needs no
+   them yet. It is primary if the opportunity has no primary role. This is a system step: it runs the contact-role hook but needs no
    Create permission on OpportunityContactRole.
 8. **Mark the lead** converted: Status, IsConverted, ConvertedDate and the
    three IDs. This goes through `updateRecord` with system values, not through
@@ -141,7 +141,7 @@ later SOAP adapter calls the same Go function.
 | --- | --- | --- |
 | D37-01 | How is conversion exposed? | A JSON candidate route. SOAP stays where the roadmap puts it, after the first release, and is recorded as G37-01. |
 | D37-02 | Is there a Convert Leads permission? | Yes, `PermissionsConvertLeads` on Profile and PermissionSet, because the documentation requires it. Standard User and System Administrator get it. Custom profiles and permission sets get nothing on upgrade. Modify All Data does not imply it. |
-| D37-03 | Which status list? | The four values reported as defaults: Open - Not Contacted (default), Working - Contacted, Closed - Converted (converted), Closed - Not Converted. Task 1 looks for a Salesforce source. Plan 38 found that the trial org's stages differed from the Classic list, so this stays `assumed` until it is observed. |
+| D37-03 | Which status list? | Open (default), Contacted, Qualified (converted) and Unqualified. Salesforce's default picklist page lists the labels; the flags are `assumed` until observed (G37-02). |
 | D37-04 | Lead's organization-wide default? | `ReadEditTransfer` (Public Read/Write/Transfer), the value Plan 34 left for Lead. Operators can also choose None, Read and Edit. |
 | D37-05 | Which values may the caller copy? | Object permissions and sharing are always enforced. A mapped value is copied only if the caller can read it on the lead and edit it on the target. Links, the contact role and the lead's converted fields are system-written. Marked `assumed`. |
 | D37-06 | Can the caller use records they create for another owner? | Yes, within that conversion only. See Review Focus 1. |
@@ -225,12 +225,12 @@ Sources read so far:
 - [LeadStatus](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html)
 - [Lead Conversion Field Mapping](https://help.salesforce.com/s/articleView?language=en_US&id=sales.lead_conversion_mapping.htm&type=5)
 
-- [ ] Review the Salesforce release notes since Plan 38 for Lead changes.
-- [ ] Fill in each table. Where no public source answers, choose a value, mark
+- [x] Review the Salesforce release notes since Plan 38 for Lead changes.
+- [x] Fill in each table. Where no public source answers, choose a value, mark
   it `assumed` and add a G37 gap that says what would settle it.
-- [ ] List the questions an authorized org would answer, so one session can
+- [x] List the questions an authorized org would answer, so one session can
   settle them all.
-- [ ] Check file size. Commit: `docs: Plan 37 compatibility record`.
+- [x] Check file size. Commit: `docs: Plan 37 compatibility record`.
 
 ### Task 2: Catalog, storage, permissions, layout and migration
 
@@ -264,8 +264,8 @@ Convert Leads permission and the four target fields.
 **Watch for:**
 - One public list gives LeadStatus the prefix `01J`, which OpportunityStage
   already uses here. `sc_catalog.objects` has `UNIQUE(tenant_id,prefix)`, and
-  `Snapshot.ObjectByPrefix` expects one object per prefix. Give LeadStatus a
-  free prefix and record the gap. Don't loosen the constraint.
+  `Snapshot.ObjectByPrefix` expects one object per prefix. Give LeadStatus
+  `01L` (G37-08). Don't loosen the constraint.
 - The `address()` helper builds names and columns from a prefix, and Lead's
   address has none. Build those fields so the columns are `street`, `city` and
   so on.
@@ -371,7 +371,8 @@ Convert Leads permission and the four target fields.
     OpportunityContactRole, still gets linked records
   - an inactive lead owner, a lead without an owner, and a given OwnerId
   - a Company over 120 characters with and without an opportunity name
-  - a partly filled address on an existing account stays as it is
+  - a partly filled address on an existing account: empty parts filled, the rest
+    unchanged
   - two conversions at once; an update against a conversion; a contact-role
     create against a conversion (Review Focus 3)
   - another tenant's IDs are unknown

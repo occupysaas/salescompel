@@ -2,7 +2,8 @@
 
 The full design, decisions D37-01 to D37-09 and the review focus are in the
 [implementation plan](../../../docs/superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
-Task 1 adds the compatibility record with literal values and their evidence.
+The [compatibility record](../../../docs/compat/plan-37-leads-conversion.md) holds
+the literal values and their evidence.
 
 ## Main choices
 

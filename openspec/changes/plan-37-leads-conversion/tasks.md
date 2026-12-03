@@ -4,7 +4,7 @@ Mirrors [the implementation plan](../../../docs/superpowers/plans/2026-12-03-pla
 A completed task marks delivery, not Salesforce parity or a passing acceptance
 run.
 
-- [ ] 1. Compatibility record: statuses, fields, mapping, defaults, errors,
+- [x] 1. Compatibility record: statuses, fields, mapping, defaults, errors,
   prefixes, decisions and gaps.
 - [ ] 2. Catalog, storage, permissions, layout and migration.
 - [ ] 3. Lead write rules and sharing.
