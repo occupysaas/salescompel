@@ -119,6 +119,9 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 		if e = listviews.EnsureTenant(ctx, tx, tenant); e != nil {
 			return "", e
 		}
+		if e = seedSearchCompletion(ctx, tx, tenant); e != nil {
+			return "", e
+		}
 	}
 	if _, e = tx.Exec(ctx, "INSERT INTO users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$4,$5,$6)", id, tenant, username, strings.ToLower(username), h, role); e != nil {
 		return "", errors.New("user could not be created; username may already exist")

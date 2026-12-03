@@ -7,16 +7,9 @@ import (
 	"strconv"
 
 	"salescompel/internal/policy"
-	"salescompel/internal/recentviews"
 	"salescompel/internal/records"
-	"salescompel/internal/search"
 	soqleng "salescompel/internal/soql"
 )
-
-// RecordViews writes and prunes recent state in the caller's query transaction.
-func RecordViews(ctx context.Context, db search.DB, tenant, user string, objectID string, ids []string) error {
-	return recentviews.RecordViews(ctx, db, tenant, user, objectID, ids)
-}
 
 func serveRecent(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 	if len(parts) != 1 {

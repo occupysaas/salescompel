@@ -18,8 +18,8 @@ func RecordViews(ctx context.Context, db search.DB, tenant, user, objectID strin
 		return err
 	}
 	if _, err := db.Exec(ctx, `INSERT INTO sc_ui.recent_views(tenant_id,user_id,object_id,record_id,viewed_at)
-		SELECT $1,$2,$3,id,now() FROM (SELECT DISTINCT unnest($4::text[]) AS id) ids
-		ON CONFLICT(tenant_id,user_id,record_id) DO UPDATE SET viewed_at=now()`, tenant, user, objectID, ids); err != nil {
+		SELECT $1,$2,$3,id,clock_timestamp() FROM (SELECT DISTINCT unnest($4::text[]) AS id) ids
+		ON CONFLICT(tenant_id,user_id,record_id) DO UPDATE SET viewed_at=clock_timestamp()`, tenant, user, objectID, ids); err != nil {
 		return err
 	}
 	_, err := db.Exec(ctx, `DELETE FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3

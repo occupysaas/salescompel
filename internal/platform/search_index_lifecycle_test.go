@@ -24,7 +24,7 @@ func TestSearchBackfillUnprovisionedTenant(t *testing.T) {
 	}
 	defer runtime.Close()
 	// An OAuth app can create a tenant before it has a catalog. Startup should
-	// leave it eligible for backfill when it is eventually provisioned.
+	// leave it unmarked until provisioning initializes its catalog.
 	if e = runtime.BackfillSearch(ctx, nil); e != nil {
 		t.Fatal(e)
 	}
@@ -36,14 +36,15 @@ func TestSearchBackfillUnprovisionedTenant(t *testing.T) {
 	if e = s.Provision(ctx, "token-"+tenant, p); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.pool.Exec(ctx, "INSERT INTO accounts(tenant_id,id,name) VALUES($1,'001000000009999AAA','Deferredmarker')", tenant); e != nil {
+	id, e := s.Create(ctx, p, "Account", map[string]any{"Name": "Deferredmarker"})
+	if e != nil {
 		t.Fatal(e)
 	}
 	if e = runtime.BackfillSearch(ctx, nil); e != nil {
 		t.Fatal(e)
 	}
-	if !searchMatch(t, s, p, "001000000009999AAA", "Name", "Deferredmarker") {
-		t.Fatal("later provisioning was not backfilled")
+	if !searchMatch(t, s, p, id, "Name", "Deferredmarker") {
+		t.Fatal("record writes after provisioning were not indexed")
 	}
 }
 

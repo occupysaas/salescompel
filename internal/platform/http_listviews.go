@@ -95,12 +95,6 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 		var override *listviews.Sort
 		if candidate && (r.URL.Query().Has("sort") || r.URL.Query().Has("direction")) {
 			sort, dir := r.URL.Query().Get("sort"), r.URL.Query().Get("direction")
-			if sort == "" {
-				sort = v.SortField
-			}
-			if dir == "" {
-				dir = v.SortDirection
-			}
 			override = &listviews.Sort{Field: sort, Direction: strings.ToUpper(dir)}
 		}
 		// D42-05 observed Name ASC for mru describe, independent of saved sort.
@@ -220,11 +214,14 @@ func prepareListView(p Principal, o metadata.Object, v listviews.View, override 
 	if e := listviews.Validate(o, v); e != nil {
 		return v, "", nil, e
 	}
-	if override != nil {
-		v.SortField, v.SortDirection = override.Field, override.Direction
+	var sortErr error
+	v, sortErr = listViewSortForCaller(p, o, v, override)
+	if sortErr != nil {
+		return v, "", nil, sortErr
 	}
-	// Filter and sort fields must remain readable; removing a filter would widen
-	// the view. Projection fields are independently masked for this caller.
+	// Unreadable filters fail because removing them would widen the view.
+	// Stored sort fields use the same fallback as candidate definitions.
+	// Projection fields are independently masked for this caller.
 	for _, filter := range v.Filters {
 		f, _ := listviews.Field(o, filter.Field)
 		if !p.Perms.FieldRead(o.Name, f) {

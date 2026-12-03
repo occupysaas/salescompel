@@ -38,7 +38,7 @@ func (s *Store) BackfillSearch(ctx context.Context, log io.Writer) error {
 				return e
 			}
 			// OAuth app registration can create a tenant before provisioning seeds
-			// its catalog. Leave its completion marker absent for the later startup.
+			// its catalog. Leave its marker absent until normal provisioning.
 			var provisioned bool
 			if e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=$1)", tenant).Scan(&provisioned); e != nil {
 				return e
@@ -67,4 +67,11 @@ func (s *Store) BackfillSearch(ctx context.Context, log io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// seedSearchCompletion runs only with a newly seeded catalog. Subsequent writes
+// maintain their own index entries, so startup must not rebuild this tenant.
+func seedSearchCompletion(ctx context.Context, db search.DB, tenant string) error {
+	_, e := db.Exec(ctx, "INSERT INTO sc_search.backfill(tenant_id,completed_at) VALUES($1,now()) ON CONFLICT(tenant_id) DO NOTHING", tenant)
+	return e
 }

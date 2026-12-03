@@ -32,7 +32,7 @@ func Ensure(ctx context.Context, db searchindex.DB, tenant, objectID, object, pl
 		if e != nil {
 			return e
 		}
-		_, e = db.Exec(ctx, `INSERT INTO sc_ui.list_views(tenant_id,id,object_id,developer_name,label,visibility,builtin,filter_scope,filters,columns,sort_field,sort_direction) VALUES($1,$2,$3,$4,$5,'Everyone',$6,$7,'[]',$8,$9,'ASC') ON CONFLICT(tenant_id,object_id,developer_name) DO NOTHING`, tenant, id, objectID, prefix+strings.ReplaceAll(plural, " ", ""), label+" "+plural, builtin, scope, raw, columns[0])
+		_, e = db.Exec(ctx, `INSERT INTO sc_ui.list_views(tenant_id,id,object_id,developer_name,label,visibility,builtin,filter_scope,filters,columns,sort_field,sort_direction) VALUES($1,$2,$3,$4,$5,'Everyone',$6,$7,'[]',$8,$9,'ASC') ON CONFLICT(tenant_id,id) DO NOTHING`, tenant, id, objectID, prefix+strings.ReplaceAll(plural, " ", ""), label+" "+plural, builtin, scope, raw, columns[0])
 		if e != nil {
 			return e
 		}

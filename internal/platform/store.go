@@ -82,6 +82,9 @@ func (s *Store) Provision(ctx context.Context, token string, p Principal) error 
 		if err = listviews.EnsureTenant(ctx, tx, p.Tenant); err != nil {
 			return err
 		}
+		if err = seedSearchCompletion(ctx, tx, p.Tenant); err != nil {
+			return err
+		}
 	}
 	// A token cannot silently be reassigned to a different principal.
 	_, err = tx.Exec(ctx, "INSERT INTO principals(token_hash,tenant_id,user_id,role) VALUES($1,$2,$3,$4) ON CONFLICT(token_hash) DO NOTHING", digest(token), p.Tenant, p.User, p.Role)

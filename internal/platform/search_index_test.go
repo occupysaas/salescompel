@@ -210,6 +210,10 @@ func TestSearchBackfill(t *testing.T) {
 	p, other := principals(t, s)
 	ctx := context.Background()
 	for i, principal := range []Principal{p, other} {
+		// Model an upgraded tenant, unlike a newly provisioned catalog.
+		if _, e := s.pool.Exec(ctx, "DELETE FROM sc_search.backfill WHERE tenant_id=$1", principal.Tenant); e != nil {
+			t.Fatal(e)
+		}
 		// More than one batch, with no preexisting index rows.
 		_, e := s.pool.Exec(ctx, `INSERT INTO accounts(tenant_id,id,name) SELECT $1,'001'||lpad(n::text,12,'0')||'AAA',$2 FROM generate_series(1,1001) n`, principal.Tenant, fmt.Sprintf("Backfill%d", i))
 		if e != nil {

@@ -23,16 +23,8 @@ func candidateListViewDefinition(p Principal, o metadata.Object, v listviews.Vie
 		}
 	}
 	v.Columns = cols
-	if !candidateListViewFieldRead(p, o, v.SortField) {
-		v.SortField, v.SortDirection = "Id", "ASC"
-		for _, name := range cols {
-			f, _ := listviews.Field(o, name)
-			if f.Sortable {
-				v.SortField = f.Name
-				break
-			}
-		}
-	}
+	v, _ = listViewSortForCaller(p, o, v, nil)
+
 	var builtin any
 	if v.Builtin != "" {
 		builtin = v.Builtin
@@ -137,4 +129,29 @@ func mergeCandidateListView(p Principal, o metadata.Object, old, next listviews.
 		return next, invalid("INVALID_FIELD", "Field is unavailable")
 	}
 	return next, nil
+}
+
+// listViewSortForCaller preserves readable stored sorts. An unreadable stored
+// sort falls back to the first readable sortable column, then Id ASC. Explicit
+// field overrides must be readable; a direction-only override uses the fallback.
+func listViewSortForCaller(p Principal, o metadata.Object, v listviews.View, override *listviews.Sort) (listviews.View, error) {
+	if override != nil && override.Field != "" {
+		if !candidateListViewFieldRead(p, o, override.Field) {
+			return v, invalid("INVALID_FIELD", "Field is unavailable")
+		}
+		v.SortField = override.Field
+	} else if !candidateListViewFieldRead(p, o, v.SortField) {
+		v.SortField, v.SortDirection = "Id", "ASC"
+		for _, name := range v.Columns {
+			f, ok := listviews.Field(o, name)
+			if ok && f.Sortable && p.Perms.FieldRead(o.Name, f) {
+				v.SortField = f.Name
+				break
+			}
+		}
+	}
+	if override != nil && override.Direction != "" {
+		v.SortDirection = override.Direction
+	}
+	return v, nil
 }

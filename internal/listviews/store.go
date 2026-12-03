@@ -90,7 +90,7 @@ func Get(ctx context.Context, db search.DB, p records.Principal, name, id string
 var developerName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,79}$`)
 
 func validateStored(o metadata.Object, v View) error {
-	if !developerName.MatchString(v.DeveloperName) || strings.TrimSpace(v.Label) == "" || len(v.Label) > 80 || strings.ContainsRune(v.Label, 0) {
+	if v.Builtin == "" && (!developerName.MatchString(v.DeveloperName) || strings.TrimSpace(v.Label) == "" || len(v.Label) > 80 || strings.ContainsRune(v.Label, 0)) {
 		return integrity("name or label")
 	}
 	if v.Visibility != "Private" && v.Visibility != "Everyone" {
@@ -106,6 +106,8 @@ func storeError(e error) error {
 	return e
 }
 func Create(ctx context.Context, db search.DB, p records.Principal, v View) (string, error) {
+	// New caller-created views cannot claim a server-owned builtin identity.
+	v.Builtin = ""
 	o, e := object(p, v.Object)
 	if e != nil {
 		return "", e
@@ -157,6 +159,7 @@ func Update(ctx context.Context, db search.DB, p records.Principal, v View) erro
 	if old.Builtin != "" && (old.DeveloperName != v.DeveloperName || old.Label != v.Label || v.Visibility != old.Visibility || v.FilterScope != old.FilterScope) {
 		return denied()
 	}
+	v.Builtin = old.Builtin
 	o, _ := object(p, v.Object)
 	if e = validateStored(o, v); e != nil {
 		return e
