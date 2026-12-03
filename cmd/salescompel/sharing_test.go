@@ -20,9 +20,14 @@ func TestSharingSetDefault(t *testing.T) {
 	set := func(object, access string) error {
 		return dispatch([]string{"sharing", "set-default", "--tenant", tenant, "--object", object, "--access", access}, &out)
 	}
-	for _, bad := range [][2]string{{"Account", "ControlledByParent"}, {"Account", "Transfer"}, {"User", "None"}, {"Nope__c", "None"}} {
+	for _, bad := range [][2]string{{"Account", "ControlledByParent"}, {"Account", "Transfer"}, {"Account", "ReadEditTransfer"}, {"Lead", "Transfer"}, {"Lead", "ControlledByParent"}, {"User", "None"}, {"Nope__c", "None"}} {
 		if e := set(bad[0], bad[1]); e == nil {
 			t.Errorf("%s=%s accepted", bad[0], bad[1])
+		}
+	}
+	for _, access := range []string{"None", "Read", "Edit", "ReadEditTransfer"} {
+		if e := set("Lead", access); e != nil {
+			t.Errorf("Lead=%s: %v", access, e)
 		}
 	}
 	if e := set("Contact", "Read"); e != nil {

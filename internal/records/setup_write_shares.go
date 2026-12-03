@@ -194,7 +194,7 @@ func (w setupWriter) shareLevels(shape shareShape, parent Object, data map[strin
 	if ok && v != nil {
 		level, _ := v.(string)
 		owd := w.p.Sharing.Access(parent)
-		if level != "Read" && level != "Edit" || owd == metadata.AccessRead && level == "Read" || owd == metadata.AccessEdit {
+		if level != "Read" && level != "Edit" || owd == metadata.AccessRead && level == "Read" || owd == metadata.AccessEdit || owd == metadata.AccessReadEditTransfer {
 			return nil, nil, fieldProblem(integrityCode, "Access level must be more permissive than the organization-wide default.", shape.levelField)
 		}
 		sets, args = append(sets, "access_level=$"+itoa(len(args)+1)), append(args, level)

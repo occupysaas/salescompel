@@ -123,6 +123,13 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		if level != LevelDelete {
 			return ""
 		}
+	case metadata.AccessReadEditTransfer:
+		if !s.p.Sharing.TransferWithEdit(obj) {
+			return "FALSE"
+		}
+		if level != LevelDelete {
+			return ""
+		}
 	case metadata.AccessRead:
 		if level == LevelRead {
 			return ""

@@ -63,6 +63,9 @@ func (s *Store) SetDefaultAccess(ctx context.Context, tenant, object, access str
 		if strings.EqualFold(o.Name, "Contact") {
 			allowed[metadata.AccessControlledByParent] = true
 		}
+		if strings.EqualFold(o.Name, "Lead") {
+			allowed[metadata.AccessReadEditTransfer] = true
+		}
 		if f, ok := policy.ControllingField(o); ok && f.Options.Kind.Reference() && !strings.EqualFold(o.Name, "Contact") {
 			if o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" {
 				return fmt.Errorf("%s is controlled by its parent and is always ControlledByParent", o.Name)

@@ -312,21 +312,21 @@ Convert Leads permission and the four target fields.
 - Test: `internal/platform/lead_write_test.go`, `internal/platform/lead_sharing_test.go`,
   `internal/soql/sharing_test.go`, `cmd/salescompel/sharing_test.go`
 
-- [ ] Write failing tests for the write rules, over REST, Composite,
+- [x] Write failing tests for the write rules, over REST, Composite,
   Collections and upsert where each applies:
   - create without Status gets the default
   - a converted Status is refused on create and on update
   - each system-written field is refused
   - a converted lead refuses every update and stays queryable (set the state
     with SQL, since conversion arrives in Task 4)
-- [ ] Write failing sharing tests, including Review Focus 5:
+- [x] Write failing sharing tests, including Review Focus 5:
   - each default at Read, Edit, Transfer and Delete
   - ownership, hierarchy, LeadShare and owner rules under Private
   - `ReadEditTransfer` refused for Account, Contact and Opportunity
-- [ ] The hook locks the lead `FOR UPDATE` before it checks IsConverted.
-- [ ] Implement. An organization-wide default the code does not know must keep
+- [x] The hook locks the lead `FOR UPDATE` before it checks IsConverted.
+- [x] Implement. An organization-wide default the code does not know must keep
   granting nothing.
-- [ ] Run the focused checks. Commit: `feat: enforce lead write rules and sharing`.
+- [x] Run the focused checks. Commit: `feat: enforce lead write rules and sharing`.
 
 ### Task 4: Conversion
 

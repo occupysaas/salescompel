@@ -1,9 +1,10 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Task 2 is implemented: storage, catalog, seeded grants, the
+Status: 2026-12-03. Tasks 2 and 3 are implemented: storage, catalog, seeded grants, the
 default layouts, the Convert Leads permission (stored and granted, not used yet)
-and the four Account and Contact target fields. Write rules, sharing, conversion
-and the app are not yet.
+and the four Account and Contact target fields, the Lead write rules, and Lead
+sharing with the Public Read/Write/Transfer default. Conversion and the app are
+not yet.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -166,6 +167,7 @@ and IDs, stay. The one exception is the contact's LeadSource when
 | Who has Convert Leads | System Administrator and Standard User | assumed | no source for the seeded profiles |
 | Lead default for new orgs | Public Read/Write/Transfer, API value `ReadEditTransfer` | documented | [Default access levels][owd-defaults], [Organization][organization] |
 | What it allows | everyone with object access reads, edits and transfers; only the owner and those above delete or share | documented | [Access settings][owd] |
+| Consequence | a user who may transfer can take a lead over and then delete it as its owner | assumed | follows from the two rules above |
 | Other values | None, Read, Edit | documented, Read assumed | [Organization][organization] lists None, Edit and ReadEditTransfer; [Access settings][owd] offers Public Read Only for most objects |
 | LeadShare | LeadId, UserOrGroupId, LeadAccessLevel (Read, Edit, All), RowCause | documented | [LeadShare][leadshare] |
 

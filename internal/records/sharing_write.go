@@ -70,7 +70,8 @@ func ownerChange(ctx context.Context, db database, p Principal, o Object, id str
 }
 
 // checkUpdate guards an update: Edit access, and owner-level access for a
-// transfer (owner, above the owner, Modify All; D34-09).
+// transfer (owner, above the owner, Modify All; D34-09), unless the org-wide
+// default lets every editor transfer (D37-04).
 func checkUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (transfer func() error, err error) {
 	if !hasOwner(o) {
 		return nil, nil
@@ -86,8 +87,10 @@ func checkUpdate(ctx context.Context, db database, p Principal, o Object, id str
 	if err != nil || !changed {
 		return nil, err
 	}
-	if err = requireAccess(ctx, db, p, o, nid, soql.LevelDelete); err != nil {
-		return nil, err
+	if !p.Sharing.TransferWithEdit(o) {
+		if err = requireAccess(ctx, db, p, o, nid, soql.LevelDelete); err != nil {
+			return nil, err
+		}
 	}
 	return func() error { return afterTransfer(ctx, db, p, o, nid, oldOwner, newOwner) }, nil
 }

@@ -62,6 +62,14 @@ func (s *Sharing) Access(o metadata.Object) string {
 	return metadata.AccessEdit
 }
 
+// TransferWithEdit reports whether o's org-wide default lets everyone who can
+// edit a record also change its owner: Public Read/Write/Transfer, which
+// Salesforce offers for leads and cases (D37-04). Stored for another object,
+// the value grants nothing.
+func (s *Sharing) TransferWithEdit(o metadata.Object) bool {
+	return strings.EqualFold(o.Name, "Lead") && s.Access(o) == metadata.AccessReadEditTransfer
+}
+
 // ControllingField is the field whose parent controls o's access when o is
 // ControlledByParent: Contact.AccountId, OpportunityId on opportunity
 // roles/history, or a master-detail field.
