@@ -351,7 +351,8 @@ test('the dialog is localized and follows its state; the record page offers it f
       // The choices are usable while the statuses load.
       assert.match(first, /type="radio"/); assert.equal(disabled(first), !canEdit);
       assert.match(cancel, /type="button"/); assert.equal(disabled(cancel), !canEdit);
-      assert.match(send, /type="submit"/); assert.equal(disabled(send), !canSend);
+      assert.match(send, /class="p-primary"/); assert.equal(disabled(send), !canSend);
+      assert.doesNotMatch(html, /type="submit"/, 'Enter in a field must not convert the lead');
       if (!canEdit) assert.ok(controls.length === 11 && controls.every(disabled), html);
     }
     const named = await dialog(), long = await dialog({ company: 'x'.repeat(121) }), declined = await dialog({ createOpportunity: false });

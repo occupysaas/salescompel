@@ -8,6 +8,7 @@ import FieldInput from './FieldInput.vue';
 const props = defineProps<{ state: Pick<ConvertState, keyof ConvertState> }>();
 const emit = defineEmits<{ confirm: []; close: [] }>();
 const dialog = ref<HTMLDialogElement>();
+const form = ref<HTMLFormElement>();
 const title = ref<HTMLElement>();
 const problem = ref<HTMLElement>();
 const uid = useId();
@@ -19,7 +20,7 @@ const statusField = computed(() => field('convertedStatus', 'picklist', { pickli
 // FieldInput reads display, locale and currency only for read-only values and numbers.
 const editable = { readonly: false, creating: true, display: '', locale: '', currency: '' };
 let opener: HTMLElement | null = null;
-// The title gets the focus: on the first choice a second Enter would submit, and a conversion can't be undone.
+// The title gets the focus, so a screen reader starts there and a held Enter reaches no control.
 function open() { opener = document.activeElement as HTMLElement; dialog.value?.showModal(); title.value?.focus(); }
 // Also handles the native event: a browser can close the dialog although its cancel event was prevented.
 function closed() { if (props.state.dialogOpen) emit('close'); }
@@ -29,6 +30,8 @@ function close() {
   if (opener?.isConnected) opener.focus();
 }
 function dismiss() { if (!props.state.saving) close(); }
+// Only the button converts. Enter in a field would submit a form, for example after a pasted ID, and a conversion can't be undone.
+function convert() { if (form.value?.reportValidity()) emit('confirm'); }
 function trap(event: KeyboardEvent) {
   if (event.key !== 'Tab') return;
   const controls = dialogTabStops(Array.from(dialog.value?.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select') ?? []));
@@ -51,7 +54,7 @@ defineExpose({ open, close, focusError });
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
     </p>
     <p role="status">{{ state.loading ? t('state.loading') : state.saving ? t('convert.converting') : '' }}</p>
-    <form @submit.prevent="emit('confirm')">
+    <form ref="form" @submit.prevent>
       <fieldset>
         <legend>{{ t('convert.account') }}</legend>
         <label>
@@ -93,7 +96,7 @@ defineExpose({ open, close, focusError });
       <FieldInput v-bind="editable" :field="statusField" :label="t('convert.status')" :disabled="state.saving" :error="state.fieldErrors.convertedStatus"
         :lookup-options="[]" :model-value="state.status" @update:model-value="state.status = String($event)" />
       <button type="button" :disabled="state.saving" @click="dismiss">{{ t('action.cancel') }}</button>
-      <button type="submit" class="p-primary" :disabled="state.loading || state.saving || !state.status">{{ t('convert.open') }}</button>
+      <button type="button" class="p-primary" :disabled="state.loading || state.saving || !state.status" @click="convert">{{ t('convert.open') }}</button>
     </form>
   </dialog>
 </template>
