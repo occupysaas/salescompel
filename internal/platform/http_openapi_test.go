@@ -104,7 +104,7 @@ func TestHTTPServedOpenAPI(t *testing.T) {
 	if json.NewDecoder(res.Body).Decode(&resources) != nil {
 		t.Fatal("bad discovery")
 	}
-	if len(resources) != 6 || resources["openapi"] != apicontract.CandidateOpenAPIPath || resources["search"] != apiBase+"search" || resources["parameterizedSearch"] != apiBase+"parameterizedSearch" {
+	if len(resources) != 7 || resources["recent"] != apiBase+"recent" || resources["openapi"] != apicontract.CandidateOpenAPIPath || resources["search"] != apiBase+"search" || resources["parameterizedSearch"] != apiBase+"parameterizedSearch" {
 		t.Fatal("missing or widened resource discovery")
 	}
 }
@@ -133,7 +133,7 @@ func TestHTTPServedOpenAPIOAuthScope(t *testing.T) {
 	}
 }
 
-// TestSearchOpenAPI validates real handler exchanges with the candidate traffic
+// TestSearchOpenAPI validates real search and recent handler exchanges with the candidate traffic
 // validator. Keep Node dependencies optional for Go-only contributor setups.
 func TestSearchOpenAPI(t *testing.T) {
 	nodeDir, e := filepath.Abs("../../compat/clients/node")
@@ -145,8 +145,13 @@ func TestSearchOpenAPI(t *testing.T) {
 	}
 	f := newWriteFixture(t)
 	id := mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Wiremarker", "Email": "wire@example.com"})
+	if code, out := f.query("SELECT Id FROM Contact WHERE Id = '" + id + "' FOR VIEW"); code != 200 {
+		t.Fatal(code, out)
+	}
 	var exchanges []map[string]any
 	for _, path := range []string{
+		"recent",
+		"recent?limit=1",
 		"search?q=" + url.QueryEscape("FIND {wiremarker} RETURNING Contact(Name,Email)"),
 		"search?q=" + url.QueryEscape("FIND {wiremarker}"),
 		"parameterizedSearch?q=wiremarker&in=nAmE&sobject=Account&sobject=Contact&Contact.fields=Name,Email",
@@ -175,7 +180,7 @@ for (const exchange of JSON.parse(readFileSync(0,'utf8'))) {
  const result=validator.validate(exchange);
  if (result.requestIssues.length || result.responseIssues.length) throw new Error(JSON.stringify({path:exchange.path,...result}));
 }
-console.log('Five search handler exchanges validated');`
+console.log('Seven search/recent handler exchanges validated');`
 	cmd := exec.Command("node", "--import", "tsx", "--input-type=module", "-e", script)
 	cmd.Dir = nodeDir
 	cmd.Stdin = bytes.NewReader(input)

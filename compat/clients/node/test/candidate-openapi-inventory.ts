@@ -1,4 +1,5 @@
 export const expected = [
+  ["/services/data/v65.0/recent", "get", "candidateRecent"],
   ["/services/data/v65.0/sobjects/{object}/listviews", "get", "listViews"],
   [
     "/services/data/v65.0/sobjects/{object}/listviews/{id}",

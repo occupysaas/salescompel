@@ -1435,6 +1435,57 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/data/v65.0/recent:
+    get:
+      operationId: candidateRecent
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_recent_items.htm
+      description: "Recently viewed Searchable records, newest first. Only FOR VIEW records views. Current object, field and sharing access is rechecked before applying the limit. Creation and recently used list views do not record views."
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: "Nonnegative decimal limit; defaults to 200."
+          style: form
+          explode: true
+          schema:
+            type: string
+            pattern: "^[0-9]+$"
+      responses:
+        "200":
+          description: Visible recent records, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [attributes, Id, Name]
+                  properties:
+                    attributes:
+                      type: object
+                      required: [type, url]
+                      properties:
+                        type:
+                          type: string
+                        url:
+                          type: string
+                    Id:
+                      type: string
+                    Name:
+                      type: [string, "null"]
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/search:
     get:
       operationId: candidateSearch
@@ -6345,6 +6396,7 @@ components:
       required:
         - sobjects
         - query
+        - recent
         - openapi
         - search
         - parameterizedSearch
@@ -6356,6 +6408,8 @@ components:
           const: /services/data/v65.0/search
         parameterizedSearch:
           const: /services/data/v65.0/parameterizedSearch
+        recent:
+          const: /services/data/v65.0/recent
         query:
           const: /services/data/v65.0/query
         openapi:

@@ -81,6 +81,7 @@ type BoundChild struct {
 // Bound is a query resolved against the catalog, carrying typed parameters
 // and catalog entries only — no user text.
 type Bound struct {
+	ForView     bool
 	RestrictIDs []string // server-side top-level membership restriction
 	Object      metadata.Object
 	Columns     []BoundColumn

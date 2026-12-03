@@ -75,6 +75,9 @@ func CanonicalQuery(q *Query) string {
 		b.WriteString(" WITH ")
 		b.WriteString(q.With)
 	}
+	if q.ForView {
+		b.WriteString(" FOR VIEW")
+	}
 	return b.String()
 }
 

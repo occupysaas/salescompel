@@ -12,10 +12,13 @@ import (
 
 // Result is one page of query results in REST JSON form.
 type Result struct {
-	TotalSize   int              `json:"totalSize"`
-	Done        bool             `json:"done"`
-	Records     []map[string]any `json:"records"`
-	NextLocator string           `json:"-"`
+	// ViewedIDs and ViewedObjectID are internal recording metadata, never wire fields.
+	ViewedIDs      []string         `json:"-"`
+	ViewedObjectID string           `json:"-"`
+	TotalSize      int              `json:"totalSize"`
+	Done           bool             `json:"done"`
+	Records        []map[string]any `json:"records"`
+	NextLocator    string           `json:"-"`
 }
 
 // Options controls query execution.
@@ -100,8 +103,8 @@ func clampBatch(batch int) int {
 	return batch
 }
 
-// collectRows shapes one result set. It returns the hidden root IDs needed to
-// group child subquery rows back to their parents.
+// collectRows shapes one result set. Hidden root IDs support child grouping
+// and FOR VIEW recording without adding unselected fields to the response.
 func collectRows(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan) ([]map[string]any, []string, error) {
 	rows, err := tx.Query(ctx, plan.Stmt.SQL, plan.Stmt.Args...)
 	if err != nil {
@@ -132,14 +135,8 @@ func collectRows(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan) ([]ma
 
 // runRows collects a page and fills its child relationships.
 func runRows(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan) ([]map[string]any, error) {
-	records, parentIDs, err := collectRows(ctx, tx, bound, plan)
-	if err != nil {
-		return nil, err
-	}
-	if err = executeChildren(ctx, tx, bound.Children, records, parentIDs); err != nil {
-		return nil, err
-	}
-	return records, nil
+	records, _, err := runViewRows(ctx, tx, bound, plan)
+	return records, err
 }
 
 // countOnlyResult consumes the single COUNT() row and returns the count on

@@ -697,3 +697,9 @@ sources:
     version: REST v65.0; controller evidence D42-05 in docs/compat/plan-42-list-views-search.md
     claim: "List view results; provenance target from Task 1, not independently fetched in Task 6"
     extraction: not-extracted
+  - id: plan42-rest-recent
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_recent_items.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-06 in docs/compat/plan-42-list-views-search.md
+    claim: "Recently viewed items; provenance target from Task 1, not independently fetched in Task 7"
+    extraction: not-extracted

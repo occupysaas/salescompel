@@ -61,6 +61,7 @@ export const candidateOperations: readonly (readonly [
   ["/services/data", "get", "candidateVersions", ["200"]],
   [base, "get", "candidateResources", ["200"]],
   [base + "/search", "get", "candidateSearch", ["200"]],
+  [base + "/recent", "get", "candidateRecent", ["200"]],
   [
     base + "/parameterizedSearch",
     "get",

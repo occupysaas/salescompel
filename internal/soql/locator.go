@@ -94,7 +94,7 @@ func NextPage(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap
 	if hi > len(ids) {
 		hi = len(ids)
 	}
-	records, err := pageRows(ctx, tx, bound, ids[offset:hi])
+	records, viewed, err := pageRows(ctx, tx, bound, ids[offset:hi])
 	if err != nil {
 		return Result{}, err
 	}
@@ -103,5 +103,5 @@ func NextPage(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap
 	if !done {
 		next = locator + "-" + strconv.Itoa(hi)
 	}
-	return Result{TotalSize: len(ids), Done: done, Records: records, NextLocator: next}, nil
+	return Result{TotalSize: len(ids), Done: done, Records: records, NextLocator: next, ViewedIDs: viewed, ViewedObjectID: bound.Object.ID}, nil
 }

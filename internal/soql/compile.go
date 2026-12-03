@@ -28,7 +28,7 @@ type Plan struct {
 	PathAlias map[string]string        // path key -> join alias
 	Compound  map[int][]metadata.Field // column index -> compound component fields
 	LimitArg  int                      // index into Stmt.Args of the LIMIT parameter
-	RootID    *int                     // hidden root id result index when children are present
+	RootID    *int                     // hidden root id for child grouping or FOR VIEW
 }
 
 type joinSpec struct {
@@ -108,7 +108,7 @@ func (c *compiler) compile(b *Bound) (*Plan, error) {
 		return nil, err
 	}
 	var rootID *int
-	if len(b.Children) > 0 {
+	if len(b.Children) > 0 || (b.ForView && !b.Aggregate && !b.CountOnly) {
 		idx := len(selParts)
 		rootID = &idx
 		selParts = append(selParts, root+".id")
