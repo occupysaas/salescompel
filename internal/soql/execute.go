@@ -20,8 +20,9 @@ type Result struct {
 
 // Options controls query execution.
 type Options struct {
-	BatchSize int
-	Now       Clock
+	RestrictIDs []string // nil means no restriction
+	BatchSize   int
+	Now         Clock
 	// User owns any locator the first page stores.
 	User string
 }
@@ -55,6 +56,9 @@ func RunAST(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap m
 
 // RunBound compiles and executes an already-bound query.
 func RunBound(ctx context.Context, tx pgx.Tx, bound *Bound, opt Options) (Result, error) {
+	copy := *bound
+	copy.RestrictIDs = opt.RestrictIDs
+	bound = &copy
 	plan, err := Compile(bound)
 	if err != nil {
 		return Result{}, err

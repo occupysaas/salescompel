@@ -73,6 +73,9 @@ func (c *compiler) compile(b *Bound) (*Plan, error) {
 	if b.PageIDs != nil {
 		where += fmt.Sprintf(" AND %s.id = ANY($%d::text[])", root, pageArg)
 	}
+	if b.RestrictIDs != nil {
+		where += fmt.Sprintf(" AND %s.id = ANY($%d::text[])", root, c.addArg(b.RestrictIDs))
+	}
 	// Locator pages re-apply sharing too: a record hidden since capture is
 	// dropped (fail closed, D34 spec Enforcement).
 	where += c.shareAnd(root, b.Object)
