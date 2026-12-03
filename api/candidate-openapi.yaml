@@ -1435,6 +1435,156 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/data/v65.0/search:
+    get:
+      operationId: candidateSearch
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_sosl.htm
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search.htm
+      description: "Brace-form SOSL only. RETURNING groups follow object order; without RETURNING records rank across objects. WITH SNIPPET and WITH HIGHLIGHT are accepted without enrichment. Unsupported clauses return safe MALFORMED_SEARCH errors."
+      parameters:
+        - name: q
+          in: query
+          required: true
+          style: form
+          explode: true
+          description: "Brace-form SOSL."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visible search records with canonical type and record URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/parameterizedSearch:
+    get:
+      operationId: candidateParameterizedSearch
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search_parameterized.htm
+      description: "GET only; POST is a gap and returns 405 METHOD_NOT_ALLOWED. Raw q is escaped as literal text. Repeated sobject selects objects; <sobject>.fields and <sobject>.limit apply to each named object, including custom objects. Id always precedes requested fields. Results rank across objects. Limits count visible rows only."
+      parameters:
+        - name: q
+          in: query
+          required: true
+          style: form
+          explode: true
+          description: "Raw literal search terms."
+          schema:
+            type: string
+        - name: in
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Field scope; ALL is the default."
+          schema:
+            type: string
+            enum: [ALL, NAME, EMAIL, PHONE]
+        - name: sobject
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Repeat for each object; omission searches every readable Searchable object."
+          schema:
+            type: string
+        - name: overallLimit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Overall limit, default 2000; values above 2000 clamp."
+          schema:
+            type: string
+        - name: defaultLimit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object default, 200; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Account.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Account.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Contact.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Contact.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Opportunity.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Opportunity.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visible search records with canonical type and record URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/query:
     get:
       operationId: candidateQuery
@@ -5077,6 +5227,20 @@ components:
         aggregate:
           type: boolean
       description: Leaf nested inside joinColumns. The pinned CLI reads joinColumns as an array on every nested entry, so leaves carry an explicit empty array; a sixth hop is refused.
+    SearchResult:
+      type: object
+      additionalProperties: false
+      required: [searchRecords]
+      properties:
+        searchRecords:
+          type: array
+          maxItems: 2000
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/AccountProjection"
+              - $ref: "#/components/schemas/ContactProjection"
+              - $ref: "#/components/schemas/OpportunityProjection"
+              - $ref: "#/components/schemas/DynamicProjection"
     QueryResult:
       type: object
       additionalProperties: false
@@ -5753,10 +5917,16 @@ components:
         - sobjects
         - query
         - openapi
+        - search
+        - parameterizedSearch
         - composite
       properties:
         sobjects:
           const: /services/data/v65.0/sobjects
+        search:
+          const: /services/data/v65.0/search
+        parameterizedSearch:
+          const: /services/data/v65.0/parameterizedSearch
         query:
           const: /services/data/v65.0/query
         openapi:

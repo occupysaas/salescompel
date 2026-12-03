@@ -17,11 +17,24 @@ func (t Terms) TSQuery() string { return t.query }
 // EscapeTerms makes raw input literal before it enters the term parser.
 func EscapeTerms(raw string) string {
 	var b strings.Builder
-	for _, r := range raw {
+	tokenStart := true
+	runes := []rune(raw)
+	for i, r := range runes {
+		if tokenStart {
+			end := i
+			for end < len(runes) && !unicode.IsSpace(runes[end]) {
+				end++
+			}
+			word := string(runes[i:end])
+			if word == "AND" || word == "OR" || word == "NOT" {
+				b.WriteByte('\\')
+			}
+		}
 		if strings.ContainsRune(reserved, r) {
 			b.WriteByte('\\')
 		}
 		b.WriteRune(r)
+		tokenStart = unicode.IsSpace(r)
 	}
 	return b.String()
 }

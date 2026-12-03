@@ -7,6 +7,7 @@ import (
 	"salescompel/internal/policy"
 	"salescompel/internal/search"
 	soqleng "salescompel/internal/soql"
+	"strings"
 	"testing"
 )
 
@@ -52,10 +53,16 @@ func searchIDs(rows []map[string]any) []string {
 func TestSearchHiddenFieldNeverMatches(t *testing.T) {
 	f := newWriteFixture(t)
 	user := sharingUser(t, f, "searcher", "Standard User")
-	id := mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Visible", "Email": "secretmarker@example.com"})
+	id := mustCreate(t, f, user, "Contact", map[string]any{"LastName": "Visible", "Email": "secretmarker@example.com"})
 	_, e := f.s.pool.Exec(context.Background(), `UPDATE sc_setup.field_permissions SET permissions_read=false,permissions_edit=false WHERE tenant_id=$1 AND field='Contact.Email'`, f.tenant)
+	if e == nil {
+		_, e = f.s.pool.Exec(context.Background(), `UPDATE sc_setup.revisions SET revision=revision+1 WHERE tenant_id=$1`, f.tenant)
+	}
 	if e != nil {
 		t.Fatal(e)
+	}
+	if got := searchIDs(searchAs(t, f, user, "visible", "", "SELECT Id FROM Contact")); !reflect.DeepEqual(got, []string{id}) {
+		t.Fatal("contact not readable", got)
 	}
 	if got := searchAs(t, f, user, "secretmarker", "", "SELECT Id FROM Contact"); len(got) != 0 {
 		t.Fatal(got)
@@ -68,9 +75,12 @@ func TestSearchLimitsCountVisibleOnly(t *testing.T) {
 	f := newWriteFixture(t)
 	user := sharingUser(t, f, "searcher", "Standard User")
 	setOWD(t, f, "Account", "None")
-	a := mustCreate(t, f, user, "Account", map[string]any{"Name": "Rankmarker one"})
-	b := mustCreate(t, f, user, "Account", map[string]any{"Name": "Rankmarker two"})
-	mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Rankmarker"})
+	a := mustCreate(t, f, user, "Account", map[string]any{"Name": "Visible one", "BillingCity": "Rankmarker"})
+	b := mustCreate(t, f, user, "Account", map[string]any{"Name": "Visible two", "BillingCity": "Rankmarker"})
+	hidden := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Rankmarker"})
+	if got := searchIDs(searchAs(t, f, f.user, "rankmarker", "", "SELECT Id FROM Account LIMIT 1")); !reflect.DeepEqual(got, []string{hidden}) {
+		t.Fatal("hidden must rank first for admin", got)
+	}
 	got := searchIDs(searchAs(t, f, user, "rankmarker", "", "SELECT Id FROM Account LIMIT 2"))
 	if len(got) != 2 || !(got[0] == a || got[0] == b) || got[0] == got[1] {
 		t.Fatal(got)
@@ -218,5 +228,32 @@ func TestSearchExplicitProjection(t *testing.T) {
 	}
 	if _, ok := got[0]["Id"]; ok {
 		t.Fatal("explicit RETURNING does not implicitly expose Id", got)
+	}
+}
+
+func TestSearchRejectsAggregateQueries(t *testing.T) {
+	f := newWriteFixture(t)
+	mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Aggregatemarker"})
+	for _, text := range []string{"SELECT COUNT() FROM Account", "SELECT Name FROM Account GROUP BY Name"} {
+		q, e := soqleng.Parse(text)
+		if e != nil {
+			t.Fatal(e)
+		}
+		terms, _ := search.ParseTerms("aggregatemarker")
+		e = as(t, f, f.user, func(s *Store, p Principal) error {
+			snap, e := metadata.Load(context.Background(), s.tx, p.Tenant)
+			if e != nil {
+				return e
+			}
+			exec, e := policy.ForAPI(p, "65.0")
+			if e != nil {
+				return e
+			}
+			_, e = search.Execute(context.Background(), s.tx, exec, snap, search.Request{Terms: terms, Objects: []search.ObjectSearch{{Query: q}}})
+			return e
+		})
+		if e == nil || !strings.Contains(e.Error(), "MALFORMED_SEARCH") {
+			t.Fatalf("%s: %v", text, e)
+		}
 	}
 }

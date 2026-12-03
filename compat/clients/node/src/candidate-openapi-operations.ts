@@ -58,6 +58,13 @@ export const candidateOperations: readonly (readonly [
   ).map(([p, m, id]) => [base + p, m, id, ["200"]] as const),
   ["/services/data", "get", "candidateVersions", ["200"]],
   [base, "get", "candidateResources", ["200"]],
+  [base + "/search", "get", "candidateSearch", ["200"]],
+  [
+    base + "/parameterizedSearch",
+    "get",
+    "candidateParameterizedSearch",
+    ["200"],
+  ],
   ["/services/oauth2/userinfo", "get", "candidateUserInfo", ["200"]],
   ...["51", "65"].map(
     (v) =>

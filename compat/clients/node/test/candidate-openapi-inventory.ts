@@ -45,6 +45,12 @@ export const expected = [
   ["/services/data/v65.0/composite", "post", "candidateCompositeAtomic"],
   ["/services/data", "get", "candidateVersions"],
   ["/services/data/v65.0", "get", "candidateResources"],
+  ["/services/data/v65.0/search", "get", "candidateSearch"],
+  [
+    "/services/data/v65.0/parameterizedSearch",
+    "get",
+    "candidateParameterizedSearch",
+  ],
   ["/services/oauth2/userinfo", "get", "candidateUserInfo"],
   ["/services/data/v51.0/sobjects/User/{userId}", "get", "candidateOwnUser51"],
   ["/services/data/v65.0/sobjects/User/{userId}", "get", "candidateOwnUser65"],

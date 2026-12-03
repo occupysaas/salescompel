@@ -655,3 +655,21 @@ sources:
     version: Pinned candidate documentation at commit 24f5fc459a077ab165c752c287238524071f02d2
     claim: D38 candidate stage and field contracts, source review and explicit compatibility gaps
     extraction: documentation-reviewed
+  - id: plan42-rest-search
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "REST search envelope and GET resource; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted
+  - id: plan42-sosl
+    url: https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_sosl.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "SOSL syntax and supported candidate subset; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted
+  - id: plan42-parameterized-search
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search_parameterized.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "Raw query and object, projection and limit parameters; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted

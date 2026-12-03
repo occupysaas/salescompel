@@ -1,11 +1,16 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	apicontract "salescompel/api"
 	"strings"
 	"testing"
@@ -99,7 +104,7 @@ func TestHTTPServedOpenAPI(t *testing.T) {
 	if json.NewDecoder(res.Body).Decode(&resources) != nil {
 		t.Fatal("bad discovery")
 	}
-	if len(resources) != 4 || resources["openapi"] != apicontract.CandidateOpenAPIPath {
+	if len(resources) != 6 || resources["openapi"] != apicontract.CandidateOpenAPIPath || resources["search"] != apiBase+"search" || resources["parameterizedSearch"] != apiBase+"parameterizedSearch" {
 		t.Fatal("missing or widened resource discovery")
 	}
 }
@@ -126,4 +131,57 @@ func TestHTTPServedOpenAPIOAuthScope(t *testing.T) {
 			t.Fatal("OAuth served contract differs")
 		}
 	}
+}
+
+// TestSearchOpenAPI validates real handler exchanges with the candidate traffic
+// validator. Keep Node dependencies optional for Go-only contributor setups.
+func TestSearchOpenAPI(t *testing.T) {
+	nodeDir, e := filepath.Abs("../../compat/clients/node")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = os.Stat(filepath.Join(nodeDir, "node_modules/tsx")); e != nil {
+		t.Skip("install compat/clients/node dependencies for traffic validation")
+	}
+	f := newWriteFixture(t)
+	id := mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Wiremarker", "Email": "wire@example.com"})
+	var exchanges []map[string]any
+	for _, path := range []string{
+		"search?q=" + url.QueryEscape("FIND {wiremarker} RETURNING Contact(Name,Email)"),
+		"search?q=" + url.QueryEscape("FIND {wiremarker}"),
+		"parameterizedSearch?q=wiremarker&sobject=Account&sobject=Contact&Contact.fields=Name,Email",
+		"parameterizedSearch?q=x",
+		"search?q=" + url.QueryEscape("FIND 'privatephrase'"),
+	} {
+		w := bodyValidationRequest(t, f.h, "GET", apiBase+path, "", f.token)
+		if strings.Contains(path, "parameterizedSearch?q=wiremarker") {
+			body := w.Body.String()
+			if !strings.Contains(body, id) || strings.Index(body, `"Id":`) > strings.Index(body, `"Email":`) {
+				t.Fatal("Id must precede requested fields", body)
+			}
+		}
+		exchanges = append(exchanges, map[string]any{"method": "GET", "path": apiBase + path, "request": map[string]any{"contentType": nil}, "response": map[string]any{"status": w.Code, "contentType": w.Header().Get("Content-Type"), "body": w.Body.String()}})
+	}
+	input, e := json.Marshal(exchanges)
+	if e != nil {
+		t.Fatal(e)
+	}
+	script := `import {readFileSync} from 'node:fs';
+import {loadCandidateOpenAPI} from './src/candidate-openapi-contract.ts';
+import {createCandidateTrafficValidator} from './src/candidate-openapi-traffic.ts';
+const validator=await createCandidateTrafficValidator(await loadCandidateOpenAPI());
+for (const exchange of JSON.parse(readFileSync(0,'utf8'))) {
+ exchange.response.body=new TextEncoder().encode(exchange.response.body);
+ const result=validator.validate(exchange);
+ if (result.requestIssues.length || result.responseIssues.length) throw new Error(JSON.stringify({path:exchange.path,...result}));
+}
+console.log('Five search handler exchanges validated');`
+	cmd := exec.Command("node", "--import", "tsx", "--input-type=module", "-e", script)
+	cmd.Dir = nodeDir
+	cmd.Stdin = bytes.NewReader(input)
+	out, e := cmd.CombinedOutput()
+	if e != nil {
+		t.Fatalf("candidate traffic: %v\n%s", e, out)
+	}
+	t.Log(string(out))
 }

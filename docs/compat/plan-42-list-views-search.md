@@ -133,7 +133,7 @@ unescaped hyphen fails. parameterizedSearch escapes raw input itself (F15).
 | Fields | Id always precedes requested fields, even Contact.fields=Name,Email. | observed | Explicit SOSL projection differs: it need not include Id. |
 | Envelope | Same searchRecords envelope; without fields, attributes + Id. | observed | Capture below; Contact precedes Account despite Account being the first sobject parameter. Candidate keeps cross-object rank order. |
 | Raw q | O'Brien, a&b, {acme}, unmatched quote and x:y&#124;z! accepted; formatted phone and hyphenated Website matched. | observed | Automatically escape raw q; header passes raw text here rather than constructing SOSL. |
-| POST | Not implemented. | assumed | Approved GET-only scope, G42-18. |
+| POST | Not implemented; candidate returns HTTP 405 `METHOD_NOT_ALLOWED`. | assumed | Approved GET-only scope, G42-18; Task 5 locks the candidate refusal with a REST test. |
 
 Redacted projection excerpt from repeated-sobject capture (HTTP 200):
 

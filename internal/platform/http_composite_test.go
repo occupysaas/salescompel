@@ -201,7 +201,7 @@ func TestHTTPCompositeAtomic(t *testing.T) {
 	_, data = request("GET", strings.TrimSuffix(apiBase, "/"), token, "")
 	var resources map[string]string
 	_ = json.Unmarshal(data, &resources)
-	if resources["composite"] != path || len(resources) != 4 {
+	if resources["composite"] != path || len(resources) != 6 {
 		t.Fatal("discovery")
 	}
 	var n int

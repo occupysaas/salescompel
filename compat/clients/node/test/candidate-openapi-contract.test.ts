@@ -166,6 +166,8 @@ test("candidateContractShapes", async () => {
     check("Resources", {
       sobjects: "/services/data/v65.0/sobjects",
       query: "/services/data/v65.0/query",
+      search: "/services/data/v65.0/search",
+      parameterizedSearch: "/services/data/v65.0/parameterizedSearch",
       openapi: "/services/data/v65.0/openapi.yaml",
       composite: "/services/data/v65.0/composite",
     }),

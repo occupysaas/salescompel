@@ -54,3 +54,15 @@ func TestTermsSafeErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestEscapeTermsOperators(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{"smith AND", "('smith' & 'and')"}, {"OR", "'or'"}, {"NOT now", "('not' & 'now')"},
+		{"and Or not", "(('and' & 'or') & 'not')"}, {"AND OR NOT", "(('and' & 'or') & 'not')"},
+	} {
+		got, e := ParseTerms(EscapeTerms(tc.raw))
+		if e != nil || got.TSQuery() != tc.want {
+			t.Errorf("%q: %q %v", tc.raw, got.TSQuery(), e)
+		}
+	}
+}

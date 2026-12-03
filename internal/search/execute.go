@@ -13,10 +13,12 @@ import (
 
 type ObjectSearch struct{ Query *soql.Query }
 type Request struct {
-	Terms   Terms
-	In      FieldClass     // empty means all field classes
-	Objects []ObjectSearch // empty means every searchable readable object
-	Limit   int
+	Terms             Terms
+	In                FieldClass     // empty means all field classes
+	Objects           []ObjectSearch // empty means every searchable readable object
+	Limit             int
+	LimitSet          bool // distinguishes explicit LIMIT 0 from the default
+	RankAcrossObjects bool // parameterizedSearch ranks across explicit objects too
 }
 
 func storageError() error {
@@ -33,7 +35,7 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 		return nil, malformedTerms()
 	}
 	overall := req.Limit
-	if overall <= 0 || overall > 2000 {
+	if overall < 0 || (overall == 0 && !req.LimitSet) || overall > 2000 {
 		overall = 2000
 	}
 	objects := req.Objects
@@ -51,6 +53,19 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 			return nil, malformedTerms()
 		}
 		q := *object.Query
+		if len(q.GroupBy) > 0 || q.Having != nil {
+			return nil, malformedTerms()
+		}
+		for _, item := range q.Select {
+			if _, ok := item.(*soql.Aggregate); ok {
+				return nil, malformedTerms()
+			}
+		}
+		for _, item := range q.OrderBy {
+			if _, ok := item.Value.(*soql.Aggregate); ok {
+				return nil, malformedTerms()
+			}
+		}
 		o, e := snap.Object(string(q.From))
 		if e != nil {
 			return nil, e
@@ -119,7 +134,7 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 		}
 		out = append(out, records...)
 	}
-	if len(req.Objects) == 0 {
+	if len(req.Objects) == 0 || req.RankAcrossObjects {
 		sort.SliceStable(out, func(i, j int) bool { return higher(ranks[out[i]["Id"].(string)], ranks[out[j]["Id"].(string)]) })
 	}
 	if len(out) > overall {
