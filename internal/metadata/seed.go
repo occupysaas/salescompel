@@ -101,8 +101,8 @@ func StandardObjects() []Object {
 	}
 	account, contact = append(account, OwnerField()), append(contact, OwnerField())
 	return append([]Object{
-		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
-		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
+		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Searchable: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
+		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Searchable: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
 	}, append(OpportunityObjects(), SetupObjects()...)...)
 }
 
@@ -139,7 +139,7 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	}
 	for _, o := range StandardObjects() {
 		id := randomID()
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) VALUES($1,$2,$3,$4,$5,true,$6,$7,$8)`, id, tenant, o.Name, o.Label, o.PluralLabel, o.Schema, o.Table, o.Prefix); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable) VALUES($1,$2,$3,$4,$5,true,$6,$7,$8,$9)`, id, tenant, o.Name, o.Label, o.PluralLabel, o.Schema, o.Table, o.Prefix, o.Searchable); e != nil {
 			return false, e
 		}
 		for i, f := range o.Fields {
@@ -205,8 +205,8 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if _, e = tx.Exec(ctx, "INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($1,$2,$3,$4)", profile, tenant, sp.name, set); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users)
-			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views)
+			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator"); e != nil {
 			return e
 		}
 		if sp.access == "" {

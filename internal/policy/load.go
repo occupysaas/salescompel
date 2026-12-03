@@ -23,7 +23,7 @@ func Revision(ctx context.Context, q Querier, tenant string) (int64, error) {
 	return rev, e
 }
 
-const setColumns = "s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users"
+const setColumns = "s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.permissions_manage_public_list_views"
 
 // LoadPermissions returns the union of every permission set assigned to the
 // user (the profile-owned set arrives through its assignment) and the
@@ -84,7 +84,7 @@ func loadSets(ctx context.Context, q Querier, tenant, query, arg string) ([]Perm
 	}
 	sets, e := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PermissionSet, error) {
 		s := PermissionSet{Objects: map[string]ObjectAccess{}, Fields: map[string]FieldAccess{}}
-		return s, r.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers)
+		return s, r.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers, &s.System.ManagePublicListViews)
 	})
 	if e != nil || len(sets) == 0 {
 		return sets, e
