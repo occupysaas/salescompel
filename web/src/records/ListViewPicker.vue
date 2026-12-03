@@ -15,6 +15,7 @@ const groups = computed(() => viewGroups(props.views));
   <label
     >{{ t('listView.picker') }}
     <select
+      :aria-label="t('listView.picker')"
       :value="selected"
       :disabled="disabled"
       @change="emit('select', ($event.target as HTMLSelectElement).value)"

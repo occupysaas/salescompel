@@ -52,6 +52,7 @@ function selectField(name: string) {
     <label
       >{{ t('listView.field') }}
       <select
+        :aria-label="t('listView.field')"
         :value="modelValue.field"
         @change="selectField(($event.target as HTMLSelectElement).value)"
       >
@@ -66,6 +67,7 @@ function selectField(name: string) {
     <label
       >{{ t('listView.operation') }}
       <select
+        :aria-label="t('listView.operation')"
         :value="modelValue.operation"
         @change="
           emit('update:modelValue', {

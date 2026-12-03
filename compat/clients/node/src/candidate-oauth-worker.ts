@@ -411,10 +411,13 @@ async function main(c: GateContext) {
     await searchFlows(c, { ...flows, sfEnv, passed });
     await evidenceScan(c);
     const result = stepResult(c, "oauth", steps);
-    ensure(
-      redactOAuthEvidence(JSON.stringify(result), capturedSecrets()) ===
-        JSON.stringify(result),
-    );
+    if (
+      redactOAuthEvidence(JSON.stringify(result), capturedSecrets()) !==
+      JSON.stringify(result)
+    ) {
+      console.error("OAuth evidence scan failed: step-result");
+      throw new Error("ASSERTION");
+    }
     console.error("OAuth evidence secret scan passed");
     return {
       result,

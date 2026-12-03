@@ -7,6 +7,7 @@ import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
 import { sfAs } from "./candidate-permissions.ts";
 import { sharingUser } from "./candidate-sharing.ts";
+import { searchCleanup } from "./candidate-search-diagnostics.ts";
 import { ROOT } from "./versions.ts";
 
 type Row = Record<string, any>;
@@ -345,7 +346,6 @@ export async function searchFlows(
       { noContentResponse: true },
     );
     assert.equal(deleted, true, "shared list view DELETE returns 204");
-    o.passed("security", "search");
   } catch (error) {
     console.error(`Search check failed: ${step}`);
     throw error;
@@ -353,12 +353,17 @@ export async function searchFlows(
     try {
       if (hidden) {
         const { attributes: _attributes, Id: _id, ...data } = grant;
-        assert.ok(
-          (await o.admin.sobject("FieldPermissions").create(data)).success,
-        );
+        await searchCleanup("restore-field-permission", async () => {
+          assert.ok(
+            (await o.admin.sobject("FieldPermissions").create(data)).success,
+          );
+        });
       }
     } finally {
-      await setDefault("ReadWrite");
+      await searchCleanup("restore-account-default", () =>
+        setDefault("ReadWrite"),
+      );
     }
   }
+  o.passed("security", "search");
 }

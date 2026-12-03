@@ -6448,6 +6448,9 @@ components:
           type: boolean
         deletable:
           type: boolean
+        searchable:
+          type: boolean
+          description: Eligible for search, list views and recent items; independent of queryability.
         queryable:
           const: true
         labelPlural:

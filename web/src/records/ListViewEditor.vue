@@ -148,7 +148,7 @@ async function remove() {
       /></label>
       <label
         >{{ t('listView.scope')
-        }}<select v-model="draft.filterScope" :disabled="builtIn">
+        }}<select :aria-label="t('listView.scope')" v-model="draft.filterScope" :disabled="builtIn">
           <option value="Everything">{{ t('listView.everything') }}</option>
           <option v-if="fields.some((f) => f.name === 'OwnerId')" value="Mine">
             {{ t('listView.mine') }}
@@ -157,7 +157,7 @@ async function remove() {
       >
       <label
         >{{ t('listView.visibility')
-        }}<select v-model="draft.visibility" :disabled="builtIn">
+        }}<select :aria-label="t('listView.visibility')" v-model="draft.visibility" :disabled="builtIn">
           <option value="Private">{{ t('listView.private') }}</option>
           <option value="Everyone">{{ t('listView.everyone') }}</option>
         </select></label
@@ -228,6 +228,7 @@ async function remove() {
         <label
           >{{ t('listView.addColumn')
           }}<select
+            :aria-label="t('listView.addColumn')"
             :disabled="draft.columns.length >= 15"
             value=""
             @change="
@@ -250,7 +251,7 @@ async function remove() {
       </fieldset>
       <label
         >{{ t('listView.sortField')
-        }}<select v-model="draft.sortField" :disabled="builtIn">
+        }}<select :aria-label="t('listView.sortField')" v-model="draft.sortField" :disabled="builtIn">
           <option v-for="f in sortFields" :key="f.name" :value="f.name">
             {{ f.label ?? f.name }}
           </option>
@@ -258,7 +259,7 @@ async function remove() {
       >
       <label
         >{{ t('listView.sortDirection')
-        }}<select v-model="draft.sortDirection" :disabled="builtIn">
+        }}<select :aria-label="t('listView.sortDirection')" v-model="draft.sortDirection" :disabled="builtIn">
           <option value="ASC">{{ t('listView.ascending') }}</option>
           <option value="DESC">{{ t('listView.descending') }}</option>
         </select></label
