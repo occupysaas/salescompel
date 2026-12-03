@@ -1,10 +1,10 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 and 3 are implemented: storage, catalog, seeded grants, the
-default layouts, the Convert Leads permission (stored and granted, not used yet)
-and the four Account and Contact target fields, the Lead write rules, and Lead
-sharing with the Public Read/Write/Transfer default. Conversion and the app are
-not yet.
+Status: 2026-12-03. Tasks 2 to 4 are implemented: storage, catalog, seeded grants, the
+default layouts, the Convert Leads permission
+and the four Account and Contact target fields, the Lead write rules, Lead
+sharing with the Public Read/Write/Transfer default, and conversion inside the
+server. Nothing calls conversion yet: its route and the app are still missing.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -156,6 +156,7 @@ and IDs, stay. The one exception is the contact's LeadSource when
 | ConvertedDate | the conversion date in the organization's time zone | assumed | [Lead][lead] says only "date" |
 | Converted lead | read-only; stays queryable through the API | documented | [Lead][lead] |
 | Deleting a converted lead | allowed through the API with normal Delete access | documented | [Convert Qualified Leads][howto] |
+| `overwriteLeadSource` with an empty LeadSource on the lead | the contact keeps its value | assumed | the page speaks of overwriting with the lead's value, not of clearing |
 | Undoing a conversion | not possible | documented | [Convert Qualified Leads][howto] |
 
 ## Permissions and sharing
@@ -224,7 +225,7 @@ record:
 | G37-07 | Two documentation pages disagree on the needed permissions | convert with each permission removed in turn |
 | G37-08 | LeadStatus prefix differs from Salesforce | allow shared prefixes in the catalog, if a client needs it |
 | G37-09 | View and Edit Converted Leads is not modelled. Nobody can edit a converted lead, and everyone with access can open it | a later permissions plan |
-| G37-10 | Field-level security during conversion is assumed: a value is copied only if the caller can read the source and edit the target | convert as a user without edit on a mapped field |
+| G37-10 | Field-level security during conversion is assumed: a value is copied only if the caller can read the source and edit the target. A caller who can edit an account and a contact or opportunity, but can't read its AccountId, learns from the answer whether the two belong together | convert as a user without edit on a mapped field |
 | G37-11 | The changelog review covered one page | a browser review of the Winter '27 object and Sales release notes |
 | G37-12 | Queues, assignment rules, person accounts, campaign members, activities, files, merge, duplicate rules, custom field mapping, record types, notification emails, unread leads, Do Not Call, the opt-out fields, MiddleName and Suffix are not modelled | later plans; campaigns are Plan 41, activities Plan 40 |
 | G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one | describe Account in an authorized org and look for child object Lead |

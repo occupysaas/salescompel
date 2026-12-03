@@ -106,17 +106,19 @@ Steps, all inside one savepoint:
    Opportunity.Name holds 120 characters: a longer Company without a given name
    is refused with `STRING_TOO_LONG`, not cut, as documented since API 15.0.
 7. **Contact role.** Link the contact to the opportunity, if no role links
-   them yet. It is primary if the opportunity has no primary role. This is a system step: it runs the contact-role hook but needs no
-   Create permission on OpportunityContactRole.
+   them yet. It is primary if the opportunity has no primary role. This is a
+   system step, written like the stage history: it needs no permission on
+   OpportunityContactRole.
 8. **Mark the lead** converted: Status, IsConverted, ConvertedDate and the
    three IDs. This goes through `updateRecord` with system values, not through
    the Lead hook, which would refuse it.
 
 **Links are system-written.** `Contact.AccountId` and `Opportunity.AccountId` are
-under field-level security, so a caller without Edit on them would otherwise get
-a failed conversion or unlinked records. A helper in `lead_convert.go` runs
-`writeAccess` on the mapped values only, then adds the links and calls
-`hookCreate`.
+under field-level security and the lookup check, so a caller could otherwise end
+up with a failed conversion or unlinked records. Each link names a record that
+the conversion created, or that it checked for Edit access and locked. A helper
+runs `writeAccess` on the mapped values only and passes the links to
+`hookCreateWith` as system values.
 
 **Owner.** New records belong to `OwnerID`, or to the lead's owner. A lead without
 an owner uses `defaultOwner`. An owner who is inactive or cannot read the target
@@ -144,7 +146,7 @@ later SOAP adapter calls the same Go function.
 | D37-03 | Which status list? | Open (default), Contacted, Qualified (converted) and Unqualified. Salesforce's default picklist page lists the labels; the flags are `assumed` until observed (G37-02). |
 | D37-04 | Lead's organization-wide default? | `ReadEditTransfer` (Public Read/Write/Transfer), the value Plan 34 left for Lead. Operators can also choose None, Read and Edit. |
 | D37-05 | Which values may the caller copy? | Object permissions and sharing are always enforced. A mapped value is copied only if the caller can read it on the lead and edit it on the target. Links, the contact role and the lead's converted fields are system-written. Marked `assumed`. |
-| D37-06 | Can the caller use records they create for another owner? | Yes, within that conversion only. See Review Focus 1. |
+| D37-06 | Can the caller use records they create for another owner? | Yes. The conversion writes the links itself, so the sharing checks need no exception. See Review Focus 1. |
 | D37-07 | What if a converted record is deleted later? | The lead's reference becomes null (`SetNull`) and the lead stays converted. Marked `assumed`. |
 | D37-08 | Is Salutation copied to the contact? | Yes. The documented table names only Person Account for it, so this is marked `assumed`. |
 | D37-09 | Does the app know who holds Convert Leads? | No. The button follows Lead's describe flags and may show to a user the server then refuses, as Plan 38 accepted for the sales path (G38-08). The refusal is shown in the dialog. |
@@ -177,10 +179,10 @@ unread leads, the Do Not Call and opt-out fields, MiddleName and Suffix.
 
 1. **The owner of a new record may not be the caller.** A caller can edit a lead
    owned by someone else. With Private defaults the new records belong to the
-   lead's owner, and the caller cannot read them. `checkLookups` would then
-   refuse the contact, and `contactRoleAccess` would refuse the role. Provisioned
-   tokens meet the same problem. The exception must cover both checks, only for
-   IDs created in this conversion, and never an ID the caller sent. (Task 4)
+   lead's owner, and the caller cannot read them. Provisioned tokens meet the
+   same problem. The conversion therefore writes the links itself, and only
+   between records it created or checked. `checkLookups` and the contact-role
+   checks stay as they are for every other writer. (Task 4)
 2. **All or nothing.** If any step fails, no account, contact, opportunity,
    contact role or history row remains, and the lead is unchanged. (Task 4)
 3. **Concurrent writers.** Of two conversions of one lead, exactly one succeeds.
@@ -333,10 +335,9 @@ Convert Leads permission and the four target fields.
 **Files:**
 - Create: `internal/records/lead_convert.go` (arguments, steps, result)
 - Create: `internal/records/lead_convert_map.go` (the mapping table and close date)
-- Modify: `internal/records/sharing_write.go` (`checkLookups`) and
-  `internal/records/opportunity.go` (`contactRoleAccess`): both accept records
-  created in this conversion
-- Modify: `internal/platform/store.go` (`ConvertLead`)
+- Modify: `internal/records/hooks.go` (`hookCreateWith`, `insertSystemRecord`,
+  `storedRow`)
+- Modify: `internal/platform/scoped.go` (`ConvertLead`)
 - Test: `internal/records/lead_convert_map_test.go`,
   `internal/platform/lead_convert_test.go`,
   `internal/platform/lead_convert_access_test.go`,
@@ -345,13 +346,14 @@ Convert Leads permission and the four target fields.
 **Rules for the code:**
 - New records go through the link helper and `hookCreate`, existing ones through
   `update`, so permissions, hooks, stage rules and history run.
-- The set of records created in this conversion travels in an unexported
-  context value. Only `lead_convert.go` can add to it.
+- System values reach a new record only through `hookCreateWith` or
+  `insertSystemRecord`, and only `lead_convert.go` calls them. The lead's own
+  conversion fields go through `updateRecord`.
 - The lead is locked `FOR UPDATE`. An existing account and contact are locked
   `FOR NO KEY UPDATE`: the foreign keys of other writers take `KEY SHARE` on
   them, which a plain `FOR UPDATE` would block and turn into a deadlock.
 
-- [ ] Write failing tests:
+- [x] Write failing tests:
   - new account, contact and opportunity: every row of the mapping table
   - existing account and contact: only empty fields filled (Review Focus 4)
   - `OverwriteLeadSource` with and without ContactId
@@ -376,8 +378,8 @@ Convert Leads permission and the four target fields.
   - two conversions at once; an update against a conversion; a contact-role
     create against a conversion (Review Focus 3)
   - another tenant's IDs are unknown
-- [ ] Implement.
-- [ ] Run the focused checks. Commit: `feat: convert leads into accounts, contacts and opportunities`.
+- [x] Implement.
+- [x] Run the focused checks. Commit: `feat: convert leads into accounts, contacts and opportunities`.
 
 ### Task 5: Conversion route
 

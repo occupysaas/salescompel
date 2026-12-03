@@ -8,7 +8,7 @@ run.
   prefixes, decisions and gaps.
 - [x] 2. Catalog, storage, permissions, layout and migration.
 - [x] 3. Lead write rules and sharing.
-- [ ] 4. Conversion in one transaction.
+- [x] 4. Conversion in one transaction.
 - [ ] 5. Conversion route.
 - [ ] 6. Web app: Leads tab, convert dialog, read-only converted leads.
 - [ ] 7. Client acceptance steps, browser journey and documentation.

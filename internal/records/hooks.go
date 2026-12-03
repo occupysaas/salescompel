@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/policy"
+	"salescompel/internal/recordid"
 )
 
 // Hook runs inside the record's transaction (and any enclosing savepoint).
@@ -28,18 +30,33 @@ func hookCreate(ctx context.Context, db database, p Principal, object string, da
 	return hookedWrite(ctx, db, p, "create", object, "", data)
 }
 
+// hookCreateWith is hookCreate with system-written values. They pass no caller
+// permission, writable flag or lookup check, so the calling code must have
+// established that the caller may make them.
+func hookCreateWith(ctx context.Context, db database, p Principal, object string, data, system map[string]any) (string, error) {
+	return hookedWriteWith(ctx, db, p, "create", object, "", data, system)
+}
+
 func hookUpdate(ctx context.Context, db database, p Principal, object, id string, data map[string]any) error {
 	_, err := hookedWrite(ctx, db, p, "update", object, id, data)
 	return err
 }
 
 func hookedWrite(ctx context.Context, db database, p Principal, op, object, id string, data map[string]any) (string, error) {
+	return hookedWriteWith(ctx, db, p, op, object, id, data, nil)
+}
+
+func hookedWriteWith(ctx context.Context, db database, p Principal, op, object, id string, data, system map[string]any) (string, error) {
+	extra, err := systemColumns(p, object, system)
+	if err != nil {
+		return "", err
+	}
 	h, registered := hooks[object]
 	if !registered {
 		if op == "create" {
-			return insertRecord(ctx, db, p, object, data, id, nil)
+			return insertRecord(ctx, db, p, object, data, id, extra)
 		}
-		return id, updateRecord(ctx, db, p, object, id, data, nil)
+		return id, updateRecord(ctx, db, p, object, id, data, extra)
 	}
 	o, err := p.Catalog.Object(object)
 	if err != nil {
@@ -84,7 +101,9 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	}
 	// Hook-added values bypass caller field permissions and writable flags,
 	// but retain the catalog's type coercion. Never mutate the caller's map.
-	extra := map[string]any{}
+	if extra == nil {
+		extra = map[string]any{}
+	}
 	for _, f := range o.Fields {
 		v, exists := data[f.Name]
 		if _, supplied := caller[f.Name]; !exists || supplied {
@@ -117,6 +136,48 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	return id, nil
 }
 
+// systemColumns coerces system-written values to their physical columns.
+func systemColumns(p Principal, object string, system map[string]any) (map[string]any, error) {
+	if len(system) == 0 {
+		return nil, nil
+	}
+	o, err := p.Catalog.Object(object)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for name, v := range system {
+		f, ok := objectField(o, name)
+		if !ok {
+			return nil, problem(500, "SERVER_UNAVAILABLE", "Unknown system field")
+		}
+		if out[f.Column], _, err = coerce(f, v); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// insertSystemRecord inserts a record made only of system-written values. Like
+// hookCreateWith, it checks nothing about the caller.
+func insertSystemRecord(ctx context.Context, db database, p Principal, o Object, values map[string]any) (string, error) {
+	system, err := systemColumns(p, o.Name, values)
+	if err != nil {
+		return "", err
+	}
+	id, err := recordid.New(o.Prefix)
+	if err != nil {
+		return "", dbError(err)
+	}
+	cols, args, _ := appendExtra([]string{"tenant_id", "id"}, []any{p.Tenant, id}, []string{"", ""}, system)
+	marks := make([]string, len(args))
+	for i := range marks {
+		marks[i] = "$" + itoa(i+1)
+	}
+	_, err = db.Exec(ctx, "INSERT INTO "+o.TableSQL()+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", args...)
+	return id, dbError(err)
+}
+
 // hookRow reads internal values without applying caller FLS. JSON numbers
 // retain their decimal spelling, including amounts beyond float64 precision.
 func hookRow(ctx context.Context, db database, p Principal, o Object, id string, lock bool) (map[string]any, error) {
@@ -124,6 +185,11 @@ func hookRow(ctx context.Context, db database, p Principal, o Object, id string,
 	if lock {
 		suffix = " FOR UPDATE"
 	}
+	return storedRow(ctx, db, p, o, id, suffix)
+}
+
+// storedRow is hookRow with the given row lock clause.
+func storedRow(ctx context.Context, db database, p Principal, o Object, id, suffix string) (map[string]any, error) {
 	var raw []byte
 	if err := db.QueryRow(ctx, "SELECT to_jsonb(r) FROM "+o.TableSQL()+" r WHERE tenant_id=$1 AND id=$2"+suffix, p.Tenant, id).Scan(&raw); err != nil {
 		return nil, dbError(err)

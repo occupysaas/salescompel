@@ -3,7 +3,9 @@ package platform
 import (
 	"context"
 	"strings"
+	"time"
 
+	"salescompel/internal/records"
 	soqleng "salescompel/internal/soql"
 )
 
@@ -21,6 +23,17 @@ func (s *Store) Update(ctx context.Context, p Principal, object, id string, data
 }
 func (s *Store) Delete(ctx context.Context, p Principal, object, id string) error {
 	return s.within(ctx, p, func(s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, object, id) })
+}
+
+// ConvertLead converts a lead. now decides the conversion and close dates.
+func (s *Store) ConvertLead(ctx context.Context, p Principal, in records.LeadConvert, now time.Time) (records.LeadConvertResult, error) {
+	var out records.LeadConvertResult
+	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		var e error
+		out, e = s.recordTx(p).ConvertLead(ctx, in, now)
+		return e
+	})
+	return out, e
 }
 func (s *Store) Read(ctx context.Context, p Principal, object, id string, fields ...string) (map[string]any, error) {
 	var out map[string]any

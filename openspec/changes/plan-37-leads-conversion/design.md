@@ -13,9 +13,10 @@ the literal values and their evidence.
   Opportunity hooks, history, permissions and sharing apply.
 - The lead is locked first. Existing accounts and contacts use a lock that other
   writers' foreign keys do not conflict with.
-- Links between the new records, and the contact role, are system-written.
-- A caller may reference a record created in the same conversion even when its
-  owner's privacy hides it. That exception never covers an ID the caller sent.
+- Links between the records, and the contact role, are system-written. Each names
+  a record the conversion created, or one it checked for Edit access and locked.
+  So the caller can convert a lead for another owner without any exception to the
+  sharing checks.
 - Existing accounts and contacts only gain values for empty fields.
 - A converted lead is read-only for everyone.
 
