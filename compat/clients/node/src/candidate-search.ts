@@ -337,10 +337,14 @@ export async function searchFlows(
         (await restricted.conn.sobject("Account").listviews()) as ViewList
       ).listviews.some((v) => v.id === view.id),
     );
-    await o.admin.request({
-      method: "DELETE",
-      url: `/services/data/v65.0/candidate/sobjects/Account/listviews/${view.id}`,
-    });
+    const deleted = await o.admin.request<boolean>(
+      {
+        method: "DELETE",
+        url: `/services/data/v65.0/candidate/sobjects/Account/listviews/${view.id}`,
+      },
+      { noContentResponse: true },
+    );
+    assert.equal(deleted, true, "shared list view DELETE returns 204");
     o.passed("security", "search");
   } catch (error) {
     console.error(`Search check failed: ${step}`);

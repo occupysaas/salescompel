@@ -21,6 +21,7 @@ func searchPerformanceFixture(t *testing.T) writeFixture {
 	if code, body := f.do("DELETE", "sobjects/Account/"+f.account, "", false); code != 204 {
 		t.Fatal(code, body)
 	}
+	var objectIDs []string
 	err := as(t, f, f.user, func(s *Store, p Principal) error {
 		inserts := []string{
 			`INSERT INTO accounts(tenant_id,id,name,owner_id) SELECT $1,'001'||lpad(n::text,12,'0')||'AAA','Performance Search '||n,$2 FROM generate_series(1,16667) n`,
@@ -41,6 +42,7 @@ func searchPerformanceFixture(t *testing.T) writeFixture {
 			if e != nil {
 				return e
 			}
+			objectIDs = append(objectIDs, o.ID)
 			for _, field := range o.Fields {
 				if _, indexed := search.Classify(o, field); indexed {
 					if e := search.IndexField(ctx, s.tx, p.Tenant, o, field); e != nil {
@@ -55,7 +57,7 @@ func searchPerformanceFixture(t *testing.T) writeFixture {
 		t.Fatal(err)
 	}
 	var count int
-	if err := f.s.pool.QueryRow(ctx, `SELECT count(DISTINCT record_id) FROM sc_search.field_terms WHERE tenant_id=$1`, f.tenant).Scan(&count); err != nil || count != 50000 {
+	if err := f.s.pool.QueryRow(ctx, `SELECT count(DISTINCT record_id) FROM sc_search.field_terms WHERE tenant_id=$1 AND object_id=ANY($2::text[])`, f.tenant, objectIDs).Scan(&count); err != nil || count != 50000 {
 		t.Fatalf("indexed records: %d, error: %v", count, err)
 	}
 	return f
@@ -64,6 +66,9 @@ func searchPerformanceFixture(t *testing.T) writeFixture {
 // Setup is outside the measured interval: set-based record inserts followed by
 // the same index synchronization used for catalog changes/backfill.
 func TestSearchPerformance(t *testing.T) {
+	if raceEnabled {
+		t.Skip("search performance timings exclude the race detector; measured by the dedicated non-race database gate invocation")
+	}
 	if os.Getenv("SEARCH_PERF") != "1" {
 		t.Skip("set SEARCH_PERF=1 for 50,000-record search performance check")
 	}

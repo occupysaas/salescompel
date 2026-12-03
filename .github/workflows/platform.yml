@@ -87,7 +87,6 @@ jobs:
           compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
       - name: Group candidate acceptance
         env:
-          SEARCH_PERF: ${{ matrix.group == 'database' && '1' || '0' }}
           GROUP: ${{ matrix.group }}
         run: scripts/check-candidate-acceptance.sh --group "$GROUP" --out "$RUNNER_TEMP/acceptance-$GROUP.json"
       - name: Retain sanitized group report
