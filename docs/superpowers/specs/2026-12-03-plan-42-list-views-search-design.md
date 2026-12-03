@@ -3,7 +3,7 @@
 Issue: [#32](https://github.com/occupysaas/salescompel/issues/32). Brief:
 [plan-42-list-views-search.md](../../paths/plan-42-list-views-search.md).
 Roadmap: [§3, Plan 42](2026-11-04-salescompel-first-release-roadmap-design.md#3-plans).
-Status: draft for maintainer approval, 2026-12-03.
+Status: approved by the maintainer, 2026-12-03.
 
 ## Intent
 
