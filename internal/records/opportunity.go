@@ -18,20 +18,14 @@ func init() {
 	registerHook("OpportunityContactRole", Hook{Before: contactRoleBefore, After: contactRoleAfter})
 }
 
-// opportunityValidationError supplies D38-05's stage-specific text without
-// changing shared validation or any other object's restricted picklists.
-func opportunityValidationError(data map[string]any, err error) error {
+// Numeric precision validation precedes the hook; preserve the observed
+// Probability range response for values that also overflow catalog precision.
+func opportunityValidationError(_ map[string]any, err error) error {
 	var api *APIError
-	if errors.As(err, &api) && api.Code == "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST" && len(api.Fields) == 1 && api.Fields[0] == "StageName" {
-		if stage, ok := data["StageName"].(string); ok {
-			return invalidStage(stage)
-		}
+	if errors.As(err, &api) && api.Code == "NUMBER_OUTSIDE_VALID_RANGE" && len(api.Fields) == 1 && api.Fields[0] == "Probability" {
+		return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Probability must be between 0 and 100: Probability (%)", "Probability")
 	}
 	return err
-}
-
-func invalidStage(stage string) error {
-	return fieldProblem("INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST", "Invalid or inactive stage: "+stage, "StageName")
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
@@ -39,11 +33,11 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	if v := data["Probability"]; v != nil && v != "" {
 		text, err := fieldtype.Decimal(v, 3, 0)
 		if err != nil {
-			return fieldProblem("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range", "Probability")
+			return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Probability must be between 0 and 100: Probability (%)", "Probability")
 		}
 		number, _ := strconv.Atoi(text)
 		if number < 0 || number > 100 {
-			return fieldProblem("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range", "Probability")
+			return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Probability must be between 0 and 100: Probability (%)", "Probability")
 		}
 	}
 	stage, present := data["StageName"]
@@ -52,11 +46,11 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	}
 	var closed, won bool
 	var probability int
-	var category string
-	err := db.QueryRow(ctx, `SELECT is_closed,is_won,default_probability::int,forecast_category_name
- FROM sc_setup.opportunity_stages WHERE tenant_id=$1 AND api_name=$2 AND is_active`, p.Tenant, stage).Scan(&closed, &won, &probability, &category)
+	category := "Omitted"
+	err := db.QueryRow(ctx, `SELECT is_closed,is_won,COALESCE(default_probability,0)::int,forecast_category_name
+ FROM sc_setup.opportunity_stages WHERE tenant_id=$1 AND api_name=$2`, p.Tenant, stage).Scan(&closed, &won, &probability, &category)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return invalidStage(stage.(string))
+		err = nil
 	}
 	if err != nil {
 		return dbError(err)

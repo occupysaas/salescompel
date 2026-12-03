@@ -70,7 +70,7 @@ func TestOpportunitySharingLocatorRefilter(t *testing.T) {
 	setOWD(t, f, "Opportunity", "None")
 	ctx := context.Background()
 	if _, e := f.s.pool.Exec(ctx, `INSERT INTO opportunities(tenant_id,id,name,owner_id,stage_name,close_date)
- SELECT $1,'006'||lpad(to_hex(g),12,'0')||'AAA','Loc '||lpad(g::text,4,'0'),$2,'Prospecting','2030-12-31' FROM generate_series(1,250) g`, f.tenant, b); e != nil {
+ SELECT $1,'006'||lpad(to_hex(g),12,'0')||'AAA','Loc '||lpad(g::text,4,'0'),$2,'Qualify','2030-12-31' FROM generate_series(1,250) g`, f.tenant, b); e != nil {
 		t.Fatal(e)
 	}
 	var first, next soqlpkg.Result

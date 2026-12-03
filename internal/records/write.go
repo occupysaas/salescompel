@@ -437,7 +437,7 @@ func writeAccess(p Principal, object, op string, data map[string]any) (Object, e
 	if err != nil || !Readable(p, o.Name) {
 		return Object{}, errObjectNotFound // D33-02
 	}
-	if err := systemWriteError(o.Name); err != nil {
+	if err := systemWriteError(o.Name, op); err != nil {
 		return Object{}, err
 	}
 	if !(op == "create" && o.Createable || op == "update" && o.Updateable || op == "delete" && o.Deletable || op == "upsert" && (o.Createable || o.Updateable)) {

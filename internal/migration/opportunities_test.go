@@ -90,7 +90,7 @@ func TestMigrationOpportunitiesUpgrade(t *testing.T) {
 	// Compare logical rows; record and catalog IDs are tenant-specific.
 	for _, query := range []string{
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,s.internal_access) ORDER BY o.api_name) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.tenant_id=s.tenant_id AND o.id=s.object_id WHERE s.tenant_id=$1 AND o.api_name='Opportunity'",
-		"SELECT jsonb_agg(to_jsonb(s)-'id'-'tenant_id' ORDER BY sort_order) FROM sc_setup.opportunity_stages s WHERE tenant_id=$1",
+		"SELECT jsonb_agg(to_jsonb(s)-'id'-'tenant_id' ORDER BY sort_order,api_name) FROM sc_setup.opportunity_stages s WHERE tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,l.name,l.body) ORDER BY o.api_name) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE l.tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.sobject_type,p.permissions_read,p.permissions_create,p.permissions_edit,p.permissions_delete) ORDER BY pr.name,p.sobject_type) FROM sc_setup.object_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND p.sobject_type LIKE 'Opportunity%'",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.field,p.permissions_read,p.permissions_edit) ORDER BY pr.name,p.field) FROM sc_setup.field_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND p.sobject_type LIKE 'Opportunity%'",
@@ -180,7 +180,7 @@ func TestMigrationOpportunitiesRLS(t *testing.T) {
 		}
 	}
 	for _, tenant := range []string{"opp-old", "opp-other"} {
-		if _, e := p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,close_date,stage_name) VALUES($1,'006000000000001AAA','Deal','2027-01-01','Prospecting')", tenant); e != nil {
+		if _, e := p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,close_date,stage_name) VALUES($1,'006000000000001AAA','Deal','2027-01-01','Qualify')", tenant); e != nil {
 			t.Fatal(e)
 		}
 		if _, e := p.Exec(ctx, "INSERT INTO contacts(tenant_id,id,last_name) VALUES($1,'003000000000001AAA','Buyer')", tenant); e != nil {
@@ -189,7 +189,7 @@ func TestMigrationOpportunitiesRLS(t *testing.T) {
 		if _, e := p.Exec(ctx, "INSERT INTO opportunity_contact_roles(tenant_id,id,opportunity_id,contact_id) VALUES($1,'00K000000000001AAA','006000000000001AAA','003000000000001AAA')", tenant); e != nil {
 			t.Fatal(e)
 		}
-		if _, e := p.Exec(ctx, "INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date) VALUES($1,'008000000000001AAA','006000000000001AAA','Prospecting','2027-01-01')", tenant); e != nil {
+		if _, e := p.Exec(ctx, "INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date) VALUES($1,'008000000000001AAA','006000000000001AAA','Qualify','2027-01-01')", tenant); e != nil {
 			t.Fatal(e)
 		}
 	}
@@ -206,7 +206,7 @@ func TestMigrationOpportunitiesRLS(t *testing.T) {
 		var n, foreign int
 		want := 1
 		if table == "sc_setup.opportunity_stages" {
-			want = 10
+			want = 14
 		}
 		if e = tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='opp-old') FROM "+table).Scan(&n, &foreign); e != nil || n != want || foreign != 0 {
 			t.Fatal(table, n, foreign, e)
@@ -246,8 +246,43 @@ func TestMigrationOpportunitiesOwnerUpgrade(t *testing.T) {
    (SELECT count(*) FROM sc_setup.opportunity_stages WHERE tenant_id=$1),
    (SELECT count(*) FROM sc_setup.object_permissions WHERE tenant_id=$1 AND sobject_type LIKE 'Opportunity%'),
    (SELECT count(*) FROM sc_setup.layouts WHERE tenant_id=$1)`, tenant).Scan(&objects, &stages, &grants, &layouts)
-		if e != nil || objects != 5 || stages != 10 || grants != 4 || layouts != 3 {
+		if e != nil || objects != 5 || stages != 14 || grants != 4 || layouts != 3 {
 			t.Fatal(tenant, objects, stages, grants, layouts, e)
+		}
+	}
+}
+
+func TestMigrationOpportunityStagesPreservesIDs(t *testing.T) {
+	p := testPool(t)
+	ctx := context.Background()
+	if e := up(ctx, p, manifest()[:1]); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := p.Exec(ctx, "INSERT INTO tenants VALUES('stages-old'),('stages-other')"); e != nil {
+		t.Fatal(e)
+	}
+	if e := up(ctx, p, manifest()[:10]); e != nil {
+		t.Fatal(e)
+	}
+	var before []byte
+	const ids = `SELECT jsonb_object_agg(CASE api_name WHEN 'ID Decision Makers' THEN 'Id. Decision Makers' ELSE api_name END,id) FROM sc_setup.opportunity_stages WHERE tenant_id=$1`
+	if e := p.QueryRow(ctx, ids, "stages-old").Scan(&before); e != nil {
+		t.Fatal(e)
+	}
+	if e := Up(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	var kept []byte
+	if e := p.QueryRow(ctx, `SELECT jsonb_object_agg(api_name,id) FROM sc_setup.opportunity_stages WHERE tenant_id=$1 AND api_name NOT IN ('Qualify','Meet & Present','Propose','Negotiate')`, "stages-old").Scan(&kept); e != nil {
+		t.Fatal(e)
+	}
+	if !reflect.DeepEqual(before, kept) {
+		t.Fatalf("IDs changed: %s != %s", before, kept)
+	}
+	for _, tenant := range []string{"stages-old", "stages-other"} {
+		var total, active, nulls int
+		if e := p.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE is_active), count(*) FILTER (WHERE NOT is_active AND sort_order IS NULL AND default_probability IS NULL AND forecast_category_name='Closed') FROM sc_setup.opportunity_stages WHERE tenant_id=$1`, tenant).Scan(&total, &active, &nulls); e != nil || total != 14 || active != 6 || nulls != 8 {
+			t.Fatal(total, active, nulls, e)
 		}
 	}
 }

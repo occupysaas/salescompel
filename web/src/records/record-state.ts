@@ -28,7 +28,7 @@ export class RecordState {
     try {
       if (!recordId.test(id)) { this.notFound = true; return; }
       const [d, l, record, stages] = await Promise.all([describe(object), layouts(object), api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`),
-        object === 'Opportunity' ? api<{ records: Stage[] }>(`query?q=${encodeURIComponent('SELECT ApiName, MasterLabel, SortOrder, IsClosed, IsWon FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder')}`) : Promise.resolve({ records: [] }),
+        object === 'Opportunity' ? api<{ records: Stage[] }>(`query?q=${encodeURIComponent('SELECT ApiName, MasterLabel, SortOrder, IsActive, IsClosed, IsWon FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder')}`) : Promise.resolve({ records: [] }),
       ]);
       const view = sections(l, 'detail');
       const visible = new Set(view.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
@@ -39,7 +39,7 @@ export class RecordState {
       ]);
       if (version !== this.version) return;
       this.description = d; this.record = { ...record, ...parents.records[0] }; this.sections = view;
-      this.related = related; this.stages = stages.records; this.reloadKey++;
+      this.related = related; this.stages = stages.records.filter(s => s.IsActive !== false); this.reloadKey++;
       this.loading = false;
       // Optional decorations never block or fail the record itself.
       await Promise.all([

@@ -141,9 +141,10 @@ func hookRow(ctx context.Context, db database, p Principal, o Object, id string,
 	return row, nil
 }
 
-func systemWriteError(object string) error {
+func systemWriteError(object, op string) error {
 	if policy.SystemWrittenObject(object) {
-		return invalid("INVALID_TYPE_FOR_OPERATION", object+" does not support client writes")
+		verb := map[string]string{"create": "inserted", "update": "updated", "upsert": "updated", "delete": "deleted"}[op]
+		return invalid("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY", "entity type cannot be "+verb+": Opportunity History")
 	}
 	return nil
 }

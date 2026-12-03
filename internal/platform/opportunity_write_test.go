@@ -1,14 +1,13 @@
 package platform
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
 )
 
 func opportunityData() map[string]any {
-	return map[string]any{"Name": "Deal", "StageName": "Prospecting", "CloseDate": "2030-12-31"}
+	return map[string]any{"Name": "Deal", "StageName": "Qualify", "CloseDate": "2030-12-31"}
 }
 func opportunityRow(t *testing.T, f writeFixture, id string) map[string]any {
 	t.Helper()
@@ -28,6 +27,12 @@ func TestOpportunityStageDefaults(t *testing.T) {
 	if fmt.Sprint(r["Probability"]) != "10" || r["IsClosed"] != false || r["IsWon"] != false || r["ForecastCategoryName"] != "Pipeline" {
 		t.Fatal(r)
 	}
+	for _, tc := range []struct{ stage, probability string }{{"Meet & Present", "25"}, {"Propose", "50"}, {"Negotiate", "75"}} {
+		opportunityUpdate(t, f, id, map[string]any{"StageName": tc.stage})
+		if r := opportunityRow(t, f, id); fmt.Sprint(r["Probability"]) != tc.probability || r["ForecastCategoryName"] != "Pipeline" || r["IsClosed"] != false || r["IsWon"] != false {
+			t.Fatal(r)
+		}
+	}
 	opportunityUpdate(t, f, id, map[string]any{"StageName": "Closed Won"})
 	r = opportunityRow(t, f, id)
 	if fmt.Sprint(r["Probability"]) != "100" || r["IsClosed"] != true || r["IsWon"] != true || r["ForecastCategoryName"] != "Closed" || r["CloseDate"] != "2030-12-31" {
@@ -38,7 +43,7 @@ func TestOpportunityProbabilityKept(t *testing.T) {
 	f := newWriteFixture(t)
 	id := mustCreate(t, f, f.user, "Opportunity", opportunityData())
 	for _, data := range []map[string]any{
-		{"StageName": "Needs Analysis", "Probability": json.Number("35")}, {"Amount": json.Number("25")}, {"StageName": "Needs Analysis"},
+		{"StageName": "Propose", "Probability": json.Number("35")}, {"Amount": json.Number("25")}, {"StageName": "Propose"},
 	} {
 		opportunityUpdate(t, f, id, data)
 		if r := opportunityRow(t, f, id); fmt.Sprint(r["Probability"]) != "35" {
@@ -66,28 +71,43 @@ func TestOpportunityDerivedFieldsReadOnly(t *testing.T) {
 			code, out := f.do(method, path, body, false)
 			wantFailure(t, field, code, out, 400, "INVALID_FIELD_FOR_INSERT_UPDATE")
 			wantFields(t, field, out, field)
+			if got := out.([]any)[0].(map[string]any)["message"]; got != "Unable to create/update fields: "+field+". Please check the security settings of this field and verify that it is read/write for your profile or permission set." {
+				t.Fatal(got)
+			}
 		}
 	}
 }
 func TestOpportunityUnknownStage(t *testing.T) {
 	f := newWriteFixture(t)
-	for _, stage := range []string{"Nope", "Qualification"} {
-		if stage == "Qualification" {
-			if _, e := f.s.pool.Exec(context.Background(), "UPDATE sc_setup.opportunity_stages SET is_active=false WHERE tenant_id=$1 AND api_name=$2", f.tenant, stage); e != nil {
-				t.Fatal(e)
+	for _, tc := range []struct{ stage, category string }{{"No Such Stage", "Omitted"}, {"Prospecting", "Closed"}} {
+		data := opportunityData()
+		data["StageName"] = tc.stage
+		id := mustCreate(t, f, f.user, "Opportunity", data)
+		check := func() {
+			t.Helper()
+			r := opportunityRow(t, f, id)
+			if fmt.Sprint(r["Probability"]) != "0" || r["ForecastCategoryName"] != tc.category || r["IsClosed"] != false || r["IsWon"] != false {
+				t.Fatal(r)
 			}
 		}
-		data := opportunityData()
-		data["StageName"] = stage
-		code, out := f.do("POST", "sobjects/Opportunity", opportunityJSON(t, data), false)
-		wantFailure(t, stage, code, out, 400, "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST")
-		wantFields(t, stage, out, "StageName")
-		if got := out.([]any)[0].(map[string]any)["message"]; got != "Invalid or inactive stage: "+stage {
-			t.Fatal(got)
+		check()
+		opportunityUpdate(t, f, id, map[string]any{"Probability": "37"})
+		opportunityUpdate(t, f, id, map[string]any{"StageName": tc.stage})
+		if r := opportunityRow(t, f, id); fmt.Sprint(r["Probability"]) != "37" {
+			t.Fatal(r)
 		}
-	}
-	if n := f.setupCount("SELECT count(*) FROM public.opportunities WHERE tenant_id=$1"); n != 0 {
-		t.Fatal(n)
+		opportunityUpdate(t, f, id, map[string]any{"StageName": "Closed Won"})
+		opportunityUpdate(t, f, id, map[string]any{"StageName": tc.stage})
+		check()
+		rows := queryAs(t, f, f.user, "SELECT Probability,ForecastCategory FROM OpportunityHistory WHERE OpportunityId = '"+id+"' AND StageName = '"+tc.stage+"'").Records
+		if len(rows) != 3 {
+			t.Fatal(rows)
+		}
+		for _, r := range rows {
+			if r["ForecastCategory"] != tc.category {
+				t.Fatal(r)
+			}
+		}
 	}
 }
 func TestOpportunityAccountRestrictDelete(t *testing.T) {

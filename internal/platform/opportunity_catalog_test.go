@@ -61,13 +61,18 @@ func TestOpportunityStageAPIRead(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	rows := body.(map[string]any)["records"].([]any)
-	stages := metadata.OpportunityStages()
+	var stages []metadata.Stage
+	for _, s := range metadata.OpportunityStages() {
+		if s.IsActive {
+			stages = append(stages, s)
+		}
+	}
 	if len(rows) != len(stages) {
 		t.Fatal(rows)
 	}
 	for i, s := range stages {
 		r := rows[i].(map[string]any)
-		if r["ApiName"] != s.APIName || r["MasterLabel"] != s.Label || r["SortOrder"] != float64(s.SortOrder) || r["DefaultProbability"] != float64(s.DefaultProbability) || r["IsClosed"] != s.IsClosed || r["IsWon"] != s.IsWon || r["ForecastCategoryName"] != s.ForecastCategoryName {
+		if r["ApiName"] != s.APIName || r["MasterLabel"] != s.Label || r["SortOrder"] != float64(*s.SortOrder) || r["DefaultProbability"] != float64(*s.DefaultProbability) || r["IsClosed"] != s.IsClosed || r["IsWon"] != s.IsWon || r["ForecastCategoryName"] != s.ForecastCategoryName {
 			t.Fatal(i, r, s)
 		}
 	}

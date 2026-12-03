@@ -34,7 +34,7 @@ export async function opportunityCli(run: Run, runId: string, url: string) {
         "-s",
         "Opportunity",
         "--values",
-        `Name='${name}' StageName=Prospecting CloseDate=2026-12-31`,
+        `Name='${name}' StageName=Qualify CloseDate=2026-12-31`,
       ])) as { id: string; success: boolean },
     query: async (id: string) =>
       (await execute([

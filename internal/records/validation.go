@@ -97,7 +97,7 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Id is read only", "Id")
 		}
 		if (create && !f.Createable) || (!create && !f.Updateable) {
-			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Field is not writable", f.Name)
+			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+f.Name+". Please check the security settings of this field and verify that it is read/write for your profile or permission set.", f.Name)
 		}
 		if v == nil {
 			if !f.Nillable && f.Kind() != fieldtype.Checkbox {

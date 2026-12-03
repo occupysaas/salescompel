@@ -14,10 +14,12 @@ func OpportunityObjects() []Object {
 	probability := std("Probability", "Probability (%)", "probability", fieldtype.Percent, 0)
 	probability.Precision = 3
 	stage := std("StageName", "Stage", "stage_name", fieldtype.Picklist, 255)
-	stage.Nillable, stage.RestrictedPicklist = false, true
+	stage.Nillable, stage.RestrictedPicklist = false, false
 	var values []string
 	for _, s := range OpportunityStages() {
-		values = append(values, s.APIName)
+		if s.IsActive {
+			values = append(values, s.APIName)
+		}
 	}
 	stage.PicklistValues = picklist(values...)
 	typ := std("Type", "Opportunity Type", "type", fieldtype.Picklist, 255)
@@ -78,8 +80,8 @@ func opportunityStageObject() Object {
 		setupField("IsActive", "Active", "is_active", fieldtype.Checkbox, 0, false, false),
 		setupField("IsClosed", "Closed", "is_closed", fieldtype.Checkbox, 0, false, false),
 		setupField("IsWon", "Won", "is_won", fieldtype.Checkbox, 0, false, false),
-		setupField("DefaultProbability", "Default Probability", "default_probability", fieldtype.Percent, 0, false, false),
+		setupField("DefaultProbability", "Default Probability", "default_probability", fieldtype.Percent, 0, true, false),
 		setupField("ForecastCategoryName", "Forecast Category", "forecast_category_name", fieldtype.Picklist, 255, false, false),
-		setupField("SortOrder", "Sort Order", "sort_order", fieldtype.Number, 0, false, false),
+		setupField("SortOrder", "Sort Order", "sort_order", fieldtype.Number, 0, true, false),
 	}}
 }

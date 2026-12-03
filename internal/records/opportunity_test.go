@@ -15,7 +15,7 @@ func TestOpportunityHistoryWriteAccess(t *testing.T) {
 	for _, op := range []string{"create", "update", "upsert", "delete"} {
 		_, err := writeAccess(p, "OpportunityHistory", op, nil)
 		var api *APIError
-		if !errors.As(err, &api) || api.Status != 400 || api.Code != "INVALID_TYPE_FOR_OPERATION" || api.Message != "OpportunityHistory does not support client writes" {
+		if !errors.As(err, &api) || api.Status != 400 || api.Code != "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY" || api.Message != "entity type cannot be "+map[string]string{"create": "inserted", "update": "updated", "upsert": "updated", "delete": "deleted"}[op]+": Opportunity History" {
 			t.Fatal(op, err)
 		}
 	}
@@ -76,8 +76,29 @@ func TestOpportunityProbabilityRange(t *testing.T) {
 			continue
 		}
 		var api *APIError
-		if !errors.As(err, &api) || api.Code != "NUMBER_OUTSIDE_VALID_RANGE" || len(api.Fields) != 1 || api.Fields[0] != "Probability" {
+		if !errors.As(err, &api) || api.Code != "FIELD_INTEGRITY_EXCEPTION" || api.Message != "Probability must be between 0 and 100: Probability (%)" || len(api.Fields) != 1 || api.Fields[0] != "Probability" {
 			t.Errorf("%s: %v", value, err)
+		}
+	}
+}
+
+func TestOpportunityProbabilityValidationOverflow(t *testing.T) {
+	p := Principal{Catalog: &metadata.Snapshot{Objects: metadata.OpportunityObjects()}, Perms: policy.Union(policy.PermissionSet{System: policy.SystemPerms{ModifyAllData: true}})}
+	_, err := hookedWrite(context.Background(), nil, p, "create", "Opportunity", "", map[string]any{"Name": "Range", "CloseDate": "2030-12-31", "StageName": "Qualify", "Probability": "1000"})
+	var api *APIError
+	if !errors.As(err, &api) || api.Code != "FIELD_INTEGRITY_EXCEPTION" || api.Message != "Probability must be between 0 and 100: Probability (%)" {
+		t.Fatal(err)
+	}
+}
+
+func TestValidationReadOnlyMessage(t *testing.T) {
+	objects := []metadata.Object{{Name: "Widget__c", Fields: []metadata.Field{{Name: "Alpha__c"}, {Name: "Zulu__c"}}}}
+	p := Principal{Catalog: &metadata.Snapshot{Objects: objects}, Perms: policy.Union(policy.PermissionSet{System: policy.SystemPerms{ModifyAllData: true}})}
+	for _, create := range []bool{true, false} {
+		err := Validate(p, "Widget__c", map[string]any{"Zulu__c": true, "Alpha__c": true}, create)
+		var api *APIError
+		if !errors.As(err, &api) || api.Code != "INVALID_FIELD_FOR_INSERT_UPDATE" || api.Message != "Unable to create/update fields: Alpha__c. Please check the security settings of this field and verify that it is read/write for your profile or permission set." || len(api.Fields) != 1 || api.Fields[0] != "Alpha__c" {
+			t.Fatal(err)
 		}
 	}
 }

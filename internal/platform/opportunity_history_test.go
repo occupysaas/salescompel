@@ -25,7 +25,7 @@ func TestOpportunityHistoryRows(t *testing.T) {
 		t.Fatalf("amount history: %d", n)
 	}
 	// Equivalent numeric/date values and an unchanged stage are no-ops.
-	opportunityUpdate(t, f, id, map[string]any{"Amount": "125.00", "Probability": "10", "StageName": "Prospecting", "CloseDate": "2030-12-31"})
+	opportunityUpdate(t, f, id, map[string]any{"Amount": "125.00", "Probability": "10", "StageName": "Qualify", "CloseDate": "2030-12-31"})
 	if n := historyCount(f); n != 2 {
 		t.Fatalf("no-op history: %d", n)
 	}
@@ -34,11 +34,11 @@ func TestOpportunityHistoryRows(t *testing.T) {
 		t.Fatal(rows)
 	}
 	for _, r := range rows {
-		if r["CreatedById"] != f.user || r["StageName"] != "Prospecting" || r["ForecastCategory"] != "Pipeline" || r["CreatedDate"] == nil {
+		if r["CreatedById"] != f.user || r["StageName"] != "Qualify" || r["ForecastCategory"] != "Pipeline" || r["CreatedDate"] == nil {
 			t.Fatal(r)
 		}
 	}
-	for _, c := range []struct{ stage, category string }{{"Perception Analysis", "BestCase"}, {"Negotiation/Review", "Forecast"}, {"Closed Won", "Closed"}, {"Closed Lost", "Omitted"}} {
+	for _, c := range []struct{ stage, category string }{{"Meet & Present", "Pipeline"}, {"Negotiate", "Pipeline"}, {"Closed Won", "Closed"}, {"Closed Lost", "Omitted"}} {
 		opportunityUpdate(t, f, id, map[string]any{"StageName": c.stage})
 		r := queryAs(t, f, f.user, "SELECT ForecastCategory FROM OpportunityHistory WHERE StageName = '"+c.stage+"'").Records
 		if len(r) != 1 || r[0]["ForecastCategory"] != c.category {
@@ -59,8 +59,8 @@ func TestOpportunityHistoryRefusesWrites(t *testing.T) {
 			body = ""
 		}
 		code, out := f.do(method, path, body, false)
-		wantFailure(t, method, code, out, 400, "INVALID_TYPE_FOR_OPERATION")
-		if got := out.([]any)[0].(map[string]any)["message"]; got != "OpportunityHistory does not support client writes" {
+		wantFailure(t, method, code, out, 400, "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY")
+		if got := out.([]any)[0].(map[string]any)["message"]; got != "entity type cannot be "+map[string]string{"POST": "inserted", "PATCH": "updated", "DELETE": "deleted"}[method]+": Opportunity History" {
 			t.Fatal(got)
 		}
 	}
@@ -68,7 +68,7 @@ func TestOpportunityHistoryRefusesWrites(t *testing.T) {
 func TestOpportunityHistoryAtomicity(t *testing.T) {
 	t.Run("Collections partial", func(t *testing.T) {
 		f := newWriteFixture(t)
-		code, out := f.do("POST", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"Opportunity"},"Name":"Valid","StageName":"Prospecting","CloseDate":"2030-12-31"},{"attributes":{"type":"Opportunity"},"Name":"Invalid","StageName":"Nope","CloseDate":"2030-12-31"}]}`, false)
+		code, out := f.do("POST", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"Opportunity"},"Name":"Valid","StageName":"Qualify","CloseDate":"2030-12-31"},{"attributes":{"type":"Opportunity"},"Name":"Invalid","Probability":101,"StageName":"Qualify","CloseDate":"2030-12-31"}]}`, false)
 		if code != 200 {
 			t.Fatal(code, out)
 		}
@@ -85,7 +85,7 @@ func TestOpportunityHistoryAtomicity(t *testing.T) {
 	})
 	t.Run("Composite rollback", func(t *testing.T) {
 		f := newWriteFixture(t)
-		code, out := f.do("POST", "composite", `{"allOrNone":true,"compositeRequest":[{"method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","referenceId":"a","body":{"Name":"Valid","StageName":"Prospecting","CloseDate":"2030-12-31"}},{"method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","referenceId":"b","body":{"Name":"Invalid","StageName":"Nope","CloseDate":"2030-12-31"}}]}`, false)
+		code, out := f.do("POST", "composite", `{"allOrNone":true,"compositeRequest":[{"method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","referenceId":"a","body":{"Name":"Valid","StageName":"Qualify","CloseDate":"2030-12-31"}},{"method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","referenceId":"b","body":{"Name":"Invalid","Probability":101,"StageName":"Qualify","CloseDate":"2030-12-31"}}]}`, false)
 		if code != 200 {
 			t.Fatal(code, out)
 		}
@@ -217,7 +217,7 @@ func TestOpportunityHistoryCollectionsRefusesWrites(t *testing.T) {
 	mustCreate(t, f, f.user, "Opportunity", opportunityData())
 	hid := f.one("SELECT Id FROM OpportunityHistory", "Id")
 	for _, request := range []struct{ method, path, body string }{
-		{"POST", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"OpportunityHistory"},"StageName":"Prospecting"}]}`},
+		{"POST", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"OpportunityHistory"},"StageName":"Qualify"}]}`},
 		{"PATCH", "composite/sobjects", `{"allOrNone":false,"records":[{"attributes":{"type":"OpportunityHistory"},"Id":"` + hid + `","StageName":"Closed Won"}]}`},
 		{"DELETE", "composite/sobjects?ids=" + hid + "&allOrNone=false", ""},
 	} {
@@ -227,7 +227,7 @@ func TestOpportunityHistoryCollectionsRefusesWrites(t *testing.T) {
 			t.Fatalf("%s: %d %v", request.method, code, out)
 		}
 		item := rows[0].(map[string]any)
-		if item["success"] != false || itemCode(item) != "INVALID_TYPE_FOR_OPERATION" {
+		if item["success"] != false || itemCode(item) != "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY" {
 			t.Fatalf("%s: %v", request.method, item)
 		}
 	}
@@ -238,7 +238,7 @@ func TestOpportunityHistoryCollectionsRefusesWrites(t *testing.T) {
 
 func TestOpportunityHistoryUnknownCategoryRollsBack(t *testing.T) {
 	f := newWriteFixture(t)
-	if _, err := f.s.pool.Exec(context.Background(), "UPDATE sc_setup.opportunity_stages SET forecast_category_name='Unmapped' WHERE tenant_id=$1 AND api_name='Prospecting'", f.tenant); err != nil {
+	if _, err := f.s.pool.Exec(context.Background(), "UPDATE sc_setup.opportunity_stages SET forecast_category_name='Unmapped' WHERE tenant_id=$1 AND api_name='Qualify'", f.tenant); err != nil {
 		t.Fatal(err)
 	}
 	code, out := f.do("POST", "sobjects/Opportunity", opportunityJSON(t, opportunityData()), false)

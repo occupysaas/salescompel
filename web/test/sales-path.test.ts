@@ -48,18 +48,27 @@ test('SSR path has a current ordered step, hides actions without edit and render
     }
     // Verify the read-only browser assertions without launching a browser.
     i18n.global.locale.value = 'en_US'; language.value = 'en_US';
-    const names = ['Prospecting', 'Qualification', 'Needs Analysis', 'Value Proposition', 'ID Decision Makers', 'Perception Analysis', 'Proposal/Price Quote', 'Negotiation/Review', 'Closed Won', 'Closed Lost'];
-    const seeded = names.map((name, index) => ({ ApiName: name, MasterLabel: name, SortOrder: index + 1, IsClosed: index >= 8, IsWon: index === 8 }));
-    const readOnlyPath = await render(Path, { stages: seeded, current: 'Prospecting', canEdit: false, busy: false });
+    const names = ['Qualify', 'Meet & Present', 'Propose', 'Negotiate', 'Closed Won', 'Closed Lost'];
+    const seeded = names.map((name, index) => ({ ApiName: name, MasterLabel: name, SortOrder: index + 1, IsClosed: index >= 4, IsWon: index === 4 }));
+    const readOnlyPath = await render(Path, { stages: seeded, current: 'Qualify', canEdit: false, busy: false });
     const buttons = [...readOnlyPath.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
-    assert.equal(buttons.length, 9);
+    assert.equal(buttons.length, 5);
     assert.ok(buttons.every(button => button[1].includes('aria-disabled="true"')));
     const current = buttons.filter(button => button[1].includes('aria-current="step"'));
     assert.equal(current.length, 1);
-    assert.equal(current[0][2].replace(/<[^>]*>/g, '').trim(), 'Prospecting');
+    assert.equal(current[0][2].replace(/<[^>]*>/g, '').trim(), 'Qualify');
     assert.match(readOnlyPath, /<section[^>]*aria-label="Sales path"/);
     assert.doesNotMatch(readOnlyPath, /data-path-action|<dialog/);
-    const readOnlyState = { object: 'Opportunity', id: '006000000000001AAA', stages: seeded, record: { Name: 'Read-only deal', StageName: 'Prospecting' }, canEditStage: false, savingStage: false, description: { name: 'Opportunity', fields: [{ name: 'Name', nameField: true }], updateable: false, createable: false }, sections: [], related: [], stored: [], currency: 'USD' };
+    for (const current of ['Prospecting', 'No Such Stage']) {
+      const mixed = [...seeded.map(s => ({ ...s, IsActive: true })), { ApiName: 'Prospecting', MasterLabel: 'Inactive', SortOrder: null, IsClosed: false, IsWon: false, IsActive: false }];
+      const unknown = await render(Path, { stages: mixed, current, canEdit: true, busy: false });
+      assert.doesNotMatch(unknown, /aria-current=/);
+      assert.match(unknown, /data-path-action/);
+      assert.doesNotMatch(unknown, />Inactive</);
+      assert.equal([...unknown.matchAll(/<li /g)].length, 5);
+      assert.match(await render(Dialog, { stages: mixed, busy: false }), /Closed Won/);
+    }
+    const readOnlyState = { object: 'Opportunity', id: '006000000000001AAA', stages: seeded, record: { Name: 'Read-only deal', StageName: 'Qualify' }, canEditStage: false, savingStage: false, description: { name: 'Opportunity', fields: [{ name: 'Name', nameField: true }], updateable: false, createable: false }, sections: [], related: [], stored: [], currency: 'USD' };
     const readOnlyView = await render({ render: () => h('main', [h(View, { state: readOnlyState })]) }, {});
     assert.match(readOnlyView, /<main><section[^>]*>[\s\S]*?<h1[^>]*><bdi>Read-only deal<\/bdi><\/h1>/);
     const labels = [{ value: 'start', label: 'Describe start' }, { value: 'won', label: 'Describe won' }];

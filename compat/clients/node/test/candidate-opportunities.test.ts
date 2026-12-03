@@ -61,14 +61,10 @@ test("stage order rejects missing, reordered and unexpected picklist values", as
   const { assertStageOrder } =
     await import("../src/candidate-opportunities.ts");
   const stages = [
-    "Prospecting",
-    "Qualification",
-    "Needs Analysis",
-    "Value Proposition",
-    "ID Decision Makers",
-    "Perception Analysis",
-    "Proposal/Price Quote",
-    "Negotiation/Review",
+    "Qualify",
+    "Meet & Present",
+    "Propose",
+    "Negotiate",
     "Closed Won",
     "Closed Lost",
   ].map((value) => ({ value }));
@@ -84,12 +80,7 @@ test("stage order rejects missing, reordered and unexpected picklist values", as
 test("history checks exact snapshots, count and newest-first dates", async () => {
   const { assertHistoryRows } =
     await import("../src/candidate-opportunities.ts");
-  const stages = [
-    "Prospecting",
-    "Qualification",
-    "Needs Analysis",
-    "Closed Won",
-  ];
+  const stages = ["Qualify", "Meet & Present", "Propose", "Closed Won"];
   const records = [...stages].reverse().map((StageName, i) => ({
     OpportunityId: "opp",
     StageName,
@@ -153,9 +144,14 @@ test("path defaults, primary switch, query visibility and refusal are strict", a
     h.assertVisible({ totalSize: 1, records: [{ Id: "other" }] }, "opp", true),
   );
   assert.doesNotThrow(() =>
-    h.assertRefusal("INVALID_TYPE_FOR_OPERATION", "INVALID_TYPE_FOR_OPERATION"),
+    h.assertRefusal(
+      "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
+      "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
+    ),
   );
-  assert.throws(() => h.assertRefusal("none", "INVALID_TYPE_FOR_OPERATION"));
+  assert.throws(() =>
+    h.assertRefusal("none", "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY"),
+  );
 });
 
 test("describe requires D38 fields, derived write flags and read-only queryable stages", async () => {
@@ -178,20 +174,17 @@ test("describe requires D38 fields, derived write flags and read-only queryable 
     "ForecastCategoryName",
   ];
   const stages = [
-    "Prospecting",
-    "Qualification",
-    "Needs Analysis",
-    "Value Proposition",
-    "ID Decision Makers",
-    "Perception Analysis",
-    "Proposal/Price Quote",
-    "Negotiation/Review",
+    "Qualify",
+    "Meet & Present",
+    "Propose",
+    "Negotiate",
     "Closed Won",
     "Closed Lost",
   ];
   const fields = names.map((name) => ({
     name,
     createable: !["IsClosed", "IsWon", "ForecastCategoryName"].includes(name),
+    restrictedPicklist: false,
     picklistValues:
       name === "StageName" ? stages.map((value) => ({ value })) : [],
   }));

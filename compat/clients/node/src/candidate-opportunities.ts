@@ -26,14 +26,10 @@ export const opportunitySteps = [
   "opportunities/python-hierarchy",
 ];
 export const opportunityStages = [
-  "Prospecting",
-  "Qualification",
-  "Needs Analysis",
-  "Value Proposition",
-  "ID Decision Makers",
-  "Perception Analysis",
-  "Proposal/Price Quote",
-  "Negotiation/Review",
+  "Qualify",
+  "Meet & Present",
+  "Propose",
+  "Negotiate",
   "Closed Won",
   "Closed Lost",
 ];
@@ -74,6 +70,10 @@ export function assertOpportunityDescribe(
       false,
       name,
     );
+  assert.equal(
+    opportunity.fields.find((f) => f.name === "StageName")!.restrictedPicklist,
+    false,
+  );
   assertStageOrder(
     opportunity.fields.find((f) => f.name === "StageName")!.picklistValues,
   );
@@ -213,7 +213,7 @@ export async function opportunityFlows(
     assertStageOrder(
       (
         await o.admin.query<{ ApiName: string }>(
-          "SELECT ApiName FROM OpportunityStage ORDER BY SortOrder",
+          "SELECT ApiName FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder",
         )
       ).records.map((row) => ({ value: row.ApiName })),
     );
@@ -232,23 +232,18 @@ export async function opportunityFlows(
       Name: name,
       AccountId: account,
       CloseDate: "2026-12-31",
-      StageName: "Prospecting",
+      StageName: "Qualify",
     });
     context.check = "initial-stage-defaults";
     assertPathRecord(
       await owner.conn.sobject("Opportunity").retrieve(opportunity),
-      "Prospecting",
+      "Qualify",
       10,
     );
-    const stages = [
-      "Prospecting",
-      "Qualification",
-      "Needs Analysis",
-      "Closed Won",
-    ];
+    const stages = ["Qualify", "Meet & Present", "Propose", "Closed Won"];
     for (const [stage, probability] of [
-      ["Qualification", 10],
-      ["Needs Analysis", 20],
+      ["Meet & Present", 25],
+      ["Propose", 50],
       ["Closed Won", 100],
     ] as const) {
       context.check = "update-and-read-" + stage;
@@ -346,7 +341,7 @@ export async function opportunityFlows(
     const cliRows = await sf.query(cli.id);
     assertVisible(cliRows, cli.id, true);
     assert.equal(cliRows.records[0].Name, cliName);
-    assert.equal(cliRows.records[0].StageName, "Prospecting");
+    assert.equal(cliRows.records[0].StageName, "Qualify");
     passed("cli-create");
     context.step = "history-refused";
     context.check = "history-write-error-code";
@@ -354,9 +349,9 @@ export async function opportunityFlows(
       await errorCode(
         owner.conn
           .sobject("OpportunityHistory")
-          .create({ OpportunityId: opportunity, StageName: "Prospecting" }),
+          .create({ OpportunityId: opportunity, StageName: "Qualify" }),
       ),
-      "INVALID_TYPE_FOR_OPERATION",
+      "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY",
     );
     passed("history-refused");
 

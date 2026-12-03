@@ -17,14 +17,14 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   await page.getByLabel('Opportunity Name', { exact: true }).fill(name);
   await page.getByLabel('Account ID', { exact: true }).fill(account);
   await page.getByLabel('Close Date', { exact: true }).fill('2026-12-31');
-  await page.getByLabel('Stage', { exact: true }).selectOption('Prospecting');
+  await page.getByLabel('Stage', { exact: true }).selectOption('Qualify');
   await save(page);
   const recordURL = page.url();
   const id = recordURL.split('/').at(-1)!;
   await expect(page.locator('main h1')).toHaveText(name);
   const path = page.getByRole('region', { name: text['path.label'], exact: true });
-  await expect(path.locator('ol button[aria-current=step]')).toHaveText('Prospecting');
-  for (const stage of ['Qualification', 'Needs Analysis']) {
+  await expect(path.locator('ol button[aria-current=step]')).toHaveText('Qualify');
+  for (const stage of ['Meet & Present', 'Propose']) {
     await path.getByRole('button', { name: text['path.markComplete'], exact: true }).click();
     await expect(path.locator('ol button[aria-current=step]')).toHaveText(stage);
     await expect(path).toHaveAttribute('aria-busy', 'false');
@@ -39,7 +39,7 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   // RelatedList uses the object's plural metadata label for its heading/caption.
   const history = page.getByRole('table', { name: 'Opportunity Histories', exact: true });
   await expect(history.locator('tbody tr')).toHaveCount(4);
-  for (const stage of ['Prospecting', 'Qualification', 'Needs Analysis', 'Closed Won'])
+  for (const stage of ['Qualify', 'Meet & Present', 'Propose', 'Closed Won'])
     await expect(history.getByRole('cell', { name: stage, exact: true })).toHaveCount(1);
   const roles = page.locator('section.p-panel').filter({ has: page.getByRole('heading', { name: 'Opportunity Contact Roles', exact: true }) });
   await roles.getByRole('link', { name: text['action.new'], exact: true }).click();
@@ -76,7 +76,7 @@ test('opportunity read-only path', async ({ page, users }) => {
   await signIn(page, users.admin, '#/o/Opportunity/new');
   await page.getByLabel('Opportunity Name', { exact: true }).fill(tag);
   await page.getByLabel('Close Date', { exact: true }).fill('2026-12-31');
-  await page.getByLabel('Stage', { exact: true }).selectOption('Prospecting');
+  await page.getByLabel('Stage', { exact: true }).selectOption('Qualify');
   await save(page);
   const opportunity = page.url().split('/').at(-1)!;
   await page.locator('.p-sidebar-bottom button').click();
@@ -85,9 +85,9 @@ test('opportunity read-only path', async ({ page, users }) => {
   await page.locator('header select').first().selectOption('en_US');
   const path = page.getByRole('region', { name: messagesFor('en_US')['path.label'], exact: true });
   await expect(path).toBeVisible();
-  await expect(path.locator('ol button')).toHaveCount(9);
-  await expect(path.locator('ol button[aria-disabled=true]')).toHaveCount(9);
-  await expect(path.locator('ol button[aria-current=step]')).toHaveText('Prospecting');
+  await expect(path.locator('ol button')).toHaveCount(5);
+  await expect(path.locator('ol button[aria-disabled=true]')).toHaveCount(5);
+  await expect(path.locator('ol button[aria-current=step]')).toHaveText('Qualify');
   await expect(path.locator('[data-path-action]')).toHaveCount(0);
   await expect(path.getByRole('dialog')).toHaveCount(0);
 });

@@ -7918,17 +7918,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Probability:
           type:
           - number
@@ -8012,17 +8002,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Probability:
           type:
           - number
@@ -8085,17 +8065,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Probability:
           type:
           - number
@@ -8151,17 +8121,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Probability:
           type:
           - number
@@ -8325,17 +8285,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Amount:
           type:
           - number
@@ -8385,17 +8335,7 @@ components:
         StageName:
           type: string
           maxLength: 255
-          enum:
-          - Prospecting
-          - Qualification
-          - Needs Analysis
-          - Value Proposition
-          - ID Decision Makers
-          - Perception Analysis
-          - Proposal/Price Quote
-          - Negotiation/Review
-          - Closed Won
-          - Closed Lost
+          description: Unrestricted stage; active defaults are Qualify, Meet & Present, Propose, Negotiate, Closed Won, Closed Lost.
         Amount:
           type:
           - number
@@ -8453,12 +8393,12 @@ components:
         IsWon:
           type: boolean
         DefaultProbability:
-          type: number
+          type: [number, 'null']
         ForecastCategoryName:
           type: string
           maxLength: 255
         SortOrder:
-          type: number
+          type: [number, 'null']
       required:
       - attributes
     OpportunityStageProjection:
@@ -8483,17 +8423,29 @@ components:
         IsWon:
           type: boolean
         DefaultProbability:
-          type: number
+          type: [number, 'null']
         ForecastCategoryName:
           type: string
           maxLength: 255
         SortOrder:
-          type: number
+          type: [number, 'null']
       required:
       - attributes
   responses:
     Error:
-      description: Current candidate response
+      description: |
+        Current candidate response. Observed Opportunity error examples (HTTP 400):
+        Probability outside 0..100 returns FIELD_INTEGRITY_EXCEPTION,
+        message "Probability must be between 0 and 100: Probability (%)",
+        fields ["Probability"].
+        OpportunityHistory insert returns CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY,
+        message "entity type cannot be inserted: Opportunity History", fields [].
+        Update/delete use the same code with "updated"/"deleted" in the message
+        (assumed by analogy; not observed).
+        A read-only IsClosed write returns INVALID_FIELD_FOR_INSERT_UPDATE,
+        message "Unable to create/update fields: IsClosed. Please check the security settings of this field and verify that it is read/write for your profile or permission set.",
+        fields ["IsClosed"]. Other read-only fields use their own name; when
+        several are supplied, the first in sorted validation order is reported.
       content:
         application/json:
           schema:

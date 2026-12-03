@@ -104,6 +104,13 @@ func manifest() []change {
 	}
 	sum10 := sha256.Sum256(sql10)
 	m = append(m, change{Entry{10, "opportunities", hex.EncodeToString(sum10[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql10)); return e }})
+	sql11, err := sources.ReadFile("migrations/0011_opportunity_stages.sql")
+	if err != nil {
+		panic("migration: embedded 0011_opportunity_stages.sql unreadable")
+	}
+	sum11 := sha256.Sum256(sql11)
+	m = append(m, change{Entry{11, "observed opportunity stages", hex.EncodeToString(sum11[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql11)); return e }})
+
 	return m
 
 }

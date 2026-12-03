@@ -36,9 +36,9 @@ func TestMigrationOpportunityForeignKeys(t *testing.T) {
 	for _, sql := range []string{
 		"INSERT INTO accounts(tenant_id,id,name) VALUES('opp-old','001000000000001AAA','Account')",
 		"INSERT INTO contacts(tenant_id,id,last_name) VALUES('opp-old','003000000000001AAA','Buyer')",
-		"INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-old','006000000000001AAA','Deal','001000000000001AAA','2027-01-01','Prospecting')",
+		"INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-old','006000000000001AAA','Deal','001000000000001AAA','2027-01-01','Qualify')",
 		"INSERT INTO opportunity_contact_roles(tenant_id,id,opportunity_id,contact_id) VALUES('opp-old','00K000000000001AAA','006000000000001AAA','003000000000001AAA')",
-		"INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date) VALUES('opp-old','008000000000001AAA','006000000000001AAA','Prospecting','2027-01-01')",
+		"INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date) VALUES('opp-old','008000000000001AAA','006000000000001AAA','Qualify','2027-01-01')",
 	} {
 		if _, e := p.Exec(ctx, sql); e != nil {
 			t.Fatal(e)
@@ -49,7 +49,7 @@ func TestMigrationOpportunityForeignKeys(t *testing.T) {
 	if !errors.As(e, &pe) || pe.Code != "23503" || pe.ConstraintName != "fk_opportunities_account_id" {
 		t.Fatalf("account restriction: %v", e)
 	}
-	_, e = p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-other','006000000000002AAA','Other deal','001000000000001AAA','2027-01-01','Prospecting')")
+	_, e = p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-other','006000000000002AAA','Other deal','001000000000001AAA','2027-01-01','Qualify')")
 	if !errors.As(e, &pe) || pe.Code != "23503" {
 		t.Fatalf("cross-tenant FK: %v", e)
 	}
@@ -101,8 +101,8 @@ func TestMigrationOpportunityTenantCascade(t *testing.T) {
 	for _, sql := range []string{
 		"INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role) VALUES('005000000000001AAA','opp-old','actor','actor','unused','admin')",
 		"INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key) SELECT '005000000000001AAA','opp-old','actor','actor','Actor','actor','actor@example.com',id,'America/Los_Angeles','en_US','en_US','UTF-8' FROM sc_setup.profiles WHERE tenant_id='opp-old' AND name='System Administrator'",
-		"INSERT INTO opportunities(tenant_id,id,name,close_date,stage_name) VALUES('opp-old','006000000000001AAA','Deal','2027-01-01','Prospecting')",
-		"INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date,created_by_id) VALUES('opp-old','008000000000001AAA','006000000000001AAA','Prospecting','2027-01-01','005000000000001AAA')",
+		"INSERT INTO opportunities(tenant_id,id,name,close_date,stage_name) VALUES('opp-old','006000000000001AAA','Deal','2027-01-01','Qualify')",
+		"INSERT INTO opportunity_history(tenant_id,id,opportunity_id,stage_name,close_date,created_by_id) VALUES('opp-old','008000000000001AAA','006000000000001AAA','Qualify','2027-01-01','005000000000001AAA')",
 		"DELETE FROM tenants WHERE id='opp-old'",
 	} {
 		if _, e := p.Exec(ctx, sql); e != nil {

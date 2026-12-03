@@ -102,7 +102,7 @@ test("Plan 38 compiles in the bounded traffic validator and validates opportunit
   const v = await createCandidateTrafficValidator(await loadCandidateOpenAPI());
   const body = {
     Name: "Contract",
-    StageName: "Prospecting",
+    StageName: "Qualify",
     CloseDate: "2026-12-31",
   };
   const validate = (fields: Record<string, unknown>) =>
@@ -125,11 +125,13 @@ test("Plan 38 compiles in the bounded traffic validator and validates opportunit
         ),
       },
     });
+  for (const StageName of ["No Such Stage", "Prospecting"])
+    assert.deepEqual(validate({ ...body, StageName }).requestIssues, []);
   const valid = validate(body);
   assert.deepEqual([valid.requestIssues, valid.responseIssues], [[], []]);
   for (const bad of [
     { ...body, CloseDate: "not-a-date" },
-    { ...body, StageName: "Unknown" },
+    { ...body, StageName: 12 },
     { ...body, Unexpected: true },
   ])
     assert.deepEqual(validate(bad).requestIssues, ["request-schema"]);
@@ -154,7 +156,7 @@ test("history schemas accept the server's compact-offset datetime wire format", 
     const history = {
       attributes: { type: "OpportunityHistory" },
       OpportunityId: "006000000000001AAA",
-      StageName: "Prospecting",
+      StageName: "Qualify",
       CloseDate: "2026-12-31",
       CreatedDate: "2026-12-02T14:00:00.000+0000",
     };
@@ -179,5 +181,32 @@ test("history schemas accept the server's compact-offset datetime wire format", 
         false,
         `${name}: ${CreatedDate}`,
       );
+  }
+});
+
+test("stage schemas preserve observed inactive null probability and order", async () => {
+  const d = (await loadCandidateOpenAPI()) as Record<string, any>;
+  const definitions = JSON.parse(
+    JSON.stringify(d.components.schemas).replaceAll(
+      "#/components/schemas/",
+      "#/$defs/",
+    ),
+  );
+  for (const name of ["OpportunityStageRead", "OpportunityStageProjection"]) {
+    const validate = new Ajv2020({ strict: true }).compile({
+      $defs: definitions,
+      $ref: "#/$defs/" + name,
+    });
+    assert.equal(
+      validate({
+        attributes: { type: "OpportunityStage" },
+        ApiName: "Prospecting",
+        IsActive: false,
+        SortOrder: null,
+        DefaultProbability: null,
+      }),
+      true,
+      name,
+    );
   }
 });

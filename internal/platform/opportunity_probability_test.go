@@ -9,7 +9,7 @@ import (
 func TestOpportunityProbabilityRangeWrites(t *testing.T) {
 	f := newWriteFixture(t)
 	id := mustCreate(t, f, f.user, "Opportunity", opportunityData())
-	for _, value := range []string{"-1", "101", "-5", "150", "999"} {
+	for _, value := range []string{"-1", "101", "-5", "150", "999", "1000", "-1000"} {
 		for _, method := range []string{"POST", "PATCH"} {
 			data := map[string]any{"Probability": json.Number(value)}
 			path := "sobjects/Opportunity/" + id
@@ -20,7 +20,7 @@ func TestOpportunityProbabilityRangeWrites(t *testing.T) {
 				}
 			}
 			code, out := f.do(method, path, opportunityJSON(t, data), false)
-			wantFailure(t, value, code, out, 400, "NUMBER_OUTSIDE_VALID_RANGE")
+			wantFailure(t, value, code, out, 400, "FIELD_INTEGRITY_EXCEPTION")
 			wantFields(t, value, out, "Probability")
 		}
 	}
@@ -38,5 +38,25 @@ func TestOpportunityProbabilityRangeWrites(t *testing.T) {
 		if r := opportunityRow(t, f, id); fmt.Sprint(r["Probability"]) != value {
 			t.Fatal(r)
 		}
+	}
+}
+
+func TestOpportunityInactiveStageNulls(t *testing.T) {
+	f := newWriteFixture(t)
+	rows := queryAs(t, f, f.user, "SELECT ApiName,SortOrder,DefaultProbability,IsActive FROM OpportunityStage ORDER BY SortOrder").Records
+	if len(rows) != 14 {
+		t.Fatal(rows)
+	}
+	inactive := 0
+	for _, row := range rows {
+		if row["IsActive"] == false {
+			inactive++
+			if row["SortOrder"] != nil || row["DefaultProbability"] != nil {
+				t.Fatal(row)
+			}
+		}
+	}
+	if inactive != 8 {
+		t.Fatal(inactive)
 	}
 }

@@ -55,7 +55,7 @@ func TestOpportunityReadOnlyRecordPageRequests(t *testing.T) {
 	query := func(q string) string { return "query?q=" + url.QueryEscape(q) }
 	paths := []string{
 		"sobjects/Opportunity/describe", "sobjects/Opportunity/describe/layouts", "sobjects/Opportunity/" + opportunity,
-		query("SELECT ApiName, MasterLabel, SortOrder, IsClosed, IsWon FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder"),
+		query("SELECT ApiName, MasterLabel, SortOrder, IsActive, IsClosed, IsWon FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder"),
 		"sobjects", "sobjects/OpportunityHistory/describe", "sobjects/OpportunityContactRole/describe",
 		query("SELECT Id,Account.Name,Owner.Name FROM Opportunity WHERE Id = '" + opportunity + "'"),
 		query("SELECT Id,StageName,Amount,Probability,CloseDate,CreatedDate FROM OpportunityHistory WHERE OpportunityId = '" + opportunity + "' ORDER BY CreatedDate DESC NULLS LAST, Id LIMIT 5"),
@@ -84,13 +84,13 @@ func TestOpportunityReadOnlyRecordPageRequests(t *testing.T) {
 				}
 			}
 			if path == "sobjects/Opportunity/"+opportunity {
-				if body.(map[string]any)["StageName"] != "Prospecting" || body.(map[string]any)["Name"] != "Deal" {
+				if body.(map[string]any)["StageName"] != "Qualify" || body.(map[string]any)["Name"] != "Deal" {
 					t.Fatal("record title and current stage", body)
 				}
 			}
 			if path == paths[3] {
 				rows := body.(map[string]any)["records"].([]any)
-				if len(rows) != 10 {
+				if len(rows) != 6 {
 					t.Fatal("stage count", len(rows))
 				}
 				open := 0
@@ -99,10 +99,10 @@ func TestOpportunityReadOnlyRecordPageRequests(t *testing.T) {
 						open++
 					}
 				}
-				if open != 8 {
+				if open != 4 {
 					t.Fatal("open stage count", open)
 				}
-				if rows[0].(map[string]any)["ApiName"] != "Prospecting" || rows[0].(map[string]any)["MasterLabel"] != "Prospecting" {
+				if rows[0].(map[string]any)["ApiName"] != "Qualify" || rows[0].(map[string]any)["MasterLabel"] != "Qualify" {
 					t.Fatal(rows[0])
 				}
 			}
