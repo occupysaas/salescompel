@@ -139,5 +139,14 @@
   "a11y.ascending": "crescente",
   "a11y.descending": "decrescente",
   "a11y.sorted": "Ordenado por {field}, {direction}",
-  "a11y.rowsLoaded": "{count} registros carregados"
+  "a11y.rowsLoaded": "{count} registros carregados",
+  "search.label": "Pesquisar registros",
+  "search.recent": "Visualizados recentemente",
+  "search.tooShort": "Digite pelo menos dois caracteres.",
+  "search.failed": "A pesquisa está indisponível. Tente novamente.",
+  "search.loading": "Pesquisando…",
+  "search.empty": "Nenhum registro encontrado.",
+  "search.showAll": "Mostrar todos os resultados para “{q}”",
+  "search.results": "Resultados da pesquisa por “{q}”",
+  "search.more": "Carregar mais {object}"
 }

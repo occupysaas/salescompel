@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { SearchState } from '../src/search/search-state.ts';
+test('arrows change active descendant; Enter opens record or all results; Escape closes', () => {
+  const s = new SearchState(); s.text = 'acme'; s.expanded = true;
+  s.rows = [0, 1].map(i => ({ Id: `00100000000000${i}AAA`, Name: 'Acme', attributes: { type: 'Account', url: '' } }));
+  assert.equal(s.activeId, undefined); s.key('ArrowDown'); assert.equal(s.activeId, 'global-search-option-0');
+  s.key('ArrowDown'); assert.equal(s.activeId, 'global-search-option-1');
+  s.key('ArrowUp'); assert.equal(s.key('Enter'), '/r/Account/001000000000000AAA');
+  s.expanded = true; s.active = -1; assert.equal(s.key('Enter'), '/search?q=acme');
+  s.expanded = true; s.key('Escape'); assert.equal(s.expanded, false); assert.equal(s.activeId, undefined);
+});
+test('combobox binds ARIA and keyboard handlers; results and header render data as text', async () => {
+  const source = await readFile(new URL('../src/search/GlobalSearch.vue', import.meta.url), 'utf8');
+  for (const token of ['role="combobox"', ':aria-expanded=', 'aria-controls=', ':aria-activedescendant=', 'role="listbox"', 'role="option"', '@keydown=', '@focus=']) assert.ok(source.includes(token), token);
+  for (const name of ['GlobalSearch', 'SearchResults']) assert.doesNotMatch(await readFile(new URL(`../src/search/${name}.vue`, import.meta.url), 'utf8'), /v-html/);
+});
+
+test('rendered combobox tracks keyboard selection and safely renders results in all five locales', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const { createServer } = await import('vite');
+  const { createSSRApp, h } = await import('vue');
+  const { renderToString } = await import('vue/server-renderer');
+  const { createRouter, createMemoryHistory } = await import('vue-router');
+  const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
+  try {
+    const { default: Search } = await server.ssrLoadModule('/src/search/GlobalSearch.vue');
+    const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
+    const s = new SearchState(); s.text = 'acme'; s.expanded = true;
+    s.rows = [{ Id: '001000000000001AAA', Name: '<img src=x onerror=alert(1)>', attributes: { type: 'Account', url: 'https://evil.invalid' } }];
+    async function render() { const app = createSSRApp({ render: () => h(Search, { state: s }) }); app.use(router).use(i18n); return renderToString(app); }
+    for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
+      const messages = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
+      i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code;
+      let html = await render();
+      assert.ok(html.includes(messages['search.label']), code);
+      assert.match(html, /aria-expanded="true"/); assert.match(html, /role="listbox"/); assert.doesNotMatch(html, /<img/); assert.match(html, /&lt;img/);
+      s.key('ArrowDown'); html = await render(); assert.match(html, /aria-activedescendant="global-search-option-0"/); assert.match(html, /aria-selected="true"/);
+      s.key('Escape'); html = await render(); assert.match(html, /aria-expanded="false"/); assert.doesNotMatch(html, /aria-activedescendant=/);
+      s.expanded = true;
+    }
+  } finally { await server.close(); }
+});
+
+test('search route passes q and allows updates without changing the path', async () => {
+  const { appRoutes } = await import('../src/app/routes.ts');
+  const { createRouter, createMemoryHistory } = await import('vue-router');
+  const component = {};
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ searchResults: component }) });
+  await router.push('/search?q=acme');
+  const route = router.currentRoute.value.matched.at(-1)!;
+  assert.equal(route.components?.default, component);
+  const props = route.props.default as (to: typeof router.currentRoute.value) => { q: string };
+  assert.equal(props(router.currentRoute.value).q, 'acme');
+  await router.push('/search?q=other'); assert.equal(props(router.currentRoute.value).q, 'other');
+});

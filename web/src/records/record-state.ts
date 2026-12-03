@@ -14,8 +14,10 @@ export class RecordState {
   get stageFocusTarget(): string { return String(this.record.StageName ?? ''); }
   openStageDialog(): void { this.stageError = ''; this.stageDialogOpen = true; }
   private version = 0;
+  private viewRecorded = false;
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
+    this.viewRecorded = false;
     this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = [];
     this.stages = []; this.stageError = ''; this.stageDialogOpen = false;
     this.currency = 'USD';
@@ -41,6 +43,10 @@ export class RecordState {
       this.description = d; this.record = { ...record, ...parents.records[0] }; this.sections = view;
       this.related = related; this.stages = stages.records.filter(s => s.IsActive !== false); this.reloadKey++;
       this.loading = false;
+      if (!this.viewRecorded && /^(?:[A-Za-z0-9]{15}|[A-Za-z0-9]{18})$/.test(id) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(d.name)) {
+        this.viewRecorded = true;
+        void api(`query?q=${encodeURIComponent(`SELECT Id FROM ${d.name} WHERE Id = '${id}' FOR VIEW`)}`).catch(() => {});
+      }
       // Optional decorations never block or fail the record itself.
       await Promise.all([
         api<{ storedFields: StoredField[] }>(`candidate/sobjects/${encodeURIComponent(object)}/storedFields`)

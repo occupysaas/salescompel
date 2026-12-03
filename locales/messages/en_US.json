@@ -194,5 +194,14 @@
   "listView.op.excludes": "excludes",
   "listView.ascending": "Ascending",
   "listView.descending": "Descending",
-  "listView.editColumns": "Edit columns"
+  "listView.editColumns": "Edit columns",
+  "search.label": "Search records",
+  "search.recent": "Recently viewed",
+  "search.tooShort": "Enter at least two characters.",
+  "search.failed": "Search is unavailable. Try again.",
+  "search.loading": "Searching…",
+  "search.empty": "No records found.",
+  "search.showAll": "Show all results for “{q}”",
+  "search.results": "Search results for “{q}”",
+  "search.more": "Load more {object}"
 }

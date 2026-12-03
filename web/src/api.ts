@@ -20,6 +20,7 @@ export interface ObjectSummary {
   labelPlural: string;
   createable: boolean;
   queryable: boolean;
+  searchable?: boolean;
 }
 export interface PicklistValue {
   active: boolean;

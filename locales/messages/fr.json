@@ -139,5 +139,14 @@
   "a11y.ascending": "croissant",
   "a11y.descending": "décroissant",
   "a11y.sorted": "Tri par {field}, {direction}",
-  "a11y.rowsLoaded": "{count} enregistrements chargés"
+  "a11y.rowsLoaded": "{count} enregistrements chargés",
+  "search.label": "Rechercher des enregistrements",
+  "search.recent": "Consultés récemment",
+  "search.tooShort": "Saisissez au moins deux caractères.",
+  "search.failed": "La recherche est indisponible. Réessayez.",
+  "search.loading": "Recherche en cours…",
+  "search.empty": "Aucun enregistrement trouvé.",
+  "search.showAll": "Afficher tous les résultats pour « {q} »",
+  "search.results": "Résultats de recherche pour « {q} »",
+  "search.more": "Charger plus : {object}"
 }

@@ -142,5 +142,14 @@
   "listView.op.excludes": "אינו כולל",
   "listView.ascending": "בסדר עולה",
   "listView.descending": "בסדר יורד",
-  "listView.editColumns": "עריכת עמודות"
+  "listView.editColumns": "עריכת עמודות",
+  "search.label": "חיפוש רשומות",
+  "search.recent": "נצפו לאחרונה",
+  "search.tooShort": "יש להזין לפחות שני תווים.",
+  "search.failed": "החיפוש אינו זמין. יש לנסות שוב.",
+  "search.loading": "מתבצע חיפוש…",
+  "search.empty": "לא נמצאו רשומות.",
+  "search.showAll": "הצגת כל התוצאות עבור ״{q}״",
+  "search.results": "תוצאות חיפוש עבור ״{q}״",
+  "search.more": "טעינת רשומות נוספות של {object}"
 }
