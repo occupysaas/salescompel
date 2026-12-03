@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/layout"
+	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -76,6 +77,9 @@ func (s *Store) Provision(ctx context.Context, token string, p Principal) error 
 	// Later user creation must preserve administrator layout deletions.
 	if seeded {
 		if err = layout.SeedDefaults(ctx, tx, p.Tenant); err != nil {
+			return err
+		}
+		if err = listviews.EnsureTenant(ctx, tx, p.Tenant); err != nil {
 			return err
 		}
 	}

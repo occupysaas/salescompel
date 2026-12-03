@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"regexp"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/listviewseed"
 	"salescompel/internal/searchindex"
 	"strings"
 	"time"
@@ -170,6 +171,10 @@ func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in Object
 			}
 		}
 		if e := ProtectTable(ctx, tx, o.Schema, o.Table, false); e != nil {
+			return e
+		}
+		// New custom objects use the generated layout: Name, Id, OwnerId.
+		if e := listviewseed.Ensure(ctx, tx, tenant, o.ID, o.Name, o.PluralLabel, true, []string{"Name", "Id", "OwnerId"}); e != nil {
 			return e
 		}
 		return bumpRevision(ctx, tx, tenant)

@@ -73,6 +73,14 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], "documented");
       continue;
     }
+    if (
+      /^\/services\/data\/v65\.0\/candidate\/sobjects\/\{object\}\/listviews(?:\/\{id\}(?:\/soql)?)?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(d.paths[path][method]["x-source"], "candidate");
+      continue;
+    }
     assert.ok(d.paths[path][method]["x-source"].length);
     for (const u of d.paths[path][method]["x-source"])
       assert.ok(registered.has(u));

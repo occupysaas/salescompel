@@ -6,6 +6,7 @@ import (
 	"io"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
@@ -36,9 +37,6 @@ func (s *Store) BackfillSearch(ctx context.Context, log io.Writer) error {
 			if e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_search.backfill WHERE tenant_id=$1)", tenant).Scan(&done); e != nil {
 				return e
 			}
-			if done {
-				return nil
-			}
 			// OAuth app registration can create a tenant before provisioning seeds
 			// its catalog. Leave its completion marker absent for the later startup.
 			var provisioned bool
@@ -49,6 +47,12 @@ func (s *Store) BackfillSearch(ctx context.Context, log io.Writer) error {
 				return nil
 			}
 
+			if e := listviews.EnsureTenant(ctx, tx, tenant); e != nil {
+				return e
+			}
+			if done {
+				return nil
+			}
 			if _, e := fmt.Fprintf(log, "Search backfill tenant %s: starting\n", tenant); e != nil {
 				return e
 			}

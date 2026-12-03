@@ -1,4 +1,40 @@
 export const expected = [
+  ["/services/data/v65.0/sobjects/{object}/listviews", "get", "listViews"],
+  [
+    "/services/data/v65.0/sobjects/{object}/listviews/{id}",
+    "get",
+    "getListView",
+  ],
+  [
+    "/services/data/v65.0/sobjects/{object}/listviews/{id}/describe",
+    "get",
+    "describeListView",
+  ],
+  [
+    "/services/data/v65.0/sobjects/{object}/listviews/{id}/results",
+    "get",
+    "listViewResults",
+  ],
+  [
+    "/services/data/v65.0/candidate/sobjects/{object}/listviews",
+    "post",
+    "createListView",
+  ],
+  [
+    "/services/data/v65.0/candidate/sobjects/{object}/listviews/{id}",
+    "patch",
+    "updateListView",
+  ],
+  [
+    "/services/data/v65.0/candidate/sobjects/{object}/listviews/{id}",
+    "delete",
+    "deleteListView",
+  ],
+  [
+    "/services/data/v65.0/candidate/sobjects/{object}/listviews/{id}/soql",
+    "get",
+    "listViewSOQL",
+  ],
   ["/candidate/session/start", "get", "candidateSessionStart"],
   ["/candidate/session/callback", "get", "candidateSessionCallback"],
   ["/candidate/session/token", "post", "candidateSessionToken"],

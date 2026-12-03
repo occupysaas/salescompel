@@ -294,6 +294,14 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveCollections(s, ctx, p, w, r, parts)
 			return
 		}
+		if parts[0] == "sobjects" && len(parts) >= 3 && parts[2] == "listviews" {
+			serveListViews(s, ctx, p, w, r, parts, false)
+			return
+		}
+		if parts[0] == "candidate" && len(parts) >= 4 && parts[1] == "sobjects" && parts[3] == "listviews" {
+			serveListViews(s, ctx, p, w, r, parts, true)
+			return
+		}
 		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "storedFields" {
 			// Candidate-only: stored-not-enforced definitions are never described.
 			if !method(w, r, "GET") {
