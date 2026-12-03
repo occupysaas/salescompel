@@ -92,8 +92,26 @@ func TestListViewRecentOrdering(t *testing.T) {
 	if !reflect.DeepEqual(listViewIDs(out), []string{z, a}) {
 		t.Fatal(out)
 	}
+	compiled := lvRequest(t, f.readFixture, "GET", "candidate/"+base+"/soql", nil, 200).(map[string]any)
+	recent := []string{}
+	values, ok := compiled["recentIds"].([]any)
+	if !ok {
+		t.Fatal("missing recentIds", compiled)
+	}
+	for _, value := range values {
+		recent = append(recent, value.(string))
+	}
+	if !reflect.DeepEqual(listViewIDs(out), recent) {
+		t.Fatal(out, compiled)
+	}
+	lvRequest(t, f.readFixture, "PATCH", "candidate/"+base, map[string]any{"sortField": "Id", "sortDirection": "DESC"}, 204)
 	desc := lvRequest(t, f.readFixture, "GET", base+"/describe", nil, 200).(map[string]any)
 	if desc["scope"] != "mru" || !strings.Contains(desc["query"].(string), "Id IN (") {
+		t.Fatal(desc)
+	}
+	// D42-05 records Name ascending for observed mru describe, independent of saved sort.
+	order := desc["orderBy"].([]any)[0].(map[string]any)
+	if order["fieldNameOrPath"] != "Name" || order["sortDirection"] != "ascending" {
 		t.Fatal(desc)
 	}
 	user := f.newUser("recent-independent", "Standard User")

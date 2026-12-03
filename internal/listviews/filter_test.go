@@ -65,7 +65,7 @@ func TestFilterCompile(t *testing.T) {
 	}
 	v.Filters = []Filter{{"Name", "contains", "O'Brien%_\\"}}
 	q, e = Compile(filterObject(), v, "u", &Sort{"Name", "DESC"})
-	if e != nil || !strings.Contains(q, `O\'Brien\\%\\_\\\\`) || !strings.Contains(q, "DESC NULLS LAST, Id ASC NULLS FIRST") {
+	if e != nil || !strings.Contains(q, `O\'Brien\%\_\\`) || !strings.Contains(q, "DESC NULLS LAST, Id ASC NULLS FIRST") {
 		t.Fatalf("%s %v", q, e)
 	}
 }

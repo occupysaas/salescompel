@@ -354,6 +354,9 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
 			return e
 		}
+		if e = repairListViews(ctx, tx, tenant, o, f.Name); e != nil {
+			return e
+		}
 		if e = searchindex.DropField(ctx, tx, tenant, o.ID, f.ID); e != nil {
 			return e
 		}

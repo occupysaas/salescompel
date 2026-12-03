@@ -167,12 +167,13 @@ func filterSQL(o metadata.Object, filter Filter) string {
 		return f.Name + " " + op + " (" + strings.Join(values, ",") + ")"
 	}
 	if filter.Operation == "contains" || filter.Operation == "notContain" || filter.Operation == "startsWith" {
-		v = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(v)
+		v = quote(v)
+		v = strings.NewReplacer("%", `\%`, "_", `\_`).Replace(v[1 : len(v)-1])
 		if filter.Operation != "startsWith" {
 			v = "%" + v
 		}
 		v += "%"
-		expr := f.Name + " LIKE " + quote(v)
+		expr := f.Name + " LIKE '" + v + "'"
 		if filter.Operation == "notContain" {
 			return "(NOT " + expr + ")"
 		}

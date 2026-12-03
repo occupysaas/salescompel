@@ -4228,6 +4228,11 @@ components:
       required: [query]
       properties:
         query: {type: string}
+        recentIds:
+          type: array
+          maxItems: 200
+          description: Present for mru views, newest first after current query security and filters. The web must order returned query rows by this array; query alone does not express recency.
+          items: {type: string}
     ListViewWrite:
       type: object
       additionalProperties: false
@@ -4298,7 +4303,7 @@ components:
     ListViewDescribe:
       type: object
       additionalProperties: false
-      description: Mine uses an OwnerId predicate; Recent uses the caller's recent IDs. Recent results apply recency order after SOQL security filtering because SOQL has no recency ordering clause. Descending nulls-last and labels for non-string types are assumed candidate behavior.
+      description: Mine uses an OwnerId predicate; Recent uses the caller's recent IDs. MRU describe reports the observed Name ASC order independent of saved sort. Recent results apply recency order after SOQL security filtering; candidate soql returns recentIds and the web must order rows by that array because SOQL has no recency ordering clause. Descending nulls-last and labels for non-string types are assumed candidate behavior.
       required: [columns, id, orderBy, query, relatedEntityId, scope, scopeEntityId, sobjectType, whereCondition]
       properties:
         columns:

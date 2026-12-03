@@ -153,7 +153,7 @@ Redacted projection excerpt from repeated-sobject capture (HTTP 200):
 | Column | `{ascendingLabel,descendingLabel,fieldNameOrPath,hidden,label,searchable,selectListItem,sortDirection,sortIndex,sortable,type}` | Name example below; unsorted columns have null sortDirection/sortIndex. | observed |
 | Hidden columns | Ends with hidden Id, CreatedDate, LastModifiedDate, SystemModstamp; relationship columns can also appear. | Include system columns subject to FLS; exact business columns come from candidate layout. | observed |
 | Sort | ascending, nullsPosition first; Id ascending tiebreak. | ASC NULLS FIRST, replacing planned NULLS LAST; preserve explicit SOSL null ordering separately. | observed |
-| scope | everything, mine, mru. | Mine uses `WHERE OwnerId = '<UserId>'`; Recent uses `Id IN (…)` in query; no USING SCOPE. Recent membership is newest first per approved design, unlike captured Name-sorted mru. | observed |
+| scope | everything, mine, mru. | Mine uses `WHERE OwnerId = '<UserId>'`; Recent uses `Id IN (…)` in query; no USING SCOPE. MRU describe uses the captured Name ASC ordering independent of saved sort. Results are newest first per approved design; candidate soql also returns security-filtered `recentIds` newest first and the web must reorder query rows by that array. | observed |
 | whereCondition | Empty: `{"conditions":[],"conjunction":"and"}`; one: `{"field":"CreatedDate","operator":"equals","values":["THIS_WEEK"]}`. | Multiple filters: conditions array with conjunction and (assumed extrapolation). | observed |
 | GET …/results | `{columns,developerName,done,id,label,records:[{columns:[{fieldNameOrPath,value}]}],size}` | No sObject record envelope; size is returned record count. | observed |
 | Datetime value | `Thu Dec 03 08:00:16 GMT 2026` | English Java-style UTC/GMT string, not ISO. | observed |
@@ -263,6 +263,7 @@ and highlight syntax are accepted; their unimplemented enrichment is separate.
 | G42-39 | Changelog review incomplete since 2026-12-02 | assumed | Plan 42 maintainer review pending, like G38-04; no claim of no changes. |
 | G42-40 | Exact CLI version, admin profile name and large-fixture limit clamp unverified | assumed | Plan 42 owns evidence follow-up; no certification inferred from small probes. |
 | G42-41 | Picklist values not searched | observed | Plan 42 owns exclusion under F7; one trial picklist is not universal Salesforce coverage. |
+| G42-42 | Numeric/temporal list-column ascending/descending labels are assumed candidate values (High to Low/Low to High; Newest to Oldest/Oldest to Newest); only string Z-A/A-Z was observed | assumed | Plan 42 reference-label follow-up. |
 
 ## Sources
 

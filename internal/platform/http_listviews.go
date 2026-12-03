@@ -99,12 +99,36 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 			}
 			override = &listviews.Sort{Field: sort, Direction: strings.ToUpper(dir)}
 		}
+		// D42-05 observed Name ASC for mru describe, independent of saved sort.
+		if !candidate && parts[4] == "describe" && v.Builtin == "Recent" {
+			v.SortField = "Name"
+			v.SortDirection = "ASC"
+		}
 		v, query, ast, e := prepareListView(p, o, v, override)
 		if e != nil {
 			return e
 		}
 		if candidate {
-			out = map[string]any{"query": query}
+			response := map[string]any{"query": query}
+			if v.Builtin == "Recent" {
+				result, e := runListViewQuery(ctx, s, p, ast)
+				if e != nil {
+					return e
+				}
+				visible := map[string]bool{}
+				for _, row := range result.Records {
+					id, _ := row["Id"].(string)
+					visible[id] = true
+				}
+				recent := []string{}
+				for _, id := range v.RecentIDs {
+					if visible[id] {
+						recent = append(recent, id)
+					}
+				}
+				response["recentIds"] = recent
+			}
+			out = response
 			return nil
 		}
 		columns := listViewColumns(p, o, v)
@@ -116,17 +140,13 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 		if e != nil {
 			return e
 		}
-		exec, e := policy.ForAPI(p, "65.0")
-		if e != nil {
-			return e
-		}
 		// Recent is a bounded 200-ID set. Apply paging after SOQL security and the
 		// recency ordering; hidden records never consume a page slot.
 		if v.Builtin != "Recent" {
 			ast.Limit = &limit
 			ast.Offset = &offset
 		}
-		result, e := soqleng.RunAST(ctx, s.tx, exec, *p.Catalog, ast, soqleng.Options{BatchSize: 2000})
+		result, e := runListViewQuery(ctx, s, p, ast)
 		if e != nil {
 			return e
 		}
@@ -241,7 +261,7 @@ func prepareListView(p Principal, o metadata.Object, v listviews.View, override 
 		return v, "", nil, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
 	}
 	if _, e = soqleng.Bind(ast, *p.Catalog, p, nil); e != nil {
-		return v, "", nil, e
+		return v, "", nil, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
 	}
 	return v, query, ast, nil
 }
@@ -267,4 +287,17 @@ func listViewBounds(r *http.Request, object string) (int, int, error) {
 		return 0, 0, invalid("NUMBER_OUTSIDE_VALID_RANGE", "Maximum SOQL offset allowed for apiName "+object+" is 2000")
 	}
 	return limit, offset, nil
+}
+
+// Keep all engine diagnostics behind a static list-view error boundary.
+func runListViewQuery(ctx context.Context, s *Store, p Principal, q *soqleng.Query) (soqleng.Result, error) {
+	execution, e := policy.ForAPI(p, "65.0")
+	if e != nil {
+		return soqleng.Result{}, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
+	}
+	result, e := soqleng.RunAST(ctx, s.tx, execution, *p.Catalog, q, soqleng.Options{BatchSize: 2000})
+	if e != nil {
+		return soqleng.Result{}, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
+	}
+	return result, nil
 }

@@ -78,7 +78,7 @@ func Get(ctx context.Context, db search.DB, p records.Principal, name, id string
 	}
 	v, e := scan(db.QueryRow(ctx, `SELECT `+selection+` FROM sc_ui.list_views WHERE tenant_id=$1 AND object_id=$2 AND id=$3 AND (visibility='Everyone' OR owner_user_id=$4)`, p.Tenant, o.ID, id, p.User), o)
 	if e == nil && v.Builtin == "Recent" {
-		rows, err := db.Query(ctx, `SELECT record_id FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3 ORDER BY viewed_at DESC,record_id`, p.Tenant, p.User, o.ID)
+		rows, err := db.Query(ctx, `SELECT record_id FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3 ORDER BY viewed_at DESC,record_id LIMIT 200`, p.Tenant, p.User, o.ID)
 		if err != nil {
 			return v, err
 		}

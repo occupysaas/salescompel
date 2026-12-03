@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -43,6 +44,8 @@ func listViewColumns(p Principal, o metadata.Object, v listviews.View) []map[str
 			index = 1
 		}
 		asc, desc := "Z-A", "A-Z"
+		// Numeric and temporal labels are assumed candidate values; D42-05
+		// observed only the string labels. See compatibility gap G42-42.
 		if f.Kind().Numeric() {
 			asc, desc = "High to Low", "Low to High"
 		}
@@ -99,7 +102,9 @@ func listViewValue(f metadata.Field, v any) any {
 			}
 		}
 	}
-	switch v.(type) {
+	switch value := v.(type) {
+	case float64:
+		return strconv.FormatFloat(value, 'f', -1, 64)
 	case string:
 		return v
 	default:
