@@ -2,6 +2,8 @@ const base = "/services/data/v65.0";
 const reads = base + "/sobjects/{object}/listviews";
 const writes = base + "/candidate/sobjects/{object}/listviews";
 export const listViewOperations = [
+  [writes, "get", "candidateListViewDefinitions", ["200"]],
+  [writes + "/{id}", "get", "candidateListViewDefinition", ["200"]],
   [reads, "get", "listViews", ["200"]],
   [reads + "/{id}", "get", "getListView", ["200"]],
   [reads + "/{id}/describe", "get", "describeListView", ["200"]],

@@ -4092,6 +4092,33 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
   /services/data/v65.0/candidate/sobjects/{object}/listviews:
+    get:
+      operationId: candidateListViewDefinitions
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Editable list view definitions without owner identifiers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewDefinitions"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
     post:
       operationId: createListView
       x-source: candidate
@@ -4126,6 +4153,37 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
   /services/data/v65.0/candidate/sobjects/{object}/listviews/{id}:
+    get:
+      operationId: candidateListViewDefinition
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      responses:
+        "200":
+          description: Editable list view definitions without owner identifiers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewDefinition"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
     patch:
       operationId: updateListView
       x-source: candidate
@@ -4267,6 +4325,45 @@ components:
             api: Data API
             id: Identity
   schemas:
+    ListViewDefinitions:
+      type: object
+      additionalProperties: false
+      required: [listviews]
+      properties:
+        listviews:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewDefinition"}
+    ListViewDefinition:
+      type: object
+      additionalProperties: false
+      description: Candidate editable definition; omit id, builtin and ownedByMe on writes. Builtin uses stored All/Mine/Recent values. Write fields have the same shape as ListViewWrite.
+      required: [id, developerName, label, visibility, builtin, ownedByMe, filterScope, filters, columns, sortField, sortDirection]
+      properties:
+        id: {type: string, minLength: 18, maxLength: 18}
+        developerName: {type: string}
+        label: {type: string}
+        visibility: {type: string, enum: [Private, Everyone]}
+        builtin: {type: [string, 'null'], enum: [All, Mine, Recent, null]}
+        ownedByMe: {type: boolean}
+        filterScope: {type: string, enum: [Everything, Mine]}
+        filters:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, operation, value]
+            properties:
+              field: {type: string}
+              operation: {type: string, enum: [equals, notEqual, lessThan, greaterThan, lessOrEqual, greaterOrEqual, contains, notContain, startsWith, includes, excludes]}
+              value: {type: string}
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 15
+          items: {type: string}
+        sortField: {type: string}
+        sortDirection: {type: string, enum: [ASC, DESC]}
     ListViewCreated:
       type: object
       additionalProperties: false

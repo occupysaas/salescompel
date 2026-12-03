@@ -303,7 +303,11 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 4 && parts[1] == "sobjects" && parts[3] == "listviews" {
-			serveListViews(s, ctx, p, w, r, parts, true)
+			if r.Method == "GET" && (len(parts) == 4 || len(parts) == 5) {
+				serveCandidateListViewDefinitions(s, ctx, p, w, r, parts)
+			} else {
+				serveListViews(s, ctx, p, w, r, parts, true)
+			}
 			return
 		}
 		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "storedFields" {

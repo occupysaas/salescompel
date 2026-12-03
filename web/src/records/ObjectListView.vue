@@ -1,8 +1,34 @@
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue';
+import ListViewPicker from './ListViewPicker.vue';
+import ListViewEditor from './ListViewEditor.vue';
+import type { ListView } from './list-views.ts';
 import { valueDirection } from './direction.ts';
 import { t } from '../i18n';
 import { cell, type ObjectListState } from './list-state.ts';
-defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
+const props = defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
+const editing = ref<ListView | null>(null);
+const toolbar = ref<HTMLElement>();
+watch(() => props.state.object, () => { editing.value = null; });
+function edit(create: boolean) {
+  const state = props.state;
+  const selected = state.views.selected;
+  editing.value = create ? {
+    id: '', developerName: '', label: '', visibility: 'Private', builtin: null, ownedByMe: true,
+    filterScope: 'Everything', filters: [], columns: state.columns.length ? state.columns.map(f => f.name) : ['Id'],
+    sortField: state.sort || 'Id', sortDirection: state.direction,
+  } : selected ? { ...selected, sortField: state.sort, sortDirection: state.direction } : null;
+}
+function closeEditor() {
+  editing.value = null;
+  void nextTick(() => toolbar.value?.querySelector<HTMLButtonElement>('button')?.focus());
+}
+async function saved(id?: string) {
+  editing.value = null;
+  await props.state.reloadViews(id);
+  await nextTick();
+  toolbar.value?.querySelector<HTMLButtonElement>('button')?.focus();
+}
 </script>
 <template>
   <section :aria-busy="state.loading">
@@ -10,6 +36,12 @@ defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
       <h1 tabindex="-1"><bdi>{{ state.description?.labelPlural ?? state.object }}</bdi></h1>
       <RouterLink v-if="state.description?.createable" class="p-primary" :to="`/o/${encodeURIComponent(state.object)}/new`">{{ t('action.new') }}</RouterLink>
     </div>
+    <div v-if="state.views.supported" ref="toolbar" class="list-view-toolbar">
+      <ListViewPicker :views="state.views.items" :selected="state.views.selected?.id ?? ''" :disabled="state.loading || !!editing" @select="state.selectView($event)" />
+      <button :disabled="state.loading || !!editing" @click="edit(true)">{{ t('listView.create') }}</button>
+      <button :disabled="state.loading || !state.views.selected || !!editing" @click="edit(false)">{{ t('listView.edit') }}</button>
+    </div>
+    <ListViewEditor v-if="editing" :key="`${state.object}:${editing.id}`" :object="state.object" :view="editing" :fields="state.description?.fields ?? []" @saved="saved" @cancel="closeEditor" />
     <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
       <button :disabled="state.loading" @click="state.hasMore ? state.more() : state.open(state.object)">{{ t('app.retry') }}</button>
     </p>
@@ -37,3 +69,8 @@ defineProps<{ state: Pick<ObjectListState, keyof ObjectListState> }>();
     <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
   </section>
 </template>
+
+<style scoped>
+.list-view-toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-block: 1rem; }
+.list-view-toolbar label { display: grid; gap: .3rem; }
+</style>
