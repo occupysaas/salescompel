@@ -18,7 +18,7 @@ type rankedMatch struct {
 	modified time.Time
 }
 
-func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request) ([]rankedMatch, error) {
+func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request, ranked bool) ([]rankedMatch, error) {
 	fields := []string{}
 	for _, f := range o.Fields {
 		class, ok := Classify(o, f)
@@ -29,13 +29,21 @@ func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Obje
 	if len(fields) == 0 {
 		return nil, nil
 	}
-	rows, e := tx.Query(ctx, rankSQL(o), p.Tenant, o.ID, fields, req.Terms.TSQuery(), nameBoost)
+	args := []any{p.Tenant, o.ID, fields, req.Terms.TSQuery()}
+	if ranked {
+		args = append(args, nameBoost)
+	}
+	rows, e := tx.Query(ctx, matchSQL(o, ranked), args...)
 	if e != nil {
 		return nil, storageError()
 	}
 	out, e := pgx.CollectRows(rows, func(r pgx.CollectableRow) (rankedMatch, error) {
 		var m rankedMatch
 		var modified *time.Time
+		if !ranked {
+			e := r.Scan(&m.id)
+			return m, e
+		}
 		e := r.Scan(&m.id, &m.rank, &modified)
 		if modified != nil {
 			m.modified = *modified
@@ -57,21 +65,34 @@ func higher(a, b rankedMatch) bool {
 	return a.id < b.id
 }
 
-// Timestamp tie-breaking follows the catalog so lifecycle fields added later
-// are picked up without assuming every record table already has audit columns.
+// The same readable-field and tenant predicates govern both membership and
+// relevance. Membership leaves ordering and LIMIT/OFFSET entirely to SOQL.
+const matchSource = ` FROM sc_search.field_terms t
+ WHERE t.tenant_id=$1 AND t.object_id=$2 AND t.field_id=ANY($3::text[]) AND t.terms @@ to_tsquery('simple',$4)`
+
+func matchSQL(o metadata.Object, ranked bool) string {
+	if ranked {
+		return rankSQL(o)
+	}
+	return "SELECT DISTINCT t.record_id" + matchSource
+}
+
+// Rank readable index fields before touching record rows. Without a catalog
+// timestamp no join is needed: SOQL loads records and applies sharing before
+// counting any limit/offset. With a timestamp, materialize one rank per record
+// first, avoiding a join for every matching field (and bad nested-loop plans
+// immediately after bulk indexing). Both relations retain tenant RLS.
 func rankSQL(o metadata.Object) string {
-	modified, group, order := "NULL::timestamptz", "", ""
+	rank := `SELECT t.record_id,
+ (max(ts_rank_cd(t.terms,to_tsquery('simple',$4))) + CASE WHEN bool_or(t.field_class='name') THEN $5::float8 ELSE 0 END)::float8 AS score`
+	source := matchSource + " GROUP BY t.record_id"
 	for _, f := range o.Fields {
 		if strings.EqualFold(f.Name, "LastModifiedDate") {
-			modified = "r." + pgx.Identifier{f.Column}.Sanitize()
-			group = "," + modified
-			order = modified + " DESC,"
-			break
+			modified := "r." + pgx.Identifier{f.Column}.Sanitize()
+			return "WITH ranked AS MATERIALIZED (" + rank + source + `)
+ SELECT t.record_id,t.score,` + modified + ` FROM ranked t JOIN ` + o.TableSQL() + ` r ON r.tenant_id=$1 AND r.id=t.record_id
+ ORDER BY 2 DESC,` + modified + ` DESC,t.record_id ASC`
 		}
 	}
-	return `SELECT t.record_id,
- (max(ts_rank_cd(t.terms,to_tsquery('simple',$4))) + CASE WHEN bool_or(t.field_class='name') THEN $5::float8 ELSE 0 END)::float8,
- ` + modified + ` FROM sc_search.field_terms t JOIN ` + o.TableSQL() + ` r ON r.tenant_id=t.tenant_id AND r.id=t.record_id
- WHERE t.tenant_id=$1 AND t.object_id=$2 AND t.field_id=ANY($3::text[]) AND t.terms @@ to_tsquery('simple',$4)
- GROUP BY t.record_id` + group + ` ORDER BY 2 DESC,` + order + `t.record_id ASC`
+	return rank + ",NULL::timestamptz" + source + " ORDER BY 2 DESC,t.record_id ASC"
 }

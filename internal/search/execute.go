@@ -91,7 +91,8 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 		if _, e = soql.Bind(&q, snap, exec.Principal, time.Now); e != nil {
 			return nil, e
 		}
-		found, e := matches(ctx, tx, exec.Principal, o, req)
+		ranked := needsRanking(&q, req)
+		found, e := matches(ctx, tx, exec.Principal, o, req, ranked)
 		if e != nil {
 			return nil, e
 		}
@@ -127,8 +128,10 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 				return nil, e
 			}
 		}
-		for _, m := range found {
-			ranks[m.id] = m
+		if ranked {
+			for _, m := range found {
+				ranks[m.id] = m
+			}
 		}
 		if omitID {
 			for _, record := range records {
@@ -145,6 +148,13 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 	}
 	return out, nil
 }
+
+// Explicit object ordering does not use relevance, except when the caller
+// explicitly requests relevance ordering across objects (parameterized search).
+func needsRanking(q *soql.Query, req Request) bool {
+	return len(q.OrderBy) == 0 || req.RankAcrossObjects
+}
+
 func equalID(s string) bool {
 	return len(s) == 2 && (s[0] == 'I' || s[0] == 'i') && (s[1] == 'D' || s[1] == 'd')
 }
