@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"regexp"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/searchindex"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -241,6 +242,9 @@ func CreateField(ctx context.Context, p *pgxpool.Pool, tenant string, in FieldIn
 				return e
 			}
 		}
+		if e = indexSearchField(ctx, tx, tenant, o, f); e != nil {
+			return e
+		}
 		return bumpRevision(ctx, tx, tenant)
 	})
 	return f, e
@@ -345,6 +349,9 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
 			return e
 		}
+		if e = searchindex.DropField(ctx, tx, tenant, o.ID, f.ID); e != nil {
+			return e
+		}
 		if e = dropGrants(ctx, tx, tenant, "field", o.Name+"."+f.Name, "field_permissions"); e != nil {
 			return e
 		}
@@ -375,6 +382,9 @@ func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) e
 			return e
 		}
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", tenant, o.ID); e != nil {
+			return e
+		}
+		if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
 			return e
 		}
 		if e = dropGrants(ctx, tx, tenant, "sobject_type", o.Name, "object_permissions", "field_permissions"); e != nil {
