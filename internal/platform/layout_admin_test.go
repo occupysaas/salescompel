@@ -123,7 +123,7 @@ func TestLayoutWriteRevisionsAndRollback(t *testing.T) {
 		}
 	}
 	listed, e := s.Layouts(ctx, p.Tenant, "")
-	if e != nil || len(listed) != 5 || listed[0].Name != "Account Layout" || listed[1].Name != "Alpha layout" || listed[2].Name != "Z layout" || listed[3].Object != "Contact" || listed[4].Object != "Opportunity" || len(listed[2].Profiles) != 0 || len(listed[1].Profiles) != 1 {
+	if e != nil || len(listed) != 6 || listed[0].Name != "Account Layout" || listed[1].Name != "Alpha layout" || listed[2].Name != "Z layout" || listed[3].Object != "Contact" || listed[4].Object != "Lead" || listed[5].Object != "Opportunity" || len(listed[2].Profiles) != 0 || len(listed[1].Profiles) != 1 {
 		t.Fatalf("sorted layouts and reassignment: %#v %v", listed, e)
 	}
 	before = revision()
@@ -182,10 +182,10 @@ func TestOAuthAppBeforeLayoutCatalog(t *testing.T) {
 				}
 			}
 			layouts, e := s.Layouts(ctx, tenant, "")
-			if e != nil || len(layouts) != 3 {
+			if e != nil || len(layouts) != 4 {
 				t.Fatalf("default layouts after OAuth-app-first setup: %#v %v", layouts, e)
 			}
-			for _, object := range []string{"Account", "Contact", "Opportunity"} {
+			for _, object := range []string{"Account", "Contact", "Lead", "Opportunity"} {
 				got, e := s.ShowLayout(ctx, tenant, object, object+" Layout")
 				expected, _ := json.MarshalIndent(layout.DefaultBody(object), "", "  ")
 				if e != nil || string(got) != string(expected)+"\n" {

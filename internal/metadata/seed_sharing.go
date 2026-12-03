@@ -21,6 +21,8 @@ const (
 	AccessRead               = "Read"
 	AccessEdit               = "Edit"
 	AccessControlledByParent = "ControlledByParent"
+	// AccessReadEditTransfer is Public Read/Write/Transfer, for Lead only.
+	AccessReadEditTransfer = "ReadEditTransfer"
 )
 
 var (
@@ -63,6 +65,8 @@ func ShareParent(name string) (string, bool) {
 		return "Contact", true
 	case "opportunityshare":
 		return "Opportunity", true
+	case "leadshare":
+		return "Lead", true
 	}
 	return "", false
 }
@@ -127,6 +131,7 @@ func sharingObjects() []Object {
 		opportunityAccess,
 		childAccess("CaseAccessLevel", "Case Access", "case_access_level"))
 	opportunityShare := shareCommon("OpportunityId", "Opportunity ID", "opportunity_id", "Opportunity", "OpportunityAccessLevel", "Opportunity Access", "opportunity_access_level")
+	leadShare := shareCommon("LeadId", "Lead ID", "lead_id", "Lead", "LeadAccessLevel", "Lead Access", "lead_access_level")
 	contactShare := shareCommon("ContactId", "Contact ID", "contact_id", "Contact", "ContactAccessLevel", "Contact Access", "contact_access_level")
 	return []Object{
 		{Name: "UserRole", Label: "Role", PluralLabel: "Roles", Table: "user_roles", Prefix: "00E", Fields: role, Createable: true, Updateable: true, Deletable: true},
@@ -135,6 +140,7 @@ func sharingObjects() []Object {
 		{Name: "AccountShare", Label: "Account Share", PluralLabel: "Account Share", Table: "account_shares", Prefix: "00r", Fields: accountShare, Createable: true, Updateable: true, Deletable: true},
 		{Name: "OpportunityShare", Label: "Opportunity Share", PluralLabel: "Opportunity Share", Table: "opportunity_shares", Prefix: "00t", Fields: opportunityShare, Createable: true, Updateable: true, Deletable: true},
 		{Name: "ContactShare", Label: "Contact Share", PluralLabel: "Contact Share", Table: "contact_shares", Prefix: "03s", Fields: contactShare, Createable: true, Updateable: true, Deletable: true},
+		{Name: "LeadShare", Label: "Lead Share", PluralLabel: "Lead Share", Table: "lead_shares", Prefix: "01o", Fields: leadShare, Createable: true, Updateable: true, Deletable: true},
 	}
 }
 
@@ -165,6 +171,7 @@ func seedSharing(ctx context.Context, tx pgx.Tx, tenant string) error {
 		return e
 	}
 	_, e = tx.Exec(ctx, `INSERT INTO sc_sharing.object_settings(tenant_id,object_id,internal_access)
-        SELECT tenant_id,id,'Edit' FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Opportunity'`, tenant)
+        SELECT tenant_id,id,CASE api_name WHEN 'Lead' THEN 'ReadEditTransfer' ELSE 'Edit' END
+        FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name IN ('Opportunity','Lead')`, tenant)
 	return e
 }

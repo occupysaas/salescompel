@@ -48,10 +48,11 @@ var (
 	accountTypes = picklist("Prospect", "Customer - Direct", "Customer - Channel", "Channel Partner / Reseller", "Installation Partner", "Technology Partner", "Other")
 	industries   = picklist("Agriculture", "Apparel", "Banking", "Biotechnology", "Chemicals", "Communications", "Construction", "Consulting", "Education", "Electronics", "Energy", "Engineering", "Entertainment", "Environmental", "Finance", "Food & Beverage", "Government", "Healthcare", "Hospitality", "Insurance", "Machinery", "Manufacturing", "Media", "Not For Profit", "Other", "Recreation", "Retail", "Shipping", "Technology", "Telecommunications", "Transportation", "Utilities")
 	salutations  = picklist("Mr.", "Ms.", "Mrs.", "Dr.", "Prof.", "Mx.")
+	leadSources  = picklist("Advertisement", "Employee Referral", "External Referral", "Partner", "Public Relations", "Seminar Internal", "Seminar Partner", "Trade Show", "Web", "Word of mouth", "Other")
 )
 
-// StandardObjects returns Account, Contact and Opportunity definitions, then
-// the Plan 33 setup objects. Plan 27 fields keep their order, labels and
+// StandardObjects returns Account, Contact, Opportunity and Lead definitions,
+// then the setup objects. Plan 27 fields keep their order, labels and
 // columns; Plan 28 fields follow.
 func StandardObjects() []Object {
 	id := Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}
@@ -103,15 +104,23 @@ func StandardObjects() []Object {
 	return append([]Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
-	}, append(OpportunityObjects(), SetupObjects()...)...)
+	}, append(append(OpportunityObjects(), leadObject()), SetupObjects()...)...)
+}
+
+// completeStored completes f for storage. Complete can't derive that OwnerId
+// and Lead.Status default on create, so a flag a seed has set is kept.
+func completeStored(f Field) Field {
+	if f.Name == "OwnerId" && f.Options.Kind == fieldtype.Lookup {
+		return OwnerField()
+	}
+	defaulted := f.DefaultedOnCreate
+	f = Complete(f)
+	f.DefaultedOnCreate = f.DefaultedOnCreate || defaulted
+	return f
 }
 
 func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, ordinal int) error {
-	if f.Name == "OwnerId" && f.Options.Kind == fieldtype.Lookup {
-		f = OwnerField() // Complete would clear DefaultedOnCreate
-	} else {
-		f = Complete(f)
-	}
+	f = completeStored(f)
 	id := f.ID
 	if id == "" {
 		id = randomID()
@@ -151,6 +160,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	if e = seedOpportunityStages(ctx, tx, tenant); e != nil {
 		return false, e
 	}
+	if e = seedLeadStatuses(ctx, tx, tenant); e != nil {
+		return false, e
+	}
 	if e = seedProfiles(ctx, tx, tenant); e != nil {
 		return false, e
 	}
@@ -187,7 +199,7 @@ var seededProfiles = []struct {
 
 // seedProfiles gives a new tenant the four profiles, each owning one
 // permission set, matching migration 7. Standard User and Read Only cover
-// Account, Contact, Opportunity and contact roles; Standard User has no grant
+// Account, Contact, Opportunity, contact roles and Lead; Standard User has no grant
 // on Account.Compat_Text__c.
 func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 	if _, e := tx.Exec(ctx, "INSERT INTO sc_setup.revisions(tenant_id,revision) VALUES($1,1)", tenant); e != nil {
@@ -216,7 +228,7 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		var ids, objects, fields []string
 		var edits []bool
 		for _, o := range StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
+			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" && o.Name != "Lead" {
 				continue
 			}
 			id, e := recordid.New("110")

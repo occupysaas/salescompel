@@ -11,7 +11,7 @@ import (
 // SeedDefaults follows metadata.SeedTenant in the provisioning transaction.
 // Existing layouts, including administrator edits, are preserved.
 func SeedDefaults(ctx context.Context, tx pgx.Tx, tenant string) error {
-	for _, object := range []string{"Account", "Contact", "Opportunity"} {
+	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead"} {
 		id, e := recordid.New("00h")
 		if e != nil {
 			return e

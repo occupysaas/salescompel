@@ -22,6 +22,7 @@ var shareShapes = map[string]shareShape{
 	"AccountShare":     {"AccountId", "AccountAccessLevel", []string{"ContactAccessLevel", "OpportunityAccessLevel", "CaseAccessLevel"}},
 	"ContactShare":     {"ContactId", "ContactAccessLevel", nil},
 	"OpportunityShare": {"OpportunityId", "OpportunityAccessLevel", nil},
+	"LeadShare":        {"LeadId", "LeadAccessLevel", nil},
 }
 
 var childColumns = map[string]string{"ContactAccessLevel": "contact_access_level", "OpportunityAccessLevel": "opportunity_access_level", "CaseAccessLevel": "case_access_level"}
@@ -78,6 +79,9 @@ func shareWrite(w setupWriter, op, object, id string, data map[string]any) (stri
 func tableOf(object string) string {
 	if object == "OpportunityShare" {
 		return "opportunity_shares"
+	}
+	if object == "LeadShare" {
+		return "lead_shares"
 	}
 	if object == "AccountShare" {
 		return "account_shares"
@@ -162,6 +166,9 @@ func (w setupWriter) activeGrantee(id string) error {
 func columnOf(field string) string {
 	if field == "OpportunityId" {
 		return "opportunity_id"
+	}
+	if field == "LeadId" {
+		return "lead_id"
 	}
 	if field == "AccountId" {
 		return "account_id"

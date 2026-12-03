@@ -208,13 +208,16 @@ export const expected = [
         ]
       : []),
   ]),
-  // Plan 38: three writable standard objects and two read-only objects.
+  // Plans 37 and 38: writable standard objects and read-only objects.
   ...[
     "Opportunity",
     "OpportunityContactRole",
     "OpportunityShare",
     "OpportunityHistory",
     "OpportunityStage",
+    "Lead",
+    "LeadShare",
+    "LeadStatus",
   ].flatMap((o) => [
     [
       `/services/data/v65.0/sobjects/${o}/describe`,
@@ -226,9 +229,13 @@ export const expected = [
       "get",
       `candidateRead${o}`,
     ],
-    ...(["Opportunity", "OpportunityContactRole", "OpportunityShare"].includes(
-      o,
-    )
+    ...([
+      "Opportunity",
+      "OpportunityContactRole",
+      "OpportunityShare",
+      "Lead",
+      "LeadShare",
+    ].includes(o)
       ? [
           [`/services/data/v65.0/sobjects/${o}`, "post", `candidateCreate${o}`],
           [

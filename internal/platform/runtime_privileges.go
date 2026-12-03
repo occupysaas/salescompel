@@ -26,7 +26,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
-		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "user_roles": true, "groups": true, "group_members": true}
+		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "lead_statuses": true, "user_roles": true, "groups": true, "group_members": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
 	for rows.Next() {
 		var schema, table string
@@ -37,7 +37,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			return false, e
 		}
 		want := make([]bool, 8)
-		record := (schema == "public" && (table == "accounts" || table == "contacts" || table == "opportunities" || table == "opportunity_contact_roles")) || (schema == "sc_records" && regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table))
+		record := (schema == "public" && (table == "accounts" || table == "contacts" || table == "opportunities" || table == "opportunity_contact_roles" || table == "leads")) || (schema == "sc_records" && regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table))
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
@@ -51,13 +51,13 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		// Organization is a view over the settings; it must run as the
 		// caller so the settings table's RLS applies.
 		// The Plan 34 share views likewise run as the caller.
-		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares" || table == "opportunity_shares")
+		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares" || table == "opportunity_shares" || table == "lead_shares")
 		if organization && !invoker {
 			return false, nil
 		}
 		want[0] = want[0] || organization && group == "salescompel_records"
 		if group == "salescompel_records" {
-			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages") {
+			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses") {
 				want[0] = true
 			} else if history {
 				want[0], want[1] = true, true

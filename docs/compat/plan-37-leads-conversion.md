@@ -1,6 +1,9 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: Task 1 record, 2026-12-03. Nothing described here is implemented yet.
+Status: 2026-12-03. Storage, catalog, seeded grants and the default layout are
+implemented (first part of Task 2). The Convert Leads permission, the four
+Account and Contact target fields, write rules, sharing, conversion and the app
+are not yet.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -209,6 +212,7 @@ record:
 | G37-10 | Field-level security during conversion is assumed: a value is copied only if the caller can read the source and edit the target | convert as a user without edit on a mapped field |
 | G37-11 | The changelog review covered one page | a browser review of the Winter '27 object and Sales release notes |
 | G37-12 | Queues, assignment rules, person accounts, campaign members, activities, files, merge, duplicate rules, custom field mapping, record types, notification emails, unread leads, Do Not Call, the opt-out fields, MiddleName and Suffix are not modelled | later plans; campaigns are Plan 41, activities Plan 40 |
+| G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one | describe Account in an authorized org and look for child object Lead |
 
 ### Questions for one authorized session
 

@@ -655,3 +655,21 @@ sources:
     version: Pinned candidate documentation at commit 24f5fc459a077ab165c752c287238524071f02d2
     claim: D38 candidate stage and field contracts, source review and explicit compatibility gaps
     extraction: documentation-reviewed
+  - id: leads-plan37-lead
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+    accessedAt: 2026-12-03
+    version: Rolling public Object Reference; review recorded in docs/compat/plan-37-leads-conversion.md
+    claim: Lead fields, status rule and read-only converted leads; candidate subset and unobserved details are qualified in D37
+    extraction: documentation-reviewed
+  - id: leads-plan37-status
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html
+    accessedAt: 2026-12-03
+    version: Rolling public Object Reference; review recorded in docs/compat/plan-37-leads-conversion.md
+    claim: Queryable lead status catalog; candidate subset and unobserved details are qualified in D37
+    extraction: documentation-reviewed
+  - id: leads-plan37-share
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadshare.html
+    accessedAt: 2026-12-03
+    version: Rolling public Object Reference; review recorded in docs/compat/plan-37-leads-conversion.md
+    claim: Lead sharing entries and access levels; candidate subset and unobserved details are qualified in D37
+    extraction: documentation-reviewed

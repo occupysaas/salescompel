@@ -101,7 +101,7 @@ func expectedGrants(profile string) []string {
 	edit := profile == "Standard User"
 	if edit || profile == "Read Only" {
 		for _, o := range metadata.StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
+			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" && o.Name != "Lead" {
 				continue
 			}
 			out = append(out, fmt.Sprintf("object %s r=true c=%v e=%v d=%v va=false ma=false", o.Name, edit, edit, edit))

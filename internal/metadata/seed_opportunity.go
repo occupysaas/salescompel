@@ -25,7 +25,7 @@ func OpportunityObjects() []Object {
 	typ := std("Type", "Opportunity Type", "type", fieldtype.Picklist, 255)
 	typ.PicklistValues = picklist("Existing Business", "New Business")
 	source := std("LeadSource", "Lead Source", "lead_source", fieldtype.Picklist, 255)
-	source.PicklistValues = picklist("Advertisement", "Employee Referral", "External Referral", "Partner", "Public Relations", "Seminar Internal", "Seminar Partner", "Trade Show", "Web", "Word of mouth", "Other")
+	source.PicklistValues = leadSources
 	category := std("ForecastCategoryName", "Forecast Category", "forecast_category_name", fieldtype.Picklist, 255)
 	category.Createable, category.Updateable = false, false
 	category.PicklistValues = picklist("Pipeline", "Best Case", "Commit", "Closed", "Omitted")

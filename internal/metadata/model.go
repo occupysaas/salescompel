@@ -227,8 +227,9 @@ func (s Snapshot) ChildRelationships(object string) []ChildRelationship {
 	for _, o := range s.Objects {
 		for _, f := range o.Fields {
 			// OwnerId exposes no child relationship on User, and share
-			// objects none on their parent (Plan 34, G34-14).
-			if !f.Options.Kind.Reference() || !fieldReferences(f, object) || f.Name == "OwnerId" || IsShareObject(o.Name) {
+			// objects none on their parent (Plan 34, G34-14). Lead's conversion
+			// lookups expose none either (Plan 37, G37-13).
+			if !f.Options.Kind.Reference() || !fieldReferences(f, object) || f.Name == "OwnerId" || IsShareObject(o.Name) || leadConversionLookup(o, f) {
 				continue
 			}
 			out = append(out, ChildRelationship{
@@ -252,7 +253,7 @@ func (s Snapshot) ChildRelationship(parent, name string) (Object, Field, error) 
 	}
 	for _, o := range s.Objects {
 		for _, f := range o.Fields {
-			if !f.Options.Kind.Reference() || !fieldReferences(f, parent) {
+			if !f.Options.Kind.Reference() || !fieldReferences(f, parent) || leadConversionLookup(o, f) {
 				continue
 			}
 			if strings.EqualFold(childRelationshipName(o, f), name) {
@@ -261,6 +262,12 @@ func (s Snapshot) ChildRelationship(parent, name string) (Object, Field, error) 
 		}
 	}
 	return Object{}, Field{}, contract.FieldProblem("INVALID_FIELD", "Child relationship is unavailable", name)
+}
+
+// leadConversionLookup reports whether f is one of Lead's references to the
+// records it was converted into.
+func leadConversionLookup(o Object, f Field) bool {
+	return o.Name == "Lead" && (f.Name == "ConvertedAccountId" || f.Name == "ConvertedContactId" || f.Name == "ConvertedOpportunityId")
 }
 
 func fieldReferences(f Field, parent string) bool {

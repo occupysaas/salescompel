@@ -48,6 +48,13 @@ func DefaultBody(object string) Body {
 	case "Contact":
 		b.Detail = []Section{section("Contact Information", 2, "Name", "AccountId", "OwnerId", "Title", "Email", "Phone"), section("Address Information", 1, "MailingAddress")}
 		b.Related = []RelatedList{{Relationship: "OpportunityContactRoles", Columns: []string{"OpportunityId", "Role", "IsPrimary"}, Sort: "OpportunityId", Limit: 5}}
+	case "Lead":
+		b.Detail = []Section{
+			section("Lead Information", 2, "Name", "OwnerId", "Company", "Status", "Title", "LeadSource", "Email", "Rating", "Phone", "MobilePhone", "Fax", "Website", "Industry", "AnnualRevenue", "NumberOfEmployees"),
+			section("Address Information", 1, "Address"),
+			section("Description Information", 1, "Description"),
+			section("Conversion Information", 2, "IsConverted", "ConvertedDate", "ConvertedAccountId", "ConvertedContactId", "ConvertedOpportunityId"),
+		}
 	case "Opportunity":
 		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
