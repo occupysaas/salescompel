@@ -4413,6 +4413,16 @@ components:
             - string
             - "null"
           maxLength: 255
+        Rating:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        AccountSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
         Industry:
           type:
             - string
@@ -4526,6 +4536,16 @@ components:
             - "null"
           maxLength: 255
         Type:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Rating:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        AccountSource:
           type:
             - string
             - "null"
@@ -4654,6 +4674,16 @@ components:
             - string
             - "null"
           maxLength: 128
+        LeadSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Fax:
+          type:
+            - string
+            - "null"
+          maxLength: 40
         Department:
           type:
             - string
@@ -4744,6 +4774,16 @@ components:
             - string
             - "null"
           maxLength: 128
+        LeadSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Fax:
+          type:
+            - string
+            - "null"
+          maxLength: 40
         Department:
           type:
             - string
@@ -4909,6 +4949,16 @@ components:
             - string
             - "null"
           maxLength: 255
+        Rating:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        AccountSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
         Industry:
           type:
             - string
@@ -5027,6 +5077,16 @@ components:
             - string
             - "null"
           maxLength: 128
+        LeadSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Fax:
+          type:
+            - string
+            - "null"
+          maxLength: 40
         Department:
           type:
             - string
@@ -5141,6 +5201,16 @@ components:
             - "null"
           maxLength: 255
         Type:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Rating:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        AccountSource:
           type:
             - string
             - "null"
@@ -5276,6 +5346,16 @@ components:
             - string
             - "null"
           maxLength: 128
+        LeadSource:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        Fax:
+          type:
+            - string
+            - "null"
+          maxLength: 40
         Department:
           type:
             - string
@@ -6988,6 +7068,8 @@ components:
           type: boolean
         PermissionsApiEnabled:
           type: boolean
+        PermissionsConvertLeads:
+          type: boolean
         PermissionsManageUsers:
           type: boolean
         Users:
@@ -7024,6 +7106,8 @@ components:
         PermissionsViewAllData:
           type: boolean
         PermissionsApiEnabled:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
         PermissionsManageUsers:
           type: boolean
@@ -7076,6 +7160,8 @@ components:
           type: boolean
         PermissionsApiEnabled:
           type: boolean
+        PermissionsConvertLeads:
+          type: boolean
         PermissionsManageUsers:
           type: boolean
         Assignments:
@@ -7127,6 +7213,8 @@ components:
           type: boolean
         PermissionsApiEnabled:
           type: boolean
+        PermissionsConvertLeads:
+          type: boolean
         PermissionsManageUsers:
           type: boolean
     PermissionSetCreate:
@@ -7149,6 +7237,8 @@ components:
         PermissionsViewAllData:
           type: boolean
         PermissionsApiEnabled:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
         PermissionsManageUsers:
           type: boolean
@@ -7175,6 +7265,8 @@ components:
         PermissionsViewAllData:
           type: boolean
         PermissionsApiEnabled:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
         PermissionsManageUsers:
           type: boolean

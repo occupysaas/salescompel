@@ -80,3 +80,59 @@ func TestLeadStorageRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// TestConvertLeadsPermission reads and grants the permission over the API and
+// checks that the grant reaches the user's effective permissions.
+func TestConvertLeadsPermission(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	user, e := f.s.CreateUserWithProfile(ctx, f.tenant, "convert."+f.tenant+"@example.com", "long-password", "Read Only")
+	if e != nil {
+		t.Fatal(e)
+	}
+	can := func() bool {
+		var ok bool
+		if e := f.s.within(ctx, Principal{Tenant: f.tenant, User: user}, func(_ *Store, p Principal) error {
+			ok = p.Perms.System().ConvertLeads
+			return nil
+		}); e != nil {
+			t.Fatal(e)
+		}
+		return ok
+	}
+	if can() {
+		t.Fatal("Read Only can convert leads")
+	}
+	set := f.created("PermissionSet", `{"Name":"Convert_Set","Label":"Convert set","PermissionsConvertLeads":true}`)
+	f.created("PermissionSetAssignment", `{"AssigneeId":"`+user+`","PermissionSetId":"`+set+`"}`)
+	if !can() {
+		t.Fatal("the granted permission has no effect")
+	}
+	if code, body := f.do("GET", "sobjects/PermissionSet/"+set, "", false); code != 200 || body.(map[string]any)["PermissionsConvertLeads"] != true {
+		t.Fatal(code, body)
+	}
+	if code, body := f.do("PATCH", "sobjects/PermissionSet/"+set, `{"PermissionsConvertLeads":false}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if can() {
+		t.Fatal("the revoked permission still has effect")
+	}
+}
+
+// TestLeadTargetFieldsRoundTrip writes the fields lead conversion fills.
+func TestLeadTargetFieldsRoundTrip(t *testing.T) {
+	f := newWriteFixture(t)
+	account := f.created("Account", `{"Name":"Target","Rating":"Hot","AccountSource":"Web"}`)
+	contact := f.created("Contact", `{"LastName":"Target","LeadSource":"Web","Fax":"030 1"}`)
+	for path, want := range map[string]map[string]any{
+		"sobjects/Account/" + account: {"Rating": "Hot", "AccountSource": "Web"},
+		"sobjects/Contact/" + contact: {"LeadSource": "Web", "Fax": "030 1"},
+	} {
+		code, body := f.do("GET", path, "", false)
+		for k, v := range want {
+			if row, _ := body.(map[string]any); code != 200 || row[k] != v {
+				t.Errorf("%s %s = %v (%d)", path, k, row[k], code)
+			}
+		}
+	}
+}

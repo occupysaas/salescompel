@@ -48,6 +48,7 @@ var (
 	accountTypes = picklist("Prospect", "Customer - Direct", "Customer - Channel", "Channel Partner / Reseller", "Installation Partner", "Technology Partner", "Other")
 	industries   = picklist("Agriculture", "Apparel", "Banking", "Biotechnology", "Chemicals", "Communications", "Construction", "Consulting", "Education", "Electronics", "Energy", "Engineering", "Entertainment", "Environmental", "Finance", "Food & Beverage", "Government", "Healthcare", "Hospitality", "Insurance", "Machinery", "Manufacturing", "Media", "Not For Profit", "Other", "Recreation", "Retail", "Shipping", "Technology", "Telecommunications", "Transportation", "Utilities")
 	salutations  = picklist("Mr.", "Ms.", "Mrs.", "Dr.", "Prof.", "Mx.")
+	ratings      = picklist("Hot", "Warm", "Cold")
 	leadSources  = picklist("Advertisement", "Employee Referral", "External Referral", "Partner", "Public Relations", "Seminar Internal", "Seminar Partner", "Trade Show", "Web", "Word of mouth", "Other")
 )
 
@@ -101,6 +102,7 @@ func StandardObjects() []Object {
 		}
 	}
 	account, contact = append(account, OwnerField()), append(contact, OwnerField())
+	account, contact = append(account, accountLeadFields()...), append(contact, contactLeadFields()...)
 	return append([]Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
@@ -187,14 +189,14 @@ func Permissionable(f Field) bool {
 // Plan 33 seeded profiles. access is "edit" (CRUD on objects, Read and Edit on
 // fields), "read" (Read only) or "" (no object or field grants).
 var seededProfiles = []struct {
-	name                           string
-	modifyAll, viewAll, api, users bool
-	access                         string
+	name                                         string
+	modifyAll, viewAll, api, users, convertLeads bool
+	access                                       string
 }{
-	{"System Administrator", true, true, true, true, ""},
-	{"Standard User", false, false, true, false, "edit"},
-	{"Read Only", false, false, true, false, "read"},
-	{"Minimum Access", false, false, false, false, ""},
+	{"System Administrator", true, true, true, true, true, ""},
+	{"Standard User", false, false, true, false, true, "edit"},
+	{"Read Only", false, false, true, false, false, "read"},
+	{"Minimum Access", false, false, false, false, false, ""},
 }
 
 // seedProfiles gives a new tenant the four profiles, each owning one
@@ -217,8 +219,8 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if _, e = tx.Exec(ctx, "INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($1,$2,$3,$4)", profile, tenant, sp.name, set); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users)
-			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_convert_leads)
+			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.convertLeads); e != nil {
 			return e
 		}
 		if sp.access == "" {

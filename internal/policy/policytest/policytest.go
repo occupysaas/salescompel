@@ -9,7 +9,7 @@ import (
 
 // Admin is the System Administrator profile's effective permissions.
 func Admin() policy.Permissions {
-	return policy.Union(policy.PermissionSet{System: policy.SystemPerms{ModifyAllData: true, ViewAllData: true, APIEnabled: true, ManageUsers: true}})
+	return policy.Union(policy.PermissionSet{System: policy.SystemPerms{ModifyAllData: true, ViewAllData: true, APIEnabled: true, ManageUsers: true, ConvertLeads: true}})
 }
 
 // StandardUser mirrors the seeded Standard User profile over objects: CRUD on

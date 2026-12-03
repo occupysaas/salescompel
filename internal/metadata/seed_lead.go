@@ -24,7 +24,7 @@ func leadObject() Object {
 	source := std("LeadSource", "Lead Source", "lead_source", fieldtype.Picklist, 255)
 	source.PicklistValues = leadSources
 	rating := std("Rating", "Rating", "rating", fieldtype.Picklist, 255)
-	rating.PicklistValues = picklist("Hot", "Warm", "Cold")
+	rating.PicklistValues = ratings
 	industry := std("Industry", "Industry", "industry", fieldtype.Picklist, 255)
 	industry.PicklistValues = industries
 	revenue := std("AnnualRevenue", "Annual Revenue", "annual_revenue", fieldtype.Currency, 0)
@@ -89,4 +89,21 @@ func leadStatusObject() Object {
 		setupField("IsDefault", "Is Default", "is_default", fieldtype.Checkbox, 0, false, false),
 		setupField("IsConverted", "Is Converted", "is_converted", fieldtype.Checkbox, 0, false, false),
 	}}
+}
+
+// accountLeadFields and contactLeadFields are the documented targets of lead
+// conversion that Account and Contact did not have before Plan 37. They come
+// after OwnerId, so that existing fields keep their order.
+func accountLeadFields() []Field {
+	rating := std("Rating", "Account Rating", "rating", fieldtype.Picklist, 255)
+	rating.PicklistValues = ratings
+	source := std("AccountSource", "Account Source", "account_source", fieldtype.Picklist, 255)
+	source.PicklistValues = leadSources
+	return []Field{Complete(rating), Complete(source)}
+}
+
+func contactLeadFields() []Field {
+	source := std("LeadSource", "Lead Source", "lead_source", fieldtype.Picklist, 255)
+	source.PicklistValues = leadSources
+	return []Field{Complete(source), Complete(std("Fax", "Business Fax", "fax", fieldtype.Phone, 40))}
 }

@@ -11,3 +11,15 @@ func TestLeadStatusReadAccess(t *testing.T) {
 		}
 	}
 }
+
+// Convert Leads comes only from a set that carries it, never from another
+// permission (D37-02).
+func TestConvertLeadsIsNeverImplied(t *testing.T) {
+	all := Union(PermissionSet{System: SystemPerms{ModifyAllData: true, ViewAllData: true, APIEnabled: true, ManageUsers: true}})
+	if all.System().ConvertLeads {
+		t.Fatal("implied by other permissions")
+	}
+	if !Union(PermissionSet{}, PermissionSet{System: SystemPerms{ConvertLeads: true}}).System().ConvertLeads {
+		t.Fatal("lost in the union")
+	}
+}

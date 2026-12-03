@@ -1,9 +1,9 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Storage, catalog, seeded grants and the default layout are
-implemented (first part of Task 2). The Convert Leads permission, the four
-Account and Contact target fields, write rules, sharing, conversion and the app
-are not yet.
+Status: 2026-12-03. Task 2 is implemented: storage, catalog, seeded grants, the
+default layouts, the Convert Leads permission (stored and granted, not used yet)
+and the four Account and Contact target fields. Write rules, sharing, conversion
+and the app are not yet.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -77,6 +77,19 @@ platform contract.
 
 Labels other than Employees, Converted and Zip/Postal Code are `assumed` from
 the matching Contact and Account fields.
+
+### New fields on Account and Contact
+
+Conversion fills them (see "Field mapping"). They are optional and writable, and
+they follow the existing fields. The default Account and Contact layouts show
+them. On upgrade a layout changes only if it still equals its old default.
+
+| Field | Label | Type | Length | Status |
+| --- | --- | --- | --- | --- |
+| Account.Rating | Account Rating | picklist | 255 | label assumed |
+| Account.AccountSource | Account Source | picklist | 255 | label assumed |
+| Contact.LeadSource | Lead Source | picklist | 255 | label assumed |
+| Contact.Fax | Business Fax | phone | 40 | label assumed |
 
 ## Picklists
 
@@ -213,6 +226,7 @@ record:
 | G37-11 | The changelog review covered one page | a browser review of the Winter '27 object and Sales release notes |
 | G37-12 | Queues, assignment rules, person accounts, campaign members, activities, files, merge, duplicate rules, custom field mapping, record types, notification emails, unread leads, Do Not Call, the opt-out fields, MiddleName and Suffix are not modelled | later plans; campaigns are Plan 41, activities Plan 40 |
 | G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one | describe Account in an authorized org and look for child object Lead |
+| G37-14 | `PermissionsConvertLeads` can be read and set on PermissionSet. On Profile it is described, but selecting it fails with a storage error, like the four older permission fields there since Plan 33 | a fix for all five Profile permission fields, outside Plan 37 |
 
 ### Questions for one authorized session
 

@@ -277,7 +277,7 @@ Convert Leads permission and the four target fields.
 - The three Converted lookups use `ON DELETE SET NULL` on their own column
   only, never on `tenant_id`.
 
-- [ ] Write failing tests:
+- [x] Write failing tests:
   - `TestLeadCatalogShape`: names, prefixes, lengths, required fields, and the
     five system-written fields neither createable nor updateable.
   - `TestLeadStatusesMatchRecord`: equal to the Task 1 table, with exactly one
@@ -286,16 +286,16 @@ Convert Leads permission and the four target fields.
     Minimum Access has nothing. Convert Leads is on for Standard User and System
     Administrator only.
   - `TestLeadDefaultLayout`.
-- [ ] Implement the catalog, seeds, grants and layout.
-- [ ] Write the migration, following `0010_opportunities.sql`. Layout changes
+- [x] Implement the catalog, seeds, grants and layout.
+- [x] Write the migration, following `0010_opportunities.sql`. Layout changes
   apply only where the stored body still equals its old default.
-- [ ] Write the upgrade tests:
+- [x] Write the upgrade tests:
   - `TestMigrationLeadsUpgrade`: an upgraded tenant equals a new one.
   - `TestMigrationLeadsKeepsAccess`: custom profiles, permission sets, shares
     and organization-wide defaults are unchanged (Review Focus 6).
   - `TestMigrationLeadsRLS`: a second tenant sees nothing.
-- [ ] Describe the objects and new fields in the OpenAPI file with `x-source`.
-- [ ] Run the focused checks, including the Node OpenAPI tests. Commits:
+- [x] Describe the objects and new fields in the OpenAPI file with `x-source`.
+- [x] Run the focused checks, including the Node OpenAPI tests. Commits:
   `feat: add Lead, lead statuses and lead shares`, then
   `feat: add Convert Leads and the lead mapping fields`.
 

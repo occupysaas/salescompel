@@ -37,10 +37,10 @@ func profileGrants(t *testing.T, p *pgxpool.Pool, tenant, profile string) []stri
 	t.Helper()
 	ctx := context.Background()
 	var setID, profileID, setProfile, extra string
-	var owned, mad, vad, api, mu bool
-	if e := p.QueryRow(ctx, `SELECT p.id,s.id,s.profile_id,s.is_owned_by_profile,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.extra_permissions::text
+	var owned, mad, vad, api, mu, cl bool
+	if e := p.QueryRow(ctx, `SELECT p.id,s.id,s.profile_id,s.is_owned_by_profile,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.permissions_convert_leads,s.extra_permissions::text
 		FROM sc_setup.profiles p JOIN sc_setup.permission_sets s ON s.tenant_id=p.tenant_id AND s.id=p.permission_set_id
-		WHERE p.tenant_id=$1 AND p.name=$2`, tenant, profile).Scan(&profileID, &setID, &setProfile, &owned, &mad, &vad, &api, &mu, &extra); e != nil {
+		WHERE p.tenant_id=$1 AND p.name=$2`, tenant, profile).Scan(&profileID, &setID, &setProfile, &owned, &mad, &vad, &api, &mu, &cl, &extra); e != nil {
 		t.Fatalf("%s %s: %v", tenant, profile, e)
 	}
 	if !owned || setProfile != profileID || extra != "{}" {
@@ -51,7 +51,7 @@ func profileGrants(t *testing.T, p *pgxpool.Pool, tenant, profile string) []stri
 			t.Fatalf("%s id %q is not a valid %s id", profile, id, prefix)
 		}
 	}
-	out := []string{fmt.Sprintf("system mad=%v vad=%v api=%v mu=%v", mad, vad, api, mu)}
+	out := []string{fmt.Sprintf("system mad=%v vad=%v api=%v mu=%v cl=%v", mad, vad, api, mu, cl)}
 	rows, e := p.Query(ctx, `SELECT id,sobject_type,permissions_read,permissions_create,permissions_edit,permissions_delete,permissions_view_all_records,permissions_modify_all_records
 		FROM sc_setup.object_permissions WHERE tenant_id=$1 AND parent_id=$2`, tenant, setID)
 	if e != nil {
@@ -92,10 +92,10 @@ func profileGrants(t *testing.T, p *pgxpool.Pool, tenant, profile string) []stri
 // expectedGrants derives the spec's seeded grants for Account and Contact.
 func expectedGrants(profile string) []string {
 	system := map[string]string{
-		"System Administrator": "system mad=true vad=true api=true mu=true",
-		"Standard User":        "system mad=false vad=false api=true mu=false",
-		"Read Only":            "system mad=false vad=false api=true mu=false",
-		"Minimum Access":       "system mad=false vad=false api=false mu=false",
+		"System Administrator": "system mad=true vad=true api=true mu=true cl=true",
+		"Standard User":        "system mad=false vad=false api=true mu=false cl=true",
+		"Read Only":            "system mad=false vad=false api=true mu=false cl=false",
+		"Minimum Access":       "system mad=false vad=false api=false mu=false cl=false",
 	}
 	out := []string{system[profile]}
 	edit := profile == "Standard User"
@@ -121,7 +121,7 @@ func expectedGrants(profile string) []string {
 func userPermissions(t *testing.T, p *pgxpool.Pool, tenant, user string) policy.Permissions {
 	t.Helper()
 	ctx := context.Background()
-	rows, e := p.Query(ctx, `SELECT s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users
+	rows, e := p.Query(ctx, `SELECT s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.permissions_convert_leads
 		FROM sc_setup.permission_set_assignments a JOIN sc_setup.permission_sets s ON s.tenant_id=a.tenant_id AND s.id=a.permission_set_id
 		WHERE a.tenant_id=$1 AND a.assignee_id=$2`, tenant, user)
 	if e != nil {
@@ -130,7 +130,7 @@ func userPermissions(t *testing.T, p *pgxpool.Pool, tenant, user string) policy.
 	var sets []policy.PermissionSet
 	for rows.Next() {
 		s := policy.PermissionSet{Objects: map[string]policy.ObjectAccess{}, Fields: map[string]policy.FieldAccess{}}
-		if e = rows.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers); e != nil {
+		if e = rows.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers, &s.System.ConvertLeads); e != nil {
 			t.Fatal(e)
 		}
 		sets = append(sets, s)

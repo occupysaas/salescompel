@@ -13,7 +13,8 @@ type ObjectAccess struct{ Read, Create, Edit, Delete, ViewAll, ModifyAll bool }
 type FieldAccess struct{ Read, Edit bool }
 
 // SystemPerms are the org-wide permissions a permission set can carry.
-type SystemPerms struct{ ModifyAllData, ViewAllData, APIEnabled, ManageUsers bool }
+// ConvertLeads is never implied by another permission (D37-02).
+type SystemPerms struct{ ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ConvertLeads bool }
 
 // PermissionSet is one profile or permission set. Map keys are canonical API
 // names: "Account" and "Account.Phone".
@@ -40,6 +41,7 @@ func Union(sets ...PermissionSet) Permissions {
 		p.system.ViewAllData = p.system.ViewAllData || s.System.ViewAllData
 		p.system.APIEnabled = p.system.APIEnabled || s.System.APIEnabled
 		p.system.ManageUsers = p.system.ManageUsers || s.System.ManageUsers
+		p.system.ConvertLeads = p.system.ConvertLeads || s.System.ConvertLeads
 		for k, a := range s.Objects {
 			o := p.objects[k]
 			o.Read, o.Create, o.Edit = o.Read || a.Read, o.Create || a.Create, o.Edit || a.Edit

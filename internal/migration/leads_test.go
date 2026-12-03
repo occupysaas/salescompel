@@ -100,6 +100,20 @@ func TestMigrationLeadsUpgrade(t *testing.T) {
 			}
 		}
 	}
+	// The fields added to existing objects keep the new-tenant position.
+	for _, name := range []string{"Account", "Contact", "Profile", "PermissionSet"} {
+		const fields = "SELECT jsonb_agg(jsonb_build_array(f.api_name,f.physical_column,f.definition,f.ordinal) ORDER BY f.ordinal,f.api_name) FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE o.tenant_id=$1 AND o.api_name=$2"
+		var a, b []byte
+		if e = p.QueryRow(ctx, fields, "lead-old", name).Scan(&a); e != nil {
+			t.Fatal(e)
+		}
+		if e = p.QueryRow(ctx, fields, "lead-new", name).Scan(&b); e != nil {
+			t.Fatal(e)
+		}
+		if !reflect.DeepEqual(a, b) || len(a) == 0 {
+			t.Fatalf("%s fields differ:\n%s\n%s", name, a, b)
+		}
+	}
 	if checked != 3 {
 		t.Fatal("objects checked:", checked)
 	}
@@ -109,7 +123,8 @@ func TestMigrationLeadsUpgrade(t *testing.T) {
 		"SELECT jsonb_agg(to_jsonb(s)-'id'-'tenant_id' ORDER BY sort_order) FROM sc_setup.lead_statuses s WHERE tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,l.name,l.body) ORDER BY o.api_name) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE l.tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.sobject_type,p.permissions_read,p.permissions_create,p.permissions_edit,p.permissions_delete) ORDER BY pr.name) FROM sc_setup.object_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND p.sobject_type LIKE 'Lead%'",
-		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.field,p.permissions_read,p.permissions_edit) ORDER BY pr.name,p.field) FROM sc_setup.field_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND p.sobject_type LIKE 'Lead%'",
+		"SELECT jsonb_agg(jsonb_build_array(pr.name,s.permissions_convert_leads) ORDER BY pr.name) FROM sc_setup.permission_sets s JOIN sc_setup.profiles pr ON pr.tenant_id=s.tenant_id AND pr.permission_set_id=s.id WHERE s.tenant_id=$1",
+		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.field,p.permissions_read,p.permissions_edit) ORDER BY pr.name,p.field) FROM sc_setup.field_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1",
 	} {
 		var a, b []byte
 		if e = p.QueryRow(ctx, query, "lead-old").Scan(&a); e != nil {
@@ -143,16 +158,18 @@ func TestMigrationLeadsUpgrade(t *testing.T) {
 func TestMigrationLeadsKeepsAccess(t *testing.T) {
 	ctx := context.Background()
 	const state = `SELECT jsonb_build_array(
- (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM sc_setup.permission_sets s),
+ (SELECT jsonb_agg(to_jsonb(s)-'permissions_convert_leads' ORDER BY id) FROM sc_setup.permission_sets s),
  (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM sc_setup.object_permissions s WHERE sobject_type NOT LIKE 'Lead%'),
- (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM sc_setup.field_permissions s WHERE sobject_type NOT LIKE 'Lead%'),
+ (SELECT jsonb_agg(to_jsonb(s) ORDER BY id) FROM sc_setup.field_permissions s WHERE sobject_type NOT LIKE 'Lead%' AND field NOT IN ('Account.Rating','Account.AccountSource','Contact.LeadSource','Contact.Fax')),
  (SELECT jsonb_agg(to_jsonb(s) ORDER BY tenant_id,id) FROM sc_sharing.shares s),
  (SELECT jsonb_agg(to_jsonb(s) ORDER BY s.tenant_id,s.object_id) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.id=s.object_id WHERE o.api_name<>'Lead'),
- (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.tenant_id,l.id) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE o.api_name<>'Lead'))`
+ (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.tenant_id,l.id) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE o.api_name<>'Lead' AND (o.api_name NOT IN ('Account','Contact') OR l.tenant_id='lead-other')))`
 	var before, after []byte
 	p := leadUpgrade(t, func(p *pgxpool.Pool) {
 		for _, sql := range []string{
 			"INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label) VALUES('0PS000000000001AAA','lead-old','Custom','Custom')",
+			// A custom profile with its own set, one statement because each needs the other.
+			"WITH p AS (INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES('00e000000000001AAA','lead-old','Custom Profile','0PS000000000002AAA')) INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_api_enabled,permissions_modify_all_data) VALUES('0PS000000000002AAA','lead-old','X00e000000000001AAA','Custom Profile',true,'00e000000000001AAA',true,true)",
 			"INSERT INTO sc_sharing.shares(tenant_id,id,object_id,record_id,user_or_group_id,access_level) SELECT 'lead-old','00r000000000001AAA',id,'001000000000001AAA','005000000000001AAA','Read' FROM sc_catalog.objects WHERE tenant_id='lead-old' AND api_name='Account'",
 			"UPDATE sc_setup.layouts SET body=jsonb_set(body,'{detailSections,0,heading}','\"Custom heading\"') WHERE tenant_id='lead-other'",
 		} {
@@ -171,8 +188,13 @@ func TestMigrationLeadsKeepsAccess(t *testing.T) {
 		t.Fatalf("access changed:\n%s\n%s", before, after)
 	}
 	var n int
-	if e := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM sc_setup.object_permissions WHERE parent_id='0PS000000000001AAA')+(SELECT count(*) FROM sc_setup.field_permissions WHERE parent_id='0PS000000000001AAA')").Scan(&n); e != nil || n != 0 {
-		t.Fatal("custom permission set gained grants:", n, e)
+	if e := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM sc_setup.object_permissions WHERE parent_id IN ('0PS000000000001AAA','0PS000000000002AAA'))+(SELECT count(*) FROM sc_setup.field_permissions WHERE parent_id IN ('0PS000000000001AAA','0PS000000000002AAA'))").Scan(&n); e != nil || n != 0 {
+		t.Fatal("custom profile or permission set gained grants:", n, e)
+	}
+	// Convert Leads: exactly the two seeded profiles of each tenant.
+	var convert string
+	if e := p.QueryRow(ctx, "SELECT string_agg(s.tenant_id||':'||coalesce(pr.name,s.name),',' ORDER BY s.tenant_id,pr.name) FROM sc_setup.permission_sets s LEFT JOIN sc_setup.profiles pr ON pr.tenant_id=s.tenant_id AND pr.permission_set_id=s.id WHERE s.permissions_convert_leads").Scan(&convert); e != nil || convert != "lead-old:Standard User,lead-old:System Administrator,lead-other:Standard User,lead-other:System Administrator" {
+		t.Fatal("convert leads:", convert, e)
 	}
 }
 
@@ -320,5 +342,39 @@ func TestMigrationLeadsSkipsTenantWithoutCatalog(t *testing.T) {
 	}
 	if e = layout.SeedDefaults(ctx, tx, "lead-app"); e != nil {
 		t.Fatal(e)
+	}
+}
+
+// A tenant's custom fields keep their place; the new fields come after them.
+func TestMigrationLeadsFieldsFollowCustomFields(t *testing.T) {
+	ctx := context.Background()
+	const order = "SELECT array_agg(f.api_name ORDER BY f.ordinal,f.api_name) FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE o.tenant_id='lead-old' AND o.api_name=$1"
+	added := map[string][]string{"Account": {"Rating", "AccountSource"}, "Contact": {"LeadSource", "Fax"}}
+	before := map[string][]string{}
+	p := leadUpgrade(t, func(p *pgxpool.Pool) {
+		for object := range added {
+			// As CreateField stores it: at the number of existing fields.
+			for _, name := range []string{"Zulu__c", "Alpha__c"} {
+				if _, e := p.Exec(ctx, `INSERT INTO sc_catalog.fields(id,tenant_id,object_id,api_name,physical_column,definition,ordinal)
+ SELECT md5($1||$2),o.tenant_id,o.id,$2,'f_'||md5($1||$2),(SELECT definition FROM sc_catalog.fields f WHERE f.object_id=o.id AND f.api_name='Description'),(SELECT count(*) FROM sc_catalog.fields f WHERE f.object_id=o.id)
+ FROM sc_catalog.objects o WHERE o.tenant_id='lead-old' AND o.api_name=$1`, object, name); e != nil {
+					t.Fatal(e)
+				}
+			}
+			var names []string
+			if e := p.QueryRow(ctx, order, object).Scan(&names); e != nil {
+				t.Fatal(e)
+			}
+			before[object] = names
+		}
+	})
+	for object, fields := range added {
+		var after []string
+		if e := p.QueryRow(ctx, order, object).Scan(&after); e != nil {
+			t.Fatal(e)
+		}
+		if want := append(append([]string{}, before[object]...), fields...); !reflect.DeepEqual(after, want) {
+			t.Errorf("%s order = %v, want %v", object, after, want)
+		}
 	}
 }

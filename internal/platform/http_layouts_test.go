@@ -33,7 +33,7 @@ func TestDescribeLayoutsShape(t *testing.T) {
 	}
 	sections := l["detailLayoutSections"].([]any)
 	section := sections[0].(map[string]any)
-	if section["heading"] != "Account Information" || section["columns"] != float64(2) || section["rows"] != float64(6) || section["useHeading"] != true {
+	if section["heading"] != "Account Information" || section["columns"] != float64(2) || section["rows"] != float64(7) || section["useHeading"] != true {
 		t.Fatal(section)
 	}
 	item := section["layoutRows"].([]any)[0].(map[string]any)["layoutItems"].([]any)[0].(map[string]any)

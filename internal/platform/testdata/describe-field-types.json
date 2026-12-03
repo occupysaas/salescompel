@@ -1,5 +1,116 @@
 {
  "Account": {
+  "AccountSource": {
+   "autoNumber": false,
+   "calculated": false,
+   "cascadeDelete": false,
+   "compoundFieldName": null,
+   "createable": true,
+   "defaultValue": null,
+   "defaultedOnCreate": false,
+   "dependentPicklist": false,
+   "digits": 0,
+   "externalId": false,
+   "filterable": true,
+   "groupable": true,
+   "htmlFormatted": false,
+   "label": "Account Source",
+   "length": 255,
+   "name": "AccountSource",
+   "nameField": false,
+   "nillable": true,
+   "picklistValues": [
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Advertisement",
+     "validFor": null,
+     "value": "Advertisement"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Employee Referral",
+     "validFor": null,
+     "value": "Employee Referral"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "External Referral",
+     "validFor": null,
+     "value": "External Referral"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Partner",
+     "validFor": null,
+     "value": "Partner"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Public Relations",
+     "validFor": null,
+     "value": "Public Relations"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Seminar Internal",
+     "validFor": null,
+     "value": "Seminar Internal"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Seminar Partner",
+     "validFor": null,
+     "value": "Seminar Partner"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Trade Show",
+     "validFor": null,
+     "value": "Trade Show"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Web",
+     "validFor": null,
+     "value": "Web"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Word of mouth",
+     "validFor": null,
+     "value": "Word of mouth"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Other",
+     "validFor": null,
+     "value": "Other"
+    }
+   ],
+   "precision": 0,
+   "referenceTo": [],
+   "relationshipName": null,
+   "relationshipOrder": null,
+   "restrictedDelete": false,
+   "restrictedPicklist": false,
+   "scale": 0,
+   "soapType": "xsd:string",
+   "sortable": true,
+   "type": "picklist",
+   "unique": false,
+   "updateable": true
+  },
   "AnnualRevenue": {
    "autoNumber": false,
    "calculated": false,
@@ -788,6 +899,61 @@
    "unique": false,
    "updateable": true
   },
+  "Rating": {
+   "autoNumber": false,
+   "calculated": false,
+   "cascadeDelete": false,
+   "compoundFieldName": null,
+   "createable": true,
+   "defaultValue": null,
+   "defaultedOnCreate": false,
+   "dependentPicklist": false,
+   "digits": 0,
+   "externalId": false,
+   "filterable": true,
+   "groupable": true,
+   "htmlFormatted": false,
+   "label": "Account Rating",
+   "length": 255,
+   "name": "Rating",
+   "nameField": false,
+   "nillable": true,
+   "picklistValues": [
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Hot",
+     "validFor": null,
+     "value": "Hot"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Warm",
+     "validFor": null,
+     "value": "Warm"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Cold",
+     "validFor": null,
+     "value": "Cold"
+    }
+   ],
+   "precision": 0,
+   "referenceTo": [],
+   "relationshipName": null,
+   "relationshipOrder": null,
+   "restrictedDelete": false,
+   "restrictedPicklist": false,
+   "scale": 0,
+   "soapType": "xsd:string",
+   "sortable": true,
+   "type": "picklist",
+   "unique": false,
+   "updateable": true
+  },
   "ShippingAddress": {
    "autoNumber": false,
    "calculated": false,
@@ -1437,6 +1603,39 @@
    "unique": false,
    "updateable": true
   },
+  "Fax": {
+   "autoNumber": false,
+   "calculated": false,
+   "cascadeDelete": false,
+   "compoundFieldName": null,
+   "createable": true,
+   "defaultValue": null,
+   "defaultedOnCreate": false,
+   "dependentPicklist": false,
+   "digits": 0,
+   "externalId": false,
+   "filterable": true,
+   "groupable": true,
+   "htmlFormatted": false,
+   "label": "Business Fax",
+   "length": 40,
+   "name": "Fax",
+   "nameField": false,
+   "nillable": true,
+   "picklistValues": [],
+   "precision": 0,
+   "referenceTo": [],
+   "relationshipName": null,
+   "relationshipOrder": null,
+   "restrictedDelete": false,
+   "restrictedPicklist": false,
+   "scale": 0,
+   "soapType": "xsd:string",
+   "sortable": true,
+   "type": "phone",
+   "unique": false,
+   "updateable": true
+  },
   "FirstName": {
    "autoNumber": false,
    "calculated": false,
@@ -1533,6 +1732,117 @@
    "soapType": "xsd:string",
    "sortable": true,
    "type": "string",
+   "unique": false,
+   "updateable": true
+  },
+  "LeadSource": {
+   "autoNumber": false,
+   "calculated": false,
+   "cascadeDelete": false,
+   "compoundFieldName": null,
+   "createable": true,
+   "defaultValue": null,
+   "defaultedOnCreate": false,
+   "dependentPicklist": false,
+   "digits": 0,
+   "externalId": false,
+   "filterable": true,
+   "groupable": true,
+   "htmlFormatted": false,
+   "label": "Lead Source",
+   "length": 255,
+   "name": "LeadSource",
+   "nameField": false,
+   "nillable": true,
+   "picklistValues": [
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Advertisement",
+     "validFor": null,
+     "value": "Advertisement"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Employee Referral",
+     "validFor": null,
+     "value": "Employee Referral"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "External Referral",
+     "validFor": null,
+     "value": "External Referral"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Partner",
+     "validFor": null,
+     "value": "Partner"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Public Relations",
+     "validFor": null,
+     "value": "Public Relations"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Seminar Internal",
+     "validFor": null,
+     "value": "Seminar Internal"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Seminar Partner",
+     "validFor": null,
+     "value": "Seminar Partner"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Trade Show",
+     "validFor": null,
+     "value": "Trade Show"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Web",
+     "validFor": null,
+     "value": "Web"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Word of mouth",
+     "validFor": null,
+     "value": "Word of mouth"
+    },
+    {
+     "active": true,
+     "defaultValue": false,
+     "label": "Other",
+     "validFor": null,
+     "value": "Other"
+    }
+   ],
+   "precision": 0,
+   "referenceTo": [],
+   "relationshipName": null,
+   "relationshipOrder": null,
+   "restrictedDelete": false,
+   "restrictedPicklist": false,
+   "scale": 0,
+   "soapType": "xsd:string",
+   "sortable": true,
+   "type": "picklist",
    "unique": false,
    "updateable": true
   },
