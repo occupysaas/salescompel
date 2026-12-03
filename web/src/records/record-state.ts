@@ -12,6 +12,9 @@ export class RecordState {
   stages: Stage[] = []; stageError = ''; stageDialogOpen = false; savingStage = false; reloadKey = 0;
   get canEditStage(): boolean { return !!this.description?.updateable && !!this.description.fields.find(f => f.name === 'StageName')?.updateable; }
   get stageFocusTarget(): string { return String(this.record.StageName ?? ''); }
+  // An IsConverted the user can't read counts as not converted: the server decides (D37-09).
+  get converted(): boolean { return this.object === 'Lead' && this.record.IsConverted === true; }
+  get canConvert(): boolean { return this.object === 'Lead' && !!this.description?.updateable && !this.converted; }
   openStageDialog(): void { this.stageError = ''; this.stageDialogOpen = true; }
   private version = 0;
   cancel(): void { this.version++; }

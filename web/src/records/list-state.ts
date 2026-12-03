@@ -2,7 +2,7 @@ import { api, type Description, type Field, type RecordData } from '../api.ts';
 import { queryLocator } from './query-locator.ts';
 import { errorCode } from './errors.ts';
 import { describe, layouts } from './metadata.ts';
-import { listColumns, listQuery } from './columns.ts';
+import { listColumns, listFilter, listQuery } from './columns.ts';
 interface QueryPage { records: RecordData[]; nextRecordsUrl?: string }
 export class ObjectListState {
   object = '';
@@ -41,7 +41,7 @@ export class ObjectListState {
   }
   private async first(version: number): Promise<void> {
     const cols = this.columns.some(f => f.name === this.sort) ? this.columns : [...this.columns, { name: 'Id', type: 'id' } as Field];
-    const query = listQuery(this.object, cols, this.sort, this.direction);
+    const query = listQuery(this.object, cols, this.sort, this.direction, listFilter(this.description!));
     const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
     this.acceptPage(page, version);
     if (version === this.version) this.rows = this.buffered.splice(0, 50);

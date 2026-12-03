@@ -8,12 +8,13 @@ const originalLocation = globalThis.location;
 beforeEach(() => { Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') }); });
 afterEach(() => { Object.defineProperty(globalThis, 'location', { configurable: true, value: originalLocation }); });
 afterEach(async () => { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = originalFetch; });
-async function setup(query: (path: string) => Promise<Response>) {
+const nameField = { name: 'Name', nameField: true, type: 'string' };
+async function setup(query: (path: string) => Promise<Response>, description: unknown = { name: 'Thing__c', labelPlural: 'Things', createable: true, fields: [nameField] }) {
   globalThis.fetch = async path => {
     const url = String(path);
     if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [] }] }] });
-    if (url.endsWith('/describe')) return Response.json({ name: 'Thing__c', labelPlural: 'Things', createable: true, fields: [{ name: 'Name', nameField: true, type: 'string' }] });
+    if (url.endsWith('/describe')) return Response.json(description);
     return query(url);
   };
   await bootstrap();
@@ -40,6 +41,22 @@ test('old query completion cannot overwrite a newer object or sort', async () =>
   while (!finish) await new Promise(resolve => setImmediate(resolve));
   await state.open('Other__c'); finish(Response.json({ records: [{ Id: 'old' }] })); await old;
   assert.equal(state.rows[0]?.Id, 'new'); assert.equal(state.loading, false);
+});
+const convertedField = { name: 'IsConverted', type: 'boolean' };
+for (const [name, description, filtered] of [
+  ['the Leads list hides converted leads, also after sorting', { name: 'Lead', fields: [nameField, convertedField] }, true],
+  ['the Leads list has no filter on an IsConverted the user cannot read', { name: 'Lead', fields: [nameField] }, false],
+  ['another object with an IsConverted field has no filter', { name: 'Thing__c', fields: [nameField, convertedField] }, false],
+] as const) test(name, async () => {
+  const queries: string[] = [];
+  await setup(async path => { queries.push(decodeURIComponent(path)); return Response.json({ records: [] }); }, description);
+  const state = new ObjectListState(); await state.open(description.name); await state.sortBy('Name');
+  assert.equal(state.error, ''); assert.equal(queries.length, 2);
+  assert.match(queries[0]!, / ORDER BY Name ASC /); assert.match(queries[1]!, / ORDER BY Name DESC /);
+  for (const query of queries) {
+    if (filtered) assert.ok(query.includes(' WHERE IsConverted = false ORDER BY '), query);
+    else assert.doesNotMatch(query, / WHERE /);
+  }
 });
 test('name and lookup links use canonical public record URLs; null lookups have no link', () => {
   const name = { name: 'Name', type: 'string', nameField: true } as Field;

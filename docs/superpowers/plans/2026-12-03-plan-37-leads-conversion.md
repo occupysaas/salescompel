@@ -406,14 +406,15 @@ Convert Leads permission and the four target fields.
   `web/src/records/list-state.ts` (the Leads list hides converted leads)
 - Modify: every catalog in `locales/messages/` (`de`, `en_US`, `fr`, `iw`, `pt_BR`)
 - Test: `web/test/convert-lead.test.ts`, `web/test/record-state.test.ts`,
-  `web/test/object-list.test.ts`
+  `web/test/object-list.test.ts`, `web/test/columns.test.ts`,
+  `internal/platform/lead_app_test.go` (the app's requests against the server)
 
 The Leads tab goes live by itself once describe lists Lead
 (`web/src/app/navigation.ts`). `web/test/app.spec.ts` uses Leads as its example
 of a planned item, so that check moves to an item that is still planned and
 keeps every assertion.
 
-- [ ] Write failing tests:
+- [x] Write failing tests:
   - Convert shows only on an unconverted lead whose describe allows editing
     (D37-09)
   - the dialog offers a new or existing account and contact, an opportunity
@@ -422,8 +423,8 @@ keeps every assertion.
   - success opens the new account and announces it
   - a converted lead shows no Edit or Convert action
   - keyboard use, focus return and right-to-left layout
-- [ ] Implement, reusing the close-stage dialog's and lookup field's patterns.
-- [ ] Run the web tests and build. Commit: `feat: convert leads in the app`.
+- [x] Implement, reusing the close-stage dialog's and lookup field's patterns.
+- [x] Run the web tests and build. Commit: `feat: convert leads in the app`.
 
 ### Task 7: Client acceptance, browser journey and docs
 

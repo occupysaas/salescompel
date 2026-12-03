@@ -142,6 +142,22 @@ test('embedded related list uses resolved context with exactly one child-query r
   assert.equal(requests.length, 1); assert.match(requests[0]!, /LIMIT 5$/); assert.equal(state.rows.length, 5);
 });
 
+test('only an unconverted lead that describe lets the user edit can be converted', () => {
+  const state = new RecordState();
+  state.object = 'Lead'; assert.equal(state.canConvert, false, 'before describe has loaded');
+  for (const [object, updateable, record, converted, canConvert] of [
+    ['Lead', true, { IsConverted: false }, false, true],
+    ['Lead', true, { IsConverted: true }, true, false],
+    ['Lead', true, {}, false, true], // not readable: the server decides
+    ['Lead', false, { IsConverted: false }, false, false],
+    ['Thing__c', true, { IsConverted: true }, false, false],
+  ] as const) {
+    state.object = object; state.description = { name: object, updateable, fields: [] }; state.record = record;
+    const label = `${object} ${updateable} ${JSON.stringify(record)}`;
+    assert.equal(state.converted, converted, label); assert.equal(state.canConvert, canConvert, label);
+  }
+});
+
 test('read-only record delete is localized and announced while retaining the record page', async () => {
   await setup((_url, method) => method === 'DELETE' ? Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY', message: 'private' }], { status: 403 }) : undefined);
   const state = new RecordState(); await state.open('Thing__c', id);

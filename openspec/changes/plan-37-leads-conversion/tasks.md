@@ -10,5 +10,5 @@ run.
 - [x] 3. Lead write rules and sharing.
 - [x] 4. Conversion in one transaction.
 - [x] 5. Conversion route.
-- [ ] 6. Web app: Leads tab, convert dialog, read-only converted leads.
+- [x] 6. Web app: Leads tab, convert dialog, read-only converted leads.
 - [ ] 7. Client acceptance steps, browser journey and documentation.

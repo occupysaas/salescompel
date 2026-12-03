@@ -26,12 +26,12 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await screenshots(page, `home-${locale}`);
     await page.locator('.p-nav-group').first().click();
-    const leadsText = messagesFor(locale)['preview.nav.leads'];
-    const leads = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${leadsText}$`) }) }).first();
-    await expect(leads.locator('span').first()).toHaveText(leadsText);
-    await expect(leads).toBeDisabled();
-    await expect(leads).toHaveAttribute('aria-disabled', 'true');
-    await expect(leads.locator('.p-planned-tag')).toBeVisible();
+    const plannedText = messagesFor(locale)['preview.nav.invoices'];
+    const planned = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${plannedText}$`) }) }).first();
+    await expect(planned.locator('span').first()).toHaveText(plannedText);
+    await expect(planned).toBeDisabled();
+    await expect(planned).toHaveAttribute('aria-disabled', 'true');
+    await expect(planned.locator('.p-planned-tag')).toBeVisible();
     await page.locator('nav a[href="#/o/Account"]').first().click();
     const header = page.getByRole('columnheader').first();
     await expect(header).toHaveAttribute('aria-sort', 'ascending');

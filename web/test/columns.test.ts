@@ -17,3 +17,6 @@ test('only first section, no duplicates, no reference without relationshipName',
   assert.equal(listQuery('Account', listColumns(d, layout), 'OwnerId', 'ASC'), 'SELECT Id,Name,Owner.Name,Phone,Website,Type FROM Account ORDER BY Owner.Name ASC NULLS LAST, Id');
   assert.throws(() => listQuery('Account WHERE Name != null', fields, 'Name', 'ASC'));
 });
+test('a filter stands between the object and the sort order', () => {
+  assert.equal(listQuery('Account', listColumns(d, layout), 'Name', 'DESC', 'IsConverted = false'), 'SELECT Id,Name,Owner.Name,Phone,Website,Type FROM Account WHERE IsConverted = false ORDER BY Name DESC NULLS LAST, Id');
+});

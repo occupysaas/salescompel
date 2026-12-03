@@ -1,10 +1,11 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 to 5 are implemented: storage, catalog, seeded
-grants, the default layouts, the Convert Leads permission and the four Account and Contact target fields, the Lead write rules, Lead
-sharing with the Public Read/Write/Transfer default, and conversion through
-`POST /services/data/v65.0/candidate/leads/{leadId}/convert`. The app does not
-offer conversion yet, and no unmodified client has run against it.
+Status: 2026-12-03. Tasks 2 to 6 are implemented: storage, catalog, seeded
+grants, the default layouts, the Convert Leads permission, the four Account and
+Contact target fields, the Lead write rules, Lead sharing with the Public
+Read/Write/Transfer default, conversion through
+`POST /services/data/v65.0/candidate/leads/{leadId}/convert`, and the app's Leads
+tab and Convert dialog. No unmodified client has run against it yet.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -200,6 +201,20 @@ the wrong case with 400 `JSON_PARSER_ERROR` (`assumed`). That includes
 accounts. An empty ID is `MALFORMED_ID`. `null` means that an argument is absent,
 and so does an empty `opportunityName`.
 
+## Application
+
+Every row is `assumed`: candidate behavior, designed without the reference UI.
+
+| Question | Decision |
+| --- | --- |
+| Which leads does the Leads tab list? | Every unconverted lead the user can read. Converted leads stay reachable by link and query. If the user can't read IsConverted, the list is not filtered |
+| Who sees Convert? | A user whose describe allows editing leads, on an unconverted lead. Only the server checks Convert Leads and the access to the record, so it can refuse a user who sees the button (D37-09, as G38-08). The dialog shows the refusal and keeps the choices |
+| What does the dialog offer? | A new or an existing account, a new contact or an existing one of that account, an opportunity with or without a name of its own, or none, and the converted statuses of LeadStatus. Another owner, an existing opportunity and overwriting the lead source are for API callers |
+| How is an existing record chosen? | By record ID with suggestions, like every lookup of the app (G36-13) |
+| What opens afterwards? | The account. New records belong to the lead's owner; a user who can't see the account stays on the lead, which then shows its links |
+| Someone else converted the lead meanwhile? | The dialog closes, and the lead is read again and says so |
+| What does a converted lead offer? | Neither Edit nor Convert. Delete follows describe |
+
 ## Prefixes
 
 | Object | Prefix | Status | Source / reason |
@@ -236,6 +251,7 @@ record:
 | G37-12 | Queues, assignment rules, person accounts, campaign members, activities, files, merge, duplicate rules, custom field mapping, record types, notification emails, unread leads, Do Not Call, the opt-out fields, MiddleName and Suffix are not modelled | later plans; campaigns are Plan 41, activities Plan 40 |
 | G37-13 | Account, Contact and Opportunity expose no child relationship for leads converted into them. No public page read names one | describe Account in an authorized org and look for child object Lead |
 | G37-14 | `PermissionsConvertLeads` can be read and set on PermissionSet. On Profile it is described, but selecting it fails with a storage error, like the four older permission fields there since Plan 33 | a fix for all five Profile permission fields, outside Plan 37 |
+| G37-15 | The lead form lists the converted statuses, because describe does. Saving one is refused on the Status field | hide converted statuses in the form of an unconverted lead |
 
 ### Questions for one authorized session
 
