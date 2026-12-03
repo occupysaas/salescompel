@@ -4102,7 +4102,7 @@ paths:
           schema: {type: string}
       responses:
         "200":
-          description: Editable list view definitions without owner identifiers
+          description: FLS-safe editable definitions without owner identifiers. Collection entries with unreadable filter fields are omitted; single reads fail INVALID_FIELD. Unreadable columns are omitted and unreadable sort keys use a readable fallback. PATCH preserves hidden stored columns and sort.
           content:
             application/json:
               schema:
@@ -4167,7 +4167,7 @@ paths:
           schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
       responses:
         "200":
-          description: Editable list view definitions without owner identifiers
+          description: FLS-safe editable definitions without owner identifiers. Collection entries with unreadable filter fields are omitted; single reads fail INVALID_FIELD. Unreadable columns are omitted and unreadable sort keys use a readable fallback. PATCH preserves hidden stored columns and sort.
           content:
             application/json:
               schema:
@@ -4336,7 +4336,7 @@ components:
     ListViewDefinition:
       type: object
       additionalProperties: false
-      description: Candidate editable definition; omit id, builtin and ownedByMe on writes. Builtin uses stored All/Mine/Recent values. Write fields have the same shape as ListViewWrite.
+      description: Candidate editable definition; omit id, builtin and ownedByMe on writes. Builtin uses stored All/Mine/Recent values. Unreadable filter fields cause INVALID_FIELD on single GET and omission of the whole collection entry. Unreadable columns are absent (possibly an empty array). An unreadable sort key is replaced by a readable column or Id ASC; PATCH preserves the actual hidden stored sort and columns. Other write fields have the same shape as ListViewWrite.
       required: [id, developerName, label, visibility, builtin, ownedByMe, filterScope, filters, columns, sortField, sortDirection]
       properties:
         id: {type: string, minLength: 18, maxLength: 18}
@@ -4359,7 +4359,7 @@ components:
               value: {type: string}
         columns:
           type: array
-          minItems: 1
+          minItems: 0
           maxItems: 15
           items: {type: string}
         sortField: {type: string}

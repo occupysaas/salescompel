@@ -79,6 +79,10 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 			if e != nil {
 				return e
 			}
+			next, e = mergeCandidateListView(p, o, v, next)
+			if e != nil {
+				return e
+			}
 			return listviews.Update(ctx, s.tx, p, next)
 		}
 		if len(parts) == 4 && !candidate {
@@ -187,6 +191,10 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 }
 func decodeListView(r *http.Request, v listviews.View) (listviews.View, error) {
 	// Merge PATCH fields while refusing server-owned identity and scope state.
+	// JSON decoding reuses slice capacity. Keep the stored definition intact so
+	// field security checks and hidden-column merging see its original contents.
+	v.Columns = append([]string(nil), v.Columns...)
+	v.Filters = append([]listviews.Filter(nil), v.Filters...)
 	var fields map[string]json.RawMessage
 	dec := json.NewDecoder(r.Body)
 	if e := dec.Decode(&fields); e != nil || fields == nil {

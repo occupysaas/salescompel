@@ -108,3 +108,22 @@ export function orderRecent(rows: RecordData[], ids: string[]): RecordData[] {
   const byID = new Map(rows.map((row) => [String(row.Id), row]));
   return ids.flatMap((id) => (byID.has(id) ? [byID.get(id)!] : []));
 }
+
+export function canEditView(view: ListView | null): boolean {
+  return !!view && (!!view.builtin || view.ownedByMe);
+}
+export function canDeleteView(view: ListView): boolean {
+  return !!view.id && !view.builtin && view.ownedByMe;
+}
+export function editorView(state: {
+  views: { selected: ListView | null };
+}): ListView | null {
+  const view = state.views.selected;
+  return view
+    ? {
+        ...view,
+        columns: [...view.columns],
+        filters: view.filters.map((f) => ({ ...f })),
+      }
+    : null;
+}

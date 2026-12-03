@@ -21,6 +21,17 @@ test('list view renders sorting, links, permission and localized loading, empty 
     async function render() { const app = createSSRApp({ render: () => h(View, { state }) }); app.use(router).use(i18n); return renderToString(app); }
     let html = await render();
     assert.match(html, /aria-sort="ascending"/); assert.match(html, /href="\/r\/Thing__c\/001"/); assert.match(html, /href="\/r\/User\/005"/); assert.match(html, /href="\/o\/Thing__c\/new"/);
+    state.views.supported = true;
+    state.views.selected = { id: 'shared', builtin: null, ownedByMe: false, label: 'Shared', developerName: 'Shared', visibility: 'Everyone', filterScope: 'Everything', columns: ['Name'], filters: [], sortField: 'Name', sortDirection: 'ASC' };
+    html = await render();
+    assert.match(html, /<button[^>]*disabled[^>]*>Edit view<\/button>/);
+    state.views.selected.builtin = 'Recent';
+    html = await render();
+    assert.match(html, /<button[^>]*>Edit columns<\/button>/);
+    assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>Edit columns<\/button>/);
+    assert.doesNotMatch(html, /aria-sort=|Sorted by/);
+    assert.doesNotMatch(html, /<th[^>]*>[\s\S]*?<button/);
+    state.views.supported = false; state.views.selected = null;
     state.description.createable = false; state.rows = []; state.loading = true;
     html = await render(); assert.match(html, /Loading…/); assert.doesNotMatch(html, /\/new/);
     state.loading = false; html = await render(); assert.match(html, /No records/);

@@ -22,12 +22,14 @@ export class ObjectListState {
   private next = '';
   private version = 0;
   get hasMore(): boolean { return this.buffered.length > 0 || !!this.next; }
+  get isRecent(): boolean { return this.recentIds !== undefined || this.views.selected?.builtin === 'Recent'; }
   cancel(): void { this.version++; }
   async open(object: string): Promise<void> {
     const version = ++this.version;
     this.object = object;
     this.description = null;
     this.views = new ListViewState();
+    this.recentIds = undefined;
     this.columns = [];
     this.rows = [];
     this.buffered = [];
@@ -138,7 +140,7 @@ export class ObjectListState {
     finally { if (version === this.version) this.loading = false; }
   }
   async sortBy(name: string): Promise<void> {
-    if (!this.columns.some(f => f.name === name && f.sortable !== false)) return;
+    if (this.isRecent || !this.columns.some(f => f.name === name && f.sortable !== false)) return;
     const version = ++this.version;
     this.direction = this.sort === name && this.direction === 'ASC' ? 'DESC' : 'ASC';
     this.sort = name;

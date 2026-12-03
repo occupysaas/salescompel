@@ -10,7 +10,13 @@ import {
 import { t } from '../i18n';
 import type { Field } from '../api.ts';
 import FilterRow from './FilterRow.vue';
-import { filterError, operators, writeView } from './list-view-state.ts';
+import {
+  canEditView,
+  canDeleteView,
+  filterError,
+  operators,
+  writeView,
+} from './list-view-state.ts';
 import { deleteView, saveView, type ListView } from './list-views.ts';
 const props = defineProps<{
   object: string;
@@ -77,7 +83,7 @@ function asCopy() {
   );
 }
 async function submit() {
-  if (busy.value) return;
+  if (busy.value || !canEditView(draft)) return;
   busy.value = true;
   error.value = null;
   try {
@@ -94,7 +100,7 @@ async function submit() {
   }
 }
 async function remove() {
-  if (busy.value) return;
+  if (busy.value || !canDeleteView(draft)) return;
   busy.value = true;
   error.value = null;
   try {
@@ -253,12 +259,14 @@ async function remove() {
       <label
         >{{ t('listView.sortDirection')
         }}<select v-model="draft.sortDirection" :disabled="builtIn">
-          <option value="ASC">{{ t('a11y.ascending') }}</option>
-          <option value="DESC">{{ t('a11y.descending') }}</option>
+          <option value="ASC">{{ t('listView.ascending') }}</option>
+          <option value="DESC">{{ t('listView.descending') }}</option>
         </select></label
       >
       <div class="editor-actions">
-        <button type="submit" class="p-primary">{{ t('action.save') }}</button>
+        <button type="submit" class="p-primary" :disabled="!canEditView(draft)">
+          {{ t('action.save') }}
+        </button>
         <button v-if="draft.id" type="button" @click="asCopy">
           {{ t('listView.saveAs') }}
         </button>
@@ -267,6 +275,7 @@ async function remove() {
         </button>
         <button
           v-if="draft.id && !builtIn"
+          :disabled="!canDeleteView(draft)"
           type="button"
           @click="deleting = true"
         >

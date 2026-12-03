@@ -191,5 +191,8 @@
   "listView.op.notContain": "does not contain",
   "listView.op.startsWith": "starts with",
   "listView.op.includes": "includes",
-  "listView.op.excludes": "excludes"
+  "listView.op.excludes": "excludes",
+  "listView.ascending": "Ascending",
+  "listView.descending": "Descending",
+  "listView.editColumns": "Edit columns"
 }

@@ -132,5 +132,12 @@
   "listView.op.notContain": "enthält nicht",
   "listView.op.startsWith": "beginnt mit",
   "listView.op.includes": "beinhaltet",
-  "listView.op.excludes": "schließt aus"
+  "listView.op.excludes": "schließt aus",
+  "listView.ascending": "Aufsteigend",
+  "listView.descending": "Absteigend",
+  "listView.editColumns": "Spalten bearbeiten",
+  "a11y.ascending": "aufsteigend",
+  "a11y.descending": "absteigend",
+  "a11y.sorted": "Sortiert nach {field}, {direction}",
+  "a11y.rowsLoaded": "{count} Datensätze geladen"
 }

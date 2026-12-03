@@ -139,5 +139,8 @@
   "listView.op.notContain": "אינו מכיל",
   "listView.op.startsWith": "מתחיל ב־",
   "listView.op.includes": "כולל",
-  "listView.op.excludes": "אינו כולל"
+  "listView.op.excludes": "אינו כולל",
+  "listView.ascending": "בסדר עולה",
+  "listView.descending": "בסדר יורד",
+  "listView.editColumns": "עריכת עמודות"
 }

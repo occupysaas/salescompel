@@ -229,6 +229,24 @@ test('editor renders Everyone without a permission source, protects built-ins, a
       assert.match(html, /<option value="Everyone"[^>]* selected>/);
       assert.ok(html.includes(messages['listView.everyone']));
       assert.ok(!html.includes('listView.'));
+      assert.ok(html.includes(messages['listView.ascending']));
+      assert.ok(html.includes(messages['listView.descending']));
+      const sharedApp = createSSRApp({
+        render: () =>
+          h(Editor, {
+            object: 'Account',
+            view: { ...view, ownedByMe: false },
+            fields,
+          }),
+      });
+      sharedApp.use(i18n);
+      const sharedHTML = await renderToString(sharedApp);
+      const deleteButton = [
+        ...sharedHTML.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g),
+      ].find((b) => b[2]!.trim() === messages['listView.delete']);
+      assert.ok(deleteButton, code);
+      assert.match(deleteButton[1]!, /\bdisabled\b/);
+
       app = createSSRApp({
         render: () =>
           h(Editor, {
@@ -299,4 +317,24 @@ test('recent IDs determine membership as well as order; inaccessible rows are dr
     ),
     [{ Id: 'b' }, { Id: 'a' }],
   );
+});
+
+test('opening an editor uses saved sort, and custom shared views cannot be edited or deleted', async () => {
+  const { editorView, canEditView, canDeleteView } =
+    await import('../src/records/list-view-state.ts');
+  const state = {
+    views: { selected: view },
+    sort: 'Industry',
+    direction: 'ASC',
+  };
+  const draft = editorView(state);
+  assert.equal(draft?.sortField, 'Name');
+  assert.equal(draft?.sortDirection, 'DESC');
+  assert.equal(canEditView({ ...view, ownedByMe: false }), false);
+  assert.equal(canDeleteView({ ...view, ownedByMe: false }), false);
+  assert.equal(
+    canEditView({ ...view, builtin: 'All', ownedByMe: false }),
+    true,
+  );
+  assert.equal(canDeleteView({ ...view, builtin: 'All' }), false);
 });

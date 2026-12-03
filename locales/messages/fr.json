@@ -132,5 +132,12 @@
   "listView.op.notContain": "ne contient pas",
   "listView.op.startsWith": "commence par",
   "listView.op.includes": "inclut",
-  "listView.op.excludes": "exclut"
+  "listView.op.excludes": "exclut",
+  "listView.ascending": "Croissant",
+  "listView.descending": "Décroissant",
+  "listView.editColumns": "Modifier les colonnes",
+  "a11y.ascending": "croissant",
+  "a11y.descending": "décroissant",
+  "a11y.sorted": "Tri par {field}, {direction}",
+  "a11y.rowsLoaded": "{count} enregistrements chargés"
 }

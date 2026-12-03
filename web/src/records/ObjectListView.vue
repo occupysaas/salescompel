@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue';
 import ListViewPicker from './ListViewPicker.vue';
 import ListViewEditor from './ListViewEditor.vue';
+import { canEditView, editorView } from './list-view-state.ts';
 import type { ListView } from './list-views.ts';
 import { valueDirection } from './direction.ts';
 import { t } from '../i18n';
@@ -12,12 +13,12 @@ const toolbar = ref<HTMLElement>();
 watch(() => props.state.object, () => { editing.value = null; });
 function edit(create: boolean) {
   const state = props.state;
-  const selected = state.views.selected;
   editing.value = create ? {
     id: '', developerName: '', label: '', visibility: 'Private', builtin: null, ownedByMe: true,
     filterScope: 'Everything', filters: [], columns: state.columns.length ? state.columns.map(f => f.name) : ['Id'],
-    sortField: state.sort || 'Id', sortDirection: state.direction,
-  } : selected ? { ...selected, sortField: state.sort, sortDirection: state.direction } : null;
+    sortField: state.views.selected?.sortField ?? state.columns.find(f => f.sortable !== false)?.name ?? 'Id',
+    sortDirection: state.views.selected?.sortDirection ?? 'ASC',
+  } : canEditView(state.views.selected) ? editorView(state) : null;
 }
 function closeEditor() {
   editing.value = null;
@@ -39,7 +40,7 @@ async function saved(id?: string) {
     <div v-if="state.views.supported" ref="toolbar" class="list-view-toolbar">
       <ListViewPicker :views="state.views.items" :selected="state.views.selected?.id ?? ''" :disabled="state.loading || !!editing" @select="state.selectView($event)" />
       <button :disabled="state.loading || !!editing" @click="edit(true)">{{ t('listView.create') }}</button>
-      <button :disabled="state.loading || !state.views.selected || !!editing" @click="edit(false)">{{ t('listView.edit') }}</button>
+      <button :disabled="state.loading || !canEditView(state.views.selected) || !!editing" @click="edit(false)">{{ t(state.views.selected?.builtin ? 'listView.editColumns' : 'listView.edit') }}</button>
     </div>
     <ListViewEditor v-if="editing" :key="`${state.object}:${editing.id}`" :object="state.object" :view="editing" :fields="state.description?.fields ?? []" @saved="saved" @cancel="closeEditor" />
     <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
@@ -50,8 +51,8 @@ async function saved(id?: string) {
       <table>
         <caption>{{ state.description?.labelPlural ?? state.object }}</caption>
         <thead><tr>
-          <th v-for="column in state.columns" :key="column.name" scope="col" :aria-sort="column.sortable === false ? undefined : state.sort === column.name ? (state.direction === 'ASC' ? 'ascending' : 'descending') : 'none'">
-            <button v-if="column.sortable !== false" @click="state.sortBy(column.name)"><bdi>{{ column.label ?? column.name }}</bdi></button>
+          <th v-for="column in state.columns" :key="column.name" scope="col" :aria-sort="state.isRecent || column.sortable === false ? undefined : state.sort === column.name ? (state.direction === 'ASC' ? 'ascending' : 'descending') : 'none'">
+            <button v-if="!state.isRecent && column.sortable !== false" @click="state.sortBy(column.name)"><bdi>{{ column.label ?? column.name }}</bdi></button>
             <bdi v-else>{{ column.label ?? column.name }}</bdi>
           </th>
         </tr></thead>
@@ -65,7 +66,7 @@ async function saved(id?: string) {
     </div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('list.empty') }}</p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>
-    <p role="status" aria-atomic="true" class="p-sr-only">{{ state.sort ? t('a11y.sorted', { field: state.columns.find(c => c.name === state.sort)?.label ?? state.sort, direction: t(state.direction === 'ASC' ? 'a11y.ascending' : 'a11y.descending') }) : '' }}</p>
+    <p role="status" aria-atomic="true" class="p-sr-only">{{ state.sort && !state.isRecent ? t('a11y.sorted', { field: state.columns.find(c => c.name === state.sort)?.label ?? state.sort, direction: t(state.direction === 'ASC' ? 'a11y.ascending' : 'a11y.descending') }) : '' }}</p>
     <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
   </section>
 </template>

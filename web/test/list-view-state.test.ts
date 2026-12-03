@@ -237,3 +237,22 @@ test('explicit system columns retain saved ordering instead of disappearing as h
     ['Id', 'Name'],
   );
 });
+
+test('recentIds disable sorting even when the view has a saved sort key', async () => {
+  const requests: string[] = [];
+  await setup(async (p) => {
+    requests.push(p);
+    return Response.json(
+      p.includes('/soql')
+        ? { query: 'recent', recentIds: ['1'] }
+        : { records: [{ Id: '1', Name: 'One' }] },
+    );
+  });
+  const state = new ObjectListState();
+  await state.open('Thing__c');
+  assert.equal(state.isRecent, true);
+  const count = requests.length;
+  await state.sortBy('Name');
+  assert.equal(requests.length, count);
+  assert.equal(state.direction, 'ASC');
+});
