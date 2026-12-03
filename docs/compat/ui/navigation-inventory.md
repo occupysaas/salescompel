@@ -229,8 +229,8 @@ Plan 37 makes **Leads** live in the same way, under Sales and Marketing. The
 tab opens `/o/Lead`, one list of every unconverted lead the user can read. The
 reference sub-menu entries (All Open Leads, My Unread Leads, Today's Leads) are
 not implemented. Lead records offer Convert. See the
-[Plan 37 record](../plan-37-leads-conversion.md). Its browser journeys first run
-in CI on plan-37-leads-conversion and have not run yet.
+[Plan 37 record](../plan-37-leads-conversion.md). Its browser journeys
+passed in their first CI run, which the record links.
 
 ## Next steps
 

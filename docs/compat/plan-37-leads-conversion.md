@@ -1,8 +1,9 @@
 # Plan 37 — Leads and conversion: evidence and decisions
 
 Status: 2026-12-03. Tasks 1 to 7 are implemented. The acceptance steps with
-unmodified clients and the browser journeys are written, but they run only in CI
-and have not run yet, so nothing here records them as passed.
+unmodified clients and the browser journeys passed in their
+[first CI run](https://github.com/dneidig/salescompel/actions/runs/47215343860)
+on commit `edd05f8`. They show how the candidate behaves, not how Salesforce does.
 No Salesforce org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 37](../superpowers/plans/2026-12-03-plan-37-leads-conversion.md).
@@ -247,8 +248,9 @@ The code and tests below show what the candidate does. They don't turn an
 
 ## Acceptance evidence
 
-Every row is **added; first run in CI on plan-37-leads-conversion**. None has run
-yet. The steps are in [candidate-leads.ts](../../compat/clients/node/src/candidate-leads.ts)
+Every row passed in its
+[first CI run](https://github.com/dneidig/salescompel/actions/runs/47215343860)
+on commit `edd05f8`, with all six groups and the combined verdict. The steps are in [candidate-leads.ts](../../compat/clients/node/src/candidate-leads.ts)
 and the journeys in [leads.spec.ts](../../web/test/leads.spec.ts). The candidate has
 no `convertLead()` (G37-01), so JSforce and simple-salesforce convert through their
 generic REST calls.
