@@ -29,6 +29,12 @@ type LeadConvertResult struct{ LeadID, AccountID, ContactID, OpportunityID strin
 // the field itself holds more.
 const maxOpportunityName = 80
 
+// conversionLock serializes the writers of a row but leaves the foreign key
+// checks of others alone. A plain FOR UPDATE would block those, and then a
+// writer that holds the next row could deadlock with the conversion. A custom
+// lookup may point to a lead, too.
+const conversionLock = " FOR NO KEY UPDATE"
+
 // conversion carries one ConvertLead call.
 type conversion struct {
 	db     database
@@ -183,7 +189,7 @@ func (c *conversion) lockLead(ctx context.Context) error {
 	if err := requireAccess(ctx, c.db, c.p, c.lead, c.in.LeadID, soql.LevelEdit); err != nil {
 		return err
 	}
-	values, err := hookRow(ctx, c.db, c.p, c.lead, c.in.LeadID, true)
+	values, err := storedRow(ctx, c.db, c.p, c.lead, c.in.LeadID, conversionLock)
 	if err != nil {
 		return err
 	}
@@ -274,8 +280,7 @@ func (c *conversion) create(ctx context.Context, object string, mapping []fieldM
 
 // existing checks that the caller can edit a record they named, locks it and
 // returns its values. A record they can't read, and one that does not belong
-// to account, answer like an unknown ID. The lock leaves foreign key checks of
-// other writers alone, which a plain FOR UPDATE would block and could deadlock.
+// to account, answer like an unknown ID.
 func (c *conversion) existing(ctx context.Context, object, argument, id, account string) (Object, map[string]any, error) {
 	unknown := func() error {
 		return fieldProblem("INVALID_CROSS_REFERENCE_KEY", "Record in "+argument+" is unavailable", argument)
@@ -299,7 +304,7 @@ func (c *conversion) existing(ctx context.Context, object, argument, id, account
 	if err = access(); err != nil {
 		return o, nil, err
 	}
-	row, err := storedRow(ctx, c.db, c.p, o, id, " FOR NO KEY UPDATE")
+	row, err := storedRow(ctx, c.db, c.p, o, id, conversionLock)
 	var api *APIError
 	if errors.As(err, &api) && api.Code == "NOT_FOUND" {
 		err = unknown() // deleted since the access check

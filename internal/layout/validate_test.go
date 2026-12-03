@@ -10,7 +10,7 @@ import (
 
 func TestValidate(t *testing.T) {
 	s := metadata.Snapshot{Objects: metadata.StandardObjects()}
-	for _, object := range []string{"Account", "Contact", "Opportunity"} {
+	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead"} {
 		if e := layout.Validate(s, object, layout.DefaultBody(object)); e != nil {
 			t.Fatal(e)
 		}

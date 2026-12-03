@@ -58,6 +58,11 @@ func TestConvertArgumentLimit(t *testing.T) {
 			}
 		}
 	}
+	// Of several faults, equal requests always report the same one.
+	for range 50 {
+		_, e := convertArguments(map[string]any{"unknown": true, "accountId": "", "convertedStatus": true})
+		wantCode(t, "several faults", e, "MALFORMED_ID")
+	}
 }
 
 func TestHTTPConvertLeadRefusals(t *testing.T) {

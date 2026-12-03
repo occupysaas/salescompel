@@ -16,9 +16,10 @@ func init() {
 func leadBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
 	if op == "update" {
 		// The lock makes an update that waited behind a conversion see its
-		// result instead of writing to the converted lead.
+		// result instead of writing to the converted lead. Like the conversion,
+		// it leaves the foreign key checks of other writers alone.
 		var converted bool
-		if err := db.QueryRow(ctx, "SELECT is_converted FROM public.leads WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&converted); err != nil {
+		if err := db.QueryRow(ctx, "SELECT is_converted FROM public.leads WHERE tenant_id=$1 AND id=$2"+conversionLock, p.Tenant, id).Scan(&converted); err != nil {
 			return dbError(err)
 		}
 		if converted {

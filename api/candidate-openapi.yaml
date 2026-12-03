@@ -4112,7 +4112,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/LeadShareCreate"
-      description: "Plan 38 share object: available while Lead is Private or Public Read Only; the owner, users above the owner and Modify All holders write Manual rows."
+      description: "Plan 37 share object: available while Lead is Private or Public Read Only; the owner, users above the owner and Modify All holders write Manual rows."
   /services/data/v65.0/sobjects/LeadStatus/describe:
     get:
       operationId: candidateDescribeLeadStatus

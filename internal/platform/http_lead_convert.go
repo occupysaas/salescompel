@@ -3,7 +3,9 @@ package platform
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -85,13 +87,15 @@ func uniqueBody(r *http.Request) (map[string]any, error) {
 
 // convertArguments reads the arguments. null means absent. An argument the
 // candidate does not support is refused instead of ignored, and so is an empty
-// ID, which would otherwise create a record the caller meant to name.
+// ID, which would otherwise create a record the caller meant to name. Of several
+// faults the first by name is reported, so equal requests get equal answers.
 func convertArguments(data map[string]any) (records.LeadConvert, error) {
 	var in records.LeadConvert
 	texts := map[string]*string{"convertedStatus": &in.ConvertedStatus, "accountId": &in.AccountID, "contactId": &in.ContactID,
 		"opportunityId": &in.OpportunityID, "opportunityName": &in.OpportunityName, "ownerId": &in.OwnerID}
 	flags := map[string]*bool{"doNotCreateOpportunity": &in.DoNotCreateOpportunity, "overwriteLeadSource": &in.OverwriteLeadSource}
-	for name, value := range data {
+	for _, name := range slices.Sorted(maps.Keys(data)) {
+		value := data[name]
 		text, isText := texts[name]
 		flag, isFlag := flags[name]
 		ok := isText || isFlag

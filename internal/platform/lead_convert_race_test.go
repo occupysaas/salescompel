@@ -253,3 +253,82 @@ func TestConvertLeadRechecksAccessAfterLocking(t *testing.T) {
 		})
 	}
 }
+
+// A custom lookup may point to a lead. Its foreign key check takes KEY SHARE on
+// the lead, and the writer of the lookup can hold the opportunity that the
+// conversion needs next. So neither an update nor a conversion waits for it.
+func TestLeadLocksLeaveForeignKeysAlone(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	lead := mustCreate(t, f, f.user, "Lead", leadData())
+	check, e := f.s.pool.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer check.Rollback(ctx)
+	if _, e = check.Exec(ctx, "SELECT id FROM leads WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE", f.tenant, lead); e != nil {
+		t.Fatal(e)
+	}
+	for _, c := range []struct {
+		what  string
+		write func(*Store, Principal) error
+	}{
+		{"update", func(s *Store, p Principal) error {
+			return s.recordTx(p).Update(ctx, "Lead", lead, map[string]any{"Title": "CEO"})
+		}},
+		{"conversion", func(s *Store, p Principal) error {
+			_, e := s.recordTx(p).ConvertLead(ctx, records.LeadConvert{LeadID: lead, ConvertedStatus: "Qualified"}, convertNow)
+			return e
+		}},
+	} {
+		if e = as(t, f, f.user, func(s *Store, p Principal) error {
+			if _, e := s.tx.Exec(ctx, "SET LOCAL lock_timeout='500ms'"); e != nil {
+				return e
+			}
+			return c.write(s, p)
+		}); e != nil {
+			t.Errorf("the %s waited for a foreign key check: %v", c.what, e)
+		}
+	}
+	if row := storedJSON(t, f, "leads", lead); row["title"] != "CEO" || row["is_converted"] != true {
+		t.Error(row)
+	}
+}
+
+// A caller who can't see a record is refused before the conversion waits for its
+// lock, so the time of the answer says nothing about the record.
+func TestConvertLeadDeniedBeforeLocking(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	caller := sharingUser(t, f, "locked-out", "Standard User")
+	setOWD(t, f, "Lead", "None")
+	setOWD(t, f, "Contact", "ControlledByParent")
+	setOWD(t, f, "Account", "None")
+	hiddenLead := mustCreate(t, f, f.user, "Lead", leadData())
+	hiddenAccount := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Hidden"})
+	ownLead := mustCreate(t, f, caller, "Lead", leadData())
+	lock, e := f.s.pool.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer lock.Rollback(ctx)
+	for table, id := range map[string]string{"leads": hiddenLead, "accounts": hiddenAccount} {
+		if _, e = lock.Exec(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", f.tenant, id); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for code, in := range map[string]records.LeadConvert{
+		"NOT_FOUND":                   {LeadID: hiddenLead},
+		"INVALID_CROSS_REFERENCE_KEY": {LeadID: ownLead, AccountID: hiddenAccount},
+	} {
+		in.ConvertedStatus = "Qualified"
+		e = tryAs(t, f, caller, func(s *Store, p Principal) error {
+			if _, e := s.tx.Exec(ctx, "SET LOCAL lock_timeout='500ms'"); e != nil {
+				return e
+			}
+			_, e := s.recordTx(p).ConvertLead(ctx, in, convertNow)
+			return e
+		})
+		wantCode(t, "refused without waiting", e, code)
+	}
+}

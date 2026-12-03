@@ -1,9 +1,24 @@
 package platform
 
 import (
+	"context"
+	"net/http"
 	"net/url"
 	"testing"
 )
+
+// runtimeHandler serves with the restricted database logins of a real server,
+// not with the owner's login that most tests use.
+func runtimeHandler(t *testing.T) http.Handler {
+	t.Helper()
+	urls := limitedURLs(t)
+	runtime, e := OpenRuntime(context.Background(), StoreConfig{RecordsURL: urls[0], IdentityURL: urls[1]})
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { runtime.Close() })
+	return NewHandler(runtime, "")
+}
 
 // TestLeadAppRequests sends the requests of the Leads list, the lead page and
 // the convert dialog (web/src/records) as a Standard User of the app. The web
@@ -11,6 +26,7 @@ import (
 func TestLeadAppRequests(t *testing.T) {
 	f := newWriteFixture(t)
 	rep := f.newUser("app-rep", "Standard User")
+	rep.h = runtimeHandler(t)
 	rows := func(q string) []map[string]any {
 		t.Helper()
 		code, body := rep.do("GET", "query?q="+url.QueryEscape(q), "", true)

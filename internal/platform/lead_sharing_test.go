@@ -133,6 +133,27 @@ func TestLeadShareAvailability(t *testing.T) {
 	}
 }
 
+// The owner's share is computed from the lead: it can be read, not written.
+func TestLeadShareOwnerRow(t *testing.T) {
+	f := newWriteFixture(t)
+	setOWD(t, f, "Lead", "None")
+	lead := mustCreate(t, f, f.user, "Lead", leadData())
+	f.h = runtimeHandler(t)
+	code, body := f.query("SELECT Id, UserOrGroupId, LeadAccessLevel, RowCause FROM LeadShare WHERE LeadId = '" + lead + "'")
+	if code != 200 || body.(map[string]any)["totalSize"] != float64(1) {
+		t.Fatal(code, body)
+	}
+	row := body.(map[string]any)["records"].([]any)[0].(map[string]any)
+	if row["UserOrGroupId"] != f.user || row["LeadAccessLevel"] != "All" || row["RowCause"] != "Owner" {
+		t.Fatal(row)
+	}
+	path := "sobjects/LeadShare/" + row["Id"].(string)
+	code, body = f.do("PATCH", path, `{"LeadAccessLevel":"Read"}`, false)
+	wantFailure(t, "update the owner's share", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	code, body = f.do("DELETE", path, "", false)
+	wantFailure(t, "delete the owner's share", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+}
+
 // Another object never gets the transfer rule, even if its stored default says
 // so: the value grants nothing there.
 func TestTransferDefaultIsLeadOnly(t *testing.T) {
