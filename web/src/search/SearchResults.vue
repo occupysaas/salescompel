@@ -14,16 +14,16 @@ onBeforeUnmount(() => state.cancel());
     <p v-if="state.message" role="status">{{ t(state.message) }}</p>
     <p v-else-if="state.loading" role="status">{{ t('search.loading') }}</p>
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>
-    <section v-for="object in state.objects" :key="object.name" :aria-labelledby="`search-${object.name}`">
-      <h2 :id="`search-${object.name}`">{{ object.label }}</h2>
+    <section v-for="group in state.groups" :key="group.object.name" :aria-labelledby="`search-${group.object.name}`">
+      <h2 :id="`search-${group.object.name}`">{{ group.object.label }}</h2>
       <ul>
-        <li v-for="row in state.rows.filter(r => r.attributes.type === object.name)" :key="row.Id">
+        <li v-for="row in group.rows" :key="row.Id">
           <RouterLink :to="recordPath(row)">{{ row.Name ?? row.Id }}</RouterLink>
-          <span>{{ state.secondary(row) }}</span>
+          <span v-if="state.secondary(row)">{{ state.secondary(row) }}</span>
         </li>
       </ul>
-      <button v-if="state.rows.filter(r => r.attributes.type === object.name).length >= (state.limits[object.name] ?? 25)"
-        :disabled="state.loading" @click="state.more(object.name)">{{ t('search.more', { object: object.label }) }}</button>
+      <button v-if="group.rows.length >= (state.limits[group.object.name] ?? 25)"
+        :disabled="state.loading" @click="state.more(group.object.name)">{{ t('search.more', { object: group.object.label }) }}</button>
     </section>
   </div>
 </template>

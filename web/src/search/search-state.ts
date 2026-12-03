@@ -1,4 +1,4 @@
-import { api, type RecordData } from '../api.ts';
+import { api, ApiError, type RecordData } from '../api.ts';
 import { sobjects, describe, layouts } from '../records/metadata.ts';
 import { listColumns } from '../records/columns.ts';
 export interface SearchObject { name: string; label: string; fields: string[]; secondary?: string }
@@ -9,7 +9,7 @@ export async function searchObjects(): Promise<SearchObject[]> {
   return Promise.all(objects.map(async o => {
     const [d, l] = await Promise.all([describe(o.name), layouts(o.name)]);
     const columns = listColumns(d, l);
-    const secondary = columns.find(f => f.name !== 'Name' && !f.nameField && f.name !== 'Id')?.name;
+    const secondary = columns.find(f => f.name !== 'Name' && !f.nameField && f.name !== 'Id' && !['reference', 'id'].includes(f.type))?.name;
     const fields = ['Id', ...(d.fields.some(f => f.name === 'Name') ? ['Name'] : []), ...(secondary ? [secondary] : [])];
     return { name: o.name, label: o.labelPlural, fields, secondary };
   }));
@@ -25,7 +25,17 @@ export class SearchState {
   private timer?: ReturnType<typeof setTimeout>;
   private deps: Dependencies;
   constructor(deps: Dependencies = { objects: searchObjects, request: api }) { this.deps = deps; }
-  get valid(): boolean { return this.text.replaceAll('*', '').trim().length >= 2; }
+  get valid(): boolean {
+    const words = this.text.split(/[\p{White_Space}()]+/u).filter(Boolean);
+    // Raw q is escaped by parameterizedSearch, so operator words are literal terms.
+    return words.length > 0 && words.every(w => [...w.replaceAll('*', '')].length >= 2);
+  }
+  get groups(): { object: SearchObject; rows: SearchRecord[] }[] {
+    return this.objects.flatMap(object => {
+      const rows = this.rows.filter(row => row.attributes.type === object.name);
+      return rows.length ? [{ object, rows }] : [];
+    });
+  }
   get activeId(): string | undefined { return this.expanded && this.active >= 0 && this.rows[this.active] ? `global-search-option-${this.active}` : undefined; }
   cancel(): void { this.version++; clearTimeout(this.timer); this.loading = false; }
   close(): void { this.cancel(); this.expanded = false; this.active = -1; }
@@ -43,8 +53,10 @@ export class SearchState {
     const version = this.version;
     this.loading = true;
     try {
-      const rows = await this.deps.request('recent?limit=10') as SearchRecord[];
-      if (version === this.version) this.rows = rows;
+      const [objects, rows] = await Promise.all([
+        this.deps.objects(), this.deps.request('recent?limit=10') as Promise<SearchRecord[]>,
+      ]);
+      if (version === this.version) { this.objects = objects; this.rows = rows; }
     } catch { if (version === this.version) this.message = 'search.failed'; }
     finally { if (version === this.version) this.loading = false; }
   }
@@ -73,7 +85,10 @@ export class SearchState {
       }
       const result = await this.deps.request(`parameterizedSearch?${params}`) as { searchRecords: SearchRecord[] };
       if (version === this.version) this.rows = result.searchRecords;
-    } catch { if (version === this.version) this.message = 'search.failed'; }
+    } catch (error) {
+      if (version === this.version) this.message = error instanceof ApiError && error.status === 400 && error.code === 'INVALID_SEARCH'
+        ? 'search.tooShort' : 'search.failed';
+    }
     finally { if (version === this.version) this.loading = false; }
   }
   key(key: string): string | undefined {
@@ -92,4 +107,11 @@ export class SearchState {
     const field = this.objects.find(o => o.name === row.attributes.type)?.secondary;
     return field ? String(row[field] ?? '') : '';
   }
+}
+
+export function handleSearchKey(event: Pick<KeyboardEvent, 'key' | 'isComposing' | 'preventDefault'>, state: Pick<SearchState, 'expanded' | 'key'>): string | undefined {
+  if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) return;
+  if (event.key === 'Escape' && !state.expanded) return;
+  event.preventDefault();
+  return state.key(event.key);
 }

@@ -29,6 +29,7 @@ test('rendered combobox tracks keyboard selection and safely renders results in 
     const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
     const s = new SearchState(); s.text = 'acme'; s.expanded = true;
+    s.objects = [{ name: 'Account', label: 'Localized accounts', fields: ['Id', 'Name'] }];
     s.rows = [{ Id: '001000000000001AAA', Name: '<img src=x onerror=alert(1)>', attributes: { type: 'Account', url: 'https://evil.invalid' } }];
     async function render() { const app = createSSRApp({ render: () => h(Search, { state: s }) }); app.use(router).use(i18n); return renderToString(app); }
     for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
@@ -36,9 +37,15 @@ test('rendered combobox tracks keyboard selection and safely renders results in 
       i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code;
       let html = await render();
       assert.ok(html.includes(messages['search.label']), code);
+      assert.ok(html.includes('Localized accounts'));
+      assert.equal((html.match(/role="status"/g) ?? []).length, 1);
       assert.match(html, /aria-expanded="true"/); assert.match(html, /role="listbox"/); assert.doesNotMatch(html, /<img/); assert.match(html, /&lt;img/);
       s.key('ArrowDown'); html = await render(); assert.match(html, /aria-activedescendant="global-search-option-0"/); assert.match(html, /aria-selected="true"/);
       s.key('Escape'); html = await render(); assert.match(html, /aria-expanded="false"/); assert.doesNotMatch(html, /aria-activedescendant=/);
+      assert.equal((html.match(/role="status"/g) ?? []).length, 1);
+      s.expanded = true; s.loading = true; html = await render(); assert.ok(html.includes(messages['search.loading']));
+      s.loading = false; s.message = 'search.tooShort'; html = await render(); assert.ok(html.includes(messages['search.tooShort']));
+      s.message = '';
       s.expanded = true;
     }
   } finally { await server.close(); }
@@ -55,4 +62,26 @@ test('search route passes q and allows updates without changing the path', async
   const props = route.props.default as (to: typeof router.currentRoute.value) => { q: string };
   assert.equal(props(router.currentRoute.value).q, 'acme');
   await router.push('/search?q=other'); assert.equal(props(router.currentRoute.value).q, 'other');
+});
+
+test('keyboard handling preserves IME events and closed-popup Escape defaults', async () => {
+  const { handleSearchKey } = await import('../src/search/search-state.ts');
+  const s = new SearchState(); s.text = 'acme'; s.expanded = true;
+  let prevented = 0;
+  const event = (key: string, isComposing = false) => ({ key, isComposing, preventDefault() { prevented++; } });
+  for (const key of ['Enter', 'ArrowDown', 'Escape']) assert.equal(handleSearchKey(event(key, true), s), undefined);
+  assert.equal(prevented, 0); assert.equal(s.expanded, true); assert.equal(s.active, -1);
+  handleSearchKey(event('Escape'), s); assert.equal(prevented, 1); assert.equal(s.expanded, false);
+  handleSearchKey(event('Escape'), s); assert.equal(prevented, 1);
+  assert.equal(handleSearchKey(event('Enter'), s), '/search?q=acme'); assert.equal(prevented, 2);
+});
+
+test('header keeps one persistent status outside the popup and omits absent secondary text', async () => {
+  const source = await readFile(new URL('../src/search/GlobalSearch.vue', import.meta.url), 'utf8');
+  assert.equal((source.match(/role="status"/g) ?? []).length, 1);
+  assert.ok(source.indexOf('role="status"') < source.indexOf('<div v-if="state.expanded"'));
+  assert.match(source, /v-if="state.secondary\(row\)"/);
+  const results = await readFile(new URL('../src/search/SearchResults.vue', import.meta.url), 'utf8');
+  assert.match(results, /v-for="group in state.groups"/);
+  assert.match(results, /v-if="state.secondary\(row\)"/);
 });

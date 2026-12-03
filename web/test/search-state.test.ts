@@ -84,3 +84,75 @@ test('describe-global filters unavailable objects and list columns exclude hidde
     Object.defineProperty(globalThis, 'location', { configurable: true, value: originalLocation });
   }
 });
+
+for (const text of ['John S', 'a b', '𐐀', 'John (S)', 'ab\u0085c', 'AND a']) {
+  test(`each term needs two code points: ${JSON.stringify(text)}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const calls: string[] = [];
+    const s = new SearchState({ objects: async () => objects, request: async p => { calls.push(p); return { searchRecords: [] }; } });
+    s.input(text); t.mock.timers.tick(250); await flush();
+    assert.equal(s.message, 'search.tooShort'); assert.deepEqual(calls, []);
+    await s.search(text); assert.equal(s.message, 'search.tooShort'); assert.deepEqual(calls, []);
+  });
+}
+test('multiword and multi-code-point terms stay valid, including literal operator words', async () => {
+  const calls: string[] = [];
+  const s = new SearchState({ objects: async () => objects, request: async p => { calls.push(p); return { searchRecords: [] }; } });
+  for (const text of ['ab cd', '𐐀𐐁', 'ab AND cd', '(ab cd)', 'ab* cd*']) {
+    await s.search(text); assert.equal(s.message, '');
+    assert.equal(new URLSearchParams(calls.at(-1)!.split('?')[1]).get('q'), text);
+  }
+  assert.equal(calls.length, 5);
+});
+test('400 INVALID_SEARCH uses the too-short hint; other failures retain the generic message', async () => {
+  const { ApiError } = await import('../src/api.ts');
+  for (const [status, code, expected] of [[400, 'INVALID_SEARCH', 'search.tooShort'], [500, 'INVALID_SEARCH', 'search.failed'], [400, 'INVALID_TYPE', 'search.failed']] as const) {
+    const s = new SearchState({ objects: async () => objects, request: async () => { throw new ApiError(status, code); } });
+    await s.search('valid'); assert.equal(s.message, expected);
+  }
+});
+test('recent rows wait for object labels and discard stale metadata as well as rows', async () => {
+  let finish!: (o: SearchObject[]) => void;
+  const s = new SearchState({ objects: () => new Promise(resolve => { finish = resolve; }), request: async () => [record('Recent')] });
+  const pending = s.focus(); await flush(); assert.deepEqual(s.rows, []);
+  finish([{ ...objects[0]!, label: 'Konten' }]); await pending;
+  assert.equal(s.objects[0]?.label, 'Konten'); assert.equal(s.rows[0]?.Name, 'Recent');
+  const stale = s.focus(); s.close(); finish([{ ...objects[0]!, label: 'Old' }]); await stale;
+  assert.equal(s.objects[0]?.label, 'Konten'); assert.deepEqual(s.rows, []);
+});
+test('groups omit objects without matches', async () => {
+  const s = new SearchState({ objects: async () => objects, request: async () => ({ searchRecords: [record('Acme')] }) });
+  await s.search('acme');
+  assert.deepEqual(s.groups.map(g => g.object.name), ['Account']);
+  assert.equal(s.groups[0]?.rows[0]?.Name, 'Acme');
+});
+
+test('secondary fields skip reference and id types, with no secondary when only references remain', async () => {
+  const { bootstrap, signOut } = await import('../src/session.ts');
+  const { searchObjects } = await import('../src/search/search-state.ts');
+  const originalFetch = globalThis.fetch, originalLocation = globalThis.location;
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL('https://app.example.test') });
+  const fields = [
+    { name: 'Name', nameField: true, type: 'string' },
+    { name: 'OwnerId', type: 'reference', relationshipName: 'Owner' },
+    { name: 'OtherId', type: 'id' }, { name: 'Phone', type: 'phone' },
+  ];
+  try {
+    for (const withPhone of [true, false]) {
+      globalThis.fetch = async path => {
+        const p = String(path);
+        if (p === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
+        if (p.endsWith('/sobjects')) return Response.json({ sobjects: [{ name: 'Account', labelPlural: 'Accounts', searchable: true, queryable: true }] });
+        if (p.endsWith('/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [{ layoutItems: [{ layoutComponents: fields.map(f => ({ type: 'Field', value: f.name })) }] }] }] }] });
+        return Response.json({ name: 'Account', fields: withPhone ? fields : fields.slice(0, 3) });
+      };
+      await bootstrap(); const [o] = await searchObjects();
+      assert.equal(o?.secondary, withPhone ? 'Phone' : undefined);
+      assert.deepEqual(o?.fields, withPhone ? ['Id', 'Name', 'Phone'] : ['Id', 'Name']);
+      globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut();
+    }
+  } finally {
+    globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = originalFetch;
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: originalLocation });
+  }
+});
