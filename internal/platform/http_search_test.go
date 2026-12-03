@@ -1,8 +1,11 @@
 package platform
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
+	"salescompel/internal/metadata"
 	"strings"
 	"testing"
 )
@@ -181,4 +184,72 @@ func TestSearchRESTFiltersAndOrdering(t *testing.T) {
 	if rows = searchRows(t, restricted, "parameterizedSearch?q=wirehidden"); len(rows) != 0 {
 		t.Fatal(rows)
 	}
+}
+
+func TestSearchExplicitObjectErrors(t *testing.T) {
+	f := newWriteFixture(t)
+	o, e := metadata.CreateObject(context.Background(), f.s.pool, f.tenant, metadata.ObjectInput{Name: "Secret__c", Label: "Secret", PluralLabel: "Secrets"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { _, _ = f.s.pool.Exec(context.Background(), "DROP TABLE "+o.TableSQL()) })
+	mustCreate(t, f, f.user, "Secret__c", map[string]any{"Name": "Existencemarker"})
+	restricted := f.newUser("object-searcher", "Standard User")
+	for _, route := range []string{"search", "parameterizedSearch"} {
+		t.Run(route, func(t *testing.T) {
+			path := func(object string) string {
+				if route == "search" {
+					return apiBase + "search?q=" + url.QueryEscape("FIND {existencemarker} RETURNING "+object)
+				}
+				return apiBase + "parameterizedSearch?q=existencemarker&sobject=" + object
+			}
+			missing := bodyValidationRequest(t, f.h, "GET", path("Missing__c"), "", restricted.token)
+			hidden := bodyValidationRequest(t, f.h, "GET", path("Secret__c"), "", restricted.token)
+			if missing.Code != 400 || hidden.Code != 400 || !bytes.Equal(missing.Body.Bytes(), hidden.Body.Bytes()) {
+				t.Fatalf("unknown %d %s; unreadable %d %s", missing.Code, missing.Body, hidden.Code, hidden.Body)
+			}
+			var problems []map[string]any
+			if e := json.Unmarshal(hidden.Body.Bytes(), &problems); e != nil || len(problems) != 1 || problems[0]["errorCode"] != "INVALID_TYPE" || problems[0]["message"] != "Unsupported object" {
+				t.Fatal(hidden.Body)
+			}
+			// An admin can read User through SOQL, but it is outside the Searchable scope.
+			unknownAdmin := bodyValidationRequest(t, f.h, "GET", path("Missing__c"), "", f.token)
+			notSearchable := bodyValidationRequest(t, f.h, "GET", path("User"), "", f.token)
+			if notSearchable.Code != 400 || !bytes.Equal(unknownAdmin.Body.Bytes(), notSearchable.Body.Bytes()) {
+				t.Fatalf("unknown %d %s; not searchable %d %s", unknownAdmin.Code, unknownAdmin.Body, notSearchable.Code, notSearchable.Body)
+			}
+		})
+	}
+	if code, body := f.query("SELECT Id FROM User LIMIT 1"); code != 200 {
+		t.Fatal(code, body)
+	}
+	for _, route := range []string{"search?q=" + url.QueryEscape("FIND {existencemarker}"), "parameterizedSearch?q=existencemarker"} {
+		if rows := searchRows(t, restricted, route); len(rows) != 0 {
+			t.Fatal(rows)
+		}
+	}
+}
+
+func TestParameterizedSearchObjectSpelling(t *testing.T) {
+	f := newWriteFixture(t)
+	for _, name := range []string{"Spellingmarker A", "Spellingmarker B"} {
+		mustCreate(t, f, f.user, "Account", map[string]any{"Name": name})
+	}
+	for _, tc := range []struct{ object, prefix string }{{"account", "Account"}, {"Account", "account"}, {"aCcOuNt", "ACCOUNT"}} {
+		t.Run(tc.object+"_"+tc.prefix, func(t *testing.T) {
+			values := url.Values{"q": {"spellingmarker"}, "sobject": {tc.object}, tc.prefix + ".fields": {"Name"}, tc.prefix + ".limit": {"1"}}
+			rows := searchRows(t, f.readFixture, "parameterizedSearch?"+values.Encode())
+			if len(rows) != 1 || rows[0].(map[string]any)["Name"] == nil {
+				t.Fatal(rows)
+			}
+		})
+	}
+	rows := searchRows(t, f.readFixture, "parameterizedSearch?q=spellingmarker&sobject=Account&sobject=account&Account.fields=Name")
+	if len(rows) != 2 || rows[0].(map[string]any)["Id"] == rows[1].(map[string]any)["Id"] {
+		t.Fatal("duplicates not deduplicated", rows)
+	}
+	for _, suffix := range []string{"fields=Name&account.fields=Id", "limit=1&account.limit=2"} {
+		assertSearchError(t, f.readFixture, "parameterizedSearch?q=privatephrase&sobject=Account&Account."+suffix, "MALFORMED_SEARCH", "Malformed search", "privatephrase")
+	}
+	assertSearchError(t, f.readFixture, "search?q="+url.QueryEscape("FIND {privatephrase} RETURNING Account, Account"), "MALFORMED_SEARCH", "Malformed search", "privatephrase")
 }

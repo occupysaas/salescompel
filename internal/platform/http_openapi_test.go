@@ -149,7 +149,7 @@ func TestSearchOpenAPI(t *testing.T) {
 	for _, path := range []string{
 		"search?q=" + url.QueryEscape("FIND {wiremarker} RETURNING Contact(Name,Email)"),
 		"search?q=" + url.QueryEscape("FIND {wiremarker}"),
-		"parameterizedSearch?q=wiremarker&sobject=Account&sobject=Contact&Contact.fields=Name,Email",
+		"parameterizedSearch?q=wiremarker&in=nAmE&sobject=Account&sobject=Contact&Contact.fields=Name,Email",
 		"parameterizedSearch?q=x",
 		"search?q=" + url.QueryEscape("FIND 'privatephrase'"),
 	} {

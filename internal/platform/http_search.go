@@ -132,8 +132,17 @@ func parameterizedRequest(v url.Values, p Principal) (search.Request, error) {
 			continue
 		}
 		seen[strings.ToLower(name)] = true
-		q := &soqleng.Query{From: soqleng.Name(name), Select: []soqleng.SelectItem{&soqleng.FieldRef{Path: []string{"Id"}}}}
-		fields := v.Get(name + ".fields")
+		canonical := name
+		if object, e := p.Catalog.Object(name); e == nil {
+			canonical = object.Name
+		}
+		// Execute gives unknown and inaccessible objects the same safe error.
+		options, e := objectSearchOptions(v, canonical)
+		if e != nil {
+			return req, e
+		}
+		q := &soqleng.Query{From: soqleng.Name(canonical), Select: []soqleng.SelectItem{&soqleng.FieldRef{Path: []string{"Id"}}}}
+		fields := options.Get("fields")
 		if fields != "" {
 			for _, field := range strings.Split(fields, ",") {
 				field = strings.TrimSpace(field)
@@ -147,7 +156,7 @@ func parameterizedRequest(v url.Values, p Principal) (search.Request, error) {
 				}
 			}
 		}
-		limit, e := searchLimit(v, name+".limit", def)
+		limit, e := searchLimit(options, "limit", def)
 		if e != nil {
 			return req, e
 		}
@@ -156,6 +165,24 @@ func parameterizedRequest(v url.Values, p Principal) (search.Request, error) {
 	}
 	return req, nil
 }
+
+// Object prefixes follow the catalog's case-insensitive name resolution. Refuse
+// ambiguous case aliases rather than choosing a value by map iteration order.
+func objectSearchOptions(v url.Values, object string) (url.Values, error) {
+	options := url.Values{}
+	for key, values := range v {
+		prefix, suffix, ok := strings.Cut(key, ".")
+		if !ok || !strings.EqualFold(prefix, object) || (suffix != "fields" && suffix != "limit") {
+			continue
+		}
+		if options.Has(suffix) {
+			return nil, searchMalformed()
+		}
+		options[suffix] = values
+	}
+	return options, nil
+}
+
 func searchLimit(v url.Values, key string, def int) (int, error) {
 	if !v.Has(key) {
 		return def, nil

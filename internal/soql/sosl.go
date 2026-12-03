@@ -69,11 +69,17 @@ func ParseSearch(text string) (*Search, error) {
 	}
 	if searchWord(p, "RETURNING") {
 		p.next()
+		seenObjects := map[string]bool{}
 		for {
 			q, e := p.searchObject()
 			if e != nil {
 				return nil, malformedSearch()
 			}
+			key := strings.ToLower(string(q.From))
+			if seenObjects[key] {
+				return nil, malformedSearch()
+			}
+			seenObjects[key] = true
 			s.Returning = append(s.Returning, q)
 			if !p.at(Comma) {
 				break

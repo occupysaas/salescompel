@@ -36,3 +36,12 @@ func TestParseSearch(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestParseSearchDuplicateObjects(t *testing.T) {
+	for _, objects := range []string{"Account, Account", "Account(Id), account(Name)"} {
+		_, e := ParseSearch("FIND {privatephrase} RETURNING " + objects)
+		if e == nil || e.Error() != "MALFORMED_SEARCH: Malformed search" {
+			t.Errorf("%s: %v", objects, e)
+		}
+	}
+}

@@ -282,11 +282,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeJSON(w, 200, result)
 			return
 		}
-		if parts[0] == "search" {
-			serveSearch(s, ctx, p, w, r, parts)
-			return
-		}
-		if parts[0] == "parameterizedSearch" {
+		if parts[0] == "search" || parts[0] == "parameterizedSearch" {
 			serveSearch(s, ctx, p, w, r, parts)
 			return
 		}

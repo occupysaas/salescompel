@@ -71,6 +71,9 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 			return nil, e
 		}
 		if !o.Searchable || !exec.Principal.Perms.Object(o.Name).Read {
+			if len(req.Objects) > 0 {
+				return nil, contract.Invalid("INVALID_TYPE", "Unsupported object")
+			}
 			continue
 		}
 		q.Select = append([]soql.SelectItem(nil), q.Select...)

@@ -1490,10 +1490,10 @@ paths:
           required: false
           style: form
           explode: true
-          description: "Field scope; ALL is the default."
+          description: "Field scope, matched case-insensitively; omission or an empty value means ALL."
           schema:
             type: string
-            enum: [ALL, NAME, EMAIL, PHONE]
+            pattern: "^([Aa][Ll][Ll]|[Nn][Aa][Mm][Ee]|[Ee][Mm][Aa][Ii][Ll]|[Pp][Hh][Oo][Nn][Ee])?$"
         - name: sobject
           in: query
           required: false
