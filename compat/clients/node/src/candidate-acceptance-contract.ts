@@ -181,6 +181,9 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "opportunities/history-refused",
     "opportunities/jsforce-account-share",
     "opportunities/python-hierarchy",
+    "search/admin",
+    "search/restricted",
+    "search/security",
   ],
   schema: [
     "schema/provision",

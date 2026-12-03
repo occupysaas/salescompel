@@ -1,0 +1,59 @@
+import { expect } from '@playwright/test';
+import { test, signIn } from './helpers/app-session';
+import { createBrowserFixture } from './helpers/candidate-fixtures';
+
+test('list view sharing journey', async ({ page, request, users }) => {
+  const name = `p42browser${process.env.CANDIDATE_RUN_ID}`;
+  for (const [suffix, stage] of [['A', 'Qualify'], ['Z', 'Qualify'], ['Excluded', 'Propose']]) {
+    await createBrowserFixture(request, 'Opportunity', {
+      Name: `${name} ${suffix}`, StageName: stage!, CloseDate: '2026-12-31', OwnerId: users.restricted.id,
+    });
+  }
+  await signIn(page, users.admin, '#/o/Opportunity');
+  await page.locator('header select').first().selectOption('en_US');
+  await page.getByRole('button', { name: 'New view', exact: true }).click();
+  const editor = page.getByRole('form', { name: 'List view editor', exact: true });
+  await editor.getByLabel('View name', { exact: true }).fill(name);
+  await editor.getByLabel('API name', { exact: true }).fill(`P42_${process.env.CANDIDATE_RUN_ID}`);
+  await editor.getByLabel('Visibility', { exact: true }).selectOption('Everyone');
+  await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
+  const stage = editor.getByRole('group', { name: 'Filter 1', exact: true });
+  await stage.getByLabel('Field', { exact: true }).selectOption('StageName');
+  await stage.getByLabel('Operator', { exact: true }).selectOption('equals');
+  await stage.getByRole('checkbox', { name: 'Qualify', exact: true }).check();
+  await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
+  const prefix = editor.getByRole('group', { name: 'Filter 2', exact: true });
+  await prefix.getByLabel('Field', { exact: true }).selectOption('Name');
+  await prefix.getByLabel('Operator', { exact: true }).selectOption('startsWith');
+  await prefix.getByLabel('Value', { exact: true }).fill(name);
+  await editor.getByLabel('Sort by', { exact: true }).selectOption('Name');
+  await editor.getByLabel('Sort direction', { exact: true }).selectOption('DESC');
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  const picker = page.getByLabel('List view', { exact: true });
+  await expect(picker).toHaveValue(/00B[A-Za-z0-9]{15}/);
+  const viewId = await picker.inputValue();
+  const rows = page.getByRole('table', { name: 'Opportunities', exact: true }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(`${name} Z`);
+  await expect(rows.nth(1)).toContainText(`${name} A`);
+  await page.locator('.p-sidebar-bottom button').click();
+  await expect(page).toHaveURL(/#\/signed-out/);
+  await signIn(page, users.restricted, '#/o/Opportunity');
+  await page.locator('header select').first().selectOption('en_US');
+  await expect(picker.getByRole('option', { name, exact: true })).toHaveCount(1);
+  await picker.selectOption(viewId);
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(`${name} Z`);
+  await expect(rows.nth(1)).toContainText(`${name} A`);
+  await expect(page.getByRole('button', { name: 'Edit view', exact: true })).toBeDisabled();
+  await page.locator('.p-sidebar-bottom button').click();
+  await expect(page).toHaveURL(/#\/signed-out/);
+  await signIn(page, users.admin, '#/o/Opportunity');
+  await picker.selectOption(viewId);
+  await page.getByRole('button', { name: 'Edit view', exact: true }).click();
+  await editor.getByRole('button', { name: 'Delete view', exact: true }).click();
+  await editor.getByRole('group', { name: 'Delete this list view?', exact: true }).getByRole('button', { name: 'Delete view', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(picker.getByRole('option', { name, exact: true })).toHaveCount(0);
+});
