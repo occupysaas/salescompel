@@ -134,10 +134,10 @@ func TestOpportunityNullShareLevel(t *testing.T) {
 	setOWD(t, f, "Account", "None")
 	setOWD(t, f, "Opportunity", "None")
 	id := sharedOpportunity(t, f, f.user, f.account)
-	share := mustCreate(t, f, f.user, "AccountShare", map[string]any{"AccountId": f.account, "UserOrGroupId": reader, "AccountAccessLevel": "Read"})
+	share := mustCreate(t, f, f.user, "AccountShare", map[string]any{"AccountId": f.account, "UserOrGroupId": reader, "AccountAccessLevel": "Read", "OpportunityAccessLevel": "None"})
 	var level *string
 	if e := f.s.pool.QueryRow(context.Background(), "SELECT opportunity_access_level FROM sc_sharing.shares WHERE tenant_id=$1 AND id=$2", f.tenant, share).Scan(&level); e != nil || level == nil || *level != "None" {
-		t.Fatalf("D38-07 default %v %v", level, e)
+		t.Fatalf("stored level %v %v", level, e)
 	}
 	if _, e := f.s.pool.Exec(context.Background(), "UPDATE sc_sharing.shares SET opportunity_access_level=NULL WHERE tenant_id=$1 AND id=$2", f.tenant, share); e != nil {
 		t.Fatal(e)

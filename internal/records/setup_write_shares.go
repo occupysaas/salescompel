@@ -128,11 +128,7 @@ func (w setupWriter) createShare(object string, shape shareShape, parent Object,
 		col := s[:strings.Index(s, "=")]
 		cols = append(cols, col)
 		vals = append(vals, args[i])
-		// The None fallback belongs only to the INSERT. A repeated share
-		// preserves omitted child levels, including opportunity access.
-		if col == "opportunity_access_level" && data["OpportunityAccessLevel"] == nil {
-			continue
-		}
+		// A repeated share preserves omitted child levels (D34-06).
 		updates = append(updates, col+"=excluded."+col)
 	}
 	marks := make([]string, len(vals))
@@ -200,8 +196,11 @@ func (w setupWriter) shareLevels(shape shareShape, parent Object, data map[strin
 	}
 	for _, f := range shape.children {
 		v, ok := data[f]
+		// The trial refuses an AccountShare insert without an opportunity
+		// level, new or repeated, despite describe's defaultedOnCreate
+		// (D38-07, observed 2026-12-03).
 		if required && f == "OpportunityAccessLevel" && (!ok || v == nil) {
-			v, ok = "None", true
+			return nil, nil, fieldProblem("REQUIRED_FIELD_MISSING", "missing required field: [OpportunityAccessLevel]", f)
 		}
 		if ok {
 			sets, args = append(sets, childColumns[f]+"=$"+itoa(len(args)+1)), append(args, v)

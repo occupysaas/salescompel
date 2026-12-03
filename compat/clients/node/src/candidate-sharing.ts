@@ -164,6 +164,7 @@ export async function sharingFlows(c: GateContext, o: Options) {
       AccountId: account,
       UserOrGroupId: peer.id,
       AccountAccessLevel: "Read",
+      OpportunityAccessLevel: "None",
     });
     check("s7", share.success);
     check("s8", (await peer.conn.query(q)).totalSize === 1);

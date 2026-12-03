@@ -181,15 +181,15 @@ are outside the approved snapshot subset.
 
 | Question | Decision | Status | Source / reason |
 | --- | --- | --- | --- |
-| Must insert explicitly supply OpportunityAccessLevel? | No. The field is defaulted on create; do not introduce a required-input check. | documented | [AccountShare][accountshare] marks it `Defaulted on create`, Create and Update; non-nullability alone does not mean caller-supplied. |
-| Omitted new value / legacy NULL | Candidate stores/defaults `None`; legacy NULL grants no opportunity access. New owner-rule opportunity access also defaults to `None`. | assumed | Approved spec's fallback; [AccountShare][accountshare] does not identify the omitted-input default. Do not infer `Edit` from D38-04 for stored shares. |
+| Must insert explicitly supply OpportunityAccessLevel? | Yes, despite describe's `defaultedOnCreate`. An insert that omits it, new or repeated, is `REQUIRED_FIELD_MISSING` `missing required field: [OpportunityAccessLevel]` with field `OpportunityAccessLevel`. CaseAccessLevel may be omitted. An update that omits it keeps the stored level. | observed | Trial observation, 2026-12-03. Supersedes the earlier `documented` reading of [AccountShare][accountshare]. |
+| Legacy NULL / owner rules | Legacy NULL grants no opportunity access. New owner-rule opportunity access defaults to `None`. | assumed | Approved spec's fallback; owner rules are not written through the AccountShare API. |
 | Values and Salesforce restrictions | `None`, `Read`, `Edit`; Salesforce describes a floor at Opportunity OWD and disallows changing the account owner's row via API. | documented | [AccountShare][accountshare]; these source restrictions do not make an omitted input required. Candidate visibility/enforcement follows the approved sharing design. |
 
 ### D38-08 Implicit Account read and ControlledByParent contacts.
 
 | Question | Decision | Status | Source / reason |
 | --- | --- | --- | --- |
-| Does implicit Account read via an owned opportunity open that account's ControlledByParent contacts? | Yes. Ownership grants implicit Read on the Account; that Account Read also opens its ControlledByParent contacts. | assumed | Candidate sharing-predicate composition; pending trial observation (G38-07). |
+| Does implicit Account read via an owned opportunity open that account's ControlledByParent contacts? | Yes. Ownership grants implicit Read on the Account; that Account Read also opens its ControlledByParent contacts. | observed | Trial observation, 2026-12-03 (G38-07). |
 
 ## Implemented candidate behavior
 
@@ -204,7 +204,7 @@ this documentation task does not rerun or certify those implementation suites.
 | D38-01–04 | Opportunity, read-only OpportunityStage, OpportunityContactRole and read-only OpportunityHistory are cataloged. New and upgraded tenants get fixed stages, picklists, permissions and layouts; Opportunity OWD starts at Edit. Edited default layouts are preserved. | [Catalog seeds](../../internal/metadata/seed_opportunity.go), [upgrade tests](../../internal/migration/opportunities_test.go), [catalog/API tests](../../internal/platform/opportunity_catalog_test.go). |
 | D38-05–06 | Records-service hooks accept unrestricted stages, derive flags/category, default Probability on create or actual stage change, and preserve an explicit Probability. History snapshots are transactional; no-op/nontracked updates add none. History writes and derived-field writes are refused. Account deletion is restricted while opportunities exist. | [Hooks](../../internal/records/opportunity.go), [write tests](../../internal/platform/opportunity_write_test.go), [history/security tests](../../internal/platform/opportunity_history_test.go). G38-02/05/06 remain intentional limits. |
 | Contact roles | Primary writes clear other primaries atomically, with parent-before-child locking. Writes require Opportunity Edit and Contact Read; hidden/missing requested parents return INVALID_CROSS_REFERENCE_KEY. Opportunity/Contact deletion cascades roles; Opportunity deletion also removes history and manual shares. | [Hooks](../../internal/records/opportunity.go), [concurrency tests](../../internal/platform/opportunity_concurrency_test.go), [lookup tests](../../internal/platform/opportunity_sharing_review_test.go), [deletion tests](../../internal/platform/opportunity_history_test.go). |
-| D38-07–08 | Opportunity access follows its OWD, ownership, hierarchy, manual shares, AccountShare opportunity levels, account-owner role levels and owner rules. Legacy NULL share levels grant none; new omitted levels default to None, while re-sharing with an omitted level preserves the existing level. Delete requires owner-level access. Opportunity readers through ownership/hierarchy/shares/rules gain implicit Account Read; ownership also opens that Account's ControlledByParent contacts (D38-08, assumed; G38-07). | [Sharing predicates](../../internal/soql/sharing.go), [sharing tests](../../internal/platform/opportunity_sharing_test.go), [API/query-path tests](../../internal/platform/opportunity_sharing_paths_test.go), [sharing follow-ups](../../internal/platform/opportunity_sharing_review_test.go). |
+| D38-07–08 | Opportunity access follows its OWD, ownership, hierarchy, manual shares, AccountShare opportunity levels, account-owner role levels and owner rules. Legacy NULL share levels grant none; an AccountShare insert without OpportunityAccessLevel is REQUIRED_FIELD_MISSING, and an update that omits it keeps the stored level. Delete requires owner-level access. Opportunity readers through ownership/hierarchy/shares/rules gain implicit Account Read; ownership also opens that Account's ControlledByParent contacts (D38-08, observed). | [Sharing predicates](../../internal/soql/sharing.go), [sharing tests](../../internal/platform/opportunity_sharing_test.go), [API/query-path tests](../../internal/platform/opportunity_sharing_paths_test.go), [sharing follow-ups](../../internal/platform/opportunity_sharing_review_test.go). |
 | Child security | Contact-role and history reads follow the parent Opportunity. History values require corresponding Opportunity field read permissions, including queries, subqueries and aggregates. | [Permission mapping](../../internal/policy/permissions.go), [history tests](../../internal/platform/opportunity_history_test.go). |
 | Application | The Opportunities tab opens the live list. Record pages show a metadata-driven sales path, a Won/Lost close dialog, Contact Roles and newest-first history; Account and Contact get their related lists. Path controls support localization, keyboard focus and RTL; path state stays outside layout JSON. | [Path](../../web/src/records/SalesPath.vue), [state tests](../../web/test/path-state.test.ts), [render tests](../../web/test/sales-path.test.ts). Browser interactions await CI below. |
 
@@ -285,7 +285,7 @@ The maintainer supplied captures from an authorized Salesforce trial reporting O
 | D38-05 | Probability, history insert and read-only field responses are recorded above. Unknown and inactive stage writes returned 204; inactive Prospecting derived Probability 0, and unknown history stored `No Such Stage / 0 / Omitted`. | observed |
 | D38-06 | A history row on create and every tracked change, newest first; probability and forecast changes add rows. | observed |
 | D38-07 | AccountShare.OpportunityAccessLevel is not nillable and is defaultedOnCreate. | observed |
-| D38-07 omission | The stored value on omission was not observed; candidate `None` remains a fallback. | assumed |
+| D38-07 omission | Superseded on 2026-12-03: omission is refused, see below. | observed |
 
 Findings retained for later plans, with no implementation in this follow-up:
 
@@ -296,7 +296,28 @@ Findings retained for later plans, with no implementation in this follow-up:
 - **Observed:** the Name label differs, and OpportunityHistory exposes `PrevAmount`, `PrevCloseDate` and `ExpectedRevenue`, outside our subset.
 - **Documented:** stages are admin-editable at Setup → Object Manager → Opportunity → Stage ([editing stages](https://help.salesforce.com/s/articleView?id=000384827&language=en_US&type=1)). Candidate stages remain fixed; a future plan could expose editing.
 - The six-stage default is **observed only**. No Salesforce documentation found lists it. The earlier classic ten-stage baseline came from an article about Salesforce Classic defaults, not this trial's default.
-- **G38-07** implicit contact access and the AccountShare omission default are still unobserved (`assumed` candidate behavior). History update/delete error strings are also `assumed` by analogy, not captured.
+- **G38-07** implicit contact access and the AccountShare omission behavior were observed on 2026-12-03, below. History update/delete error strings are still `assumed` by analogy, not captured.
+
+## Trial observation, 2026-12-03
+
+Same Base Edition trial, REST API **62.0**, an admin and a second user with
+the Standard User profile and no role. The admin briefly set Account,
+Opportunity and Case OWD to Private through the Metadata API, created two
+admin-owned accounts with one contact each, and gave the second user an
+opportunity on the first account only. Settings, the permission set
+assignment and records were restored or deleted afterwards. No credentials,
+record IDs or org identifiers are published here.
+
+| Contract | Finding | Evidence |
+| --- | --- | --- |
+| D38-08 / G38-07 | The opportunity owner reads the first account (`UserRecordAccess` MaxAccessLevel `Read`) and its ControlledByParent contact (`Read`). The second account and its contact are invisible; GET returns 404 `NOT_FOUND` `The requested resource does not exist`. Salesforce stores an `ImplicitParent` AccountShare row: AccountAccessLevel `Read`, OpportunityAccessLevel `None`, ContactAccessLevel `None`. | observed |
+| D38-07 | Insert without OpportunityAccessLevel: HTTP 400 `REQUIRED_FIELD_MISSING`, `missing required field: [OpportunityAccessLevel]`, fields `["OpportunityAccessLevel"]`, with or without CaseAccessLevel. Insert without CaseAccessLevel succeeded and stored `None`. A repeated insert for the same grantee also requires it, and when supplied updates the same row ID. PATCH with only AccountAccessLevel kept the stored opportunity level. A Manual share with OpportunityAccessLevel `None` still opened the account's ControlledByParent contact. | observed |
+| ContactAccessLevel | With Contact OWD ControlledByParent, the Manual row's stored ContactAccessLevel followed AccountAccessLevel (`Read`, then `Edit`) without being supplied (G38-10). | observed |
+| OWD coupling | Setting Account OWD to Private while Opportunity is Public Read/Write and Case is Public Read/Write/Transfer was refused: `ReadWrite is not a valid sharing model for Opportunity when Account sharing model is Private` and the matching Case message (G38-09). OWD changes applied asynchronously, about a minute after the deploy. | observed |
+
+Confounder: the trial assigns new users a `GeneralUsers` permission set with
+View All on Account and Contact. The visibility results above were taken
+with that assignment removed; it was reassigned afterwards.
 
 ## Gaps
 
@@ -304,12 +325,14 @@ Findings retained for later plans, with no implementation in this follow-up:
 | --- | --- | --- | --- |
 | G38-01 | Editable stages | assumed | Plan 38 fixes the D38-01 list. Plan 35 owns metadata deploy/retrieve for future stage/sales-process customization; [stage mapping][mapping] documents admin editing. Record types and guidance remain outside scope. |
 | G38-02 | Account delete does not cascade | observed gap | Intentional candidate divergence: refuse Account delete while opportunities exist. Plan 30 owns access-checked cascading, share cleanup, recycle bin and undelete. [Salesforce account deletion][delete-account] documents related-record deletion. |
-| G38-03 | Trial org observation partly resolved | observed / assumed | The 2026-12-02 trial establishes stages, describe tuples, picklists, OWD, errors and history. AccountShare omission value and implicit contact access remain unobserved; update/delete history refusals remain assumed by analogy. |
+| G38-03 | Trial org observation partly resolved | observed / assumed | The 2026-12-02 and 2026-12-03 trial sessions establish stages, describe tuples, picklists, OWD, errors, history, AccountShare omission and implicit contact access. Update/delete history refusals remain assumed by analogy. |
 | G38-04 | Changelog review incomplete | assumed | Readable [change log][changes] reviewed, but [object][objects-changes] and [Sales][sales-changes] indexes returned only shells. Maintainer browser review must finish the 2026-12-01–02 window for the three objects and Path. |
 | G38-05 | Forecast category is read-only in the candidate | observed gap | [Salesforce permits owner edits][mapping]; approved Plan 38 derives the value from stage and refuses writes. Revisit with future forecasting scope; don't claim this refusal is Salesforce parity. |
 | G38-06 | Closing-date automation outside the selected contract | observed gap | [Opportunity Fields][fields] describes moving a future CloseDate to the current UTC date when closing won. The approved hook only derives stage flags/category/probability. Record this compatibility limit for maintainer follow-up; do not silently add date automation in later tasks. |
-| G38-07 | Implicit Account read opens ControlledByParent contacts | assumed | Pending authorized trial observation of D38-08: own an opportunity on another user's private Account, then query that Account and its ControlledByParent contacts. Candidate tests prove implementation behavior, not Salesforce parity. |
+| G38-07 | Implicit Account read opens ControlledByParent contacts | observed, resolved | Observed 2026-12-03; candidate behavior matches. |
 | G38-08 | Path record-level edit visibility (G36-16) | assumed | UserRecordAccess is not implemented. Path actions use Opportunity and StageName describe updateable flags and can show for share-limited users. A refused save displays the localized edit-denied message and reloads the record. This deviates from spec Review Focus 4 ("sees no path actions") for share-limited editors. The maintainer accepted the deviation until UserRecordAccess exists. Task 5 and final-review rulings; see G36-16 in the [Plan 36 compatibility record](plan-36-application-shell.md). |
+| G38-09 | OWD coupling not enforced | observed gap | Salesforce refuses a Private Account OWD while Opportunity or Case is more open. The candidate's OWD setter checks only the Contact combination (D34-16), not Opportunity or Case. Revisit with the sharing settings admin surface. |
+| G38-10 | ControlledByParent ContactAccessLevel not mirrored | observed gap | Salesforce stores a Manual AccountShare's ContactAccessLevel equal to AccountAccessLevel when Contact OWD is ControlledByParent; the candidate stores the supplied or omitted value. Contact visibility is unaffected because ControlledByParent follows Account access; only the AccountShare field value differs. |
 
 ## Sources
 

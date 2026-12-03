@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -44,37 +45,57 @@ func TestOpportunityContactRoleRequestedLookupErrors(t *testing.T) {
 	wantCode(t, "requested read-only parent", e, "INSUFFICIENT_ACCESS_OR_READONLY")
 }
 
-func TestOpportunityAccountShareConflictPreservesOmittedLevel(t *testing.T) {
+// D38-07 (observed 2026-12-03): an AccountShare insert without
+// OpportunityAccessLevel is refused, for a new grantee and for a repeated
+// share alike; an update that omits it keeps the stored level.
+func TestOpportunityAccountShareRequiresOpportunityLevel(t *testing.T) {
 	f := newWriteFixture(t)
 	peer := sharingUser(t, f, "opp-conflict-peer", "Standard User")
 	setOWD(t, f, "Account", "None")
 	setOWD(t, f, "Contact", "None")
 	setOWD(t, f, "Opportunity", "None")
 	opp := sharedOpportunity(t, f, f.user, f.account)
-	data := map[string]any{"AccountId": f.account, "UserOrGroupId": peer, "AccountAccessLevel": "Read", "ContactAccessLevel": "Read", "OpportunityAccessLevel": "Edit"}
+	data := map[string]any{"AccountId": f.account, "UserOrGroupId": peer, "AccountAccessLevel": "Read"}
+	missing := func(label string) {
+		t.Helper()
+		_, e := createAs(t, f, f.user, "AccountShare", data)
+		wantCode(t, label, e, "REQUIRED_FIELD_MISSING")
+		if !strings.Contains(e.Error(), "missing required field: [OpportunityAccessLevel]") {
+			t.Fatalf("%s: %v", label, e)
+		}
+	}
+	missing("new share without opportunity level")
+	data["OpportunityAccessLevel"] = nil
+	missing("new share with null opportunity level")
+	data["ContactAccessLevel"], data["OpportunityAccessLevel"] = "Read", "Edit"
 	id := mustCreate(t, f, f.user, "AccountShare", data)
 	delete(data, "OpportunityAccessLevel")
 	delete(data, "ContactAccessLevel")
-	again := mustCreate(t, f, f.user, "AccountShare", data)
-	if again != id {
+	missing("repeated share without opportunity level")
+	stored := func(wantOpp, wantContact string) {
+		t.Helper()
+		var level, contact string
+		if e := f.s.pool.QueryRow(context.Background(), "SELECT opportunity_access_level,contact_access_level FROM sc_sharing.shares WHERE tenant_id=$1 AND id=$2", f.tenant, id).Scan(&level, &contact); e != nil || level != wantOpp || contact != wantContact {
+			t.Fatalf("stored %q/%q, want %q/%q: %v", level, contact, wantOpp, wantContact, e)
+		}
+	}
+	stored("Edit", "Read")
+	opportunityEdit(t, f, peer, opp, true)
+	// A repeated share that names the opportunity level updates the same row
+	// and keeps an omitted contact level.
+	data["OpportunityAccessLevel"] = "Read"
+	if again := mustCreate(t, f, f.user, "AccountShare", data); again != id {
 		t.Fatal("duplicate created a different share", id, again)
 	}
-	var level, contact string
-	if e := f.s.pool.QueryRow(context.Background(), "SELECT opportunity_access_level,contact_access_level FROM sc_sharing.shares WHERE tenant_id=$1 AND id=$2", f.tenant, id).Scan(&level, &contact); e != nil || level != "Edit" || contact != "Read" {
-		t.Fatalf("stored %q/%q: %v", level, contact, e)
+	stored("Read", "Read")
+	// An update that omits the opportunity level keeps it.
+	if e := updateAs(t, f, f.user, "AccountShare", id, map[string]any{"AccountAccessLevel": "Edit"}); e != nil {
+		t.Fatal(e)
 	}
-	opportunityEdit(t, f, peer, opp, true)
+	stored("Read", "Read")
 	data["OpportunityAccessLevel"] = "None"
 	mustCreate(t, f, f.user, "AccountShare", data)
 	opportunityVisible(t, f, peer, opp, false)
-	// A genuinely new row still defaults to None.
-	other := sharingUser(t, f, "opp-conflict-new", "Standard User")
-	data["UserOrGroupId"] = other
-	delete(data, "OpportunityAccessLevel")
-	fresh := mustCreate(t, f, f.user, "AccountShare", data)
-	if e := f.s.pool.QueryRow(context.Background(), "SELECT opportunity_access_level FROM sc_sharing.shares WHERE tenant_id=$1 AND id=$2", f.tenant, fresh).Scan(&level); e != nil || level != "None" {
-		t.Fatalf("new row %q: %v", level, e)
-	}
 }
 
 func TestOpportunityContactRoleDefaultRefusalMessage(t *testing.T) {

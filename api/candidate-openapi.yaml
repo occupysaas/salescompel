@@ -2565,7 +2565,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AccountShareCreate"
-      description: "Plan 34 share object: available while Account is Private or Public Read Only; the owner, users above the owner and Modify All holders write Manual rows. OpportunityAccessLevel and CaseAccessLevel are stored, not enforced."
+      description: "Plan 34 share object: available while Account is Private or Public Read Only; the owner, users above the owner and Modify All holders write Manual rows. OpportunityAccessLevel is required on insert and grants opportunity access (Plan 38); CaseAccessLevel is stored, not enforced."
   /services/data/v65.0/sobjects/AccountShare/{recordId}:
     get:
       operationId: candidateReadAccountShare
@@ -7392,6 +7392,7 @@ components:
         - AccountId
         - UserOrGroupId
         - AccountAccessLevel
+        - OpportunityAccessLevel
       properties:
         AccountId:
           type: string
@@ -7411,13 +7412,11 @@ components:
                 - Edit
             - type: "null"
         OpportunityAccessLevel:
-          description: Omission defaults to None (D38-07).
-          anyOf:
-            - enum:
-                - None
-                - Read
-                - Edit
-            - type: "null"
+          description: Required on every insert, including a repeated share; omission or null is REQUIRED_FIELD_MISSING (D38-07, observed).
+          enum:
+            - None
+            - Read
+            - Edit
         CaseAccessLevel:
           anyOf:
             - enum:

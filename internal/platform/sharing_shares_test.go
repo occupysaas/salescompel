@@ -63,12 +63,12 @@ func TestManualShares(t *testing.T) {
 	if code, _ = peer.do("PATCH", "sobjects/Account/"+acct, `{"Name":"Before share"}`, false); code != 403 {
 		t.Fatalf("peer edited before the share: %d", code)
 	}
-	manual := owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+peer.user+`","AccountAccessLevel":"Edit","ContactAccessLevel":"Read"}`)
+	manual := owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+peer.user+`","AccountAccessLevel":"Edit","ContactAccessLevel":"Read","OpportunityAccessLevel":"None"}`)
 	if code, body = peer.do("PATCH", "sobjects/Account/"+acct, `{"Name":"After share"}`, false); code != 204 {
 		t.Fatalf("Edit share didn't grant edit: %d %v", code, body)
 	}
 	// Sharing again with the same grantee updates the existing row.
-	if again := owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+peer.user+`","AccountAccessLevel":"Edit","ContactAccessLevel":"Edit"}`); again != manual {
+	if again := owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+peer.user+`","AccountAccessLevel":"Edit","ContactAccessLevel":"Edit","OpportunityAccessLevel":"None"}`); again != manual {
 		t.Fatalf("re-share made %s, want %s", again, manual)
 	}
 	parts := []string{owner.user + ":All:Owner", peer.user + ":Edit:Manual"}
@@ -99,7 +99,7 @@ func TestShareToGroups(t *testing.T) {
 	group := f.created("Group", `{"Name":"Deal desk","DeveloperName":"Deal_desk"}`)
 	f.created("GroupMember", `{"GroupId":"`+group+`","UserOrGroupId":"`+member.user+`"}`)
 	acct := owner.created("Account", `{"Name":"Group shared"}`)
-	owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+group+`","AccountAccessLevel":"Read"}`)
+	owner.created("AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+group+`","AccountAccessLevel":"Read","OpportunityAccessLevel":"None"}`)
 	if got := rowsOf(t, member, "SELECT Name FROM Account", "Name"); got != "Group shared" {
 		t.Fatalf("group member sees %q", got)
 	}
@@ -116,7 +116,7 @@ func TestShareToGroups(t *testing.T) {
 	f.do("PATCH", "sobjects/User/"+low.user, `{"UserRoleId":"`+rep+`"}`, false)
 	ras := f.one("SELECT Id FROM Group WHERE Type = 'RoleAndSubordinates' AND RelatedId = '"+vp+"'", "Id")
 	acct2 := owner.created("Account", `{"Name":"Role shared"}`)
-	owner.created("AccountShare", `{"AccountId":"`+acct2+`","UserOrGroupId":"`+ras+`","AccountAccessLevel":"Read"}`)
+	owner.created("AccountShare", `{"AccountId":"`+acct2+`","UserOrGroupId":"`+ras+`","AccountAccessLevel":"Read","OpportunityAccessLevel":"None"}`)
 	for who, fx := range map[string]readFixture{"rep below the role": low, "CEO above the role": boss} {
 		if got := rowsOf(t, fx, "SELECT Name FROM Account", "Name"); got != "Role shared" {
 			t.Errorf("%s sees %q", who, got)

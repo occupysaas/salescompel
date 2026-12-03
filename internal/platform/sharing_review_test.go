@@ -103,7 +103,7 @@ func TestOwnerShareRowsAndInactiveGrantees(t *testing.T) {
 	if code, body := f.do("PATCH", "sobjects/User/"+gone, `{"IsActive":false}`, false); code != 204 {
 		t.Fatal(code, body)
 	}
-	code, body = owner.do("POST", "sobjects/AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+gone+`","AccountAccessLevel":"Read"}`, false)
+	code, body = owner.do("POST", "sobjects/AccountShare", `{"AccountId":"`+acct+`","UserOrGroupId":"`+gone+`","AccountAccessLevel":"Read","OpportunityAccessLevel":"None"}`, false)
 	if code != 400 || !strings.Contains(fmt.Sprint(body), "INACTIVE_OWNER_OR_USER") {
 		t.Fatalf("share to an inactive user: %d %v", code, body)
 	}
