@@ -16,7 +16,7 @@ type opportunityParentBarrierTx struct {
 }
 
 func (tx opportunityParentBarrierTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	if sql == "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE" {
+	if sql == "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE" {
 		close(tx.reached)
 	}
 	return tx.Tx.QueryRow(ctx, sql, args...)

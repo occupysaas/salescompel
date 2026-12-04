@@ -122,7 +122,9 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 func hookRow(ctx context.Context, db database, p Principal, o Object, id string, lock bool) (map[string]any, error) {
 	suffix := ""
 	if lock {
-		suffix = " FOR UPDATE"
+		// The lock an UPDATE takes itself. FOR UPDATE would also hold up the
+		// foreign key check of a lookup to this row, and can deadlock with it.
+		suffix = " FOR NO KEY UPDATE"
 	}
 	var raw []byte
 	if err := db.QueryRow(ctx, "SELECT to_jsonb(r) FROM "+o.TableSQL()+" r WHERE tenant_id=$1 AND id=$2"+suffix, p.Tenant, id).Scan(&raw); err != nil {
