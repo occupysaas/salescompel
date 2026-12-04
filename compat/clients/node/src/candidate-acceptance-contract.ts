@@ -186,6 +186,10 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "search/admin",
     "search/restricted",
     "search/security",
+    "reports/admin",
+    "reports/restricted",
+    "reports/folders",
+    "reports/broken-filter",
   ],
   schema: [
     "schema/provision",
