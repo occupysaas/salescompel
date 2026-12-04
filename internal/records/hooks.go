@@ -59,8 +59,9 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	if err != nil {
 		return "", err
 	}
+	var hidden map[string]any
 	if op == "create" {
-		applyDefaults(o, data)
+		hidden = defaultsFor(p, o, data)
 	}
 	if err = Validate(p, object, data, op == "create"); err != nil {
 		if h.ValidationError != nil {
@@ -69,6 +70,7 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 		return "", err
 	}
 	caller := maps.Clone(data)
+	maps.Copy(data, hidden) // stored like hook-added values, below
 	if h.Before != nil {
 		if err = h.Before(ctx, db, p, op, id, data); err != nil {
 			return "", err
