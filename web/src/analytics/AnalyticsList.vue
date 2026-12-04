@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { onMounted, onBeforeUnmount, reactive } from 'vue';
+import { t, language, languages } from '../i18n';
+import { AnalyticsListState } from './state.ts';
+import { formatMeasure } from './format.ts';
+import type { Kind } from './api.ts';
+const props = defineProps<{ kind: Kind; state?: AnalyticsListState }>();
+const state = reactive(props.state ?? new AnalyticsListState(props.kind));
+onMounted(() => { void state.load(); });
+onBeforeUnmount(() => state.cancel());
+const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US';
+</script>
+<template>
+  <section :aria-busy="state.loading">
+    <h1 tabindex="-1">{{ t(`analytics.${kind}`) }}</h1>
+    <form class="analytics-filters" @submit.prevent="state.load()">
+      <label>{{ t('analytics.folder') }}
+        <select v-model="state.folder" @change="state.load()">
+          <option value="">{{ t('analytics.all') }}</option>
+          <option value="Private">{{ t('analytics.private') }}</option>
+          <option value="Public">{{ t('analytics.public') }}</option>
+        </select>
+      </label>
+      <label>{{ t('analytics.search') }}<input v-model="state.query" type="search" /></label>
+      <button type="submit">{{ t('analytics.search') }}</button>
+    </form>
+    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <p v-if="state.error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+      <button @click="state.load()">{{ t('app.retry') }}</button>
+    </p>
+    <div v-if="state.rows.length" class="p-table-wrap">
+      <table>
+        <caption>{{ t(`analytics.${kind}`) }}</caption>
+        <thead><tr><th scope="col">{{ t('analytics.name') }}</th><th scope="col">{{ t('analytics.folder') }}</th><th scope="col">{{ t('analytics.modified') }}</th><th scope="col">{{ t('analytics.actions') }}</th></tr></thead>
+        <tbody><tr v-for="row in state.rows" :key="row.id">
+          <td><RouterLink v-if="kind === 'reports'" :to="`/analytics/reports/${encodeURIComponent(row.id)}`"><bdi>{{ row.label }}</bdi></RouterLink><bdi v-else>{{ row.label }}</bdi></td>
+          <td>{{ t(row.folder === 'Private' ? 'analytics.private' : 'analytics.public') }}</td>
+          <td><bdi>{{ formatMeasure(row.lastModifiedDate, 'datetime', locale()) }}</bdi></td>
+          <td><RouterLink v-if="kind === 'reports' && row.canEdit" :to="`/analytics/reports/${encodeURIComponent(row.id)}/edit`">{{ t('analytics.edit') }}</RouterLink></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <p v-else-if="!state.loading && !state.error" role="status">{{ t('analytics.empty') }}</p>
+  </section>
+</template>
+<style scoped>
+.analytics-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-block: 1rem; }
+.analytics-filters label { display: grid; gap: .3rem; }
+th, td { text-align: start; }
+</style>

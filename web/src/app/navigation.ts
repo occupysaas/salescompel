@@ -27,7 +27,7 @@ export function previewDestination(path: string): string {
 
 const planned = (key: string, children?: NavItem[]): NavItem => ({
   key, label: key === 'accounts' || key === 'contacts' ? `nav.${key}` : `preview.nav.${key}`,
-  state: 'planned', ...(destinations[key] ? { object: destinations[key] } : {}),
+  state: key === 'analytics' ? 'live' : 'planned', ...(key === 'analytics' ? { path: '/analytics' } : {}), ...(destinations[key] ? { object: destinations[key] } : {}),
   ...(children ? { children } : {}),
 });
 const subitems = (key: string, extras: string[]) => planned(key, extras.map(key => planned(key)));
@@ -50,6 +50,7 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
     const object = available.find(o => o.name.toLowerCase() === item.object?.toLowerCase());
     const currentEligible = !!object && !seen.has(object.name);
     if (object) seen.add(object.name);
+    if (item.key === 'analytics') return { ...item, state: 'live', path: '/analytics', currentEligible: false };
     return { ...item, currentEligible, state: object ? 'live' : 'planned',
       path: object ? `/o/${encodeURIComponent(object.name)}` : undefined,
       ...(item.children ? { children: map(item.children) } : {}),

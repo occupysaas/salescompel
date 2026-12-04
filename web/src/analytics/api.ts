@@ -1,0 +1,35 @@
+import { api } from '../api.ts';
+export type Folder = '' | 'Private' | 'Public';
+export interface Measure { path: string; function: 'SUM' | 'AVG' | 'MIN' | 'MAX' }
+export interface Grouping { path: string; order: 'ASC' | 'DESC'; dateGranularity?: string }
+export interface Definition {
+  object: string; format: 'Tabular' | 'Summary'; columns: string[];
+  scope: 'Everything' | 'Mine'; measures?: Measure[] | null; groupings?: Grouping[] | null;
+  filters?: { field: string; operation: string; value: string }[] | null;
+  sortPath?: string; sortDirection?: string; showDetails?: boolean;
+}
+export interface AnalyticsRow {
+  id: string; label: string; description: string; folder: 'Private' | 'Public';
+  ownedByMe: boolean; canEdit: boolean; lastModifiedDate: string;
+}
+export interface Report extends AnalyticsRow { definition: Definition; lastRunDate: string | null }
+export interface Column { path: string; label: string; type: string }
+export interface ReportField extends Column { groupable: boolean; aggregatable: string[]; children: boolean }
+export type Cell = string | number | boolean | null | { id: string; name: string | null };
+export interface Totals { count: number; measures: (string | null)[] }
+export interface Group extends Totals { key: string[]; label: string[]; groups: Group[]; rows: Cell[][] | null }
+export interface Result {
+  columns: Column[]; hiddenColumns: string[]; groupings: Grouping[] | null;
+  groups: Group[]; rows: Cell[][] | null; total: Totals; truncated: boolean;
+}
+export type Kind = 'reports' | 'dashboards';
+export function listPath(kind: Kind, folder: Folder, query: string): string {
+  const params = new URLSearchParams();
+  if (folder) params.set('folder', folder);
+  if (query) params.set('q', query);
+  return `candidate/${kind}${params.size ? `?${params}` : ''}`;
+}
+export const reportPath = (id: string) => `candidate/reports/${encodeURIComponent(id)}`;
+export const loadReport = (id: string): Promise<Report> => api(reportPath(id));
+export const runReport = (id: string): Promise<Result> => api(`${reportPath(id)}/run`, 'POST');
+export const reportFields = (object: string): Promise<ReportField[]> => api(`candidate/reports/fields?object=${encodeURIComponent(object)}`);
