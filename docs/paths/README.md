@@ -19,6 +19,12 @@ Plans 37, 38 and 40 are independent track C items; Plan 42 follows 36 in
 track A. All remain subject to the live claim rules below. Plan 39 still
 needs 38, Plan 41 needs 37 and 38, and Plan 43 needs 42.
 
+[Plan 42's implementation record](../compat/plan-42-list-views-search.md)
+documents saved list views, search and recent records. Plan 43 becomes
+unblocked once Plan 42 merges and [#32](https://github.com/occupysaas/salescompel/issues/32)
+closes, subject to live claims and track A rules. Full Plan 42 CI verification
+is pending; this record does not declare Plan 43 free before that merge.
+
 [Plan 36's implementation record](../compat/plan-36-application-shell.md)
 tracks the parallel acceptance tasks and pending maintainer visual review;
 Plan 13's visual acceptance item remains open. This documentation update

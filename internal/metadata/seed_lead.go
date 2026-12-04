@@ -59,7 +59,7 @@ func leadObject() Object {
 			fields[i].DefaultedOnCreate = true
 		}
 	}
-	return Object{Name: "Lead", Label: "Lead", PluralLabel: "Leads", Prefix: "00Q", Standard: true, Schema: "public", Table: "leads", Fields: append(fields, OwnerField()),
+	return Object{Name: "Lead", Searchable: true, Label: "Lead", PluralLabel: "Leads", Prefix: "00Q", Standard: true, Schema: "public", Table: "leads", Fields: append(fields, OwnerField()),
 		Createable: true, Updateable: true, Deletable: true, Queryable: true}
 }
 

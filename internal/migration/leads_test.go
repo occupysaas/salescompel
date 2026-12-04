@@ -15,7 +15,7 @@ import (
 	"salescompel/internal/recordid"
 )
 
-// leadUpgrade upgrades two tenants that existed before migration 12.
+// leadUpgrade upgrades two tenants that existed before migration 14.
 func leadUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	t.Helper()
 	p := testPool(t)
@@ -26,7 +26,7 @@ func leadUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	if _, e := p.Exec(ctx, "INSERT INTO tenants VALUES('lead-old'),('lead-other')"); e != nil {
 		t.Fatal(e)
 	}
-	if e := up(ctx, p, manifest()[:11]); e != nil {
+	if e := up(ctx, p, manifest()[:13]); e != nil {
 		t.Fatal(e)
 	}
 	if before != nil {

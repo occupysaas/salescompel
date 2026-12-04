@@ -271,7 +271,7 @@ and where it would be fixed.
 | G36-07 | Master record type only | Record types and per-record-type layout assignment are out of scope; future record-type work must extend resolution and `describe/layouts` beyond `012000000000000AAA`. |
 | G36-08 | Omitted layout features | Compact layouts, highlights panel, buttons, quick actions, custom links and non-Field components are outside this renderer; future layout work adds them, and Plan 35 owns stored-not-enforced extensions. See the unserved API subset above. |
 | G36-09 | No inline editing | Plan 36 uses separate edit forms; a future record-page editing feature would add inline behavior. |
-| G36-10 | No saved list views, Recently Viewed or global search | Layout-driven columns are an interim choice; Plan 42 owns saved views, filters, search and navigation sub-items. |
+| G36-10 | Resolved by Plan 42: saved list views, Recently Viewed and global search | Plan 42 adds saved columns/filters/sort, view picker/editor, FOR VIEW recents and global search/results. [Implementation, limits and pending CI verification](plan-42-list-views-search.md#implemented-behavior-2026-12-03). |
 | G36-11 | Non-rotating refresh tokens | Existing Plan 26 behavior is unchanged; token rotation belongs in a future identity/session change. |
 | G36-12 | Language preference is browser-only | The switcher does not update User; a future preference-persistence change would write `LanguageLocaleKey` through the public API. |
 | G36-13 | Limited lookup picker | Existing 200-option lookup list plus manual ID entry is retained; Plan 42 owns better lookup search. |

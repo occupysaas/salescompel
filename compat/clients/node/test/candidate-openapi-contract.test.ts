@@ -73,6 +73,14 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], "documented");
       continue;
     }
+    if (
+      /^\/services\/data\/v65\.0\/candidate\/sobjects\/\{object\}\/listviews(?:\/\{id\}(?:\/soql)?)?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(d.paths[path][method]["x-source"], "candidate");
+      continue;
+    }
     assert.ok(d.paths[path][method]["x-source"].length);
     for (const u of d.paths[path][method]["x-source"])
       assert.ok(registered.has(u));
@@ -166,6 +174,9 @@ test("candidateContractShapes", async () => {
     check("Resources", {
       sobjects: "/services/data/v65.0/sobjects",
       query: "/services/data/v65.0/query",
+      recent: "/services/data/v65.0/recent",
+      search: "/services/data/v65.0/search",
+      parameterizedSearch: "/services/data/v65.0/parameterizedSearch",
       openapi: "/services/data/v65.0/openapi.yaml",
       composite: "/services/data/v65.0/composite",
     }),

@@ -205,7 +205,8 @@ Every row is `assumed`: candidate behavior, designed without the reference UI.
 
 | Question | Decision |
 | --- | --- |
-| Which leads does the Leads tab list? | Every unconverted lead the user can read. Converted leads stay reachable by link and query |
+| Which leads does the Leads tab list? | Every unconverted lead the user can read. The built-in views All Leads and My Leads of Plan 42 carry this filter. Converted leads stay reachable by link, query, search and Recently Viewed |
+| Are leads searchable (Plan 42)? | Yes, as the Plan 42 design says for later track C objects. First and last name count as name fields, as for contacts. LeadStatus and LeadShare are not searchable |
 | Who sees Convert? | A user whose describe allows editing leads, on an unconverted lead. Only the server checks Convert Leads and the access to the record, so it can refuse a user who sees the button (D37-09, as G38-08). The dialog shows the refusal and keeps the choices |
 | What does the dialog offer? | A new or an existing account, a new contact or an existing one of that account, an opportunity with or without a name of its own, or none, and the converted statuses of LeadStatus. Another owner, an existing opportunity and overwriting the lead source are for API callers. A user who can't create opportunities has to decline the opportunity |
 | How is a conversion confirmed? | Only with the Convert button. Enter in a field does nothing, because a conversion can't be undone |
@@ -294,6 +295,7 @@ cleanup deletes leads first, then opportunities, contacts and accounts.
 | G37-15 | The lead form lists the converted statuses, because describe does. Saving one is refused on the Status field | hide converted statuses in the form of an unconverted lead |
 | G37-16 | Statuses are matched exactly, as for opportunity stages. Status is an unrestricted picklist, so `qualified` is an ordinary value outside the list, and a query for `Status = 'Qualified'` finds it, because SOQL compares picklist values without case. IsConverted, not Status, tells whether a lead is converted | write a case variant in an authorized org and read it back |
 | G37-17 | Under a Private default, a record without an owner answers with a server error instead of a refusal, because the access rule has no owner to compare. This is older than Lead and the same for every object. Nothing is shown or changed | a fix of the shared access check, outside Plan 37 |
+| G37-18 | Search finds converted leads. Whether Salesforce does is not known | search for a converted lead in an authorized org |
 
 ### Questions for one authorized session
 

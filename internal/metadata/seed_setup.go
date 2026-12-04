@@ -66,13 +66,14 @@ func setupLookup(name, label, column, target, relationship, child, delete string
 	return f
 }
 
-// systemPermissionFields are the enforced system permissions (D33-18, D37-02).
+// systemPermissionFields are the enforced system permissions (D33-18, Plan 42, D37-02).
 func systemPermissionFields(edit bool) []Field {
 	return []Field{
 		setupField("PermissionsModifyAllData", "Modify All Data", "permissions_modify_all_data", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsViewAllData", "View All Data", "permissions_view_all_data", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsApiEnabled", "API Enabled", "permissions_api_enabled", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManageUsers", "Manage Users", "permissions_manage_users", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsManagePublicListViews", "Manage Public List Views", "permissions_manage_public_list_views", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsConvertLeads", "Convert Leads", "permissions_convert_leads", fieldtype.Checkbox, 0, false, edit),
 	}
 }

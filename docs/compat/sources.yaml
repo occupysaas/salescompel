@@ -679,3 +679,51 @@ sources:
     version: Rolling public SOAP API Developer Guide; review recorded in docs/compat/plan-37-leads-conversion.md
     claim: Lead conversion arguments, permissions and results; candidate subset and unobserved details are qualified in D37
     extraction: documentation-reviewed
+  - id: plan42-rest-search
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "REST search envelope and GET resource; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted
+  - id: plan42-sosl
+    url: https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_sosl.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "SOSL syntax and supported candidate subset; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted
+  - id: plan42-parameterized-search
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search_parameterized.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence and rulings in docs/compat/plan-42-list-views-search.md
+    claim: "Raw query and object, projection and limit parameters; registered provenance target, not independently fetched in Task 5"
+    extraction: not-extracted
+  - id: plan42-rest-listviews
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviews.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-05 in docs/compat/plan-42-list-views-search.md
+    claim: "List view collection; provenance target from Task 1, not independently fetched in Task 6"
+    extraction: not-extracted
+  - id: plan42-rest-listview
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listview.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-05 in docs/compat/plan-42-list-views-search.md
+    claim: "Individual list view; provenance target from Task 1, not independently fetched in Task 6"
+    extraction: not-extracted
+  - id: plan42-rest-listviewdescribe
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviewdescribe.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-05 in docs/compat/plan-42-list-views-search.md
+    claim: "List view describe; provenance target from Task 1, not independently fetched in Task 6"
+    extraction: not-extracted
+  - id: plan42-rest-listviewresults
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviewresults.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-05 in docs/compat/plan-42-list-views-search.md
+    claim: "List view results; provenance target from Task 1, not independently fetched in Task 6"
+    extraction: not-extracted
+  - id: plan42-rest-recent
+    url: https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_recent_items.htm
+    accessedAt: 2026-12-03
+    version: REST v65.0; controller evidence D42-06 in docs/compat/plan-42-list-views-search.md
+    claim: "Recently viewed items; provenance target from Task 1, not independently fetched in Task 7"
+    extraction: not-extracted

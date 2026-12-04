@@ -9,6 +9,7 @@ export interface FixtureEvent {
   operationId: string;
   principal: "admin" | "restricted" | "other";
   object: string;
+  resource?: "listview";
   names: string[];
   kind: "intent" | "known" | "deleted" | "absent" | "rejected";
   id?: string;
@@ -101,6 +102,7 @@ export async function recordFixtureEvent(path: string, e: FixtureEvent) {
     e.schemaVersion !== 1 ||
     !/^[a-f0-9]{24}$/.test(e.runId) ||
     !e.operationId ||
+    (e.resource !== undefined && e.resource !== "listview") ||
     !/^(Account|Contact|Lead|Opportunity|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
       e.object,
     ) ||
@@ -149,6 +151,7 @@ export async function cleanupFixtures(
         if (
           !prev ||
           e.object !== prev.object ||
+          e.resource !== prev.resource ||
           e.principal !== prev.principal ||
           JSON.stringify(e.names) !== JSON.stringify(prev.names) ||
           (e.kind === "rejected"
@@ -175,25 +178,31 @@ export async function cleanupFixtures(
         continue;
       }
       records++;
-      const path = `/services/data/v65.0/sobjects/${e.object}/${e.id}`;
+      const suffix = `${e.object}/${e.resource === "listview" ? "listviews/" : ""}${e.id}`;
+      const path = `/services/data/v65.0/sobjects/${suffix}`;
       try {
         let r = await request(c, e.principal, path);
         if (r.status !== 404) {
-          const nameValue = r.body?.[fixtureNameField(e.object)] as
-            string | undefined;
+          const nameValue = r.body?.[
+            e.resource === "listview" ? "label" : fixtureNameField(e.object)
+          ] as string | undefined;
           if (r.status !== 200 || !e.names.some((n) => n === nameValue))
             throw new Error("FIXTURES");
           // Static restricted tokens own nothing, so they can't delete
           // (Plan 34, D34-32); the tenant's admin token can.
           const deleter = e.principal === "restricted" ? "admin" : e.principal;
-          r = await request(c, deleter, path, "DELETE");
+          const deletePath =
+            e.resource === "listview"
+              ? `/services/data/v65.0/candidate/sobjects/${suffix}`
+              : path;
+          r = await request(c, deleter, deletePath, "DELETE");
           if (![204, 404].includes(r.status)) throw new Error("CLEANUP");
           await recordFixtureEvent(c.fixtureJournal, { ...e, kind: "deleted" });
         }
         const absent = await request(c, e.principal, path);
         if (absent.status !== 404) throw new Error("CLEANUP");
         await recordFixtureEvent(c.fixtureJournal, { ...e, kind: "absent" });
-        if (e.object === "Opportunity") {
+        if (e.object === "Opportunity" && !e.resource) {
           // Children are system-written or unnamed; their journaled parent owns cleanup.
           for (const child of [
             "OpportunityContactRole",

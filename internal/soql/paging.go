@@ -47,7 +47,7 @@ func executePaged(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, batc
 	if hi > total {
 		hi = total
 	}
-	records, err := pageRows(ctx, tx, bound, ids[:hi])
+	records, viewed, err := pageRows(ctx, tx, bound, ids[:hi])
 	if err != nil {
 		return Result{}, err
 	}
@@ -56,7 +56,7 @@ func executePaged(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, batc
 	if !done {
 		next = locator + "-" + strconv.Itoa(hi)
 	}
-	return Result{TotalSize: total, Done: done, Records: records, NextLocator: next}, nil
+	return Result{TotalSize: total, Done: done, Records: records, NextLocator: next, ViewedIDs: viewed, ViewedObjectID: bound.Object.ID}, nil
 }
 
 // membershipIDs runs an ID-only ordered statement for the query's whole
@@ -103,15 +103,15 @@ func membershipIDs(ctx context.Context, tx pgx.Tx, bound *Bound) ([]string, erro
 }
 
 // pageRows loads the page's current field values in stored-ID order.
-func pageRows(ctx context.Context, tx pgx.Tx, bound *Bound, ids []string) ([]map[string]any, error) {
+func pageRows(ctx context.Context, tx pgx.Tx, bound *Bound, ids []string) ([]map[string]any, []string, error) {
 	page := *bound
 	page.PageIDs = ids
 	plan, err := Compile(&page)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	plan.Stmt.Args[plan.LimitArg] = len(ids)
-	return runRows(ctx, tx, &page, plan)
+	return runViewRows(ctx, tx, &page, plan)
 }
 
 // executeAggregate runs a grouped query; aggregates are never paged.

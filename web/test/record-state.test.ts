@@ -205,3 +205,16 @@ for (const locator of ['/services/data/v64.0/query/abc-123', 'https://app.exampl
     assert.deepEqual(paths.slice(1), ['/services/data/v65.0/query/abc-123']); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
   } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
 });
+
+test('FOR VIEW is once per page open, fire-and-forget, silently fails and rejects malformed IDs', async () => {
+  const queries: string[] = [];
+  await setup(url => {
+    if (url.endsWith('FOR VIEW')) { queries.push(url); return Response.json([{ errorCode: 'DENIED' }], { status: 403 }); }
+    return undefined;
+  });
+  const s = new RecordState(); await s.open('Thing__c', id); await s.refresh();
+  assert.equal(queries.length, 1); assert.ok(queries[0]!.endsWith(`SELECT Id FROM Thing__c WHERE Id = '${id}' FOR VIEW`)); assert.equal(s.error, '');
+  for (const invalid of ["bad'id", 'a'.repeat(16), 'a'.repeat(17)]) {
+    await s.open('Thing__c', invalid); assert.equal(queries.length, 1);
+  }
+});

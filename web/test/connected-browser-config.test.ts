@@ -40,3 +40,12 @@ test('every spec declaring connected browser coverage is selected by testMatch',
     if (oauth !== undefined) process.env.CANDIDATE_OAUTH_AUTHORIZE_URL = oauth;
   }
 });
+
+test('search and list-view journeys are selected and type-checked', async () => {
+  const source = await readFile(new URL('../playwright.config.ts', import.meta.url), 'utf8');
+  const config = JSON.parse(await readFile(new URL('../tsconfig.json', import.meta.url), 'utf8'));
+  for (const file of ['list-views.spec.ts', 'search.spec.ts']) {
+    assert.ok(source.includes(`"${file}"`), `${file} is selected by Playwright`);
+    assert.ok(config.include.includes(`test/${file}`), `${file} is type-checked`);
+  }
+});

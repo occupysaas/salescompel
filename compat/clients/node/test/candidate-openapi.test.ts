@@ -66,9 +66,9 @@ test(
     ) {
       assert.equal(e.response.status, status);
       const result = validator.validate(e);
-      assert.deepEqual(result.requestIssues, requestIssues);
-      assert.deepEqual(result.responseIssues, []);
       assert.ok(result.operationId, "matched operation required");
+      assert.deepEqual(result.requestIssues, requestIssues, result.operationId);
+      assert.deepEqual(result.responseIssues, [], result.operationId);
       if (status >= 200 && status < 300) {
         assert.deepEqual(requestIssues, []);
         observed.add(result.operationId);

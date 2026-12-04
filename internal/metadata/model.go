@@ -112,6 +112,7 @@ type Object struct {
 	Createable                        bool                `json:"createable"`
 	Updateable                        bool                `json:"updateable"`
 	Deletable                         bool                `json:"deletable"`
+	Searchable                        bool                `json:"searchable"`
 	Queryable                         bool                `json:"queryable"`
 }
 

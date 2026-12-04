@@ -85,7 +85,10 @@ test("platform matrix comes from the groups job", () => {
     "fail-fast": false,
     matrix: { group: "${{ fromJSON(needs.groups.outputs.jobs) }}" },
   });
-  assert.equal(acceptance["timeout-minutes"], 20);
+  assert.equal(
+    acceptance["timeout-minutes"],
+    "${{ matrix.group == 'database' && 45 || 20 }}",
+  );
   assert.equal(acceptance.services?.postgres.image, "postgres:17");
   const run = acceptance.steps.find((step) => step.run?.includes("--group"))!;
   assert.equal(run.env?.GROUP, "${{ matrix.group }}");

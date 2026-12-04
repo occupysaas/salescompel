@@ -57,7 +57,7 @@ func OpportunityObjects() []Object {
 		history[i].Createable, history[i].Updateable = false, false
 	}
 	objects := []Object{
-		{Name: "Opportunity", Label: "Opportunity", PluralLabel: "Opportunities", Prefix: "006", Table: "opportunities", Fields: opportunity, Createable: true, Updateable: true, Deletable: true},
+		{Name: "Opportunity", Searchable: true, Label: "Opportunity", PluralLabel: "Opportunities", Prefix: "006", Table: "opportunities", Fields: opportunity, Createable: true, Updateable: true, Deletable: true},
 		{Name: "OpportunityContactRole", Label: "Opportunity Contact Role", PluralLabel: "Opportunity Contact Roles", Prefix: "00K", Table: "opportunity_contact_roles", Fields: roles, Createable: true, Updateable: true, Deletable: true},
 		{Name: "OpportunityHistory", Label: "Opportunity History", PluralLabel: "Opportunity Histories", Prefix: "008", Table: "opportunity_history", Fields: history},
 	}

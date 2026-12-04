@@ -7,6 +7,7 @@ import { sessionEndedRedirect } from './routing';
 import { signOut } from "../session";
 import { objects } from "./catalog";
 import "./app.css";
+import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
 import { navigation as inventory, liveNavigation } from "./navigation";
 const navigation = computed(() => liveNavigation(inventory, objects.value));
@@ -57,6 +58,7 @@ async function logout() {
         >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
       >
 
+      <GlobalSearch />
       <div class="p-preferences">
         <label
           ><span aria-hidden="true">◎ </span>{{ t("language.label")

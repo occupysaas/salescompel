@@ -17,6 +17,8 @@
     "playwright.config.ts",
     "test/opportunities.spec.ts",
     "test/leads.spec.ts",
+    "test/list-views.spec.ts",
+    "test/search.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

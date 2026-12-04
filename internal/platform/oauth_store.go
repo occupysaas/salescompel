@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"net/url"
 	"salescompel/internal/layout"
+	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
@@ -113,6 +114,12 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 	// Later user creation must preserve administrator layout deletions.
 	if seeded {
 		if e = layout.SeedDefaults(ctx, tx, tenant); e != nil {
+			return "", e
+		}
+		if e = listviews.EnsureTenant(ctx, tx, tenant); e != nil {
+			return "", e
+		}
+		if e = seedSearchCompletion(ctx, tx, tenant); e != nil {
 			return "", e
 		}
 	}

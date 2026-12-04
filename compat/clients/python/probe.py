@@ -21,6 +21,21 @@ def main():
     result = {'version': version('simple-salesforce'), 'assertions': [], 'observations': {}, 'identities': {}, 'cleanup': []}
     record_id = None
     sf = Salesforce(instance_url=os.environ['COMPAT_PROBE_URL'], session_id=os.environ['COMPAT_PROBE_TOKEN'], version=os.environ['COMPAT_API_VERSION'], session=BoundedSession())
+    if sys.argv[1:] in [['--search'], ['--quick-search'], ['--parameterized']]:
+        try:
+            command = sys.argv[1]
+            if command == '--search':
+                rows = sf.search(os.environ['COMPAT_PROBE_QUERY'])
+            elif command == '--quick-search':
+                # quick_search constructs FIND {term} using the unmodified client.
+                rows = sf.quick_search(os.environ['COMPAT_PROBE_TERM'])
+            else:
+                rows = sf.restful('parameterizedSearch', params=json.loads(os.environ['COMPAT_PROBE_PARAMS']))
+            print(json.dumps(rows))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] == ['--opportunities-query']:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

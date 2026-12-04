@@ -15,7 +15,8 @@ func convertState(t *testing.T, f writeFixture) string {
 	if e := f.s.pool.QueryRow(context.Background(), `SELECT jsonb_build_array(
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM accounts r WHERE tenant_id=$1),(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM contacts r WHERE tenant_id=$1),
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM opportunities r WHERE tenant_id=$1),(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM opportunity_history r WHERE tenant_id=$1),
- (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM opportunity_contact_roles r WHERE tenant_id=$1),(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM leads r WHERE tenant_id=$1))::text`, f.tenant).Scan(&out); e != nil {
+ (SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM opportunity_contact_roles r WHERE tenant_id=$1),(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM leads r WHERE tenant_id=$1),
+ (SELECT jsonb_agg(to_jsonb(r) ORDER BY record_id,field_id) FROM sc_search.field_terms r WHERE tenant_id=$1))::text`, f.tenant).Scan(&out); e != nil {
 		t.Fatal(e)
 	}
 	return out
