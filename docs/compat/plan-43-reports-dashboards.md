@@ -1,7 +1,7 @@
 # Plan 43 — Reports and dashboards: observations and decisions
 
-Status: Task 1 compatibility contract, 2026-12-03. Runtime implementation,
-performance and CI acceptance remain pending. This is not a parity claim.
+Plan 43 implements the candidate report and dashboard builders, storage and
+viewer-secured execution. Full CI acceptance and the CI p95 are pending.
 
 Design: [approved spec](../superpowers/specs/2026-12-03-plan-43-reports-dashboards-design.md).
 Plan: [implementation plan](../superpowers/plans/2026-12-03-plan-43-reports-dashboards.md).
@@ -34,8 +34,7 @@ published. Prefixes below describe types, not individual records.
    `RunReports` and `CreateCustomizeReports` only. The observed
    `CreateCustomizeDashboards = false` overrides the approved spec's
    expected true value and the plan's first-three-permissions default.
-   Later seed and existing-tenant migration work must use false. Record
-   the discrepancy in G43-27; do not change the approved spec in Task 1.
+   Both new-tenant seeds and the existing-tenant migration use false (G43-27).
 2. Read Only keeps `RunReports` only, **assumed** because that profile did
    not exist in this trial edition. Minimum Access gets none; System
    Administrator gets all five. Custom permission sets start all five off
@@ -136,14 +135,48 @@ inherited gaps (G43-03/04), independent of localized display.
 G43-28 tracks review. Existing repository release-note links are review
 targets, not evidence that a review happened.
 
+## Implementation and verification
+
+The Analytics pages and candidate API support creating, editing and running
+Tabular and Summary reports in Private and Public folders. Reports apply
+the viewer's sharing and field access to details, subtotals and grand
+totals. The preview returns up to 20 detail rows and a saved run up to
+2,000. Both compute totals over all matching rows. AVG values are decimal
+strings, exact for terminating decimals or rounded to 32 fractional digits
+half away from zero for recurring decimals.
+
+The dashboard editor supports Metric, Table and BarChart components. Each
+component runs its source report as the viewer. An inaccessible or deleted
+report displays a placeholder while the other components render.
+`GET /services/data/v65.0/candidate/analytics/permissions` returns the
+caller's five permissions for the web app.
+
+`reports.Get` redacts filter values on unreadable fields and lists
+`hiddenPaths`. Editing preserves hidden parts, and Save as is unavailable
+while a report contains them. When a manager moves another user's Public
+report to Private, it stays private to its owner. Deleting an object runs
+report repair after acquiring the revision lock in the same transaction.
+
+The local non-race benchmark measured **p95=514.114196ms** over 20 runs of
+a 50,000-record Summary Opportunity report grouped by stage and close
+month, as a Standard User under a role hierarchy and sharing rule. The
+first measurement was 3.07 s. PostgreSQL JIT compilation dominated, so
+report execution disables JIT with `SET LOCAL` for its statements and
+restores the caller's setting afterward. CI p95 awaits confirmation.
+
+Task 11 added CI coverage comparing each viewer's Opportunity stage counts
+and sums from JSforce SOQL with report groups, grand totals and dashboard
+metrics. The browser journey builds a report and dashboard, then checks the
+second user's restricted totals. Runtime results await CI.
+
 ## Gaps
 
-All entries are open for this Task 1 contract. Owners name follow-up scope,
-not a commitment to implement a non-goal in Plan 43.
+The evidence statuses below refer to the reference review. Entries marked
+`implemented` describe limitations verified in the candidate.
 
 | Gap | Missing surface, divergence or evidence | Status | Follow-up owner |
 | --- | --- | --- | --- |
-| G43-01 | Reports and Dashboards REST API, including /analytics/reports and describe/fields/instances; only candidate routes planned. | observed | Roadmap §5 Reports API |
+| G43-01 | Reports and Dashboards REST API, including /analytics/reports and describe/fields/instances; only candidate routes implemented. | observed | Roadmap §5 Reports API |
 | G43-02 | SOQL on Report, Dashboard, Folder and DashboardComponent excluded; first three observed, DashboardComponent unprobed. | observed / assumed | Future setup-object compatibility |
 | G43-03 | UTC grouping instead of user time zones. | assumed | Future SOQL/report date compatibility |
 | G43-04 | Calendar quarters/years instead of fiscal periods. | assumed | Future fiscal-calendar support |
@@ -175,6 +208,11 @@ not a commitment to implement a non-goal in Plan 43.
 | G43-30 | Two lookup hops, no other polymorphic paths; narrow candidate builder, not full reference path scope. | assumed | Future report builder |
 | G43-31 | Detail 2,000/preview 20 truncation, 12-cell three-column dashboard, top 10 tables/top 20 bars are candidate limits. | assumed | Future capacity/layout work |
 | G43-32 | Capture API/client versions, exact commands and fixture cleanup evidence unavailable in supplied summary. | assumed | Controller provenance follow-up |
+| G43-33 | Save as is unavailable for reports with hidden parts. | implemented | Report builder |
+| G43-34 | Field-deletion acceptance uses the schema fixture remover. The product DeleteField path lacks end-to-end coverage here. | implemented | Metadata acceptance |
+| G43-35 | JIT is disabled only for report statements. Performance of other query paths needs separate measurement. | implemented | Query performance |
+| G43-36 | Text MIN/MAX and text group ordering use byte order instead of database collation. | implemented | Report aggregation |
+| G43-37 | For reference groupings, detail rows order by Id while groups order by label. | implemented | Report ordering |
 
 ## Sources
 

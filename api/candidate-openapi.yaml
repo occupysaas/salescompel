@@ -5053,7 +5053,7 @@ components:
             - string
             - 'null'
             description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
-              32 fractional digits rounded half-up. MIN/MAX text and date values are strings. Null represents no non-null
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
               value.
       required:
       - count
@@ -5079,7 +5079,7 @@ components:
             - string
             - 'null'
             description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
-              32 fractional digits rounded half-up. MIN/MAX text and date values are strings. Null represents no non-null
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
               value.
         groups:
           type: array
@@ -5115,7 +5115,7 @@ components:
             - string
             - 'null'
             description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
-              32 fractional digits rounded half-up. MIN/MAX text and date values are strings. Null represents no non-null
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
               value.
         groups:
           type: array
@@ -5337,7 +5337,7 @@ components:
                 - string
                 - 'null'
                 description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating,
-                  otherwise 32 fractional digits rounded half-up. MIN/MAX text and date values are strings. Null represents
+                  otherwise 32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents
                   no non-null value.
               rows:
                 type: array
@@ -5352,7 +5352,7 @@ components:
                       - string
                       - 'null'
                       description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating,
-                        otherwise 32 fractional digits rounded half-up. MIN/MAX text and date values are strings. Null
+                        otherwise 32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null
                         represents no non-null value.
                   required:
                   - label
