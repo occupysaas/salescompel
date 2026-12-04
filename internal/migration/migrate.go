@@ -124,6 +124,12 @@ func manifest() []change {
 	}
 	sum13 := sha256.Sum256(sql13)
 	m = append(m, change{Entry{13, "search backfill tenant enumeration", hex.EncodeToString(sum13[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql13)); return e }})
+	sql14, err := sources.ReadFile("migrations/0014_reports_dashboards.sql")
+	if err != nil {
+		panic("migration: embedded 0014_reports_dashboards.sql unreadable")
+	}
+	sum14 := sha256.Sum256(sql14)
+	m = append(m, change{Entry{14, "reports and dashboards", hex.EncodeToString(sum14[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql14)); return e }})
 	return m
 
 }

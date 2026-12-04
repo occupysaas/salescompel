@@ -13,7 +13,10 @@ type ObjectAccess struct{ Read, Create, Edit, Delete, ViewAll, ModifyAll bool }
 type FieldAccess struct{ Read, Edit bool }
 
 // SystemPerms are the org-wide permissions a permission set can carry.
-type SystemPerms struct{ ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ManagePublicListViews bool }
+type SystemPerms struct {
+	ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ManagePublicListViews                                          bool
+	RunReports, CreateCustomizeReports, CreateCustomizeDashboards, ManageReportsInPubFolders, ManageDashbdsInPubFolders bool
+}
 
 // PermissionSet is one profile or permission set. Map keys are canonical API
 // names: "Account" and "Account.Phone".
@@ -41,6 +44,11 @@ func Union(sets ...PermissionSet) Permissions {
 		p.system.APIEnabled = p.system.APIEnabled || s.System.APIEnabled
 		p.system.ManageUsers = p.system.ManageUsers || s.System.ManageUsers
 		p.system.ManagePublicListViews = p.system.ManagePublicListViews || s.System.ManagePublicListViews
+		p.system.RunReports = p.system.RunReports || s.System.RunReports
+		p.system.CreateCustomizeReports = p.system.CreateCustomizeReports || s.System.CreateCustomizeReports
+		p.system.CreateCustomizeDashboards = p.system.CreateCustomizeDashboards || s.System.CreateCustomizeDashboards
+		p.system.ManageReportsInPubFolders = p.system.ManageReportsInPubFolders || s.System.ManageReportsInPubFolders
+		p.system.ManageDashbdsInPubFolders = p.system.ManageDashbdsInPubFolders || s.System.ManageDashbdsInPubFolders
 		for k, a := range s.Objects {
 			o := p.objects[k]
 			o.Read, o.Create, o.Edit = o.Read || a.Read, o.Create || a.Create, o.Edit || a.Edit
