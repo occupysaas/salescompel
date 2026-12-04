@@ -232,7 +232,7 @@ permissions are:
 | --- | --- | --- |
 | `PermissionsRunReports` | yes | yes |
 | `PermissionsCreateCustomizeReports` | yes | yes |
-| `PermissionsCreateCustomizeDashboards` | yes | yes |
+| `PermissionsCreateCustomizeDashboards` | no (observed in Task 1, D43-02) | yes |
 | `PermissionsManageReportsInPubFolders` | no | yes |
 | `PermissionsManageDashbdsInPubFolders` | no | yes |
 
