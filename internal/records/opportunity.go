@@ -183,17 +183,20 @@ func contactRoleAccess(ctx context.Context, db database, p Principal, parent, co
 	if err != nil {
 		return err
 	}
+	// Object permissions on both parents come first: sharing alone isn't
+	// enough (Plan 38 record, "Contact roles").
+	oa := p.Perms.Object("Opportunity")
 	read, edit, err := recordAccess(ctx, db, p, o, parent, soql.LevelEdit)
 	if err != nil {
 		return err
 	}
-	if !read {
+	if !read || !oa.Read {
 		if requested {
 			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 		}
 		return dbError(pgx.ErrNoRows)
 	}
-	if !edit {
+	if !edit || !oa.Edit {
 		return errInsufficientAccess
 	}
 	c, err := p.Catalog.Object("Contact")
@@ -204,7 +207,7 @@ func contactRoleAccess(ctx context.Context, db database, p Principal, parent, co
 	if err != nil {
 		return err
 	}
-	if !read {
+	if !read || !p.Perms.Object("Contact").Read {
 		return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 	}
 	return nil
