@@ -22,7 +22,7 @@ function groupLabel(prefix: string) {
   <div class="field-picker">
     <label>{{ t('analytics.findField', { part: label }) }}<input v-model="query" type="search" :disabled="disabled" /></label>
     <label>{{ label }}
-      <select :value="modelValue" :disabled="disabled" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
+      <select :aria-label="label" :value="modelValue" :disabled="disabled" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('analytics.chooseField') }}</option>
         <template v-for="group in groups" :key="group.prefix">
           <optgroup v-if="group.prefix" :label="groupLabel(group.prefix)">

@@ -16,8 +16,8 @@ function select(path: string) {
   <fieldset :disabled="disabled">
     <legend>{{ t('analytics.grouping') }}</legend>
     <FieldPicker v-if="fields" :fields="fields.filter(f => f.groupable)" :model-value="modelValue.path" :label="t('listView.field')" :disabled="disabled" @update:model-value="select" />
-    <label>{{ t('analytics.direction') }}<select :value="modelValue.order" @change="emit('update:modelValue', { ...modelValue, order: ($event.target as HTMLSelectElement).value as 'ASC' | 'DESC' })"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
-    <label v-if="dates.length">{{ t('analytics.granularity') }}<select :value="modelValue.dateGranularity" @change="emit('update:modelValue', { ...modelValue, dateGranularity: ($event.target as HTMLSelectElement).value })"><option v-for="date in dates" :key="date" :value="date">{{ t(`analytics.${date}`) }}</option></select></label>
+    <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" :value="modelValue.order" @change="emit('update:modelValue', { ...modelValue, order: ($event.target as HTMLSelectElement).value as 'ASC' | 'DESC' })"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
+    <label v-if="dates.length">{{ t('analytics.granularity') }}<select :aria-label="t('analytics.granularity')" :value="modelValue.dateGranularity" @change="emit('update:modelValue', { ...modelValue, dateGranularity: ($event.target as HTMLSelectElement).value })"><option v-for="date in dates" :key="date" :value="date">{{ t(`analytics.${date}`) }}</option></select></label>
     <button type="button" @click="emit('remove')">{{ t('analytics.remove') }}</button>
   </fieldset>
 </template>

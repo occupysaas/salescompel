@@ -40,7 +40,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="load">{{ t('app.retry') }}</button></p>
     <label v-if="!id && !state.id">{{ t('analytics.object') }}
-      <select :value="state.definition.object" :disabled="state.loading || state.saving" @change="state.load(undefined, ($event.target as HTMLSelectElement).value)">
+      <select :aria-label="t('analytics.object')" :value="state.definition.object" :disabled="state.loading || state.saving" @change="state.load(undefined, ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('analytics.chooseObject') }}</option>
         <option v-for="object in objects" :key="object.name" :value="object.name">{{ object.labelPlural }}</option>
       </select>
@@ -51,9 +51,9 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
         <label>{{ t('analytics.name') }}<input v-model="state.label" required maxlength="80" /></label>
         <label>{{ t('analytics.developerName') }}<input v-model="state.developerName" required maxlength="80" /></label>
         <label>{{ t('analytics.description') }}<textarea v-model="state.description" /></label>
-        <label>{{ t('analytics.folder') }}<select v-model="state.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
-        <label>{{ t('analytics.format') }}<select :value="state.definition.format" :disabled="hiddenGroups" @change="state.setFormat(($event.target as HTMLSelectElement).value as Definition['format'])"><option value="Tabular">{{ t('analytics.tabular') }}</option><option value="Summary">{{ t('analytics.summary') }}</option></select></label>
-        <label>{{ t('analytics.scope') }}<select v-model="state.definition.scope"><option value="Everything">{{ t('analytics.everything') }}</option><option value="Mine" :disabled="!state.fields.some(f => f.path === 'OwnerId')">{{ t('analytics.mine') }}</option></select></label>
+        <label>{{ t('analytics.folder') }}<select :aria-label="t('analytics.folder')" v-model="state.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
+        <label>{{ t('analytics.format') }}<select :aria-label="t('analytics.format')" :value="state.definition.format" :disabled="hiddenGroups" @change="state.setFormat(($event.target as HTMLSelectElement).value as Definition['format'])"><option value="Tabular">{{ t('analytics.tabular') }}</option><option value="Summary">{{ t('analytics.summary') }}</option></select></label>
+        <label>{{ t('analytics.scope') }}<select :aria-label="t('analytics.scope')" v-model="state.definition.scope"><option value="Everything">{{ t('analytics.everything') }}</option><option value="Mine" :disabled="!state.fields.some(f => f.path === 'OwnerId')">{{ t('analytics.mine') }}</option></select></label>
         <label v-if="state.definition.format === 'Summary'"><input v-model="state.definition.showDetails" type="checkbox" />{{ t('analytics.showDetails') }}</label>
         <section>
           <h2>{{ t('analytics.columns') }}</h2>
@@ -95,8 +95,8 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
           <FieldPicker v-model="measure" :fields="state.fields.filter(f => f.aggregatable.length)" :label="t('analytics.measure')" :disabled="!state.canAddMeasure" />
           <button type="button" :disabled="!state.canAddMeasure || !measure" @click="state.addMeasure(measure)">{{ t('analytics.addMeasure') }}</button>
         </section>
-        <label>{{ t('analytics.sort') }}<select v-model="state.definition.sortPath" :disabled="state.isHidden(state.definition.sortPath)"><option value="">{{ t('analytics.none') }}</option><option v-for="path in [...new Set([...state.definition.columns, ...(state.isHidden(state.definition.sortPath) ? [state.definition.sortPath!] : [])])]" :key="path" :value="path">{{ label(path) }}</option></select></label>
-        <label>{{ t('analytics.direction') }}<select v-model="state.definition.sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
+        <label>{{ t('analytics.sort') }}<select :aria-label="t('analytics.sort')" v-model="state.definition.sortPath" :disabled="state.isHidden(state.definition.sortPath)"><option value="">{{ t('analytics.none') }}</option><option v-for="path in [...new Set([...state.definition.columns, ...(state.isHidden(state.definition.sortPath) ? [state.definition.sortPath!] : [])])]" :key="path" :value="path">{{ label(path) }}</option></select></label>
+        <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" v-model="state.definition.sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
       </fieldset>
       <button type="button" :disabled="!state.canSave" @click="save()">{{ t('analytics.save') }}</button>
       <button type="button" :disabled="!state.canCopy" @click="openCopy">{{ t('analytics.saveAs') }}</button>
@@ -105,7 +105,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
           <legend>{{ t('analytics.saveAs') }}</legend>
           <label>{{ t('analytics.name') }}<input v-model="copy.label" required maxlength="80" /></label>
           <label>{{ t('analytics.developerName') }}<input v-model="copy.developerName" required maxlength="80" /></label>
-          <label>{{ t('analytics.folder') }}<select v-model="copy.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
+          <label>{{ t('analytics.folder') }}<select :aria-label="t('analytics.folder')" v-model="copy.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
           <button type="submit" :disabled="!state.canCopy || !copy.label.trim() || !copy.developerName.trim()">{{ t('analytics.saveAs') }}</button>
           <button type="button" @click="copyOpen = false">{{ t('analytics.cancel') }}</button>
         </fieldset>

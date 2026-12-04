@@ -62,3 +62,35 @@ export async function reportsCleanup(
   }
   if (errors.length) throw new AggregateError(errors, "Reports cleanup failed");
 }
+
+export function resourceDeletes<Owner>(
+  owners: ReadonlyMap<string, Owner>,
+  remove: (owner: Owner, path: string) => Promise<unknown>,
+): [CleanupLabel, () => Promise<unknown>][] {
+  return [...owners]
+    .reverse()
+    .map(([path, owner]) => ["resources", () => remove(owner, path)]);
+}
+
+export async function withReportCleanup(
+  perform: () => Promise<void>,
+  cleanup: () => Promise<void>,
+) {
+  try {
+    await perform();
+  } catch (original) {
+    try {
+      await cleanup();
+    } catch (failure) {
+      const failures =
+        failure instanceof AggregateError ? failure.errors : [failure];
+      throw new AggregateError(
+        [original, ...failures],
+        "Report proof and cleanup failed",
+        { cause: original },
+      );
+    }
+    throw original;
+  }
+  await cleanup();
+}

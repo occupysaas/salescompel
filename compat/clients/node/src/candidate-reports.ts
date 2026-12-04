@@ -11,6 +11,8 @@ import { ROOT } from "./versions.ts";
 import {
   assertPipeline,
   reportsCleanup,
+  withReportCleanup,
+  resourceDeletes,
 } from "./candidate-reports-assertions.ts";
 import type {
   Definition,
@@ -53,7 +55,7 @@ export async function reportsFlows(
   o: Parameters<typeof sharingUser>[1],
 ) {
   const user = await sharingUser(c, o, "reports-viewer");
-  const resources: string[] = [];
+  const resources = new Map<string, Connection>();
   const field = `P29_${c.runId.slice(0, 12)}_Report__c`;
   const fieldOp = {
     Tenant: c.tenants.first,
@@ -97,7 +99,7 @@ export async function reportsFlows(
   let fieldAttempted = false;
   const create = async (conn: Connection, kind: string, body: unknown) => {
     const row = await api<{ id: string }>(conn, kind, "POST", body);
-    resources.push(`${kind}/${row.id}`);
+    resources.set(`${kind}/${row.id}`, conn);
     assert.match(
       row.id,
       kind === "reports" ? /^00O[A-Za-z0-9]{15}$/ : /^01Z[A-Za-z0-9]{15}$/,
@@ -119,7 +121,7 @@ export async function reportsFlows(
     folder,
     definition,
   });
-  try {
+  async function perform() {
     await setDefault("Account", "None");
     await setDefault("Opportunity", "None");
     // Seed each active stage with a non-null amount. Earlier acceptance flows
@@ -249,7 +251,7 @@ export async function reportsFlows(
       assert.equal(dash.components[1].value, String(total.records[0].expr0));
       totals.push(run.total.count);
       await api(conn, path, "DELETE");
-      resources.splice(resources.indexOf(path), 1);
+      resources.delete(path);
       await denied(api(conn, path), "NOT_FOUND");
       o.passed(role, "reports");
     }
@@ -343,17 +345,12 @@ export async function reportsFlows(
         !e.message.includes("private-filter-literal"),
     );
     o.passed("broken-filter", "reports");
-  } finally {
-    await reportsCleanup([
-      [
-        "resources",
-        () =>
-          reportsCleanup(
-            resources
-              .reverse()
-              .map((path) => ["resources", () => api(o.admin, path, "DELETE")]),
-          ),
-      ],
+  }
+  await withReportCleanup(perform, () =>
+    reportsCleanup([
+      ...resourceDeletes(resources, (owner, path) =>
+        api(owner, path, "DELETE"),
+      ),
       [
         "field",
         async () => {
@@ -362,6 +359,6 @@ export async function reportsFlows(
       ],
       ["opportunity-default", () => setDefault("Opportunity", "Edit")],
       ["account-default", () => setDefault("Account", "Edit")],
-    ]);
-  }
+    ]),
+  );
 }

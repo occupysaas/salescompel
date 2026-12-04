@@ -26,22 +26,22 @@ async function save() { const id = await state.save(); if (id) void router.push(
         <label>{{ t('analytics.name') }}<input v-model="state.label" required maxlength="80" /></label>
         <label>{{ t('analytics.developerName') }}<input v-model="state.developerName" required maxlength="80" /></label>
         <label>{{ t('analytics.description') }}<textarea v-model="state.description" /></label>
-        <label>{{ t('analytics.folder') }}<select v-model="state.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
+        <label>{{ t('analytics.folder') }}<select :aria-label="t('analytics.folder')" v-model="state.folder"><option value="Private">{{ t('analytics.private') }}</option><option v-if="state.canUsePublic" value="Public">{{ t('analytics.public') }}</option></select></label>
         <ol>
           <li v-for="(component, i) in state.components" :key="i">
             <fieldset>
               <legend>{{ t('analytics.component', { count: i + 1 }) }}</legend>
               <label>{{ t('analytics.title') }}<input v-model="component.title" /></label>
-              <label>{{ t('analytics.componentType') }}<select v-model="component.type" @change="setType(component)"><option value="Metric">{{ t('analytics.metric') }}</option><option value="Table">{{ t('analytics.table') }}</option><option value="BarChart">{{ t('analytics.barChart') }}</option></select></label>
-              <label>{{ t('analytics.report') }}<select :value="component.reportId" required @change="state.selectReport(component, ($event.target as HTMLSelectElement).value)">
+              <label>{{ t('analytics.componentType') }}<select :aria-label="t('analytics.componentType')" v-model="component.type" @change="setType(component)"><option value="Metric">{{ t('analytics.metric') }}</option><option value="Table">{{ t('analytics.table') }}</option><option value="BarChart">{{ t('analytics.barChart') }}</option></select></label>
+              <label>{{ t('analytics.report') }}<select :aria-label="t('analytics.report')" :value="component.reportId" required @change="state.selectReport(component, ($event.target as HTMLSelectElement).value)">
                 <option value="">{{ t('analytics.chooseReport') }}</option>
                 <option v-if="component.reportId && !source(component)" :value="component.reportId">{{ t('analytics.unavailableReport') }}</option>
                 <option v-for="report in reports(component)" :key="report.id" :value="report.id">{{ report.label }}</option>
               </select></label>
-              <label>{{ t('analytics.measure') }}<select v-model="component.measure"><option :value="-1">{{ t('analytics.count') }}</option>
+              <label>{{ t('analytics.measure') }}<select :aria-label="t('analytics.measure')" v-model="component.measure"><option :value="-1">{{ t('analytics.count') }}</option>
                 <option v-for="(measure, index) in source(component)?.definition.measures ?? []" :key="index" :value="index">{{ t(`analytics.${measure.function}`) }} {{ state.measureLabel(source(component)!, measure.path) }}</option>
               </select></label>
-              <label v-if="component.type !== 'Metric'">{{ t('analytics.sort') }}<select v-model="component.sortDir"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
+              <label v-if="component.type !== 'Metric'">{{ t('analytics.sort') }}<select :aria-label="t('analytics.sort')" v-model="component.sortDir"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
               <button type="button" :disabled="i === 0" @click="state.move(i, -1)">{{ t('analytics.moveUp') }}</button>
               <button type="button" :disabled="i === state.components.length - 1" @click="state.move(i, 1)">{{ t('analytics.moveDown') }}</button>
               <button type="button" @click="state.remove(i)">{{ t('analytics.remove') }}</button>

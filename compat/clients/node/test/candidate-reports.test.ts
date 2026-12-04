@@ -152,3 +152,48 @@ test("browser coverage refuses a missing, skipped or failed report journey", () 
       "failed",
     );
 });
+
+test("report cleanup uses each resource owner and preserves the original failure first", async () => {
+  const { resourceDeletes, withReportCleanup } =
+    await import("../src/candidate-reports-assertions.ts");
+  const original = new Error("failed private report proof");
+  const cleanupFailure = new Error("failed private report deletion");
+  const calls: string[] = [];
+  const owners = new Map([
+    ["public", "admin"],
+    ["private", "standard"],
+  ]);
+  const cleanup = () =>
+    reportsCleanup(
+      resourceDeletes(owners, async (owner, path) => {
+        calls.push(owner + "/" + path);
+        if (path === "private") throw cleanupFailure;
+      }),
+      () => {},
+    );
+  await assert.rejects(
+    withReportCleanup(async () => {
+      throw original;
+    }, cleanup),
+    (error: AggregateError) => {
+      assert.deepEqual(error.errors, [original, cleanupFailure]);
+      assert.equal(error.cause, original);
+      return true;
+    },
+  );
+  assert.deepEqual(calls, ["standard/private", "admin/public"]);
+  await assert.rejects(
+    withReportCleanup(
+      async () => {
+        throw original;
+      },
+      async () => {},
+    ),
+    (e) => e === original,
+  );
+  await assert.rejects(
+    withReportCleanup(async () => {}, cleanup),
+    (e: AggregateError) =>
+      e.errors.length === 1 && e.errors[0] === cleanupFailure,
+  );
+});

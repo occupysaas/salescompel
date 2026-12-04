@@ -15,7 +15,7 @@ function select(path: string) {
   <fieldset :disabled="disabled">
     <legend>{{ t('analytics.measure') }}</legend>
     <FieldPicker :fields="fields.filter(f => f.aggregatable.length)" :model-value="modelValue.path" :label="t('listView.field')" :disabled="disabled" @update:model-value="select" />
-    <label>{{ t('analytics.function') }}<select :value="modelValue.function" @change="emit('update:modelValue', { ...modelValue, function: ($event.target as HTMLSelectElement).value as Measure['function'] })"><option v-for="fn in field?.aggregatable ?? []" :key="fn" :value="fn">{{ t(`analytics.${fn}`) }}</option></select></label>
+    <label>{{ t('analytics.function') }}<select :aria-label="t('analytics.function')" :value="modelValue.function" @change="emit('update:modelValue', { ...modelValue, function: ($event.target as HTMLSelectElement).value as Measure['function'] })"><option v-for="fn in field?.aggregatable ?? []" :key="fn" :value="fn">{{ t(`analytics.${fn}`) }}</option></select></label>
     <button type="button" @click="emit('remove')">{{ t('analytics.remove') }}</button>
   </fieldset>
 </template>
