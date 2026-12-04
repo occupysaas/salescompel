@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, ValidationError: opportunityValidationError})
+	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, ValidationError: opportunityValidationError})
 	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter})
 }
 
@@ -35,11 +35,55 @@ func opportunityValidationError(_ map[string]any, err error) error {
 	return err
 }
 
-func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
-	if book, _ := data["Pricebook2Id"].(string); book != "" {
+// opportunityPricing checks a sent price book, and keeps Amount and the price
+// book while the opportunity has line items.
+func opportunityPricing(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	_, amountSent := data["Amount"]
+	_, bookSent := data["Pricebook2Id"]
+	book, _ := data["Pricebook2Id"].(string)
+	stored := ""
+	locked := op == "update" && (amountSent || bookSent)
+	if locked {
+		// The lock makes a concurrent first line visible to the search below,
+		// or makes its write wait for this one.
+		if err := db.QueryRow(ctx, "SELECT coalesce(pricebook2_id,'') FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&stored); err != nil {
+			return dbError(err)
+		}
+	}
+	if book != "" {
 		if err := checkPricebook(ctx, db, p, book); err != nil {
 			return err
 		}
+	}
+	if !locked {
+		return nil
+	}
+	var lines bool
+	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.opportunity_line_items WHERE tenant_id=$1 AND opportunity_id=$2)", p.Tenant, id).Scan(&lines); err != nil {
+		return dbError(err)
+	}
+	if !lines {
+		return nil
+	}
+	if bookSent && book != stored {
+		return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "The price book cannot change while the opportunity has products", "Pricebook2Id")
+	}
+	delete(data, "Amount")
+	return nil
+}
+
+// opportunityBeforeDelete takes the locks of the line items that the cascade
+// removes.
+func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
+	if err := lockOpportunity(ctx, db, p, id); err != nil {
+		return err
+	}
+	return lockOpportunityLines(ctx, db, p, id)
+}
+
+func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	if err := opportunityPricing(ctx, db, p, op, id, data); err != nil {
+		return err
 	}
 	// Validate uses the same decimal coercion before this hook. Null/empty stay nullable.
 	if v := data["Probability"]; v != nil && v != "" {
@@ -97,7 +141,24 @@ func historyCategory(category string) (string, error) {
 	return code, nil
 }
 
+// renameOpportunityLines rebuilds the line names. The names are read in a
+// statement after the locks, as in productAfter.
+func renameOpportunityLines(ctx context.Context, db database, p Principal, id string) error {
+	if err := lockOpportunityLines(ctx, db, p, id); err != nil {
+		return err
+	}
+	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET name=o.name||' '||pr.name
+		FROM public.products pr,public.opportunities o WHERE l.tenant_id=$1 AND l.opportunity_id=$2
+		AND pr.tenant_id=l.tenant_id AND pr.id=l.product2_id AND o.tenant_id=l.tenant_id AND o.id=l.opportunity_id`, p.Tenant, id)
+	return dbError(err)
+}
+
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
+	if op == "update" && before["Name"] != data["Name"] {
+		if err := renameOpportunityLines(ctx, db, p, id); err != nil {
+			return err
+		}
+	}
 	changed := op == "create"
 	for _, name := range opportunityTracked {
 		if !reflect.DeepEqual(before[name], data[name]) {

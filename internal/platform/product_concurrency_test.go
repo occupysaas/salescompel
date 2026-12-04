@@ -11,22 +11,42 @@ import (
 
 type productWrite func(context.Context, *records.Tx) error
 
-// raceOnProduct holds the product in one transaction until the second write
-// waits for a lock, then runs the first write and commits it. A write that
-// locks a child before the product deadlocks here, and one that reads before
-// it has the lock uses an old value.
+func raceCreate(object string, data map[string]any) productWrite {
+	return func(ctx context.Context, r *records.Tx) error {
+		_, e := r.Create(ctx, object, data)
+		return e
+	}
+}
+
+func raceUpdate(object, id string, data map[string]any) productWrite {
+	return func(ctx context.Context, r *records.Tx) error { return r.Update(ctx, object, id, data) }
+}
+
+func raceDelete(object, id string) productWrite {
+	return func(ctx context.Context, r *records.Tx) error { return r.Delete(ctx, object, id) }
+}
+
+// raceOnProduct is raceOnRow on a product. A write that locks a child before
+// the product deadlocks here, and one that reads before it has the lock uses an
+// old value.
 func raceOnProduct(t *testing.T, f writeFixture, product string, first, second productWrite) (firstErr, secondErr error) {
+	t.Helper()
+	return raceOnRow(t, f, "public.products", product, f.user, first, second)
+}
+
+// raceOnRow holds a row in one transaction until the second write, made by
+// secondUser, waits for a lock, then runs the first write and commits it.
+func raceOnRow(t *testing.T, f writeFixture, table, row, secondUser string, first, second productWrite) (firstErr, secondErr error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	locked, waiting := make(chan struct{}), make(chan struct{})
 	backend := make(chan uint32, 1)
 	firstDone, secondDone := make(chan error, 1), make(chan error, 1)
-	principal := Principal{Tenant: f.tenant, User: f.user}
 	go func() {
-		firstDone <- f.s.within(ctx, principal, func(s *Store, p Principal) error {
+		firstDone <- f.s.within(ctx, Principal{Tenant: f.tenant, User: f.user}, func(s *Store, p Principal) error {
 			var id string
-			if e := s.tx.QueryRow(ctx, "SELECT id FROM public.products WHERE tenant_id=$1 AND id=$2 FOR UPDATE", f.tenant, product).Scan(&id); e != nil {
+			if e := s.tx.QueryRow(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", f.tenant, row).Scan(&id); e != nil {
 				return e
 			}
 			close(locked)
@@ -45,7 +65,7 @@ func raceOnProduct(t *testing.T, f writeFixture, product string, first, second p
 			secondDone <- ctx.Err()
 			return
 		}
-		secondDone <- f.s.within(ctx, principal, func(s *Store, p Principal) error {
+		secondDone <- f.s.within(ctx, Principal{Tenant: f.tenant, User: secondUser}, func(s *Store, p Principal) error {
 			backend <- s.tx.Conn().PgConn().PID()
 			return second(ctx, s.recordTx(p))
 		})
@@ -78,6 +98,30 @@ func raceOnProduct(t *testing.T, f writeFixture, product string, first, second p
 		}
 	}
 	return firstErr, secondErr
+}
+
+// The standard entry never goes while a custom one stays.
+func TestConcurrentStandardEntryDelete(t *testing.T) {
+	f := newWriteFixture(t)
+	standard, custom := standardBook(t, f), newPricebook(t, f, "Custom")
+	for _, deleteFirst := range []bool{true, false} {
+		product := newProduct(t, f, "Widget")
+		remove := raceDelete("PricebookEntry", newEntry(t, f, standard, product, "100", false))
+		add := raceCreate("PricebookEntry", entryData(custom, product, "90", false))
+		var removeErr, addErr error
+		if deleteFirst {
+			removeErr, addErr = raceOnProduct(t, f, product, remove, add)
+			wantCode(t, "create after the delete", addErr, noStandard)
+		} else if addErr, removeErr = raceOnProduct(t, f, product, add, remove); addErr != nil {
+			t.Fatalf("create before the delete: %v", addErr)
+		}
+		if removeErr != nil {
+			t.Fatalf("delete (first: %v): %v", deleteFirst, removeErr)
+		}
+		if n := entryCount(f, product); n != 0 {
+			t.Fatalf("delete first %v: %d entries left", deleteFirst, n)
+		}
+	}
 }
 
 func TestConcurrentProductWrites(t *testing.T) {

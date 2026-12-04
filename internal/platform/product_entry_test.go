@@ -128,6 +128,8 @@ func TestPricebookEntryUpdateRules(t *testing.T) {
 		{"own price with an inactive standard entry", own, true, map[string]any{"UnitPrice": n("95")}, "95.00 true false"},
 		{"nothing sent about the price", own, false, map[string]any{"IsActive": false}, "90.00 false false"},
 		{"sent price on an entry that follows", follows, false, map[string]any{"UnitPrice": n("80")}, "100.00 true true"},
+		{"negative price on an entry that follows", follows, false, map[string]any{"UnitPrice": n("-0.01")}, integrityError},
+		{"switched on with a negative price", own, false, map[string]any{"UseStandardPrice": true, "UnitPrice": n("-0.01")}, integrityError},
 		{"null price on an entry that follows", follows, false, map[string]any{"UnitPrice": nil}, "100.00 true true"},
 		{"switched on", own, false, map[string]any{"UseStandardPrice": true}, "100.00 true true"},
 		{"switched on with a price", own, false, map[string]any{"UseStandardPrice": true, "UnitPrice": n("80")}, "100.00 true true"},
@@ -293,6 +295,34 @@ func TestStandardEntryDelete(t *testing.T) {
 	kept("standard entry", 0)
 	wantCode(t, "deleted with the standard entry", deleteAs(t, f, f.user, "PricebookEntry", used), "NOT_FOUND")
 	wantCode(t, "malformed id", deleteAs(t, f, f.user, "PricebookEntry", "bad"), "NOT_FOUND")
+}
+
+// Here the custom entries are already gone when the standard one is refused.
+func TestUsedStandardEntryDeleteLeavesEveryEntry(t *testing.T) {
+	f := newWriteFixture(t)
+	product := newProduct(t, f, "Widget")
+	first := newEntry(t, f, standardBook(t, f), product, "100", false)
+	newEntry(t, f, newPricebook(t, f, "Custom"), product, "90", false)
+	newEntry(t, f, newPricebook(t, f, "Second"), product, "", true)
+	pricedLine(t, f, lineItemID, mustCreate(t, f, f.user, "Opportunity", opportunityData()), first)
+	code, out := f.do("DELETE", "sobjects/PricebookEntry/"+first, "", false)
+	wantFailure(t, "used standard entry", code, out, 400, "DELETE_FAILED")
+	if n := entryCount(f, product); n != 3 {
+		t.Fatalf("single delete: %d entries, want 3", n)
+	}
+	code, out = f.do("DELETE", "composite/sobjects?ids="+first+","+f.account+"&allOrNone=false", "", false)
+	items, _ := out.([]any)
+	if code != 200 || len(items) != 2 {
+		t.Fatal(code, out)
+	}
+	refused, _ := items[0].(map[string]any)
+	deleted, _ := items[1].(map[string]any)
+	if refused["success"] != false || itemCode(refused) != "DELETE_FAILED" || deleted["success"] != true {
+		t.Fatal(out)
+	}
+	if n := entryCount(f, product); n != 3 {
+		t.Fatalf("Collections delete: %d entries, want 3", n)
+	}
 }
 
 func TestStandardUserCannotWriteCatalog(t *testing.T) {

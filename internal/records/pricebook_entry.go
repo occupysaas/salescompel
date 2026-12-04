@@ -143,6 +143,9 @@ func entryBeforeUpdate(ctx context.Context, db database, p Principal, id string,
 				return e
 			}
 			if useStandard {
+				if e = checkEntryPrice(data["UnitPrice"]); e != nil {
+					return e
+				}
 				data["UnitPrice"] = standard
 				return nil
 			}

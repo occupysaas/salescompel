@@ -151,14 +151,14 @@ Opportunity, price book, product, entry (by id), line item (by id).
   use a name read before it waited.
 - **Deletes** run no hook for rows removed by a cascade, so each takes its locks
   first. An opportunity locks its line items in id order. A product locks its
-  entries. A price book locks itself, then is refused if a plain query finds an
-  opportunity that uses it. Without that query the foreign key check would wait
+  entries. A price book locks itself, is refused if a plain query finds an
+  opportunity that uses it, and then locks its entries in id order. Without that query the foreign key check would wait
   for an opportunity that a line write holds.
 - These locks come after the access check of the record itself.
 
 This order holds for one record write. A Composite or Collections request holds its
-locks until it ends, so two such requests that touch the same records in another
-order can still deadlock. PostgreSQL then aborts one completely (G39-10).
+locks until it ends, so it can still deadlock with another request that touches the
+same records in another order. PostgreSQL then aborts one completely (G39-10).
 
 ## Decisions
 
@@ -249,7 +249,8 @@ plan.
 `internal/policy/permissions.go`; tests in `internal/platform/product_*_test.go`.
 
 - [x] Delete hooks and the map for physical columns (D39-07, D39-09).
-- [x] Every rule under "Price book rules", each with a test that fails without it.
+- [x] Every rule under "Price book rules" for products, price books, entries and
+      `Opportunity.Pricebook2Id`, each with a test that fails without it.
 - [x] From the review of Task 2: the operator commands refuse a sharing default and
       an owner rule for an object without an owner, where they would do nothing. A
       line item's Modify All needs Edit on Opportunity. Tests with View All and
@@ -263,18 +264,22 @@ plan.
 **Files:** `internal/records/line_item.go` and `line_item_total.go` (new),
 `opportunity.go`; tests in `internal/platform/line_item_*_test.go`.
 
-- [ ] Every row of the update table, with derived decimal values. Also unchanged
+- [x] Every row of the update table, with derived decimal values. Also unchanged
       and null values, rounding before computing, 100 percent discount, and range
       overflow of a total and of Amount.
-- [ ] Amount from held and sent totals: ten lines of Quantity 1, Discount 33.33
+- [x] Amount from held and sent totals: ten lines of Quantity 1, Discount 33.33
       and TotalPrice 10.00 give 100.00.
-- [ ] A standard price change reaches ListPrice on lines of custom entries. Both
+- [x] A standard price change reaches ListPrice on lines of custom entries. Both
       renames reach the line names.
-- [ ] Roll-up, history, ignored Amount, refused price book change.
-- [ ] Access at each opportunity level, without Edit or Read on the Opportunity
+- [x] Roll-up, history, ignored Amount, refused price book change.
+- [x] Access at each opportunity level, without Edit or Read on the Opportunity
       object, and without product permissions.
-- [ ] Composite, Collections and rollback leave no partial roll-up.
-- [ ] Concurrency tests for Review Focus 1 and 2: Amount sent against the first
+- [x] Composite, Collections and rollback leave no partial roll-up.
+- [x] From the review of Task 3: a price book delete locks its entries in id order; a
+      negative price is refused also where the standard price would replace it; the
+      standard entry's delete races a custom entry's create; a refused delete whose
+      line uses the standard entry itself leaves every entry.
+- [x] Concurrency tests for Review Focus 1 and 2: Amount sent against the first
       line, price book delete against the first line, opportunity delete against a
       price change, and the two renames against each other.
 

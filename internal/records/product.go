@@ -101,5 +101,6 @@ func pricebookBeforeDelete(ctx context.Context, db database, p Principal, id str
 	if used {
 		return invalid("DELETE_FAILED", "Record is referenced by another record")
 	}
-	return nil
+	_, err := db.Exec(ctx, "SELECT id FROM public.pricebook_entries WHERE tenant_id=$1 AND pricebook2_id=$2 ORDER BY id FOR UPDATE", p.Tenant, id)
+	return dbError(err)
 }
