@@ -4282,6 +4282,33 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/analytics/permissions:
+    get:
+      operationId: candidateAnalyticsPermissions
+      x-source: candidate
+      responses:
+        '200':
+          description: Effective analytics permissions of the authenticated caller
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [runReports, createCustomizeReports, createCustomizeDashboards, manageReportsInPubFolders, manageDashbdsInPubFolders]
+                properties:
+                  runReports: {type: boolean}
+                  createCustomizeReports: {type: boolean}
+                  createCustomizeDashboards: {type: boolean}
+                  manageReportsInPubFolders: {type: boolean}
+                  manageDashbdsInPubFolders: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
   /services/data/v65.0/candidate/reports:
     get:
       operationId: candidateListReports

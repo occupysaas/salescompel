@@ -296,7 +296,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveListViews(s, ctx, p, w, r, parts, false)
 			return
 		}
-		if parts[0] == "candidate" && len(parts) >= 2 && parts[1] == "reports" {
+		if parts[0] == "candidate" && len(parts) >= 2 && (parts[1] == "reports" || parts[1] == "analytics") {
 			serveReports(s, ctx, p, w, r, parts)
 			return
 		}

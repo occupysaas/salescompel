@@ -33,3 +33,15 @@ export const reportPath = (id: string) => `candidate/reports/${encodeURIComponen
 export const loadReport = (id: string): Promise<Report> => api(reportPath(id));
 export const runReport = (id: string): Promise<Result> => api(`${reportPath(id)}/run`, 'POST');
 export const reportFields = (object: string): Promise<ReportField[]> => api(`candidate/reports/fields?object=${encodeURIComponent(object)}`);
+
+export interface AnalyticsPermissions {
+  runReports: boolean; createCustomizeReports: boolean; createCustomizeDashboards: boolean;
+  manageReportsInPubFolders: boolean; manageDashbdsInPubFolders: boolean;
+}
+export const permissionsPath = 'candidate/analytics/permissions';
+export interface DashboardComponent { type: 'Metric' | 'Table' | 'BarChart'; title?: string; reportId: string; measure: number; sortDir?: '' | 'ASC' | 'DESC' }
+export interface Dashboard extends AnalyticsRow { developerName: string; components: DashboardComponent[] }
+export interface ComponentRow { label: string; value: string | null }
+export interface ComponentResult { status: 'ok' | 'noAccess' | 'deleted' | 'error'; value: string | null; rows: ComponentRow[]; more: number; error?: { message: string; errorCode: string } }
+export interface DashboardRun { ranAt: string; components: ComponentResult[] }
+export const dashboardPath = (id: string) => `candidate/dashboards/${encodeURIComponent(id)}`;

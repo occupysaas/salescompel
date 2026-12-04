@@ -43,6 +43,7 @@ test('hidden parts stay read only, retain redacted values and round-trip on PATC
   const original = report(); let saved: any;
   const s = new BuilderState(async (path, method, body) => {
     if (method === 'PATCH') { saved = { path, body }; return undefined; }
+    if (path === 'candidate/analytics/permissions') return { createCustomizeReports: true, manageReportsInPubFolders: true };
     if (path.includes('/fields?')) return [field()];
     if (path === 'candidate/reports') return [original];
     return original;
@@ -58,7 +59,7 @@ test('hidden parts stay read only, retain redacted values and round-trip on PATC
   assert.equal(original.label, 'Saved'); s.cancel();
 });
 
-test('new saves POST with folder and explicit showDetails; only editable public rows offer Public', async () => {
+test('new saves POST with folder and explicit showDetails; Public is controlled by explicit permissions', async () => {
   const calls: any[] = [];
   const s = new BuilderState(async (path, method, body) => { calls.push([path, method, body]); return method === 'POST' ? { id: 'new' } : []; });
   s.fields = [field()]; s.definition.object = 'Account'; s.addColumn('Name'); s.label = 'New'; s.developerName = 'New';
@@ -133,6 +134,7 @@ test('report API preserves server messages without changing list-view error hand
       : Response.json([{ errorCode: 'FIELD_INTEGRITY_EXCEPTION', message: 'Invalid report column Amount' }], { status: 400 });
     await bootstrap();
     await assert.rejects(api('candidate/reports/run', 'POST', {}), e => e instanceof ApiError && e.message === 'Invalid report column Amount');
+    await assert.rejects(api('candidate/dashboards/d/run', 'POST'), e => e instanceof ApiError && e.message === 'Invalid report column Amount');
     await assert.rejects(api('candidate/sobjects/Account/listviews'), e => e instanceof ApiError && e.message === 'FIELD_INTEGRITY_EXCEPTION');
   } finally { globalThis.fetch = async () => new Response(null, { status: 204 }); await signOut(); globalThis.fetch = original; }
 });
@@ -142,6 +144,7 @@ test('Save as uses new names and folder without changing the source report', asy
   let body: any;
   const s = new BuilderState(async (path, method, data) => {
     if (method === 'POST') { body = data; return { id: 'copy' }; }
+    if (path === 'candidate/analytics/permissions') return { createCustomizeReports: true, manageReportsInPubFolders: true };
     if (path.includes('/fields?')) return [field()];
     return path === 'candidate/reports' ? [] : { ...report(), hiddenPaths: [] };
   });
@@ -166,6 +169,7 @@ test('changing builder routes invalidates pending saves and resets busy state', 
   let finish: (v: unknown) => void = () => {};
   const s = new BuilderState(async (path, method) => {
     if (method === 'PATCH') return new Promise(resolve => { finish = resolve; });
+    if (path === 'candidate/analytics/permissions') return { createCustomizeReports: true, manageReportsInPubFolders: true };
     if (path.includes('/fields?')) return [field()];
     return path === 'candidate/reports' ? [] : { ...report(), id: path, hiddenPaths: [] };
   });

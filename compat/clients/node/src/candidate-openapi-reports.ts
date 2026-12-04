@@ -1,5 +1,11 @@
 export const analyticsOperations = [
   [
+    "/services/data/v65.0/candidate/analytics/permissions",
+    "get",
+    "candidateAnalyticsPermissions",
+    ["200"],
+  ],
+  [
     "/services/data/v65.0/candidate/reports",
     "get",
     "candidateListReports",

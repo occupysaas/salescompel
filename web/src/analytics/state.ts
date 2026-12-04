@@ -1,19 +1,23 @@
 import { api } from '../api.ts';
 import { corporateCurrency } from '../records/record-data.ts';
 import { errorCode } from '../records/errors.ts';
-import { listPath, reportPath, type AnalyticsRow, type Folder, type Kind, type Report, type Result, type ReportField } from './api.ts';
+import { permissionsPath, type AnalyticsPermissions, listPath, reportPath, type AnalyticsRow, type Folder, type Kind, type Report, type Result, type ReportField } from './api.ts';
 type Request = (path: string, method?: string) => Promise<unknown>;
 export class AnalyticsListState {
-  folder: Folder = ''; query = ''; rows: AnalyticsRow[] = []; loading = false; error = '';
+  canCreateDashboard = false; folder: Folder = ''; query = ''; rows: AnalyticsRow[] = []; loading = false; error = '';
   private version = 0;
   readonly kind: Kind; private request: Request;
   constructor(kind: Kind, request: Request = api) { this.kind = kind; this.request = request; }
   cancel(): void { this.version++; }
   async load(): Promise<void> {
     const version = ++this.version;
-    this.rows = []; this.error = ''; this.loading = true;
+    this.rows = []; this.error = ''; this.loading = true; this.canCreateDashboard = false;
     try {
-      const rows = await this.request(listPath(this.kind, this.folder, this.query)) as AnalyticsRow[];
+      const [rows, permissions] = await Promise.all([
+        this.request(listPath(this.kind, this.folder, this.query)) as Promise<AnalyticsRow[]>,
+        this.kind === 'dashboards' ? this.request(permissionsPath) as Promise<AnalyticsPermissions> : Promise.resolve(null),
+      ]);
+      if (version === this.version) this.canCreateDashboard = !!permissions?.createCustomizeDashboards;
       if (version === this.version) this.rows = rows;
     } catch (e) { if (version === this.version) this.error = errorCode(e); }
     finally { if (version === this.version) this.loading = false; }

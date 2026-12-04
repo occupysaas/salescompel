@@ -1,3 +1,5 @@
+import DashboardView from './analytics/DashboardView.vue';
+import DashboardEditor from './analytics/DashboardEditor.vue';
 import AnalyticsHome from './analytics/AnalyticsHome.vue';
 import ReportList from './analytics/ReportList.vue';
 import DashboardList from './analytics/DashboardList.vue';
@@ -25,7 +27,7 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
+    ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
       objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   scrollBehavior: () => ({ top: 0 }),

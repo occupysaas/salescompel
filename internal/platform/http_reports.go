@@ -11,6 +11,10 @@ import (
 
 // spec: rpt-01, rpt-02, rpt-03, rpt-06, rpt-08, fld-02
 func serveReports(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
+	if parts[1] == "analytics" {
+		serveAnalyticsPermissions(s, ctx, p, w, r, parts)
+		return
+	}
 	parts = parts[2:]
 	allowed := []string{"GET", "POST"}
 	switch {
@@ -169,4 +173,32 @@ func decodeReport(r *http.Request, v reports.Report) (reports.Report, error) {
 		}
 	}
 	return v, nil
+}
+
+// Candidate UI capability discovery; resource handlers still authorize writes.
+func serveAnalyticsPermissions(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
+	if len(parts) != 3 || parts[2] != "permissions" {
+		writeError(w, problem(404, "NOT_FOUND", "Analytics route not found"))
+		return
+	}
+	if !method(w, r, "GET") {
+		return
+	}
+	var out map[string]bool
+	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		perms := p.Perms.System()
+		out = map[string]bool{
+			"runReports":                perms.RunReports,
+			"createCustomizeReports":    perms.CreateCustomizeReports,
+			"createCustomizeDashboards": perms.CreateCustomizeDashboards,
+			"manageReportsInPubFolders": perms.ManageReportsInPubFolders,
+			"manageDashbdsInPubFolders": perms.ManageDashbdsInPubFolders,
+		}
+		return nil
+	})
+	if e != nil {
+		writeError(w, e)
+		return
+	}
+	writeJSON(w, 200, out)
 }

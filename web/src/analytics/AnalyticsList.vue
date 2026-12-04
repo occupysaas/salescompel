@@ -14,6 +14,7 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
   <section :aria-busy="state.loading">
     <h1 tabindex="-1">{{ t(`analytics.${kind}`) }}</h1>
     <RouterLink v-if="kind === 'reports'" to="/analytics/reports/new">{{ t('analytics.newReport') }}</RouterLink>
+    <RouterLink v-if="kind === 'dashboards' && state.canCreateDashboard" to="/analytics/dashboards/new">{{ t('analytics.newDashboard') }}</RouterLink>
     <form class="analytics-filters" @submit.prevent="state.load()">
       <label>{{ t('analytics.folder') }}
         <select v-model="state.folder" @change="state.load()">
@@ -34,10 +35,10 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
         <caption>{{ t(`analytics.${kind}`) }}</caption>
         <thead><tr><th scope="col">{{ t('analytics.name') }}</th><th scope="col">{{ t('analytics.folder') }}</th><th scope="col">{{ t('analytics.modified') }}</th><th scope="col">{{ t('analytics.actions') }}</th></tr></thead>
         <tbody><tr v-for="row in state.rows" :key="row.id">
-          <td><RouterLink v-if="kind === 'reports'" :to="`/analytics/reports/${encodeURIComponent(row.id)}`"><bdi>{{ row.label }}</bdi></RouterLink><bdi v-else>{{ row.label }}</bdi></td>
+          <td><RouterLink :to="`/analytics/${kind}/${encodeURIComponent(row.id)}`"><bdi>{{ row.label }}</bdi></RouterLink></td>
           <td>{{ t(row.folder === 'Private' ? 'analytics.private' : 'analytics.public') }}</td>
           <td><bdi>{{ formatMeasure(row.lastModifiedDate, 'datetime', locale()) }}</bdi></td>
-          <td><RouterLink v-if="kind === 'reports' && row.canEdit" :to="`/analytics/reports/${encodeURIComponent(row.id)}/edit`">{{ t('analytics.edit') }}</RouterLink></td>
+          <td><RouterLink v-if="row.canEdit" :to="`/analytics/${kind}/${encodeURIComponent(row.id)}/edit`">{{ t('analytics.edit') }}</RouterLink></td>
         </tr></tbody>
       </table>
     </div>

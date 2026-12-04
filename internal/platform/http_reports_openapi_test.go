@@ -50,6 +50,7 @@ func TestHTTPReportsOpenAPI(t *testing.T) {
 		}
 		return out
 	}
+	exchange("GET", "candidate/analytics/permissions", nil, 200)
 	input := httpReportInput()
 	id := exchange("POST", reportsPath, input, 201)["id"].(string)
 	exchange("GET", reportsPath+"?folder=Private&q=HTTP", nil, 200)
@@ -84,7 +85,7 @@ for (const exchange of JSON.parse(readFileSync(0,'utf8'))) {
  const result=validator.validate(exchange);
  if (result.requestIssues.length || result.responseIssues.length) throw new Error(JSON.stringify({path:exchange.path,...result,body:new TextDecoder().decode(exchange.response.body)}));
 }
-console.log('All 14 analytics operations and error responses validated');`
+console.log('All 15 analytics operations and error responses validated');`
 	cmd := exec.Command("node", "--import", "tsx", "--input-type=module", "-e", script)
 	cmd.Dir = nodeDir
 	cmd.Stdin = bytes.NewReader(b)

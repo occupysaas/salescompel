@@ -1,4 +1,9 @@
 export const expected = [
+  [
+    "/services/data/v65.0/candidate/analytics/permissions",
+    "get",
+    "candidateAnalyticsPermissions",
+  ],
   ["/services/data/v65.0/candidate/reports", "get", "candidateListReports"],
   ["/services/data/v65.0/candidate/reports", "post", "candidateCreateReport"],
   ["/services/data/v65.0/candidate/reports/{id}", "get", "candidateGetReport"],

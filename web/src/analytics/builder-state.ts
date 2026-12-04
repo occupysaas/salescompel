@@ -1,6 +1,6 @@
 import { api, ApiError, type Field } from '../api.ts';
 import { operators } from '../records/list-view-state.ts';
-import { reportPath, type Definition, type Report, type ReportField, type Result, type Grouping, type Measure } from './api.ts';
+import { permissionsPath, type AnalyticsPermissions, reportPath, type Definition, type Report, type ReportField, type Result, type Grouping, type Measure } from './api.ts';
 type Request = (path: string, method?: string, body?: unknown) => Promise<unknown>;
 type Part = 'filters' | 'groupings' | 'measures';
 export const granularities = (field?: ReportField): string[] => field && ['date', 'datetime'].includes(field.type) ? ['Day', 'Month', 'Quarter', 'Year'] : [];
@@ -41,13 +41,13 @@ export class BuilderState {
         this.hiddenPaths = [...(report.hiddenPaths ?? [])]; this.definition = clone(report.definition);
         this.definition.showDetails ??= this.definition.format === 'Summary';
       }
-      const [fields, rows] = await Promise.all([
+      const [fields, permissions] = await Promise.all([
         this.definition.object ? this.request(`candidate/reports/fields?object=${encodeURIComponent(this.definition.object)}`) : Promise.resolve([]),
-        this.request('candidate/reports').catch(() => []),
+        this.request(permissionsPath),
       ]);
       if (version !== this.version) return;
       this.fields = fields as ReportField[];
-      this.canUsePublic = (this.folder === 'Public' && this.canEdit && !!id) || (rows as Report[]).some(r => r.folder === 'Public' && r.canEdit);
+      this.canUsePublic = !!(permissions as AnalyticsPermissions).createCustomizeReports && !!(permissions as AnalyticsPermissions).manageReportsInPubFolders;
       if (!id && this.fields.length) this.definition.columns = [this.fields.find(f => f.path === 'Name')?.path ?? this.fields[0]!.path];
       if (this.definition.object) this.schedulePreview();
     } catch (e) { if (version === this.version) this.error = message(e); }
