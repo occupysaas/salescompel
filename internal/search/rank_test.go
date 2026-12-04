@@ -12,12 +12,12 @@ func TestRankSQLCatalogTimestamp(t *testing.T) {
 	if strings.Contains(plain, "JOIN") || strings.Contains(plain, `"public"."accounts"`) {
 		t.Fatal("undated ranking must not join record rows; SOQL performs the security-filtered load", plain)
 	}
-	if !strings.Contains(plain, "ORDER BY 2 DESC,t.record_id ASC") || strings.Contains(plain, "last_modified_date") {
+	if !strings.Contains(plain, `ORDER BY 2 DESC,t.record_id COLLATE "C" ASC`) || strings.Contains(plain, "last_modified_date") {
 		t.Fatal(plain)
 	}
 	o.Fields = []metadata.Field{{Name: "LastModifiedDate", Column: "modified_at"}}
 	dated := rankSQL(o)
-	if !strings.Contains(dated, "WITH ranked AS MATERIALIZED") || !strings.Contains(dated, `ORDER BY 2 DESC,r."modified_at" DESC,t.record_id ASC`) || strings.Contains(dated, `GROUP BY t.record_id,r.`) {
+	if !strings.Contains(dated, "WITH ranked AS MATERIALIZED") || !strings.Contains(dated, `ORDER BY 2 DESC,r."modified_at" DESC NULLS LAST,t.record_id COLLATE "C" ASC`) || strings.Contains(dated, `GROUP BY t.record_id,r.`) {
 		t.Fatal("dated ranking must aggregate fields before joining each record once", dated)
 	}
 	for _, sql := range []string{plain, dated} {
@@ -26,8 +26,8 @@ func TestRankSQLCatalogTimestamp(t *testing.T) {
 				t.Fatal("lost security/match predicate", predicate, sql)
 			}
 		}
-		if strings.Contains(sql, "LIMIT") {
-			t.Fatal("ranking must not limit before SOQL applies sharing", sql)
+		if !strings.HasSuffix(sql, " LIMIT $6 OFFSET $7") {
+			t.Fatal("rank queries must expose resumable SQL batch boundaries, not a fixed candidate cap", sql)
 		}
 	}
 }

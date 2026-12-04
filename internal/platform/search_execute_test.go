@@ -191,6 +191,10 @@ func TestSearchBeyondBatch(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	global := searchIDs(searchAs(t, f, user, "batchmarker", ""))
+	if !reflect.DeepEqual(global, []string{"001000000000502AAA", "001000000000503AAA", "001000000000504AAA"}) {
+		t.Fatal("global merge must also reach matches beyond the first hidden batch", global)
+	}
 	want := []string{"001000000000503AAA", "001000000000504AAA"}
 	for _, q := range []string{"SELECT Id FROM Account LIMIT 2 OFFSET 1", "SELECT Id FROM Account ORDER BY Id LIMIT 2 OFFSET 1"} {
 		got := searchIDs(searchAs(t, f, user, "batchmarker", "", q))

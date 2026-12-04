@@ -7,7 +7,6 @@ import (
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/soql"
-	"sort"
 	"time"
 )
 
@@ -46,8 +45,8 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 			}
 		}
 	}
-	out := []map[string]any{}
-	ranks := map[string]rankedMatch{}
+	across := len(req.Objects) == 0 || req.RankAcrossObjects
+	streams := []resultStream{}
 	for _, object := range objects {
 		if object.Query == nil {
 			return nil, malformedTerms()
@@ -91,11 +90,6 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 		if _, e = soql.Bind(&q, snap, exec.Principal, time.Now); e != nil {
 			return nil, e
 		}
-		ranked := needsRanking(&q, req)
-		found, e := matches(ctx, tx, exec.Principal, o, req, ranked)
-		if e != nil {
-			return nil, e
-		}
 		limit := 200
 		if q.Limit != nil {
 			limit = *q.Limit
@@ -106,97 +100,25 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 		if limit == 0 {
 			continue
 		}
-		var records []map[string]any
 		if len(q.OrderBy) > 0 {
-			ids := make([]string, len(found))
-			for i, m := range found {
-				ids[i] = m.id
-			}
-			q.Limit = &limit
-			if q.Offset == nil {
-				zero := 0
-				q.Offset = &zero
-			}
-			result, e := soql.RunAST(ctx, tx, exec, snap, &q, soql.Options{RestrictIDs: ids, BatchSize: 2000})
+			stream, e := orderedStream(ctx, tx, exec, snap, o, q, req, limit, omitID, needsRanking(&q, req))
 			if e != nil {
 				return nil, e
 			}
-			records = result.Records
+			streams = append(streams, stream)
 		} else {
-			records, e = loadRanked(ctx, tx, exec, snap, q, found, limit)
-			if e != nil {
-				return nil, e
-			}
+			streams = append(streams, newRankStream(ctx, tx, exec, snap, o, q, req, limit, omitID))
 		}
-		if ranked {
-			for _, m := range found {
-				ranks[m.id] = m
-			}
-		}
-		if omitID {
-			for _, record := range records {
-				delete(record, "Id")
-			}
-		}
-		out = append(out, records...)
 	}
-	if len(req.Objects) == 0 || req.RankAcrossObjects {
-		sort.SliceStable(out, func(i, j int) bool { return higher(ranks[out[i]["Id"].(string)], ranks[out[j]["Id"].(string)]) })
-	}
-	if len(out) > overall {
-		out = out[:overall]
-	}
-	return out, nil
+	return collectStreams(streams, across, overall)
 }
 
-// Explicit object ordering does not use relevance, except when the caller
-// explicitly requests relevance ordering across objects (parameterized search).
+// Explicit object ordering does not use relevance unless the caller asks for
+// relevance ordering across objects after selecting each object's ordered page.
 func needsRanking(q *soql.Query, req Request) bool {
 	return len(q.OrderBy) == 0 || req.RankAcrossObjects
 }
 
 func equalID(s string) bool {
 	return len(s) == 2 && (s[0] == 'I' || s[0] == 'i') && (s[1] == 'D' || s[1] == 'd')
-}
-
-func loadRanked(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, q soql.Query, found []rankedMatch, limit int) ([]map[string]any, error) {
-	skip := 0
-	if q.Offset != nil {
-		skip = *q.Offset
-	}
-	zero, batch := 0, 500
-	q.Offset = &zero
-	q.Limit = &batch
-	out := []map[string]any{}
-	for start := 0; start < len(found) && len(out) < limit; start += batch {
-		end := start + batch
-		if end > len(found) {
-			end = len(found)
-		}
-		ids := make([]string, end-start)
-		for i, m := range found[start:end] {
-			ids[i] = m.id
-		}
-		result, e := soql.RunAST(ctx, tx, exec, snap, &q, soql.Options{RestrictIDs: ids, BatchSize: 500})
-		if e != nil {
-			return nil, e
-		}
-		byID := map[string]map[string]any{}
-		for _, r := range result.Records {
-			byID[r["Id"].(string)] = r
-		}
-		for _, id := range ids {
-			if r, ok := byID[id]; ok {
-				if skip > 0 {
-					skip--
-					continue
-				}
-				out = append(out, r)
-				if len(out) == limit {
-					break
-				}
-			}
-		}
-	}
-	return out, nil
 }

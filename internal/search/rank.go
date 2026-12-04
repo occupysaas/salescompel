@@ -18,7 +18,7 @@ type rankedMatch struct {
 	modified time.Time
 }
 
-func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request, ranked bool) ([]rankedMatch, error) {
+func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request, ranked bool, offset int) ([]rankedMatch, error) {
 	fields := []string{}
 	for _, f := range o.Fields {
 		class, ok := Classify(o, f)
@@ -31,7 +31,7 @@ func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Obje
 	}
 	args := []any{p.Tenant, o.ID, fields, req.Terms.TSQuery()}
 	if ranked {
-		args = append(args, nameBoost)
+		args = append(args, nameBoost, rankBatchSize, offset)
 	}
 	rows, e := tx.Query(ctx, matchSQL(o, ranked), args...)
 	if e != nil {
@@ -83,16 +83,16 @@ func matchSQL(o metadata.Object, ranked bool) string {
 // first, avoiding a join for every matching field (and bad nested-loop plans
 // immediately after bulk indexing). Both relations retain tenant RLS.
 func rankSQL(o metadata.Object) string {
-	rank := `SELECT t.record_id,
+	rank := `SELECT t.record_id COLLATE "C" AS record_id,
  (max(ts_rank_cd(t.terms,to_tsquery('simple',$4))) + CASE WHEN bool_or(t.field_class='name') THEN $5::float8 ELSE 0 END)::float8 AS score`
-	source := matchSource + " GROUP BY t.record_id"
+	source := matchSource + ` GROUP BY t.record_id COLLATE "C"`
 	for _, f := range o.Fields {
 		if strings.EqualFold(f.Name, "LastModifiedDate") {
 			modified := "r." + pgx.Identifier{f.Column}.Sanitize()
 			return "WITH ranked AS MATERIALIZED (" + rank + source + `)
  SELECT t.record_id,t.score,` + modified + ` FROM ranked t JOIN ` + o.TableSQL() + ` r ON r.tenant_id=$1 AND r.id=t.record_id
- ORDER BY 2 DESC,` + modified + ` DESC,t.record_id ASC`
+ ORDER BY 2 DESC,` + modified + ` DESC NULLS LAST,t.record_id COLLATE "C" ASC LIMIT $6 OFFSET $7`
 		}
 	}
-	return rank + ",NULL::timestamptz" + source + " ORDER BY 2 DESC,t.record_id ASC"
+	return rank + ",NULL::timestamptz" + source + ` ORDER BY 2 DESC,t.record_id COLLATE "C" ASC LIMIT $6 OFFSET $7`
 }
