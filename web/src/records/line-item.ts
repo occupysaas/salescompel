@@ -13,15 +13,16 @@ export const amountFromLines = (object: string, record: RecordData): boolean =>
 const blank = (value: ControlValue | undefined): boolean => String(value ?? '').trim() === '';
 
 /** The active entries of the opportunity's price book, or of every active one
- * while the opportunity has none. */
+ * while the opportunity has none or the caller can't read which it has. */
 export async function entryOptions(opportunity: ControlValue | undefined): Promise<LookupOption[]> {
   if (typeof opportunity !== 'string' || !recordId.test(opportunity)) return [];
   const run = (q: string) => api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(q)}`);
-  const parent = (await run(`SELECT Pricebook2Id FROM Opportunity WHERE Id = '${opportunity}'`)).records[0];
+  // A query that names a field the caller can't read fails as a whole.
+  const hasBook = (await describe('Opportunity')).fields.some(f => f.name === 'Pricebook2Id');
+  const parent = (await run(`SELECT ${hasBook ? 'Pricebook2Id' : 'Id'} FROM Opportunity WHERE Id = '${opportunity}'`)).records[0];
   if (!parent) return [];
   const book = parent.Pricebook2Id ? String(parent.Pricebook2Id) : '';
   if (book && !recordId.test(book)) return [];
-  // A query that names a field the caller can't read fails as a whole.
   const readable = new Set((await describe('PricebookEntry')).fields.map(f => f.name));
   const columns = ['Id', 'Name', 'Pricebook2.Name', ...['ProductCode', 'UnitPrice'].filter(name => readable.has(name))];
   const { records } = await run(`SELECT ${columns.join(',')} FROM PricebookEntry WHERE IsActive = true AND Pricebook2.IsActive = true${book ? ` AND Pricebook2Id = '${book}'` : ''} ORDER BY Name, Id LIMIT 200`);
@@ -32,11 +33,12 @@ export async function entryOptions(opportunity: ControlValue | undefined): Promi
   }));
 }
 
-/** Applies one input. A chosen entry fills in its list price unless another
- * price was entered. Entering one price empties the other, which the server
- * then computes. */
+/** Applies one input. Another opportunity empties the entry. A chosen entry
+ * fills in its list price unless another price was entered. Entering one price
+ * empties the other, which the server then computes. */
 export function lineItemInput(values: Values, name: string, value: ControlValue, options: LookupOption[]): void {
   const price = (id: ControlValue | undefined) => options.find(o => o.id === id)?.price ?? '';
+  if (name === 'OpportunityId' && !blank(values.PricebookEntryId)) lineItemInput(values, 'PricebookEntryId', '', options);
   if (name === 'PricebookEntryId' && blank(values.TotalPrice) && String(values.UnitPrice ?? '') === price(values[name])) values.UnitPrice = price(value);
   if (name === 'UnitPrice' && !blank(value)) values.TotalPrice = '';
   if (name === 'TotalPrice' && !blank(value)) values.UnitPrice = '';

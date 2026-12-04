@@ -17,7 +17,7 @@ const lineFields = () => [
 const stored = { Id: line, OpportunityId: opportunity, PricebookEntryId: entryA, Quantity: 2, UnitPrice: 10, TotalPrice: 20, ListPrice: 10, Discount: null };
 const fetchBefore = globalThis.fetch;
 afterEach(async () => { await signOut(); globalThis.fetch = fetchBefore; });
-interface Options { fields?: Field[]; entryFields?: string[]; bookOf?: Record<string, string | null>; record?: Record<string, unknown>; object?: string; refuse?: boolean; hold?: (q: string) => Promise<void> | undefined }
+interface Options { fields?: Field[]; entryFields?: string[]; hiddenBook?: boolean; bookOf?: Record<string, string | null>; record?: Record<string, unknown>; object?: string; refuse?: boolean; hold?: (q: string) => Promise<void> | undefined }
 async function setup(o: Options = {}) {
   const queries: string[] = [], bodies: string[] = [];
   const fields = o.fields ?? lineFields();
@@ -32,12 +32,15 @@ async function setup(o: Options = {}) {
     }
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: fields.map(f => ({ type: 'Field', value: f.name })) }] }] }] }] });
     if (url.endsWith('/PricebookEntry/describe')) return Response.json({ name: 'PricebookEntry', fields: (o.entryFields ?? ['Id', 'Name', 'ProductCode', 'UnitPrice']).map(name => field(name)) });
+    if (url.endsWith('/Opportunity/describe') && o.object !== 'Opportunity') return Response.json({ name: 'Opportunity', fields: o.hiddenBook ? [field('Name')] : [field('Name'), field('Pricebook2Id')] });
     if (url.endsWith('/describe')) return Response.json({ name: o.object ?? 'OpportunityLineItem', fields });
     const q = /\/query\?q=(.*)$/.exec(url)?.[1];
     if (q) {
       queries.push(q);
       await o.hold?.(q);
       if (q.includes('FROM Opportunity ')) {
+        if (o.hiddenBook && q.includes('Pricebook2Id')) return Response.json([{ errorCode: 'INVALID_FIELD' }], { status: 400 });
+        if (o.hiddenBook) return Response.json({ records: [{ Id: opportunity }] });
         const id = /Id = '(\w+)'/.exec(q)![1]!;
         return Response.json({ records: id in books ? [{ Pricebook2Id: books[id] }] : [] });
       }
@@ -63,6 +66,19 @@ test('without a price book every active entry is offered with its price book; un
   const { entryQueries } = await setup({ bookOf: { [opportunity]: null }, entryFields: ['Id', 'Name'] }); const state = await open();
   assert.deepEqual(entryQueries(), ['SELECT Id,Name,Pricebook2.Name FROM PricebookEntry WHERE IsActive = true AND Pricebook2.IsActive = true ORDER BY Name, Id LIMIT 200']);
   assert.equal(state.lookupOptions.PricebookEntryId![1]!.name, 'Lamp · Partner');
+});
+test('a caller who cannot read the price book of the opportunity is offered every active entry', async () => {
+  const { entryQueries } = await setup({ hiddenBook: true }); const state = await open();
+  assert.equal(entryQueries().length, 1); assert.ok(!entryQueries()[0]!.includes('Pricebook2Id ='));
+  assert.equal(state.lookupOptions.PricebookEntryId!.length, 2);
+});
+test('another opportunity empties the entry and its filled price, but keeps an entered price', async () => {
+  await setup(); const state = await open();
+  state.input('PricebookEntryId', entryA); state.input('OpportunityId', other);
+  assert.equal(state.values.PricebookEntryId, ''); assert.equal(state.values.UnitPrice, '');
+  await settle(); state.input('PricebookEntryId', entryB); assert.equal(state.values.UnitPrice, '1234567890123456.79');
+  state.input('UnitPrice', '9'); state.input('OpportunityId', opportunity);
+  assert.equal(state.values.PricebookEntryId, ''); assert.equal(state.values.UnitPrice, '9');
 });
 test('entries follow the entered opportunity; a late answer for an earlier one is dropped', async () => {
   let release!: () => void;

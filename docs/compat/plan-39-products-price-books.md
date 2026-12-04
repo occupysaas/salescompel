@@ -135,7 +135,7 @@ the client on create and update, on create only, or the system.
 
 | Rule | Status | Source / reason |
 | --- | --- | --- |
-| Offers the active entries of the opportunity's price book, or of every active one while it has none | assumed | follows from the rules above; D39-04 |
+| Offers the active entries of the opportunity's price book, or of every active one while it has none or the caller can't read which it has | assumed | follows from the rules above; D39-04 |
 | A chosen entry fills in its list price as the sales price | assumed | candidate form behavior |
 | A new Quantity or Discount is sent with the shown sales price | assumed | D39-10: the form saves the price it shows. The API rule for Quantity alone is unchanged |
 
