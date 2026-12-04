@@ -7,6 +7,7 @@ import (
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
 )
 
 func runCatalog() metadata.Snapshot {
@@ -77,5 +78,29 @@ func TestGeneratedLookupPathAtHopLimit(t *testing.T) {
 	// The stored definition still has the public two-hop limit.
 	if _, e := ResolvePath(s, s.Objects[0], exprs[1]); e == nil {
 		t.Fatal("public path limit widened")
+	}
+}
+
+// spec: rpt-01
+func TestReportFilterErrorMessage(t *testing.T) {
+	d := summary()
+	d.Filters = []listviews.Filter{{Field: "Amount", Operation: "equals", Value: "secret-filter-value"}}
+	for _, build := range []func() (string, error){func() (string, error) { return totalsSOQL(runCatalog(), d, "user") }, func() (string, error) { return detailSOQL(runCatalog(), d, "user", 20) }} {
+		_, e := build()
+		if e == nil || e.Error() != "FIELD_INTEGRITY_EXCEPTION: Invalid report filter" {
+			t.Fatalf("%v", e)
+		}
+	}
+}
+
+// spec: rpt-03, rpt-06
+func TestDetailReferenceRequiresTargetAccess(t *testing.T) {
+	s := runCatalog()
+	d := definition()
+	d.Columns = []string{"AccountId"}
+	perms := policy.Union(policy.PermissionSet{Objects: map[string]policy.ObjectAccess{"Opportunity": {Read: true}}})
+	_, cols, hidden, e := checkAccess(s, d, perms)
+	if e != nil || len(cols) != 0 || len(hidden) != 1 || hidden[0] != "AccountId" {
+		t.Fatal(cols, hidden, e)
 	}
 }

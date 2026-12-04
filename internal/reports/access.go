@@ -71,7 +71,11 @@ func checkAccess(snap metadata.Snapshot, d Definition, perms policy.Permissions)
 		if e != nil {
 			return d, nil, nil, e
 		}
-		if !readable(p, perms) {
+		canRead := readable(p, perms)
+		for _, dependency := range referencePaths(p) {
+			canRead = canRead && readable(resolved(snap, d, dependency), perms)
+		}
+		if !canRead {
 			hidden = append(hidden, raw)
 			continue
 		}

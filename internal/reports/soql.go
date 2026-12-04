@@ -37,7 +37,7 @@ func conditions(s metadata.Snapshot, d Definition, user string) (string, error) 
 		p := resolved(s, d, f.Field)
 		q, e := listviews.FilterSOQL(p.SOQL, p.Field, f)
 		if e != nil {
-			return "", e
+			return "", integrity("filter")
 		}
 		parts = append(parts, q)
 	}
@@ -128,7 +128,11 @@ func detailSOQL(s metadata.Snapshot, d Definition, user string, limit int) (stri
 		}
 	}
 	for _, raw := range d.Columns {
-		add(resolved(s, d, raw).SOQL)
+		p := resolved(s, d, raw)
+		add(p.SOQL)
+		for _, dependency := range referencePaths(p) {
+			add(dependency)
+		}
 	}
 	orders := []string{}
 	for _, g := range d.Groupings {

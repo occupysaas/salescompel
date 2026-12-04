@@ -154,3 +154,19 @@ func TestDecimalStringPreservesFinitePrecision(t *testing.T) {
 		t.Fatalf("got %s want %s", got, text)
 	}
 }
+
+// spec: rpt-04
+func TestAverageNullCountKeepsRecordCountStrict(t *testing.T) {
+	d := summary()
+	d.Measures = []Measure{{Function: "AVG", Path: "Amount"}}
+	total, e := readTotal(runCatalog(), d, map[string]any{"n": int64(1), "c0": nil})
+	if e != nil || total.count != 1 || total.totals(d).Measures[0] != nil {
+		t.Fatal(total, e)
+	}
+	if _, e := readTotal(runCatalog(), d, map[string]any{"n": nil, "c0": nil}); e == nil {
+		t.Fatal("missing record count accepted")
+	}
+	if _, e := readTotal(runCatalog(), d, map[string]any{"n": int64(1), "c0": "bad"}); e == nil {
+		t.Fatal("invalid non-null average count accepted")
+	}
+}

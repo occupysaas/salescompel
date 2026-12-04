@@ -101,8 +101,8 @@ func readTotal(s metadata.Snapshot, d Definition, row map[string]any) (totalStat
 		}
 		v := aggregateValue(row, p, alias)
 		st := &out.measures[i]
-		if m.Function == "AVG" {
-			st.count, e = countValue(aggregateValue(row, p, fmt.Sprintf("c%d", i)))
+		if count := aggregateValue(row, p, fmt.Sprintf("c%d", i)); m.Function == "AVG" && count != nil {
+			st.count, e = countValue(count)
 			if e != nil {
 				return out, e
 			}

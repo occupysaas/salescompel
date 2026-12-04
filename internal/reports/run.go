@@ -122,30 +122,7 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 	if len(rows) > limit {
 		rows = rows[:limit]
 	}
-	for _, record := range rows {
-		row := make([]any, len(visible.Columns))
-		for i, raw := range visible.Columns {
-			row[i] = pathValue(record, resolved(snap, d, raw).SOQL)
-		}
-		if d.Format == "Tabular" {
-			out.Rows = append(out.Rows, row)
-			continue
-		}
-		groups := out.Groups
-		for level, g := range d.Groupings {
-			key, _ := groupParts(snap, d, g, level, record, true)
-			for i := range groups {
-				if groups[i].Key[level] == key {
-					if level == len(d.Groupings)-1 {
-						groups[i].Rows = append(groups[i].Rows, row)
-					} else {
-						groups = groups[i].Groups
-					}
-					break
-				}
-			}
-		}
-	}
+	attachDetails(&out, snap, visible, rows)
 	return out, nil
 }
 
