@@ -1,6 +1,6 @@
 # SalesCompel — Design: Plan 43, basic reports and dashboards
 
-Status: draft, 2026-12-03. Issue [#33](https://github.com/occupysaas/salescompel/issues/33).
+Status: approved by the maintainer, 2026-12-03. Issue [#33](https://github.com/occupysaas/salescompel/issues/33).
 Roadmap: [§3, Plan 43](2026-11-04-salescompel-first-release-roadmap-design.md#3-plans).
 Brief: [docs/paths/plan-43-reports-dashboards.md](../../paths/plan-43-reports-dashboards.md).
 
