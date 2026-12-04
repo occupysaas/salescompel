@@ -76,6 +76,7 @@ test("database race skip and non-race proof survive actual report publication", 
           outcome: "passed" as const,
         })),
         { id: "TestSearchPerformance/race", outcome: "skipped" },
+        { id: "TestReportPerformance/race", outcome: "skipped" },
       ],
     });
     assert.equal(gate.outcome, "passed");
@@ -87,7 +88,7 @@ test("database race skip and non-race proof survive actual report publication", 
       JSON.parse(await readFile(path, "utf8")).gates.find(
         (g: { id: string }) => g.id === "database",
       ).coverage.allowedSkipped,
-      ["TestSearchPerformance/race"],
+      ["TestSearchPerformance/race", "TestReportPerformance/race"],
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
