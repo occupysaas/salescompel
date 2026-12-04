@@ -176,6 +176,8 @@ same records in another order. In both cases PostgreSQL aborts one completely
 | D39-07 | Delete hooks? | `Hook` gets `BeforeDelete` and `AfterDelete`, run after the access check. The contact-role special case in `deleteRecord` stays where it is. |
 | D39-08 | Line item permissions? | Their own object permission rows, as for contact roles (Plan 38). `assumed`. |
 | D39-09 | How does a hook write `total_exact`? | `Before` gets a second map for physical columns outside the catalog, passed on to the existing `extra` argument. Existing hooks ignore it. |
+| D39-10 | What does the form send when only Quantity changes? | The shown sales price too, so the saved line has the price the form showed and a new total. Quantity alone would hold the total and change the price. The same for Discount. `assumed`. |
+| D39-11 | How does one open a record whose related list has no name column? | An Open link at the end of the row, when the caller's object permissions allow a change. Entries and contact roles need it; history rows get none. |
 
 **Out of scope, each recorded as a gap:** multi-currency (roadmap §5), price book
 sharing levels, archiving, product and revenue schedules, quotes,
@@ -301,18 +303,20 @@ inventory, schema tests). The schemas are generated from the Go catalog.
 
 ## Task 6: Web app
 
-**Files:** `web/src/records/` (form and related lists), `locales/messages/`, tests
-in `web/test/`.
+**Files:** `web/src/records/` (`line-item.ts` new; form and related lists),
+`locales/messages/`, tests in `web/test/`, and `internal/platform/line_item_form_test.go`
+for the queries of the form.
 
-- [ ] Products and Price Books open live lists from the existing navigation.
-- [ ] Related lists: entries on product and price book, products on opportunity.
-- [ ] The line item form offers only active entries of the opportunity's price
+- [x] Products and Price Books open live lists from the existing navigation.
+- [x] Related lists: entries on product and price book, products on opportunity.
+- [x] The line item form offers only active entries of the opportunity's price
       book, fills in the list price, and sends only one of UnitPrice and
       TotalPrice.
-- [ ] A change of Quantity and Discount together also sends the shown UnitPrice,
-      which the server needs.
-- [ ] Amount is read-only in the form while the opportunity has line items.
-- [ ] Every new text in every locale.
+- [x] A change of Quantity, of Discount or of both also sends the shown UnitPrice
+      (D39-10). The server needs it when both change.
+- [x] A related list without a name column links each row to its record (D39-11).
+- [x] Amount is read-only in the form while the opportunity has line items.
+- [x] Every new text in every locale.
 
 ## Task 7: Acceptance and documentation
 

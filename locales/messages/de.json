@@ -76,6 +76,8 @@
   "app.signInFailed": "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "record.editDenied": "Sie können diesen Datensatz nicht bearbeiten.",
   "record.deleteDenied": "Sie können diesen Datensatz nicht löschen.",
+  "record.open": "Öffnen",
+  "lineItem.priceHint": "Geben Sie einen Verkaufspreis oder einen Gesamtpreis ein. Der andere wird beim Speichern berechnet.",
   "path.markComplete": "Phase als abgeschlossen markieren",
   "path.markCurrent": "Als aktuelle Phase markieren",
   "path.closed": "Abgeschlossen",

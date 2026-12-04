@@ -9,5 +9,5 @@ run.
 - [x] 3. Product, price book and entry rules.
 - [x] 4. Line items and the opportunity roll-up.
 - [x] 5. API description.
-- [ ] 6. Web app: lists, related lists and the line item form.
+- [x] 6. Web app: lists, related lists and the line item form.
 - [ ] 7. Client acceptance steps, browser journey and documentation.

@@ -1,8 +1,8 @@
 # Plan 39 — Products and price books: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 to 5 are implemented: the objects, their storage,
-permissions and layouts, the rules for products, prices, line items and Amount, and
-the API description. The app and the acceptance steps follow. No Salesforce
+Status: 2026-12-03. Tasks 2 to 6 are implemented: the objects, their storage,
+permissions and layouts, the rules for products, prices, line items and Amount, the
+API description and the app. The acceptance steps follow. No Salesforce
 org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 39](../superpowers/plans/2026-12-03-plan-39-products-price-books.md).
@@ -130,6 +130,14 @@ the client on create and update, on create only, or the system.
 | An entry of an inactive price book cannot be added | assumed | a deactivated item can no longer be selected ([removing products][product-remove], summary) |
 | ListPrice follows the entry; UnitPrice does not | documented | [price change][price-change] |
 | Deactivating leaves existing line items as they are | documented (summary) | [removing products][product-remove] |
+
+### Line item form of the app
+
+| Rule | Status | Source / reason |
+| --- | --- | --- |
+| Offers the active entries of the opportunity's price book, or of every active one while it has none | assumed | follows from the rules above; D39-04 |
+| A chosen entry fills in its list price as the sales price | assumed | candidate form behavior |
+| A new Quantity or Discount is sent with the shown sales price | assumed | D39-10: the form saves the price it shows. The API rule for Quantity alone is unchanged |
 
 ### Opportunity
 

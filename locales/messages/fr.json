@@ -76,6 +76,8 @@
   "app.signInFailed": "La connexion a échoué. Veuillez réessayer.",
   "record.editDenied": "Vous ne pouvez pas modifier cet enregistrement.",
   "record.deleteDenied": "Vous ne pouvez pas supprimer cet enregistrement.",
+  "record.open": "Ouvrir",
+  "lineItem.priceHint": "Saisissez un prix de vente ou un prix total. L’autre est calculé à l’enregistrement.",
   "path.markComplete": "Marquer l’étape comme terminée",
   "path.markCurrent": "Définir comme étape actuelle",
   "path.closed": "Clôturée",

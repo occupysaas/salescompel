@@ -76,6 +76,8 @@
   "app.signInFailed": "Falha ao entrar. Tente novamente.",
   "record.editDenied": "Você não pode editar este registro.",
   "record.deleteDenied": "Você não pode excluir este registro.",
+  "record.open": "Abrir",
+  "lineItem.priceHint": "Informe um preço de venda ou um preço total. O outro é calculado ao salvar.",
   "path.markComplete": "Marcar etapa como concluída",
   "path.markCurrent": "Marcar como etapa atual",
   "path.closed": "Fechada",

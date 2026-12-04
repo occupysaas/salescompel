@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { t } from '../i18n';
 import type { RelatedState } from './related-state.ts';
 import { cell } from './list-state.ts';
 import FieldValue from './FieldValue.vue';
-defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
+const props = defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
+// Without a name column no cell leads to the record itself, so a row gets a link.
+const openable = computed(() => !!(props.state.description?.updateable || props.state.description?.deletable) && !props.state.columns.some(c => c.nameField));
 </script>
 <template>
   <div :aria-busy="state.loading">
@@ -13,11 +16,11 @@ defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <div v-if="state.rows.length" class="p-table-wrap"><table>
       <caption>{{ state.related?.label }}</caption>
-      <thead><tr><th v-for="column in state.columns" :key="column.name" scope="col"><bdi>{{ column.label ?? column.name }}</bdi></th></tr></thead>
+      <thead><tr><th v-for="column in state.columns" :key="column.name" scope="col"><bdi>{{ column.label ?? column.name }}</bdi></th><th v-if="openable" scope="col"><span class="p-sr-only">{{ t('record.open') }}</span></th></tr></thead>
       <tbody><tr v-for="row in state.rows" :key="String(row.Id)"><td v-for="column in state.columns" :key="column.name">
         <RouterLink v-if="column.nameField && cell(state.related!.sobject, row, column).to" :to="cell(state.related!.sobject, row, column).to!"><FieldValue :object="state.related!.sobject" :record="row" :field="column" :currency="state.currency" /></RouterLink>
         <FieldValue v-else :object="state.related!.sobject" :record="row" :field="column" :currency="state.currency" />
-      </td></tr></tbody>
+      </td><td v-if="openable"><RouterLink :to="`/r/${encodeURIComponent(state.related!.sobject)}/${encodeURIComponent(String(row.Id))}`">{{ t('record.open') }}</RouterLink></td></tr></tbody>
     </table></div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('list.empty') }}</p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>

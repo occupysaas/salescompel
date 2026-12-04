@@ -28,3 +28,11 @@ test('only the first live entry for an object can be current across groups', () 
     assert.ok(duplicates.slice(1).every(i => i.currentEligible === false));
   }
 });
+
+test('Products and Price Books open their live lists', () => {
+  const items = flatten(liveNavigation(navigation, [object('Product2'), object('Pricebook2')]));
+  for (const [key, path] of [['products', '/o/Product2'], ['priceBooks', '/o/Pricebook2']]) {
+    const found = items.filter(i => i.key === key);
+    assert.ok(found.length); assert.ok(found.every(i => i.state === 'live' && i.path === path), key);
+  }
+});
