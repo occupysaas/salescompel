@@ -14,13 +14,15 @@ import (
 // INSUFFICIENT_ACCESS_OR_READONLY (D34-01..03).
 
 // recordAccess reports whether the caller can read the record and whether
-// they have level on it. A missing record reads as not readable.
+// they have level on it. A missing record reads as not readable. The sharing
+// condition is NULL, not false, for a record without an owner (owner_id is
+// nullable), so NULL counts as no access here as it does in a WHERE clause.
 func recordAccess(ctx context.Context, db database, p Principal, o Object, id string, level soql.Level) (read, ok bool, err error) {
 	args := []any{p.Tenant, id}
 	add := func(v any) int { args = append(args, v); return len(args) }
 	clause := func(l soql.Level) string {
 		if c := soql.SharingClause(&p, "r", o, l, add); c != "" {
-			return c
+			return "COALESCE(" + c + ",FALSE)"
 		}
 		return "TRUE"
 	}
