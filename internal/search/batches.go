@@ -117,20 +117,12 @@ func (s *sliceStream) next() (*rankedRecord, error) {
 // internal combination of explicit ORDER BY and cross-object relevance still
 // ranks that selected page, preserving its existing selection semantics.
 func orderedStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, o metadata.Object, q soql.Query, req Request, limit int, omitID, across bool) (resultStream, error) {
-	found, e := matches(ctx, tx, exec.Principal, o, req)
-	if e != nil {
-		return nil, e
-	}
-	ids := make([]string, len(found))
-	for i, m := range found {
-		ids[i] = m.id
-	}
 	q.Limit = &limit
 	if q.Offset == nil {
 		zero := 0
 		q.Offset = &zero
 	}
-	result, e := soql.RunAST(ctx, tx, exec, snap, &q, soql.Options{RestrictIDs: ids, BatchSize: 2000})
+	result, e := soql.RunAST(ctx, tx, exec, snap, &q, soql.Options{RestrictSQL: membershipRestriction(exec.Principal, o, req), BatchSize: 2000})
 	if e != nil {
 		return nil, e
 	}

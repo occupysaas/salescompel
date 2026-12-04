@@ -82,7 +82,8 @@ type BoundChild struct {
 // and catalog entries only — no user text.
 type Bound struct {
 	ForView     bool
-	RestrictIDs []string // server-side top-level membership restriction
+	RestrictSQL *Statement // trusted server-built membership SELECT; never populated from SOQL or API input
+	RestrictIDs []string   // server-side top-level membership restriction
 	Object      metadata.Object
 	Columns     []BoundColumn
 	Children    []BoundChild

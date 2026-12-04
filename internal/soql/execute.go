@@ -23,7 +23,8 @@ type Result struct {
 
 // Options controls query execution.
 type Options struct {
-	RestrictIDs []string // nil means no restriction
+	RestrictSQL *Statement // trusted server-built membership SELECT; never populated from SOQL or API input
+	RestrictIDs []string   // nil means no restriction
 	BatchSize   int
 	Now         Clock
 	// User owns any locator the first page stores.
@@ -61,6 +62,7 @@ func RunAST(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap m
 func RunBound(ctx context.Context, tx pgx.Tx, bound *Bound, opt Options) (Result, error) {
 	copy := *bound
 	copy.RestrictIDs = opt.RestrictIDs
+	copy.RestrictSQL = opt.RestrictSQL
 	bound = &copy
 	plan, err := Compile(bound)
 	if err != nil {

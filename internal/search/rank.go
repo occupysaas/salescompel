@@ -5,6 +5,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
+	"salescompel/internal/soql"
 	"strings"
 	"time"
 )
@@ -36,16 +37,14 @@ func matchArgs(p policy.Principal, o metadata.Object, req Request, ranked bool) 
 	return args
 }
 
-func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request) ([]rankedMatch, error) {
+// Membership stays in the record query: the semijoin avoids materializing
+// every matching ID in Go and sending that array back to PostgreSQL.
+func membershipRestriction(p policy.Principal, o metadata.Object, req Request) *soql.Statement {
 	args := matchArgs(p, o, req, false)
 	if args == nil {
-		return nil, nil
+		return &soql.Statement{SQL: "SELECT NULL::text WHERE FALSE"}
 	}
-	rows, e := tx.Query(ctx, matchSQL(o, false), args...)
-	if e != nil {
-		return nil, storageError()
-	}
-	return collectMatches(rows, false)
+	return &soql.Statement{SQL: matchSQL(o, false), Args: args}
 }
 
 // Score only the already selected, security-filtered ORDER BY page. Empty
@@ -104,7 +103,10 @@ func matchSQL(o metadata.Object, ranked bool) string {
 	if ranked {
 		return rankSQL(o)
 	}
-	return "SELECT DISTINCT t.record_id" + matchSource
+	// Record IDs have bytewise identity, matching ranked stream ordering. The
+	// explicit collation also permits a hash semijoin instead of one record-
+	// table index probe per match when match selectivity is underestimated.
+	return `SELECT t.record_id COLLATE "C"` + matchSource
 }
 
 // Rank readable index fields before touching record rows. Without a catalog

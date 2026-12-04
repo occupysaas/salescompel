@@ -5,13 +5,14 @@ import (
 	"testing"
 
 	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
 	"salescompel/internal/soql"
 )
 
 func TestMembershipSQL(t *testing.T) {
 	o := metadata.Object{Schema: "public", Table: "contacts", Fields: []metadata.Field{{Name: "LastModifiedDate", Column: "modified_at"}}}
 	sql := matchSQL(o, false)
-	if !strings.HasPrefix(sql, "SELECT DISTINCT t.record_id") {
+	if !strings.HasPrefix(sql, `SELECT t.record_id COLLATE "C"`) {
 		t.Fatal(sql)
 	}
 	for _, forbidden := range []string{"ts_rank_cd", "GROUP BY", "ORDER BY", "JOIN", "LIMIT", "modified_at"} {
@@ -41,5 +42,16 @@ func TestSearchNeedsRanking(t *testing.T) {
 				t.Fatalf("%s across=%t got rank=%t", text, across, got)
 			}
 		}
+	}
+}
+
+func TestMembershipRestrictionFailsClosedWithoutReadableFields(t *testing.T) {
+	terms, err := ParseTerms("secretmarker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	restriction := membershipRestriction(policy.Principal{}, metadata.Object{Name: "Contact"}, Request{Terms: terms})
+	if restriction == nil || restriction.SQL != "SELECT NULL::text WHERE FALSE" || len(restriction.Args) != 0 {
+		t.Fatal(restriction)
 	}
 }
