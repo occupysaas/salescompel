@@ -322,11 +322,11 @@ for the queries of the form.
 
 **Files:** `compat/clients/node/src/candidate-products.ts` (new) and the
 acceptance contract, `compat/clients/python/probe.py`, `web/test/products.spec.ts`
-(new), the compatibility record, `docs/paths/plan-41-campaigns.md` if it needs a
-note, and the OpenSpec tasks.
+(new), the compatibility record, the navigation inventory and the OpenSpec tasks.
+The Plan 41 brief needs no note.
 
-- [ ] JSforce, simple-salesforce and CLI steps: product, standard and custom
+- [x] JSforce, simple-salesforce and CLI steps: product, standard and custom
       price, line items, Amount, refusals.
-- [ ] Browser journey in `en_US` and `iw`: create a product and its prices, add it
+- [x] Browser journey in `en_US` and `iw`: create a product and its prices, add it
       to an opportunity, see Amount change.
 - [ ] Final review of the whole branch, then the push.

@@ -1,6 +1,6 @@
 # Design: plan-39-products-price-books
 
-The full design, decisions D39-01 to D39-09 and the review focus are in the
+The full design, decisions D39-01 to D39-11 and the review focus are in the
 [implementation plan](../../../docs/superpowers/plans/2026-12-03-plan-39-products-price-books.md).
 The [compatibility record](../../../docs/compat/plan-39-products-price-books.md)
 holds the literal values and their evidence.

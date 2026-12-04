@@ -16,6 +16,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "test/opportunities.spec.ts",
+    "test/products.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

@@ -16,12 +16,12 @@
     {
       "path": "design.md",
       "kind": "normative",
-      "digest": "sha256:b1e4940f1374ce950b27d9e38eb3b2c95ec86a12005fb653265e87ff4a5e6fdf"
+      "digest": "sha256:13df82870510d5510d1a24acd6c1d3d1f1cb22a178d76b086cef32e9d03eaedd"
     },
     {
       "path": "tasks.md",
       "kind": "informative",
-      "digest": "sha256:99dfb6450384ed10a3e4eb1ddb36c086aba2062938ac9523b0e575e683168044"
+      "digest": "sha256:30162f6ee3d1396f6b310f0507254a1c62a7153662e44c5af4f460283d7244c8"
     }
   ],
   "imports": []

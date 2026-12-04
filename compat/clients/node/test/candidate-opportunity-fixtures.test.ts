@@ -14,6 +14,8 @@ for (const orphan of [
   "none",
   "OpportunityHistory",
   "OpportunityContactRole",
+  "OpportunityLineItem",
+  "PricebookEntry",
   "failed-query",
 ])
   test(`opportunity cleanup orders dependencies and checks cascades: ${orphan}`, async () => {
@@ -22,7 +24,14 @@ for (const orphan of [
     try {
       await writeFile(path, "", { mode: 0o600 });
       const c = { fixtureJournal: path, runId: "a".repeat(24) } as GateContext;
-      const objects = ["Account", "Fixture__c", "Contact", "Opportunity"];
+      const objects = [
+        "Account",
+        "Fixture__c",
+        "Product2",
+        "Pricebook2",
+        "Contact",
+        "Opportunity",
+      ];
       const ids = objects.map((_, i) => `${i}`.repeat(18));
       for (const [i, object] of objects.entries()) {
         const e: FixtureEvent = {
@@ -46,9 +55,12 @@ for (const orphan of [
           if (url.includes("/query?")) {
             const q = decodeURIComponent(url.split("q=")[1]);
             queries.push(q);
-            assert.ok(q.includes(ids[objects.indexOf("Opportunity")]));
+            const parent = /WHERE (Opportunity|Product2|Pricebook2)Id = /.exec(
+              q,
+            )?.[1];
+            assert.ok(parent && q.includes(ids[objects.indexOf(parent)]));
             assert.ok(
-              deleted.has("Opportunity"),
+              deleted.has(parent),
               "child checks follow parent deletion",
             );
             if (orphan === "failed-query") return { status: 500, body: null };
@@ -78,8 +90,10 @@ for (const orphan of [
         "Contact",
         "Account",
         "Fixture__c",
+        "Product2",
+        "Pricebook2",
       ]);
-      assert.equal(queries.length, 2);
+      assert.equal(queries.length, 5);
       assert.equal(result.verified, orphan === "none");
     } finally {
       await rm(dir, { recursive: true, force: true });

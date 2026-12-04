@@ -1,8 +1,8 @@
 # Plan 39 — Products and price books: evidence and decisions
 
-Status: 2026-12-03. Tasks 2 to 6 are implemented: the objects, their storage,
+Status: 2026-12-03. All tasks are implemented: the objects, their storage,
 permissions and layouts, the rules for products, prices, line items and Amount, the
-API description and the app. The acceptance steps follow. No Salesforce
+API description, the app and the acceptance steps. No Salesforce
 org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 39](../superpowers/plans/2026-12-03-plan-39-products-price-books.md).
@@ -184,6 +184,28 @@ returns, except where noted. Messages are the candidate's own words.
 | Product organization-wide default | Object permissions only. Salesforce has a separate default for products (release note, extract) | assumed, G39-01 |
 | Line items | Follow the opportunity's object and record access, with their own object permission rows | assumed, D39-08 |
 | Seeded profiles | Standard User: Read on products, price books and entries, full access to line items. Read Only: Read on all four | assumed, D39-03 |
+
+## Acceptance evidence
+
+Status: **added, not run yet**. The steps and journeys run for the first time in CI
+on `plan-39-products-price-books`. The steps are in
+[candidate-products.ts](../../compat/clients/node/src/candidate-products.ts) and the
+journeys in [products.spec.ts](../../web/test/products.spec.ts).
+
+| Step or journey | What it proves |
+| --- | --- |
+| `products/jsforce-describe` | The four objects and the two Opportunity fields, and who may set each field |
+| `products/jsforce-prices` | One active standard price book. A custom price needs a standard one, and a product has one price per price book |
+| `products/jsforce-line-items` | A Standard User adds a line with a discount. It sets the total, Amount and the price book. Quantity alone holds the total, a sent Amount is ignored, and a new list price leaves the sales price alone |
+| `products/python-amount` | simple-salesforce adds a line from a total, and reads its unit price and the new Amount |
+| `products/cli-create` | The Salesforce CLI creates a product and queries it back |
+| `products/refusals` | The refused prices, price books and deletes, and a product change by a Standard User. Amount after the lines are deleted |
+| `product journey en_US`, `product journey iw` | Create a price book, a product and its two prices from the navigation, and add the product to an opportunity. The form offers only that price book and fills in the price. Amount follows and is read-only. No accessibility violation on the form and the opportunity |
+
+Entries and line items are not in the
+[fixture journal](../../compat/clients/node/src/candidate-acceptance-fixtures.ts).
+They go with their product, price book or opportunity, and cleanup checks that none
+is left.
 
 ## Gaps
 

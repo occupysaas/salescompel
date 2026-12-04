@@ -3,11 +3,12 @@ export async function withOpportunityDiagnostics<T>(
   context: { step: string; check: string },
   perform: () => Promise<T>,
   report: (message: string) => void = console.error,
+  label = "Opportunity",
 ): Promise<T> {
   try {
     return await perform();
   } catch (error) {
-    report(`Opportunity check failed: ${context.step} ${context.check}`);
+    report(`${label} check failed: ${context.step} ${context.check}`);
     throw error;
   }
 }
