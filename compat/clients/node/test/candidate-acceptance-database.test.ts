@@ -41,8 +41,14 @@ test("database runs performance separately without race and with a command-only 
         complete: true,
         tests:
           path === "1"
-            ? [{ id: "TestSearchPerformance", outcome: "skipped" }]
-            : [{ id: "TestSearchPerformance", outcome: "passed" }],
+            ? [
+                { id: "TestSearchPerformance", outcome: "skipped" },
+                { id: "TestReportPerformance", outcome: "skipped" },
+              ]
+            : [
+                { id: "TestSearchPerformance", outcome: "passed" },
+                { id: "TestReportPerformance", outcome: "passed" },
+              ],
       };
     },
     { readOutput: async () => "" },
@@ -70,7 +76,7 @@ test("database runs performance separately without race and with a command-only 
         "30m",
         "-json",
         "-run",
-        "^TestSearchPerformance$",
+        "^(TestSearchPerformance|TestReportPerformance)$",
         "./internal/platform/",
       ],
     ],
@@ -81,7 +87,9 @@ test("database runs performance separately without race and with a command-only 
   assert.deepEqual(loaded, ["1", "2"]);
   assert.deepEqual(result.tests, [
     { id: "TestSearchPerformance/race", outcome: "skipped" },
+    { id: "TestReportPerformance/race", outcome: "skipped" },
     { id: "TestSearchPerformance", outcome: "passed" },
+    { id: "TestReportPerformance", outcome: "passed" },
   ]);
 });
 
@@ -94,6 +102,8 @@ test("database gate requires the non-race proof and allows only the explicit rac
     "performance",
     "skipped",
     "incomplete",
+    "report-missing",
+    "report-skipped",
   ] as const) {
     let command = 0;
     const result = await runDatabaseTests(
@@ -126,18 +136,35 @@ test("database gate requires the non-race proof and allows only the explicit rac
                         ? "skipped"
                         : "passed",
                 },
+                ...(failure === "report-missing"
+                  ? []
+                  : [
+                      {
+                        id: "TestReportPerformance",
+                        outcome:
+                          failure === "report-skipped" ? "skipped" : "passed",
+                      },
+                    ]),
               ]
             : [
                 ...requiredCoverage.database
-                  .filter((id) => id !== "TestSearchPerformance")
+                  .filter(
+                    (id) =>
+                      ![
+                        "TestSearchPerformance",
+                        "TestReportPerformance",
+                      ].includes(id),
+                  )
                   .map((id) => ({ id, outcome: "passed" as const })),
                 { id: "TestSearchPerformance", outcome: "skipped" },
+                { id: "TestReportPerformance", outcome: "skipped" },
               ],
         } as ParsedResult;
       },
       { readOutput: async () => "" },
     );
     assert.ok(requiredCoverage.database.includes("TestSearchPerformance"));
+    assert.ok(requiredCoverage.database.includes("TestReportPerformance"));
     assert.equal(
       assessCoverage("database", result).outcome,
       failure === "none" ? "passed" : "failed",
@@ -146,7 +173,7 @@ test("database gate requires the non-race proof and allows only the explicit rac
     if (failure === "none") {
       assert.deepEqual(
         assessCoverage("database", result).coverage.allowedSkipped,
-        ["TestSearchPerformance/race"],
+        ["TestSearchPerformance/race", "TestReportPerformance/race"],
       );
       assert.equal(
         assessCoverage("database", {
@@ -185,6 +212,11 @@ test("database timing output reaches CI stderr even when the timing proof fails"
         Action: "output",
         Test: "TestSearchPerformance",
         Output: "    search_perf_test.go:105: ORDER BY=true: p95=350ms\n",
+      },
+      {
+        Action: "output",
+        Test: "TestReportPerformance",
+        Output: "    report_perf_test.go:50: p95=500ms\n",
       },
       {
         Action: "output",
@@ -231,6 +263,7 @@ test("database timing output reaches CI stderr even when the timing proof fails"
   assert.deepEqual(messages, [
     "    search_perf_test.go:105: ORDER BY=false: p95=250ms",
     "    search_perf_test.go:105: ORDER BY=true: p95=350ms",
+    "    report_perf_test.go:50: p95=500ms",
   ]);
   assert.equal(result.exitCode, 1);
 });

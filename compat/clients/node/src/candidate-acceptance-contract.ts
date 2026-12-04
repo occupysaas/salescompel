@@ -44,6 +44,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
   bindings: ["bindings/source", "bindings/tools", "bindings/artifacts"],
   database: [
     "TestSearchPerformance",
+    "TestReportPerformance",
     "TestHTTPServedOpenAPI",
     "TestCompositeAtomic",
     "TestHTTPCompositeAtomic",
@@ -287,7 +288,7 @@ export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
       id === "lab"
         ? candidateNames
         : id === "database"
-          ? ["TestSearchPerformance/race"]
+          ? ["TestSearchPerformance/race", "TestReportPerformance/race"]
           : [],
     seen = new Set<string>();
   let valid =
