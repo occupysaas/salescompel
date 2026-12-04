@@ -56,14 +56,8 @@ func body(r *http.Request) (map[string]any, error) {
 		if err := dec.Decode(&value); err != nil {
 			return nil, invalid("JSON_PARSER_ERROR", "Invalid JSON value")
 		}
-		folded := strings.ToLower(key)
-		// EqualFold also covers Unicode simple-fold variants.
-		for previous := range keys {
-			if strings.EqualFold(previous, key) {
-				folded = previous
-				break
-			}
-		}
+		// foldKey matches strings.EqualFold, including Unicode simple folds.
+		folded := foldKey(key)
 		if previous, ok := keys[folded]; ok {
 			delete(data, previous)
 		}
