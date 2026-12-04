@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, reactive, watch } from 'vue';
 import { t, language, languages } from '../i18n';
 import { DashboardState } from './dashboard-state.ts';
+import type { ComponentResult } from './api.ts';
 import { formatMeasure } from './format.ts';
 import MetricCard from './MetricCard.vue';
 import TableCard from './TableCard.vue';
@@ -12,6 +13,11 @@ const locale = computed(() => languages.find(l => l.code === language.value)?.bc
 const rtl = computed(() => languages.find(l => l.code === language.value)?.direction === 'rtl');
 watch(() => props.id, id => { if (!props.state) void state.load(id); }, { immediate: true });
 onBeforeUnmount(() => state.cancel());
+function placeholder(result?: ComponentResult) {
+  if (result?.status === 'noAccess') return t('analytics.noAccess');
+  if (result?.status === 'deleted') return t('analytics.deleted');
+  return result?.status === 'error' ? result.error?.message ?? t('analytics.componentError') : t('analytics.componentError');
+}
 </script>
 <template>
   <section :aria-busy="state.loading">
@@ -31,7 +37,7 @@ onBeforeUnmount(() => state.cancel());
           <TableCard v-else-if="component.type === 'Table'" :rows="state.result.components[i]!.rows" :more="state.result.components[i]!.more" :type="state.type(component)" :locale="locale" :currency="state.currency" />
           <BarChart v-else :rows="state.result.components[i]!.rows" :type="state.type(component)" :locale="locale" :currency="state.currency" :rtl="rtl" />
         </template>
-        <p v-else role="status"><bdi>{{ state.result.components[i]?.error?.message ?? t(`analytics.${state.result.components[i]?.status ?? 'componentError'}`) }}</bdi></p>
+        <p v-else role="status"><bdi>{{ placeholder(state.result.components[i]) }}</bdi></p>
       </article>
     </div>
   </section>

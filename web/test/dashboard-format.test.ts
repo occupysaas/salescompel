@@ -39,11 +39,9 @@ test('dashboard components render exact values, placeholders, links and RTL acce
     assert.match(await render('MetricCard', { value: '0', locale: 'en-US', type: 'int' }), />0</);
     assert.match(await render('MetricCard', { value: null, locale: 'en-US', type: 'double' }), /—/);
     assert.match(await render('MetricCard', { value: '9007199254740993.12', locale: 'en-US', type: 'currency', currency: 'USD' }), /9,007,199,254,740,993.12/);
-    const state = new DashboardState(); state.dashboard = { id: 'd', label: 'Dashboard', canEdit: true, components: ['noAccess', 'deleted', 'error'].map(status => ({ type: 'Metric', title: status, reportId: 'r/1', measure: -1 })) } as any;
-    state.result = { ranAt: '2026-12-04T12:00:00Z', components: ['noAccess', 'deleted', 'error'].map(status => ({ status, value: null, rows: [], more: 0, error: { message: `Server ${status}`, errorCode: 'FAIL' } })) } as any;
-    const html = await render('DashboardView', { id: 'd', state });
-    for (const status of ['noAccess', 'deleted', 'error']) assert.ok(html.includes(`Server ${status}`));
-    assert.ok(html.includes('/analytics/reports/r%2F1'));
+    const statuses = ['noAccess', 'deleted', 'error', 'ok', 'error'];
+    const state = new DashboardState(); state.dashboard = { id: 'd', label: 'Dashboard', canEdit: true, components: statuses.map((status, index) => ({ type: 'Metric', title: `${status} ${index}`, reportId: 'r/1', measure: -1 })) } as any;
+    state.result = { ranAt: '2026-12-04T12:00:00Z', components: statuses.map((status, index) => ({ status, value: status === 'ok' ? '7' : null, rows: [], more: 0, ...(index < 3 ? { error: { message: `Server ${status}`, errorCode: 'FAIL' } } : {}) })) } as any;
     const { readFile } = await import('node:fs/promises');
     const editor = new DashboardEditorState(); editor.canCreate = true;
     editor.reports = [{ id: 'r', label: 'Report', definition: { format: 'Summary', object: 'Opportunity', measures: [{ path: 'Amount', function: 'SUM' }] } }] as any;
@@ -52,6 +50,16 @@ test('dashboard components render exact values, placeholders, links and RTL acce
     for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
       const catalog = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
       i18n.global.setLocaleMessage(code, { ...catalog }); i18n.global.locale.value = code;
+      const dashboard = await render('DashboardView', { id: 'd', state });
+      const cards = [...dashboard.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)].map(match => match[1]!);
+      assert.equal(cards.length, 5);
+      assert.ok(cards[0]!.includes(catalog['analytics.noAccess']), `${code}: localized noAccess`);
+      assert.ok(cards[1]!.includes(catalog['analytics.deleted']), `${code}: localized deleted`);
+      assert.ok(!dashboard.includes('Server noAccess')); assert.ok(!dashboard.includes('Server deleted'));
+      assert.ok(cards[2]!.includes('Server error'), `${code}: server error retained`);
+      assert.match(cards[3]!, />7</, `${code}: successful metric survives neighboring errors`);
+      assert.ok(cards[4]!.includes(catalog['analytics.componentError']), `${code}: missing error message fallback`);
+      assert.ok(dashboard.includes('/analytics/reports/r%2F1'));
       const editing = await render('DashboardEditor', { state: editor });
       assert.ok(editing.includes('Revenue')); assert.ok(!editing.includes('value="Public"'));
       const add = [...editing.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(b => b[2]!.trim() === catalog['analytics.addComponent']);
