@@ -1,0 +1,28 @@
+{
+  "schema_version": "devgate.openspec.package/v1",
+  "package_id": "salescompel.plan-39-products-price-books",
+  "package_version": "1.0.0",
+  "normative_inventory": [
+    {
+      "path": "specs/products/spec.md",
+      "kind": "normative",
+      "digest": "sha256:d7b83775180391c2f08c4ddd0c3a55c039a399e4c8a5b997dfbf3bc9da24c4f3"
+    },
+    {
+      "path": "proposal.md",
+      "kind": "normative",
+      "digest": "sha256:5e4427dd6116b7a3bd5f8ccb1cc4472f110a822dbbcae1d00e9df2cbb5cce7f9"
+    },
+    {
+      "path": "design.md",
+      "kind": "normative",
+      "digest": "sha256:b1e4940f1374ce950b27d9e38eb3b2c95ec86a12005fb653265e87ff4a5e6fdf"
+    },
+    {
+      "path": "tasks.md",
+      "kind": "informative",
+      "digest": "sha256:54cfe7984f4cd6f07fac51fb16f0776e259237fe32a8a72cba612823e1db548f"
+    }
+  ],
+  "imports": []
+}

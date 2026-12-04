@@ -655,3 +655,129 @@ sources:
     version: Pinned candidate documentation at commit 24f5fc459a077ab165c752c287238524071f02d2
     claim: D38 candidate stage and field contracts, source review and explicit compatibility gaps
     extraction: documentation-reviewed
+  - id: products-plan39-product2
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+    accessedAt: 2026-12-03
+    version: Rolling public documentation read 2026-12-03 (search extract)
+    claim: Product2 fields, unit of measure default and PricebookEntry operations
+    extraction: reverify
+  - id: products-plan39-product2-fields
+    url: https://developer.salesforce.com/docs/atlas.en-us.sfFieldRef.meta/sfFieldRef/salesforce_field_reference_Product2.htm
+    accessedAt: 2026-12-03
+    version: Rolling public documentation read 2026-12-03 (search extract)
+    claim: Product2 field types and lengths
+    extraction: reverify
+  - id: products-plan39-pricebook2-fields
+    url: https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+    accessedAt: 2026-12-03
+    version: Rolling public documentation read 2026-12-03 (search extract)
+    claim: Pricebook2 IsActive and IsStandard
+    extraction: reverify
+  - id: products-plan39-line-item
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+    accessedAt: 2026-12-03
+    version: Rolling public documentation read 2026-12-03 (search extract)
+    claim: OpportunityLineItem price fields, update rules and price book restriction
+    extraction: reverify
+  - id: products-plan39-line-item-fields
+    url: https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-opportunitylineitem.html
+    accessedAt: 2026-12-03
+    version: Rolling public documentation read 2026-12-03 (search extract)
+    claim: OpportunityLineItem field types, lengths and precision
+    extraction: reverify
+  - id: products-plan39-book-import
+    url: https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: IsStandard is not writable; writable price book fields
+    extraction: documentation-reviewed
+  - id: products-plan39-product-import
+    url: https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: Standard price first; UseStandardPrice
+    extraction: documentation-reviewed
+  - id: products-plan39-line-import
+    url: https://help.salesforce.com/s/articleView?id=000382941&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: Columns needed to load opportunity products
+    extraction: documentation-reviewed
+  - id: products-plan39-line-integrity
+    url: https://help.salesforce.com/s/articleView?id=000383141&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: A line item needs PricebookEntryId
+    extraction: documentation-reviewed
+  - id: products-plan39-line-total
+    url: https://help.salesforce.com/s/articleView?id=000390771&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: TotalPrice formula with discount
+    extraction: documentation-reviewed
+  - id: products-plan39-line-quantity
+    url: https://help.salesforce.com/s/articleView?id=000381172&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: A quantity change holds TotalPrice and adjusts UnitPrice
+    extraction: documentation-reviewed
+  - id: products-plan39-amount
+    url: https://help.salesforce.com/s/articleView?id=000385918&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: Amount sums unrounded line totals
+    extraction: documentation-reviewed
+  - id: products-plan39-amount-locked
+    url: https://help.salesforce.com/s/articleView?id=000387134&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: Amount is read-only while products exist
+    extraction: documentation-reviewed
+  - id: products-plan39-change-book
+    url: https://help.salesforce.com/s/articleView?id=000387649&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: Line items are deleted before the price book changes
+    extraction: documentation-reviewed
+  - id: products-plan39-price-change
+    url: https://help.salesforce.com/s/articleView?id=000383411&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: List price follows the entry; sales price does not
+    extraction: documentation-reviewed
+  - id: products-plan39-duplicate-price
+    url: https://help.salesforce.com/s/articleView?id=004811124&language=en_US&type=1
+    accessedAt: 2026-12-03
+    version: Public Help article read in full 2026-12-03
+    claim: One entry per product and price book; used entries cannot be deleted
+    extraction: documentation-reviewed
+  - id: products-plan39-adding
+    url: https://help.salesforce.com/s/articleView?id=sales.products_considerations_for_adding_to_opportunities.htm&language=en_US&type=5
+    accessedAt: 2026-12-03
+    version: Public Help article read 2026-12-03 (automatic summary)
+    claim: An inactive product with an active entry can be added
+    extraction: reverify
+  - id: products-plan39-book-considerations
+    url: https://help.salesforce.com/s/articleView?id=sales.pricebooks_considerations_for_creating.htm&language=en_US&type=5
+    accessedAt: 2026-12-03
+    version: Public Help article read 2026-12-03 (automatic summary)
+    claim: One price book per opportunity; removing a standard price
+    extraction: reverify
+  - id: products-plan39-product-removal
+    url: https://help.salesforce.com/s/articleView?id=sales.products_del.htm&language=en_US&type=5
+    accessedAt: 2026-12-03
+    version: Public Help article read 2026-12-03 (automatic summary)
+    claim: Deleting and deactivating products
+    extraction: reverify
+  - id: products-plan39-book-removal
+    url: https://help.salesforce.com/s/articleView?id=sales.pricebooks_delguide.htm&language=en_US&type=5
+    accessedAt: 2026-12-03
+    version: Public Help article read 2026-12-03 (automatic summary)
+    claim: Deleting and deactivating price books
+    extraction: reverify
+  - id: products-plan39-sharing-defaults
+    url: https://help.salesforce.com/s/articleView?id=platform.sharing_model_fields.htm&language=en_US&type=5
+    accessedAt: 2026-12-03
+    version: Public Help article read 2026-12-03 (automatic summary)
+    claim: Price book organization-wide levels
+    extraction: reverify
