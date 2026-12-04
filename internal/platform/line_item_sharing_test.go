@@ -68,6 +68,50 @@ func TestLineItemFollowsOpportunityOnReads(t *testing.T) {
 	check("shared", true)
 }
 
+// View All and Modify All on the line item object do not reach past the opportunity.
+func TestLineItemViewAllFollowsOpportunity(t *testing.T) {
+	f := newWriteFixture(t)
+	reader := f.newUser("line-all", "Read Only")
+	set := f.created("PermissionSet", `{"Name":"All_Lines","Label":"All lines"}`)
+	f.created("ObjectPermissions", `{"ParentId":"`+set+`","SobjectType":"OpportunityLineItem","PermissionsRead":true,"PermissionsCreate":true,"PermissionsEdit":true,"PermissionsDelete":true,"PermissionsViewAllRecords":true,"PermissionsModifyAllRecords":true}`)
+	f.created("PermissionSetAssignment", `{"AssigneeId":"`+reader.user+`","PermissionSetId":"`+set+`"}`)
+	storedLine(t, f, sharedOpportunity(t, f, f.user, ""))
+	for _, tc := range []struct {
+		access     string
+		rows, read int
+	}{{"Read", 1, 200}, {"None", 0, 404}} {
+		setOWD(t, f, "Opportunity", tc.access)
+		if got := queryAs(t, f, reader.user, "SELECT Id FROM OpportunityLineItem").TotalSize; got != tc.rows {
+			t.Errorf("opportunity default %s: %d lines, want %d", tc.access, got, tc.rows)
+		}
+		if code, body := reader.do("GET", "sobjects/OpportunityLineItem/"+lineItemID, "", false); code != tc.read {
+			t.Errorf("opportunity default %s: read %d %v", tc.access, code, body)
+		}
+	}
+}
+
+// Sharing settings that would do nothing are refused.
+func TestSharingSettingsRefusedWhereUseless(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	group := storedText(t, f, "SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND type='Organization'")
+	const unowned, controlled = " has no owner and follows object permissions only", " is controlled by its parent and is always ControlledByParent"
+	for object, message := range map[string]string{
+		"Product2": unowned, "Pricebook2": unowned, "PricebookEntry": unowned,
+		"OpportunityLineItem": controlled, "OpportunityContactRole": controlled, "OpportunityHistory": controlled,
+	} {
+		if e := f.s.SetDefaultAccess(ctx, f.tenant, object, "Read"); e == nil || e.Error() != object+message {
+			t.Errorf("default for %s: %v", object, e)
+		}
+		if _, e := f.s.AddSharingRule(ctx, f.tenant, SharingRule{Object: object, Name: "Rule", Source: group, Target: group, Access: "Read"}); e == nil || e.Error() != object+message {
+			t.Errorf("rule for %s: %v", object, e)
+		}
+	}
+	if _, e := f.s.AddSharingRule(ctx, f.tenant, SharingRule{Object: "Opportunity", Name: "Rule", Source: group, Target: group, Access: "Read"}); e != nil {
+		t.Errorf("rule for Opportunity: %v", e)
+	}
+}
+
 func TestLineItemDefaultRefusalMessage(t *testing.T) {
 	f := newWriteFixture(t)
 	e := f.s.SetDefaultAccess(context.Background(), f.tenant, "OpportunityLineItem", "None")

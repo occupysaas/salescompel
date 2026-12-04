@@ -1,7 +1,8 @@
 # Plan 39 — Products and price books: evidence and decisions
 
-Status: 2026-12-03. Task 2 is implemented: the objects, their storage, permissions and
-layouts. The price, line item and Amount rules follow in Tasks 3 and 4. No Salesforce
+Status: 2026-12-03. Tasks 2 and 3 are implemented: the objects, their storage,
+permissions and layouts, and the rules for products and prices. The line item and
+Amount rules follow in Task 4. No Salesforce
 org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 39](../superpowers/plans/2026-12-03-plan-39-products-price-books.md).
@@ -190,6 +191,7 @@ returns, except where noted. Messages are the candidate's own words.
 | G39-08 | Multi-currency prices | roadmap §5 |
 | G39-09 | Product Family has no values, and the app cannot add any | Plan 35 (metadata deploy) |
 | G39-10 | Two batch requests that write the same records in another order can deadlock; one is aborted with a 500 | a retryable error code for lock conflicts, for all objects |
+| G39-11 | A tenant's custom lookup that already uses a child relationship name of this plan, such as `OpportunityLineItems`, shares it after the upgrade; a subquery then finds one of the two | a check for such names in the upgrade, for all objects |
 
 ## Sources
 

@@ -52,6 +52,23 @@ func recordObject(snap metadata.Snapshot, name string) (metadata.Object, error) 
 	return o, nil
 }
 
+// refuseUnshared refuses an object on which a sharing setting does nothing:
+// one that follows its opportunity, and one without an owner or a parent.
+func refuseUnshared(o metadata.Object) error {
+	if o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" || o.Name == "OpportunityLineItem" {
+		return fmt.Errorf("%s is controlled by its parent and is always ControlledByParent", o.Name)
+	}
+	if _, ok := policy.ControllingField(o); ok {
+		return nil
+	}
+	for _, f := range o.Fields {
+		if f.Name == "OwnerId" {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s has no owner and follows object permissions only", o.Name)
+}
+
 // SetDefaultAccess sets an object's internal org-wide default.
 func (s *Store) SetDefaultAccess(ctx context.Context, tenant, object, access string) error {
 	return s.tenantTx(ctx, tenant, func(tx pgx.Tx, snap metadata.Snapshot) error {
@@ -59,14 +76,14 @@ func (s *Store) SetDefaultAccess(ctx context.Context, tenant, object, access str
 		if e != nil {
 			return e
 		}
+		if e = refuseUnshared(o); e != nil {
+			return e
+		}
 		allowed := map[string]bool{metadata.AccessNone: true, metadata.AccessRead: true, metadata.AccessEdit: true}
 		if strings.EqualFold(o.Name, "Contact") {
 			allowed[metadata.AccessControlledByParent] = true
 		}
 		if f, ok := policy.ControllingField(o); ok && f.Options.Kind.Reference() && !strings.EqualFold(o.Name, "Contact") {
-			if o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" || o.Name == "OpportunityLineItem" {
-				return fmt.Errorf("%s is controlled by its parent and is always ControlledByParent", o.Name)
-			}
 			return fmt.Errorf("%s is a master-detail detail and is always ControlledByParent", o.Name)
 		}
 		if !allowed[access] {
@@ -111,6 +128,9 @@ func (s *Store) AddSharingRule(ctx context.Context, tenant string, r SharingRule
 	e := s.tenantTx(ctx, tenant, func(tx pgx.Tx, snap metadata.Snapshot) error {
 		o, e := recordObject(snap, r.Object)
 		if e != nil {
+			return e
+		}
+		if e = refuseUnshared(o); e != nil {
 			return e
 		}
 		if r.Name == "" || len(r.Name) > 80 {

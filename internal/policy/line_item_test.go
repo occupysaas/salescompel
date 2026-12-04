@@ -19,6 +19,8 @@ func TestOpportunityLineItemPermissions(t *testing.T) {
 		{"opportunity edit", PermissionSet{Objects: map[string]ObjectAccess{line: crud, "Opportunity": {Read: true, Edit: true}}}, crud},
 		{"opportunity edit, line read", PermissionSet{Objects: map[string]ObjectAccess{line: {Read: true}, "Opportunity": crud}}, ObjectAccess{Read: true}},
 		{"opportunity edit gives no line grant", PermissionSet{Objects: map[string]ObjectAccess{"Opportunity": {Read: true, Edit: true}}}, ObjectAccess{}},
+		{"line view and modify all, opportunity read", PermissionSet{Objects: map[string]ObjectAccess{line: {true, true, true, true, true, true}, "Opportunity": {Read: true}}}, ObjectAccess{Read: true, ViewAll: true}},
+		{"line view and modify all, opportunity edit", PermissionSet{Objects: map[string]ObjectAccess{line: {true, true, true, true, true, true}, "Opportunity": {Read: true, Edit: true}}}, ObjectAccess{true, true, true, true, true, true}},
 		{"view all data", PermissionSet{System: SystemPerms{ViewAllData: true}}, ObjectAccess{Read: true, ViewAll: true}},
 		{"view all data without opportunity edit", PermissionSet{System: SystemPerms{ViewAllData: true}, Objects: map[string]ObjectAccess{line: crud}}, ObjectAccess{Read: true, ViewAll: true}},
 		{"modify all data", PermissionSet{System: SystemPerms{ModifyAllData: true}}, ObjectAccess{true, true, true, true, true, true}},

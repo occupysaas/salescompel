@@ -283,10 +283,17 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return err
 	}
+	after, err := hookDelete(ctx, db, p, o, id)
+	if err != nil {
+		return err
+	}
 	if err = removeRecord(ctx, db, p, o.Name, id); err != nil {
 		return err
 	}
-	return dropShares(ctx, db, p, nid)
+	if err = dropShares(ctx, db, p, nid); err != nil || after == nil {
+		return err
+	}
+	return after()
 }
 func removeRecord(ctx context.Context, db database, p Principal, object, id string) error {
 	id, err := normalizeID(p, object, id)

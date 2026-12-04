@@ -276,6 +276,7 @@ func TestRuntimeRejectsExtraSetupGrants(t *testing.T) {
 		{"GRANT DELETE ON public.opportunity_history TO " + records, "REVOKE DELETE ON public.opportunity_history FROM " + records},
 		{"GRANT INSERT ON sc_setup.opportunity_stages TO " + records, "REVOKE INSERT ON sc_setup.opportunity_stages FROM " + records},
 		{"GRANT SELECT ON public.opportunities TO " + identity, "REVOKE SELECT ON public.opportunities FROM " + identity},
+		{"GRANT SELECT ON public.opportunity_line_items TO " + identity, "REVOKE SELECT ON public.opportunity_line_items FROM " + identity},
 		// A view running as its owner would bypass the settings table's RLS.
 		{"ALTER VIEW sc_setup.organization SET (security_invoker=false)", "ALTER VIEW sc_setup.organization SET (security_invoker=true)"},
 	} {

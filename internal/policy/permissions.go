@@ -88,7 +88,7 @@ func lineItemAccess(a, opportunity ObjectAccess) ObjectAccess {
 		return ObjectAccess{}
 	}
 	if !opportunity.Edit {
-		a.Create, a.Edit, a.Delete = false, false, false
+		a.Create, a.Edit, a.Delete, a.ModifyAll = false, false, false, false
 	}
 	return a
 }

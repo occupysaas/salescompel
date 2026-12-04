@@ -14,8 +14,15 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: opportunityBefore, After: opportunityAfter, ValidationError: opportunityValidationError})
-	registerHook("OpportunityContactRole", Hook{Before: contactRoleBefore, After: contactRoleAfter})
+	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, ValidationError: opportunityValidationError})
+	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter})
+}
+
+// withoutExtra adapts a Before that writes no column outside the catalog.
+func withoutExtra(before func(context.Context, database, Principal, string, string, map[string]any) error) func(context.Context, database, Principal, string, string, map[string]any, map[string]any) error {
+	return func(ctx context.Context, db database, p Principal, op, id string, data, _ map[string]any) error {
+		return before(ctx, db, p, op, id, data)
+	}
 }
 
 // Numeric precision validation precedes the hook; preserve the observed
@@ -29,6 +36,11 @@ func opportunityValidationError(_ map[string]any, err error) error {
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	if book, _ := data["Pricebook2Id"].(string); book != "" {
+		if err := checkPricebook(ctx, db, p, book); err != nil {
+			return err
+		}
+	}
 	// Validate uses the same decimal coercion before this hook. Null/empty stay nullable.
 	if v := data["Probability"]; v != nil && v != "" {
 		text, err := fieldtype.Decimal(v, 3, 0)

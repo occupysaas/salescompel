@@ -244,12 +244,17 @@ plan.
 
 ## Task 3: Product, price book and entry rules
 
-**Files:** `internal/records/product.go` (new), `hooks.go`, `write.go`; tests in
-`internal/platform/product_*_test.go`.
+**Files:** `internal/records/product.go` and `pricebook_entry.go` (new), `hooks.go`,
+`write.go`, `opportunity.go`; `internal/platform/sharing_admin.go`;
+`internal/policy/permissions.go`; tests in `internal/platform/product_*_test.go`.
 
-- [ ] Delete hooks and the map for physical columns (D39-07, D39-09).
-- [ ] Every rule under "Price book rules", each with a test that fails without it.
-- [ ] Concurrency: two creates of one entry; a standard price change against a
+- [x] Delete hooks and the map for physical columns (D39-07, D39-09).
+- [x] Every rule under "Price book rules", each with a test that fails without it.
+- [x] From the review of Task 2: the operator commands refuse a sharing default and
+      an owner rule for an object without an owner, where they would do nothing. A
+      line item's Modify All needs Edit on Opportunity. Tests with View All and
+      Modify All on the line item object, and a runtime grant that is refused.
+- [x] Concurrency: two creates of one entry; a standard price change against a
       custom entry create; a product rename against an entry create; a product
       delete against an entry create.
 
