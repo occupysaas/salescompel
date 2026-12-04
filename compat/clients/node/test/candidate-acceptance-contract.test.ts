@@ -313,6 +313,10 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "search/admin",
     "search/restricted",
     "search/security",
+    "reports/admin",
+    "reports/restricted",
+    "reports/folders",
+    "reports/broken-filter",
   ];
   const base: ParsedResult = {
     schemaVersion: 1,

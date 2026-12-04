@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"reflect"
 	"testing"
 
 	"salescompel/internal/metadata"
@@ -144,5 +145,28 @@ func TestManagePublicListViewsUnion(t *testing.T) {
 		if got := Union(sets...).System().ManagePublicListViews; got != want {
 			t.Fatalf("ManagePublicListViews=%v, want %v", got, want)
 		}
+	}
+}
+
+// spec: fld-01
+func TestReportPermissionsUnion(t *testing.T) {
+	names := []string{"RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders"}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			grant := PermissionSet{}
+			field := reflect.ValueOf(&grant.System).Elem().FieldByName(name)
+			if !field.IsValid() {
+				t.Fatalf("missing system permission %s", name)
+			}
+			field.SetBool(true)
+			for _, sets := range [][]PermissionSet{{}, {{}}, {{}, grant}, {grant, {}}} {
+				got := reflect.ValueOf(Union(sets...).System())
+				for _, other := range names {
+					if want := len(sets) == 2 && other == name; got.FieldByName(other).Bool() != want {
+						t.Errorf("%s with %s: want %v", other, name, want)
+					}
+				}
+			}
+		})
 	}
 }

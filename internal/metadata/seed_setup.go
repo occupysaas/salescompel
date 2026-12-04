@@ -74,6 +74,11 @@ func systemPermissionFields(edit bool) []Field {
 		setupField("PermissionsApiEnabled", "API Enabled", "permissions_api_enabled", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManageUsers", "Manage Users", "permissions_manage_users", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManagePublicListViews", "Manage Public List Views", "permissions_manage_public_list_views", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsRunReports", "Run Reports", "permissions_run_reports", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsCreateCustomizeReports", "Create and Customize Reports", "permissions_create_customize_reports", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsCreateCustomizeDashboards", "Create and Customize Dashboards", "permissions_create_customize_dashboards", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsManageReportsInPubFolders", "Manage Reports in Public Folders", "permissions_manage_reports_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsManageDashbdsInPubFolders", "Manage Dashboards in Public Folders", "permissions_manage_dashbds_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
 	}
 }
 

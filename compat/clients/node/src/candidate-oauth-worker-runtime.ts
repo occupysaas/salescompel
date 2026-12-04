@@ -57,18 +57,28 @@ export function remember(value: unknown): Record<string, any> {
 export async function request(
   url: string,
   method = "GET",
-  body?: URLSearchParams,
+  body?: URLSearchParams | Record<string, unknown>,
   headers: Record<string, string> = {},
 ) {
   if (new URL(url).origin !== candidateOrigin) throw new Error("SOURCE");
+  const contentType =
+    body instanceof URLSearchParams
+      ? "application/x-www-form-urlencoded"
+      : "application/json";
+  const encoded =
+    body === undefined
+      ? undefined
+      : body instanceof URLSearchParams
+        ? body.toString()
+        : JSON.stringify(body);
   const response = await fetch(url, {
     method,
     redirect: "manual",
     headers: {
-      ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      ...(body ? { "Content-Type": contentType } : {}),
       ...headers,
     },
-    body: body?.toString(),
+    body: encoded,
   });
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (validator) {
@@ -77,8 +87,8 @@ export async function request(
       method,
       path: u.pathname + u.search,
       request: {
-        contentType: body ? "application/x-www-form-urlencoded" : null,
-        ...(body ? { body: Buffer.from(body.toString()) } : {}),
+        contentType: body ? contentType : null,
+        ...(encoded === undefined ? {} : { body: Buffer.from(encoded) }),
       },
       response: {
         status: response.status,

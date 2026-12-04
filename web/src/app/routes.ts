@@ -7,6 +7,17 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
     { path: '/signed-out', component: components.signedOut ?? {} },
     { path: '/', component: components.frame ?? {}, children: [
       { path: '', component: components.home ?? {} },
+      { path: 'analytics', component: components.analytics ?? {}, children: [
+        { path: '', redirect: '/analytics/reports' },
+        { path: 'reports', component: components.reports ?? {} },
+        { path: 'reports/new', component: components.reportBuilder ?? {} },
+        { path: 'reports/:id/edit', component: components.reportBuilder ?? {}, props: true },
+        { path: 'reports/:id', component: components.report ?? {}, props: true },
+        { path: 'dashboards', component: components.dashboards ?? {} },
+        { path: 'dashboards/new', component: components.dashboardEditor ?? {} },
+        { path: 'dashboards/:id/edit', component: components.dashboardEditor ?? {}, props: true },
+        { path: 'dashboards/:id', component: components.dashboard ?? {}, props: true },
+      ] },
       { path: 'search', component: components.searchResults ?? {}, props: to => ({ q: typeof to.query.q === 'string' ? to.query.q : '' }) },
       { path: 'o/:object', component: components.objectList ?? {}, props: true },
       { path: 'o/:object/new', component: components.recordForm ?? {}, props: true },

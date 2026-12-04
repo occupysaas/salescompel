@@ -87,6 +87,13 @@ now define the bounded REST, query and external-ID defaults and remaining gaps. 
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
 and the [full architecture and milestone gates](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md).
 
+Plan 43 adds Tabular and Summary reports and dashboards with metrics, tables
+and bar charts. Users can save definitions in Private or Public folders.
+Public writes require Manage Reports in Public Folders or Manage Dashboards
+in Public Folders, respectively.
+Each run uses the viewer’s record and field access, including for totals.
+See the [implementation record, performance measurement and gaps](docs/compat/plan-43-reports-dashboards.md).
+
 ## License
 
 SalesCompel is licensed under the [Apache License, Version 2.0](LICENSE) (SPDX: Apache-2.0).

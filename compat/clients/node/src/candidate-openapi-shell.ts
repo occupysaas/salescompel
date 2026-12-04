@@ -1,3 +1,4 @@
+import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
@@ -84,7 +85,7 @@ export function operationPolicy(
     throw 0;
   if (operation.security === undefined && !operation.responses["403"]) throw 0;
   const source = operation["x-source"];
-  if (candidateListViewSource(path, id)) {
+  if (candidateListViewSource(path, id) || candidateAnalyticsSource(path, id)) {
     if (source !== "candidate") throw 0;
   } else if (layoutOperations.some(([p, , op]) => p === path && op === id)) {
     if (source !== "documented") throw 0;

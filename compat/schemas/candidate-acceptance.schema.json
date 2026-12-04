@@ -156,6 +156,7 @@
                 "items": {
                   "enum": [
                     "TestSearchPerformance/race",
+                    "TestReportPerformance/race",
                     "candidate/openapi/traffic",
                     "candidate/composite/atomic",
                     "candidate/composite/partial",

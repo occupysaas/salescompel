@@ -41,7 +41,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
-		searchUI := schema == "sc_search" && (table == "field_terms" || table == "backfill") || schema == "sc_ui" && (table == "list_views" || table == "recent_views")
+		searchUI := schema == "sc_search" && (table == "field_terms" || table == "backfill") || schema == "sc_ui" && (table == "list_views" || table == "recent_views" || table == "reports" || table == "dashboards" || table == "dashboard_reports" || table == "report_objects")
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
 		if (record || history || meta || locator || setup || searchUI) && (!rls || !force || !closed) {
 			return false, nil

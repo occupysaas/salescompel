@@ -4282,6 +4282,441 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/analytics/permissions:
+    get:
+      operationId: candidateAnalyticsPermissions
+      x-source: candidate
+      responses:
+        '200':
+          description: Effective analytics permissions of the authenticated caller
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [runReports, createCustomizeReports, createCustomizeDashboards, manageReportsInPubFolders, manageDashbdsInPubFolders]
+                properties:
+                  runReports: {type: boolean}
+                  createCustomizeReports: {type: boolean}
+                  createCustomizeDashboards: {type: boolean}
+                  manageReportsInPubFolders: {type: boolean}
+                  manageDashbdsInPubFolders: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/reports:
+    get:
+      operationId: candidateListReports
+      x-source: candidate
+      parameters:
+      - name: folder
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: candidateCreateReport
+      x-source: candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportWrite'
+      responses:
+        '201':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsCreated'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/reports/{id}:
+    get:
+      operationId: candidateGetReport
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: candidateUpdateReport
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportPatch'
+      responses:
+        '204':
+          description: Candidate analytics response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: candidateDeleteReport
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Candidate analytics response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/reports/{id}/run:
+    post:
+      operationId: candidateRunReport
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/dashboards:
+    get:
+      operationId: candidateListDashboards
+      x-source: candidate
+      parameters:
+      - name: folder
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Dashboard'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: candidateCreateDashboard
+      x-source: candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardWrite'
+      responses:
+        '201':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsCreated'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/dashboards/{id}:
+    get:
+      operationId: candidateGetDashboard
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: candidateUpdateDashboard
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardPatch'
+      responses:
+        '204':
+          description: Candidate analytics response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: candidateDeleteDashboard
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Candidate analytics response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/dashboards/{id}/run:
+    post:
+      operationId: candidateRunDashboard
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardRun'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/reports/run:
+    post:
+      operationId: candidatePreviewReport
+      x-source: candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportDefinition'
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/reports/fields:
+    get:
+      operationId: candidateReportFields
+      x-source: candidate
+      parameters:
+      - name: object
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Candidate analytics response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportField'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
 components:
   parameters:
     SessionHeader:
@@ -4325,6 +4760,620 @@ components:
             api: Data API
             id: Identity
   schemas:
+    ReportGrouping:
+      type: object
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+        order:
+          type: string
+          enum:
+          - ASC
+          - DESC
+        dateGranularity:
+          type: string
+          enum:
+          - ''
+          - Day
+          - Month
+          - Quarter
+          - Year
+      required:
+      - path
+      - order
+    ReportMeasure:
+      type: object
+      additionalProperties: false
+      properties:
+        function:
+          type: string
+          enum:
+          - SUM
+          - AVG
+          - MIN
+          - MAX
+        path:
+          type: string
+      required:
+      - function
+      - path
+    ReportFilter:
+      type: object
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+        operation:
+          type: string
+          enum:
+          - equals
+          - notEqual
+          - lessThan
+          - greaterThan
+          - lessOrEqual
+          - greaterOrEqual
+          - contains
+          - notContain
+          - startsWith
+          - includes
+          - excludes
+        value:
+          type: string
+      required:
+      - field
+      - operation
+      - value
+    ReportDefinition:
+      type: object
+      additionalProperties: false
+      properties:
+        object:
+          type: string
+        format:
+          type: string
+          enum:
+          - Tabular
+          - Summary
+        columns:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 30
+        filters:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/ReportFilter'
+          maxItems: 10
+        scope:
+          type: string
+          enum:
+          - Everything
+          - Mine
+        groupings:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/ReportGrouping'
+          maxItems: 2
+        measures:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/ReportMeasure'
+          maxItems: 5
+        sortPath:
+          type: string
+        sortDirection:
+          type: string
+          enum:
+          - ''
+          - ASC
+          - DESC
+        showDetails:
+          type: boolean
+          description: Summary defaults to true when omitted; Tabular uses false.
+      required:
+      - object
+      - format
+      - columns
+      - scope
+      description: Candidate definition. Summary requires one or two groupings; Tabular has no groupings. Field paths
+        allow at most two lookup hops. Filters are ANDed. PATCH replaces a supplied definition as a unit and preserves
+        unreadable stored paths. Keys must exactly match the JSON property names, including nested filters,
+        groupings and measures; unknown and wrong-case keys are rejected. Preview returns JSON_PARSER_ERROR;
+        writes return FIELD_INTEGRITY_EXCEPTION. More than 2,000 groups returns QUERY_TOO_COMPLICATED
+        with "This report has more than 2,000 groups. Add filters or change the groupings."
+    ReportWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+      required:
+      - developerName
+      - label
+      - definition
+    ReportPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+      required: []
+    Report:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        definition:
+          $ref: '#/components/schemas/ReportDefinition'
+        id:
+          type: string
+        ownerId:
+          type: string
+        ownedByMe:
+          type: boolean
+        canEdit:
+          type: boolean
+        lastModifiedDate:
+          type: string
+        lastRunDate:
+          type:
+          - string
+          - 'null'
+        hiddenPaths:
+          type: array
+          items:
+            type: string
+      required:
+      - developerName
+      - label
+      - description
+      - folder
+      - definition
+      - id
+      - ownerId
+      - ownedByMe
+      - canEdit
+      - lastModifiedDate
+      - lastRunDate
+      description: 'Display definition: unreadable filter values are blanked and hiddenPaths identifies unreadable paths.
+        Saved runs use the unredacted stored definition.'
+    AnalyticsCreated:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+      required:
+      - id
+    ReportField:
+      type: object
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+        groupable:
+          type: boolean
+        aggregatable:
+          type: array
+          items:
+            type: string
+            enum:
+            - SUM
+            - AVG
+            - MIN
+            - MAX
+        children:
+          type: boolean
+      required:
+      - path
+      - label
+      - type
+      - groupable
+      - aggregatable
+      - children
+      description: Readable scalar path. children is true when the reference has readable descendants within the two-hop
+        limit. Date fields are groupable.
+    ReportCell:
+      anyOf:
+      - type: string
+      - type: number
+      - type: boolean
+      - type: 'null'
+      - type: object
+        additionalProperties: false
+        properties:
+          id:
+            type: string
+          name:
+            type:
+            - string
+            - 'null'
+        required:
+        - id
+        - name
+    ReportRows:
+      type:
+      - array
+      - 'null'
+      items:
+        type: array
+        items:
+          $ref: '#/components/schemas/ReportCell'
+    ReportTotals:
+      type: object
+      additionalProperties: false
+      properties:
+        count:
+          type: integer
+        measures:
+          type: array
+          items:
+            type:
+            - string
+            - 'null'
+            description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
+              value.
+      required:
+      - count
+      - measures
+    ReportGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: array
+          items:
+            type: string
+        label:
+          type: array
+          items:
+            type: string
+        count:
+          type: integer
+        measures:
+          type: array
+          items:
+            type:
+            - string
+            - 'null'
+            description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
+              value.
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportLeafGroup'
+        rows:
+          $ref: '#/components/schemas/ReportRows'
+      required:
+      - key
+      - label
+      - count
+      - measures
+      - groups
+      - rows
+    ReportLeafGroup:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: array
+          items:
+            type: string
+        label:
+          type: array
+          items:
+            type: string
+        count:
+          type: integer
+        measures:
+          type: array
+          items:
+            type:
+            - string
+            - 'null'
+            description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating, otherwise
+              32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents no non-null
+              value.
+        groups:
+          type: array
+          items:
+            type: string
+          maxItems: 0
+        rows:
+          $ref: '#/components/schemas/ReportRows'
+      required:
+      - key
+      - label
+      - count
+      - measures
+      - groups
+      - rows
+    ReportResult:
+      type: object
+      additionalProperties: false
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              path:
+                type: string
+              label:
+                type: string
+              type:
+                type: string
+            required:
+            - path
+            - label
+            - type
+        hiddenColumns:
+          type: array
+          items:
+            type: string
+        groupings:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/ReportGrouping'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportGroup'
+        total:
+          $ref: '#/components/schemas/ReportTotals'
+        rows:
+          $ref: '#/components/schemas/ReportRows'
+        truncated:
+          type: boolean
+      required:
+      - columns
+      - hiddenColumns
+      - groupings
+      - groups
+      - total
+      - rows
+      - truncated
+      description: Totals cover all matching visible records. Detail limit is 2000 for saved runs, 20 for preview. Results
+        are never cached or stored.
+    DashboardComponent:
+      type: object
+      additionalProperties: false
+      description: Component keys must exactly match the JSON property names. Unknown or wrong-case keys
+        return FIELD_INTEGRITY_EXCEPTION on create or patch. Dashboard execution queries source totals only.
+      properties:
+        type:
+          type: string
+          enum:
+          - Metric
+          - Table
+          - BarChart
+        title:
+          type: string
+        reportId:
+          type: string
+        measure:
+          type: integer
+          minimum: -1
+          maximum: 4
+          description: -1 selects record count; non-negative values index report measures.
+        sortDir:
+          type: string
+          enum:
+          - ''
+          - ASC
+          - DESC
+      required:
+      - type
+      - reportId
+    DashboardWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardComponent'
+          minItems: 1
+          maxItems: 12
+      required:
+      - developerName
+      - label
+      - components
+    DashboardPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardComponent'
+          minItems: 1
+          maxItems: 12
+      required: []
+    Dashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        developerName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        folder:
+          type: string
+          enum:
+          - Private
+          - Public
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardComponent'
+          minItems: 1
+          maxItems: 12
+        id:
+          type: string
+        ownerId:
+          type: string
+        ownedByMe:
+          type: boolean
+        canEdit:
+          type: boolean
+        lastModifiedDate:
+          type: string
+      required:
+      - developerName
+      - label
+      - description
+      - folder
+      - components
+      - id
+      - ownerId
+      - ownedByMe
+      - canEdit
+      - lastModifiedDate
+    DashboardRun:
+      type: object
+      additionalProperties: false
+      properties:
+        ranAt:
+          type: string
+        components:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              status:
+                type: string
+                enum:
+                - ok
+                - error
+                - deleted
+                - noAccess
+              error:
+                type: object
+                additionalProperties: false
+                properties:
+                  message:
+                    type: string
+                  errorCode:
+                    type: string
+                  fields:
+                    type: array
+                    items:
+                      type: string
+                required:
+                - message
+                - errorCode
+              value:
+                type:
+                - string
+                - 'null'
+                description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating,
+                  otherwise 32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null represents
+                  no non-null value.
+              rows:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    label:
+                      type: string
+                    value:
+                      type:
+                      - string
+                      - 'null'
+                      description: Exact decimal string for numeric measures (including AVG); AVG is exact when terminating,
+                        otherwise 32 fractional digits rounded half away from zero. MIN/MAX text and date values are strings. Null
+                        represents no non-null value.
+                  required:
+                  - label
+                  - value
+              more:
+                type: integer
+            required:
+            - status
+            - value
+            - rows
+            - more
+      required:
+      - ranAt
+      - components
+      description: Runs as the viewer. Component failures are isolated. Table returns top 10 groups; BarChart returns
+        top 20.
     ListViewDefinitions:
       type: object
       additionalProperties: false

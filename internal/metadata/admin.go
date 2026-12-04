@@ -354,6 +354,9 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
 			return e
 		}
+		if e = repairReportsField(ctx, tx, tenant, o, f.Name); e != nil {
+			return e
+		}
 		if e = repairListViews(ctx, tx, tenant, o, f.Name); e != nil {
 			return e
 		}
@@ -385,6 +388,11 @@ func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) e
 		}
 		if o.Standard || o.Schema != "sc_records" || !customTable.MatchString(o.Table) {
 			return errors.New("only custom objects can be deleted")
+		}
+		// Lock order: revision before table/report locks, as in DeleteField.
+		// The revision lock serializes schema repair for this tenant.
+		if e = repairReportsObject(ctx, tx, tenant, o); e != nil {
+			return e
 		}
 		if _, e = tx.Exec(ctx, "DROP TABLE "+o.TableSQL()); e != nil {
 			return e
