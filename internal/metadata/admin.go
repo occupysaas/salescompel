@@ -354,6 +354,9 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
 			return e
 		}
+		if e = repairReportsField(ctx, tx, tenant, o, f.Name); e != nil {
+			return e
+		}
 		if e = repairListViews(ctx, tx, tenant, o, f.Name); e != nil {
 			return e
 		}
@@ -372,6 +375,9 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 // another object's lookup still references is not dropped.
 func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) error {
 	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		if e := repairReportsObject(ctx, tx, tenant, object); e != nil {
+			return e
+		}
 		if e := lockRevision(ctx, tx, tenant); e != nil {
 			return e
 		}
