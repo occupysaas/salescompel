@@ -108,6 +108,14 @@ func load(ctx context.Context, db pgx.Tx, p policy.Principal, id string, lock bo
 	}
 	return scan(db.QueryRow(ctx, `SELECT `+selection+` FROM sc_ui.reports WHERE tenant_id=$1 AND id=$2 AND (folder='Public' OR owner_user_id=$3)`+suffix, p.Tenant, id, p.User), p)
 }
+
+// LoadForRun returns the stored definition after applying Get's visibility rule.
+// This unredacted result is for execution only, never presentation.
+// spec: dsh-02, fld-02
+func LoadForRun(ctx context.Context, db pgx.Tx, p policy.Principal, id string) (Report, error) {
+	return load(ctx, db, p, id, false)
+}
+
 func Get(ctx context.Context, db pgx.Tx, p policy.Principal, snap metadata.Snapshot, id string) (Report, error) {
 	r, e := load(ctx, db, p, id, false)
 	if e != nil {
