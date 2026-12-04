@@ -72,3 +72,32 @@ test("acceptance requires each search proof and refuses missing or skipped proof
     );
   }
 });
+
+test("search restores the seeded Account default accepted by SetDefaultAccess", async () => {
+  const { restoreSearchAccountDefault } =
+    await import("../src/candidate-search-diagnostics.ts");
+  const { readFile } = await import("node:fs/promises");
+  const { ROOT } = await import("../src/versions.ts");
+  const seed = await readFile(
+    ROOT + "/internal/metadata/seed_sharing.go",
+    "utf8",
+  );
+  const access = /AccessEdit\s*=\s*"([^"]+)"/.exec(seed)?.[1];
+  assert.equal(access, "Edit");
+  const admin = await readFile(
+    ROOT + "/internal/platform/sharing_admin.go",
+    "utf8",
+  );
+  assert.ok(admin.includes("metadata.AccessEdit: true"));
+  const calls: string[] = [];
+  await restoreSearchAccountDefault(async (value) => {
+    calls.push(value);
+  });
+  assert.deepEqual(calls, [access]);
+  const source = await readFile(
+    ROOT + "/compat/clients/node/src/candidate-search.ts",
+    "utf8",
+  );
+  assert.ok(source.includes("restoreSearchAccountDefault(setDefault)"));
+  assert.ok(!source.includes('setDefault("ReadWrite")'));
+});

@@ -45,16 +45,29 @@ test("database runs performance separately without race and with a command-only 
             : [{ id: "TestSearchPerformance", outcome: "passed" }],
       };
     },
+    { readOutput: async () => "" },
   );
   assert.deepEqual(
     calls.map((c) => c.argv),
     [
-      ["test", "-p", "1", "-race", "-count=1", "-json", "./..."],
+      [
+        "test",
+        "-p",
+        "1",
+        "-race",
+        "-count=1",
+        "-timeout",
+        "30m",
+        "-json",
+        "./...",
+      ],
       [
         "test",
         "-p",
         "1",
         "-count=1",
+        "-timeout",
+        "30m",
         "-json",
         "-run",
         "^TestSearchPerformance$",
@@ -122,6 +135,7 @@ test("database gate requires the non-race proof and allows only the explicit rac
               ],
         } as ParsedResult;
       },
+      { readOutput: async () => "" },
     );
     assert.ok(requiredCoverage.database.includes("TestSearchPerformance"));
     assert.equal(
@@ -153,4 +167,91 @@ test("database gate requires the non-race proof and allows only the explicit rac
       );
     }
   }
+});
+
+test("database timing output reaches CI stderr even when the timing proof fails", async () => {
+  const { runDatabaseTests } =
+    await import("../src/candidate-acceptance-database.ts");
+  const messages: string[] = [];
+  let call = 0;
+  const output =
+    [
+      {
+        Action: "output",
+        Test: "TestSearchPerformance",
+        Output: "    search_perf_test.go:105: ORDER BY=false: p95=250ms\n",
+      },
+      {
+        Action: "output",
+        Test: "TestSearchPerformance",
+        Output: "    search_perf_test.go:105: ORDER BY=true: p95=350ms\n",
+      },
+      {
+        Action: "output",
+        Test: "OtherTest",
+        Output: "private-data p95=do-not-print\n",
+      },
+      {
+        Action: "output",
+        Test: "TestSearchPerformance",
+        Output: "unrelated diagnostic\n",
+      },
+    ]
+      .map((e) => JSON.stringify(e))
+      .join("\n") + "\nnull\nnot-json\n";
+  const result = await runDatabaseTests(
+    async () => ({
+      resultPath: String(++call),
+      bindingPath: "unused",
+      exitCode: call === 2 ? 1 : 0,
+      complete: true,
+      categories: [],
+    }),
+    async (_kind, path) => ({
+      schemaVersion: 1,
+      runId: "a".repeat(24),
+      suite: "database",
+      exitCode: path === "2" ? 1 : 0,
+      complete: true,
+      tests: [
+        {
+          id: "TestSearchPerformance",
+          outcome: path === "2" ? "failed" : "skipped",
+        },
+      ],
+    }),
+    {
+      readOutput: async (path) => {
+        assert.equal(path, "2");
+        return output;
+      },
+      report: (line) => messages.push(line),
+    },
+  );
+  assert.deepEqual(messages, [
+    "    search_perf_test.go:105: ORDER BY=false: p95=250ms",
+    "    search_perf_test.go:105: ORDER BY=true: p95=350ms",
+  ]);
+  assert.equal(result.exitCode, 1);
+});
+
+test("database timeouts fit inside the runner and database matrix job budgets", async () => {
+  const { acceptanceBudgetMS, databaseCommandTimeout } =
+    await import("../src/candidate-acceptance-database.ts");
+  assert.equal(acceptanceBudgetMS("group", "database"), 45 * 60_000);
+  assert.equal(acceptanceBudgetMS("full"), 45 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "api"), 20 * 60_000);
+  assert.equal(acceptanceBudgetMS("candidate-only"), 20 * 60_000);
+  assert.equal(databaseCommandTimeout("database"), 35 * 60_000);
+  assert.equal(databaseCommandTimeout("oauth"), undefined);
+  const { readFile } = await import("node:fs/promises");
+  const { parse } = await import("yaml");
+  const { ROOT } = await import("../src/versions.ts");
+  const workflow = parse(
+    await readFile(ROOT + "/.github/workflows/platform.yml", "utf8"),
+  );
+  assert.equal(
+    workflow.jobs.acceptance["timeout-minutes"],
+    "${{ matrix.group == 'database' && 45 || 20 }}",
+  );
 });

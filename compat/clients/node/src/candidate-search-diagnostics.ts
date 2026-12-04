@@ -11,3 +11,11 @@ export async function searchCleanup<T>(
     throw error;
   }
 }
+
+// AccessEdit is the seeded Account default and SetDefaultAccess's internal
+// vocabulary; Salesforce's ReadWrite share vocabulary is not accepted here.
+export function restoreSearchAccountDefault(
+  setDefault: (access: string) => Promise<unknown>,
+) {
+  return searchCleanup("restore-account-default", () => setDefault("Edit"));
+}

@@ -1,3 +1,4 @@
+import { acceptanceBudgetMS } from "./candidate-acceptance-database.ts";
 import type { GroupID } from "./candidate-acceptance-groups.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -181,7 +182,7 @@ export async function preflightAcceptance(
     throw new Error("SOURCE");
   const scratch = await mkdtemp(join(tmpdir(), "salescompel-acceptance-")),
     runId = randomBytes(12).toString("hex"),
-    deadline = Date.now() + 1200000,
+    deadline = Date.now() + acceptanceBudgetMS(options.scope, options.group),
     port = options.port ?? Number(env.CANDIDATE_PORT ?? 58443),
     python =
       env.CANDIDATE_PYTHON ??

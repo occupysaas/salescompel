@@ -56,7 +56,10 @@ import {
   seedRestartFixture,
   verifyRestartFixture,
 } from "./candidate-acceptance-clients.ts";
-import { runDatabaseTests } from "./candidate-acceptance-database.ts";
+import {
+  runDatabaseTests,
+  databaseCommandTimeout,
+} from "./candidate-acceptance-database.ts";
 export { databaseTestArgs } from "./candidate-acceptance-database.ts";
 // Mocked frame specs need the served assets and reporter, never live credentials.
 export function mockedBrowserEnvironment(
@@ -214,7 +217,13 @@ export async function runAcceptance(
       cwd = ROOT,
     ) =>
       runCommand(
-        { executable, argv, cwd, env: { ...ctx.env, ...extra } },
+        {
+          executable,
+          argv,
+          cwd,
+          env: { ...ctx.env, ...extra },
+          timeout: databaseCommandTimeout(gate),
+        },
         ctx.processes,
         gate,
       );

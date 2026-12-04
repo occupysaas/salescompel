@@ -7,7 +7,10 @@ import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
 import { sfAs } from "./candidate-permissions.ts";
 import { sharingUser } from "./candidate-sharing.ts";
-import { searchCleanup } from "./candidate-search-diagnostics.ts";
+import {
+  searchCleanup,
+  restoreSearchAccountDefault,
+} from "./candidate-search-diagnostics.ts";
 import { ROOT } from "./versions.ts";
 
 type Row = Record<string, any>;
@@ -360,9 +363,7 @@ export async function searchFlows(
         });
       }
     } finally {
-      await searchCleanup("restore-account-default", () =>
-        setDefault("ReadWrite"),
-      );
+      await restoreSearchAccountDefault(setDefault);
     }
   }
   o.passed("security", "search");
