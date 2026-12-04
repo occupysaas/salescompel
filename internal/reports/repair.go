@@ -35,7 +35,7 @@ func RepairField(ctx context.Context, db pgx.Tx, tenant string, object metadata.
 		return e
 	}
 	for _, item := range items {
-		d, e := DecodeDefinition(item.raw)
+		d, e := decodeDefinition(item.raw, false)
 		if e != nil {
 			return e
 		}

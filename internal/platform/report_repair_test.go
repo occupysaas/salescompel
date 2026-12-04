@@ -155,3 +155,51 @@ func TestReportDeleteObjectHoldsRevisionLock(t *testing.T) {
 		t.Fatal("object repair hook not called")
 	}
 }
+
+// spec: rpt-07 — future stored properties must not abort schema deletion.
+func TestReportRepairFieldWithFutureDefinitionKey(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	const field = "FutureRepair__c"
+	if _, e := metadata.CreateField(ctx, f.s.pool, f.tenant, metadata.FieldInput{Object: "Account", Name: field, Label: "Future repair", Type: "Text", Length: 80}); e != nil {
+		t.Fatal(e)
+	}
+	r := savedReport()
+	r.Definition.Columns = []string{"Name", "Account." + field}
+	r.Definition.Filters = []listviews.Filter{{Field: "Account." + field, Operation: "equals", Value: "restricted"}}
+	id := saveReport(t, f, r)
+	if _, e := f.s.pool.Exec(ctx, `UPDATE sc_ui.reports SET definition=definition || '{"future":true}'::jsonb WHERE tenant_id=$1 AND id=$2`, f.tenant, id); e != nil {
+		t.Fatal(e)
+	}
+	if e := metadata.DeleteField(ctx, f.s.pool, f.tenant, "Account", field); e != nil {
+		t.Fatalf("field deletion with a future stored property: %v", e)
+	}
+	if e := reportTx(t, f, f.user, func(s *Store, p Principal, snap metadata.Snapshot) error {
+		object, e := snap.Object("Account")
+		if e != nil {
+			return e
+		}
+		for _, remaining := range object.Fields {
+			if remaining.Name == field {
+				t.Fatal("deleted field remains in the catalog")
+			}
+		}
+		got, e := reports.Get(ctx, s.tx, p, snap, id)
+		if e != nil {
+			return e
+		}
+		if !reflect.DeepEqual(got.Definition.Columns, []string{"Name"}) || !reflect.DeepEqual(got.Definition.Filters, r.Definition.Filters) {
+			t.Fatalf("report was not repaired safely: %+v", got)
+		}
+		var future string
+		if e := s.tx.QueryRow(ctx, `SELECT definition->>'future' FROM sc_ui.reports WHERE tenant_id=$1 AND id=$2`, p.Tenant, id).Scan(&future); e != nil {
+			return e
+		}
+		if future != "true" {
+			t.Fatalf("repair changed the future property: %q", future)
+		}
+		return nil
+	}); e != nil {
+		t.Fatal(e)
+	}
+}
