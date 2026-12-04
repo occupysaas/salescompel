@@ -3,6 +3,7 @@ package reports
 import (
 	"fmt"
 	"salescompel/internal/policy"
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,17 @@ func TestReportDefinitionDecode(t *testing.T) {
 		d, e := DecodeDefinition([]byte(tc.raw))
 		if e != nil || d.ShowDetails != tc.want {
 			t.Fatalf("%+v %v", d, e)
+		}
+	}
+}
+
+// spec: rpt-01
+func TestReportUnicodeLabelLimit(t *testing.T) {
+	for _, n := range []int{80, 81} {
+		r := Report{DeveloperName: "Hebrew", Label: strings.Repeat("א", n), Description: strings.Repeat("תיאור", 80), Folder: "Private", Definition: definition()}
+		_, e := validateStored(catalog(), r)
+		if (e == nil) != (n == 80) {
+			t.Fatalf("%d-character label: %v", n, e)
 		}
 	}
 }

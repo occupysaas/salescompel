@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -22,6 +23,7 @@ type Report struct {
 	Definition                                             Definition
 	LastModifiedDate                                       time.Time
 	LastRunDate                                            *time.Time
+	HiddenPaths                                            []string `json:"hiddenPaths,omitempty"`
 }
 
 const selection = `id,developer_name,label,description,folder,owner_user_id,definition,last_modified_date,last_run_date`
@@ -107,13 +109,17 @@ func load(ctx context.Context, db pgx.Tx, p policy.Principal, id string, lock bo
 	return scan(db.QueryRow(ctx, `SELECT `+selection+` FROM sc_ui.reports WHERE tenant_id=$1 AND id=$2 AND (folder='Public' OR owner_user_id=$3)`+suffix, p.Tenant, id, p.User), p)
 }
 func Get(ctx context.Context, db pgx.Tx, p policy.Principal, snap metadata.Snapshot, id string) (Report, error) {
-	return load(ctx, db, p, id, false)
+	r, e := load(ctx, db, p, id, false)
+	if e != nil {
+		return r, e
+	}
+	return redactHidden(snap, p, r), nil
 }
 
 var developerName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,79}$`)
 
 func validateStored(snap metadata.Snapshot, r Report) ([]Path, error) {
-	if !developerName.MatchString(r.DeveloperName) || strings.TrimSpace(r.Label) == "" || len(r.Label) > 80 || strings.ContainsRune(r.Label, 0) || strings.ContainsRune(r.Description, 0) {
+	if !developerName.MatchString(r.DeveloperName) || strings.TrimSpace(r.Label) == "" || utf8.RuneCountInString(r.Label) > 80 || strings.ContainsRune(r.Label, 0) || strings.ContainsRune(r.Description, 0) {
 		return nil, integrity("name or label")
 	}
 	if r.Folder != "Private" && r.Folder != "Public" {
@@ -183,6 +189,15 @@ func Update(ctx context.Context, db pgx.Tx, p policy.Principal, snap metadata.Sn
 	}
 	if !canMove(p, old, r.Folder) {
 		return denied()
+	}
+	if !strings.EqualFold(r.Definition.Object, old.Definition.Object) {
+		base, e := snap.Object(r.Definition.Object)
+		if e != nil {
+			return integrity("object")
+		}
+		if !p.Perms.Object(base.Name).Read {
+			return denied()
+		}
 	}
 	r.Definition = keepHidden(snap, p, old.Definition, r.Definition)
 	paths, e := validateStored(snap, r)

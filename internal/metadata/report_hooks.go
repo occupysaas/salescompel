@@ -16,17 +16,9 @@ func repairReportsField(ctx context.Context, tx pgx.Tx, tenant string, o Object,
 	}
 	return nil
 }
-func repairReportsObject(ctx context.Context, tx pgx.Tx, tenant string, name string) error {
-	if ReportRepairObject == nil {
-		return nil
+func repairReportsObject(ctx context.Context, tx pgx.Tx, tenant string, o Object) error {
+	if ReportRepairObject != nil {
+		return ReportRepairObject(ctx, tx, tenant, o)
 	}
-	snap, e := Load(ctx, tx, tenant)
-	if e != nil {
-		return e
-	}
-	o, e := snap.Object(name)
-	if e != nil {
-		return e
-	}
-	return ReportRepairObject(ctx, tx, tenant, o)
+	return nil
 }

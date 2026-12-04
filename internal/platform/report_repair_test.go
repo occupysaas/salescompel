@@ -2,6 +2,9 @@ package platform
 
 import (
 	"context"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"reflect"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
@@ -60,8 +63,8 @@ func TestReportRepairObject(t *testing.T) {
 	traversing.DeveloperName = "Traversing"
 	traversing.Definition = reports.Definition{Object: "Account", Format: "Tabular", Columns: []string{"Name", "ReportTarget__r.Name"}, Filters: []listviews.Filter{{Field: "ReportTarget__r.Name", Operation: "equals", Value: "target"}}, Scope: "Everything"}
 	through := saveReport(t, f, traversing)
-	// The physical FK refuses the object drop. The report deletion at the start
-	// of the transaction must roll back together with it.
+	// The physical FK refuses the object drop. Report repair must roll back
+	// in the same transaction as the failed schema change.
 	if e = metadata.DeleteObject(ctx, f.s.pool, f.tenant, o.Name); e == nil {
 		t.Fatal("expected lookup dependency to refuse object deletion")
 	}
@@ -110,5 +113,45 @@ func TestReportRepairObject(t *testing.T) {
 		return e
 	}); e != nil {
 		t.Fatal(e)
+	}
+}
+
+// spec: rpt-07
+func TestReportDeleteObjectHoldsRevisionLock(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	o, e := metadata.CreateObject(ctx, f.s.pool, f.tenant, metadata.ObjectInput{Name: "ReportLock__c", Label: "Report lock", PluralLabel: "Report locks"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	original := metadata.ReportRepairObject
+	t.Cleanup(func() { metadata.ReportRepairObject = original })
+	called := false
+	metadata.ReportRepairObject = func(ctx context.Context, tx pgx.Tx, tenant string, object metadata.Object) error {
+		called = true
+		if object.ID != o.ID {
+			t.Fatal("hook did not receive validated object")
+		}
+		inspector, e := f.s.pool.Begin(ctx)
+		if e != nil {
+			return e
+		}
+		defer inspector.Rollback(ctx)
+		if _, e = inspector.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
+			return e
+		}
+		var revision int64
+		e = inspector.QueryRow(ctx, "SELECT revision FROM sc_catalog.revisions WHERE tenant_id=$1 FOR UPDATE NOWAIT", tenant).Scan(&revision)
+		var pg *pgconn.PgError
+		if !errors.As(e, &pg) || pg.Code != "55P03" {
+			t.Fatalf("report hook ran before revision lock: %v", e)
+		}
+		return original(ctx, tx, tenant, object)
+	}
+	if e = metadata.DeleteObject(ctx, f.s.pool, f.tenant, o.Name); e != nil {
+		t.Fatal(e)
+	}
+	if !called {
+		t.Fatal("object repair hook not called")
 	}
 }

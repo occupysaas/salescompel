@@ -2,11 +2,13 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/reports"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -125,18 +127,36 @@ func TestReportUpdateKeepsHiddenParts(t *testing.T) {
 	r.Definition.SortDirection = "DESC"
 	id := saveReport(t, f, r)
 	if e := reportTx(t, f, f.user, func(s *Store, p Principal, snap metadata.Snapshot) error {
+		admin := p
 		p.Perms = policy.Union(policy.PermissionSet{System: policy.SystemPerms{RunReports: true, CreateCustomizeReports: true, ManageReportsInPubFolders: true}, Objects: map[string]policy.ObjectAccess{"Opportunity": {Read: true}}})
-		submitted := r
-		submitted.Label = "Renamed"
-		submitted.Definition = pipelineReport()
-		submitted.Definition.Columns = []string{"Name"}
-		submitted.Definition.Filters = nil
-		submitted.Definition.Groupings = nil
-		submitted.Definition.Measures = nil
-		if e := reports.Update(context.Background(), s.tx, p, snap, id, submitted); e != nil {
+		submitted, e := reports.Get(context.Background(), s.tx, p, snap, id)
+		if e != nil {
 			return e
 		}
-		got, e := reports.Get(context.Background(), s.tx, p, snap, id)
+		raw, e := json.Marshal(submitted)
+		if e != nil {
+			return e
+		}
+		var visible struct {
+			HiddenPaths []string `json:"hiddenPaths"`
+		}
+		if e = json.Unmarshal(raw, &visible); e != nil {
+			return e
+		}
+		if strings.Contains(string(raw), "Banking") || submitted.Definition.Filters[0].Value != "" {
+			t.Fatal("Get leaked hidden filter value")
+		}
+		for _, path := range []string{"Account.Industry", "Amount"} {
+			if !slices.Contains(visible.HiddenPaths, path) {
+				t.Fatalf("missing hidden marker for %s: %s", path, raw)
+			}
+		}
+		submitted.Label = "Renamed"
+		submitted.Definition.Filters[0].Value = "tampered"
+		if e = reports.Update(context.Background(), s.tx, p, snap, id, submitted); e != nil {
+			return e
+		}
+		got, e := reports.Get(context.Background(), s.tx, admin, snap, id)
 		if e != nil {
 			return e
 		}
@@ -147,4 +167,17 @@ func TestReportUpdateKeepsHiddenParts(t *testing.T) {
 	}); e != nil {
 		t.Fatal(e)
 	}
+}
+
+// spec: rpt-02, fld-02
+func TestReportUpdateRequiresReadOnChangedObject(t *testing.T) {
+	f := newWriteFixture(t)
+	r := savedReport()
+	r.Definition = reports.Definition{Object: "Opportunity", Format: "Tabular", Columns: []string{"Name"}, Scope: "Everything"}
+	id := saveReport(t, f, r)
+	reportError(t, reportTx(t, f, f.user, func(s *Store, p Principal, snap metadata.Snapshot) error {
+		p.Perms = policy.Union(policy.PermissionSet{System: policy.SystemPerms{RunReports: true, CreateCustomizeReports: true, ManageReportsInPubFolders: true}, Objects: map[string]policy.ObjectAccess{"Opportunity": {Read: true}}})
+		r.Definition.Object = "Account"
+		return reports.Update(context.Background(), s.tx, p, snap, id, r)
+	}), "INSUFFICIENT_ACCESS")
 }

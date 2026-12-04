@@ -375,9 +375,6 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 // another object's lookup still references is not dropped.
 func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) error {
 	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := repairReportsObject(ctx, tx, tenant, object); e != nil {
-			return e
-		}
 		if e := lockRevision(ctx, tx, tenant); e != nil {
 			return e
 		}
@@ -391,6 +388,11 @@ func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) e
 		}
 		if o.Standard || o.Schema != "sc_records" || !customTable.MatchString(o.Table) {
 			return errors.New("only custom objects can be deleted")
+		}
+		// Lock order: revision before table/report locks, as in DeleteField.
+		// The revision lock serializes schema repair for this tenant.
+		if e = repairReportsObject(ctx, tx, tenant, o); e != nil {
+			return e
 		}
 		if _, e = tx.Exec(ctx, "DROP TABLE "+o.TableSQL()); e != nil {
 			return e
