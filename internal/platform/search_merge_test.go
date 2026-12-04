@@ -57,7 +57,17 @@ func TestSearchRankAcrossObjectsRefillsWinningObject(t *testing.T) {
 			return e
 		}
 		rows, e = search.Execute(ctx, s.tx, execution, snap, req)
-		return e
+		if e != nil {
+			return e
+		}
+		var open int
+		if e = s.tx.QueryRow(ctx, `SELECT count(*) FROM pg_cursors WHERE name LIKE 'sc_search_%'`).Scan(&open); e != nil {
+			return e
+		}
+		if open != 0 {
+			return fmt.Errorf("search left %d rank cursors open", open)
+		}
+		return nil
 	}); e != nil {
 		t.Fatal(e)
 	}
@@ -74,4 +84,32 @@ func TestSearchRankAcrossObjectsRefillsWinningObject(t *testing.T) {
 	if len(got) != 202 || got[0]["Id"] != high || got[len(got)-1]["Id"] != low {
 		t.Fatal("no RETURNING merge", len(got))
 	}
+	// Ordered cross-object ranking scores the selected page only. Force the
+	// weaker Contact into that page; the Account must still rank ahead of it.
+	req.Objects = nil
+	for _, text := range []string{fmt.Sprintf("SELECT Id FROM Contact WHERE Id='%s' ORDER BY Id LIMIT 1", low), "SELECT Id FROM Account ORDER BY Id DESC LIMIT 1"} {
+		q, e := soqleng.Parse(text)
+		if e != nil {
+			t.Fatal(e)
+		}
+		req.Objects = append(req.Objects, search.ObjectSearch{Query: q})
+	}
+	if e = as(t, f, f.user, func(s *Store, p Principal) error {
+		snap, e := metadata.Load(ctx, s.tx, p.Tenant)
+		if e != nil {
+			return e
+		}
+		execution, e := policy.ForAPI(p, "65.0")
+		if e != nil {
+			return e
+		}
+		rows, e = search.Execute(ctx, s.tx, execution, snap, req)
+		return e
+	}); e != nil {
+		t.Fatal(e)
+	}
+	if !reflect.DeepEqual(searchIDs(rows), []string{"001000000000600AAA", low}) {
+		t.Fatal("ordered page global ranking", rows)
+	}
+
 }

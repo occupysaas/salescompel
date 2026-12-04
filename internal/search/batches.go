@@ -19,15 +19,15 @@ type rankedRecord struct {
 type resultStream interface{ next() (*rankedRecord, error) }
 
 // Only one SQL rank batch and its security-filtered records stay in memory.
-// SQL OFFSET advances through *matches*, while skip/left count visible rows.
+// The cursor advances through matches, while skip/left count visible rows.
 // There is no total candidate cap: an entirely hidden batch still advances.
 type rankStream struct {
-	fetch                  func(int) ([]rankedMatch, error)
-	load                   func([]rankedMatch) (map[string]map[string]any, error)
-	skip, left, offset, at int
-	exhausted, omitID      bool
-	batch                  []rankedMatch
-	rows                   map[string]map[string]any
+	fetch             func() ([]rankedMatch, error)
+	load              func([]rankedMatch) (map[string]map[string]any, error)
+	skip, left, at    int
+	exhausted, omitID bool
+	batch             []rankedMatch
+	rows              map[string]map[string]any
 }
 
 func (s *rankStream) next() (*rankedRecord, error) {
@@ -52,11 +52,10 @@ func (s *rankStream) next() (*rankedRecord, error) {
 		if s.exhausted {
 			return nil, nil
 		}
-		batch, e := s.fetch(s.offset)
+		batch, e := s.fetch()
 		if e != nil {
 			return nil, e
 		}
-		s.offset += len(batch)
 		s.exhausted = len(batch) < rankBatchSize
 		s.batch = batch
 		s.at = 0
@@ -70,7 +69,7 @@ func (s *rankStream) next() (*rankedRecord, error) {
 	}
 }
 
-func newRankStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, o metadata.Object, q soql.Query, req Request, limit int, omitID bool) *rankStream {
+func newRankStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, o metadata.Object, q soql.Query, req Request, limit int, omitID bool, cursors *[]*rankCursor) *rankStream {
 	skip := 0
 	if q.Offset != nil {
 		skip = *q.Offset
@@ -78,8 +77,10 @@ func newRankStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext,
 	zero, batch := 0, rankBatchSize
 	q.Offset = &zero
 	q.Limit = &batch
+	cursor := newRankCursor(ctx, tx, rankSQL(o), matchArgs(exec.Principal, o, req, true))
+	*cursors = append(*cursors, cursor)
 	return &rankStream{skip: skip, left: limit, omitID: omitID,
-		fetch: func(offset int) ([]rankedMatch, error) { return matches(ctx, tx, exec.Principal, o, req, true, offset) },
+		fetch: cursor.fetch,
 		load: func(found []rankedMatch) (map[string]map[string]any, error) {
 			ids := make([]string, len(found))
 			for i, m := range found {
@@ -116,7 +117,7 @@ func (s *sliceStream) next() (*rankedRecord, error) {
 // internal combination of explicit ORDER BY and cross-object relevance still
 // ranks that selected page, preserving its existing selection semantics.
 func orderedStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, o metadata.Object, q soql.Query, req Request, limit int, omitID, across bool) (resultStream, error) {
-	found, e := matches(ctx, tx, exec.Principal, o, req, false, 0)
+	found, e := matches(ctx, tx, exec.Principal, o, req)
 	if e != nil {
 		return nil, e
 	}
@@ -141,24 +142,22 @@ func orderedStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext,
 		wanted[id] = i
 	}
 	if across {
-		for offset := 0; len(wanted) > 0; {
-			batch, e := matches(ctx, tx, exec.Principal, o, req, true, offset)
-			if e != nil {
-				return nil, e
+		selected := make([]string, 0, len(wanted))
+		for id := range wanted {
+			selected = append(selected, id)
+		}
+		ranks, e := selectedRanks(ctx, tx, exec.Principal, o, req, selected)
+		if e != nil {
+			return nil, e
+		}
+		for _, m := range ranks {
+			if i, ok := wanted[m.id]; ok {
+				rows[i].match = m
 			}
-			for _, m := range batch {
-				if i, ok := wanted[m.id]; ok {
-					rows[i].match = m
-					delete(wanted, m.id)
-				}
-			}
-			if len(batch) < rankBatchSize {
-				break
-			}
-			offset += len(batch)
 		}
 		sort.SliceStable(rows, func(i, j int) bool { return higher(rows[i].match, rows[j].match) })
 	}
+
 	return &sliceStream{rows: rows}, nil
 }
 

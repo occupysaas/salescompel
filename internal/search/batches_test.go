@@ -9,13 +9,15 @@ import (
 
 func TestRankStreamContinuesBeyondHiddenBatches(t *testing.T) {
 	var offsets []int
+	offset := 0
 	stream := &rankStream{left: 2, skip: 1,
-		fetch: func(offset int) ([]rankedMatch, error) {
+		fetch: func() ([]rankedMatch, error) {
 			offsets = append(offsets, offset)
 			out := []rankedMatch{}
 			for i := offset + 1; i <= offset+rankBatchSize && i <= 1504; i++ {
 				out = append(out, rankedMatch{id: fmt.Sprint(i), rank: 1})
 			}
+			offset += len(out)
 			return out, nil
 		},
 		load: func(batch []rankedMatch) (map[string]map[string]any, error) {

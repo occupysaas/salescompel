@@ -18,7 +18,7 @@ type rankedMatch struct {
 	modified time.Time
 }
 
-func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request, ranked bool, offset int) ([]rankedMatch, error) {
+func matchArgs(p policy.Principal, o metadata.Object, req Request, ranked bool) []any {
 	fields := []string{}
 	for _, f := range o.Fields {
 		class, ok := Classify(o, f)
@@ -27,16 +27,46 @@ func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Obje
 		}
 	}
 	if len(fields) == 0 {
-		return nil, nil
+		return nil
 	}
 	args := []any{p.Tenant, o.ID, fields, req.Terms.TSQuery()}
 	if ranked {
-		args = append(args, nameBoost, rankBatchSize, offset)
+		args = append(args, nameBoost)
 	}
-	rows, e := tx.Query(ctx, matchSQL(o, ranked), args...)
+	return args
+}
+
+func matches(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request) ([]rankedMatch, error) {
+	args := matchArgs(p, o, req, false)
+	if args == nil {
+		return nil, nil
+	}
+	rows, e := tx.Query(ctx, matchSQL(o, false), args...)
 	if e != nil {
 		return nil, storageError()
 	}
+	return collectMatches(rows, false)
+}
+
+// Score only the already selected, security-filtered ORDER BY page. Empty
+// pages never turn into an unrestricted rank query.
+func selectedRanks(ctx context.Context, tx pgx.Tx, p policy.Principal, o metadata.Object, req Request, ids []string) ([]rankedMatch, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args := matchArgs(p, o, req, true)
+	if args == nil {
+		return nil, nil
+	}
+	args = append(args, ids)
+	rows, e := tx.Query(ctx, selectedRankSQL(o), args...)
+	if e != nil {
+		return nil, storageError()
+	}
+	return collectMatches(rows, true)
+}
+
+func collectMatches(rows pgx.Rows, ranked bool) ([]rankedMatch, error) {
 	out, e := pgx.CollectRows(rows, func(r pgx.CollectableRow) (rankedMatch, error) {
 		var m rankedMatch
 		var modified *time.Time
@@ -82,17 +112,23 @@ func matchSQL(o metadata.Object, ranked bool) string {
 // counting any limit/offset. With a timestamp, materialize one rank per record
 // first, avoiding a join for every matching field (and bad nested-loop plans
 // immediately after bulk indexing). Both relations retain tenant RLS.
-func rankSQL(o metadata.Object) string {
+func rankSQL(o metadata.Object) string         { return rankQuery(o, false) }
+func selectedRankSQL(o metadata.Object) string { return rankQuery(o, true) }
+func rankQuery(o metadata.Object, selected bool) string {
 	rank := `SELECT t.record_id COLLATE "C" AS record_id,
  (max(ts_rank_cd(t.terms,to_tsquery('simple',$4))) + CASE WHEN bool_or(t.field_class='name') THEN $5::float8 ELSE 0 END)::float8 AS score`
-	source := matchSource + ` GROUP BY t.record_id COLLATE "C"`
+	source := matchSource
+	if selected {
+		source += ` AND t.record_id=ANY($6::text[])`
+	}
+	source += ` GROUP BY t.record_id COLLATE "C"`
 	for _, f := range o.Fields {
 		if strings.EqualFold(f.Name, "LastModifiedDate") {
 			modified := "r." + pgx.Identifier{f.Column}.Sanitize()
 			return "WITH ranked AS MATERIALIZED (" + rank + source + `)
  SELECT t.record_id,t.score,` + modified + ` FROM ranked t JOIN ` + o.TableSQL() + ` r ON r.tenant_id=$1 AND r.id=t.record_id
- ORDER BY 2 DESC,` + modified + ` DESC NULLS LAST,t.record_id COLLATE "C" ASC LIMIT $6 OFFSET $7`
+ ORDER BY 2 DESC,` + modified + ` DESC NULLS LAST,t.record_id COLLATE "C" ASC`
 		}
 	}
-	return rank + ",NULL::timestamptz" + source + ` ORDER BY 2 DESC,t.record_id COLLATE "C" ASC LIMIT $6 OFFSET $7`
+	return rank + ",NULL::timestamptz" + source + ` ORDER BY 2 DESC,t.record_id COLLATE "C" ASC`
 }

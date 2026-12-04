@@ -26,7 +26,16 @@ func storageError() error {
 
 // Execute considers every index match, then delegates filtering and record
 // shaping to SOQL. Limits and offsets count only rows SOQL makes visible.
-func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, req Request) ([]map[string]any, error) {
+func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap metadata.Snapshot, req Request) (records []map[string]any, err error) {
+	var cursors []*rankCursor
+	defer func() {
+		for _, c := range cursors {
+			if e := c.close(); e != nil && err == nil {
+				records = nil
+				err = e
+			}
+		}
+	}()
 	if e := exec.Validate(); e != nil {
 		return nil, e
 	}
@@ -107,7 +116,7 @@ func Execute(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap 
 			}
 			streams = append(streams, stream)
 		} else {
-			streams = append(streams, newRankStream(ctx, tx, exec, snap, o, q, req, limit, omitID))
+			streams = append(streams, newRankStream(ctx, tx, exec, snap, o, q, req, limit, omitID, &cursors))
 		}
 	}
 	return collectStreams(streams, across, overall)

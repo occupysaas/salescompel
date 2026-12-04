@@ -107,4 +107,15 @@ func TestSearchPerformance(t *testing.T) {
 			t.Errorf("ORDER BY=%t: p95 %s must be < 300ms", order != "", p95)
 		}
 	}
+	// Logged-only restricted-user sanity check: all 16,667 Account matches are
+	// hidden, so the cursor must be exhausted without repeatedly ranking them.
+	setOWD(t, f, "Account", "None")
+	_, restricted := tokenFor(t, f, "restrictedperf")
+	started := time.Now()
+	rows := searchRows(t, restricted, "search?q="+url.QueryEscape("FIND {perform* sear*} RETURNING Account(Id,Name LIMIT 25)"))
+	t.Logf("restricted all-hidden: elapsed=%s (16,667 matches, %d visible; no timing threshold)", time.Since(started), len(rows))
+	if len(rows) != 0 {
+		t.Fatalf("private Account leaked: %d", len(rows))
+	}
+
 }

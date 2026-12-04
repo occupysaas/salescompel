@@ -36,7 +36,7 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
   expect((await nextSearch).ok()).toBe(true);
   await expect(options).toHaveCount(2);
   await box.press('Enter');
-  await expect(page).toHaveURL(url => url.hash === `#/search?q=${name}`);
+  await expect(page).toHaveURL(url => url.hash === `#/search?q=${encodeURIComponent(name)}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Search results for “${name}”`);
   const viewedB = page.waitForResponse(response => isViewedRecordResponse(response, [ids[1]!]));
   await page.getByRole('main').getByRole('link', { name: `${name} B`, exact: true }).click();

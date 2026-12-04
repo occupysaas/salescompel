@@ -26,8 +26,22 @@ func TestRankSQLCatalogTimestamp(t *testing.T) {
 				t.Fatal("lost security/match predicate", predicate, sql)
 			}
 		}
-		if !strings.HasSuffix(sql, " LIMIT $6 OFFSET $7") {
-			t.Fatal("rank queries must expose resumable SQL batch boundaries, not a fixed candidate cap", sql)
+		if strings.Contains(sql, "LIMIT") || strings.Contains(sql, "OFFSET") {
+			t.Fatal("cursor query must rank once with no paging or candidate cap", sql)
+		}
+	}
+}
+
+func TestSelectedRankSQLRestrictsBeforeAggregation(t *testing.T) {
+	for _, o := range []metadata.Object{{}, {Fields: []metadata.Field{{Name: "LastModifiedDate", Column: "modified_at"}}}} {
+		sql := selectedRankSQL(o)
+		if !strings.Contains(sql, `AND t.record_id=ANY($6::text[]) GROUP BY`) {
+			t.Fatal(sql)
+		}
+		for _, predicate := range []string{"t.tenant_id=$1", "t.object_id=$2", "t.field_id=ANY($3::text[])", "t.terms @@ to_tsquery('simple',$4)"} {
+			if !strings.Contains(sql, predicate) {
+				t.Fatal("lost security predicate", sql)
+			}
 		}
 	}
 }
