@@ -121,7 +121,7 @@ func (c *compiler) compile(b *Bound) (*Plan, error) {
 		selParts = append(selParts, root+".id")
 	}
 
-	from := b.Object.TableSQL() + " " + root
+	from := source(b.Object) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}
@@ -269,7 +269,7 @@ func compileChildPlan(child BoundChild, parentIDs []string) (*childPlan, error) 
 	baseParts := append([]string{ref + " AS __parent_id"}, parts...)
 	baseParts = append(baseParts, "ROW_NUMBER() OVER (PARTITION BY "+ref+" ORDER BY "+order+") AS __child_rank")
 
-	from := b.Object.TableSQL() + " " + root
+	from := source(b.Object) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}
@@ -439,7 +439,7 @@ func (c *compiler) ensureJoin(root string, path []PathStep) (string, error) {
 		on := fmt.Sprintf("%s.tenant_id = %s.tenant_id AND %s.id = %s.%s", alias, root, alias, prev, refCol)
 		// A parent the user can't read joins as null (D34-26).
 		on += c.shareAnd(alias, step.Object)
-		c.joins = append(c.joins, joinSpec{alias: alias, table: step.Object.TableSQL(), on: on})
+		c.joins = append(c.joins, joinSpec{alias: alias, table: source(step.Object), on: on})
 		c.joinMap[prefix] = alias
 		prev = alias
 	}
