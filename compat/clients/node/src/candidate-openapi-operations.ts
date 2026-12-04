@@ -1,3 +1,4 @@
+import { analyticsOperations } from "./candidate-openapi-reports.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import {
   layoutOperations,
@@ -14,6 +15,7 @@ export const candidateOperations: readonly (readonly [
 ])[] = [
   ...layoutOperations,
   ...listViewOperations,
+  ...analyticsOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),

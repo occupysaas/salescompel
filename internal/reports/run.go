@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -81,9 +82,10 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 	query := func(text string) (soql.Result, error) {
 		q, e := soql.Parse(text)
 		if e != nil {
-			return soql.Result{}, e
+			return soql.Result{}, safeQueryError(e)
 		}
-		return soql.RunAST(ctx, tx, exec, snap, q, soql.Options{BatchSize: 2000})
+		result, e := soql.RunAST(ctx, tx, exec, snap, q, soql.Options{BatchSize: 2000})
+		return result, safeQueryError(e)
 	}
 	text, e := totalsSOQL(snap, visible, exec.Principal.User)
 	if e != nil {
@@ -128,4 +130,18 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 
 func reportStorageError() error {
 	return contract.Problem(500, "SERVER_UNAVAILABLE", "Storage operation failed")
+}
+
+// Keep engine messages and field diagnostics (which may include literals) out
+// of report and dashboard responses while preserving the engine error code.
+// spec: rpt-03, dsh-02
+func safeQueryError(e error) error {
+	if e == nil {
+		return nil
+	}
+	var api *contract.APIError
+	if errors.As(e, &api) {
+		return contract.Problem(api.Status, api.Code, "Invalid report query")
+	}
+	return reportStorageError()
 }

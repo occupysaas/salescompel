@@ -2,6 +2,7 @@
 package dashboards
 
 import (
+	"encoding/json"
 	"salescompel/internal/contract"
 	"time"
 )
@@ -40,4 +41,16 @@ type ComponentResult struct {
 type RunResult struct {
 	RanAt      time.Time         `json:"ranAt"`
 	Components []ComponentResult `json:"components"`
+}
+
+// UnmarshalJSON defaults an omitted measure to record count, retaining index 0.
+// spec: dsh-01
+func (c *Component) UnmarshalJSON(raw []byte) error {
+	type wire Component
+	v := wire{Measure: -1}
+	if e := json.Unmarshal(raw, &v); e != nil {
+		return e
+	}
+	*c = Component(v)
+	return nil
 }

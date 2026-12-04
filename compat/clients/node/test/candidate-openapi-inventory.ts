@@ -1,4 +1,63 @@
 export const expected = [
+  ["/services/data/v65.0/candidate/reports", "get", "candidateListReports"],
+  ["/services/data/v65.0/candidate/reports", "post", "candidateCreateReport"],
+  ["/services/data/v65.0/candidate/reports/{id}", "get", "candidateGetReport"],
+  [
+    "/services/data/v65.0/candidate/reports/{id}",
+    "patch",
+    "candidateUpdateReport",
+  ],
+  [
+    "/services/data/v65.0/candidate/reports/{id}",
+    "delete",
+    "candidateDeleteReport",
+  ],
+  [
+    "/services/data/v65.0/candidate/reports/{id}/run",
+    "post",
+    "candidateRunReport",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards",
+    "get",
+    "candidateListDashboards",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards",
+    "post",
+    "candidateCreateDashboard",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards/{id}",
+    "get",
+    "candidateGetDashboard",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards/{id}",
+    "patch",
+    "candidateUpdateDashboard",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards/{id}",
+    "delete",
+    "candidateDeleteDashboard",
+  ],
+  [
+    "/services/data/v65.0/candidate/dashboards/{id}/run",
+    "post",
+    "candidateRunDashboard",
+  ],
+  [
+    "/services/data/v65.0/candidate/reports/run",
+    "post",
+    "candidatePreviewReport",
+  ],
+  [
+    "/services/data/v65.0/candidate/reports/fields",
+    "get",
+    "candidateReportFields",
+  ],
+
   [
     "/services/data/v65.0/candidate/sobjects/{object}/listviews",
     "get",

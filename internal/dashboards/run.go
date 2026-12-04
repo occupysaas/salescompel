@@ -169,6 +169,11 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 	sort.Strings(ids)
 	for _, id := range ids {
 		if e = reports.MarkRun(ctx, tx, p, id); e != nil {
+			// spec: dsh-02 — a source may disappear after its query completes.
+			var api *contract.APIError
+			if errors.As(e, &api) && api.Code == "NOT_FOUND" {
+				continue
+			}
 			return RunResult{}, e
 		}
 	}

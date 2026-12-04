@@ -18,12 +18,18 @@ import (
 )
 
 type Report struct {
-	ID, DeveloperName, Label, Description, Folder, OwnerID string
-	OwnedByMe, CanEdit                                     bool
-	Definition                                             Definition
-	LastModifiedDate                                       time.Time
-	LastRunDate                                            *time.Time
-	HiddenPaths                                            []string `json:"hiddenPaths,omitempty"`
+	ID               string     `json:"id"`
+	DeveloperName    string     `json:"developerName"`
+	Label            string     `json:"label"`
+	Description      string     `json:"description"`
+	Folder           string     `json:"folder"`
+	OwnerID          string     `json:"ownerId"`
+	OwnedByMe        bool       `json:"ownedByMe"`
+	CanEdit          bool       `json:"canEdit"`
+	Definition       Definition `json:"definition"`
+	LastModifiedDate time.Time  `json:"lastModifiedDate"`
+	LastRunDate      *time.Time `json:"lastRunDate"`
+	HiddenPaths      []string   `json:"hiddenPaths,omitempty"`
 }
 
 const selection = `id,developer_name,label,description,folder,owner_user_id,definition,last_modified_date,last_run_date`
