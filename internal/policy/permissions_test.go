@@ -136,3 +136,13 @@ func TestFieldGrantDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestManagePublicListViewsUnion(t *testing.T) {
+	grant := PermissionSet{System: SystemPerms{ManagePublicListViews: true}}
+	for _, sets := range [][]PermissionSet{{}, {{}}, {{}, grant}, {grant, {}}} {
+		want := len(sets) == 2
+		if got := Union(sets...).System().ManagePublicListViews; got != want {
+			t.Fatalf("ManagePublicListViews=%v, want %v", got, want)
+		}
+	}
+}

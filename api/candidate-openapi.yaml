@@ -3,7 +3,7 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: SalesCompel implemented candidate API
   version: 0.1.0
-  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. No Bulk API or metadata deployment is provided. Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands; no Metadata API deployment is provided.
+  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. No Bulk API or metadata deployment is provided. Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands; no Metadata API deployment is provided. Search adds a SOSL subset and GET parameterizedSearch over readable fields of searchable objects, saved list view reads and candidate definition APIs, and FOR VIEW with recent records. Sharing and field security apply before visible search limits. Ranking is SalesCompel's own order, not Salesforce parity; explicit ORDER BY uses the requested order instead of relevance.
 servers:
   - url: /
 security:
@@ -1435,6 +1435,207 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/data/v65.0/recent:
+    get:
+      operationId: candidateRecent
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_recent_items.htm
+      description: "Recently viewed Searchable records, newest first. Only FOR VIEW records views. Current object, field and sharing access is rechecked before applying the limit. Creation and recently used list views do not record views."
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: "Nonnegative decimal limit; defaults to 200."
+          style: form
+          explode: true
+          schema:
+            type: string
+            pattern: "^[0-9]+$"
+      responses:
+        "200":
+          description: Visible recent records, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [attributes, Id, Name]
+                  properties:
+                    attributes:
+                      type: object
+                      required: [type, url]
+                      properties:
+                        type:
+                          type: string
+                        url:
+                          type: string
+                    Id:
+                      type: string
+                    Name:
+                      type: [string, "null"]
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/search:
+    get:
+      operationId: candidateSearch
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.soql_sosl.meta/soql_sosl/sforce_api_calls_sosl.htm
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search.htm
+      description: "Brace-form SOSL only. RETURNING groups follow object order; without RETURNING records rank across objects. WITH SNIPPET and WITH HIGHLIGHT are accepted without enrichment. Unsupported clauses return safe MALFORMED_SEARCH errors."
+      parameters:
+        - name: q
+          in: query
+          required: true
+          style: form
+          explode: true
+          description: "Brace-form SOSL."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visible search records with canonical type and record URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/parameterizedSearch:
+    get:
+      operationId: candidateParameterizedSearch
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_search_parameterized.htm
+      description: "GET only; POST is a gap and returns 405 METHOD_NOT_ALLOWED. Raw q is escaped as literal text. Repeated sobject selects objects; <sobject>.fields and <sobject>.limit apply to each named object, including custom objects. Id always precedes requested fields. Results rank across objects. Limits count visible rows only."
+      parameters:
+        - name: q
+          in: query
+          required: true
+          style: form
+          explode: true
+          description: "Raw literal search terms."
+          schema:
+            type: string
+        - name: in
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Field scope, matched case-insensitively; omission or an empty value means ALL."
+          schema:
+            type: string
+            pattern: "^([Aa][Ll][Ll]|[Nn][Aa][Mm][Ee]|[Ee][Mm][Aa][Ii][Ll]|[Pp][Hh][Oo][Nn][Ee])?$"
+        - name: sobject
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Repeat for each object; omission searches every readable Searchable object."
+          schema:
+            type: string
+        - name: overallLimit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Overall limit, default 2000; values above 2000 clamp."
+          schema:
+            type: string
+        - name: defaultLimit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object default, 200; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Account.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Account.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Contact.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Contact.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+        - name: Opportunity.fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Comma-separated fields; Id is always included first."
+          schema:
+            type: string
+        - name: Opportunity.limit
+          in: query
+          required: false
+          style: form
+          explode: true
+          description: "Per-object limit overriding defaultLimit; values above 2000 clamp."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visible search records with canonical type and record URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/query:
     get:
       operationId: candidateQuery
@@ -3755,6 +3956,332 @@ paths:
         schema:
           type: string
           minLength: 1
+  /services/data/v65.0/sobjects/{object}/listviews:
+    get:
+      operationId: listViews
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviews.htm
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/{object}/listviews/{id}:
+    get:
+      operationId: getListView
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listview.htm
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      responses:
+        "200":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewEntry"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/{object}/listviews/{id}/describe:
+    get:
+      operationId: describeListView
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviewdescribe.htm
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      responses:
+        "200":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/{object}/listviews/{id}/results:
+    get:
+      operationId: listViewResults
+      x-source:
+        - https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/resources_listviewresults.htm
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+        - name: limit
+          in: query
+          description: Default 25; values above 2000 clamp to 2000. Zero returns no records.
+          schema: {type: string, pattern: "^[0-9]+$"}
+        - name: offset
+          in: query
+          schema: {type: string, pattern: "^[0-9]+$"}
+      responses:
+        "200":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewResults"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/sobjects/{object}/listviews:
+    get:
+      operationId: candidateListViewDefinitions
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: FLS-safe editable definitions without owner identifiers. Collection entries with unreadable filter fields are omitted; single reads fail INVALID_FIELD. Unreadable columns are omitted and unreadable sort keys use a readable fallback. PATCH preserves hidden stored columns and sort.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewDefinitions"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createListView
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListViewWrite"
+      responses:
+        "201":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewCreated"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/sobjects/{object}/listviews/{id}:
+    get:
+      operationId: candidateListViewDefinition
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      responses:
+        "200":
+          description: FLS-safe editable definitions without owner identifiers. Collection entries with unreadable filter fields are omitted; single reads fail INVALID_FIELD. Unreadable columns are omitted and unreadable sort keys use a readable fallback. PATCH preserves hidden stored columns and sort.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewDefinition"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateListView
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListViewWrite"
+      responses:
+        "204":
+          description: List view response
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteListView
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+      responses:
+        "204":
+          description: List view response
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/sobjects/{object}/listviews/{id}/soql:
+    get:
+      operationId: listViewSOQL
+      x-source: candidate
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, pattern: "^00B[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$"}
+        - name: sort
+          in: query
+          schema: {type: string}
+        - name: direction
+          in: query
+          schema: {type: string, enum: [ASC, DESC, asc, desc]}
+      responses:
+        "200":
+          description: List view response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewQuery"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
 components:
   parameters:
     SessionHeader:
@@ -3798,6 +4325,206 @@ components:
             api: Data API
             id: Identity
   schemas:
+    ListViewDefinitions:
+      type: object
+      additionalProperties: false
+      required: [listviews]
+      properties:
+        listviews:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewDefinition"}
+    ListViewDefinition:
+      type: object
+      additionalProperties: false
+      description: Candidate editable definition; omit id, builtin and ownedByMe on writes. Builtin uses stored All/Mine/Recent values. Unreadable filter fields cause INVALID_FIELD on single GET and omission of the whole collection entry. Unreadable columns are absent (possibly an empty array). An unreadable sort key is replaced by a readable column or Id ASC; PATCH preserves the actual hidden stored sort and columns. Other write fields have the same shape as ListViewWrite.
+      required: [id, developerName, label, visibility, builtin, ownedByMe, filterScope, filters, columns, sortField, sortDirection]
+      properties:
+        id: {type: string, minLength: 18, maxLength: 18}
+        developerName: {type: string}
+        label: {type: string}
+        visibility: {type: string, enum: [Private, Everyone]}
+        builtin: {type: [string, 'null'], enum: [All, Mine, Recent, null]}
+        ownedByMe: {type: boolean}
+        filterScope: {type: string, enum: [Everything, Mine]}
+        filters:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, operation, value]
+            properties:
+              field: {type: string}
+              operation: {type: string, enum: [equals, notEqual, lessThan, greaterThan, lessOrEqual, greaterOrEqual, contains, notContain, startsWith, includes, excludes]}
+              value: {type: string}
+        columns:
+          type: array
+          minItems: 0
+          maxItems: 15
+          items: {type: string}
+        sortField: {type: string}
+        sortDirection: {type: string, enum: [ASC, DESC]}
+    ListViewCreated:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: {type: string, minLength: 18, maxLength: 18}
+    ListViewQuery:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: {type: string}
+        recentIds:
+          type: array
+          maxItems: 200
+          description: Present for mru views, newest first after current query security and filters. The web must order returned query rows by this array; query alone does not express recency.
+          items: {type: string}
+    ListViewWrite:
+      type: object
+      additionalProperties: false
+      description: POST requires developerName, label and columns; PATCH merges supplied properties. Server-owned properties are refused. Private is the default visibility. Everyone transitions require Manage Public List Views. Built-ins cannot be renamed or deleted.
+      properties:
+        developerName: {type: string, pattern: "^[A-Za-z][A-Za-z0-9_]{0,79}$"}
+        label: {type: string, minLength: 1, maxLength: 80}
+        visibility: {type: string, enum: [Private, Everyone]}
+        filterScope: {type: string, enum: [Everything, Mine]}
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 15
+          items: {type: string}
+        filters:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, operation, value]
+            properties:
+              field: {type: string}
+              operation: {type: string, enum: [equals, notEqual, lessThan, greaterThan, lessOrEqual, greaterOrEqual, contains, notContain, startsWith, includes, excludes]}
+              value: {type: string}
+        sortField: {type: string}
+        sortDirection: {type: string, enum: [ASC, DESC]}
+    ListViewEntry:
+      type: object
+      additionalProperties: false
+      required: [describeUrl, developerName, id, label, resultsUrl, soqlCompatible, url]
+      properties:
+        describeUrl: {type: string}
+        developerName: {type: string}
+        id: {type: string, minLength: 18, maxLength: 18}
+        label: {type: string}
+        resultsUrl: {type: string}
+        soqlCompatible: {type: boolean, const: true}
+        url: {type: string}
+    ListViewCollection:
+      type: object
+      additionalProperties: false
+      required: [done, listviews, nextRecordsUrl, size, sobjectType]
+      properties:
+        done: {type: boolean, const: true}
+        listviews:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewEntry"}
+        nextRecordsUrl: {type: 'null'}
+        size: {type: integer}
+        sobjectType: {type: string}
+    ListViewColumn:
+      type: object
+      additionalProperties: false
+      required: [ascendingLabel, descendingLabel, fieldNameOrPath, hidden, label, searchable, selectListItem, sortDirection, sortIndex, sortable, type]
+      properties:
+        ascendingLabel: {type: string}
+        descendingLabel: {type: string}
+        fieldNameOrPath: {type: string}
+        hidden: {type: boolean}
+        label: {type: string}
+        searchable: {type: boolean}
+        selectListItem: {type: string}
+        sortDirection: {type: [string, 'null'], enum: [ascending, descending, null]}
+        sortIndex: {type: [integer, 'null']}
+        sortable: {type: boolean}
+        type: {type: string}
+    ListViewDescribe:
+      type: object
+      additionalProperties: false
+      description: Mine uses an OwnerId predicate; Recent uses the caller's recent IDs. MRU describe reports the observed Name ASC order independent of saved sort. Recent results apply recency order after SOQL security filtering; candidate soql returns recentIds and the web must order rows by that array because SOQL has no recency ordering clause. Descending nulls-last and labels for non-string types are assumed candidate behavior.
+      required: [columns, id, orderBy, query, relatedEntityId, scope, scopeEntityId, sobjectType, whereCondition]
+      properties:
+        columns:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewColumn"}
+        id: {type: string, minLength: 15, maxLength: 15}
+        orderBy:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [fieldNameOrPath, nullsPosition, sortDirection]
+            properties:
+              fieldNameOrPath: {type: string}
+              nullsPosition: {type: string, enum: [first, last]}
+              sortDirection: {type: string, enum: [ascending, descending]}
+        query: {type: string}
+        relatedEntityId: {type: 'null'}
+        scope: {type: string, enum: [everything, mine, mru]}
+        scopeEntityId: {type: 'null'}
+        sobjectType: {type: string}
+        whereCondition:
+          oneOf:
+            - $ref: "#/components/schemas/ListViewCondition"
+            - $ref: "#/components/schemas/ListViewConditions"
+    ListViewCondition:
+      type: object
+      additionalProperties: false
+      required: [field, operator, values]
+      properties:
+        field: {type: string}
+        operator: {type: string}
+        values:
+          type: array
+          items: {type: string}
+    ListViewConditions:
+      type: object
+      additionalProperties: false
+      required: [conditions, conjunction]
+      properties:
+        conjunction: {type: string, const: and}
+        conditions:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewCondition"}
+    ListViewResults:
+      type: object
+      additionalProperties: false
+      required: [columns, developerName, done, id, label, records, size]
+      properties:
+        columns:
+          type: array
+          items: {$ref: "#/components/schemas/ListViewColumn"}
+        developerName: {type: string}
+        done: {type: boolean}
+        id: {type: string, minLength: 15, maxLength: 15}
+        label: {type: string}
+        size: {type: integer}
+        records:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [columns]
+            properties:
+              columns:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [fieldNameOrPath, value]
+                  properties:
+                    fieldNameOrPath: {type: string}
+                    value: {type: [string, 'null']}
     DescribeLayouts:
       type: object
       additionalProperties: false
@@ -5077,6 +5804,20 @@ components:
         aggregate:
           type: boolean
       description: Leaf nested inside joinColumns. The pinned CLI reads joinColumns as an array on every nested entry, so leaves carry an explicit empty array; a sixth hop is refused.
+    SearchResult:
+      type: object
+      additionalProperties: false
+      required: [searchRecords]
+      properties:
+        searchRecords:
+          type: array
+          maxItems: 2000
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/AccountProjection"
+              - $ref: "#/components/schemas/ContactProjection"
+              - $ref: "#/components/schemas/OpportunityProjection"
+              - $ref: "#/components/schemas/DynamicProjection"
     QueryResult:
       type: object
       additionalProperties: false
@@ -5707,6 +6448,9 @@ components:
           type: boolean
         deletable:
           type: boolean
+        searchable:
+          type: boolean
+          description: Eligible for search, list views and recent items; independent of queryability.
         queryable:
           const: true
         labelPlural:
@@ -5752,11 +6496,20 @@ components:
       required:
         - sobjects
         - query
+        - recent
         - openapi
+        - search
+        - parameterizedSearch
         - composite
       properties:
         sobjects:
           const: /services/data/v65.0/sobjects
+        search:
+          const: /services/data/v65.0/search
+        parameterizedSearch:
+          const: /services/data/v65.0/parameterizedSearch
+        recent:
+          const: /services/data/v65.0/recent
         query:
           const: /services/data/v65.0/query
         openapi:

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
+	"salescompel/internal/recentviews"
 	"salescompel/internal/soql"
 )
 
@@ -45,12 +46,17 @@ func (t *Tx) Delete(ctx context.Context, object, id string) error {
 
 // Query executes SOQL text through the engine.
 func (t *Tx) Query(ctx context.Context, text string, opt soql.Options) (soql.Result, error) {
-	return soql.Run(ctx, t.db, t.execution, t.catalog, text, opt)
+	q, err := soql.Parse(text)
+	if err != nil {
+		return soql.Result{}, err
+	}
+	return t.QueryAST(ctx, q, opt)
 }
 
 // QueryAST executes a parsed SOQL AST through the engine.
 func (t *Tx) QueryAST(ctx context.Context, q *soql.Query, opt soql.Options) (soql.Result, error) {
-	return soql.RunAST(ctx, t.db, t.execution, t.catalog, q, opt)
+	res, err := soql.RunAST(ctx, t.db, t.execution, t.catalog, q, opt)
+	return t.recordViews(ctx, res, err)
 }
 
 // QueryColumns executes SOQL text and returns REST column metadata alongside
@@ -73,6 +79,7 @@ func (t *Tx) QueryColumns(ctx context.Context, text string, opt soql.Options) (s
 		opt.User = t.execution.Principal.User
 	}
 	res, err := soql.RunBound(ctx, t.db, bound, opt)
+	res, err = t.recordViews(ctx, res, err)
 	return res, md, err
 }
 
@@ -82,9 +89,20 @@ func (t *Tx) QueryMore(ctx context.Context, locatorPath string, batch int) (soql
 	if err != nil {
 		return soql.Result{}, err
 	}
-	return soql.NextPage(ctx, t.db, t.execution, t.catalog, locator, offset, batch)
+	res, err := soql.NextPage(ctx, t.db, t.execution, t.catalog, locator, offset, batch)
+	return t.recordViews(ctx, res, err)
 }
 func DBError(err error) error { return dbError(err) }
 func CanonicalFields(p Principal, object string, data map[string]any) (map[string]any, error) {
 	return canonicalFields(p, object, data)
+}
+
+func (t *Tx) recordViews(ctx context.Context, res soql.Result, err error) (soql.Result, error) {
+	if err != nil {
+		return soql.Result{}, err
+	}
+	if err = recentviews.RecordViews(ctx, t.db, t.principal.Tenant, t.principal.User, res.ViewedObjectID, res.ViewedIDs); err != nil {
+		return soql.Result{}, dbError(err)
+	}
+	return res, nil
 }

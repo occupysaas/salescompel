@@ -81,17 +81,20 @@ type BoundChild struct {
 // Bound is a query resolved against the catalog, carrying typed parameters
 // and catalog entries only — no user text.
 type Bound struct {
-	Object    metadata.Object
-	Columns   []BoundColumn
-	Children  []BoundChild
-	Where     BoundExpr
-	GroupBy   []BoundValue
-	Having    BoundExpr
-	Order     []BoundOrder
-	Limit     *int
-	Offset    *int
-	Aggregate bool
-	CountOnly bool
+	ForView     bool
+	RestrictSQL *Statement // trusted server-built membership SELECT; never populated from SOQL or API input
+	RestrictIDs []string   // server-side top-level membership restriction
+	Object      metadata.Object
+	Columns     []BoundColumn
+	Children    []BoundChild
+	Where       BoundExpr
+	GroupBy     []BoundValue
+	Having      BoundExpr
+	Order       []BoundOrder
+	Limit       *int
+	Offset      *int
+	Aggregate   bool
+	CountOnly   bool
 	// Source is the canonical re-serialized query text stored with a locator
 	// and re-parsed per page. Revision is the catalog revision at bind time.
 	Source   string

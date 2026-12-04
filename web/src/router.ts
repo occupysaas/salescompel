@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 import { nextTick } from "vue";
 import AppFrame from "./app/AppFrame.vue";
+import SearchResults from "./search/SearchResults.vue";
 import Home from "./app/Home.vue";
 import SignedOut from "./app/SignedOut.vue";
 import AppNotFound from "./app/NotFound.vue";
@@ -19,7 +20,7 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ frame: AppFrame, home: Home, signedOut: SignedOut,
+    ...appRoutes({ frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
       objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   scrollBehavior: () => ({ top: 0 }),

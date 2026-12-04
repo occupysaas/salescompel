@@ -24,6 +24,7 @@ const (
 
 // Query is one SELECT statement, also used for subqueries.
 type Query struct {
+	ForView bool         `json:"forView,omitempty"`
 	Select  []SelectItem `json:"select"`
 	From    Name         `json:"from"`
 	Alias   string       `json:"alias,omitempty"`

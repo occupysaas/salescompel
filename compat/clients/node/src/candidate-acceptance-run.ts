@@ -56,15 +56,11 @@ import {
   seedRestartFixture,
   verifyRestartFixture,
 } from "./candidate-acceptance-clients.ts";
-export const databaseTestArgs = () => [
-  "test",
-  "-p",
-  "1",
-  "-race",
-  "-count=1",
-  "-json",
-  "./...",
-];
+import {
+  runDatabaseTests,
+  databaseCommandTimeout,
+} from "./candidate-acceptance-database.ts";
+export { databaseTestArgs } from "./candidate-acceptance-database.ts";
 // Mocked frame specs need the served assets and reporter, never live credentials.
 export function mockedBrowserEnvironment(
   env: NodeJS.ProcessEnv,
@@ -221,7 +217,13 @@ export async function runAcceptance(
       cwd = ROOT,
     ) =>
       runCommand(
-        { executable, argv, cwd, env: { ...ctx.env, ...extra } },
+        {
+          executable,
+          argv,
+          cwd,
+          env: { ...ctx.env, ...extra },
+          timeout: databaseCommandTimeout(gate),
+        },
         ctx.processes,
         gate,
       );
@@ -281,8 +283,7 @@ export async function runAcceptance(
       await prepareGroupBindings(options, ctx, bindCandidate);
     if (options.scope !== "candidate-only") {
       await step("database", async () => {
-        const tests = await command("go", databaseTestArgs(), "database");
-        const parsed = await load("go", tests.resultPath, "database");
+        const parsed = await runDatabaseTests(command, load);
         const vet = await command("go", ["vet", "./..."], "database");
         done(vet);
         return mergeGateResults("database", [

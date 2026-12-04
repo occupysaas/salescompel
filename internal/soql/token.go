@@ -41,6 +41,7 @@ type Name string
 func malformed(msg string) error { return contract.Invalid("MALFORMED_QUERY", msg) }
 
 var keywordSet = map[string]bool{
+	"for": true, "view": true,
 	"select": true, "from": true, "where": true, "group": true, "by": true,
 	"having": true, "order": true, "asc": true, "desc": true, "nulls": true,
 	"first": true, "last": true, "limit": true, "offset": true, "with": true,
@@ -54,6 +55,7 @@ var keywordSet = map[string]bool{
 // absent: it is the standard object name Order.
 // spec: soql-06
 var clauseKeyword = map[string]bool{
+	"for":    true,
 	"select": true, "from": true, "where": true, "group": true, "by": true,
 	"having": true, "limit": true, "offset": true, "with": true,
 }

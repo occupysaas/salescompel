@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"regexp"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/listviewseed"
+	"salescompel/internal/searchindex"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -144,14 +146,14 @@ func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in Object
 		}
 		const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 		id := randomID()
-		o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: "a" + string(alphabet[n/62]) + string(alphabet[n%62]), Createable: true, Updateable: true, Deletable: true, Queryable: true, Fields: []Field{Complete(Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}), name, OwnerField()}}
+		o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: "a" + string(alphabet[n/62]) + string(alphabet[n%62]), Createable: true, Updateable: true, Deletable: true, Queryable: true, Searchable: true, Fields: []Field{Complete(Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}), name, OwnerField()}}
 		if _, e := tx.Exec(ctx, "CREATE TABLE "+o.TableSQL()+"(tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,id varchar(18) NOT NULL,"+nameColumn+","+ownerColumnSQL+",PRIMARY KEY(tenant_id,id))"); e != nil {
 			return e
 		}
 		if _, e := tx.Exec(ctx, "CREATE INDEX ON "+o.TableSQL()+"(tenant_id,owner_id)"); e != nil {
 			return e
 		}
-		if _, e := tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) VALUES($1,$2,$3,$4,$5,false,$6,$7,$8)`, id, tenant, in.Name, in.Label, in.PluralLabel, o.Schema, o.Table, o.Prefix); e != nil {
+		if _, e := tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable) VALUES($1,$2,$3,$4,$5,false,$6,$7,$8,true)`, id, tenant, in.Name, in.Label, in.PluralLabel, o.Schema, o.Table, o.Prefix); e != nil {
 			return e
 		}
 		for i, f := range o.Fields {
@@ -169,6 +171,10 @@ func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in Object
 			}
 		}
 		if e := ProtectTable(ctx, tx, o.Schema, o.Table, false); e != nil {
+			return e
+		}
+		// New custom objects use the generated layout: Name, Id, OwnerId.
+		if e := listviewseed.Ensure(ctx, tx, tenant, o.ID, o.Name, o.PluralLabel, true, []string{"Name", "Id", "OwnerId"}); e != nil {
 			return e
 		}
 		return bumpRevision(ctx, tx, tenant)
@@ -240,6 +246,9 @@ func CreateField(ctx context.Context, p *pgxpool.Pool, tenant string, in FieldIn
 			if e = startCounter(ctx, tx, tenant, o, f); e != nil {
 				return e
 			}
+		}
+		if e = indexSearchField(ctx, tx, tenant, o, f); e != nil {
+			return e
 		}
 		return bumpRevision(ctx, tx, tenant)
 	})
@@ -345,6 +354,12 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
 			return e
 		}
+		if e = repairListViews(ctx, tx, tenant, o, f.Name); e != nil {
+			return e
+		}
+		if e = searchindex.DropField(ctx, tx, tenant, o.ID, f.ID); e != nil {
+			return e
+		}
 		if e = dropGrants(ctx, tx, tenant, "field", o.Name+"."+f.Name, "field_permissions"); e != nil {
 			return e
 		}
@@ -375,6 +390,9 @@ func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) e
 			return e
 		}
 		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", tenant, o.ID); e != nil {
+			return e
+		}
+		if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
 			return e
 		}
 		if e = dropGrants(ctx, tx, tenant, "sobject_type", o.Name, "object_permissions", "field_permissions"); e != nil {

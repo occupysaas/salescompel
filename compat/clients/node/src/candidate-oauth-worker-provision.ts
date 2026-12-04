@@ -193,7 +193,8 @@ export function salesforceCli(c: GateContext, sfEnv: NodeJS.ProcessEnv) {
     ensure(r.complete);
     let parsed: Record<string, any> | undefined;
     try {
-      parsed = remember(JSON.parse(stdout));
+      parsed = JSON.parse(stdout);
+      if (r.exitCode === 0) remember(parsed);
     } catch {
       if (!allowFailure) throw new Error("RESULT");
     }
@@ -258,6 +259,13 @@ export async function evidenceScan(c: GateContext) {
   for (const name of await readdir(c.scratch))
     if (name.startsWith("command-")) {
       const text = await readFile(join(c.scratch, name), "utf8");
-      ensure(redactOAuthEvidence(text, capturedSecrets()) === text);
+      if (redactOAuthEvidence(text, capturedSecrets()) !== text) {
+        const safeName =
+          /^command-[a-f0-9]{16}(?:\.stderr|\.binding\.json)?$/.test(name)
+            ? name
+            : "command-file";
+        console.error("OAuth evidence scan failed: " + safeName);
+        throw new Error("ASSERTION");
+      }
     }
 }

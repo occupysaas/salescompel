@@ -155,6 +155,7 @@
                 "type": "array",
                 "items": {
                   "enum": [
+                    "TestSearchPerformance/race",
                     "candidate/openapi/traffic",
                     "candidate/composite/atomic",
                     "candidate/composite/partial",

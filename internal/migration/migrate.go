@@ -111,6 +111,19 @@ func manifest() []change {
 	sum11 := sha256.Sum256(sql11)
 	m = append(m, change{Entry{11, "observed opportunity stages", hex.EncodeToString(sum11[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql11)); return e }})
 
+	sql12, err := sources.ReadFile("migrations/0012_search_list_views.sql")
+	if err != nil {
+		panic("migration: embedded 0012_search_list_views.sql unreadable")
+	}
+	sum12 := sha256.Sum256(sql12)
+	m = append(m, change{Entry{12, "search and list views", hex.EncodeToString(sum12[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql12)); return e }})
+
+	sql13, err := sources.ReadFile("migrations/0013_search_backfill_tenants.sql")
+	if err != nil {
+		panic("migration: embedded 0013_search_backfill_tenants.sql unreadable")
+	}
+	sum13 := sha256.Sum256(sql13)
+	m = append(m, change{Entry{13, "search backfill tenant enumeration", hex.EncodeToString(sum13[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql13)); return e }})
 	return m
 
 }

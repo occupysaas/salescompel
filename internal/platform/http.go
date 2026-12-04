@@ -56,14 +56,8 @@ func body(r *http.Request) (map[string]any, error) {
 		if err := dec.Decode(&value); err != nil {
 			return nil, invalid("JSON_PARSER_ERROR", "Invalid JSON value")
 		}
-		folded := strings.ToLower(key)
-		// EqualFold also covers Unicode simple-fold variants.
-		for previous := range keys {
-			if strings.EqualFold(previous, key) {
-				folded = previous
-				break
-			}
-		}
+		// foldKey matches strings.EqualFold, including Unicode simple folds.
+		folded := foldKey(key)
 		if previous, ok := keys[folded]; ok {
 			delete(data, previous)
 		}
@@ -242,7 +236,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if path == strings.TrimSuffix(apiBase, "/") {
 			if method(w, r, "GET") {
-				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite"})
+				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite"})
 			}
 			return
 		}
@@ -282,12 +276,32 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeJSON(w, 200, result)
 			return
 		}
+		if parts[0] == "search" || parts[0] == "parameterizedSearch" {
+			serveSearch(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "recent" {
+			serveRecent(s, ctx, p, w, r, parts)
+			return
+		}
 		if parts[0] == "query" {
 			serveQuery(s, ctx, p, w, r, parts)
 			return
 		}
 		if parts[0] == "composite" && len(parts) >= 2 && parts[1] == "sobjects" {
 			serveCollections(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "sobjects" && len(parts) >= 3 && parts[2] == "listviews" {
+			serveListViews(s, ctx, p, w, r, parts, false)
+			return
+		}
+		if parts[0] == "candidate" && len(parts) >= 4 && parts[1] == "sobjects" && parts[3] == "listviews" {
+			if r.Method == "GET" && (len(parts) == 4 || len(parts) == 5) {
+				serveCandidateListViewDefinitions(s, ctx, p, w, r, parts)
+			} else {
+				serveListViews(s, ctx, p, w, r, parts, true)
+			}
 			return
 		}
 		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "storedFields" {

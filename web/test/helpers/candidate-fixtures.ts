@@ -46,9 +46,11 @@ export const test = base.extend<{ fixtureJournal: void }>({
         pending: Promise<unknown>[] = [];
       const path = process.env.CANDIDATE_FIXTURE_JOURNAL;
       if (path) {
-        await page.route("**/services/data/v65.0/sobjects/*", async (route) => {
+        await page.route(/\/services\/data\/v65\.0\/(?:candidate\/)?sobjects\//, async (route) => {
           const req = route.request(),
-            object = req.url().split("/").at(-1);
+            parts = new URL(req.url()).pathname.split("/"),
+            view = parts.at(-1) === "listviews",
+            object = view ? parts.at(-2) : parts.at(-1);
           if (
             req.method() === "POST" &&
             !!object &&
@@ -57,7 +59,7 @@ export const test = base.extend<{ fixtureJournal: void }>({
             object !== process.env.CANDIDATE_FIELD_TYPES_OBJECT
           ) {
             const data = req.postDataJSON();
-            const name = data[object === "Contact" ? "LastName" : "Name"];
+            const name = data[view ? "label" : object === "Contact" ? "LastName" : "Name"];
             const e: FixtureEvent = {
               schemaVersion: 1,
               runId: process.env.CANDIDATE_RUN_ID!,
@@ -65,6 +67,7 @@ export const test = base.extend<{ fixtureJournal: void }>({
               // Session OAuth tokens differ from the harness tokens. All browser writes are in the first tenant.
               principal: "admin",
               object,
+              ...(view ? { resource: "listview" as const } : {}),
               names: [name, name + " edited", name + " updated"],
               kind: "intent",
             };
