@@ -185,8 +185,8 @@ func TestOAuthAppBeforeLayoutCatalog(t *testing.T) {
 			if e != nil || len(layouts) != 5 {
 				t.Fatalf("default layouts after OAuth-app-first setup: %#v %v", layouts, e)
 			}
-			for _, object := range []string{"Account", "Contact", "Opportunity", "Product2", "Pricebook2"} {
-				got, e := s.ShowLayout(ctx, tenant, object, object+" Layout")
+			for object, label := range map[string]string{"Account": "Account", "Contact": "Contact", "Opportunity": "Opportunity", "Product2": "Product", "Pricebook2": "Price Book"} {
+				got, e := s.ShowLayout(ctx, tenant, object, label+" Layout")
 				expected, _ := json.MarshalIndent(layout.DefaultBody(object), "", "  ")
 				if e != nil || string(got) != string(expected)+"\n" {
 					t.Fatalf("default %s layout: %s %v", object, got, e)

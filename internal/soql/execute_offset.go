@@ -24,11 +24,11 @@ func executeOffset(ctx context.Context, tx pgx.Tx, bound *Bound, batch int) (Res
 		limit = *bound.Limit
 	}
 	plan.Stmt.Args[plan.LimitArg] = limit
-	records, err := runRows(ctx, tx, bound, plan)
+	records, viewed, err := runViewRows(ctx, tx, bound, plan)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{TotalSize: total, Done: true, Records: records}, nil
+	return Result{TotalSize: total, Done: true, Records: records, ViewedIDs: viewed, ViewedObjectID: bound.Object.ID}, nil
 }
 
 // offsetTotal counts the query's result after its own LIMIT and OFFSET. The

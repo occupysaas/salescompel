@@ -64,8 +64,8 @@ func ProductObjects() []Object {
 		std("Description", "Line Description", "description", fieldtype.Text, 255), sortOrder,
 	}
 	objects := []Object{
-		{Name: "Product2", Label: "Product", PluralLabel: "Products", Prefix: "01t", Table: "products", Fields: product},
-		{Name: "Pricebook2", Label: "Price Book", PluralLabel: "Price Books", Prefix: "01s", Table: "pricebooks", Fields: pricebook},
+		{Name: "Product2", Searchable: true, Label: "Product", PluralLabel: "Products", Prefix: "01t", Table: "products", Fields: product},
+		{Name: "Pricebook2", Searchable: true, Label: "Price Book", PluralLabel: "Price Books", Prefix: "01s", Table: "pricebooks", Fields: pricebook},
 		{Name: "PricebookEntry", Label: "Price Book Entry", PluralLabel: "Price Book Entries", Prefix: "01u", Table: "pricebook_entries", Fields: entry},
 		{Name: "OpportunityLineItem", Label: "Opportunity Product", PluralLabel: "Opportunity Products", Prefix: "00k", Table: "opportunity_line_items", Fields: item},
 	}
@@ -86,6 +86,13 @@ func seedStandardPricebook(ctx context.Context, tx pgx.Tx, tenant string) error 
 	if e != nil {
 		return e
 	}
-	_, e = tx.Exec(ctx, "INSERT INTO public.pricebooks(id,tenant_id,name,is_active,is_standard) VALUES($1,$2,'Standard Price Book',true,true)", id, tenant)
+	if _, e = tx.Exec(ctx, "INSERT INTO public.pricebooks(id,tenant_id,name,is_active,is_standard) VALUES($1,$2,'Standard Price Book',true,true)", id, tenant); e != nil {
+		return e
+	}
+	// No backfill follows for a new tenant, so the record is indexed here.
+	_, e = tx.Exec(ctx, `INSERT INTO sc_search.field_terms(tenant_id,object_id,record_id,field_id,field_class,terms)
+		SELECT b.tenant_id,o.id,b.id,f.id,'name',to_tsvector('simple',lower(b.name)) FROM public.pricebooks b
+		JOIN sc_catalog.objects o ON o.tenant_id=b.tenant_id AND o.api_name='Pricebook2'
+		JOIN sc_catalog.fields f ON f.tenant_id=o.tenant_id AND f.object_id=o.id AND f.api_name='Name' WHERE b.tenant_id=$1 AND b.id=$2`, tenant, id)
 	return e
 }

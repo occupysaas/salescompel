@@ -316,6 +316,9 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "products/python-amount",
     "products/cli-create",
     "products/refusals",
+    "search/admin",
+    "search/restricted",
+    "search/security",
   ];
   const base: ParsedResult = {
     schemaVersion: 1,

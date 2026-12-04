@@ -3,8 +3,9 @@ package soql
 import "strings"
 
 type parser struct {
-	toks []Token
-	i    int
+	toks  []Token
+	i     int
+	depth int
 }
 
 // Parse turns SOQL text into an AST. Keywords are case-insensitive; mixed
@@ -28,6 +29,8 @@ func Parse(text string) (*Query, error) {
 }
 
 func (p *parser) query() (*Query, error) {
+	p.depth++
+	defer func() { p.depth-- }()
 	// spec: soql-02
 	q := &Query{Pos: p.peek().Pos}
 	if err := p.expectKeyword("select"); err != nil {
@@ -145,6 +148,9 @@ func (p *parser) query() (*Query, error) {
 		default:
 			return nil, malformed("unsupported WITH clause")
 		}
+	}
+	if err := p.forView(q); err != nil {
+		return nil, err
 	}
 	return q, nil
 }

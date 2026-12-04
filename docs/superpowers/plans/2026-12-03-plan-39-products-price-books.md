@@ -178,6 +178,7 @@ same records in another order. In both cases PostgreSQL aborts one completely
 | D39-09 | How does a hook write `total_exact`? | `Before` gets a second map for physical columns outside the catalog, passed on to the existing `extra` argument. Existing hooks ignore it. |
 | D39-10 | What does the form send when only Quantity changes? | The shown sales price too, so the saved line has the price the form showed and a new total. Quantity alone would hold the total and change the price. The same for Discount. `assumed`. |
 | D39-11 | How does one open a record whose related list has no name column? | An Open link at the end of the row, when the caller's object permissions allow a change. Entries and contact roles need it; history rows get none. |
+| D39-12 | Which objects are searchable and have list views (Plan 42)? | Product2 and Pricebook2, as the Plan 42 design says for later track C objects. Entries and line items are not, like contact roles. The seed and the migration index the standard price book, because no backfill follows them. |
 
 **Out of scope, each recorded as a gap:** multi-currency (roadmap §5), price book
 sharing levels, archiving, product and revenue schedules, quotes,

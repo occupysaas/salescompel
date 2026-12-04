@@ -17,7 +17,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
  ARRAY[has_any_column_privilege(current_user,c.oid,'SELECT'),has_any_column_privilege(current_user,c.oid,'INSERT'),has_any_column_privilege(current_user,c.oid,'UPDATE'),has_any_column_privilege(current_user,c.oid,'REFERENCES')],
  ARRAY[has_table_privilege(current_user,c.oid,'SELECT'),has_table_privilege(current_user,c.oid,'INSERT'),has_table_privilege(current_user,c.oid,'UPDATE'),has_table_privilege(current_user,c.oid,'DELETE'),has_table_privilege(current_user,c.oid,'TRUNCATE'),has_table_privilege(current_user,c.oid,'REFERENCES'),has_table_privilege(current_user,c.oid,'TRIGGER'),has_table_privilege(current_user,c.oid,'MAINTAIN')],
  c.relkind='v' AND coalesce('security_invoker=true'=ANY(c.reloptions),false)
- FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
+ FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_search','sc_ui') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
 	if e != nil {
 		return false, e
 	}
@@ -43,8 +43,9 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
+		searchUI := schema == "sc_search" && (table == "field_terms" || table == "backfill") || schema == "sc_ui" && (table == "list_views" || table == "recent_views")
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
-		if (record || history || meta || locator || setup) && (!rls || !force || !closed) {
+		if (record || history || meta || locator || setup || searchUI) && (!rls || !force || !closed) {
 			return false, nil
 		}
 		if schema == "sc_control" && table == "schema_migrations" {
@@ -63,7 +64,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 				want[0] = true
 			} else if history {
 				want[0], want[1] = true, true
-			} else if record || setup {
+			} else if record || setup || searchUI {
 				for i := 0; i < 4; i++ {
 					want[i] = true
 				}
@@ -98,8 +99,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		if identityUser && strings.Join(readable, ",") != "id,tenant_id,is_active,profile_id" {
 			return false, nil
 		}
+		tenantID := group == "salescompel_records" && schema == "public" && table == "tenants"
+		if tenantID && strings.Join(readable, ",") != "id" {
+			return false, nil
+		}
 		for i, wantIndex := range []int{0, 1, 2, 5} {
-			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !(identityUser && wantIndex == 0) {
+			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !(identityUser && wantIndex == 0) && !(tenantID && wantIndex == 0) {
 				return false, nil
 			}
 		}

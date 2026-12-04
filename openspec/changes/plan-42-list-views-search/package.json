@@ -1,0 +1,28 @@
+{
+  "schema_version": "devgate.openspec.package/v1",
+  "package_id": "salescompel.plan-42-list-views-search",
+  "package_version": "1.0.0",
+  "normative_inventory": [
+    {
+      "path": "specs/search/spec.md",
+      "kind": "normative",
+      "digest": "sha256:a4c3170f164531fceea9624e147e7a2edab6d2b350ffcc0d598beca3492bca6c"
+    },
+    {
+      "path": "proposal.md",
+      "kind": "normative",
+      "digest": "sha256:b13ed159ce28d6cb7b498d08a74dc362d1b96f869d71ddb16a4737165a738da3"
+    },
+    {
+      "path": "design.md",
+      "kind": "normative",
+      "digest": "sha256:b1c061941071767278dc150cbad098408bfe17bf2f726b278eed4d4dfcf2bfe5"
+    },
+    {
+      "path": "tasks.md",
+      "kind": "informative",
+      "digest": "sha256:0604df8bedaf1c938ac8d177bcac2a77ff8520bb592a74d9b2a8b3076e41dc44"
+    }
+  ],
+  "imports": []
+}

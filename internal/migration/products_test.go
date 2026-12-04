@@ -16,7 +16,7 @@ import (
 
 const productObjectNames = "('Product2','Pricebook2','PricebookEntry','OpportunityLineItem')"
 
-// productUpgrade upgrades two tenants that existed before migration 12.
+// productUpgrade upgrades two tenants that existed before migration 14.
 func productUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	t.Helper()
 	p := testPool(t)
@@ -27,7 +27,7 @@ func productUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	if _, e := p.Exec(ctx, "INSERT INTO tenants VALUES('prod-old'),('prod-other')"); e != nil {
 		t.Fatal(e)
 	}
-	if e := up(ctx, p, manifest()[:11]); e != nil {
+	if e := up(ctx, p, manifest()[:13]); e != nil {
 		t.Fatal(e)
 	}
 	if before != nil {
@@ -65,6 +65,7 @@ func TestMigrationProductsUpgrade(t *testing.T) {
 		"SELECT jsonb_agg(to_jsonb(o)-'id'-'tenant_id' ORDER BY api_name) FROM sc_catalog.objects o WHERE tenant_id=$1 AND (api_name IN " + productObjectNames + " OR api_name='Opportunity')",
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,f.api_name,f.physical_column,f.definition,f.ordinal) ORDER BY o.api_name,f.ordinal,f.api_name) FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE o.tenant_id=$1 AND (o.api_name IN " + productObjectNames + " OR o.api_name='Opportunity')",
 		"SELECT jsonb_agg(to_jsonb(b)-'id'-'tenant_id') FROM public.pricebooks b WHERE tenant_id=$1",
+		"SELECT jsonb_agg(jsonb_build_array(o.api_name,b.name,f.api_name,t.field_class,t.terms::text)) FROM sc_search.field_terms t JOIN sc_catalog.objects o ON o.tenant_id=t.tenant_id AND o.id=t.object_id JOIN sc_catalog.fields f ON f.tenant_id=t.tenant_id AND f.id=t.field_id JOIN public.pricebooks b ON b.tenant_id=t.tenant_id AND b.id=t.record_id WHERE t.tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(o.api_name,l.name,l.body) ORDER BY o.api_name,l.name) FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.id=l.object_id WHERE l.tenant_id=$1",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.sobject_type,p.permissions_read,p.permissions_create,p.permissions_edit,p.permissions_delete,p.permissions_view_all_records,p.permissions_modify_all_records) ORDER BY pr.name,p.sobject_type) FROM sc_setup.object_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND (p.sobject_type IN " + productObjectNames + " OR p.sobject_type='Opportunity')",
 		"SELECT jsonb_agg(jsonb_build_array(pr.name,p.field,p.permissions_read,p.permissions_edit) ORDER BY pr.name,p.field) FROM sc_setup.field_permissions p JOIN sc_setup.profiles pr ON pr.tenant_id=p.tenant_id AND pr.permission_set_id=p.parent_id WHERE p.tenant_id=$1 AND (p.sobject_type IN " + productObjectNames + " OR p.sobject_type='Opportunity')",
@@ -78,6 +79,27 @@ func TestMigrationProductsUpgrade(t *testing.T) {
 		}
 		if len(a) == 0 || string(a) != string(b) {
 			t.Errorf("%s\n%s != %s", query, a, b)
+		}
+	}
+	// Both tenants use the stored layouts: a default layout is found by its name.
+	for _, tenant := range []string{"prod-old", "prod-new"} {
+		if e := inTenant(p, tenant, func(tx pgx.Tx) error {
+			s, e := metadata.Load(ctx, tx, tenant)
+			if e != nil {
+				return e
+			}
+			for _, object := range []string{"Opportunity", "Product2", "Pricebook2"} {
+				got, e := layout.Resolve(ctx, tx, s, tenant, "", object)
+				if e != nil {
+					return e
+				}
+				if got.Generated || !reflect.DeepEqual(got.Body, layout.DefaultBody(object)) {
+					t.Errorf("%s %s layout: %#v", tenant, object, got)
+				}
+			}
+			return nil
+		}); e != nil {
+			t.Fatal(e)
 		}
 	}
 	// The grants of D39-03, so that both tenants cannot be wrong together.

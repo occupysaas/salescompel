@@ -13,7 +13,8 @@ test('list live regions describe loaded rows and the active sort', async () => {
     const { default: View } = await server.ssrLoadModule('/src/records/ObjectListView.vue');
     const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
     i18n.global.setLocaleMessage('en_US', JSON.parse(await readFile(new URL('../../locales/messages/en_US.json', import.meta.url), 'utf8')));
-    const state = { object: 'Thing__c', rows: [{ Id: '001', Name: 'Sample' }], columns: [{ name: 'Name', label: 'Display name', nameField: true }], sort: 'Name', direction: 'ASC', loading: false };
+    const { ObjectListState } = await server.ssrLoadModule('/src/records/list-state.ts');
+    const state = Object.assign(new ObjectListState(), { object: 'Thing__c', rows: [{ Id: '001', Name: 'Sample' }], columns: [{ name: 'Name', label: 'Display name', nameField: true }], sort: 'Name', direction: 'ASC', loading: false });
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
     const render = async () => renderToString(createSSRApp({ render: () => h(View, { state }) }).use(router).use(i18n));
     let html = await render();

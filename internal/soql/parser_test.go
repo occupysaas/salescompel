@@ -276,3 +276,32 @@ func TestParseFromGroup(t *testing.T) {
 		t.Fatal("GROUP BY accepted as an object name")
 	}
 }
+
+func TestParseForView(t *testing.T) {
+	for _, text := range []string{
+		"SELECT Id FROM Account WHERE Id = '001000000000001' FOR VIEW",
+		"SELECT COUNT() FROM Account FOR VIEW",
+		"SELECT Industry, COUNT(Id) FROM Account GROUP BY Industry FOR VIEW",
+		"SELECT Name, (SELECT Id FROM Contacts) FROM Account FOR VIEW",
+		"SELECT Account.Name FROM Contact LIMIT 1 OFFSET 0 for view",
+	} {
+		q, err := Parse(text)
+		if err != nil {
+			t.Errorf("%s: %v", text, err)
+			continue
+		}
+		if !strings.HasSuffix(CanonicalQuery(q), " FOR VIEW") {
+			t.Errorf("FOR VIEW lost: %s", CanonicalQuery(q))
+		}
+	}
+	for _, text := range []string{
+		"SELECT Id, (SELECT Id FROM Contacts FOR VIEW) FROM Account",
+		"SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM Contact FOR VIEW)",
+		"SELECT Id FROM Account FOR",
+		"SELECT Id FROM Account FOR REFERENCE",
+		"SELECT Id FROM Account FOR VIEW LIMIT 1",
+		"SELECT Id FROM Account FOR VIEW FOR VIEW",
+	} {
+		parseErrorMessage(t, text)
+	}
+}

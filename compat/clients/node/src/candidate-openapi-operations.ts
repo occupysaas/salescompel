@@ -1,3 +1,4 @@
+import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import {
   layoutOperations,
   sessionOperations,
@@ -12,6 +13,7 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   ...layoutOperations,
+  ...listViewOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
@@ -58,6 +60,14 @@ export const candidateOperations: readonly (readonly [
   ).map(([p, m, id]) => [base + p, m, id, ["200"]] as const),
   ["/services/data", "get", "candidateVersions", ["200"]],
   [base, "get", "candidateResources", ["200"]],
+  [base + "/search", "get", "candidateSearch", ["200"]],
+  [base + "/recent", "get", "candidateRecent", ["200"]],
+  [
+    base + "/parameterizedSearch",
+    "get",
+    "candidateParameterizedSearch",
+    ["200"],
+  ],
   ["/services/oauth2/userinfo", "get", "candidateUserInfo", ["200"]],
   ...["51", "65"].map(
     (v) =>

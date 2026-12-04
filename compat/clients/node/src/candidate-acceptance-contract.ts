@@ -43,6 +43,7 @@ export const candidateNames = [
 export const requiredCoverage: Record<GateID, readonly string[]> = {
   bindings: ["bindings/source", "bindings/tools", "bindings/artifacts"],
   database: [
+    "TestSearchPerformance",
     "TestHTTPServedOpenAPI",
     "TestCompositeAtomic",
     "TestHTTPCompositeAtomic",
@@ -187,6 +188,9 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "products/python-amount",
     "products/cli-create",
     "products/refusals",
+    "search/admin",
+    "search/restricted",
+    "search/security",
   ],
   schema: [
     "schema/provision",
@@ -285,7 +289,12 @@ export interface AcceptanceReport {
 }
 export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
   const expected = [...requiredCoverage[id]],
-    allowed = id === "lab" ? candidateNames : [],
+    allowed =
+      id === "lab"
+        ? candidateNames
+        : id === "database"
+          ? ["TestSearchPerformance/race"]
+          : [],
     seen = new Set<string>();
   let valid =
     r.complete && r.exitCode === 0 && r.suite === id && r.tests.length > 0;

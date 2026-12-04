@@ -159,6 +159,13 @@ the client on create and update, on create only, or the system.
 | Unused custom price book | its entries go too | documented (summary) | [removing price books][book-remove] |
 | Opportunity | its line items go too | assumed | line items have no life of their own; not stated in a page read |
 
+### Search and list views
+
+| Rule | Status | Source / reason |
+| --- | --- | --- |
+| Product2 and Pricebook2 are searchable and have the built-in list views of Plan 42 | assumed | D39-12 |
+| Entries and line items are neither | assumed | D39-12. They are children, like contact roles |
+
 ## Errors
 
 Codes are existing API status codes. No page read states which one Salesforce
@@ -222,6 +229,7 @@ is left.
 | G39-09 | Product Family has no values, and the app cannot add any | Plan 35 (metadata deploy) |
 | G39-10 | A batch request can deadlock with another request that writes the same records in another order. So can the delete of a record that a tenant's custom lookup on line items points to. One request is aborted with a 500 | a retryable error code for lock conflicts, for all objects |
 | G39-11 | A tenant's custom lookup that already uses a child relationship name of this plan, such as `OpportunityLineItems`, shares it after the upgrade; a subquery then finds one of the two | a check for such names in the upgrade, for all objects |
+| G39-12 | A custom object that is a detail of an entry or a line item keeps its search index rows when a product, price book, standard price or opportunity is deleted. No search shows them, because every hit is read through SOQL. Plan 42 has the same gap for details of contact roles | collect the records below cascading lookups in the search package, for all objects |
 
 ## Sources
 

@@ -32,6 +32,8 @@ export function capturedSecrets(): string[] {
   return [...secrets];
 }
 
+// Authorization codes are registered explicitly at the authorize callback. A
+// generic JSON "code" is often a CLI error code, not an authentication secret.
 export function remember(value: unknown): Record<string, any> {
   if (value && typeof value === "object")
     for (const [key, item] of Object.entries(value as Record<string, any>)) {
@@ -43,7 +45,6 @@ export function remember(value: unknown): Record<string, any> {
           "accessToken",
           "refreshToken",
           "password",
-          "code",
         ].includes(key) &&
         typeof item === "string"
       )

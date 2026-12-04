@@ -12,6 +12,7 @@ async function setup(query: (path: string) => Promise<Response>) {
   globalThis.fetch = async path => {
     const url = String(path);
     if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
+    if (url.endsWith('/listviews')) return Response.json([{errorCode:'NOT_FOUND'}],{status:404});
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [] }] }] });
     if (url.endsWith('/describe')) return Response.json({ name: 'Thing__c', labelPlural: 'Things', createable: true, fields: [{ name: 'Name', nameField: true, type: 'string' }] });
     return query(url);
@@ -86,4 +87,9 @@ for (const locator of ['/services/data/v64.0/query/abc-123', 'https://app.exampl
     const state = new ObjectListState(); await state.open('Thing__c'); await state.more();
     assert.deepEqual(paths.slice(1), ['/services/data/v65.0/query/abc-123']); assert.equal(state.rows.length, 51); assert.equal(state.error, '');
   } finally { Object.defineProperty(globalThis, 'location', { configurable: true, value: oldLocation }); }
+});
+test('saved-view reference IDs remain navigable when SOQL returns the raw foreign key', () => {
+  const account = { name: 'AccountId', type: 'reference', relationshipName: 'Account', referenceTo: ['Account'] } as Field;
+  assert.deepEqual(cell('Contact', { AccountId: '001000000000001AAA' }, account), { text: '001000000000001AAA', to: '/r/Account/001000000000001AAA' });
+  assert.deepEqual(cell('Contact', {}, account), { text: '—' });
 });

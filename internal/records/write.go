@@ -179,6 +179,9 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 		marks[i] = fmt.Sprintf("$%d%s", i+1, casts[i])
 	}
 	_, err = db.Exec(ctx, "INSERT INTO "+table(p, object)+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", values...)
+	if err == nil {
+		err = syncSearch(ctx, db, p, object, id)
+	}
 	return id, dbError(err)
 }
 
@@ -259,7 +262,7 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
 	}
-	return nil
+	return dbError(syncSearch(ctx, db, p, object, id))
 }
 func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
 	o, err := writeAccess(p, object, "delete", nil)
@@ -283,11 +286,19 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return err
 	}
+	// The hook takes its locks first, so that the lock order holds (Plan 39).
 	after, err := hookDelete(ctx, db, p, o, id)
 	if err != nil {
 		return err
 	}
+	ids, err := searchDescendants(ctx, db, p, o.Name, nid)
+	if err != nil {
+		return err
+	}
 	if err = removeRecord(ctx, db, p, o.Name, id); err != nil {
+		return err
+	}
+	if err = removeSearch(ctx, db, p, ids); err != nil {
 		return err
 	}
 	if err = dropShares(ctx, db, p, nid); err != nil || after == nil {

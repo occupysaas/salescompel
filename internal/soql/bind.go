@@ -168,7 +168,7 @@ func (b *binder) queryObj(q *Query, obj metadata.Object, child bool) (*Bound, er
 		}
 	}
 	out := &Bound{
-		Object: obj, Columns: cols, Children: children,
+		Object: obj, Columns: cols, Children: children, ForView: q.ForView,
 		Where: where, GroupBy: group, Having: having, Order: order,
 		Limit: q.Limit, Offset: q.Offset,
 		Source: CanonicalQuery(q), Revision: b.snap.Revision,

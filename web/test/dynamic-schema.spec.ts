@@ -52,6 +52,7 @@ test('connected/dynamic-restricted', async ({ page, request, users }) => {
   const layoutArgs = ['--tenant', candidateTenant(), '--object', object, '--name', layoutName];
   let assignment: string | undefined;
   let layoutCreated = false;
+  let savedView: { id: string; columns: string[] } | undefined;
   try {
     await api(request, 'sobjects/ObjectPermissions', 'POST', {
       ParentId: permissionSet, SobjectType: object, PermissionsRead: true, PermissionsViewAllRecords: true,
@@ -61,12 +62,19 @@ test('connected/dynamic-restricted', async ({ page, request, users }) => {
     })).id;
     owner(['layout', 'set', ...layoutArgs, '--file', layoutFile]);
     layoutCreated = true;
+    // Saved list columns are independent of the detail layout in Plan 42.
+    // Include the hidden field deliberately to prove it is masked for the caller.
+    const views = await api(request, `candidate/sobjects/${object}/listviews`);
+    savedView = views.listviews.find((view: { builtin: string }) => view.builtin === 'All');
+    expect(savedView).toBeTruthy();
+    await api(request, `candidate/sobjects/${object}/listviews/${savedView!.id}`, 'PATCH', { columns: ['Name', 'Notes__c'] });
     await signIn(page, users.restricted, `#/o/${object}`);
     await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader')).toHaveCount(1);
     await expect(page.getByRole('columnheader')).toHaveText(['Name']);
     await expect(page.locator('main')).not.toContainText('Browser custom value');
   } finally {
+    if (savedView) await api(request, `candidate/sobjects/${object}/listviews/${savedView.id}`, 'PATCH', { columns: savedView.columns });
     if (layoutCreated) owner(['layout', 'delete', ...layoutArgs]);
     if (assignment) await api(request, `sobjects/PermissionSetAssignment/${assignment}`, 'DELETE');
     await api(request, `sobjects/PermissionSet/${permissionSet}`, 'DELETE');

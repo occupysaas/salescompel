@@ -67,7 +67,7 @@ func TestLayoutCommands(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(after), "\n")
 	if len(lines) != 5 || !strings.Contains(lines[0], "\tAccount\tAccount Layout\tStandard User") || !strings.HasSuffix(strings.TrimSpace(lines[1]), "\tContact\tContact Layout") || !strings.HasSuffix(strings.TrimSpace(lines[2]), "\tOpportunity\tOpportunity Layout") ||
-		!strings.HasSuffix(strings.TrimSpace(lines[3]), "\tPricebook2\tPricebook2 Layout") || !strings.HasSuffix(strings.TrimSpace(lines[4]), "\tProduct2\tProduct2 Layout") {
+		!strings.HasSuffix(strings.TrimSpace(lines[3]), "\tPricebook2\tPrice Book Layout") || !strings.HasSuffix(strings.TrimSpace(lines[4]), "\tProduct2\tProduct Layout") {
 		t.Fatalf("list %q", after)
 	}
 	if _, e = call("delete", account...); e == nil || e.Error() != "layout is assigned to: Standard User" {

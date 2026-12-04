@@ -15,7 +15,7 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 	if e := tx.QueryRow(ctx, "SELECT r.revision,s.currency_iso_code FROM sc_catalog.revisions r JOIN sc_catalog.settings s ON s.tenant_id=r.tenant_id WHERE r.tenant_id=$1", tenant).Scan(&out.Revision, &out.Currency); e != nil {
 		return out, e
 	}
-	rows, e := tx.Query(ctx, `SELECT o.id,o.api_name,o.label,o.plural_label,o.standard,o.physical_schema,o.physical_table,o.prefix,COALESCE((SELECT jsonb_agg(f.definition ORDER BY f.ordinal,f.api_name) FROM sc_catalog.fields f WHERE f.tenant_id=o.tenant_id AND f.object_id=o.id),'[]'::jsonb) FROM sc_catalog.objects o WHERE o.tenant_id=$1 ORDER BY o.api_name`, tenant)
+	rows, e := tx.Query(ctx, `SELECT o.id,o.api_name,o.label,o.plural_label,o.standard,o.physical_schema,o.physical_table,o.prefix,o.searchable,COALESCE((SELECT jsonb_agg(f.definition ORDER BY f.ordinal,f.api_name) FROM sc_catalog.fields f WHERE f.tenant_id=o.tenant_id AND f.object_id=o.id),'[]'::jsonb) FROM sc_catalog.objects o WHERE o.tenant_id=$1 ORDER BY o.api_name`, tenant)
 	if e != nil {
 		return out, e
 	}
@@ -23,7 +23,7 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 	for rows.Next() {
 		o := Object{Tenant: tenant, Createable: true, Updateable: true, Deletable: true, Queryable: true}
 		var data []byte
-		if e = rows.Scan(&o.ID, &o.Name, &o.Label, &o.PluralLabel, &o.Standard, &o.Schema, &o.Table, &o.Prefix, &data); e != nil {
+		if e = rows.Scan(&o.ID, &o.Name, &o.Label, &o.PluralLabel, &o.Standard, &o.Schema, &o.Table, &o.Prefix, &o.Searchable, &data); e != nil {
 			return out, e
 		}
 		var raws []json.RawMessage
