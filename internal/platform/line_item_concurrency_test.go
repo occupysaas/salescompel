@@ -190,3 +190,23 @@ func TestConcurrentTransferAndLineWrite(t *testing.T) {
 		})
 	}
 }
+
+// A line copies its product's name and code, so a rename that commits first
+// must reach it, and one that waits must find it.
+func TestConcurrentProductRenameAndLine(t *testing.T) {
+	f := newWriteFixture(t)
+	for _, renameFirst := range []bool{true, false} {
+		shop := lineShop{standard: standardBook(t, f), product: newProduct(t, f, "Widget")}
+		shop.entry = newEntry(t, f, shop.standard, shop.product, "100", false)
+		opportunity := mustCreate(t, f, f.user, "Opportunity", opportunityData())
+		name := storedText(t, f, "SELECT name FROM opportunities WHERE tenant_id=$1 AND id=$2", opportunity)
+		first := raceUpdate("Product2", shop.product, map[string]any{"Name": "Gadget", "ProductCode": "G-1"})
+		second := raceCreate("OpportunityLineItem", lineData(opportunity, shop.entry, "Quantity", "1", "UnitPrice", "10"))
+		if !renameFirst {
+			first, second = second, first
+		}
+		firstErr, secondErr := raceOnProduct(t, f, shop.product, first, second)
+		wantRace(t, firstErr, secondErr, "")
+		wantStored(t, f, "line", "SELECT name||' '||product_code FROM opportunity_line_items WHERE tenant_id=$1 AND opportunity_id=$2", opportunity, name+" Gadget G-1")
+	}
+}

@@ -131,3 +131,13 @@ func TestLineItemNeedsCatalogRead(t *testing.T) {
 		})
 	}
 }
+
+// Line rights without any Read on Opportunity reach no line at all.
+func TestLineItemWritesNeedOpportunityRead(t *testing.T) {
+	f := newWriteFixture(t)
+	s := newLineShop(t, f)
+	line := newLineItem(t, f, s.opportunity, s.entry, "Quantity", "1", "UnitPrice", "10")
+	user := sharingUser(t, f, "line-blind", "Standard User")
+	f.revoke("Standard User", "Opportunity")
+	refusedLineWrites(t, f, s, user, line, "NOT_FOUND", "NOT_FOUND")
+}

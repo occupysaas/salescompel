@@ -156,9 +156,12 @@ Opportunity, price book, product, entry (by id), line item (by id).
   for an opportunity that a line write holds.
 - These locks come after the access check of the record itself.
 
-This order holds for one record write. A Composite or Collections request holds its
+This order holds for one record write, with one exception: deleting the target of a
+tenant's own lookup on line items clears that lookup in storage order, without a
+hook. A Composite or Collections request holds its
 locks until it ends, so it can still deadlock with another request that touches the
-same records in another order. PostgreSQL then aborts one completely (G39-10).
+same records in another order. In both cases PostgreSQL aborts one completely
+(G39-10).
 
 ## Decisions
 
@@ -285,10 +288,15 @@ plan.
 
 ## Task 5: API description
 
-**Files:** `api/candidate-openapi.yaml`, `compat/clients/node/` (operations,
-inventory, schema tests), `internal/platform/testdata/describe-field-types.json`.
+This task also adds three tests from the review of Task 4: a line create against a
+product rename, a stage and an Amount sent together while lines exist, and line
+writes without Read on Opportunity.
 
-- [ ] Describe, create, read, update and delete for the four objects, the new
+**Files:** `api/candidate-openapi.yaml`, `compat/clients/node/` (operations,
+inventory, schema tests). The schemas are generated from the Go catalog.
+`describe-field-types.json` covers Account and Contact only and does not change.
+
+- [x] Describe, create, read, update and delete for the four objects, the new
       Opportunity fields and the child relationships, with `x-source`.
 
 ## Task 6: Web app

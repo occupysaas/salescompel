@@ -172,3 +172,14 @@ func TestLineItemBatches(t *testing.T) {
 	}
 	wantStored(t, f, "Collections", opportunityStateSQL, s.opportunity, "15.00 "+s.standard+" true")
 }
+
+// The history row of a stage change holds the lines' Amount, not a sent one.
+func TestStageChangeIgnoresSentAmount(t *testing.T) {
+	f := newWriteFixture(t)
+	s := newLineShop(t, f)
+	newLineItem(t, f, s.opportunity, s.entry, "Quantity", "1", "UnitPrice", "10")
+	opportunityUpdate(t, f, s.opportunity, map[string]any{"StageName": "Propose", "Amount": json.Number("999")})
+	wantStored(t, f, "opportunity", "SELECT stage_name||' '||probability::text||' '||amount::text FROM opportunities WHERE tenant_id=$1 AND id=$2", s.opportunity, "Propose 50 10.00")
+	wantStored(t, f, "history", amountHistory, s.opportunity, "null,10.00,10.00")
+	wantStored(t, f, "history of the stage", "SELECT string_agg(amount::text,',') FROM opportunity_history WHERE tenant_id=$1 AND opportunity_id=$2 AND stage_name='Propose'", s.opportunity, "10.00")
+}

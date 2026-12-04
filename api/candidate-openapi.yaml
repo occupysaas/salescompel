@@ -3609,6 +3609,684 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/OpportunityContactRoleCreate'
+  /services/data/v65.0/sobjects/Product2/describe:
+    get:
+      operationId: candidateDescribeProduct2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Product2/{recordId}:
+    get:
+      operationId: candidateReadProduct2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/Product2Read'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateProduct2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Product2Patch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteProduct2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Product2:
+    post:
+      operationId: candidateCreateProduct2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Product2Create'
+  /services/data/v65.0/sobjects/Pricebook2/describe:
+    get:
+      operationId: candidateDescribePricebook2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+      - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Pricebook2/{recordId}:
+    get:
+      operationId: candidateReadPricebook2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+      - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/Pricebook2Read'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdatePricebook2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+      - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pricebook2Patch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeletePricebook2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+      - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Pricebook2:
+    post:
+      operationId: candidateCreatePricebook2
+      x-source:
+      - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
+      - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Pricebook2Create'
+  /services/data/v65.0/sobjects/PricebookEntry/describe:
+    get:
+      operationId: candidateDescribePricebookEntry
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/PricebookEntry/{recordId}:
+    get:
+      operationId: candidateReadPricebookEntry
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/PricebookEntryRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdatePricebookEntry
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricebookEntryPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeletePricebookEntry
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/PricebookEntry:
+    post:
+      operationId: candidateCreatePricebookEntry
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricebookEntryCreate'
+  /services/data/v65.0/sobjects/OpportunityLineItem/describe:
+    get:
+      operationId: candidateDescribeOpportunityLineItem
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/OpportunityLineItem/{recordId}:
+    get:
+      operationId: candidateReadOpportunityLineItem
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/OpportunityLineItemRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateOpportunityLineItem
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityLineItemPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteOpportunityLineItem
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/OpportunityLineItem:
+    post:
+      operationId: candidateCreateOpportunityLineItem
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpportunityLineItemCreate'
   /services/data/v65.0/sobjects/OpportunityHistory/describe:
     get:
       operationId: candidateDescribeOpportunityHistory
@@ -5100,6 +5778,10 @@ components:
               - $ref: "#/components/schemas/OpportunityContactRoleProjection"
               - $ref: "#/components/schemas/OpportunityHistoryProjection"
               - $ref: "#/components/schemas/OpportunityStageProjection"
+              - $ref: "#/components/schemas/Product2Projection"
+              - $ref: "#/components/schemas/Pricebook2Projection"
+              - $ref: "#/components/schemas/PricebookEntryProjection"
+              - $ref: "#/components/schemas/OpportunityLineItemProjection"
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
               - $ref: "#/components/schemas/ProfileProjection"
@@ -5219,7 +5901,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -5688,7 +6370,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -7951,12 +8633,28 @@ components:
           - string
           - 'null'
           maxLength: 255
+        Pricebook2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        HasOpportunityLineItem:
+          type: boolean
       required:
       - attributes
     OpportunityProjection:
       type: object
       additionalProperties: false
       properties:
+        OpportunityLineItems:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Pricebook2:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
         OpportunityHistories:
           anyOf:
             - type: "null"
@@ -8035,6 +8733,14 @@ components:
           - string
           - 'null'
           maxLength: 255
+        Pricebook2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        HasOpportunityLineItem:
+          type: boolean
       required:
       - attributes
     OpportunityCreate:
@@ -8089,6 +8795,12 @@ components:
           - string
           - 'null'
           maxLength: 32000
+        Pricebook2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
       required:
       - Name
       - CloseDate
@@ -8117,6 +8829,7 @@ components:
           type:
           - number
           - 'null'
+          description: Ignored while the opportunity has line items; Amount is then their sum.
         StageName:
           type: string
           maxLength: 255
@@ -8145,6 +8858,12 @@ components:
           - string
           - 'null'
           maxLength: 32000
+        Pricebook2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
     OpportunityContactRoleAttributes:
       type: object
       additionalProperties: false
@@ -8360,6 +9079,705 @@ components:
           pattern: ^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:?\d{2})$
       required:
       - attributes
+    Product2Attributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Product2
+        url:
+          type: string
+    Product2Read:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/Product2Attributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        IsActive:
+          type: boolean
+        Family:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        StockKeepingUnit:
+          type:
+          - string
+          - 'null'
+          maxLength: 180
+        QuantityUnitOfMeasure:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    Product2Projection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/Product2Attributes'
+        PricebookEntries:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        OpportunityLineItems:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        IsActive:
+          type: boolean
+        Family:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        StockKeepingUnit:
+          type:
+          - string
+          - 'null'
+          maxLength: 180
+        QuantityUnitOfMeasure:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    Product2Create:
+      type: object
+      additionalProperties: false
+      required:
+      - Name
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        IsActive:
+          type: boolean
+        Family:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        StockKeepingUnit:
+          type:
+          - string
+          - 'null'
+          maxLength: 180
+        QuantityUnitOfMeasure:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    Product2Patch:
+      type: object
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+        IsActive:
+          type: boolean
+        Family:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        StockKeepingUnit:
+          type:
+          - string
+          - 'null'
+          maxLength: 180
+        QuantityUnitOfMeasure:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    Pricebook2Attributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Pricebook2
+        url:
+          type: string
+    Pricebook2Read:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/Pricebook2Attributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsActive:
+          type: boolean
+        IsStandard:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    Pricebook2Projection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/Pricebook2Attributes'
+        PricebookEntries:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Opportunities:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsActive:
+          type: boolean
+        IsStandard:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    Pricebook2Create:
+      type: object
+      additionalProperties: false
+      required:
+      - Name
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsActive:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    Pricebook2Patch:
+      type: object
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        IsActive:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    PricebookEntryAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: PricebookEntry
+        url:
+          type: string
+    PricebookEntryRead:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/PricebookEntryAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Pricebook2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Product2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+        UseStandardPrice:
+          type: boolean
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    PricebookEntryProjection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/PricebookEntryAttributes'
+        OpportunityLineItems:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Pricebook2:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Product2:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Pricebook2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Product2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+        UseStandardPrice:
+          type: boolean
+        Name:
+          type: string
+          maxLength: 255
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    PricebookEntryCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - Pricebook2Id
+      - Product2Id
+      properties:
+        Pricebook2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Product2Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+          description: Required unless UseStandardPrice is true on an entry of a custom price book, which takes the standard price. Cannot be negative.
+        IsActive:
+          type: boolean
+        UseStandardPrice:
+          type: boolean
+          description: Stored as false on an entry of the standard price book.
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    PricebookEntryPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+          description: Required unless UseStandardPrice is true on an entry of a custom price book, which takes the standard price. Cannot be negative.
+        IsActive:
+          type: boolean
+        UseStandardPrice:
+          type: boolean
+          description: Stored as false on an entry of the standard price book.
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    OpportunityLineItemAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: OpportunityLineItem
+        url:
+          type: string
+    OpportunityLineItemRead:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityLineItemAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Product2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Name:
+          type: string
+          maxLength: 376
+        Quantity:
+          type: number
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+        ListPrice:
+          type:
+          - number
+          - 'null'
+        Discount:
+          type:
+          - number
+          - 'null'
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    OpportunityLineItemProjection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/OpportunityLineItemAttributes'
+        Opportunity:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        PricebookEntry:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Product2:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Product2Id:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ProductCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Name:
+          type: string
+          maxLength: 376
+        Quantity:
+          type: number
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+        ListPrice:
+          type:
+          - number
+          - 'null'
+        Discount:
+          type:
+          - number
+          - 'null'
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    OpportunityLineItemCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - OpportunityId
+      - PricebookEntryId
+      - Quantity
+      properties:
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Quantity:
+          type: number
+          description: Cannot be zero. Changed alone, it holds TotalPrice and adjusts UnitPrice.
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+          description: Send either UnitPrice or TotalPrice; the other one is computed with Discount. Cannot be negative.
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          description: Send either UnitPrice or TotalPrice; the other one is computed with Discount.
+        Discount:
+          type:
+          - number
+          - 'null'
+          description: Percentage from 0 to 100. A change together with Quantity needs UnitPrice or TotalPrice.
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    OpportunityLineItemPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Quantity:
+          type: number
+          description: Cannot be zero. Changed alone, it holds TotalPrice and adjusts UnitPrice.
+        UnitPrice:
+          type:
+          - number
+          - 'null'
+          description: Send either UnitPrice or TotalPrice; the other one is computed with Discount. Cannot be negative.
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          description: Send either UnitPrice or TotalPrice; the other one is computed with Discount.
+        Discount:
+          type:
+          - number
+          - 'null'
+          description: Percentage from 0 to 100. A change together with Quantity needs UnitPrice or TotalPrice.
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
     OpportunityStageAttributes:
       type: object
       additionalProperties: false
