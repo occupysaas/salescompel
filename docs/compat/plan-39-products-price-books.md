@@ -194,8 +194,9 @@ returns, except where noted. Messages are the candidate's own words.
 
 ## Acceptance evidence
 
-Status: **added, not run yet**. The steps and journeys run for the first time in CI
-on `plan-39-products-price-books`. The steps are in
+Every row passed in its
+[first CI run](https://github.com/dneidig/salescompel/actions/runs/47271790470)
+on commit `5ef46d3`, with all six groups and the combined verdict. The steps are in
 [candidate-products.ts](../../compat/clients/node/src/candidate-products.ts) and the
 journeys in [products.spec.ts](../../web/test/products.spec.ts).
 

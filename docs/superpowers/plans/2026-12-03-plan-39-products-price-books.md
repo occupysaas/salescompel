@@ -330,4 +330,4 @@ The Plan 41 brief needs no note.
       price, line items, Amount, refusals.
 - [x] Browser journey in `en_US` and `iw`: create a product and its prices, add it
       to an opportunity, see Amount change.
-- [ ] Final review of the whole branch, then the push.
+- [x] Final review of the whole branch, then the push.
