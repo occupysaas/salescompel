@@ -138,7 +138,11 @@ targets, not evidence that a review happened.
 ## Implementation and verification
 
 The Analytics pages and candidate API support creating, editing and running
-Tabular and Summary reports in Private and Public folders. Reports apply
+Tabular and Summary reports in Private and Public folders. Creating, editing,
+moving into or out of, and deleting items in Public require the matching
+CreateCustomize permission and `ManageReportsInPubFolders` (Manage Reports
+in Public Folders) or `ManageDashbdsInPubFolders` (Manage Dashboards in
+Public Folders). Anyone with Run Reports can run a Public report. Reports apply
 the viewer's sharing and field access to details, subtotals and grand
 totals. The preview returns up to 20 detail rows and a saved run up to
 2,000. Both compute totals over all matching rows. AVG values are decimal
@@ -146,14 +150,18 @@ strings, exact for terminating decimals or rounded to 32 fractional digits
 half away from zero for recurring decimals.
 
 The dashboard editor supports Metric, Table and BarChart components. Each
-component runs its source report as the viewer. An inaccessible or deleted
-report displays a placeholder while the other components render.
+component runs only its source report totals as the viewer, skipping detail
+queries. An inaccessible or deleted report displays a placeholder while the other components render.
 `GET /services/data/v65.0/candidate/analytics/permissions` returns the
 caller's five permissions for the web app.
 
 `reports.Get` redacts filter values on unreadable fields and lists
-`hiddenPaths`. Editing preserves hidden parts, and Save as is unavailable
-while a report contains them. When a manager moves another user's Public
+`hiddenPaths`. List uses the same redaction on its loaded rows without per-report
+queries. Submitted definitions and dashboard components reject unknown and
+wrong-case JSON keys, including nested keys; preview uses JSON_PARSER_ERROR
+and create/patch uses FIELD_INTEGRITY_EXCEPTION with static messages.
+Stored rows remain lenient to future properties. Editing preserves hidden
+parts, and Save as is unavailable while a report contains them. When a manager moves another user's Public
 report to Private, it stays private to its owner. Deleting an object runs
 report repair after acquiring the revision lock in the same transaction.
 
@@ -178,7 +186,7 @@ The evidence statuses below refer to the reference review. Entries marked
 | --- | --- | --- | --- |
 | G43-01 | Reports and Dashboards REST API, including /analytics/reports and describe/fields/instances; only candidate routes implemented. | observed | Roadmap §5 Reports API |
 | G43-02 | SOQL on Report, Dashboard, Folder and DashboardComponent excluded; first three observed, DashboardComponent unprobed. | observed / assumed | Future setup-object compatibility |
-| G43-03 | UTC grouping instead of user time zones. | assumed | Future SOQL/report date compatibility |
+| G43-03 | UTC grouping instead of user time zones. | implemented | Future SOQL/report date compatibility |
 | G43-04 | Calendar quarters/years instead of fiscal periods. | assumed | Future fiscal-calendar support |
 | G43-05 | Owner.* requires User read via API Enabled, Manage Users or View All Data; OwnerId alone needs no User read. | assumed | Future setup-object policy review |
 | G43-06 | Multi-currency conversion absent. | assumed | Future currency support |
@@ -213,6 +221,11 @@ The evidence statuses below refer to the reference review. Entries marked
 | G43-35 | JIT is disabled only for report statements. Performance of other query paths needs separate measurement. | implemented | Query performance |
 | G43-36 | Text MIN/MAX and text group ordering use byte order instead of database collation. | implemented | Report aggregation |
 | G43-37 | For reference groupings, detail rows order by Id while groups order by label. | implemented | Report ordering |
+| G43-38 | Report/dashboard description and component title lengths are not capped beyond the 1 MiB request body limit; Salesforce caps descriptions at 255 and component titles at 80 characters (review-supplied limits, not captured here). | implemented | Analytics validation |
+| G43-39 | Field enumeration walks every two-hop path; measure cost on wide schemas. | implemented | Analytics field discovery performance |
+| G43-40 | Deleting and recreating a field with the same name and type rebinds saved filters by name. | implemented | Metadata/report lifecycle |
+| G43-41 | Dashboard components address source measures by index; reordering a source report's measures retargets components. | implemented | Stable dashboard measure references |
+| G43-42 | Reports exceeding 2,000 finest-level groups fail with QUERY_TOO_COMPLICATED and “This report has more than 2,000 groups. Add filters or change the groupings.” Totals are not partial; add filters or change groupings. | implemented | Report aggregation capacity |
 
 ## Sources
 

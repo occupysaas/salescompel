@@ -118,3 +118,19 @@ test('dashboard run resolves field formatting, refreshes on every load and survi
   }, async () => 'USD');
   await unavailable.load('d'); assert.equal(unavailable.result?.components[0]?.status, 'deleted'); assert.equal(unavailable.error, '');
 });
+
+test('editor keeps readable object labels when another source object is unreadable', async () => {
+  const state = new DashboardEditorState(async path => {
+    if (path.endsWith('/permissions')) return perms;
+    if (path === 'candidate/reports') return [
+      { id: 'a', definition: { object: 'Account' } },
+      { id: 'o', definition: { object: 'Opportunity' } },
+    ];
+    if (path.endsWith('object=Account')) throw new ApiError(404, 'NOT_FOUND');
+    return [{ path: 'Amount', label: 'Revenue', type: 'currency' }];
+  });
+  await state.load();
+  assert.equal(state.error, '');
+  assert.deepEqual(state.fieldsByObject.Account, []);
+  assert.equal(state.measureLabel(state.reports[1]!, 'Amount'), 'Revenue');
+});

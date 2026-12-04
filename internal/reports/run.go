@@ -37,7 +37,11 @@ type Result struct {
 	Rows          [][]any    `json:"rows"`
 	Truncated     bool       `json:"truncated"`
 }
-type RunOptions struct{ DetailLimit int }
+type RunOptions struct {
+	DetailLimit int
+	// TotalsOnly skips all detail queries, leaving rows empty and Truncated false.
+	TotalsOnly bool
+}
 
 // Run loads both query results as the viewer inside the caller's transaction.
 // spec: rpt-03, rpt-04, rpt-06, rpt-07
@@ -101,7 +105,7 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 	}
 	out.Columns = columns
 	out.HiddenColumns = hidden
-	if d.Format == "Summary" && !d.ShowDetails {
+	if opt.TotalsOnly || (d.Format == "Summary" && !d.ShowDetails) {
 		return out, nil
 	}
 	limit := opt.DetailLimit
@@ -141,7 +145,11 @@ func safeQueryError(e error) error {
 	}
 	var api *contract.APIError
 	if errors.As(e, &api) {
-		return contract.Problem(api.Status, api.Code, "Invalid report query")
+		message := "Invalid report query"
+		if api.Code == "QUERY_TOO_COMPLICATED" && api.Message == "aggregate query exceeds the group limit; narrow the query" {
+			message = "This report has more than 2,000 groups. Add filters or change the groupings."
+		}
+		return contract.Problem(api.Status, api.Code, message)
 	}
 	return reportStorageError()
 }

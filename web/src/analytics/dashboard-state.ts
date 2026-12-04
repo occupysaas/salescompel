@@ -83,7 +83,7 @@ export class DashboardEditorState {
       else this.add();
       const fields: Record<string, ReportField[]> = {};
       await Promise.all([...new Set(reports.map(r => r.definition.object))].map(async object => {
-        fields[object] = await this.request(`candidate/reports/fields?object=${encodeURIComponent(object)}`) as ReportField[];
+        fields[object] = await this.request(`candidate/reports/fields?object=${encodeURIComponent(object)}`).catch(() => []) as ReportField[];
       }));
       if (version === this.version) this.fieldsByObject = fields;
     } catch (e) { if (version === this.version) this.error = message(e); }

@@ -248,6 +248,9 @@ func TestReportGroupLimit(t *testing.T) {
 	d.Groupings = []reports.Grouping{{Path: "Name", Order: "ASC"}}
 	_, e := runReport(t, f, f.user, d, reports.RunOptions{})
 	code, _ := apiCode(e)
+	if e == nil || e.Error() != "QUERY_TOO_COMPLICATED: This report has more than 2,000 groups. Add filters or change the groupings." {
+		t.Fatal(e)
+	}
 	if code != "QUERY_TOO_COMPLICATED" {
 		t.Fatal(e)
 	}

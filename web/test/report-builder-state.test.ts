@@ -177,3 +177,16 @@ test('changing builder routes invalidates pending saves and resets busy state', 
   await s.load('new'); assert.equal(s.saving, false);
   finish(undefined); assert.equal(await saving, null); assert.equal(s.id, 'candidate/reports/new'); s.cancel();
 });
+
+test('definition writes normalize absent sorts and default a selected column to ASC', () => {
+  const state = new BuilderState();
+  assert.equal(state.definition.sortDirection, '');
+  assert.equal(state.writeDefinition().sortPath, '');
+  assert.equal(state.writeDefinition().sortDirection, '');
+  state.definition.sortPath = 'Name';
+  assert.equal(state.writeDefinition().sortDirection, 'ASC');
+  state.definition.sortDirection = 'DESC';
+  assert.equal(state.writeDefinition().sortDirection, 'DESC');
+  state.definition.sortPath = '';
+  assert.equal(state.writeDefinition().sortDirection, '');
+});

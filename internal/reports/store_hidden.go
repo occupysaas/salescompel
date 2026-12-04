@@ -97,13 +97,13 @@ func hiddenPredicates(snap metadata.Snapshot, p policy.Principal, base metadata.
 	return hidden, displayHidden
 }
 
-// redactHidden keeps paths for execution-time access errors and safe round-trip
+// Redact keeps paths for execution-time access errors and safe round-trip
 // editing, while withholding unreadable filter values from presentation.
 // spec: rpt-03, rpt-07
-func redactHidden(snap metadata.Snapshot, p policy.Principal, r Report) Report {
+func Redact(snap metadata.Snapshot, p policy.Principal, r *Report) {
 	base, e := snap.Object(r.Definition.Object)
 	if e != nil {
-		return r
+		return
 	}
 	hidden, displayHidden := hiddenPredicates(snap, p, base)
 	seen := map[string]bool{}
@@ -138,5 +138,5 @@ func redactHidden(snap metadata.Snapshot, p policy.Principal, r Report) Report {
 	if r.Definition.SortPath != "" && hidden(r.Definition.SortPath) {
 		mark(r.Definition.SortPath)
 	}
-	return r
+	return
 }

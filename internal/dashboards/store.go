@@ -29,7 +29,7 @@ func scan(row pgx.Row, p policy.Principal) (Dashboard, error) {
 	if e != nil {
 		return d, e
 	}
-	e = json.Unmarshal(raw, &d.Components)
+	d.Components, e = decodeStoredComponents(raw)
 	d.OwnedByMe = d.OwnerID == p.User
 	d.CanEdit = canEdit(p, d)
 	return d, e

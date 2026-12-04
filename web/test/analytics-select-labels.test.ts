@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { AnalyticsListState } from '../src/analytics/state.ts';
 import { BuilderState } from '../src/analytics/builder-state.ts';
 import { DashboardEditorState } from '../src/analytics/dashboard-state.ts';
 
@@ -25,14 +26,16 @@ test('each analytics editor select renders its visible catalog label as its acce
     dashboard.add();
     dashboard.components[0]!.type = 'BarChart';
     for (const [name, state, keys] of [
+      ['AnalyticsList', new AnalyticsListState('reports'), ['folder']],
       ['ReportBuilder', builder, ['object', 'folder', 'format', 'scope', 'column', 'filter', 'listView.field', 'direction', 'granularity', 'grouping', 'listView.field', 'function', 'measure', 'sort', 'direction', 'folder']],
       ['DashboardEditor', dashboard, ['folder', 'componentType', 'report', 'measure', 'sort']],
     ] as const) {
       const { default: component } = await server.ssrLoadModule('/src/analytics/' + name + '.vue');
-      const app = createSSRApp({ render: () => h(component, { state }) }).use(router).use(i18n);
+      const app = createSSRApp({ render: () => h(component, { state, kind: 'reports' }) }).use(router).use(i18n);
       // Include the Save as form's second Folder select in the rendered snapshot.
       app.mixin({ serverPrefetch() { if (this.$.type === component && name === 'ReportBuilder') this.$.setupState.copyOpen = true; } });
       const html = await renderToString(app);
+      if (name === 'ReportBuilder') assert.match(html, /aria-label="Direction"[^>]*><option value="ASC"[^>]* selected/);
       const labels = [...html.matchAll(/<label\b[^>]*>\s*([^<]*?)\s*<select\b([^>]*)>/g)];
       const expected = keys.map(key => catalog[key.includes('.') ? key : 'analytics.' + key]);
       assert.deepEqual(labels.map(match => match[1]!.trim()), expected, name + ' visible labels');

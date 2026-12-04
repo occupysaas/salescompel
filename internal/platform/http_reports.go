@@ -50,15 +50,10 @@ func serveReports(s *Store, ctx context.Context, p Principal, w http.ResponseWri
 					return e
 				}
 				// List includes stored definitions; apply the same redaction as single GET.
-				display := []reports.Report{}
-				for _, row := range rows {
-					v, e := reports.Get(ctx, s.tx, p, snap, row.ID)
-					if e != nil {
-						return e
-					}
-					display = append(display, v)
+				for i := range rows {
+					reports.Redact(snap, p, &rows[i])
 				}
-				out = display
+				out = rows
 				return nil
 			}
 			v, e := decodeReport(r, reports.Report{})

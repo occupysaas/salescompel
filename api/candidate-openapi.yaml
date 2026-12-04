@@ -4885,7 +4885,10 @@ components:
       - scope
       description: Candidate definition. Summary requires one or two groupings; Tabular has no groupings. Field paths
         allow at most two lookup hops. Filters are ANDed. PATCH replaces a supplied definition as a unit and preserves
-        unreadable stored paths.
+        unreadable stored paths. Keys must exactly match the JSON property names, including nested filters,
+        groupings and measures; unknown and wrong-case keys are rejected. Preview returns JSON_PARSER_ERROR;
+        writes return FIELD_INTEGRITY_EXCEPTION. More than 2,000 groups returns QUERY_TOO_COMPLICATED
+        with "This report has more than 2,000 groups. Add filters or change the groupings."
     ReportWrite:
       type: object
       additionalProperties: false
@@ -5184,6 +5187,8 @@ components:
     DashboardComponent:
       type: object
       additionalProperties: false
+      description: Component keys must exactly match the JSON property names. Unknown or wrong-case keys
+        return FIELD_INTEGRITY_EXCEPTION on create or patch. Dashboard execution queries source totals only.
       properties:
         type:
           type: string

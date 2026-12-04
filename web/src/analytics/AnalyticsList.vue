@@ -17,7 +17,7 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
     <RouterLink v-if="kind === 'dashboards' && state.canCreateDashboard" to="/analytics/dashboards/new">{{ t('analytics.newDashboard') }}</RouterLink>
     <form class="analytics-filters" @submit.prevent="state.load()">
       <label>{{ t('analytics.folder') }}
-        <select v-model="state.folder" @change="state.load()">
+        <select :aria-label="t('analytics.folder')" v-model="state.folder" @change="state.load()">
           <option value="">{{ t('analytics.all') }}</option>
           <option value="Private">{{ t('analytics.private') }}</option>
           <option value="Public">{{ t('analytics.public') }}</option>

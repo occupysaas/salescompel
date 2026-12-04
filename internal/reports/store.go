@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/contract"
+	"salescompel/internal/jsonstrict"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/recordid"
@@ -43,11 +44,19 @@ func denied() error {
 // HTTP callers must use this decoder for submitted definitions too.
 // spec: rpt-01
 func DecodeDefinition(raw []byte) (Definition, error) {
+	return decodeDefinition(raw, true)
+}
+
+func decodeDefinition(raw []byte, strict bool) (Definition, error) {
 	var d Definition
 	var presence struct {
 		ShowDetails *bool `json:"showDetails"`
 	}
-	if e := json.Unmarshal(raw, &d); e != nil {
+	decode := json.Unmarshal
+	if strict {
+		decode = jsonstrict.Decode
+	}
+	if e := decode(raw, &d); e != nil {
 		return d, e
 	}
 	if e := json.Unmarshal(raw, &presence); e != nil {
@@ -68,7 +77,7 @@ func scan(row pgx.Row, p policy.Principal) (Report, error) {
 	if e != nil {
 		return r, e
 	}
-	r.Definition, e = DecodeDefinition(raw)
+	r.Definition, e = decodeDefinition(raw, false)
 	r.OwnedByMe = r.OwnerID == p.User
 	r.CanEdit = canEdit(p, r)
 	return r, e
@@ -127,7 +136,8 @@ func Get(ctx context.Context, db pgx.Tx, p policy.Principal, snap metadata.Snaps
 	if e != nil {
 		return r, e
 	}
-	return redactHidden(snap, p, r), nil
+	Redact(snap, p, &r)
+	return r, nil
 }
 
 var developerName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,79}$`)

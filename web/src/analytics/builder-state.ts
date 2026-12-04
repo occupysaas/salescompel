@@ -7,7 +7,7 @@ export const granularities = (field?: ReportField): string[] => field && ['date'
 export function filterField(field: ReportField): Field {
   return { name: field.path, label: field.label, type: field.type, nillable: true, createable: false, updateable: false, length: 0 };
 }
-const fresh = (object = ''): Definition => ({ object, format: 'Tabular', columns: [], scope: 'Everything', filters: [], groupings: [], measures: [], showDetails: false, sortPath: '', sortDirection: 'ASC' });
+const fresh = (object = ''): Definition => ({ object, format: 'Tabular', columns: [], scope: 'Everything', filters: [], groupings: [], measures: [], showDetails: false, sortPath: '', sortDirection: '' });
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const message = (e: unknown) => e instanceof ApiError ? e.message : 'REQUEST_FAILED';
 export class BuilderState {
@@ -69,7 +69,7 @@ export class BuilderState {
     this.definition.format = format; this.definition.showDetails = format === 'Summary';
     if (format === 'Tabular') this.definition.groupings = [];
   }
-  writeDefinition(): Definition { return clone({ ...this.definition, showDetails: this.definition.format === 'Summary' ? this.definition.showDetails ?? true : false }); }
+  writeDefinition(): Definition { return clone({ ...this.definition, sortDirection: this.definition.sortPath ? (this.definition.sortDirection || 'ASC') : '', showDetails: this.definition.format === 'Summary' ? this.definition.showDetails ?? true : false }); }
   schedulePreview() {
     this.stopPreview(); const version = this.previewVersion;
     if (!this.definition.object || !this.definition.columns.length) return;

@@ -52,3 +52,16 @@ func TestReportUpdateKeepsHiddenLookupDisplay(t *testing.T) {
 		t.Fatalf("hidden lookup display removed: %v", got.Columns)
 	}
 }
+
+// The same presentation transform can be applied to List's already loaded rows.
+func TestRedactLoadedReport(t *testing.T) {
+	p := policy.Principal{Perms: policy.Union(policy.PermissionSet{
+		Objects: map[string]policy.ObjectAccess{},
+	})}
+	r := Report{Definition: definition()}
+	r.Definition.Filters = []listviews.Filter{{Field: "Amount", Operation: "equals", Value: "secret"}}
+	Redact(catalog(), p, &r)
+	if r.Definition.Filters[0].Value != "" || !reflect.DeepEqual(r.HiddenPaths, []string{"Name", "Amount"}) {
+		t.Fatalf("%+v", r)
+	}
+}

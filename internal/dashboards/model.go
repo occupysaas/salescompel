@@ -4,6 +4,7 @@ package dashboards
 import (
 	"encoding/json"
 	"salescompel/internal/contract"
+	"salescompel/internal/jsonstrict"
 	"time"
 )
 
@@ -48,9 +49,27 @@ type RunResult struct {
 func (c *Component) UnmarshalJSON(raw []byte) error {
 	type wire Component
 	v := wire{Measure: -1}
-	if e := json.Unmarshal(raw, &v); e != nil {
+	if e := jsonstrict.Decode(raw, &v); e != nil {
 		return e
 	}
 	*c = Component(v)
 	return nil
+}
+
+// Stored rows tolerate properties introduced by other server versions.
+func decodeStoredComponents(raw []byte) ([]Component, error) {
+	var items []json.RawMessage
+	if e := json.Unmarshal(raw, &items); e != nil {
+		return nil, e
+	}
+	var out []Component
+	for _, item := range items {
+		type wire Component
+		v := wire{Measure: -1}
+		if e := json.Unmarshal(item, &v); e != nil {
+			return nil, e
+		}
+		out = append(out, Component(v))
+	}
+	return out, nil
 }

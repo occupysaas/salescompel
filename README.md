@@ -89,6 +89,8 @@ and the [full architecture and milestone gates](docs/plans/2026-10-14-salesforce
 
 Plan 43 adds Tabular and Summary reports and dashboards with metrics, tables
 and bar charts. Users can save definitions in Private or Public folders.
+Public writes require Manage Reports in Public Folders or Manage Dashboards
+in Public Folders, respectively.
 Each run uses the viewer’s record and field access, including for totals.
 See the [implementation record, performance measurement and gaps](docs/compat/plan-43-reports-dashboards.md).
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -131,6 +132,10 @@ func TestHTTPReportsFieldsAndRedaction(t *testing.T) {
 	raw, _ := json.Marshal(got)
 	if strings.Contains(string(raw), "hidden-filter-literal") || got["hiddenPaths"] == nil {
 		t.Fatal(got)
+	}
+	rows := lvRequest(t, user, "GET", reportsPath, nil, 200).([]any)
+	if len(rows) != 1 || !reflect.DeepEqual(rows[0], got) {
+		t.Fatalf("list=%+v get=%+v", rows, got)
 	}
 	lvRequest(t, user, "POST", reportsPath+"/"+id+"/run", nil, 403)
 	for _, actor := range []readFixture{f.readFixture, user} {

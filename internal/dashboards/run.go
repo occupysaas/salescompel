@@ -129,7 +129,7 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 				if e != nil {
 					return RunResult{}, e
 				}
-				src.result, e = reports.Run(ctx, sub, exec, snap, r.Definition, reports.RunOptions{})
+				src.result, e = reports.Run(ctx, sub, exec, snap, r.Definition, reports.RunOptions{TotalsOnly: true})
 				if e != nil {
 					f := componentError(e)
 					src.failure = &f

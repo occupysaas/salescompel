@@ -19,6 +19,10 @@ const currency = ref('USD');
 const copyOpen = ref(false);
 const copy = reactive({ label: '', developerName: '', folder: 'Private' as 'Private' | 'Public' });
 function openCopy() { copy.label = `${state.label} ${t('analytics.copy')}`; copy.developerName = `${state.developerName}_copy`; copy.folder = 'Private'; copyOpen.value = true; }
+const sortDirection = computed({
+  get: () => state.definition.sortDirection || 'ASC',
+  set: (value: string) => { state.definition.sortDirection = value; },
+});
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
 const field = (path: string) => state.fields.find(f => f.path === path);
 const label = (path: string) => state.isHidden(path) ? t('analytics.hiddenField') : field(path)?.label ?? path;
@@ -96,7 +100,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
           <button type="button" :disabled="!state.canAddMeasure || !measure" @click="state.addMeasure(measure)">{{ t('analytics.addMeasure') }}</button>
         </section>
         <label>{{ t('analytics.sort') }}<select :aria-label="t('analytics.sort')" v-model="state.definition.sortPath" :disabled="state.isHidden(state.definition.sortPath)"><option value="">{{ t('analytics.none') }}</option><option v-for="path in [...new Set([...state.definition.columns, ...(state.isHidden(state.definition.sortPath) ? [state.definition.sortPath!] : [])])]" :key="path" :value="path">{{ label(path) }}</option></select></label>
-        <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" v-model="state.definition.sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
+        <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" v-model="sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
       </fieldset>
       <button type="button" :disabled="!state.canSave" @click="save()">{{ t('analytics.save') }}</button>
       <button type="button" :disabled="!state.canCopy" @click="openCopy">{{ t('analytics.saveAs') }}</button>
