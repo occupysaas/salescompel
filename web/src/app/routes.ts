@@ -10,6 +10,8 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'analytics', component: components.analytics ?? {}, children: [
         { path: '', redirect: '/analytics/reports' },
         { path: 'reports', component: components.reports ?? {} },
+        { path: 'reports/new', component: components.reportBuilder ?? {} },
+        { path: 'reports/:id/edit', component: components.reportBuilder ?? {}, props: true },
         { path: 'reports/:id', component: components.report ?? {}, props: true },
         { path: 'dashboards', component: components.dashboards ?? {} },
       ] },

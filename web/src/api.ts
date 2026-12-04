@@ -87,17 +87,21 @@ export async function api<T>(
         let code = "REQUEST_FAILED";
         let fields: string[] = [];
         let filterIndex: number | undefined;
+        let reportMessage: string | undefined;
         try {
           const errors = await response.json();
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
+          if (/^candidate\/reports(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
-          // Raw server messages may contain private values and never leave here.
+          // Other routes can include private values; their raw messages stay here.
           const match = code === 'FIELD_INTEGRITY_EXCEPTION' && typeof errors[0]?.message === 'string'
             ? /^Invalid list view filter ([1-9]|10)$/.exec(errors[0].message) : null;
           if (match) filterIndex = Number(match[1]);
           if (Array.isArray(errors[0]?.fields)) fields = errors[0].fields.filter((f: unknown) => typeof f === "string");
         } catch {}
-        throw new ApiError(response.status, code, fields, filterIndex);
+        const error = new ApiError(response.status, code, fields, filterIndex);
+        if (reportMessage) error.message = reportMessage;
+        throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;
     }

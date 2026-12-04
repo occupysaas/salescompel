@@ -50,3 +50,20 @@ test('analytics routes resolve lists and saved report runs under one tab shell',
     assert.equal(matched.at(-1)?.components?.default, component);
   }
 });
+
+test('one Analytics item is eligible and marks nested Analytics pages current', async () => {
+  const analytics = flatten(liveNavigation(navigation, [])).filter(i => i.key === 'analytics');
+  assert.equal(analytics.filter(i => i.currentEligible).length, 1);
+  const { isCurrentNavigation } = await import('../src/app/navigation.ts');
+  for (const path of ['/analytics', '/analytics/reports/new', '/analytics/reports/r/edit', '/analytics/dashboards']) assert.equal(isCurrentNavigation(analytics[0]!, path), true);
+  assert.equal(isCurrentNavigation(analytics[1]!, '/analytics/reports'), false);
+  assert.equal(isCurrentNavigation(analytics[0]!, '/analytics-other'), false);
+});
+
+test('report creation and editing resolve to the builder', async () => {
+  const { appRoutes } = await import('../src/app/routes.ts');
+  const { createRouter, createMemoryHistory } = await import('vue-router');
+  const builder = {};
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ reportBuilder: builder }) });
+  for (const path of ['/analytics/reports/new', '/analytics/reports/r/edit']) assert.equal(router.resolve(path).matched.at(-1)?.components?.default, builder);
+});

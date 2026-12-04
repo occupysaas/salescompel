@@ -50,7 +50,10 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
     const object = available.find(o => o.name.toLowerCase() === item.object?.toLowerCase());
     const currentEligible = !!object && !seen.has(object.name);
     if (object) seen.add(object.name);
-    if (item.key === 'analytics') return { ...item, state: 'live', path: '/analytics', currentEligible: false };
+    if (item.key === 'analytics') {
+      const first = !seen.has('/analytics'); seen.add('/analytics');
+      return { ...item, state: 'live', path: '/analytics', currentEligible: first };
+    }
     return { ...item, currentEligible, state: object ? 'live' : 'planned',
       path: object ? `/o/${encodeURIComponent(object.name)}` : undefined,
       ...(item.children ? { children: map(item.children) } : {}),
@@ -62,4 +65,10 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
     key: o.name, label: o.labelPlural, literalLabel: true, currentEligible: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`, state: 'live',
   })) });
   return result;
+}
+
+export function isCurrentNavigation(item: NavItem, path: string): boolean {
+  return item.currentEligible !== false && (item.path === '/analytics'
+    ? path === '/analytics' || path.startsWith('/analytics/')
+    : item.path === path && /^\/o\/[^/]+$/.test(path));
 }

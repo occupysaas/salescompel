@@ -2,10 +2,10 @@
 import { ref, useId, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import type { NavItem } from "./navigation";
+import { isCurrentNavigation, type NavItem } from "./navigation";
 const props = defineProps<{ item: NavItem }>();
 const route = useRoute();
-const current = computed(() => props.item.currentEligible !== false && props.item.path === route.path && /^\/o\/[^/]+$/.test(route.path));
+const current = computed(() => isCurrentNavigation(props.item, route.path));
 const label = computed(() => props.item.literalLabel ? props.item.label : t(props.item.label));
 const { t } = useI18n({ useScope: "global" });
 const expanded = ref(false);

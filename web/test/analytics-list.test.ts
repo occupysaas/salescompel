@@ -25,6 +25,7 @@ test('lists label folders and search, hide forbidden report edits, and keep dash
     }
     let html = await render();
     assert.match(html, /Search by name/); assert.match(html, /<option value=""[^>]*>All/);
+    assert.match(html, /href="\/analytics\/reports\/new"/);
     assert.match(html, /href="\/analytics\/reports\/editable\/edit"/);
     assert.doesNotMatch(html, /href="\/analytics\/reports\/shared\/edit"/);
     assert.match(html, /href="\/analytics\/reports\/shared"/); assert.match(html, /&lt;My report&gt;/);

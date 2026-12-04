@@ -11,13 +11,14 @@ const props = defineProps<{
   index: number;
   disabled: boolean;
   error?: string;
+  selectedField?: Field;
 }>();
 const emit = defineEmits<{
   'update:modelValue': [filter: ListFilter];
   remove: [];
 }>();
 const field = computed(() =>
-  props.fields.find((f) => f.name === props.modelValue.field),
+  props.selectedField ?? props.fields.find((f) => f.name === props.modelValue.field),
 );
 // Filter values are optional strings, independent of record create requirements.
 // Picklists accept several values. Dates accept ISO text and SOQL date literals.
@@ -28,7 +29,9 @@ const inputField = computed(() =>
         nillable: true,
         defaultedOnCreate: true,
         type:
-          field.value.type === 'picklist'
+          props.selectedField && ['picklist', 'multipicklist', 'reference'].includes(field.value.type)
+            ? 'string'
+            : field.value.type === 'picklist'
             ? 'multipicklist'
             : ['date', 'datetime'].includes(field.value.type)
               ? 'string'
@@ -49,7 +52,8 @@ function selectField(name: string) {
 <template>
   <fieldset class="list-filter" :disabled="disabled">
     <legend>{{ t('listView.filterNumber', { count: index + 1 }) }}</legend>
-    <label
+    <span v-if="selectedField"><bdi>{{ selectedField.label ?? selectedField.name }}</bdi></span>
+    <label v-else
       >{{ t('listView.field') }}
       <select
         :aria-label="t('listView.field')"

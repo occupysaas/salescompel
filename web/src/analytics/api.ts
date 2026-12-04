@@ -12,7 +12,7 @@ export interface AnalyticsRow {
   id: string; label: string; description: string; folder: 'Private' | 'Public';
   ownedByMe: boolean; canEdit: boolean; lastModifiedDate: string;
 }
-export interface Report extends AnalyticsRow { definition: Definition; lastRunDate: string | null }
+export interface Report extends AnalyticsRow { definition: Definition; developerName: string; hiddenPaths?: string[]; lastRunDate: string | null }
 export interface Column { path: string; label: string; type: string }
 export interface ReportField extends Column { groupable: boolean; aggregatable: string[]; children: boolean }
 export type Cell = string | number | boolean | null | { id: string; name: string | null };

@@ -13,6 +13,7 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
 <template>
   <section :aria-busy="state.loading">
     <h1 tabindex="-1">{{ t(`analytics.${kind}`) }}</h1>
+    <RouterLink v-if="kind === 'reports'" to="/analytics/reports/new">{{ t('analytics.newReport') }}</RouterLink>
     <form class="analytics-filters" @submit.prevent="state.load()">
       <label>{{ t('analytics.folder') }}
         <select v-model="state.folder" @change="state.load()">
