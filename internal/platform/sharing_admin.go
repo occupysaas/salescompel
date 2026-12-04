@@ -64,7 +64,7 @@ func (s *Store) SetDefaultAccess(ctx context.Context, tenant, object, access str
 			allowed[metadata.AccessControlledByParent] = true
 		}
 		if f, ok := policy.ControllingField(o); ok && f.Options.Kind.Reference() && !strings.EqualFold(o.Name, "Contact") {
-			if o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" {
+			if o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" || o.Name == "OpportunityLineItem" {
 				return fmt.Errorf("%s is controlled by its parent and is always ControlledByParent", o.Name)
 			}
 			return fmt.Errorf("%s is a master-detail detail and is always ControlledByParent", o.Name)

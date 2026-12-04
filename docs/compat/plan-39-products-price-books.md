@@ -1,6 +1,7 @@
 # Plan 39 — Products and price books: evidence and decisions
 
-Status: 2026-12-03. Task 1 is written; nothing is implemented yet. No Salesforce
+Status: 2026-12-03. Task 2 is implemented: the objects, their storage, permissions and
+layouts. The price, line item and Amount rules follow in Tasks 3 and 4. No Salesforce
 org was contacted for this plan, so no row is `observed`.
 
 Plan: [Plan 39](../superpowers/plans/2026-12-03-plan-39-products-price-books.md).

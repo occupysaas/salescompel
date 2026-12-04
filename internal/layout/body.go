@@ -49,11 +49,18 @@ func DefaultBody(object string) Body {
 		b.Detail = []Section{section("Contact Information", 2, "Name", "AccountId", "OwnerId", "Title", "Email", "Phone"), section("Address Information", 1, "MailingAddress")}
 		b.Related = []RelatedList{{Relationship: "OpportunityContactRoles", Columns: []string{"OpportunityId", "Role", "IsPrimary"}, Sort: "OpportunityId", Limit: 5}}
 	case "Opportunity":
-		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep"), section("Description Information", 1, "Description")}
+		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
+			{Relationship: "OpportunityLineItems", Columns: []string{"Name", "Quantity", "UnitPrice", "TotalPrice"}, Sort: "Name", Limit: 5},
 			{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
 			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
 		}
+	case "Product2":
+		b.Detail = []Section{section("Product Information", 2, "Name", "ProductCode", "IsActive", "Family", "StockKeepingUnit", "QuantityUnitOfMeasure"), section("Description Information", 1, "Description")}
+		b.Related = []RelatedList{{Relationship: "PricebookEntries", Columns: []string{"Pricebook2Id", "UnitPrice", "UseStandardPrice", "IsActive"}, Sort: "Pricebook2Id", Limit: 5}}
+	case "Pricebook2":
+		b.Detail = []Section{section("Price Book Information", 2, "Name", "IsActive", "IsStandard"), section("Description Information", 1, "Description")}
+		b.Related = []RelatedList{{Relationship: "PricebookEntries", Columns: []string{"Product2Id", "ProductCode", "UnitPrice", "UseStandardPrice", "IsActive"}, Sort: "Name", Limit: 5}}
 	}
 	return b
 }

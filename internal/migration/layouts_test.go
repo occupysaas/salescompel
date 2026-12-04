@@ -56,7 +56,7 @@ func TestMigrationLayoutsUpgrade(t *testing.T) {
 		}
 		e = rows.Err()
 		rows.Close()
-		if e != nil || n != 3 {
+		if e != nil || n != 5 {
 			t.Fatalf("layouts=%d error=%v", n, e)
 		}
 	}
@@ -96,7 +96,7 @@ func TestMigrationLayoutsRLS(t *testing.T) {
 	}
 	for _, table := range []string{"layouts", "layout_assignments"} {
 		var n, foreign int
-		if e = tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='layout1') FROM sc_setup."+table).Scan(&n, &foreign); e != nil || n != 3 || foreign != 0 {
+		if e = tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='layout1') FROM sc_setup."+table).Scan(&n, &foreign); e != nil || n != 5 || foreign != 0 {
 			t.Fatal(table, n, foreign, e)
 		}
 	}
@@ -118,7 +118,7 @@ func TestMigrationLayoutsParentCascades(t *testing.T) {
 	var assignments, layouts int
 	e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_setup.layout_assignments),
  (SELECT count(*) FROM sc_setup.layouts WHERE tenant_id='layout2')`).Scan(&assignments, &layouts)
-	if e != nil || assignments != 2 || layouts != 2 {
+	if e != nil || assignments != 4 || layouts != 4 {
 		t.Fatal(assignments, layouts, e)
 	}
 }

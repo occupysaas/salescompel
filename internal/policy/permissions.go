@@ -58,7 +58,8 @@ func Union(sets ...PermissionSet) Permissions {
 
 func (p Permissions) System() SystemPerms { return p.system }
 
-// Object returns the effective access, applying Modify All Data and View All Data.
+// Object returns the effective access, applying Modify All Data and View All
+// Data. Line items also need the same access to Opportunity.
 func (p Permissions) Object(object string) ObjectAccess {
 	if SystemWrittenObject(object) {
 		return ObjectAccess{Read: p.Object("Opportunity").Read}
@@ -72,6 +73,22 @@ func (p Permissions) Object(object string) ObjectAccess {
 	a := p.objects[object]
 	if p.system.ViewAllData {
 		a.Read, a.ViewAll = true, true
+	}
+	if strings.EqualFold(object, "OpportunityLineItem") {
+		return lineItemAccess(a, p.Object("Opportunity"))
+	}
+	return a
+}
+
+// lineItemAccess limits a line item grant by the opportunity's. Record access
+// is open to everyone under the default sharing setting, so a line permission
+// alone must not read an opportunity's lines or change its Amount.
+func lineItemAccess(a, opportunity ObjectAccess) ObjectAccess {
+	if !opportunity.Read {
+		return ObjectAccess{}
+	}
+	if !opportunity.Edit {
+		a.Create, a.Edit, a.Delete = false, false, false
 	}
 	return a
 }

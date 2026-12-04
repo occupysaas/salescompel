@@ -5,7 +5,7 @@ A completed task marks delivery, not Salesforce parity or a passing acceptance
 run.
 
 - [x] 1. Compatibility record: fields, rules, errors, prefixes, decisions and gaps.
-- [ ] 2. Catalog, storage, permissions, layouts and migration.
+- [x] 2. Catalog, storage, permissions, layouts and migration.
 - [ ] 3. Product, price book and entry rules.
 - [ ] 4. Line items and the opportunity roll-up.
 - [ ] 5. API description.

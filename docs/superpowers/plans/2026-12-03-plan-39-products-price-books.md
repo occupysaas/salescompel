@@ -233,13 +233,13 @@ plan.
 `internal/platform/runtime_privileges.go`, `sharing_admin.go`;
 `internal/layout/body.go`, `seed.go`; tests beside each.
 
-- [ ] The four objects and the two Opportunity fields, for new tenants.
-- [ ] Tables, constraints, indexes, forced RLS and runtime grants.
-- [ ] The migration seeds existing tenants: catalog, standard price book, grants
+- [x] The four objects and the two Opportunity fields, for new tenants.
+- [x] Tables, constraints, indexes, forced RLS and runtime grants.
+- [x] The migration seeds existing tenants: catalog, standard price book, grants
       of the seeded profiles, and layouts. An edited Opportunity layout is kept.
-- [ ] Line items follow the opportunity's record access and object Read on every
+- [x] Line items follow the opportunity's record access and object Read on every
       read path.
-- [ ] Tests: an upgraded tenant equals a new one; tenant isolation per table;
+- [x] Tests: an upgraded tenant equals a new one; tenant isolation per table;
       custom profiles gain nothing; the runtime privilege matrix.
 
 ## Task 3: Product, price book and entry rules

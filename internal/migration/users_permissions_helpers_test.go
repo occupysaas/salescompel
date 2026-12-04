@@ -89,7 +89,8 @@ func profileGrants(t *testing.T, p *pgxpool.Pool, tenant, profile string) []stri
 	return out
 }
 
-// expectedGrants derives the spec's seeded grants for Account and Contact.
+// expectedGrants derives the seeded grants. Standard User only reads products,
+// price books and entries (D39-03).
 func expectedGrants(profile string) []string {
 	system := map[string]string{
 		"System Administrator": "system mad=true vad=true api=true mu=true",
@@ -98,12 +99,15 @@ func expectedGrants(profile string) []string {
 		"Minimum Access":       "system mad=false vad=false api=false mu=false",
 	}
 	out := []string{system[profile]}
-	edit := profile == "Standard User"
-	if edit || profile == "Read Only" {
+	writable := map[string]bool{"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true,
+		"Product2": false, "Pricebook2": false, "PricebookEntry": false}
+	if profile == "Standard User" || profile == "Read Only" {
 		for _, o := range metadata.StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
+			write, granted := writable[o.Name]
+			if !granted {
 				continue
 			}
+			edit := write && profile == "Standard User"
 			out = append(out, fmt.Sprintf("object %s r=true c=%v e=%v d=%v va=false ma=false", o.Name, edit, edit, edit))
 			for _, f := range o.Fields {
 				if !policy.Permissionable(f) || (edit && o.Name == "Account" && f.Name == "Compat_Text__c") {

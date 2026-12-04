@@ -50,9 +50,9 @@ var (
 	salutations  = picklist("Mr.", "Ms.", "Mrs.", "Dr.", "Prof.", "Mx.")
 )
 
-// StandardObjects returns Account, Contact and Opportunity definitions, then
-// the Plan 33 setup objects. Plan 27 fields keep their order, labels and
-// columns; Plan 28 fields follow.
+// StandardObjects returns Account, Contact, Opportunity and product
+// definitions, then the Plan 33 setup objects. Plan 27 fields keep their
+// order, labels and columns; Plan 28 fields follow.
 func StandardObjects() []Object {
 	id := Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}
 	accountName := Field{Name: "Name", Column: "name", Length: 255, Createable: true, Updateable: true, NameField: true, Options: Options{Kind: fieldtype.Text}}
@@ -100,10 +100,13 @@ func StandardObjects() []Object {
 		}
 	}
 	account, contact = append(account, OwnerField()), append(contact, OwnerField())
-	return append([]Object{
+	objects := []Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
-	}, append(OpportunityObjects(), SetupObjects()...)...)
+	}
+	objects = append(objects, OpportunityObjects()...)
+	objects = append(objects, ProductObjects()...)
+	return append(objects, SetupObjects()...)
 }
 
 func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, ordinal int) error {
@@ -151,6 +154,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	if e = seedOpportunityStages(ctx, tx, tenant); e != nil {
 		return false, e
 	}
+	if e = seedStandardPricebook(ctx, tx, tenant); e != nil {
+		return false, e
+	}
 	if e = seedProfiles(ctx, tx, tenant); e != nil {
 		return false, e
 	}
@@ -185,10 +191,17 @@ var seededProfiles = []struct {
 	{"Minimum Access", false, false, false, false, ""},
 }
 
+// seededGrants are the objects Standard User and Read Only have grants on. The
+// value says whether Standard User may also write them (D39-03).
+var seededGrants = map[string]bool{
+	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true,
+	"Product2": false, "Pricebook2": false, "PricebookEntry": false,
+}
+
 // seedProfiles gives a new tenant the four profiles, each owning one
-// permission set, matching migration 7. Standard User and Read Only cover
-// Account, Contact, Opportunity and contact roles; Standard User has no grant
-// on Account.Compat_Text__c.
+// permission set, matching migrations 7, 10 and 12. Standard User and Read
+// Only cover the objects of seededGrants; Standard User only reads products,
+// price books and entries, and has no grant on Account.Compat_Text__c.
 func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 	if _, e := tx.Exec(ctx, "INSERT INTO sc_setup.revisions(tenant_id,revision) VALUES($1,1)", tenant); e != nil {
 		return e
@@ -212,13 +225,14 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if sp.access == "" {
 			continue
 		}
-		edit := sp.access == "edit"
 		var ids, objects, fields []string
 		var edits []bool
 		for _, o := range StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
+			writable, granted := seededGrants[o.Name]
+			if !granted {
 				continue
 			}
+			edit := sp.access == "edit" && writable
 			id, e := recordid.New("110")
 			if e != nil {
 				return e
