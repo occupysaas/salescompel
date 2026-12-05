@@ -46,7 +46,7 @@ export async function leadFlows(
             expected,
           );
         const statuses = await query(
-          "SELECT ApiName FROM LeadStatus WHERE IsConverted = true",
+          "SELECT ApiName FROM LeadStatus WHERE IsConverted = true ORDER BY SortOrder",
         );
         const convertedStatus = statuses[0]?.ApiName;
         assert.ok(
