@@ -8741,6 +8741,8 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
         Users:
           anyOf:
             - type: "null"
@@ -8777,6 +8779,8 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
           type: boolean
     PermissionSetAttributes:
       type: object
@@ -8829,6 +8833,8 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
         Assignments:
           anyOf:
             - type: "null"
@@ -8880,6 +8886,8 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
     PermissionSetCreate:
       type: object
       additionalProperties: false
@@ -8902,6 +8910,8 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
           type: boolean
       required:
         - Name
@@ -8928,6 +8938,8 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
           type: boolean
     ObjectPermissionsAttributes:
       type: object
