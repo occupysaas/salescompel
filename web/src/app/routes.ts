@@ -22,6 +22,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'o/:object', component: components.objectList ?? {}, props: true },
       { path: 'o/:object/new', component: components.recordForm ?? {}, props: true },
       { path: 'r/:object/:id', component: components.recordPage ?? {}, props: true },
+      { path: 'r/Lead/:id/convert', component: components.leadConvert ?? {}, props: true },
       { path: 'r/:object/:id/edit', component: components.recordForm ?? {}, props: true },
       { path: 'r/:object/:id/related/:relationship', component: components.relatedListPage ?? {}, props: true },
       { path: 'unavailable', component: components.unavailable ?? {} },

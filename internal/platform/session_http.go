@@ -35,7 +35,7 @@ type sessionUser struct {
 }
 
 // These are the app's hash routes; a return value never selects an origin.
-var sessionRoutes = regexp.MustCompile(`^#/(|signed-out|search|analytics(/(reports|dashboards)(/new|/[A-Za-z0-9]+(/edit)?)?)?|o/[A-Za-z][A-Za-z0-9_]*(/new)?|r/[A-Za-z][A-Za-z0-9_]*/[A-Za-z0-9]+(/edit|/related/[A-Za-z][A-Za-z0-9_]*)?)(\?[^#]*)?$`)
+var sessionRoutes = regexp.MustCompile(`^#/(|signed-out|search|analytics(/(reports|dashboards)(/new|/[A-Za-z0-9]+(/edit)?)?)?|o/[A-Za-z][A-Za-z0-9_]*(/new)?|r/[A-Za-z][A-Za-z0-9_]*/[A-Za-z0-9]+(/edit|/convert|/related/[A-Za-z][A-Za-z0-9_]*)?)(\?[^#]*)?$`)
 
 func sessionReturn(route string) string {
 	// URL.Query has already decoded the input once. Check that decoded value.

@@ -44,7 +44,7 @@ test('every spec declaring connected browser coverage is selected by testMatch',
 test('search, list-view and report journeys are selected and type-checked', async () => {
   const source = await readFile(new URL('../playwright.config.ts', import.meta.url), 'utf8');
   const config = JSON.parse(await readFile(new URL('../tsconfig.json', import.meta.url), 'utf8'));
-  for (const file of ['list-views.spec.ts', 'search.spec.ts', 'reports.spec.ts']) {
+  for (const file of ['list-views.spec.ts', 'search.spec.ts', 'reports.spec.ts', 'leads.spec.ts']) {
     assert.ok(source.includes(`"${file}"`), `${file} is selected by Playwright`);
     assert.ok(config.include.includes(`test/${file}`), `${file} is type-checked`);
   }

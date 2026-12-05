@@ -16,7 +16,7 @@ func TestHTTPAnalyticsPermissions(t *testing.T) {
 			}
 			got := lvRequest(t, actor, "GET", "candidate/analytics/permissions", nil, 200).(map[string]any)
 			admin := profile == "System Administrator"
-			want := map[string]bool{"runReports": profile != "Minimum Access", "createCustomizeReports": admin || profile == "Standard User", "createCustomizeDashboards": admin, "manageReportsInPubFolders": admin, "manageDashbdsInPubFolders": admin}
+			want := map[string]bool{"convertLeads": admin || profile == "Standard User", "runReports": profile != "Minimum Access", "createCustomizeReports": admin || profile == "Standard User", "createCustomizeDashboards": admin, "manageReportsInPubFolders": admin, "manageDashbdsInPubFolders": admin}
 			if len(got) != len(want) {
 				t.Fatal(got)
 			}

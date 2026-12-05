@@ -1,5 +1,15 @@
 export const expected = [
   [
+    "/services/data/v65.0/candidate/leads/permissions",
+    "get",
+    "candidateLeadPermissions",
+  ],
+  [
+    "/services/data/v65.0/candidate/leads/{id}/convert",
+    "post",
+    "candidateConvertLead",
+  ],
+  [
     "/services/data/v65.0/candidate/analytics/permissions",
     "get",
     "candidateAnalyticsPermissions",
@@ -332,6 +342,8 @@ export const expected = [
     "OpportunityShare",
     "OpportunityHistory",
     "OpportunityStage",
+    "Lead",
+    "LeadStatus",
   ].flatMap((o) => [
     [
       `/services/data/v65.0/sobjects/${o}/describe`,
@@ -343,9 +355,12 @@ export const expected = [
       "get",
       `candidateRead${o}`,
     ],
-    ...(["Opportunity", "OpportunityContactRole", "OpportunityShare"].includes(
-      o,
-    )
+    ...([
+      "Opportunity",
+      "OpportunityContactRole",
+      "OpportunityShare",
+      "Lead",
+    ].includes(o)
       ? [
           [`/services/data/v65.0/sobjects/${o}`, "post", `candidateCreate${o}`],
           [

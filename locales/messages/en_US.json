@@ -295,5 +295,22 @@
   "analytics.noAccess": "You don’t have access to this report’s data",
   "analytics.deleted": "This report was deleted",
   "analytics.componentError": "Unable to run component",
-  "analytics.error": "Unable to run component"
+  "analytics.error": "Unable to run component",
+  "lead.convert": "Convert Lead",
+  "lead.converted": "Lead converted",
+  "lead.account": "Account",
+  "lead.contact": "Contact",
+  "lead.opportunity": "Opportunity",
+  "lead.newAccount": "New account",
+  "lead.existingAccount": "Existing account (optional)",
+  "lead.existingContact": "Existing contact (optional)",
+  "lead.contactNeedsAccount": "Choose an existing account to use an existing contact.",
+  "lead.overwriteSource": "Overwrite contact lead source",
+  "lead.options": "Conversion options",
+  "lead.noOpportunity": "Don’t create an opportunity",
+  "lead.opportunityName": "Opportunity name",
+  "lead.convertedStatus": "Converted status",
+  "lead.owner": "Record owner",
+  "lead.unavailable": "Lead conversion is unavailable.",
+  "lead.back": "Back to lead"
 }

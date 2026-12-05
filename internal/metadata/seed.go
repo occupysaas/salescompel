@@ -103,7 +103,7 @@ func StandardObjects() []Object {
 	return append([]Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Searchable: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Searchable: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
-	}, append(OpportunityObjects(), SetupObjects()...)...)
+	}, append(append(OpportunityObjects(), LeadObjects()...), SetupObjects()...)...)
 }
 
 func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, ordinal int) error {
@@ -149,6 +149,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 		}
 	}
 	if e = seedOpportunityStages(ctx, tx, tenant); e != nil {
+		return false, e
+	}
+	if e = seedLeadStatuses(ctx, tx, tenant); e != nil {
 		return false, e
 	}
 	if e = seedProfiles(ctx, tx, tenant); e != nil {
@@ -205,8 +208,8 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if _, e = tx.Exec(ctx, "INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($1,$2,$3,$4)", profile, tenant, sp.name, set); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views,permissions_run_reports,permissions_create_customize_reports,permissions_create_customize_dashboards,permissions_manage_reports_in_pub_folders,permissions_manage_dashbds_in_pub_folders)
-			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10,$11,$12,$10,$10,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator", sp.name != "Minimum Access", sp.name == "System Administrator" || sp.name == "Standard User"); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views,permissions_convert_leads,permissions_run_reports,permissions_create_customize_reports,permissions_create_customize_dashboards,permissions_manage_reports_in_pub_folders,permissions_manage_dashbds_in_pub_folders)
+			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10,$12,$11,$12,$10,$10,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator", sp.name != "Minimum Access", sp.name == "System Administrator" || sp.name == "Standard User"); e != nil {
 			return e
 		}
 		if sp.access == "" {
@@ -216,7 +219,7 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		var ids, objects, fields []string
 		var edits []bool
 		for _, o := range StandardObjects() {
-			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" {
+			if o.Name != "Account" && o.Name != "Contact" && o.Name != "Opportunity" && o.Name != "OpportunityContactRole" && o.Name != "Lead" {
 				continue
 			}
 			id, e := recordid.New("110")

@@ -3466,6 +3466,251 @@ paths:
             type: string
             minLength: 1
       description: "Candidate default: tenant-defined objects and typed fields. Describe and server-side validation enforce the tenant catalog; schema writes are operator-only."
+  /services/data/v65.0/sobjects/Lead/describe:
+    get:
+      operationId: candidateDescribeLead
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Lead/{recordId}:
+    get:
+      operationId: candidateReadLead
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/LeadRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateLead
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteLead
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Lead:
+    post:
+      operationId: candidateCreateLead
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadCreate'
+  /services/data/v65.0/sobjects/LeadStatus/describe:
+    get:
+      operationId: candidateDescribeLeadStatus
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/LeadStatus/{recordId}:
+    get:
+      operationId: candidateReadLeadStatus
+      x-source:
+      - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html
+      - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/LeadStatusRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
   /services/data/v65.0/sobjects/Opportunity/describe:
     get:
       operationId: candidateDescribeOpportunity
@@ -4282,6 +4527,29 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/leads/permissions:
+    get:
+      operationId: candidateLeadPermissions
+      x-source: candidate
+      responses:
+        '200':
+          description: Effective lead conversion permission of the authenticated caller
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [convertLeads]
+                properties:
+                  convertLeads: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
   /services/data/v65.0/candidate/analytics/permissions:
     get:
       operationId: candidateAnalyticsPermissions
@@ -4294,8 +4562,9 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [runReports, createCustomizeReports, createCustomizeDashboards, manageReportsInPubFolders, manageDashbdsInPubFolders]
+                required: [convertLeads, runReports, createCustomizeReports, createCustomizeDashboards, manageReportsInPubFolders, manageDashbdsInPubFolders]
                 properties:
+                  convertLeads: {type: boolean}
                   runReports: {type: boolean}
                   createCustomizeReports: {type: boolean}
                   createCustomizeDashboards: {type: boolean}
@@ -4442,6 +4711,41 @@ paths:
       responses:
         '204':
           description: Candidate analytics response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/leads/{id}/convert:
+    post:
+      operationId: candidateConvertLead
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadConvertRequest'
+      responses:
+        '200':
+          description: Converted lead and target record IDs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadConvertResult'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -4760,6 +5064,38 @@ components:
             api: Data API
             id: Identity
   schemas:
+    LeadConvertRequest:
+      type: object
+      additionalProperties: false
+      required: [convertedStatus]
+      properties:
+        convertedStatus:
+          type: string
+        accountId:
+          type: string
+        contactId:
+          type: string
+        opportunityName:
+          type: string
+        ownerId:
+          type: string
+        doNotCreateOpportunity:
+          type: boolean
+        overwriteLeadSource:
+          type: boolean
+    LeadConvertResult:
+      type: object
+      additionalProperties: false
+      required: [leadId, accountId, contactId, opportunityId]
+      properties:
+        leadId:
+          type: string
+        accountId:
+          type: string
+        contactId:
+          type: string
+        opportunityId:
+          type: ['string', 'null']
     ReportGrouping:
       type: object
       additionalProperties: false
@@ -6866,6 +7202,7 @@ components:
               - $ref: "#/components/schemas/AccountProjection"
               - $ref: "#/components/schemas/ContactProjection"
               - $ref: "#/components/schemas/OpportunityProjection"
+              - $ref: "#/components/schemas/LeadProjection"
               - $ref: "#/components/schemas/DynamicProjection"
     QueryResult:
       type: object
@@ -6890,6 +7227,8 @@ components:
               - $ref: "#/components/schemas/OpportunityContactRoleProjection"
               - $ref: "#/components/schemas/OpportunityHistoryProjection"
               - $ref: "#/components/schemas/OpportunityStageProjection"
+              - $ref: "#/components/schemas/LeadProjection"
+              - $ref: "#/components/schemas/LeadStatusProjection"
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
               - $ref: "#/components/schemas/ProfileProjection"
@@ -7009,7 +7348,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -7478,7 +7817,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -10230,6 +10569,549 @@ components:
           maxLength: 255
         SortOrder:
           type: [number, 'null']
+      required:
+      - attributes
+    LeadAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Lead
+        url:
+          type: string
+    LeadRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/LeadAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LastName:
+          type: string
+          maxLength: 80
+        Name:
+          type: string
+          maxLength: 121
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Company:
+          type: string
+          maxLength: 255
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Website:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Status:
+          type: string
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Industry:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Rating:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        AnnualRevenue:
+          type:
+          - number
+          - 'null'
+        NumberOfEmployees:
+          type:
+          - integer
+          - 'null'
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsConverted:
+          type: boolean
+        ConvertedDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ConvertedAccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ConvertedContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ConvertedOpportunityId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      required:
+      - attributes
+    LeadProjection:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/LeadAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LastName:
+          type: string
+          maxLength: 80
+        Name:
+          type: string
+          maxLength: 121
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Company:
+          type: string
+          maxLength: 255
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Website:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Status:
+          type: string
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Industry:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Rating:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        AnnualRevenue:
+          type:
+          - number
+          - 'null'
+        NumberOfEmployees:
+          type:
+          - integer
+          - 'null'
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsConverted:
+          type: boolean
+        ConvertedDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ConvertedAccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ConvertedContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ConvertedOpportunityId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      required:
+      - attributes
+    LeadCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LastName:
+          type: string
+          maxLength: 80
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Company:
+          type: string
+          maxLength: 255
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Website:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Status:
+          type: string
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Industry:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Rating:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        AnnualRevenue:
+          type:
+          - number
+          - 'null'
+        NumberOfEmployees:
+          type:
+          - integer
+          - 'null'
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      required:
+      - LastName
+      - Company
+    LeadPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LastName:
+          type: string
+          maxLength: 80
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Company:
+          type: string
+          maxLength: 255
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Website:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Status:
+          type: string
+          maxLength: 255
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Industry:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Rating:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        AnnualRevenue:
+          type:
+          - number
+          - 'null'
+        NumberOfEmployees:
+          type:
+          - integer
+          - 'null'
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+    LeadStatusAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: LeadStatus
+        url:
+          type: string
+    LeadStatusRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/LeadStatusAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ApiName:
+          type: string
+          maxLength: 255
+        MasterLabel:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type: number
+        IsDefault:
+          type: boolean
+        IsConverted:
+          type: boolean
+        IsActive:
+          type: boolean
+      required:
+      - attributes
+    LeadStatusProjection:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/LeadStatusAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ApiName:
+          type: string
+          maxLength: 255
+        MasterLabel:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type: number
+        IsDefault:
+          type: boolean
+        IsConverted:
+          type: boolean
+        IsActive:
+          type: boolean
       required:
       - attributes
   responses:

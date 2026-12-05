@@ -1,3 +1,4 @@
+import LeadConvert from './records/LeadConvert.vue';
 import DashboardView from './analytics/DashboardView.vue';
 import DashboardEditor from './analytics/DashboardEditor.vue';
 import AnalyticsHome from './analytics/AnalyticsHome.vue';
@@ -28,7 +29,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   scrollBehavior: () => ({ top: 0 }),
 });

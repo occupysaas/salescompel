@@ -23,7 +23,7 @@ func TestSearchableDescribe(t *testing.T) {
 		if e = json.Unmarshal(raw, &wire); e != nil {
 			t.Fatal(e)
 		}
-		want := o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity"
+		want := o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead"
 		if got, ok := wire["searchable"]; !ok || got != want {
 			t.Errorf("%s searchable=%v present=%v, want %v", o.Name, got, ok, want)
 		}

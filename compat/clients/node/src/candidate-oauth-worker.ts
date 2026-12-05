@@ -18,6 +18,7 @@ import { createFixture } from "./candidate-acceptance-fixtures.ts";
 import { redactOAuthEvidence } from "./candidate-oauth.ts";
 import { permissionFlows } from "./candidate-permissions.ts";
 import { sharingFlows } from "./candidate-sharing.ts";
+import { leadFlows } from "./candidate-leads.ts";
 import { reportsFlows } from "./candidate-reports.ts";
 import { searchFlows } from "./candidate-search.ts";
 import { opportunityFlows } from "./candidate-opportunities.ts";
@@ -44,7 +45,7 @@ import {
   ownerCommand,
   retainApp,
   retainPrincipal,
-  retainUser,
+  provisionUsers,
   salesforceCli,
   waitForAuthorize,
 } from "./candidate-oauth-worker-provision.ts";
@@ -74,29 +75,6 @@ async function provision(
   await retainPrincipal(c, "apps", app.client_id);
   passed("provision");
   return app as App & Record<string, any>;
-}
-
-async function provisionUsers(
-  c: GateContext,
-  command: ReturnType<typeof ownerCommand>,
-  users: ReturnType<typeof candidateUsers>,
-  password: string,
-) {
-  for (const role of ["admin", "restricted", "other"] as const) {
-    const id = await command(["user", "create"], {
-      SALESCOMPEL_TENANT: role === "other" ? c.tenants.other : c.tenants.first,
-      SALESCOMPEL_USERNAME: users[role],
-      SALESCOMPEL_PASSWORD: password,
-      SALESCOMPEL_ROLE: role === "restricted" ? "restricted" : "admin",
-    });
-    await retainPrincipal(c, "users", id);
-    await retainUser(
-      c,
-      id,
-      users[role],
-      role === "other" ? c.tenants.other : c.tenants.first,
-    );
-  }
 }
 
 async function salesforceFlows(
@@ -403,14 +381,22 @@ async function main(c: GateContext) {
       accessToken: connection.accessToken!,
       passed,
     });
-    const flows = { admin: connection, password, app, redirect, command };
-    const restricted = users.restricted;
-    await permissionFlows(c, { ...flows, sfEnv, account, restricted, passed });
-    await sharingFlows(c, { ...flows, passed });
-    await layoutFlows(c, { ...flows, passed });
-    await opportunityFlows(c, { ...flows, sfEnv, passed });
-    await searchFlows(c, { ...flows, sfEnv, passed });
-    await reportsFlows(c, { ...flows, passed });
+    const flows = {
+      admin: connection,
+      password,
+      app,
+      redirect,
+      command,
+      passed,
+    };
+    const options = { ...flows, sfEnv, account, restricted: users.restricted };
+    const readOnly = await permissionFlows(c, options);
+    await leadFlows(c, flows, readOnly);
+    await sharingFlows(c, flows);
+    await layoutFlows(c, flows);
+    await opportunityFlows(c, { ...flows, sfEnv });
+    await searchFlows(c, { ...flows, sfEnv });
+    await reportsFlows(c, flows);
     await evidenceScan(c);
     const result = stepResult(c, "oauth", steps);
     if (

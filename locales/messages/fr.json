@@ -240,5 +240,22 @@
   "analytics.noAccess": "Vous n’avez pas accès aux données de ce rapport",
   "analytics.deleted": "Ce rapport a été supprimé",
   "analytics.componentError": "Impossible d’exécuter le composant",
-  "analytics.error": "Impossible d’exécuter le composant"
+  "analytics.error": "Impossible d’exécuter le composant",
+  "lead.convert": "Convertir le prospect",
+  "lead.converted": "Prospect converti",
+  "lead.account": "Compte",
+  "lead.contact": "Contact",
+  "lead.opportunity": "Opportunité",
+  "lead.newAccount": "Nouveau compte",
+  "lead.existingAccount": "Compte existant (facultatif)",
+  "lead.existingContact": "Contact existant (facultatif)",
+  "lead.contactNeedsAccount": "Choisissez un compte existant pour utiliser un contact existant.",
+  "lead.overwriteSource": "Remplacer la source du prospect du contact",
+  "lead.options": "Options de conversion",
+  "lead.noOpportunity": "Ne pas créer d’opportunité",
+  "lead.opportunityName": "Nom de l’opportunité",
+  "lead.convertedStatus": "Statut après conversion",
+  "lead.owner": "Propriétaire de l’enregistrement",
+  "lead.unavailable": "La conversion du prospect est indisponible.",
+  "lead.back": "Retour au prospect"
 }

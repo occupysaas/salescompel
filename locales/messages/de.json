@@ -240,5 +240,22 @@
   "analytics.noAccess": "Kein Zugriff auf die Daten dieses Berichts",
   "analytics.deleted": "Dieser Bericht wurde gelöscht",
   "analytics.componentError": "Komponente konnte nicht ausgeführt werden",
-  "analytics.error": "Komponente konnte nicht ausgeführt werden"
+  "analytics.error": "Komponente konnte nicht ausgeführt werden",
+  "lead.convert": "Lead konvertieren",
+  "lead.converted": "Lead konvertiert",
+  "lead.account": "Konto",
+  "lead.contact": "Kontakt",
+  "lead.opportunity": "Verkaufschance",
+  "lead.newAccount": "Neues Konto",
+  "lead.existingAccount": "Vorhandenes Konto (optional)",
+  "lead.existingContact": "Vorhandener Kontakt (optional)",
+  "lead.contactNeedsAccount": "Wählen Sie ein vorhandenes Konto aus, um einen vorhandenen Kontakt zu verwenden.",
+  "lead.overwriteSource": "Lead-Quelle des Kontakts überschreiben",
+  "lead.options": "Konvertierungsoptionen",
+  "lead.noOpportunity": "Keine Verkaufschance erstellen",
+  "lead.opportunityName": "Name der Verkaufschance",
+  "lead.convertedStatus": "Status nach Konvertierung",
+  "lead.owner": "Datensatzinhaber",
+  "lead.unavailable": "Die Lead-Konvertierung ist nicht verfügbar.",
+  "lead.back": "Zurück zum Lead"
 }

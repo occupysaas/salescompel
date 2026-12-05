@@ -150,7 +150,7 @@ func TestManagePublicListViewsUnion(t *testing.T) {
 
 // spec: fld-01
 func TestReportPermissionsUnion(t *testing.T) {
-	names := []string{"RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders"}
+	names := []string{"ConvertLeads", "RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders"}
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
 			grant := PermissionSet{}
@@ -168,5 +168,15 @@ func TestReportPermissionsUnion(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLeadStatusReadAccess(t *testing.T) {
+	for _, api := range []bool{false, true} {
+		p := Union(PermissionSet{System: SystemPerms{APIEnabled: api}})
+		a := p.Object("LeadStatus")
+		if a.Read != api || a.Create || a.Edit || a.Delete {
+			t.Fatal(api, a)
+		}
 	}
 }

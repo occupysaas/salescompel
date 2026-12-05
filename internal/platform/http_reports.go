@@ -183,6 +183,7 @@ func serveAnalyticsPermissions(s *Store, ctx context.Context, p Principal, w htt
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		perms := p.Perms.System()
 		out = map[string]bool{
+			"convertLeads":              perms.ConvertLeads,
 			"runReports":                perms.RunReports,
 			"createCustomizeReports":    perms.CreateCustomizeReports,
 			"createCustomizeDashboards": perms.CreateCustomizeDashboards,

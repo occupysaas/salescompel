@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { t, language, languages } from '../i18n';
-import { pathSteps, pathActions, nextFocus, stepButtonState, type Stage } from './path-state.ts';
+import { pathSteps, pathActions, nextFocus, stepButtonState, type Stage, leadPathSteps, type LeadStatus } from './path-state.ts';
 import CloseStageDialog from './CloseStageDialog.vue';
-const props = defineProps<{ stages: Stage[]; current: string; canEdit: boolean; busy: boolean; labels?: { value: string; label: string }[]; error?: string }>();
+const props = defineProps<{ stages: Stage[]; statuses?: LeadStatus[]; mode?: 'lead'; current: string; canEdit: boolean; busy: boolean; labels?: { value: string; label: string }[]; error?: string }>();
 const emit = defineEmits<{ save: [stage: string]; dialogOpen: []; dialogClose: [] }>();
-const steps = computed(() => pathSteps(props.stages, props.current, props.labels));
+const steps = computed(() => props.mode === 'lead' ? leadPathSteps(props.statuses ?? [], props.current, props.labels) : pathSteps(props.stages, props.current, props.labels));
 const selected = ref(props.current);
 const dialog = ref<InstanceType<typeof CloseStageDialog>>();
 const list = ref<HTMLOListElement>();
@@ -38,7 +38,7 @@ function focus(event: KeyboardEvent, index: number) {
       </li>
     </ol>
     <button v-for="action in pathActions(steps, selected, canEdit)" :key="action.key" data-path-action type="button" :disabled="busy" @click="action.target === null ? dialog?.open() : emit('save', action.target)">{{ t(action.key) }}</button>
-    <CloseStageDialog v-if="canEdit" ref="dialog" :stages="stages" :labels="labels" :busy="busy" :error="error" @confirm="emit('save', $event)" @open="emit('dialogOpen')" @close="emit('dialogClose')" />
+    <CloseStageDialog v-if="canEdit && mode !== 'lead'" ref="dialog" :stages="stages" :labels="labels" :busy="busy" :error="error" @confirm="emit('save', $event)" @open="emit('dialogOpen')" @close="emit('dialogClose')" />
   </section>
 </template>
 <style scoped>

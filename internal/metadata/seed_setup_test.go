@@ -21,6 +21,7 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"ContactShare":     {"03s", true, true, true},
 		"OpportunityShare": {"00t", true, true, true},
 		"OpportunityStage": {"01J", false, false, false},
+		"LeadStatus":       {"01g", false, false, false},
 	}
 	objects := SetupObjects()
 	if len(objects) != len(want) {

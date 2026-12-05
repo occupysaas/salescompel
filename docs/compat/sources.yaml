@@ -703,3 +703,21 @@ sources:
     version: REST v65.0; controller evidence D42-06 in docs/compat/plan-42-list-views-search.md
     claim: "Recently viewed items; provenance target from Task 1, not independently fetched in Task 7"
     extraction: not-extracted
+  - id: plan37-lead-object
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
+    accessedAt: 2026-12-04
+    version: API v65.0; controller D37 record in docs/compat/plan-37-leads-conversion.md
+    claim: "Lead object provenance target; behavior derives from controller captures, page not independently fetched"
+    extraction: not-extracted
+  - id: plan37-leadstatus-object
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html
+    accessedAt: 2026-12-04
+    version: API v65.0; controller D37-01 record in docs/compat/plan-37-leads-conversion.md
+    claim: "LeadStatus provenance target; values derive from controller captures, page not independently fetched"
+    extraction: not-extracted
+  - id: plan37-controller-record
+    url: https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+    accessedAt: 2026-12-04
+    version: Plan 37 Task 1 committed D37-01–04 record and controller rulings
+    claim: "Lead and LeadStatus catalog observations, explicit candidate differences, and permission defaults"
+    extraction: documentation-reviewed

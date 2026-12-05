@@ -45,7 +45,7 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 				return e
 			}
 			for _, o := range s.Objects {
-				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity"
+				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead"
 				if o.Searchable != want {
 					t.Errorf("%s %s searchable=%v want %v", tenant, o.Name, o.Searchable, want)
 				}
@@ -110,7 +110,11 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 			t.Fatal(table, rls, force, grants, e)
 		}
 		var n int
-		if e = p.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); e != nil || n != 0 {
+		wantInitial := 0
+		if table == "sc_ui.list_views" {
+			wantInitial = 6
+		}
+		if e = p.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); e != nil || n != wantInitial {
 			t.Fatalf("%s initially %d: %v", table, n, e)
 		}
 		for _, tenant := range []string{"search-old", "search-other"} {
@@ -126,7 +130,11 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 			if e := tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='search-old') FROM "+table).Scan(&n, &foreign); e != nil {
 				return e
 			}
-			if n != 1 || foreign != 0 {
+			wantRows := 1
+			if table == "sc_ui.list_views" {
+				wantRows = 4
+			}
+			if n != wantRows || foreign != 0 {
 				t.Errorf("%s n=%d foreign=%d", table, n, foreign)
 			}
 			// The runtime role can maintain its own rows but cannot delete another tenant's.
