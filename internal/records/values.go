@@ -2,7 +2,9 @@ package records
 
 import (
 	"errors"
+	"maps"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/policy"
 	"strings"
 )
 
@@ -134,4 +136,45 @@ func applyDefaults(o Object, data map[string]any) {
 			}
 		}
 	}
+}
+
+// defaultsFor applies the defaults of a create to data, except those of
+// fields p can't read, which it returns by field name. Validate refuses such
+// a field in data, as it must when the caller sent it, so the caller of
+// defaultsFor stores these values without the caller's field permissions.
+func defaultsFor(p Principal, o Object, data map[string]any) map[string]any {
+	given := maps.Clone(data)
+	applyDefaults(o, data)
+	hidden := map[string]any{}
+	for _, f := range o.Fields {
+		v, ok := data[f.Name]
+		if _, sent := given[f.Name]; !ok || sent || policy.Allowed(p, o.Name, f) {
+			continue
+		}
+		hidden[f.Name] = v
+		delete(data, f.Name)
+	}
+	return hidden
+}
+
+// withHidden adds the values of defaultsFor to extra, by column. A value
+// that is already in extra stays.
+func withHidden(o Object, extra, hidden map[string]any) (map[string]any, error) {
+	if len(hidden) == 0 {
+		return extra, nil
+	}
+	out := map[string]any{}
+	for _, f := range o.Fields {
+		v, ok := hidden[f.Name]
+		if !ok {
+			continue
+		}
+		value, _, err := coerce(f, v)
+		if err != nil {
+			return nil, err
+		}
+		out[f.Column] = value
+	}
+	maps.Copy(out, extra)
+	return out, nil
 }
