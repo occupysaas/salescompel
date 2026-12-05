@@ -4700,6 +4700,41 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/leads/{id}/convert:
+    post:
+      operationId: candidateConvertLead
+      x-source: candidate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadConvertRequest'
+      responses:
+        '200':
+          description: Converted lead and target record IDs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadConvertResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
   /services/data/v65.0/candidate/reports/{id}/run:
     post:
       operationId: candidateRunReport
@@ -5006,6 +5041,38 @@ components:
             api: Data API
             id: Identity
   schemas:
+    LeadConvertRequest:
+      type: object
+      additionalProperties: false
+      required: [convertedStatus]
+      properties:
+        convertedStatus:
+          type: string
+        accountId:
+          type: string
+        contactId:
+          type: string
+        opportunityName:
+          type: string
+        ownerId:
+          type: string
+        doNotCreateOpportunity:
+          type: boolean
+        overwriteLeadSource:
+          type: boolean
+    LeadConvertResult:
+      type: object
+      additionalProperties: false
+      required: [leadId, accountId, contactId, opportunityId]
+      properties:
+        leadId:
+          type: string
+        accountId:
+          type: string
+        contactId:
+          type: string
+        opportunityId:
+          type: ['string', 'null']
     ReportGrouping:
       type: object
       additionalProperties: false

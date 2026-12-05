@@ -70,6 +70,13 @@ export function compatibilityPaths(paths: Record<string, any>) {
   );
 }
 
+export const leadConvertOperation = [
+  "/services/data/v65.0/candidate/leads/{id}/convert",
+  "post",
+  "candidateConvertLead",
+  ["200"],
+] as const;
+
 export function operationPolicy(
   path: string,
   operation: Record<string, any>,
@@ -85,7 +92,11 @@ export function operationPolicy(
     throw 0;
   if (operation.security === undefined && !operation.responses["403"]) throw 0;
   const source = operation["x-source"];
-  if (candidateListViewSource(path, id) || candidateAnalyticsSource(path, id)) {
+  if (
+    candidateListViewSource(path, id) ||
+    candidateAnalyticsSource(path, id) ||
+    (path === leadConvertOperation[0] && id === leadConvertOperation[2])
+  ) {
     if (source !== "candidate") throw 0;
   } else if (layoutOperations.some(([p, , op]) => p === path && op === id)) {
     if (source !== "documented") throw 0;

@@ -71,6 +71,12 @@ func TestHTTPReportsOpenAPI(t *testing.T) {
 	input["developerName"] = "Invalid"
 	input["label"] = ""
 	exchange("POST", reportsPath, input, 400)
+	lead := conversionLead(t, f, f.user)
+	convert := "candidate/leads/" + lead + "/convert"
+	exchange("POST", convert, map[string]any{"convertedStatus": "Qualified"}, 200)
+	exchange("POST", convert, map[string]any{"convertedStatus": "Qualified"}, 400)
+	another := conversionLead(t, f, f.user)
+	exchange("POST", "candidate/leads/"+another+"/convert", map[string]any{"convertedStatus": "Qualified", "accountId": f.account, "doNotCreateOpportunity": true}, 200)
 	b, e := json.Marshal(exchanges)
 	if e != nil {
 		t.Fatal(e)
@@ -85,7 +91,7 @@ for (const exchange of JSON.parse(readFileSync(0,'utf8'))) {
  const result=validator.validate(exchange);
  if (result.requestIssues.length || result.responseIssues.length) throw new Error(JSON.stringify({path:exchange.path,...result,body:new TextDecoder().decode(exchange.response.body)}));
 }
-console.log('All 15 analytics operations and error responses validated');`
+console.log('Analytics and lead conversion exchanges validated');`
 	cmd := exec.Command("node", "--import", "tsx", "--input-type=module", "-e", script)
 	cmd.Dir = nodeDir
 	cmd.Stdin = bytes.NewReader(b)

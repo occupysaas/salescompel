@@ -1,5 +1,10 @@
 export const expected = [
   [
+    "/services/data/v65.0/candidate/leads/{id}/convert",
+    "post",
+    "candidateConvertLead",
+  ],
+  [
     "/services/data/v65.0/candidate/analytics/permissions",
     "get",
     "candidateAnalyticsPermissions",
