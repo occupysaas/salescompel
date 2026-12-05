@@ -97,10 +97,25 @@ func TestConvertAccess(t *testing.T) {
 	wantConvertError(t, err, "INVALID_ID_FIELD", "We can't convert the lead because the contact isn't associated with the account.")
 	req.AccountID = ""
 	req.ContactID = ""
-	conversionSQL(t, f, `UPDATE sc_setup.object_permissions SET permissions_create=false WHERE tenant_id=$1 AND sobject_type='Contact'`)
-	_, err = convertAs(t, f, peer, req)
-	wantCode(t, "Contact Create", err, "INSUFFICIENT_ACCESS_OR_READONLY")
-	assertConversionFields(t, conversionRow(t, f, "Lead", id), map[string]any{"IsConverted": false})
+	for _, object := range []string{"Contact", "Opportunity"} {
+		t.Run("missing Create on "+object, func(t *testing.T) {
+			before := map[string]int{}
+			for _, table := range []string{"accounts", "contacts", "opportunities", "opportunity_contact_roles"} {
+				before[table] = f.setupCount("SELECT count(*) FROM public." + table + " WHERE tenant_id=$1")
+			}
+			setProfileObject(t, f, object, "permissions_create=false")
+			req.DoNotCreateOpportunity = false
+			_, err := convertAs(t, f, peer, req)
+			wantCode(t, object+" Create", err, "INSUFFICIENT_ACCESS_OR_READONLY")
+			for table, count := range before {
+				if got := f.setupCount("SELECT count(*) FROM public." + table + " WHERE tenant_id=$1"); got != count {
+					t.Errorf("%s rows after refused conversion: got %d, want %d", table, got, count)
+				}
+			}
+			assertConversionFields(t, conversionRow(t, f, "Lead", id), map[string]any{"IsConverted": false, "ConvertedAccountId": nil, "ConvertedContactId": nil, "ConvertedOpportunityId": nil})
+			setProfileObject(t, f, object, "permissions_create=true")
+		})
+	}
 }
 func TestConvertFieldSecurity(t *testing.T) {
 	f := newWriteFixture(t)

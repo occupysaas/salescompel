@@ -98,13 +98,8 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			return result, invalid("INVALID_ID_FIELD", "We can't convert the lead because the contact isn't associated with the account.")
 		}
 		if req.OverwriteLeadSource {
-			o, _ := t.catalog.Object("Contact")
-			for _, f := range o.Fields {
-				if f.Name == "LeadSource" && f.Updateable && p.Perms.FieldEdit("Contact", f) && p.Perms.FieldRead("Contact", f) {
-					if err = t.Update(ctx, "Contact", result.ContactID, map[string]any{"LeadSource": lead["LeadSource"]}); err != nil {
-						return result, err
-					}
-				}
+			if err = t.overwriteContactLeadSource(ctx, result.ContactID, lead); err != nil {
+				return result, err
 			}
 		}
 	} else {
@@ -168,4 +163,19 @@ func (t *Tx) conversionTarget(ctx context.Context, object, id string, edit bool)
 		return "", accessError("Edit")
 	}
 	return normalized, nil
+}
+
+func (t *Tx) overwriteContactLeadSource(ctx context.Context, contactID string, lead map[string]any) error {
+	// Read omits unreadable fields; preserve the contact's value in that case.
+	source, readable := lead["LeadSource"]
+	if !readable {
+		return nil
+	}
+	o, _ := t.catalog.Object("Contact")
+	for _, f := range o.Fields {
+		if f.Name == "LeadSource" && f.Updateable && t.principal.Perms.FieldEdit("Contact", f) && t.principal.Perms.FieldRead("Contact", f) {
+			return t.Update(ctx, "Contact", contactID, map[string]any{"LeadSource": source})
+		}
+	}
+	return nil
 }
