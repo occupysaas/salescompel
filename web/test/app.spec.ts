@@ -26,12 +26,16 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await screenshots(page, `home-${locale}`);
     await page.locator('.p-nav-group').first().click();
-    const productsText = messagesFor(locale)['preview.nav.products'];
-    const products = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${productsText}$`) }) }).first();
-    await expect(products.locator('span').first()).toHaveText(productsText);
-    await expect(products).toBeDisabled();
-    await expect(products).toHaveAttribute('aria-disabled', 'true');
-    await expect(products.locator('.p-planned-tag')).toBeVisible();
+    // Invoices has no object behind it, so it stays a planned entry.
+    const invoicesText = messagesFor(locale)['preview.nav.invoices'];
+    const invoices = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${invoicesText}$`) }) }).first();
+    await expect(invoices.locator('span').first()).toHaveText(invoicesText);
+    await expect(invoices).toBeDisabled();
+    await expect(invoices).toHaveAttribute('aria-disabled', 'true');
+    await expect(invoices.locator('.p-planned-tag')).toBeVisible();
+    const products = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Product2"]');
+    await expect(products).toBeVisible();
+    await expect(products).toContainText(messagesFor(locale)['preview.nav.products']);
     const leads = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Lead"]');
     await expect(leads).toBeVisible();
     await expect(leads).toContainText(messagesFor(locale)['preview.nav.leads']);
