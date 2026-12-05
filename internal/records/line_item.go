@@ -44,9 +44,16 @@ func lineOpportunityAccess(ctx context.Context, db database, p Principal, opport
 	return nil
 }
 
-func lockOpportunity(ctx context.Context, db database, p Principal, id string) error {
+// lockOpportunity serializes writes to the opportunity's lines and Amount.
+// Only a delete takes the lock that also holds up new lookups to the row;
+// other writes take the lock an UPDATE takes itself (see #51).
+func lockOpportunity(ctx context.Context, db database, p Principal, id string, deleting bool) error {
+	lock := " FOR NO KEY UPDATE"
+	if deleting {
+		lock = " FOR UPDATE"
+	}
 	var locked string
-	return dbError(db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked))
+	return dbError(db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2"+lock, p.Tenant, id).Scan(&locked))
 }
 
 func lockOpportunityLines(ctx context.Context, db database, p Principal, opportunity string) error {
@@ -66,7 +73,7 @@ func lockLineItem(ctx context.Context, db database, p Principal, id string) (lin
 	if err := lineOpportunityAccess(ctx, db, p, opportunity, false); err != nil {
 		return out, err
 	}
-	if err := lockOpportunity(ctx, db, p, opportunity); err != nil {
+	if err := lockOpportunity(ctx, db, p, opportunity, false); err != nil {
 		return out, err
 	}
 	if err := db.QueryRow(ctx, `SELECT quantity::text,coalesce(discount,0)::text,unit_price::text,total_exact::text
@@ -119,7 +126,7 @@ func lineItemReferences(ctx context.Context, db database, p Principal, data map[
 	}
 	var opportunityName string
 	var opportunityBook *string
-	if err := db.QueryRow(ctx, "SELECT name,pricebook2_id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, opportunity).Scan(&opportunityName, &opportunityBook); err != nil {
+	if err := db.QueryRow(ctx, "SELECT name,pricebook2_id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, opportunity).Scan(&opportunityName, &opportunityBook); err != nil {
 		return missing(err, "OpportunityId")
 	}
 	if err := lineOpportunityAccess(ctx, db, p, opportunity, true); err != nil {

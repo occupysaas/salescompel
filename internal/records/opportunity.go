@@ -46,7 +46,7 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 	if locked {
 		// The lock makes a concurrent first line visible to the search below,
 		// or makes its write wait for this one.
-		if err := db.QueryRow(ctx, "SELECT coalesce(pricebook2_id,'') FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&stored); err != nil {
+		if err := db.QueryRow(ctx, "SELECT coalesce(pricebook2_id,'') FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&stored); err != nil {
 			return dbError(err)
 		}
 	}
@@ -75,7 +75,7 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 // opportunityBeforeDelete takes the locks of the line items that the cascade
 // removes.
 func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
-	if err := lockOpportunity(ctx, db, p, id); err != nil {
+	if err := lockOpportunity(ctx, db, p, id, true); err != nil {
 		return err
 	}
 	return lockOpportunityLines(ctx, db, p, id)
