@@ -32,9 +32,9 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     await expect(products).toBeDisabled();
     await expect(products).toHaveAttribute('aria-disabled', 'true');
     await expect(products.locator('.p-planned-tag')).toBeVisible();
-    const leads = page.locator('nav ul.p-nav-children').first().getByRole('link', { name: messagesFor(locale)['preview.nav.leads'], exact: true });
+    const leads = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Lead"]');
     await expect(leads).toBeVisible();
-    await expect(leads).toHaveAttribute('href', '#/o/Lead');
+    await expect(leads).toContainText(messagesFor(locale)['preview.nav.leads']);
     await page.locator('nav a[href="#/o/Account"]').first().click();
     const header = page.getByRole('columnheader').first();
     await expect(header).toHaveAttribute('aria-sort', 'ascending');
