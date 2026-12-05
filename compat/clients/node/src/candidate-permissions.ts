@@ -334,6 +334,7 @@ export async function permissionFlows(c: GateContext, o: Options) {
     const readOnly = await pythonReadOnly(c, o);
     stage = "timezone-today";
     await timezoneToday(c, o, readOnly);
+    return connectionFor(c, readOnly.token);
   } catch (error: unknown) {
     const e = error as { errorCode?: unknown; name?: unknown };
     const kind = typeof e?.errorCode === "string" ? e.errorCode : e?.name;

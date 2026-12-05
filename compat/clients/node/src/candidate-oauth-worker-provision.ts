@@ -269,3 +269,26 @@ export async function evidenceScan(c: GateContext) {
       }
     }
 }
+
+export async function provisionUsers(
+  c: GateContext,
+  command: ReturnType<typeof ownerCommand>,
+  users: ReturnType<typeof candidateUsers>,
+  password: string,
+) {
+  for (const role of ["admin", "restricted", "other"] as const) {
+    const id = await command(["user", "create"], {
+      SALESCOMPEL_TENANT: role === "other" ? c.tenants.other : c.tenants.first,
+      SALESCOMPEL_USERNAME: users[role],
+      SALESCOMPEL_PASSWORD: password,
+      SALESCOMPEL_ROLE: role === "restricted" ? "restricted" : "admin",
+    });
+    await retainPrincipal(c, "users", id);
+    await retainUser(
+      c,
+      id,
+      users[role],
+      role === "other" ? c.tenants.other : c.tenants.first,
+    );
+  }
+}

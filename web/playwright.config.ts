@@ -12,7 +12,7 @@ export default defineConfig({
   testDir: "./test",
   testMatch: process.env.CANDIDATE_OAUTH_AUTHORIZE_URL
     ? "oauth-login.spec.ts"
-    : ["app.spec.ts", "app-security.spec.ts", "records.spec.ts", "opportunities.spec.ts", "list-views.spec.ts", "search.spec.ts", "reports.spec.ts", "dynamic-schema.spec.ts", "field-types.spec.ts", "record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
+    : ["app.spec.ts", "app-security.spec.ts", "records.spec.ts", "opportunities.spec.ts", "list-views.spec.ts", "search.spec.ts", "reports.spec.ts", "leads.spec.ts", "dynamic-schema.spec.ts", "field-types.spec.ts", "record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
   workers: 1,
   retries: 0,
   use: {
