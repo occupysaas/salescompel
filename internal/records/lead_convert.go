@@ -1,0 +1,171 @@
+package records
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/soql"
+)
+
+type ConvertRequest struct {
+	LeadID, ConvertedStatus, AccountID, ContactID, OpportunityName, OwnerID string
+	DoNotCreateOpportunity, OverwriteLeadSource                             bool
+}
+type ConvertResult struct {
+	LeadID, AccountID, ContactID string
+	OpportunityID                *string
+}
+
+// ConvertLead runs in the caller's transaction. The caller must return any
+// error to its transaction boundary so all conversion writes roll back.
+func (t *Tx) ConvertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
+	result, err := t.convertLead(ctx, req)
+	if err != nil {
+		return ConvertResult{}, err
+	}
+	return result, nil
+}
+
+func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
+	var result ConvertResult
+	p := t.principal
+	// Input validation precedes all writes, including any read-view tracking.
+	if req.ConvertedStatus == "" {
+		return result, fieldProblem("REQUIRED_FIELD_MISSING", "convertedStatus is required.", "Status")
+	}
+	var valid bool
+	if err := t.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.lead_statuses WHERE tenant_id=$1 AND api_name=$2 AND is_active AND is_converted)`, p.Tenant, req.ConvertedStatus).Scan(&valid); err != nil {
+		return result, dbError(err)
+	}
+	if !valid {
+		return result, fieldProblem("INVALID_STATUS", "invalid convertedStatus: "+req.ConvertedStatus, "Status")
+	}
+	if req.ContactID != "" && req.AccountID == "" {
+		return result, fieldProblem("REQUIRED_FIELD_MISSING", "accountId must be specified if contactId is not null", "Id")
+	}
+	if !p.Perms.System().ConvertLeads {
+		return result, problem(403, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads.")
+	}
+	leadObject, err := t.catalog.Object("Lead")
+	if err != nil || !Readable(p, "Lead") {
+		return result, errObjectNotFound
+	}
+	id, err := normalizeID(p, "Lead", req.LeadID)
+	if err != nil {
+		return result, dbError(pgx.ErrNoRows)
+	}
+	if err = requireAccess(ctx, t.db, p, leadObject, id, soql.LevelEdit); err != nil {
+		return result, err
+	}
+	if !p.Perms.Object("Lead").Edit {
+		return result, errInsufficientAccess
+	}
+	// Lock before reading or creating targets. A concurrent converter sees
+	// the winner's committed is_converted after waiting for this row lock.
+	if err = lockUnconvertedLead(ctx, t.db, p, id, "This lead was already converted."); err != nil {
+		return result, err
+	}
+	lead, err := t.Read(ctx, "Lead", id)
+	if err != nil {
+		return result, err
+	}
+	result.LeadID = id
+	owner := req.OwnerID
+	if owner == "" {
+		owner = p.User
+	}
+	if req.AccountID != "" {
+		result.AccountID, err = t.conversionTarget(ctx, "Account", req.AccountID, false)
+	} else {
+		data := t.mappedLead("Account", lead)
+		data["OwnerId"] = owner
+		result.AccountID, err = t.Create(ctx, "Account", t.conversionFields("Account", data))
+	}
+	if err != nil {
+		return result, err
+	}
+	if req.ContactID != "" {
+		result.ContactID, err = t.conversionTarget(ctx, "Contact", req.ContactID, true)
+		if err != nil {
+			return result, err
+		}
+		var account *string
+		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2", p.Tenant, result.ContactID).Scan(&account); err != nil {
+			return result, dbError(err)
+		}
+		if account == nil || *account != result.AccountID {
+			return result, invalid("INVALID_ID_FIELD", "We can't convert the lead because the contact isn't associated with the account.")
+		}
+		if req.OverwriteLeadSource {
+			o, _ := t.catalog.Object("Contact")
+			for _, f := range o.Fields {
+				if f.Name == "LeadSource" && f.Updateable && p.Perms.FieldEdit("Contact", f) && p.Perms.FieldRead("Contact", f) {
+					if err = t.Update(ctx, "Contact", result.ContactID, map[string]any{"LeadSource": lead["LeadSource"]}); err != nil {
+						return result, err
+					}
+				}
+			}
+		}
+	} else {
+		data := t.mappedLead("Contact", lead)
+		data["AccountId"], data["OwnerId"] = result.AccountID, owner
+		result.ContactID, err = t.Create(ctx, "Contact", t.conversionFields("Contact", data))
+		if err != nil {
+			return result, err
+		}
+	}
+	if !req.DoNotCreateOpportunity {
+		data := t.mappedLead("Opportunity", lead)
+		if req.OpportunityName != "" {
+			data["Name"] = req.OpportunityName
+		}
+		// OpportunityStage has no default flag; first active open stage wins.
+		var stage string
+		if err = t.db.QueryRow(ctx, `SELECT api_name FROM sc_setup.opportunity_stages WHERE tenant_id=$1 AND is_active AND NOT is_closed ORDER BY sort_order NULLS LAST,api_name LIMIT 1`, p.Tenant).Scan(&stage); err != nil {
+			return result, dbError(err)
+		}
+		now := time.Now().UTC()
+		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		data["StageName"], data["AccountId"], data["OwnerId"] = stage, result.AccountID, owner
+		opportunity, err := t.Create(ctx, "Opportunity", t.conversionFields("Opportunity", data))
+		if err != nil {
+			return result, err
+		}
+		result.OpportunityID = &opportunity
+		_, err = t.Create(ctx, "OpportunityContactRole", t.conversionFields("OpportunityContactRole", map[string]any{"OpportunityId": opportunity, "ContactId": result.ContactID, "IsPrimary": true}))
+		if err != nil {
+			return result, err
+		}
+	}
+	return result, markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID)
+}
+
+func (t *Tx) conversionTarget(ctx context.Context, object, id string, edit bool) (string, error) {
+	o, err := t.catalog.Object(object)
+	if err != nil {
+		return "", errObjectNotFound
+	}
+	accessError := func(permission string) error {
+		name := "account"
+		if object == "Contact" {
+			name = "contact"
+		}
+		return invalid("INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY", "You do not have the required permissions. To continue, you must have the '"+permission+"' permission on the selected "+name+" record.")
+	}
+	normalized, err := normalizeID(t.principal, object, id)
+	if err != nil || !Readable(t.principal, object) {
+		return "", accessError("Read")
+	}
+	read, canEdit, err := recordAccess(ctx, t.db, t.principal, o, normalized, soql.LevelEdit)
+	if err != nil {
+		return "", err
+	}
+	if !read {
+		return "", accessError("Read")
+	}
+	if edit && (!canEdit || !t.principal.Perms.Object(object).Edit) {
+		return "", accessError("Edit")
+	}
+	return normalized, nil
+}

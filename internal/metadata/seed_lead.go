@@ -37,9 +37,9 @@ func LeadObjects() []Object {
 		std("Title", "Title", "title", fieldtype.Text, 128), company, std("Email", "Email", "email", fieldtype.Email, 80), std("Phone", "Phone", "phone", fieldtype.Phone, 40), std("Website", "Website", "website", fieldtype.Url, 255), status, source, industry, rating, revenue, employees,
 		std("Street", "Street", "street", fieldtype.TextArea, 255), std("City", "City", "city", fieldtype.Text, 40), std("State", "State/Province", "state", fieldtype.Text, 80), std("PostalCode", "Zip/Postal Code", "postal_code", fieldtype.Text, 20), std("Country", "Country", "country", fieldtype.Text, 80), std("Description", "Description", "description", fieldtype.LongTextArea, 32000), OwnerField(),
 		setupField("IsConverted", "Converted", "is_converted", fieldtype.Checkbox, 0, false, false), setupField("ConvertedDate", "Converted Date", "converted_date", fieldtype.Date, 0, true, false),
-		setupLookup("ConvertedAccountId", "Converted Account ID", "converted_account_id", "Account", "ConvertedAccount", "ConvertedLeads", "Restrict", true, false, false),
-		setupLookup("ConvertedContactId", "Converted Contact ID", "converted_contact_id", "Contact", "ConvertedContact", "ConvertedLeads", "Restrict", true, false, false),
-		setupLookup("ConvertedOpportunityId", "Converted Opportunity ID", "converted_opportunity_id", "Opportunity", "ConvertedOpportunity", "ConvertedLeads", "Restrict", true, false, false),
+		setupLookup("ConvertedAccountId", "Converted Account ID", "converted_account_id", "Account", "ConvertedAccount", "ConvertedLeads", "SetNull", true, false, false),
+		setupLookup("ConvertedContactId", "Converted Contact ID", "converted_contact_id", "Contact", "ConvertedContact", "ConvertedLeads", "SetNull", true, false, false),
+		setupLookup("ConvertedOpportunityId", "Converted Opportunity ID", "converted_opportunity_id", "Opportunity", "ConvertedOpportunity", "ConvertedLeads", "SetNull", true, false, false),
 	}
 	for i := range fields {
 		if fields[i].Name != "OwnerId" {
