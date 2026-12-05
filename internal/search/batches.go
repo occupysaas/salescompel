@@ -122,9 +122,22 @@ func orderedStream(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext,
 		zero := 0
 		q.Offset = &zero
 	}
+	// The page query names one tenant. A cached generic plan estimates rows for
+	// an average tenant of the shared index and, with many tenants, sorts a hash
+	// join of every match. Plan it for this tenant, then restore the setting.
+	var previous string
+	if e := tx.QueryRow(ctx, "SELECT current_setting('plan_cache_mode')").Scan(&previous); e != nil {
+		return nil, storageError()
+	}
+	if _, e := tx.Exec(ctx, "SELECT set_config('plan_cache_mode','force_custom_plan',true)"); e != nil {
+		return nil, storageError()
+	}
 	result, e := soql.RunAST(ctx, tx, exec, snap, &q, soql.Options{RestrictSQL: membershipRestriction(exec.Principal, o, req), BatchSize: 2000})
 	if e != nil {
 		return nil, e
+	}
+	if _, e := tx.Exec(ctx, "SELECT set_config('plan_cache_mode',$1,true)", previous); e != nil {
+		return nil, storageError()
 	}
 	rows := make([]rankedRecord, len(result.Records))
 	wanted := map[string]int{}
