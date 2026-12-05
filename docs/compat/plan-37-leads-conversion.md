@@ -291,3 +291,5 @@ awaiting that run.
 | G37-10 MobilePhone | Absent from the reference Lead. Candidate omits it from seeds and mapping. |
 | G37-11 AccountSource and Opportunity.ContactId not in the catalog | Conversion skips these two reference mappings. |
 | G37-12 Contact.LeadSource not in the catalog | Conversion omits this mapping; overwriteLeadSource is accepted but has no effect (R16). |
+| G37-13 Lead sharing | Manual lead sharing through LeadShare is unavailable. Organization.DefaultLeadAccess is not exposed. |
+| G37-14 LeadSource picklists | Lead and Opportunity have different LeadSource values. Conversion leaves Opportunity.LeadSource empty when the lead value is absent from its active picklist. |

@@ -30,6 +30,8 @@ func TestHTTPLeadConvert(t *testing.T) {
 	failure("GET", id, "", f.token, 405, "METHOD_NOT_ALLOWED")
 	failure("POST", id, valid, "", 401, "INVALID_SESSION_ID")
 	failure("POST", "bad-id", "{}", f.token, 404, "NOT_FOUND")
+	readOnly := f.newUser("convert-denied", "Read Only")
+	failure("POST", "bad-id", "null", readOnly.token, 403, "INSUFFICIENT_ACCESS")
 	for _, raw := range []string{`{"ConvertedStatus":"Qualified"}`, `{"extra":true}`, `null`, `{"ownerId":null}`, `{"doNotCreateOpportunity":"true"}`} {
 		failure("POST", id, raw, f.token, 400, "JSON_PARSER_ERROR")
 	}

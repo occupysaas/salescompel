@@ -15,7 +15,7 @@ async function setup(opportunity = true, handler?: (url: string, init?: RequestI
     if (url === '/candidate/session/token') return Response.json({ accessToken: 'token', expiresIn: 300, user: { id: 'current-user' } });
     const response = await handler?.(url, init); if (response) return response;
     if (url.endsWith('/permissions')) return Response.json({ convertLeads: true });
-    if (url.endsWith('/describe')) return Response.json({ name: 'Lead', createable: !url.includes('Opportunity') || opportunity, fields: [] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Lead', updateable: true, createable: !url.includes('Opportunity') || opportunity, fields: [] });
     if (url.includes('FROM LeadStatus')) return Response.json({ records: statuses });
     if (url.includes('/query')) return Response.json({ records: [] });
     return Response.json({ Company: 'Example company', IsConverted: false });
@@ -71,4 +71,21 @@ test('optional lookup suggestions do not keep a loaded conversion form disabled'
   const loadingDuringSuggestions = state.loading; const canConvertDuringSuggestions = state.canConvert;
   finish(Response.json({ records: [] })); await pending;
   assert.equal(loadingDuringSuggestions, false); assert.equal(canConvertDuringSuggestions, true);
+});
+test('read-only lead refuses conversion and displays the refusal', async () => {
+  await setup(true, url => url.endsWith('/Lead/describe') ? Response.json({ updateable: false, fields: [] }) : undefined);
+  const state = new LeadConvertState(); await state.load('lead');
+  assert.equal(state.canConvert, false);
+  await assert.rejects(state.submit()); assert.equal(state.error, 'lead.unavailable');
+});
+test('load failure displays conversion unavailable', async () => {
+  await setup(true, url => url.endsWith('/Contact/describe') ? new Response(null, { status: 403 }) : undefined);
+  const state = new LeadConvertState(); await state.load('lead');
+  assert.equal(state.error, 'lead.unavailable');
+});
+test('web default opportunity name respects the described length in Unicode characters', async () => {
+  await setup(true, url => url.endsWith('/Opportunity/describe') ? Response.json({ createable: true, fields: [{ name: 'Name', length: 2 }] }) :
+    url.endsWith('/Lead/lead') ? Response.json({ Company: '😀😀😀' }) : undefined);
+  const state = new LeadConvertState(); await state.load('lead');
+  assert.equal(state.body().opportunityName, '😀😀');
 });

@@ -32,7 +32,9 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const rtlHtml = await renderToString(createSSRApp({ render: () => h(path, { mode: 'lead', statuses: [], stages: [], current: '', canEdit: false, busy: false }) }).use(i18n));
     assert.match(rtlHtml, /dir="rtl"/); language.value = 'en_US';
     const { default: form } = await server.ssrLoadModule('/src/records/LeadConvertForm.vue');
-    const conversion = new LeadConvertState(); Object.assign(conversion, { loaded: true, convertLeads: true, accountCreateable: true, contactCreateable: true, opportunityCreateable: true, convertedStatuses: [{ ApiName: 'c', MasterLabel: 'Converted API label' }, { ApiName: 'd', MasterLabel: 'Other' }] });
+    const conversion = new LeadConvertState(); Object.assign(conversion, { loaded: true, leadUpdateable: true, convertLeads: true, accountCreateable: true, contactCreateable: true, opportunityCreateable: true, convertedStatuses: [{ ApiName: 'c', MasterLabel: 'Converted API label' }, { ApiName: 'd', MasterLabel: 'Other' }] });
+    await assert.rejects(conversion.submit());
+    assert.ok((await render(form, conversion)).includes('role="alert"><bdi>Lead conversion is unavailable.</bdi>'));
     const formHtml = await render(form, conversion);
     const selects = [...formHtml.matchAll(/<select\b([^>]*)>/g)]; assert.ok(selects.length > 0);
     for (const match of selects) assert.match(match[1]!, /aria-label="[^"]+"/);

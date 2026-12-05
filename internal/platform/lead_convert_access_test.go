@@ -59,6 +59,8 @@ func TestConvertAccess(t *testing.T) {
 	conversionSQL(t, f, `UPDATE sc_setup.permission_sets SET permissions_convert_leads=false WHERE tenant_id=$1 AND label='Standard User'`)
 	_, err := convertAs(t, f, peer, req)
 	wantConvertError(t, err, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads.")
+	_, err = convertAs(t, f, peer, records.ConvertRequest{LeadID: id})
+	wantConvertError(t, err, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads.")
 	conversionSQL(t, f, `UPDATE sc_setup.permission_sets SET permissions_convert_leads=true WHERE tenant_id=$1 AND label='Standard User'`)
 	setOWD(t, f, "Lead", "None")
 	_, err = convertAs(t, f, peer, req)

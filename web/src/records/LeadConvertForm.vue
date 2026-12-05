@@ -11,7 +11,7 @@ const lookup = (name: string, object: string): Field => ({ name, type: 'referenc
   <section :aria-busy="state.loading || state.saving">
     <h1 tabindex="-1">{{ t('lead.convert') }}</h1>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" class="p-error" role="alert"><bdi>{{ state.error }}</bdi></p>
+    <p v-if="state.error" class="p-error" role="alert"><bdi>{{ state.error === 'lead.unavailable' ? t(state.error) : state.error }}</bdi></p>
     <ConvertedLeadBanner v-if="state.result || state.lead.IsConverted"
       :account-id="state.result?.accountId ?? state.lead.ConvertedAccountId"
       :contact-id="state.result?.contactId ?? state.lead.ConvertedContactId"

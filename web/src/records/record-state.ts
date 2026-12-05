@@ -12,7 +12,7 @@ export class RecordState {
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
   statuses: LeadStatus[] = []; convertLeads = false; accountCreateable = false; contactCreateable = false;
   get convertedLead(): boolean { return this.object === 'Lead' && this.record.IsConverted === true; }
-  get canConvert(): boolean { return this.object === 'Lead' && !this.convertedLead && this.convertLeads && this.accountCreateable && this.contactCreateable; }
+  get canConvert(): boolean { return this.object === 'Lead' && !!this.description?.updateable && !this.convertedLead && this.convertLeads && this.accountCreateable && this.contactCreateable; }
   get statusField(): string { return this.object === 'Lead' ? 'Status' : 'StageName'; }
   stages: Stage[] = []; stageError = ''; stageDialogOpen = false; savingStage = false; reloadKey = 0;
   get canEditStage(): boolean { return !this.convertedLead && !!this.description?.updateable && !!this.description.fields.find(f => f.name === this.statusField)?.updateable; }

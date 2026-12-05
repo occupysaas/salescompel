@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,4 +123,51 @@ func TestConvertTwice(t *testing.T) {
 	}
 	_, err := convertAs(t, f, f.user, req)
 	wantConvertError(t, err, "CANNOT_UPDATE_CONVERTED_LEAD", "This lead was already converted.")
+}
+
+func TestConvertPrivateTargetOwner(t *testing.T) {
+	f := newWriteFixture(t)
+	caller := sharingUser(t, f, "converter", "Standard User")
+	owner := sharingUser(t, f, "recipient", "Standard User")
+	for _, obj := range []string{"Account", "Contact", "Opportunity"} {
+		setOWD(t, f, obj, "None")
+	}
+	r, err := convertAs(t, f, caller, records.ConvertRequest{LeadID: conversionLead(t, f, caller), ConvertedStatus: "Qualified", OwnerID: owner})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for obj, id := range map[string]string{"Account": r.AccountID, "Contact": r.ContactID, "Opportunity": *r.OpportunityID} {
+		assertConversionFields(t, conversionRow(t, f, obj, id), map[string]any{"OwnerId": owner})
+	}
+	roles := queryAs(t, f, owner, "SELECT ContactId FROM OpportunityContactRole WHERE OpportunityId = '"+*r.OpportunityID+"'").Records
+	if len(roles) != 1 || roles[0]["ContactId"] != r.ContactID {
+		t.Fatal(roles)
+	}
+}
+
+func TestConvertMappedDefaults(t *testing.T) {
+	f := newWriteFixture(t)
+	for _, tc := range []struct {
+		company, source, wantName string
+		wantSource                any
+	}{
+		{strings.Repeat("界", 200), "Partner", strings.Repeat("界", 120), "Partner"},
+		{"Example", "Seminar - Internal", "Example", nil},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			id := mustCreate(t, f, f.user, "Lead", map[string]any{"LastName": "Example", "Company": tc.company, "LeadSource": tc.source})
+			r, err := convertAs(t, f, f.user, records.ConvertRequest{LeadID: id, ConvertedStatus: "Qualified"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertConversionFields(t, conversionRow(t, f, "Opportunity", *r.OpportunityID), map[string]any{"Name": tc.wantName, "LeadSource": tc.wantSource})
+		})
+	}
+}
+
+func TestConvertNoOpenStage(t *testing.T) {
+	f := newWriteFixture(t)
+	conversionSQL(t, f, "UPDATE sc_setup.opportunity_stages SET is_active=false WHERE tenant_id=$1 AND NOT is_closed")
+	_, err := convertAs(t, f, f.user, records.ConvertRequest{LeadID: conversionLead(t, f, f.user), ConvertedStatus: "Qualified"})
+	wantConvertError(t, err, "FIELD_INTEGRITY_EXCEPTION", "No open opportunity stage is available.")
 }

@@ -1,5 +1,7 @@
 package records
 
+import "salescompel/internal/fieldtype"
+
 // D37-06 / R9: source Lead field, target field. Missing catalog fields
 // (currently Contact.LeadSource) are skipped. AccountSource and
 // Opportunity.ContactId are absent from the candidate catalog (R9a).
@@ -23,9 +25,24 @@ var leadMappings = map[string][][2]string{
 func (t *Tx) mappedLead(object string, lead map[string]any) map[string]any {
 	data := map[string]any{}
 	for _, pair := range leadMappings[object] {
-		if value := lead[pair[0]]; value != nil {
-			data[pair[1]] = value
+		source, target := pair[0], pair[1]
+		value := lead[source]
+		field, err := t.catalog.Field(object, target)
+		if err != nil || value == nil {
+			continue
 		}
+		if text, ok := value.(string); ok {
+			if field.Kind() == fieldtype.Picklist && !activeValue(field, text) {
+				continue
+			}
+			if object == "Opportunity" && target == "Name" && field.Length > 0 {
+				runes := []rune(text)
+				if len(runes) > field.Length {
+					value = string(runes[:field.Length])
+				}
+			}
+		}
+		data[target] = value
 	}
 	return data
 }

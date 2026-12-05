@@ -21,6 +21,7 @@ test('Lead path loads API statuses once, updates Status and becomes read-only af
   };
   await bootstrap(); const state = new RecordState(); await state.open('Lead', '00Q000000000001AAA');
   assert.equal(queries, 1); assert.equal(state.canConvert, true);
+  state.description!.updateable = false; assert.equal(state.canConvert, false); state.description!.updateable = true;
   assert.equal(await state.saveStage('b'), true); assert.deepEqual(patched, { Status: 'b' }); assert.equal(state.stageFocusTarget, 'b');
   assert.equal(await state.saveStage('c'), false);
   converted = true; await state.refresh(); assert.equal(state.canConvert, false); assert.equal(state.canEditStage, false);

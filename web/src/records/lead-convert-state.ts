@@ -12,7 +12,7 @@ export const leadStatusQuery = 'SELECT ApiName, MasterLabel, SortOrder, IsDefaul
 export class LeadConvertState {
   leadId = ''; lead: RecordData = {}; accountName = ''; opportunityName = ''; ownerId = ''; convertedStatus = '';
   convertedStatuses: LeadStatus[] = []; doNotCreateOpportunity = false; overwriteLeadSource = false;
-  convertLeads = false; accountCreateable = false; contactCreateable = false; opportunityCreateable = false;
+  leadUpdateable = false; convertLeads = false; accountCreateable = false; contactCreateable = false; opportunityCreateable = false;
   loading = false; loaded = false; saving = false; error = ''; result: LeadConvertResult | null = null;
   lookupOptions: Record<string, { id: string; name: string }[]> = {};
   private account = ''; private contact = ''; private version = 0;
@@ -20,7 +20,7 @@ export class LeadConvertState {
   set accountId(value: string) { if (this.account !== value) this.contact = ''; this.account = value; }
   get contactId(): string { return this.contact; }
   set contactId(value: string) { this.contact = this.account ? value : ''; }
-  get canConvert(): boolean { return this.loaded && !this.lead.IsConverted && this.convertLeads && this.accountCreateable && this.contactCreateable; }
+  get canConvert(): boolean { return this.loaded && this.leadUpdateable && !this.lead.IsConverted && this.convertLeads && this.accountCreateable && this.contactCreateable; }
   get showOpportunity(): boolean { return this.opportunityCreateable && !this.doNotCreateOpportunity; }
   cancel(): void { this.version++; }
   async load(leadId: string): Promise<void> {
@@ -36,7 +36,10 @@ export class LeadConvertState {
         describe('Opportunity').catch(() => null), bootstrap(), describe('Lead'),
       ]);
       if (version !== this.version) return;
-      this.lead = lead; this.accountName = String(lead.Company ?? ''); this.opportunityName = this.accountName;
+      this.lead = lead; this.accountName = String(lead.Company ?? '');
+      const nameLength = opportunity?.fields.find(f => f.name === 'Name')?.length;
+      this.opportunityName = nameLength ? Array.from(this.accountName).slice(0, nameLength).join('') : this.accountName;
+      this.leadUpdateable = !!leadDescription.updateable;
       this.ownerId = user?.id ?? ''; this.convertLeads = permissions.convertLeads;
       this.accountCreateable = !!account.createable; this.contactCreateable = !!contact.createable; this.opportunityCreateable = !!opportunity?.createable;
       this.convertedStatuses = statuses.records.filter(s => s.IsConverted && !leadDescription.fields.find(f => f.name === 'Status')?.picklistValues?.some(p => p.value === s.ApiName && !p.active)).sort((a, b) => (a.SortOrder ?? Infinity) - (b.SortOrder ?? Infinity));
@@ -49,7 +52,7 @@ export class LeadConvertState {
           if (version === this.version) this.lookupOptions[object] = result.records.map(r => ({ id: r.Id, name: String(r.Name ?? r.Id) }));
         } catch { /* The conversion route authorizes submitted references. */ }
       }));
-    } catch (e) { if (version === this.version) this.error = e instanceof Error ? e.message : String(e); }
+    } catch { if (version === this.version) this.error = 'lead.unavailable'; }
     finally { if (version === this.version) this.loading = false; }
   }
   body(): LeadConvertRequest {
@@ -58,7 +61,10 @@ export class LeadConvertState {
       ownerId: this.ownerId, overwriteLeadSource: !!this.contactId && this.overwriteLeadSource };
   }
   async submit(): Promise<LeadConvertResult> {
-    if (!this.canConvert || this.loading || this.saving || !this.convertedStatus) throw new Error('lead.unavailable');
+    if (!this.canConvert || this.loading || this.saving || !this.convertedStatus) {
+      this.error = 'lead.unavailable';
+      throw new Error(this.error);
+    }
     const version = this.version;
     this.saving = true; this.error = '';
     try {

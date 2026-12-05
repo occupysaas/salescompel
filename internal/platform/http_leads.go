@@ -42,6 +42,10 @@ func decodeLeadConvert(r *http.Request) (leadConvertBody, error) {
 }
 
 func serveLeadConvert(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, id string) {
+	if !p.Perms.System().ConvertLeads {
+		writeError(w, problem(403, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads."))
+		return
+	}
 	if _, err := recordid.Normalize("00Q", id); err != nil {
 		writeError(w, problem(404, "NOT_FOUND", "Lead not found"))
 		return

@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,6 +31,9 @@ func (t *Tx) ConvertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
 	var result ConvertResult
 	p := t.principal
+	if !p.Perms.System().ConvertLeads {
+		return result, problem(403, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads.")
+	}
 	// Input validation precedes all writes, including any read-view tracking.
 	if req.ConvertedStatus == "" {
 		return result, fieldProblem("REQUIRED_FIELD_MISSING", "convertedStatus is required.", "Status")
@@ -43,9 +47,6 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	}
 	if req.ContactID != "" && req.AccountID == "" {
 		return result, fieldProblem("REQUIRED_FIELD_MISSING", "accountId must be specified if contactId is not null", "Id")
-	}
-	if !p.Perms.System().ConvertLeads {
-		return result, problem(403, "INSUFFICIENT_ACCESS", "You don't have permission to convert leads.")
 	}
 	leadObject, err := t.catalog.Object("Lead")
 	if err != nil || !Readable(p, "Lead") {
@@ -71,15 +72,10 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		return result, err
 	}
 	result.LeadID = id
-	owner := req.OwnerID
-	if owner == "" {
-		owner = p.User
-	}
 	if req.AccountID != "" {
 		result.AccountID, err = t.conversionTarget(ctx, "Account", req.AccountID, false)
 	} else {
 		data := t.mappedLead("Account", lead)
-		data["OwnerId"] = owner
 		result.AccountID, err = t.Create(ctx, "Account", t.conversionFields("Account", data))
 	}
 	if err != nil {
@@ -104,7 +100,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		}
 	} else {
 		data := t.mappedLead("Contact", lead)
-		data["AccountId"], data["OwnerId"] = result.AccountID, owner
+		data["AccountId"] = result.AccountID
 		result.ContactID, err = t.Create(ctx, "Contact", t.conversionFields("Contact", data))
 		if err != nil {
 			return result, err
@@ -118,11 +114,14 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		// OpportunityStage has no default flag; first active open stage wins.
 		var stage string
 		if err = t.db.QueryRow(ctx, `SELECT api_name FROM sc_setup.opportunity_stages WHERE tenant_id=$1 AND is_active AND NOT is_closed ORDER BY sort_order NULLS LAST,api_name LIMIT 1`, p.Tenant).Scan(&stage); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return result, fieldProblem("FIELD_INTEGRITY_EXCEPTION", "No open opportunity stage is available.", "StageName")
+			}
 			return result, dbError(err)
 		}
 		now := time.Now().UTC()
 		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
-		data["StageName"], data["AccountId"], data["OwnerId"] = stage, result.AccountID, owner
+		data["StageName"], data["AccountId"] = stage, result.AccountID
 		opportunity, err := t.Create(ctx, "Opportunity", t.conversionFields("Opportunity", data))
 		if err != nil {
 			return result, err
@@ -131,6 +130,26 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		_, err = t.Create(ctx, "OpportunityContactRole", t.conversionFields("OpportunityContactRole", map[string]any{"OpportunityId": opportunity, "ContactId": result.ContactID, "IsPrimary": true}))
 		if err != nil {
 			return result, err
+		}
+	}
+	// Finish dependent writes while the caller can still see the new parents.
+	if req.OwnerID != "" && req.OwnerID != p.User {
+		owner := map[string]any{"OwnerId": req.OwnerID}
+		if result.OpportunityID != nil {
+			if err := t.Update(ctx, "Opportunity", *result.OpportunityID, owner); err != nil {
+				return result, err
+			}
+		}
+		if req.ContactID == "" {
+			if err := t.Update(ctx, "Contact", result.ContactID, owner); err != nil {
+				return result, err
+			}
+		}
+		// Transferring an Account also moves its caller-owned Contacts.
+		if req.AccountID == "" {
+			if err := t.Update(ctx, "Account", result.AccountID, owner); err != nil {
+				return result, err
+			}
 		}
 	}
 	return result, markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID)
