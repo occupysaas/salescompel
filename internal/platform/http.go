@@ -296,6 +296,22 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveListViews(s, ctx, p, w, r, parts, false)
 			return
 		}
+		if len(parts) == 3 && parts[0] == "candidate" && parts[1] == "leads" && parts[2] == "permissions" {
+			serveLeadPermissions(s, ctx, p, w, r)
+			return
+		}
+		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {
+			serveLeadConvert(s, ctx, p, w, r, parts[2])
+			return
+		}
+		if parts[0] == "candidate" && len(parts) >= 2 && (parts[1] == "reports" || parts[1] == "analytics") {
+			serveReports(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "candidate" && len(parts) >= 2 && parts[1] == "dashboards" {
+			serveDashboards(s, ctx, p, w, r, parts)
+			return
+		}
 		if parts[0] == "candidate" && len(parts) >= 4 && parts[1] == "sobjects" && parts[3] == "listviews" {
 			if r.Method == "GET" && (len(parts) == 4 || len(parts) == 5) {
 				serveCandidateListViewDefinitions(s, ctx, p, w, r, parts)

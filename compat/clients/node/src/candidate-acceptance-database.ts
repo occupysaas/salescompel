@@ -37,7 +37,9 @@ function printPerformanceTimings(text: string, report: (line: string) => void) {
     }
     if (
       event?.Action !== "output" ||
-      event.Test !== "TestSearchPerformance" ||
+      !["TestSearchPerformance", "TestReportPerformance"].includes(
+        event.Test ?? "",
+      ) ||
       typeof event.Output !== "string"
     )
       continue;
@@ -77,7 +79,7 @@ export async function runDatabaseTests(
       "30m",
       "-json",
       "-run",
-      "^TestSearchPerformance$",
+      "^(TestSearchPerformance|TestReportPerformance)$",
       "./internal/platform/",
     ],
     "database",
@@ -96,8 +98,8 @@ export async function runDatabaseTests(
     {
       ...race,
       tests: race.tests.map((t) =>
-        t.id === "TestSearchPerformance"
-          ? { ...t, id: "TestSearchPerformance/race" }
+        ["TestSearchPerformance", "TestReportPerformance"].includes(t.id)
+          ? { ...t, id: `${t.id}/race` }
           : t,
       ),
     },

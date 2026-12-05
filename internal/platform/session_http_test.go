@@ -105,6 +105,38 @@ func TestSessionStartRejectsForeignReturn(t *testing.T) {
 		})
 	}
 }
+
+// Analytics and search pages are return targets too, so a sign-in from a
+// report or dashboard link lands back on it.
+func TestSessionStartAcceptsAppReturns(t *testing.T) {
+	s, g, n := tokenFixture(t)
+	for route, want := range map[string]string{
+		"#/r/Lead/00Q000000000001AAA/convert":            "/#/r/Lead/00Q000000000001AAA/convert",
+		"#/r/Lead/x/convert/y":                           "/#/",
+		"#/analytics":                                    "/#/analytics",
+		"#/analytics/reports":                            "/#/analytics/reports",
+		"#/analytics/reports/new":                        "/#/analytics/reports/new",
+		"#/analytics/reports/00O000000000001AAA":         "/#/analytics/reports/00O000000000001AAA",
+		"#/analytics/reports/00O000000000001AAA/edit":    "/#/analytics/reports/00O000000000001AAA/edit",
+		"#/analytics/dashboards":                         "/#/analytics/dashboards",
+		"#/analytics/dashboards/new":                     "/#/analytics/dashboards/new",
+		"#/analytics/dashboards/01Z000000000001AAA":      "/#/analytics/dashboards/01Z000000000001AAA",
+		"#/analytics/dashboards/01Z000000000001AAA/edit": "/#/analytics/dashboards/01Z000000000001AAA/edit",
+		"#/search?q=acme":                                "/#/search?q=acme",
+		"#/analytics//evil":                              "/#/",
+		"#/analytics/evil":                               "/#/",
+		"#/analytics/reports/x/y":                        "/#/",
+		"#/searchx":                                      "/#/",
+	} {
+		t.Run(url.QueryEscape(route), func(t *testing.T) {
+			_, w := sessionLogin(t, s, g.User, n, route)
+			if w.Header().Get("Location") != want {
+				t.Fatalf("redirect %q, want %q", w.Header().Get("Location"), want)
+			}
+		})
+	}
+}
+
 func TestSessionCallback(t *testing.T) {
 	s, g, n := tokenFixture(t)
 	h := sessionHandler(s, n)

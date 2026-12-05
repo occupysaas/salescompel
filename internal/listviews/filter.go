@@ -83,7 +83,7 @@ func Validate(o metadata.Object, v View) error {
 	}
 	for i, filter := range v.Filters {
 		f, ok := Field(o, filter.Field)
-		if !ok || !validOperation(f, filter.Operation) || !validValue(f, filter.Value) {
+		if !ok || !ValidFilter(f, filter.Operation, filter.Value) {
 			return integrity(fmt.Sprintf("filter %d", i+1))
 		}
 	}
@@ -151,8 +151,29 @@ func validValue(f metadata.Field, v string) bool {
 func quote(s string) string {
 	return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`, "\n", `\n`, "\r", `\r`, "\t", `\t`).Replace(s) + "'"
 }
+
+// ValidFilter shares list-view operator and value rules with resolved report fields.
+// spec: rpt-01, rpt-02
+func ValidFilter(f metadata.Field, op, value string) bool {
+	return validOperation(f, op) && validValue(f, value)
+}
+
+// FilterSOQL compiles a validated filter using its resolved field expression.
+// spec: rpt-01, rpt-02
+func FilterSOQL(fieldSOQL string, f metadata.Field, filter Filter) (string, error) {
+	if !ValidFilter(f, filter.Operation, filter.Value) {
+		return "", integrity("filter")
+	}
+	return filterExpression(fieldSOQL, f, filter), nil
+}
+
 func filterSQL(o metadata.Object, filter Filter) string {
 	f, _ := Field(o, filter.Field)
+	expr, _ := FilterSOQL(f.Name, f, filter)
+	return expr
+}
+
+func filterExpression(fieldSOQL string, f metadata.Field, filter Filter) string {
 	v := filter.Value
 	if f.Kind().Numeric() {
 		v = strings.TrimPrefix(v, "+")
@@ -164,7 +185,7 @@ func filterSQL(o metadata.Object, filter Filter) string {
 			values[i] = quote(strings.TrimSpace(values[i]))
 		}
 		op = map[string]string{"equals": "IN", "notEqual": "NOT IN", "includes": "INCLUDES", "excludes": "EXCLUDES"}[filter.Operation]
-		return f.Name + " " + op + " (" + strings.Join(values, ",") + ")"
+		return fieldSOQL + " " + op + " (" + strings.Join(values, ",") + ")"
 	}
 	if filter.Operation == "contains" || filter.Operation == "notContain" || filter.Operation == "startsWith" {
 		v = quote(v)
@@ -173,7 +194,7 @@ func filterSQL(o metadata.Object, filter Filter) string {
 			v = "%" + v
 		}
 		v += "%"
-		expr := f.Name + " LIKE '" + v + "'"
+		expr := fieldSOQL + " LIKE '" + v + "'"
 		if filter.Operation == "notContain" {
 			return "(NOT " + expr + ")"
 		}
@@ -182,7 +203,7 @@ func filterSQL(o metadata.Object, filter Filter) string {
 	if !(f.Kind().Numeric() || f.Kind() == fieldtype.Checkbox || f.Kind() == fieldtype.Date || f.Kind() == fieldtype.DateTime) {
 		v = quote(v)
 	}
-	return f.Name + " " + op + " " + v
+	return fieldSOQL + " " + op + " " + v
 }
 func Compile(o metadata.Object, v View, user string, override *Sort) (string, error) {
 	if override != nil {

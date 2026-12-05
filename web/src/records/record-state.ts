@@ -3,15 +3,20 @@ import { describe, layouts } from './metadata.ts';
 import { sections, recordId, type ViewSection } from './layout.ts';
 import { fieldPath } from './columns.ts';
 import { corporateCurrency, readableRelated, errorCode, type StoredField, type ResolvedRelatedList } from './record-data.ts';
-import { pathError, type Stage } from './path-state.ts';
+import { leadPermissionsPath, leadStatusQuery } from './lead-convert-state.ts';
+import { pathError, type LeadStatus, type Stage } from './path-state.ts';
 import { announceAction } from '../app/announcements.ts';
 export class RecordState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = [];
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
+  statuses: LeadStatus[] = []; convertLeads = false; accountCreateable = false; contactCreateable = false;
+  get convertedLead(): boolean { return this.object === 'Lead' && this.record.IsConverted === true; }
+  get canConvert(): boolean { return this.object === 'Lead' && !!this.description?.updateable && !this.convertedLead && this.convertLeads && this.accountCreateable && this.contactCreateable; }
+  get statusField(): string { return this.object === 'Lead' ? 'Status' : 'StageName'; }
   stages: Stage[] = []; stageError = ''; stageDialogOpen = false; savingStage = false; reloadKey = 0;
-  get canEditStage(): boolean { return !!this.description?.updateable && !!this.description.fields.find(f => f.name === 'StageName')?.updateable; }
-  get stageFocusTarget(): string { return String(this.record.StageName ?? ''); }
+  get canEditStage(): boolean { return !this.convertedLead && !!this.description?.updateable && !!this.description.fields.find(f => f.name === this.statusField)?.updateable; }
+  get stageFocusTarget(): string { return String(this.record[this.statusField] ?? ''); }
   openStageDialog(): void { this.stageError = ''; this.stageDialogOpen = true; }
   private version = 0;
   private viewRecorded = false;
@@ -19,6 +24,7 @@ export class RecordState {
   async open(object: string, id: string): Promise<void> {
     this.viewRecorded = false;
     this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = [];
+    this.statuses = []; this.convertLeads = false; this.accountCreateable = false; this.contactCreateable = false;
     this.stages = []; this.stageError = ''; this.stageDialogOpen = false;
     this.currency = 'USD';
     await this.refresh();
@@ -29,8 +35,10 @@ export class RecordState {
     this.error = ''; this.notFound = false; this.loading = true;
     try {
       if (!recordId.test(id)) { this.notFound = true; return; }
-      const [d, l, record, stages] = await Promise.all([describe(object), layouts(object), api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`),
+      const [d, l, record, stages, statuses, capabilities] = await Promise.all([describe(object), layouts(object), api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`),
         object === 'Opportunity' ? api<{ records: Stage[] }>(`query?q=${encodeURIComponent('SELECT ApiName, MasterLabel, SortOrder, IsActive, IsClosed, IsWon FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder')}`) : Promise.resolve({ records: [] }),
+        object === 'Lead' ? api<{ records: LeadStatus[] }>(`query?q=${encodeURIComponent(leadStatusQuery)}`) : Promise.resolve({ records: [] }),
+        object === 'Lead' ? Promise.all([api<{ convertLeads: boolean }>(leadPermissionsPath), describe('Account'), describe('Contact')]).catch(() => null) : Promise.resolve(null),
       ]);
       const view = sections(l, 'detail');
       const visible = new Set(view.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
@@ -41,6 +49,8 @@ export class RecordState {
       ]);
       if (version !== this.version) return;
       this.description = d; this.record = { ...record, ...parents.records[0] }; this.sections = view;
+      this.statuses = statuses.records.filter(s => s.IsActive !== false && !d.fields.find(f => f.name === 'Status')?.picklistValues?.some(p => p.value === s.ApiName && !p.active));
+      this.convertLeads = capabilities?.[0].convertLeads ?? false; this.accountCreateable = !!capabilities?.[1].createable; this.contactCreateable = !!capabilities?.[2].createable;
       this.related = related; this.stages = stages.records.filter(s => s.IsActive !== false); this.reloadKey++;
       this.loading = false;
       if (!this.viewRecorded && /^(?:[A-Za-z0-9]{15}|[A-Za-z0-9]{18})$/.test(id) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(d.name)) {
@@ -65,11 +75,11 @@ export class RecordState {
     }
   }
   async saveStage(stage: string): Promise<boolean> {
-    if (this.object !== 'Opportunity' || !this.canEditStage || this.loading || this.savingStage || !this.stages.some(s => s.ApiName === stage)) return false;
+    if (!['Opportunity', 'Lead'].includes(this.object) || !this.canEditStage || this.loading || this.savingStage || !(this.object === 'Lead' ? this.statuses.filter(s => !s.IsConverted) : this.stages).some(s => s.ApiName === stage)) return false;
     const version = this.version;
     this.savingStage = true; this.stageError = '';
     try {
-      await api(`sobjects/Opportunity/${this.id}`, 'PATCH', { StageName: stage });
+      await api(`sobjects/${this.object}/${this.id}`, 'PATCH', { [this.statusField]: stage });
       if (version !== this.version) return false;
       await this.refresh();
       if (this.version !== version + 1) return false;

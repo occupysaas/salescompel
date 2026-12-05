@@ -151,7 +151,12 @@ async function executeCandidateAcceptance(
           ? 1
           : 2;
     });
-  } catch {
+  } catch (error) {
+    // Category only: messages may carry private diagnostics.
+    const code = error instanceof Error ? error.message : "";
+    process.stderr.write(
+      `candidate acceptance: ${/^[A-Z][A-Z_]{1,40}$/.test(code) ? code : "unexpected error"}\n`,
+    );
     return 2;
   }
 }

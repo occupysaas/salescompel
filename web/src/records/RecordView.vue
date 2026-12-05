@@ -6,6 +6,7 @@ import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
 import NotFound from '../app/NotFound.vue';
 import LayoutSection from './LayoutSection.vue';
+import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
 import SalesPath from './SalesPath.vue';
 import RelatedList from './RelatedList.vue';
 import DeleteDialog from './DeleteDialog.vue';
@@ -35,7 +36,8 @@ async function remove() {
   <NotFound v-if="state.notFound" />
   <section v-else :aria-busy="state.loading">
     <div class="p-title"><h1 tabindex="-1"><bdi>{{ title }}</bdi></h1>
-      <RouterLink v-if="state.description?.updateable" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
+      <RouterLink v-if="state.description?.updateable && !state.convertedLead" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
+      <RouterLink v-if="state.canConvert" :to="`/r/Lead/${state.id}/convert`">{{ t('lead.convert') }}</RouterLink>
       <button v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
     </div>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
@@ -45,6 +47,8 @@ async function remove() {
     </p>
     <p v-if="stageErrorLocation(state.stageError, state.stageDialogOpen) === 'record'" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
     <template v-if="state.description">
+      <ConvertedLeadBanner v-if="state.convertedLead" :account-id="state.record.ConvertedAccountId" :contact-id="state.record.ConvertedContactId" :opportunity-id="state.record.ConvertedOpportunityId" />
+      <SalesPath ref="path" v-if="state.object === 'Lead'" mode="lead" :stages="[]" :statuses="state.statuses" :current="String(state.record.Status ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'Status')?.picklistValues" @save="saveStage" />
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />

@@ -1,6 +1,9 @@
+import { analyticsOperations } from "./candidate-openapi-reports.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import {
   layoutOperations,
+  leadConvertOperation,
+  leadPermissionsOperation,
   sessionOperations,
 } from "./candidate-openapi-shell.ts";
 
@@ -13,7 +16,10 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   ...layoutOperations,
+  leadConvertOperation,
+  leadPermissionsOperation,
   ...listViewOperations,
+  ...analyticsOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
@@ -300,6 +306,7 @@ export const candidateOperations: readonly (readonly [
     "Account",
     "Contact",
     "Opportunity",
+    "Lead",
     "OpportunityContactRole",
     "OpportunityShare",
     "Product2",
@@ -334,7 +341,7 @@ export const candidateOperations: readonly (readonly [
     ] as const,
   ]),
   // Plan 38 system-written history and fixed stages expose reads only.
-  ...["OpportunityHistory", "OpportunityStage"].flatMap((o) => [
+  ...["OpportunityHistory", "OpportunityStage", "LeadStatus"].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,
       "get",

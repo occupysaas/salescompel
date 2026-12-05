@@ -123,13 +123,24 @@ func manifest() []change {
 	}
 	sum13 := sha256.Sum256(sql13)
 	m = append(m, change{Entry{13, "search backfill tenant enumeration", hex.EncodeToString(sum13[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql13)); return e }})
-
-	sql14, err := sources.ReadFile("migrations/0014_products.sql")
+	sql14, err := sources.ReadFile("migrations/0014_reports_dashboards.sql")
 	if err != nil {
-		panic("migration: embedded 0014_products.sql unreadable")
+		panic("migration: embedded 0014_reports_dashboards.sql unreadable")
 	}
 	sum14 := sha256.Sum256(sql14)
-	m = append(m, change{Entry{14, "products and price books", hex.EncodeToString(sum14[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql14)); return e }})
+	m = append(m, change{Entry{14, "reports and dashboards", hex.EncodeToString(sum14[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql14)); return e }})
+	sql15, err := sources.ReadFile("migrations/0015_leads.sql")
+	if err != nil {
+		panic("migration: embedded 0015_leads.sql unreadable")
+	}
+	sum15 := sha256.Sum256(sql15)
+	m = append(m, change{Entry{15, "leads", hex.EncodeToString(sum15[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql15)); return e }})
+	sql16, err := sources.ReadFile("migrations/0016_products.sql")
+	if err != nil {
+		panic("migration: embedded 0016_products.sql unreadable")
+	}
+	sum16 := sha256.Sum256(sql16)
+	m = append(m, change{Entry{16, "products and price books", hex.EncodeToString(sum16[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql16)); return e }})
 	return m
 
 }

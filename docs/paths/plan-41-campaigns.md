@@ -30,6 +30,11 @@ Likely to touch:
 - `internal/records`
 - `web/src`
 
+Lead exists in the candidate catalog since Plan 37, including conversion
+links to Account, Contact and optional Opportunity. Campaign member design
+can use this object; Plan 37 full CI acceptance is pending. See the
+[Lead implementation record and gaps](../compat/plan-37-leads-conversion.md).
+
 ## Decisions needed
 
 - None known.

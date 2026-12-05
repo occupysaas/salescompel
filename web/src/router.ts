@@ -1,3 +1,11 @@
+import LeadConvert from './records/LeadConvert.vue';
+import DashboardView from './analytics/DashboardView.vue';
+import DashboardEditor from './analytics/DashboardEditor.vue';
+import AnalyticsHome from './analytics/AnalyticsHome.vue';
+import ReportList from './analytics/ReportList.vue';
+import DashboardList from './analytics/DashboardList.vue';
+import ReportBuilder from './analytics/ReportBuilder.vue';
+import ReportView from './analytics/ReportView.vue';
 import { createRouter, createWebHashHistory } from "vue-router";
 import { nextTick } from "vue";
 import AppFrame from "./app/AppFrame.vue";
@@ -20,8 +28,8 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
+    ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   scrollBehavior: () => ({ top: 0 }),
 });

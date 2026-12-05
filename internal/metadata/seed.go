@@ -105,6 +105,7 @@ func StandardObjects() []Object {
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Searchable: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},
 	}
 	objects = append(objects, OpportunityObjects()...)
+	objects = append(objects, LeadObjects()...)
 	objects = append(objects, ProductObjects()...)
 	return append(objects, SetupObjects()...)
 }
@@ -154,6 +155,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	if e = seedOpportunityStages(ctx, tx, tenant); e != nil {
 		return false, e
 	}
+	if e = seedLeadStatuses(ctx, tx, tenant); e != nil {
+		return false, e
+	}
 	if e = seedStandardPricebook(ctx, tx, tenant); e != nil {
 		return false, e
 	}
@@ -194,12 +198,12 @@ var seededProfiles = []struct {
 // seededGrants are the objects Standard User and Read Only have grants on. The
 // value says whether Standard User may also write them (D39-03).
 var seededGrants = map[string]bool{
-	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true,
+	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true,
 	"Product2": false, "Pricebook2": false, "PricebookEntry": false,
 }
 
 // seedProfiles gives a new tenant the four profiles, each owning one
-// permission set, matching migrations 7, 10 and 14. Standard User and Read
+// permission set, matching migrations 7, 10, 15 and 16. Standard User and Read
 // Only cover the objects of seededGrants; Standard User only reads products,
 // price books and entries, and has no grant on Account.Compat_Text__c.
 func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
@@ -218,8 +222,8 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if _, e = tx.Exec(ctx, "INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($1,$2,$3,$4)", profile, tenant, sp.name, set); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views)
-			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator"); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views,permissions_convert_leads,permissions_run_reports,permissions_create_customize_reports,permissions_create_customize_dashboards,permissions_manage_reports_in_pub_folders,permissions_manage_dashbds_in_pub_folders)
+			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10,$12,$11,$12,$10,$10,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator", sp.name != "Minimum Access", sp.name == "System Administrator" || sp.name == "Standard User"); e != nil {
 			return e
 		}
 		if sp.access == "" {

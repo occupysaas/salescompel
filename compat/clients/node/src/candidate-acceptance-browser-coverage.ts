@@ -1,6 +1,8 @@
 export const connectedBrowserCoverage = [
   "list view sharing journey",
   "search keyboard and recent journey",
+  "lead conversion journey",
+  "report builder and dashboard journey",
   "opportunity journey en_US",
   "opportunity journey iw",
   "opportunity read-only path",

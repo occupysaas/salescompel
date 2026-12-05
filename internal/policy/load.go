@@ -23,7 +23,7 @@ func Revision(ctx context.Context, q Querier, tenant string) (int64, error) {
 	return rev, e
 }
 
-const setColumns = "s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.permissions_manage_public_list_views"
+const setColumns = "s.id,s.permissions_modify_all_data,s.permissions_view_all_data,s.permissions_api_enabled,s.permissions_manage_users,s.permissions_manage_public_list_views,s.permissions_convert_leads,s.permissions_run_reports,s.permissions_create_customize_reports,s.permissions_create_customize_dashboards,s.permissions_manage_reports_in_pub_folders,s.permissions_manage_dashbds_in_pub_folders"
 
 // LoadPermissions returns the union of every permission set assigned to the
 // user (the profile-owned set arrives through its assignment) and the
@@ -84,7 +84,7 @@ func loadSets(ctx context.Context, q Querier, tenant, query, arg string) ([]Perm
 	}
 	sets, e := pgx.CollectRows(rows, func(r pgx.CollectableRow) (PermissionSet, error) {
 		s := PermissionSet{Objects: map[string]ObjectAccess{}, Fields: map[string]FieldAccess{}}
-		return s, r.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers, &s.System.ManagePublicListViews)
+		return s, r.Scan(&s.ID, &s.System.ModifyAllData, &s.System.ViewAllData, &s.System.APIEnabled, &s.System.ManageUsers, &s.System.ManagePublicListViews, &s.System.ConvertLeads, &s.System.RunReports, &s.System.CreateCustomizeReports, &s.System.CreateCustomizeDashboards, &s.System.ManageReportsInPubFolders, &s.System.ManageDashbdsInPubFolders)
 	})
 	if e != nil || len(sets) == 0 {
 		return sets, e

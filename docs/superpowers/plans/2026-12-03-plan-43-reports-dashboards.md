@@ -71,7 +71,7 @@ Issue #33.
   `PermissionsCreateCustomizeDashboards`,
   `PermissionsManageReportsInPubFolders`,
   `PermissionsManageDashbdsInPubFolders`. Defaults: System Administrator
-  all five; Standard User the first three; Read Only `RunReports` only;
+  all five; Standard User `RunReports` and `CreateCustomizeReports` (observed in Task 1, D43-02); Read Only `RunReports` only;
   Minimum Access none; custom permission sets all off.
 - **ID prefixes.** Reports `00O`, dashboards `01Z`.
 - **Acceptance runs in CI only.** Tasks run focused checks: Go tests for

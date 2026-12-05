@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"reflect"
 	"testing"
 
 	"salescompel/internal/metadata"
@@ -143,6 +144,39 @@ func TestManagePublicListViewsUnion(t *testing.T) {
 		want := len(sets) == 2
 		if got := Union(sets...).System().ManagePublicListViews; got != want {
 			t.Fatalf("ManagePublicListViews=%v, want %v", got, want)
+		}
+	}
+}
+
+// spec: fld-01
+func TestReportPermissionsUnion(t *testing.T) {
+	names := []string{"ConvertLeads", "RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders"}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			grant := PermissionSet{}
+			field := reflect.ValueOf(&grant.System).Elem().FieldByName(name)
+			if !field.IsValid() {
+				t.Fatalf("missing system permission %s", name)
+			}
+			field.SetBool(true)
+			for _, sets := range [][]PermissionSet{{}, {{}}, {{}, grant}, {grant, {}}} {
+				got := reflect.ValueOf(Union(sets...).System())
+				for _, other := range names {
+					if want := len(sets) == 2 && other == name; got.FieldByName(other).Bool() != want {
+						t.Errorf("%s with %s: want %v", other, name, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestLeadStatusReadAccess(t *testing.T) {
+	for _, api := range []bool{false, true} {
+		p := Union(PermissionSet{System: SystemPerms{APIEnabled: api}})
+		a := p.Object("LeadStatus")
+		if a.Read != api || a.Create || a.Edit || a.Delete {
+			t.Fatal(api, a)
 		}
 	}
 }

@@ -16,7 +16,7 @@ import (
 
 const productObjectNames = "('Product2','Pricebook2','PricebookEntry','OpportunityLineItem')"
 
-// productUpgrade upgrades two tenants that existed before migration 14.
+// productUpgrade upgrades two tenants that existed before migration 16.
 func productUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	t.Helper()
 	p := testPool(t)
@@ -27,7 +27,7 @@ func productUpgrade(t *testing.T, before func(*pgxpool.Pool)) *pgxpool.Pool {
 	if _, e := p.Exec(ctx, "INSERT INTO tenants VALUES('prod-old'),('prod-other')"); e != nil {
 		t.Fatal(e)
 	}
-	if e := up(ctx, p, manifest()[:13]); e != nil {
+	if e := up(ctx, p, manifest()[:15]); e != nil {
 		t.Fatal(e)
 	}
 	if before != nil {
