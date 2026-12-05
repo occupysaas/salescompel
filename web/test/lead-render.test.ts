@@ -41,7 +41,7 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const labelledInputs = [...formHtml.matchAll(/<label\b[^>]*>[^<]*<input\b[^>]*>/g)];
     assert.ok(inputs.length >= 5); assert.equal(labelledInputs.length, inputs.length);
     conversion.opportunityCreateable = false;
-    assert.doesNotMatch(await render(form, conversion), /name of opportunity|aria-label="Opportunity"|type="checkbox"/i);
+    assert.doesNotMatch(await render(form, conversion), /Opportunity name|aria-label="Opportunity"|type="checkbox"/i);
     state.record.ConvertedOpportunityId = null;
     assert.doesNotMatch(await render(view, state), /href="\/r\/Opportunity\//);
     for (const locale of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {

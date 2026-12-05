@@ -29,18 +29,19 @@ export class LeadConvertState {
     this.lead = {}; this.accountId = ''; this.contactId = ''; this.lookupOptions = {};
     this.doNotCreateOpportunity = false; this.overwriteLeadSource = false;
     try {
-      const [lead, statuses, permissions, account, contact, opportunity, user] = await Promise.all([
+      const [lead, statuses, permissions, account, contact, opportunity, user, leadDescription] = await Promise.all([
         api<RecordData>(`sobjects/Lead/${encodeURIComponent(leadId)}`),
         api<{ records: LeadStatus[] }>(`query?q=${encodeURIComponent(leadStatusQuery)}`),
         api<{ convertLeads: boolean }>(leadPermissionsPath), describe('Account'), describe('Contact'),
-        describe('Opportunity').catch(() => null), bootstrap(),
+        describe('Opportunity').catch(() => null), bootstrap(), describe('Lead'),
       ]);
       if (version !== this.version) return;
       this.lead = lead; this.accountName = String(lead.Company ?? ''); this.opportunityName = this.accountName;
       this.ownerId = user?.id ?? ''; this.convertLeads = permissions.convertLeads;
       this.accountCreateable = !!account.createable; this.contactCreateable = !!contact.createable; this.opportunityCreateable = !!opportunity?.createable;
-      this.convertedStatuses = statuses.records.filter(s => s.IsConverted && s.IsActive !== false).sort((a, b) => (a.SortOrder ?? Infinity) - (b.SortOrder ?? Infinity));
+      this.convertedStatuses = statuses.records.filter(s => s.IsConverted && !leadDescription.fields.find(f => f.name === 'Status')?.picklistValues?.some(p => p.value === s.ApiName && !p.active)).sort((a, b) => (a.SortOrder ?? Infinity) - (b.SortOrder ?? Infinity));
       this.convertedStatus = this.convertedStatuses[0]?.ApiName ?? ''; this.loaded = true;
+      this.loading = false;
       // Lookup suggestions are optional, as in the normal record form; manual IDs remain available.
       await Promise.all(['Account', 'Contact', 'User'].map(async object => {
         try {

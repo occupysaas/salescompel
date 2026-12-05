@@ -54,3 +54,21 @@ test('stale submit cannot overwrite a new load and result', async () => {
   await state.load('new'); await state.submit(); finish(Response.json({ leadId: 'old', accountId: 'a', contactId: 'c', opportunityId: null })); await pending;
   assert.equal(state.result?.leadId, 'new'); assert.equal(state.leadId, 'new'); assert.equal(state.saving, false);
 });
+
+test('inactive converted statuses are excluded using the Lead Status describe picklist', async () => {
+  await setup(true, url => url.endsWith('/sobjects/Lead/describe') ? Response.json({ name: 'Lead', fields: [
+    { name: 'Status', picklistValues: [{ value: 'done', active: false }, { value: 'done2', active: true }] },
+  ] }) : undefined);
+  const state = new LeadConvertState(); await state.load('lead');
+  assert.deepEqual(state.convertedStatuses.map(s => s.ApiName), ['done2']);
+  assert.equal(state.convertedStatus, 'done2');
+});
+test('optional lookup suggestions do not keep a loaded conversion form disabled', async () => {
+  let finish!: (r: Response) => void;
+  let started!: () => void; const ready = new Promise<void>(resolve => { started = resolve; });
+  await setup(true, url => url.includes('FROM Account') ? new Promise(resolve => { finish = resolve; started(); }) : undefined);
+  const state = new LeadConvertState(); const pending = state.load('lead'); await ready;
+  const loadingDuringSuggestions = state.loading; const canConvertDuringSuggestions = state.canConvert;
+  finish(Response.json({ records: [] })); await pending;
+  assert.equal(loadingDuringSuggestions, false); assert.equal(canConvertDuringSuggestions, true);
+});
