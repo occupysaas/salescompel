@@ -1,0 +1,70 @@
+import { api, type RecordData } from '../api.ts';
+import { bootstrap } from '../session.ts';
+import { describe } from './metadata.ts';
+import type { LeadStatus } from './path-state.ts';
+export interface LeadConvertRequest {
+  convertedStatus: string; accountId: string; contactId: string; opportunityName: string;
+  doNotCreateOpportunity: boolean; ownerId: string; overwriteLeadSource: boolean;
+}
+export interface LeadConvertResult { leadId: string; accountId: string; contactId: string; opportunityId: string | null }
+export const leadPermissionsPath = 'candidate/leads/permissions';
+export const leadStatusQuery = 'SELECT ApiName, MasterLabel, SortOrder, IsDefault, IsConverted FROM LeadStatus ORDER BY SortOrder';
+export class LeadConvertState {
+  leadId = ''; lead: RecordData = {}; accountName = ''; opportunityName = ''; ownerId = ''; convertedStatus = '';
+  convertedStatuses: LeadStatus[] = []; doNotCreateOpportunity = false; overwriteLeadSource = false;
+  convertLeads = false; accountCreateable = false; contactCreateable = false; opportunityCreateable = false;
+  loading = false; loaded = false; saving = false; error = ''; result: LeadConvertResult | null = null;
+  lookupOptions: Record<string, { id: string; name: string }[]> = {};
+  private account = ''; private contact = ''; private version = 0;
+  get accountId(): string { return this.account; }
+  set accountId(value: string) { if (this.account !== value) this.contact = ''; this.account = value; }
+  get contactId(): string { return this.contact; }
+  set contactId(value: string) { this.contact = this.account ? value : ''; }
+  get canConvert(): boolean { return this.loaded && !this.lead.IsConverted && this.convertLeads && this.accountCreateable && this.contactCreateable; }
+  get showOpportunity(): boolean { return this.opportunityCreateable && !this.doNotCreateOpportunity; }
+  cancel(): void { this.version++; }
+  async load(leadId: string): Promise<void> {
+    const version = ++this.version;
+    this.leadId = leadId; this.loaded = false; this.loading = true; this.saving = false; this.error = ''; this.result = null;
+    this.lead = {}; this.accountId = ''; this.contactId = ''; this.lookupOptions = {};
+    this.doNotCreateOpportunity = false; this.overwriteLeadSource = false;
+    try {
+      const [lead, statuses, permissions, account, contact, opportunity, user] = await Promise.all([
+        api<RecordData>(`sobjects/Lead/${encodeURIComponent(leadId)}`),
+        api<{ records: LeadStatus[] }>(`query?q=${encodeURIComponent(leadStatusQuery)}`),
+        api<{ convertLeads: boolean }>(leadPermissionsPath), describe('Account'), describe('Contact'),
+        describe('Opportunity').catch(() => null), bootstrap(),
+      ]);
+      if (version !== this.version) return;
+      this.lead = lead; this.accountName = String(lead.Company ?? ''); this.opportunityName = this.accountName;
+      this.ownerId = user?.id ?? ''; this.convertLeads = permissions.convertLeads;
+      this.accountCreateable = !!account.createable; this.contactCreateable = !!contact.createable; this.opportunityCreateable = !!opportunity?.createable;
+      this.convertedStatuses = statuses.records.filter(s => s.IsConverted && s.IsActive !== false).sort((a, b) => (a.SortOrder ?? Infinity) - (b.SortOrder ?? Infinity));
+      this.convertedStatus = this.convertedStatuses[0]?.ApiName ?? ''; this.loaded = true;
+      // Lookup suggestions are optional, as in the normal record form; manual IDs remain available.
+      await Promise.all(['Account', 'Contact', 'User'].map(async object => {
+        try {
+          const result = await api<{ records: { Id: string; Name?: unknown }[] }>(`query?q=${encodeURIComponent(`SELECT Id,Name FROM ${object} ORDER BY Name LIMIT 200`)}`);
+          if (version === this.version) this.lookupOptions[object] = result.records.map(r => ({ id: r.Id, name: String(r.Name ?? r.Id) }));
+        } catch { /* The conversion route authorizes submitted references. */ }
+      }));
+    } catch (e) { if (version === this.version) this.error = e instanceof Error ? e.message : String(e); }
+    finally { if (version === this.version) this.loading = false; }
+  }
+  body(): LeadConvertRequest {
+    return { convertedStatus: this.convertedStatus, accountId: this.accountId, contactId: this.accountId ? this.contactId : '',
+      opportunityName: this.showOpportunity ? this.opportunityName : '', doNotCreateOpportunity: !this.showOpportunity,
+      ownerId: this.ownerId, overwriteLeadSource: !!this.contactId && this.overwriteLeadSource };
+  }
+  async submit(): Promise<LeadConvertResult> {
+    if (!this.canConvert || this.loading || this.saving || !this.convertedStatus) throw new Error('lead.unavailable');
+    const version = this.version;
+    this.saving = true; this.error = '';
+    try {
+      const result = await api<LeadConvertResult>(`candidate/leads/${encodeURIComponent(this.leadId)}/convert`, 'POST', this.body());
+      if (version === this.version) { this.result = result; this.lead.IsConverted = true; }
+      return result;
+    } catch (e) { if (version === this.version) this.error = e instanceof Error ? e.message : String(e); throw e; }
+    finally { if (version === this.version) this.saving = false; }
+  }
+}

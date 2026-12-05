@@ -243,5 +243,22 @@
   "analytics.noAccess": "אין לך גישה לנתונים של דוח זה",
   "analytics.deleted": "דוח זה נמחק",
   "analytics.componentError": "לא ניתן להריץ את הרכיב",
-  "analytics.error": "לא ניתן להריץ את הרכיב"
+  "analytics.error": "לא ניתן להריץ את הרכיב",
+  "lead.convert": "המרת ליד",
+  "lead.converted": "הליד הומר",
+  "lead.account": "חשבון",
+  "lead.contact": "איש קשר",
+  "lead.opportunity": "הזדמנות",
+  "lead.newAccount": "חשבון חדש",
+  "lead.existingAccount": "חשבון קיים (רשות)",
+  "lead.existingContact": "איש קשר קיים (רשות)",
+  "lead.contactNeedsAccount": "יש לבחור חשבון קיים כדי להשתמש באיש קשר קיים.",
+  "lead.overwriteSource": "החלפת מקור הליד של איש הקשר",
+  "lead.options": "אפשרויות המרה",
+  "lead.noOpportunity": "לא ליצור הזדמנות",
+  "lead.opportunityName": "שם ההזדמנות",
+  "lead.convertedStatus": "סטטוס לאחר ההמרה",
+  "lead.owner": "בעל הרשומה",
+  "lead.unavailable": "המרת הליד אינה זמינה.",
+  "lead.back": "חזרה לליד"
 }

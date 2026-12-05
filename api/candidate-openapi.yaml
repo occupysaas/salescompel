@@ -4527,6 +4527,29 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/leads/permissions:
+    get:
+      operationId: candidateLeadPermissions
+      x-source: candidate
+      responses:
+        '200':
+          description: Effective lead conversion permission of the authenticated caller
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [convertLeads]
+                properties:
+                  convertLeads: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
   /services/data/v65.0/candidate/analytics/permissions:
     get:
       operationId: candidateAnalyticsPermissions

@@ -49,3 +49,8 @@ export function dialogTabStops<T extends { type: string; name: string; checked?:
     return control === (group.find(candidate => candidate.checked) ?? group[0]);
   });
 }
+
+export interface LeadStatus { ApiName: string; MasterLabel: string; SortOrder: number | null; IsDefault?: boolean; IsConverted: boolean; IsActive?: boolean }
+export function leadPathSteps(statuses: LeadStatus[], current: string, labels: { value: string; label: string }[] = []): Step[] {
+  return pathSteps(statuses.filter(s => !s.IsConverted).map(s => ({ ...s, IsClosed: false, IsWon: false })), current, labels);
+}

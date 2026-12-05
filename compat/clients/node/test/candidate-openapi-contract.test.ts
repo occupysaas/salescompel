@@ -74,7 +74,7 @@ test("candidateContractProvenance", async () => {
       continue;
     }
     if (
-      /^\/services\/data\/v65\.0\/candidate\/(?:analytics\/permissions|leads\/\{id\}\/convert|sobjects\/\{object\}\/listviews(?:\/\{id\}(?:\/soql)?)?|reports(?:\/(?:fields|run|\{id\}(?:\/run)?))?|dashboards(?:\/\{id\}(?:\/run)?)?)$/.test(
+      /^\/services\/data\/v65\.0\/candidate\/(?:analytics\/permissions|leads\/(?:permissions|\{id\}\/convert)|sobjects\/\{object\}\/listviews(?:\/\{id\}(?:\/soql)?)?|reports(?:\/(?:fields|run|\{id\}(?:\/run)?))?|dashboards(?:\/\{id\}(?:\/run)?)?)$/.test(
         path,
       )
     ) {

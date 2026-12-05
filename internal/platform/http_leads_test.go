@@ -60,3 +60,24 @@ func TestHTTPLeadConvert(t *testing.T) {
 	}
 	failure("POST", id, valid, f.token, 400, "CANNOT_UPDATE_CONVERTED_LEAD")
 }
+
+func TestHTTPLeadPermissions(t *testing.T) {
+	f := newWriteFixture(t)
+	for _, profile := range []string{"System Administrator", "Standard User", "Read Only", "Minimum Access"} {
+		t.Run(profile, func(t *testing.T) {
+			actor := f.readFixture
+			if profile != "System Administrator" {
+				actor = f.newUser("lead-perms-"+profile, profile)
+			}
+			if profile == "Minimum Access" {
+				set := f.created("PermissionSet", `{"Name":"LeadAPIOnly","Label":"Lead API only","PermissionsApiEnabled":true}`)
+				f.created("PermissionSetAssignment", `{"AssigneeId":"`+actor.user+`","PermissionSetId":"`+set+`"}`)
+			}
+			got := lvRequest(t, actor, "GET", "candidate/leads/permissions", nil, 200).(map[string]any)
+			if len(got) != 1 || got["convertLeads"] != (profile == "System Administrator" || profile == "Standard User") {
+				t.Fatal(got)
+			}
+			lvRequest(t, actor, "POST", "candidate/leads/permissions", nil, 405)
+		})
+	}
+}

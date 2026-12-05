@@ -240,5 +240,22 @@
   "analytics.noAccess": "Você não tem acesso aos dados deste relatório",
   "analytics.deleted": "Este relatório foi excluído",
   "analytics.componentError": "Não foi possível executar o componente",
-  "analytics.error": "Não foi possível executar o componente"
+  "analytics.error": "Não foi possível executar o componente",
+  "lead.convert": "Converter lead",
+  "lead.converted": "Lead convertido",
+  "lead.account": "Conta",
+  "lead.contact": "Contato",
+  "lead.opportunity": "Oportunidade",
+  "lead.newAccount": "Nova conta",
+  "lead.existingAccount": "Conta existente (opcional)",
+  "lead.existingContact": "Contato existente (opcional)",
+  "lead.contactNeedsAccount": "Escolha uma conta existente para usar um contato existente.",
+  "lead.overwriteSource": "Substituir a origem do lead do contato",
+  "lead.options": "Opções de conversão",
+  "lead.noOpportunity": "Não criar uma oportunidade",
+  "lead.opportunityName": "Nome da oportunidade",
+  "lead.convertedStatus": "Status após a conversão",
+  "lead.owner": "Proprietário do registro",
+  "lead.unavailable": "A conversão de leads não está disponível.",
+  "lead.back": "Voltar ao lead"
 }

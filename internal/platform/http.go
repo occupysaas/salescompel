@@ -296,6 +296,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveListViews(s, ctx, p, w, r, parts, false)
 			return
 		}
+		if len(parts) == 3 && parts[0] == "candidate" && parts[1] == "leads" && parts[2] == "permissions" {
+			serveLeadPermissions(s, ctx, p, w, r)
+			return
+		}
 		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
 			return

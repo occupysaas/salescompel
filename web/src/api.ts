@@ -91,7 +91,7 @@ export async function api<T>(
         try {
           const errors = await response.json();
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
           // Other routes can include private values; their raw messages stay here.
           const match = code === 'FIELD_INTEGRITY_EXCEPTION' && typeof errors[0]?.message === 'string'

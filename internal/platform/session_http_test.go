@@ -111,6 +111,8 @@ func TestSessionStartRejectsForeignReturn(t *testing.T) {
 func TestSessionStartAcceptsAppReturns(t *testing.T) {
 	s, g, n := tokenFixture(t)
 	for route, want := range map[string]string{
+		"#/r/Lead/00Q000000000001AAA/convert":            "/#/r/Lead/00Q000000000001AAA/convert",
+		"#/r/Lead/x/convert/y":                           "/#/",
 		"#/analytics":                                    "/#/analytics",
 		"#/analytics/reports":                            "/#/analytics/reports",
 		"#/analytics/reports/new":                        "/#/analytics/reports/new",

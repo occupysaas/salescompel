@@ -51,6 +51,7 @@ func TestHTTPReportsOpenAPI(t *testing.T) {
 		return out
 	}
 	exchange("GET", "candidate/analytics/permissions", nil, 200)
+	exchange("GET", "candidate/leads/permissions", nil, 200)
 	input := httpReportInput()
 	id := exchange("POST", reportsPath, input, 201)["id"].(string)
 	exchange("GET", reportsPath+"?folder=Private&q=HTTP", nil, 200)

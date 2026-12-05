@@ -76,3 +76,20 @@ func serveLeadConvert(s *Store, ctx context.Context, p Principal, w http.Respons
 	}
 	writeJSON(w, 200, map[string]any{"leadId": result.LeadID, "accountId": result.AccountID, "contactId": result.ContactID, "opportunityId": result.OpportunityID})
 }
+
+// Candidate capability discovery; conversion still authorizes every write.
+func serveLeadPermissions(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request) {
+	if !method(w, r, "GET") {
+		return
+	}
+	var allowed bool
+	err := s.within(ctx, p, func(s *Store, p Principal) error {
+		allowed = p.Perms.System().ConvertLeads
+		return nil
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"convertLeads": allowed})
+}
