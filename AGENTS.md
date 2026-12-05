@@ -41,8 +41,9 @@ Show every item with one status, using the rules in
   "maintainer-only (needs #23)". Offer it only when the person is the
   maintainer.
 
-Independent items ignore the track rule and don't count toward it: Plan 31,
-every `track:c` item and Plan 47 (which is labeled `track:d`, like 44–46).
+Independent items ignore the track rule and don't count toward it: Plans 31
+and 51 (`track:w`), every `track:c` and `track:o` item, and Plan 47 (which is
+labeled `track:d`, like 44–46).
 
 Then ask which item to work on. List the free items first.
 
