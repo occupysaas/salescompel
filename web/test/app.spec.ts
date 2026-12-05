@@ -26,12 +26,15 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await screenshots(page, `home-${locale}`);
     await page.locator('.p-nav-group').first().click();
-    const leadsText = messagesFor(locale)['preview.nav.leads'];
-    const leads = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${leadsText}$`) }) }).first();
-    await expect(leads.locator('span').first()).toHaveText(leadsText);
-    await expect(leads).toBeDisabled();
-    await expect(leads).toHaveAttribute('aria-disabled', 'true');
-    await expect(leads.locator('.p-planned-tag')).toBeVisible();
+    const productsText = messagesFor(locale)['preview.nav.products'];
+    const products = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${productsText}$`) }) }).first();
+    await expect(products.locator('span').first()).toHaveText(productsText);
+    await expect(products).toBeDisabled();
+    await expect(products).toHaveAttribute('aria-disabled', 'true');
+    await expect(products.locator('.p-planned-tag')).toBeVisible();
+    const leads = page.locator('nav ul.p-nav-children').first().getByRole('link', { name: messagesFor(locale)['preview.nav.leads'], exact: true });
+    await expect(leads).toBeVisible();
+    await expect(leads).toHaveAttribute('href', '#/o/Lead');
     await page.locator('nav a[href="#/o/Account"]').first().click();
     const header = page.getByRole('columnheader').first();
     await expect(header).toHaveAttribute('aria-sort', 'ascending');

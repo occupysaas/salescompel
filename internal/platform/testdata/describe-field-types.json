@@ -1117,7 +1117,7 @@
     "deprecatedAndHidden": false,
     "field": "ConvertedAccountId",
     "relationshipName": "ConvertedLeads",
-    "restrictedDelete": true
+    "restrictedDelete": false
    },
    {
     "cascadeDelete": false,
@@ -1992,7 +1992,7 @@
     "deprecatedAndHidden": false,
     "field": "ConvertedContactId",
     "relationshipName": "ConvertedLeads",
-    "restrictedDelete": true
+    "restrictedDelete": false
    },
    {
     "cascadeDelete": true,
