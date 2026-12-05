@@ -17,7 +17,7 @@ The new leads capability uses standard record, query, search, reporting and
 sharing services. It extends the application shell with a Leads tab and status
 path. Assignment rules, auto-response, web-to-lead, person accounts and
 campaign influence remain outside this plan. The compatibility record tracks
-the ten narrower conversion and metadata gaps.
+the narrower conversion and metadata gaps.
 
 ## Impact
 

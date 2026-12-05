@@ -1,0 +1,28 @@
+{
+  "schema_version": "devgate.openspec.package/v1",
+  "package_id": "salescompel.plan-37-leads-conversion",
+  "package_version": "1.0.0",
+  "normative_inventory": [
+    {
+      "path": "specs/leads/spec.md",
+      "kind": "normative",
+      "digest": "sha256:107569bb92c9d991b087596619ed61879e3cf795c46cace05bf2a2a2786962ad"
+    },
+    {
+      "path": "proposal.md",
+      "kind": "normative",
+      "digest": "sha256:c3c1ae483d1951a8a92cad4002130edc82c62063de7a62af0428beae5c041830"
+    },
+    {
+      "path": "design.md",
+      "kind": "normative",
+      "digest": "sha256:684d925c5790a87273965aafa3f651b445c5706f2bed1a5fe02b330ffe864b6a"
+    },
+    {
+      "path": "tasks.md",
+      "kind": "informative",
+      "digest": "sha256:f411e18e9352df02ce82bb03c735297fa4cae094aa76f56c48d30750fd622fe1"
+    }
+  ],
+  "imports": []
+}

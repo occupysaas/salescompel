@@ -24,9 +24,9 @@ and D37-07, filtering mapped fields by destination field security. Use ordinary
 record creation and tracked-field history. Require Read on an existing account
 and Edit on an existing contact belonging to it. Preserve the account's blank
 fields too. Only overwrite the contact's LeadSource when requested. Without a
-contactId create a contact. Use AccountSource and Opportunity.ContactId when
-their respective catalogs contain them. Create the primary contact role even
-when the opportunity has a direct contact reference.
+contactId create a contact. Skip AccountSource and Opportunity.ContactId because the
+candidate catalog lacks both fields (G37-11). Link the opportunity to its
+contact through the primary contact role.
 
 Set the conversion fields and Status together as the final internal write.
 A late validation, permission or write failure rolls back every change.

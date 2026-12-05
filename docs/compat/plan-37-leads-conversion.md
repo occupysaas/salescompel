@@ -16,7 +16,7 @@ Pending. No release-note review was performed in this capture.
 
 For the following differences, **observation overrides the approved spec**:
 
-- Seed the five D37-01 statuses in capture order. A converted status on create is accepted. On create or update, setting Status alone never converts a lead. The reference also accepted an unknown status on create. The candidate applies ordinary catalog picklist validation to unknown values.
+- Seed the five D37-01 statuses in capture order. A converted status on create is accepted. On create or update, setting Status alone never converts a lead. The reference also accepted an unknown status on create. The candidate rejects an unknown status only when the picklist is restricted.
 - Omit MobilePhone from Lead and its mapping (G37-10).
 - Use the D37-05 codes, including the cross-reference permission error. Remove identifying details from the repeated-conversion message.
 - Permit deletion of converted leads through normal delete access. The admin delete succeeded. Applying the same rule to other callers is assumed.
@@ -86,7 +86,7 @@ Observed in Lead describe, in display order. All entries are active and none is 
 
 ### D37-04 Defaults
 
-Organization.DefaultLeadAccess was ReadEditTransfer (observed, SOQL). The candidate represents it as Edit. Profile-owned PermissionSet queries supplied the observed rows.
+The reference org default for Organization.DefaultLeadAccess was ReadEditTransfer (observed, SOQL). The candidate represents it as Edit. Profile-owned PermissionSet queries supplied the observed rows.
 
 | Profile | Lead Read / Create / Edit / Delete | View All / Modify All | PermissionsConvertLeads | Status |
 | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ Observed rows come from admin REST writes or SOAP conversion. Assumed rows follo
 | --- | --- | --- | --- |
 | PATCH converted lead | CANNOT_UPDATE_CONVERTED_LEAD | cannot reference converted lead | observed |
 | DELETE converted lead | Success | Admin delete succeeded. Normal delete access governs the candidate. | observed as admin only |
-| Convert again | CANNOT_UPDATE_CONVERTED_LEAD | Reference: “This lead was already converted to the contact &lt;Contact Name&gt; on &lt;date&gt;.” Candidate: “This lead was already converted.” | observed, candidate message redacted |
+| Convert again | CANNOT_UPDATE_CONVERTED_LEAD | Reference: `This lead was already converted to the contact <Contact Name> on <date>.` Candidate: “This lead was already converted.” | observed, candidate message redacted |
 | Non-converted convertedStatus | INVALID_STATUS | invalid convertedStatus: New (field Status, substitute the supplied value) | observed |
 | Missing convertedStatus | REQUIRED_FIELD_MISSING | convertedStatus is required. (field Status) | observed |
 | Missing Convert Leads | INSUFFICIENT_ACCESS | You don't have permission to convert leads. | assumed |
@@ -119,11 +119,13 @@ Conversion probes compared the resulting records through public interfaces. Addr
 
 | Target | Mapping and reuse | Status |
 | --- | --- | --- |
-| New Account | Company → Name, address parts → corresponding Billing fields, Phone, Website, Industry, AnnualRevenue, NumberOfEmployees. LeadSource → AccountSource when the target exists in the candidate catalog. Description stayed empty. | observed; Rating unavailable on reference Account |
+| New Account | Company → Name, address parts → corresponding Billing fields, Phone, Website, Industry, AnnualRevenue, NumberOfEmployees. LeadSource → AccountSource. Description stayed empty. | observed; Rating unavailable on reference Account |
 | New Contact | Salutation, FirstName, LastName, Title, Email, Phone, Description, LeadSource, address parts → corresponding Mailing fields. AccountId points to the conversion account. | observed |
-| New Opportunity | AccountId and ContactId point to conversion targets. Copy LeadSource. Use ContactId when present in the candidate catalog. Description stayed empty. | observed |
+| New Opportunity | AccountId and ContactId point to conversion targets. LeadSource was copied. Description stayed empty. | observed |
 | Existing Account | Blank Phone filled from Lead, Name retained. Candidate only reads this account. | observed (G37-09) |
 | Existing Contact | overwriteLeadSource=true replaced LeadSource with the lead’s value. Other fields in the probe stayed unchanged. Candidate updates only LeadSource when requested. | observed |
+
+The candidate catalog omits AccountSource and Opportunity.ContactId. Conversion skips both fields and records the opportunity’s contact through its primary contact role (G37-11).
 
 ### D37-07 Opportunity defaults on conversion
 
@@ -157,3 +159,4 @@ Conversion probes compared the resulting records through public interfaces. Addr
 | G37-08 Importing converted leads | Reference IsConverted is createable. Candidate reports false and rejects client writes. |
 | G37-09 Filling blank fields of an existing account on conversion | Candidate preserves all existing account fields, including blanks. |
 | G37-10 MobilePhone | Absent from the reference Lead. Candidate omits it from seeds and mapping. |
+| G37-11 AccountSource and Opportunity.ContactId not in the catalog | Conversion skips these two reference mappings. |
