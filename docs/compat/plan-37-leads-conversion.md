@@ -1,5 +1,8 @@
 # Plan 37 — Leads and conversion: observations and decisions
 
+Plan 37 implements the candidate Lead object, conversion service and Leads web
+flow. Full CI acceptance is pending.
+
 [Approved design](../superpowers/specs/2026-12-04-plan-37-leads-conversion-design.md) · [OpenSpec contract](../../openspec/changes/plan-37-leads-conversion/specs/leads/spec.md) · [Clean-room policy](../../CLEAN_ROOM.md)
 
 ## Reference review (2026-12-04)
@@ -123,9 +126,9 @@ Conversion probes compared the resulting records through public interfaces. Addr
 | New Contact | Salutation, FirstName, LastName, Title, Email, Phone, Description, LeadSource, address parts → corresponding Mailing fields. AccountId points to the conversion account. | observed |
 | New Opportunity | AccountId and ContactId point to conversion targets. LeadSource was copied. Description stayed empty. | observed |
 | Existing Account | Blank Phone filled from Lead, Name retained. Candidate only reads this account. | observed (G37-09) |
-| Existing Contact | overwriteLeadSource=true replaced LeadSource with the lead’s value. Other fields in the probe stayed unchanged. Candidate updates only LeadSource when requested. | observed |
+| Existing Contact | overwriteLeadSource=true replaced LeadSource with the lead’s value. Other fields in the probe stayed unchanged. Candidate accepts overwriteLeadSource but currently changes no fields (G37-12). | observed |
 
-The candidate catalog omits AccountSource and Opportunity.ContactId. Conversion skips both fields and records the opportunity’s contact through its primary contact role (G37-11).
+The candidate catalog omits AccountSource, Opportunity.ContactId and Contact.LeadSource. Conversion skips these fields and records the opportunity’s contact through its primary contact role (G37-11, G37-12).
 
 ### D37-07 Opportunity defaults on conversion
 
@@ -145,6 +148,133 @@ The candidate catalog omits AccountSource and Opportunity.ContactId. Conversion 
 | --- | --- | --- |
 | Caller cannot read a source field or edit a mapped destination field | Treat unreadable source values as empty and omit unwritable target fields. Normal create validation still applies. A failing create rolls back the transaction. | assumed, approved design; restricted-user conversion unobserved |
 
+## Implementation record
+
+The paths and test names below describe the implementation at HEAD. These
+are candidate proofs, not additional Salesforce observations. Tasks 2–7 added
+the focused tests and CI journeys; full CI acceptance is pending. The API
+and browser journeys below are registered for CI, with runtime results
+awaiting that run.
+
+### Catalog, storage and permissions
+
+- [seed_lead.go](../../internal/metadata/seed_lead.go) and
+  [seed_lead_statuses.go](../../internal/metadata/seed_lead_statuses.go) define
+  Lead and the five ordered LeadStatus rows. Lead is queryable, searchable
+  and writable; LeadStatus is read-only. Evidence:
+  [seed_lead_test.go](../../internal/metadata/seed_lead_test.go),
+  `TestLeadSeed` and `TestLeadStatuses`;
+  [lead_catalog_test.go](../../internal/platform/lead_catalog_test.go),
+  `TestLeadCatalogQueries` and `TestLeadCatalogWrites`.
+- [0015_leads.sql](../../internal/migration/migrations/0015_leads.sql)
+  upgrades existing tenants, including catalog, storage, grants, layout and
+  list view. New-tenant layout and list-view seeds live in
+  [layout/seed.go](../../internal/layout/seed.go) and
+  [listviewseed/builtin.go](../../internal/listviewseed/builtin.go).
+  Evidence: [leads_test.go](../../internal/migration/leads_test.go),
+  `TestLeadsUpgrade`. Migration numbering is rechecked at merge.
+- [permissions.go](../../internal/policy/permissions.go) and
+  [load.go](../../internal/policy/load.go) carry ConvertLeads;
+  [seed_setup.go](../../internal/metadata/seed_setup.go) seeds its setup
+  exposure and [seed_sharing.go](../../internal/metadata/seed_sharing.go)
+  sets Lead OWD to Edit. System Administrator and Standard User get Convert
+  Leads; Read Only and Minimum Access do not. Evidence:
+  [lead_catalog_test.go](../../internal/platform/lead_catalog_test.go),
+  `TestLeadProfileDefaults`;
+  [lead_convert_access_test.go](../../internal/platform/lead_convert_access_test.go),
+  `TestConvertLeadSharingPrerequisite` and `TestConvertAccess`.
+
+### Writes and conversion
+
+- [lead.go](../../internal/records/lead.go) locks the Lead row for updates
+  and conversion. Ordinary Status assignment does not convert a lead;
+  client writes cannot set conversion fields. Converted-lead updates fail,
+  while normal delete access still applies. Evidence:
+  [lead_write_test.go](../../internal/platform/lead_write_test.go),
+  `TestLeadWrites`; [lead_test.go](../../internal/records/lead_test.go),
+  `TestMarkConverted`.
+- [lead_convert.go](../../internal/records/lead_convert.go) and
+  [lead_mapping.go](../../internal/records/lead_mapping.go) perform conversion
+  in the caller's transaction: validate active converted status, require
+  Convert Leads and Lead edit access, check reused references, create or
+  reuse targets, create the primary contact role and mark the Lead converted.
+  Mapping respects source read and destination field access. New records
+  use the requested active user owner or caller, and opportunities use the
+  first active open stage by SortOrder and UTC calendar-quarter end.
+  Evidence: [lead_convert_test.go](../../internal/platform/lead_convert_test.go),
+  `TestConvertNewRecords`, `TestConvertExistingAccountAndContact`,
+  `TestConvertDoNotCreateOpportunity` and `TestConvertTwice`;
+  [lead_convert_access_test.go](../../internal/platform/lead_convert_access_test.go),
+  `TestConvertValidation`, `TestConvertAccess`, `TestConvertFieldSecurity`
+  and `TestConvertExistingAccountReadOnly`;
+  [lead_source_test.go](../../internal/records/lead_source_test.go),
+  `TestConvertUnreadableLeadSourceKeepsContact` (injects a test-only catalog field).
+- [lead_convert_atomic_test.go](../../internal/platform/lead_convert_atomic_test.go)
+  covers late-failure rollback (`TestConvertRollsBack`), concurrent conversion
+  (`TestConvertConcurrent`), owner/stage selection
+  (`TestConvertOwnerAndTenantStage`) and search synchronization
+  (`TestConvertSearchIndex`). R17: the rollback test creates an optional
+  custom Opportunity field, then injects required-field metadata only in
+  its isolated test tenant. Schema administration forbids required custom
+  fields on standard objects; this seam does not add that production feature.
+- R15: converted-into records may be deleted under normal access. Their
+  foreign keys use `ON DELETE SET NULL` in the migration and new-tenant
+  schema, leaving the Lead converted and its corresponding links null.
+  The reference capture proves deletion succeeds, but does not establish
+  whether it retains dangling IDs. Evidence:
+  [lead_convert_atomic_test.go](../../internal/platform/lead_convert_atomic_test.go),
+  `TestConvertDeleteTargets`;
+  [leads_delete_test.go](../../internal/migration/leads_delete_test.go),
+  `TestLeadsDeleteConvertedTargets`.
+
+### API, web and CI coverage
+
+- [http_leads.go](../../internal/platform/http_leads.go) serves
+  `POST /services/data/v65.0/candidate/leads/{id}/convert` with strict
+  camelCase JSON, the four target/result IDs (opportunityId may be null),
+  and the normal error envelope. It also serves
+  `GET /services/data/v65.0/candidate/leads/permissions` for caller capability
+  discovery. [candidate-openapi.yaml](../../api/candidate-openapi.yaml)
+  declares these candidate routes and the Lead/LeadStatus sObject surfaces.
+  Evidence: [http_leads_test.go](../../internal/platform/http_leads_test.go),
+  `TestHTTPLeadConvert` and `TestHTTPLeadPermissions`.
+- [navigation.ts](../../web/src/app/navigation.ts) activates Sales → Leads
+  at `/o/Lead` from the caller's queryable catalog.
+  [SalesPath.vue](../../web/src/records/SalesPath.vue),
+  [path-state.ts](../../web/src/records/path-state.ts) and
+  [record-state.ts](../../web/src/records/record-state.ts) provide the
+  non-converted status path and permission-aware Convert action.
+  [LeadConvertForm.vue](../../web/src/records/LeadConvertForm.vue) and
+  [lead-convert-state.ts](../../web/src/records/lead-convert-state.ts)
+  provide new/reused targets, active converted-status selection, owner and
+  optional opportunity controls, server errors and linked results via
+  [ConvertedLeadBanner.vue](../../web/src/records/ConvertedLeadBanner.vue).
+  Labels are localized in the five `locales/messages` catalogs. Evidence:
+  [navigation.test.ts](../../web/test/navigation.test.ts),
+  `live destinations follow the queryable catalog without changing the inventory`;
+  [lead-path.test.ts](../../web/test/lead-path.test.ts),
+  `Lead steps exclude inactive and converted statuses, sort and use API labels`;
+  [lead-record-state.test.ts](../../web/test/lead-record-state.test.ts),
+  `Lead path loads API statuses once, updates Status and becomes read-only after conversion`;
+  [lead-convert-state.test.ts](../../web/test/lead-convert-state.test.ts),
+  `conversion defaults use Company, current user and first converted status by SortOrder`
+  and `inactive converted statuses are excluded using the Lead Status describe picklist`;
+  [lead-render.test.ts](../../web/test/lead-render.test.ts),
+  `Lead actions, converted links, keyboard path and conversion form labels render accessibly`.
+- [candidate-leads.ts](../../compat/clients/node/src/candidate-leads.ts)
+  registers admin and Standard User conversion with SOQL target/role/Lead
+  readback, Read Only denial and converted-update refusal. Converted status
+  lookup orders by SortOrder. Registration lives in
+  [candidate-oauth-worker.ts](../../compat/clients/node/src/candidate-oauth-worker.ts)
+  and [candidate-acceptance-contract.ts](../../compat/clients/node/src/candidate-acceptance-contract.ts).
+  Offline helper evidence: [candidate-leads.test.ts](../../compat/clients/node/test/candidate-leads.test.ts),
+  `SOQL read-back requires exactly one row and exact field values` and
+  `cleanup attempts every fixture in dependency order and labels failures`.
+  [leads.spec.ts](../../web/test/leads.spec.ts), `lead conversion journey`,
+  covers browser conversion, the opportunity link and its primary contact
+  role. This browser suite and full candidate acceptance run in CI only;
+  they were not run locally for this documentation task.
+
 ## Gaps
 
 | Gap | Candidate boundary |
@@ -160,3 +290,4 @@ The candidate catalog omits AccountSource and Opportunity.ContactId. Conversion 
 | G37-09 Filling blank fields of an existing account on conversion | Candidate preserves all existing account fields, including blanks. |
 | G37-10 MobilePhone | Absent from the reference Lead. Candidate omits it from seeds and mapping. |
 | G37-11 AccountSource and Opportunity.ContactId not in the catalog | Conversion skips these two reference mappings. |
+| G37-12 Contact.LeadSource not in the catalog | Conversion omits this mapping; overwriteLeadSource is accepted but has no effect (R16). |

@@ -210,7 +210,16 @@ Tax Rates · Tax Treatment Items · Tax Treatments · User Provisioning Requests
 Video Call Participants · Video Calls · Voice Calls · Work Plan Templates ·
 Work Plans · Work Step Templates · Your Account
 
-## SalesCompel implementation status (2026-12-02)
+## SalesCompel implementation status (2026-12-04)
+
+Plan 37 makes **Sales → Leads** live when the caller's queryable catalog
+includes Lead. It opens `/o/Lead`, with create/detail routes, a status path
+and permission-aware Convert action at `/r/Lead/:id/convert`. Converted
+records show links to the resulting Account, Contact and optional
+Opportunity. Plan 37 seeds an All Open Leads saved list view on the object
+page. The reference sub-menu entries above are not separate navigation
+entries; My Unread Leads and Today's Leads are not supplied by this plan.
+See the [Plan 37 implementation record and pending CI coverage](../plan-37-leads-conversion.md).
 
 Plan 38 makes **Sales → Opportunities** live when the caller's queryable
 catalog includes Opportunity. It opens `/o/Opportunity`, with record/create
