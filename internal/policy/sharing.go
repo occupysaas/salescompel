@@ -64,7 +64,7 @@ func (s *Sharing) Access(o metadata.Object) string {
 
 // ControllingField is the field whose parent controls o's access when o is
 // ControlledByParent: Contact.AccountId, OpportunityId on opportunity
-// roles/history, or a master-detail field.
+// roles/history/line items, or a master-detail field.
 func ControllingField(o metadata.Object) (metadata.Field, bool) {
 	for _, f := range o.Fields {
 		if f.Options.Kind == fieldtype.MasterDetail && len(f.ReferenceTo) == 1 {
@@ -75,7 +75,7 @@ func ControllingField(o metadata.Object) (metadata.Field, bool) {
 	switch strings.ToLower(o.Name) {
 	case "contact":
 		parentField = "AccountId"
-	case "opportunitycontactrole", "opportunityhistory":
+	case "opportunitycontactrole", "opportunityhistory", "opportunitylineitem":
 		parentField = "OpportunityId"
 	}
 	if parentField != "" {

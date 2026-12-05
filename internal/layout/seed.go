@@ -9,9 +9,10 @@ import (
 )
 
 // SeedDefaults follows metadata.SeedTenant in the provisioning transaction.
-// Existing layouts, including administrator edits, are preserved.
+// Existing layouts, including administrator edits, are preserved. A default
+// layout is named after the object's label, which is how Resolve finds it.
 func SeedDefaults(ctx context.Context, tx pgx.Tx, tenant string) error {
-	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead"} {
+	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead", "Product2", "Pricebook2"} {
 		id, e := recordid.New("00h")
 		if e != nil {
 			return e
@@ -21,8 +22,8 @@ func SeedDefaults(ctx context.Context, tx pgx.Tx, tenant string) error {
 			return e
 		}
 		_, e = tx.Exec(ctx, `INSERT INTO sc_setup.layouts(tenant_id,id,object_id,name,body)
- SELECT $1,$2,id,$3,$4 FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name=$5
- ON CONFLICT(tenant_id,object_id,name) DO NOTHING`, tenant, id, object+" Layout", raw, object)
+ SELECT $1,$2,id,label||' Layout',$3 FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name=$4
+ ON CONFLICT(tenant_id,object_id,name) DO NOTHING`, tenant, id, raw, object)
 		if e != nil {
 			return e
 		}

@@ -214,7 +214,11 @@ func TestSearchBackfill(t *testing.T) {
 		if _, e := s.pool.Exec(ctx, "DELETE FROM sc_search.backfill WHERE tenant_id=$1", principal.Tenant); e != nil {
 			t.Fatal(e)
 		}
-		// More than one batch, with no preexisting index rows.
+		// More than one batch, with no preexisting index rows. The seeded standard
+		// price book (Plan 39) is indexed with the catalog, so its row goes first.
+		if _, e := s.pool.Exec(ctx, "DELETE FROM sc_search.field_terms WHERE tenant_id=$1", principal.Tenant); e != nil {
+			t.Fatal(e)
+		}
 		_, e := s.pool.Exec(ctx, `INSERT INTO accounts(tenant_id,id,name) SELECT $1,'001'||lpad(n::text,12,'0')||'AAA',$2 FROM generate_series(1,1001) n`, principal.Tenant, fmt.Sprintf("Backfill%d", i))
 		if e != nil {
 			t.Fatal(e)
@@ -231,7 +235,7 @@ func TestSearchBackfill(t *testing.T) {
 	}
 	for _, principal := range []Principal{p, other} {
 		var count int
-		if e = s.pool.QueryRow(ctx, "SELECT count(*) FROM sc_search.field_terms WHERE tenant_id=$1 AND field_class='name'", principal.Tenant).Scan(&count); e != nil || count != 1001 {
+		if e = s.pool.QueryRow(ctx, "SELECT count(*) FROM sc_search.field_terms WHERE tenant_id=$1 AND field_class='name'", principal.Tenant).Scan(&count); e != nil || count != 1002 {
 			t.Fatal(count, e)
 		}
 		if e = s.pool.QueryRow(ctx, "SELECT count(*) FROM sc_search.backfill WHERE tenant_id=$1", principal.Tenant).Scan(&count); e != nil || count != 1 {

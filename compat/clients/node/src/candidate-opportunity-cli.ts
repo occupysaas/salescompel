@@ -6,11 +6,10 @@ type Run = (
 
 // The login is awaited before any data operation can be obtained. The caller
 // supplies sfAs with its private SF_ACCESS_TOKEN environment; tokens aren't args.
-export async function opportunityCli(run: Run, runId: string, url: string) {
-  const alias = "p38-admin-" + runId;
+export async function recordCli(run: Run, alias: string, url: string) {
   const execute = async (args: string[]) => {
     const response = await run(args);
-    assert.equal(response.exit, 0, "Opportunity CLI command succeeds");
+    assert.equal(response.exit, 0, "CLI command succeeds");
     return response.json.result;
   };
   await execute([
@@ -25,24 +24,36 @@ export async function opportunityCli(run: Run, runId: string, url: string) {
   ]);
   const target = ["--target-org", alias, "--api-version", "65.0"];
   return {
-    create: async (name: string) =>
+    create: async (object: string, values: string) =>
       (await execute([
         "data",
         "create",
         "record",
         ...target,
         "-s",
-        "Opportunity",
+        object,
         "--values",
-        `Name='${name}' StageName=Qualify CloseDate=2026-12-31`,
+        values,
       ])) as { id: string; success: boolean },
-    query: async (id: string) =>
-      (await execute([
-        "data",
-        "query",
-        ...target,
-        "--query",
+    query: async (soql: string) =>
+      (await execute(["data", "query", ...target, "--query", soql])) as {
+        records: Record<string, any>[];
+        totalSize: number;
+      },
+  };
+}
+
+export async function opportunityCli(run: Run, runId: string, url: string) {
+  const cli = await recordCli(run, "p38-admin-" + runId, url);
+  return {
+    create: (name: string) =>
+      cli.create(
+        "Opportunity",
+        `Name='${name}' StageName=Qualify CloseDate=2026-12-31`,
+      ),
+    query: (id: string) =>
+      cli.query(
         `SELECT Id, Name, StageName FROM Opportunity WHERE Id = '${id}'`,
-      ])) as { records: Record<string, any>[]; totalSize: number },
+      ),
   };
 }

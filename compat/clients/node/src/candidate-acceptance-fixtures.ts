@@ -103,7 +103,7 @@ export async function recordFixtureEvent(path: string, e: FixtureEvent) {
     !/^[a-f0-9]{24}$/.test(e.runId) ||
     !e.operationId ||
     (e.resource !== undefined && e.resource !== "listview") ||
-    !/^(Account|Contact|Opportunity|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
+    !/^(Account|Contact|Opportunity|Product2|Pricebook2|[A-Za-z][A-Za-z0-9_]*__c)$/.test(
       e.object,
     ) ||
     !["admin", "restricted", "other"].includes(e.principal) ||
@@ -200,13 +200,23 @@ export async function cleanupFixtures(
         const absent = await request(c, e.principal, path);
         if (absent.status !== 404) throw new Error("CLEANUP");
         await recordFixtureEvent(c.fixtureJournal, { ...e, kind: "absent" });
-        if (e.object === "Opportunity" && !e.resource) {
-          // Children are system-written or unnamed; their journaled parent owns cleanup.
-          for (const child of [
-            "OpportunityContactRole",
-            "OpportunityHistory",
-          ]) {
-            const q = `SELECT Id FROM ${child} WHERE OpportunityId = '${e.id}'`;
+        // Children are system-written or unnamed; their journaled parent owns cleanup.
+        const children: Record<string, [string, string[]]> = {
+          Opportunity: [
+            "OpportunityId",
+            [
+              "OpportunityContactRole",
+              "OpportunityHistory",
+              "OpportunityLineItem",
+            ],
+          ],
+          Product2: ["Product2Id", ["PricebookEntry"]],
+          Pricebook2: ["Pricebook2Id", ["PricebookEntry"]],
+        };
+        if (!e.resource && Object.hasOwn(children, e.object)) {
+          const [parent, objects] = children[e.object]!;
+          for (const child of objects) {
+            const q = `SELECT Id FROM ${child} WHERE ${parent} = '${e.id}'`;
             const rows = await request(
               c,
               "admin",

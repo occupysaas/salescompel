@@ -72,6 +72,12 @@ func TestSearchPerformance(t *testing.T) {
 	if os.Getenv("SEARCH_PERF") != "1" {
 		t.Skip("set SEARCH_PERF=1 for 50,000-record search performance check")
 	}
+	// A shared database holds other tenants' index rows. Statistics then count
+	// several tenants, as in CI after the rest of the suite, so a per-tenant
+	// page query must not depend on a plan made for an average tenant.
+	for range 12 {
+		newWriteFixture(t)
+	}
 	f := searchPerformanceFixture(t)
 	ctx := context.Background()
 	// Bulk fixture inserts precede autoanalyze. Collect statistics explicitly as

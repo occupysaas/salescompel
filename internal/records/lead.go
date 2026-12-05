@@ -6,7 +6,7 @@ import (
 )
 
 func init() {
-	registerHook("Lead", Hook{Before: leadBefore})
+	registerHook("Lead", Hook{Before: withoutExtra(leadBefore)})
 }
 
 func leadBefore(ctx context.Context, db database, p Principal, op, id string, _ map[string]any) error {

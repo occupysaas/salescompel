@@ -21,40 +21,6 @@ type database interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-func dbError(err error) error { return dbErrorFor(err, "") }
-
-// dbErrorFor maps storage failures to API errors. op is "delete" for record
-// deletion, where a restricting foreign key means the record is still referenced.
-func dbErrorFor(err error, op string) error {
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return problem(404, "NOT_FOUND", "Record not found")
-	}
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) {
-		switch pe.Code {
-		case "23505":
-			if strings.Contains(pe.ConstraintName, "compat_key") {
-				return fieldProblem("DUPLICATE_VALUE", "External ID already exists", "Compat_Key__c")
-			}
-			return invalid("DUPLICATE_VALUE", "Duplicate value")
-		case "23503":
-			if op == "delete" && strings.HasPrefix(pe.ConstraintName, "fk_") {
-				return invalid("DELETE_FAILED", "Record is referenced by another record")
-			}
-			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
-		case "23502", "23514":
-			return invalid("REQUIRED_FIELD_MISSING", "Required value is missing")
-		case "22001":
-			return invalid("STRING_TOO_LONG", "Field value too long")
-		case "22003":
-			return invalid("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range")
-		}
-	}
-	return problem(500, "SERVER_UNAVAILABLE", "Storage operation failed")
-}
 func table(p Principal, object string) string {
 	if p.Catalog != nil {
 		o, e := p.Catalog.Object(object)
@@ -289,6 +255,11 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return err
 	}
+	// The hook takes its locks first, so that the lock order holds (Plan 39).
+	after, err := hookDelete(ctx, db, p, o, id)
+	if err != nil {
+		return err
+	}
 	ids, err := searchDescendants(ctx, db, p, o.Name, nid)
 	if err != nil {
 		return err
@@ -299,7 +270,10 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err = removeSearch(ctx, db, p, ids); err != nil {
 		return err
 	}
-	return dropShares(ctx, db, p, nid)
+	if err = dropShares(ctx, db, p, nid); err != nil || after == nil {
+		return err
+	}
+	return after()
 }
 func removeRecord(ctx context.Context, db database, p Principal, object, id string) error {
 	id, err := normalizeID(p, object, id)
@@ -423,13 +397,6 @@ func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any)
 		return "", false, dbErrorPreserve(err)
 	}
 	return id, created, dbError(tx.Commit(ctx))
-}
-func dbErrorPreserve(err error) error {
-	var api *APIError
-	if errors.As(err, &api) {
-		return err
-	}
-	return dbError(err)
 }
 
 // errObjectNotFound is REST's answer for an unknown object, also given for

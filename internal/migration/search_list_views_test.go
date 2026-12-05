@@ -45,7 +45,7 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 				return e
 			}
 			for _, o := range s.Objects {
-				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead"
+				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2"
 				if o.Searchable != want {
 					t.Errorf("%s %s searchable=%v want %v", tenant, o.Name, o.Searchable, want)
 				}
@@ -95,6 +95,11 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 		}); e != nil {
 			t.Fatal(e)
 		}
+	}
+	// Only each tenant's standard price book is indexed by the migrations (Plan 39).
+	tag, e := p.Exec(ctx, "DELETE FROM sc_search.field_terms t USING public.pricebooks b WHERE b.tenant_id=t.tenant_id AND b.id=t.record_id AND b.is_standard")
+	if e != nil || tag.RowsAffected() != 3 {
+		t.Fatal("standard price books indexed", tag, e)
 	}
 	tables := []string{"sc_search.field_terms", "sc_search.backfill", "sc_ui.list_views", "sc_ui.recent_views"}
 	inserts := []string{

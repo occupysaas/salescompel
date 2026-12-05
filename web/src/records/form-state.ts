@@ -4,23 +4,38 @@ import { recordId, type ViewSection } from './layout.ts';
 import { changedFields, fromApiValue, toApiValue, type ControlValue } from './fields.ts';
 import { corporateCurrency, errorCode } from './record-data.ts';
 import { parentPrefill, formSections } from './form.ts';
+import { amountFromLines, entryOptions, isLineItem, lineItemInput, lineItemPrices, type LookupOption } from './line-item.ts';
 import { announceAction } from '../app/announcements.ts';
 export class FormState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = [];
   values: Record<string, ControlValue> = {}; original: Record<string, ControlValue> = {};
-  lookupOptions: Record<string, { id: string; name: string }[]> = {};
+  lookupOptions: Record<string, LookupOption[]> = {};
   fieldErrors: Record<string, string> = {};
   currency = 'USD'; loading = false; saving = false; error = ''; notFound = false;
-  private version = 0;
+  private version = 0; private entryVersion = 0;
   get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
     const names = new Set(this.sections.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
     return this.description?.fields.filter(f => names.has(f.name)) ?? [];
   }
-  writable(f: Field): boolean { return this.id ? f.updateable : f.createable; }
+  writable(f: Field): boolean {
+    if (f.name === 'Amount' && amountFromLines(this.object, this.record)) return false;
+    return this.id ? f.updateable : f.createable;
+  }
   get dirty(): boolean { return changedFields(this.fields.filter(f => this.writable(f)), this.original, this.values).length > 0; }
   cancel(): void { this.version++; }
+  /** Takes a value the person entered in the form. */
+  input(name: string, value: ControlValue): void {
+    if (!isLineItem(this.object)) { this.values[name] = value; return; }
+    lineItemInput(this.values, name, value, this.lookupOptions.PricebookEntryId ?? []);
+    if (name === 'OpportunityId') void this.loadEntries();
+  }
+  private async loadEntries(): Promise<void> {
+    const version = this.version, entries = ++this.entryVersion;
+    const options = await entryOptions(this.values.OpportunityId).catch(() => []);
+    if (version === this.version && entries === this.entryVersion) this.lookupOptions.PricebookEntryId = options;
+  }
   async open(object: string, id = '', parent = ''): Promise<void> {
     const version = ++this.version;
     this.object = object; this.id = id; this.description = null; this.sections = []; this.record = {};
@@ -42,6 +57,7 @@ export class FormState {
       }
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const options = await Promise.all(this.fields.filter(f => this.writable(f) && f.type === 'reference').map(async f => {
+        if (isLineItem(object) && f.name === 'PricebookEntryId') return [f.name, await entryOptions(this.values.OpportunityId).catch(() => [])] as const;
         const target = f.referenceTo?.[0];
         if (!target || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(target)) return [f.name, []] as const;
         try {
@@ -71,6 +87,7 @@ export class FormState {
         if (!this.id && f.defaultedOnCreate && (value === '' || (Array.isArray(value) && !value.length))) continue;
         data[f.name] = toApiValue(f, value);
       }
+      if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
       const result = await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data);
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));

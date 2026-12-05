@@ -9,6 +9,7 @@ import (
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,10 +36,15 @@ func TestLeadsUpgrade(t *testing.T) {
 	if _, e := p.Exec(ctx, `INSERT INTO public.accounts(tenant_id,id,name) VALUES('leads-old','001000000000001AAA','Preserved')`); e != nil {
 		t.Fatal(e)
 	}
-	if e := Up(ctx, p); e != nil {
+	// Migration 15 alone, twice, must leave every existing grant as it was;
+	// later migrations may add grants of their own, so they run afterwards.
+	if m := manifest()[14].entry; m.Version != 15 || m.Name != "leads" {
+		t.Fatal("manifest entry 15 is not leads:", m.Version, m.Name)
+	}
+	if e := up(ctx, p, manifest()[:15]); e != nil {
 		t.Fatal(e)
 	}
-	if e := Up(ctx, p); e != nil {
+	if e := up(ctx, p, manifest()[:15]); e != nil {
 		t.Fatal(e)
 	}
 	after := profileGrants(t, p, "leads-old", "Standard User")
@@ -50,6 +56,30 @@ func TestLeadsUpgrade(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, kept) {
 		t.Fatal("existing grants changed")
+	}
+	if e := Up(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	// The later migrations (16, products) may only add their own grants.
+	var rest, added []string
+	for _, line := range profileGrants(t, p, "leads-old", "Standard User") {
+		product := strings.HasPrefix(line, "field Opportunity.Pricebook2Id ")
+		for _, o := range []string{"Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem"} {
+			product = product || strings.HasPrefix(line, "object "+o+" ") || strings.HasPrefix(line, "field "+o+".")
+		}
+		if product {
+			added = append(added, line)
+		} else {
+			rest = append(rest, line)
+		}
+	}
+	if !reflect.DeepEqual(after, rest) {
+		t.Fatal("a later migration changed existing grants")
+	}
+	for _, want := range []string{"object Product2 ", "object Pricebook2 ", "object PricebookEntry ", "object OpportunityLineItem ", "field Opportunity.Pricebook2Id "} {
+		if !slices.ContainsFunc(added, func(line string) bool { return strings.HasPrefix(line, want) }) {
+			t.Fatal("missing product grant", want)
+		}
 	}
 	var preserved string
 	if e := p.QueryRow(ctx, `SELECT name FROM public.accounts WHERE tenant_id='leads-old' AND id='001000000000001AAA'`).Scan(&preserved); e != nil || preserved != "Preserved" {
