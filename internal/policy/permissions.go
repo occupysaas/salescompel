@@ -14,7 +14,7 @@ type FieldAccess struct{ Read, Edit bool }
 
 // SystemPerms are the org-wide permissions a permission set can carry.
 type SystemPerms struct {
-	ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ManagePublicListViews                                          bool
+	ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ManagePublicListViews, ConvertLeads                            bool
 	RunReports, CreateCustomizeReports, CreateCustomizeDashboards, ManageReportsInPubFolders, ManageDashbdsInPubFolders bool
 }
 
@@ -44,6 +44,7 @@ func Union(sets ...PermissionSet) Permissions {
 		p.system.APIEnabled = p.system.APIEnabled || s.System.APIEnabled
 		p.system.ManageUsers = p.system.ManageUsers || s.System.ManageUsers
 		p.system.ManagePublicListViews = p.system.ManagePublicListViews || s.System.ManagePublicListViews
+		p.system.ConvertLeads = p.system.ConvertLeads || s.System.ConvertLeads
 		p.system.RunReports = p.system.RunReports || s.System.RunReports
 		p.system.CreateCustomizeReports = p.system.CreateCustomizeReports || s.System.CreateCustomizeReports
 		p.system.CreateCustomizeDashboards = p.system.CreateCustomizeDashboards || s.System.CreateCustomizeDashboards
@@ -87,11 +88,11 @@ func (p Permissions) Object(object string) ObjectAccess {
 
 // setupObjectAccess is the read rule for setup objects, which never take
 // ObjectPermissions grants: every API-enabled user reads User and
-// Organization and OpportunityStage; the others need Manage Users or View All Data. Empty
+// Organization, OpportunityStage and LeadStatus; the others need Manage Users or View All Data. Empty
 // permissions (an inactive or unknown user) read nothing. Writes follow the
 // setup write rules in internal/records.
 func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
-	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || metadata.IsSharingSetupObject(object)
+	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "LeadStatus") || metadata.IsSharingSetupObject(object)
 	if metadata.IsShareObject(object) {
 		// Every API user reads and writes share rows; the share rules
 		// (internal/records) decide which rows and writes (D34-04).

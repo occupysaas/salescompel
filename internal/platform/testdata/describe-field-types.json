@@ -1113,6 +1113,14 @@
    },
    {
     "cascadeDelete": false,
+    "childSObject": "Lead",
+    "deprecatedAndHidden": false,
+    "field": "ConvertedAccountId",
+    "relationshipName": "ConvertedLeads",
+    "restrictedDelete": true
+   },
+   {
+    "cascadeDelete": false,
     "childSObject": "Opportunity",
     "deprecatedAndHidden": false,
     "field": "AccountId",
@@ -1978,6 +1986,14 @@
    "updateable": true
   },
   "childRelationships": [
+   {
+    "cascadeDelete": false,
+    "childSObject": "Lead",
+    "deprecatedAndHidden": false,
+    "field": "ConvertedContactId",
+    "relationshipName": "ConvertedLeads",
+    "restrictedDelete": true
+   },
    {
     "cascadeDelete": true,
     "childSObject": "OpportunityContactRole",

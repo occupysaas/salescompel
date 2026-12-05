@@ -79,6 +79,7 @@ func systemPermissionFields(edit bool) []Field {
 		setupField("PermissionsCreateCustomizeDashboards", "Create and Customize Dashboards", "permissions_create_customize_dashboards", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManageReportsInPubFolders", "Manage Reports in Public Folders", "permissions_manage_reports_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManageDashbdsInPubFolders", "Manage Dashboards in Public Folders", "permissions_manage_dashbds_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsConvertLeads", "Convert Leads", "permissions_convert_leads", fieldtype.Checkbox, 0, false, edit),
 	}
 }
 
@@ -173,7 +174,7 @@ func SetupObjects() []Object {
 		{Name: "PermissionSetAssignment", Label: "Permission Set Assignment", PluralLabel: "Permission Set Assignments", Table: "permission_set_assignments", Prefix: "0Pa", Fields: assignment, Createable: true, Deletable: true},
 	}
 	objects = append(objects, sharingObjects()...)
-	objects = append(objects, opportunityStageObject())
+	objects = append(objects, opportunityStageObject(), leadStatusObject())
 	for i := range objects {
 		objects[i].Standard, objects[i].Schema, objects[i].Queryable = true, SetupSchema, true
 		for j := range objects[i].Fields {

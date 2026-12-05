@@ -130,6 +130,12 @@ func manifest() []change {
 	}
 	sum14 := sha256.Sum256(sql14)
 	m = append(m, change{Entry{14, "reports and dashboards", hex.EncodeToString(sum14[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql14)); return e }})
+	sql15, err := sources.ReadFile("migrations/0015_leads.sql")
+	if err != nil {
+		panic("migration: embedded 0015_leads.sql unreadable")
+	}
+	sum15 := sha256.Sum256(sql15)
+	m = append(m, change{Entry{15, "leads", hex.EncodeToString(sum15[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql15)); return e }})
 	return m
 
 }

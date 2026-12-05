@@ -31,7 +31,7 @@ func TestReportsDashboardsUpgrade(t *testing.T) {
 		t.Fatal(e)
 	}
 	var version int
-	if e := p.QueryRow(ctx, "SELECT max(version) FROM sc_control.schema_migrations").Scan(&version); e != nil || version != 14 {
+	if e := p.QueryRow(ctx, "SELECT max(version) FROM sc_control.schema_migrations").Scan(&version); e != nil || version != int(manifest()[len(manifest())-1].entry.Version) {
 		t.Fatalf("upgrade version=%d: %v", version, e)
 	}
 	seedTenant(t, p, "reports-new")

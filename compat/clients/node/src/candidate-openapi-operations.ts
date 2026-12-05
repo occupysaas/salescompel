@@ -302,6 +302,7 @@ export const candidateOperations: readonly (readonly [
     "Account",
     "Contact",
     "Opportunity",
+    "Lead",
     "OpportunityContactRole",
     "OpportunityShare",
   ].flatMap((o) => [
@@ -332,7 +333,7 @@ export const candidateOperations: readonly (readonly [
     ] as const,
   ]),
   // Plan 38 system-written history and fixed stages expose reads only.
-  ...["OpportunityHistory", "OpportunityStage"].flatMap((o) => [
+  ...["OpportunityHistory", "OpportunityStage", "LeadStatus"].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,
       "get",
