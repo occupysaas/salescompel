@@ -64,8 +64,9 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	if err != nil {
 		return "", err
 	}
+	var hidden map[string]any
 	if op == "create" {
-		applyDefaults(o, data)
+		hidden = defaultsFor(p, o, data)
 	}
 	if err = Validate(p, object, data, op == "create"); err != nil {
 		if h.ValidationError != nil {
@@ -74,6 +75,7 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 		return "", err
 	}
 	caller := maps.Clone(data)
+	maps.Copy(data, hidden) // stored like hook-added values, below
 	extra := map[string]any{}
 	if h.Before != nil {
 		if err = h.Before(ctx, db, p, op, id, data, extra); err != nil {
@@ -153,7 +155,9 @@ func hookDelete(ctx context.Context, db database, p Principal, o Object, id stri
 func hookRow(ctx context.Context, db database, p Principal, o Object, id string, lock bool) (map[string]any, error) {
 	suffix := ""
 	if lock {
-		suffix = " FOR UPDATE"
+		// The lock an UPDATE takes itself. FOR UPDATE would also hold up the
+		// foreign key check of a lookup to this row, and can deadlock with it.
+		suffix = " FOR NO KEY UPDATE"
 	}
 	var raw []byte
 	if err := db.QueryRow(ctx, "SELECT to_jsonb(r) FROM "+o.TableSQL()+" r WHERE tenant_id=$1 AND id=$2"+suffix, p.Tenant, id).Scan(&raw); err != nil {

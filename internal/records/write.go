@@ -142,8 +142,11 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	if err != nil {
 		return "", err
 	}
-	applyDefaults(o, data)
+	hidden := defaultsFor(p, o, data)
 	if err := Validate(p, object, data, true); err != nil {
+		return "", err
+	}
+	if extra, err = withHidden(o, extra, hidden); err != nil {
 		return "", err
 	}
 	if owner, ok := data["OwnerId"].(string); ok && hasOwner(o) {

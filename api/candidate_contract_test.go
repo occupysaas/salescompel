@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"salescompel/internal/metadata"
 )
 
 func TestCandidateOpenAPIMatchesSource(t *testing.T) {
@@ -42,5 +44,54 @@ func TestCandidateLayoutsOpenAPI(t *testing.T) {
 		if !strings.Contains(contract, marker) {
 			t.Errorf("missing layout contract marker %s", marker)
 		}
+	}
+}
+
+// The schemas are closed (additionalProperties: false), so every system
+// permission the catalog has on Profile and PermissionSet must be in them.
+func TestCandidateSystemPermissionsMatchCatalog(t *testing.T) {
+	contract := CandidateOpenAPI()
+	has := func(schema, field string) bool {
+		_, block, ok := strings.Cut(contract, "\n    "+schema+":\n")
+		if !ok {
+			t.Fatalf("missing schema %s", schema)
+		}
+		lines := strings.Split(block, "\n")
+		for i, line := range lines {
+			if len(line) > 4 && line[4] != ' ' {
+				return false // the next schema
+			}
+			if line == "        "+field+":" {
+				return i+1 < len(lines) && lines[i+1] == "          type: boolean"
+			}
+		}
+		return false
+	}
+	checked := 0
+	for _, o := range metadata.SetupObjects() {
+		if o.Name != "Profile" && o.Name != "PermissionSet" {
+			continue
+		}
+		for _, f := range o.Fields {
+			if !strings.HasPrefix(f.Name, "Permissions") {
+				continue
+			}
+			schemas := []string{o.Name + "Projection", o.Name + "Read"}
+			if f.Createable {
+				schemas = append(schemas, o.Name+"Create")
+			}
+			if f.Updateable {
+				schemas = append(schemas, o.Name+"Patch")
+			}
+			for _, schema := range schemas {
+				checked++
+				if !has(schema, f.Name) {
+					t.Errorf("%s: %s is missing or not a boolean", schema, f.Name)
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no system permissions in the catalog")
 	}
 }

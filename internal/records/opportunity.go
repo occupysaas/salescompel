@@ -117,7 +117,7 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	}
 	if op == "update" {
 		var stored string
-		if err = db.QueryRow(ctx, "SELECT stage_name FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&stored); err != nil {
+		if err = db.QueryRow(ctx, "SELECT stage_name FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&stored); err != nil {
 			return dbError(err)
 		}
 		if stage == stored {
@@ -223,7 +223,7 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 	}
 	for _, parentID := range parents {
 		var locked string
-		if err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, parentID).Scan(&locked); err != nil {
+		if err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, parentID).Scan(&locked); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) && parentID == parent && requested {
 				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 			}
@@ -234,8 +234,13 @@ func contactRoleBefore(ctx context.Context, db database, p Principal, op, id str
 		// The child may have moved while we waited for its parent. Lock it
 		// only after the parents, and fail closed rather than write using
 		// authorization and primary-role serialization for the wrong parent.
+		// Only a delete needs the lock that also stops new lookups to the row.
+		lock := " FOR NO KEY UPDATE"
+		if op == "delete" {
+			lock = " FOR UPDATE"
+		}
 		var currentParent, currentContact string
-		if err := db.QueryRow(ctx, "SELECT opportunity_id,contact_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&currentParent, &currentContact); err != nil {
+		if err := db.QueryRow(ctx, "SELECT opportunity_id,contact_id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2"+lock, p.Tenant, id).Scan(&currentParent, &currentContact); err != nil {
 			return dbError(err)
 		}
 		if currentParent != originalParent || currentContact != originalContact {

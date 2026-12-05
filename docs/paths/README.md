@@ -42,12 +42,13 @@ except for items marked *independent*.
 | Track | Items, in order | Code area |
 |---|---|---|
 | R — Records API | Plan 30 Record lifecycle → Plan 32 Bulk API 2.0 | record write path, `/limits`, headers, bulk jobs and worker |
-| W — Composite (independent) | Plan 31 Composite II and sObject Collections | composite and collections endpoints |
+| W — Composite (independent) | Plan 31 Composite II and sObject Collections; Plan 51 Composite Graph and Batch | composite and collections endpoints |
 | S — Security model | Plan 33 Users, profiles, permission sets → Plan 34 Sharing | users, permissions, access checks in every API path |
 | A — Application | Plan 36 Live application shell (maintainer-only) → Plan 42 List views and search → Plan 43 Reports and dashboards | `web/`, UI-facing APIs, search |
-| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns | standard sales objects and their pages |
+| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes | standard sales objects and their pages |
 | D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
+| O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations | varies; see each brief |
 
 | Plan | Track | Needs | Brief | Issue |
 |---|---|---|---|---|
@@ -72,8 +73,17 @@ except for items marked *independent*.
 | 48 Security review and hardening | E (maintainer-only) | all above | [brief](plan-48-security-review.md) | [#38](https://github.com/occupysaas/salescompel/issues/38) |
 | 49 Release pipeline | E (maintainer-only) | 48 | [brief](plan-49-release-pipeline.md) | [#39](https://github.com/occupysaas/salescompel/issues/39) |
 | 50 First-run docs | E (maintainer-only) | 49 | [brief](plan-50-first-run-docs.md) | [#40](https://github.com/occupysaas/salescompel/issues/40) |
+| 51 Composite Graph and Batch | W (independent) | 31 | [brief](plan-51-composite-graph-batch.md) | [#58](https://github.com/occupysaas/salescompel/issues/58) |
+| 52 Outbound email from activities | C | 40 | [brief](plan-52-activity-email.md) | [#59](https://github.com/occupysaas/salescompel/issues/59) |
+| 53 Quotes | C | 39 | [brief](plan-53-quotes.md) | [#60](https://github.com/occupysaas/salescompel/issues/60) |
+| 54 Multi-currency | O | 38, 43 | [brief](plan-54-multi-currency.md) | [#61](https://github.com/occupysaas/salescompel/issues/61) |
+| 55 Complete translations | O | — | [brief](plan-55-translations.md) | [#62](https://github.com/occupysaas/salescompel/issues/62) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
+
+Plans 51–55 are optional: the roadmap's "if ready, never waited for" items
+(§4). They merge whenever they are ready and never hold up the first release.
+Formulas, Flow, Apex and the rest of roadmap §5 come after the first release.
 
 ## Claiming
 
@@ -109,7 +119,8 @@ An item is **free** when all of these hold:
 - no other item in its track is claimed or claim requested
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
-Independent items (Plan 31, every track C item and Plan 47) ignore the track
+Independent items (Plans 31 and 51, every track C and track O item, and
+Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 

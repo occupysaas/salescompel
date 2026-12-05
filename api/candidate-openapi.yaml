@@ -9423,6 +9423,20 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
+          type: boolean
         Users:
           anyOf:
             - type: "null"
@@ -9459,6 +9473,20 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
     PermissionSetAttributes:
       type: object
@@ -9511,6 +9539,20 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
+          type: boolean
         Assignments:
           anyOf:
             - type: "null"
@@ -9562,6 +9604,20 @@ components:
           type: boolean
         PermissionsManageUsers:
           type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
+          type: boolean
     PermissionSetCreate:
       type: object
       additionalProperties: false
@@ -9584,6 +9640,20 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
       required:
         - Name
@@ -9610,6 +9680,20 @@ components:
         PermissionsApiEnabled:
           type: boolean
         PermissionsManageUsers:
+          type: boolean
+        PermissionsManagePublicListViews:
+          type: boolean
+        PermissionsRunReports:
+          type: boolean
+        PermissionsCreateCustomizeReports:
+          type: boolean
+        PermissionsCreateCustomizeDashboards:
+          type: boolean
+        PermissionsManageReportsInPubFolders:
+          type: boolean
+        PermissionsManageDashbdsInPubFolders:
+          type: boolean
+        PermissionsConvertLeads:
           type: boolean
     ObjectPermissionsAttributes:
       type: object
