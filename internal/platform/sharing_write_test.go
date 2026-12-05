@@ -140,3 +140,44 @@ func TestSharingHiddenEqualsMissing(t *testing.T) {
 		t.Fatalf("count of a hidden record: %d %v", code, body)
 	}
 }
+
+// A record without an owner (0008_sharing.sql keeps owner_id nullable) is
+// refused like another user's record. Its owner comparison is NULL in SQL,
+// which must read as no access, not as a server error.
+func TestSharingRecordWithoutOwner(t *testing.T) {
+	f := newWriteFixture(t)
+	u := f.newUser("ownerless", "Standard User")
+	setOWD(t, f, "Contact", "None")
+	contact := u.created("Contact", `{"LastName":"Own contact"}`)
+	if _, e := f.s.pool.Exec(context.Background(), "UPDATE public.accounts SET owner_id=NULL WHERE tenant_id=$1 AND id=$2", f.tenant, f.account); e != nil {
+		t.Fatal(e)
+	}
+	account := "sobjects/Account/" + f.account
+	rename, lookup := `{"Name":"Changed"}`, `{"AccountId":"`+f.account+`"}`
+	for _, c := range []struct {
+		access, method, path, body string
+		status                     int
+		code                       string
+	}{
+		{"None", "GET", account, "", 404, "NOT_FOUND"},
+		{"None", "PATCH", account, rename, 404, "NOT_FOUND"},
+		{"None", "DELETE", account, "", 404, "NOT_FOUND"},
+		{"None", "PATCH", "sobjects/Contact/" + contact, lookup, 400, "INVALID_CROSS_REFERENCE_KEY"},
+		{"Read", "GET", account, "", 200, ""},
+		{"Read", "PATCH", account, rename, 403, "INSUFFICIENT_ACCESS_OR_READONLY"},
+		{"Read", "DELETE", account, "", 403, "INSUFFICIENT_ACCESS_OR_READONLY"},
+		{"Edit", "PATCH", account, rename, 204, ""},
+		{"Edit", "DELETE", account, "", 403, "INSUFFICIENT_ACCESS_OR_READONLY"},
+	} {
+		setOWD(t, f, "Account", c.access)
+		status, body := u.do(c.method, c.path, c.body, false)
+		if code, _ := failure(body); status != c.status || code != c.code {
+			t.Errorf("%s %s under %s: %d %v, want %d %s", c.method, c.path, c.access, status, body, c.status, c.code)
+		}
+	}
+	// Modify All Data doesn't depend on the owner.
+	setOWD(t, f, "Account", "None")
+	if status, body := f.do("PATCH", account, rename, false); status != 204 {
+		t.Errorf("administrator PATCH: %d %v", status, body)
+	}
+}
