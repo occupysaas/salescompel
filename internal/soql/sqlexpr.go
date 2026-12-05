@@ -208,7 +208,7 @@ func (c *compiler) compileSemi(in *BoundIn, left, root string) (string, error) {
 	subRoot := "s"
 	tenantArg := sc.addArg(sub.Object.Tenant)
 	col := subRoot + "." + pgx.Identifier{sub.Columns[0].Field.Column}.Sanitize()
-	from := sub.Object.TableSQL() + " " + subRoot
+	from := source(sub.Object) + " " + subRoot
 	where := subRoot + ".tenant_id=$" + itoa(tenantArg)
 	where += sc.shareAnd(subRoot, sub.Object)
 	if sub.Where != nil {
