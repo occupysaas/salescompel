@@ -82,6 +82,9 @@ func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id s
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	if campaign, _ := ctx.Value(conversionRecountKey{}).(string); op == "create" && campaign != "" {
+		data["CampaignId"] = campaign
+	}
 	if err := opportunityPricing(ctx, db, p, op, id, data); err != nil {
 		return err
 	}
@@ -160,7 +163,8 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 		}
 	}
 	campaignChanged := before["CampaignId"] != data["CampaignId"] || before["Amount"] != data["Amount"] || before["IsWon"] != data["IsWon"]
-	if campaignChanged && ctx.Value(conversionRecountKey{}) != true {
+	// Conversion recounts the selected campaign after the membership moves and the lead is marked converted.
+	if campaignChanged && ctx.Value(conversionRecountKey{}) == nil {
 		old, _ := before["CampaignId"].(string)
 		current, _ := data["CampaignId"].(string)
 		if err := recountCampaigns(ctx, db, p, old, current); err != nil {

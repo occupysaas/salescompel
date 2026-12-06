@@ -74,7 +74,7 @@ test('campaign errors use the localized prefix except for the duplicate message'
   const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
   t.after(() => server.close());
   const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
-  i18n.global.setLocaleMessage('en_US', { 'state.error': 'Error:' });
+  i18n.global.setLocaleMessage('en_US', { 'state.error': 'Error:', 'campaign.accessDenied': 'You need edit access to this campaign.' });
   async function renderAlert(name: string, props: object, state: object) {
     const { default: component } = await server.ssrLoadModule('/src/records/' + name + '.vue');
     const app = createSSRApp({ ...component, serverPrefetch() { Object.assign(this.$.setupState, state); } }, props);
@@ -85,6 +85,8 @@ test('campaign errors use the localized prefix except for the duplicate message'
     const alert = await renderAlert('AddToCampaign', { object: 'Contact', id: 'contact' }, { [key]: 'REQUEST_FAILED' });
     assert.match(alert, /Error:.*REQUEST_FAILED/s);
   }
+  const denied = await renderAlert("AddToCampaign", { object: "Contact", id: "contact" }, { error: "INSUFFICIENT_ACCESS_OR_READONLY" });
+  assert.match(denied, /You need edit access to this campaign/);
   const duplicate = await renderAlert('AddToCampaign', { object: 'Lead', id: 'lead' }, { error: 'Already a campaign member.' });
   assert.match(duplicate, /Already a campaign member\./);
   assert.doesNotMatch(duplicate, /Error:/);

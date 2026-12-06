@@ -2,6 +2,8 @@ package platform
 
 import (
 	"encoding/json"
+	"errors"
+	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 	"testing"
 )
@@ -34,7 +36,14 @@ func TestCampaignMemberTwoParentAccess(t *testing.T) {
 	if code != 404 || !strings.Contains(string(raw), "NOT_FOUND") {
 		t.Fatal(code, body)
 	}
-	if _, err := f.s.pool.Exec(t.Context(), "UPDATE campaign_members SET lead_id=$1 WHERE tenant_id=$2 AND id=$3", lead, f.tenant, visible); err != nil {
+	const attachLead = "UPDATE campaign_members SET lead_id=$1 WHERE tenant_id=$2 AND id=$3"
+	_, err := f.s.pool.Exec(t.Context(), attachLead, lead, f.tenant, visible)
+	var duplicate *pgconn.PgError
+	if !errors.As(err, &duplicate) || duplicate.Code != "23505" || duplicate.ConstraintName != "campaign_members_lead" {
+		t.Fatalf("expected duplicate campaign lead: %v", err)
+	}
+	otherLead := memberLead(t, f)
+	if _, err := f.s.pool.Exec(t.Context(), attachLead, otherLead, f.tenant, visible); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := peer.do("GET", "sobjects/CampaignMember/"+visible, "", false); code != 200 {

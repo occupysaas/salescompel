@@ -7,6 +7,7 @@
   "nav.accounts": "Contas",
   "nav.contacts": "Contatos",
   "action.new": "Novo registro",
+  "campaign.accessDenied": "Você precisa de permissão para editar esta campanha.",
   "campaign.add": "Adicionar à campanha",
   "campaign.campaign": "Campanha",
   "campaign.status": "Status",

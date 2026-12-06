@@ -56,7 +56,7 @@ export async function save(page: Page) {
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
 }
 export async function remove(page: Page) {
-  await page.locator('.p-title > button').click();
+  await page.locator('[data-action="delete"]').click();
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(page).toHaveURL(/#\/o\/[^/]+$/);
 }

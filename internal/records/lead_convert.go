@@ -87,7 +87,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			return result, err
 		}
 		var account *string
-		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, result.ContactID).Scan(&account); err != nil {
+		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, result.ContactID).Scan(&account); err != nil {
 			return result, dbError(err)
 		}
 		if account == nil || *account != result.AccountID {
@@ -111,9 +111,6 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		if err != nil {
 			return result, err
 		}
-		if campaign != "" {
-			data["CampaignId"] = campaign
-		}
 		if req.OpportunityName != "" {
 			data["Name"] = req.OpportunityName
 		}
@@ -128,7 +125,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		now := time.Now().UTC()
 		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		data["StageName"], data["AccountId"] = stage, result.AccountID
-		createCtx := context.WithValue(ctx, conversionRecountKey{}, true)
+		createCtx := context.WithValue(ctx, conversionRecountKey{}, campaign)
 		opportunity, err := t.Create(createCtx, "Opportunity", t.conversionFields("Opportunity", data))
 		if err != nil {
 			return result, err

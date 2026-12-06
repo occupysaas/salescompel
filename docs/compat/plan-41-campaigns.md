@@ -106,3 +106,12 @@ Full CI acceptance is pending. Record the Actions run URL and results here when 
 | --- | --- |
 | OAuth | `campaigns/jsforce-members` checks seeded statuses, default membership, response and duplicate refusal. `campaigns/cli-attribution` reads Primary Campaign Source after conversion. `campaigns/python-totals` reads all eight totals before and after closing the opportunity as won. |
 | Connected browser | `campaign journey en_US` and `campaign journey iw` cover campaign creation, membership, conversion, the related opportunity and visible totals. |
+
+### Assumed campaign behavior
+
+- **Assumed.** Hierarchy cycles return `FIELD_INTEGRITY_EXCEPTION` with “Campaign hierarchy cannot contain a cycle”. Exceeding five levels returns the same code with “Campaign hierarchy cannot exceed five levels”.
+- **Assumed.** Deleting a campaign clears Opportunity.CampaignId. Conversion sets this field as a system value even when the converter lacks field-level edit access. The reference attributed the opportunity with the field hidden.
+- **Assumed.** Changing a status's HasResponded refreshes matching members. A newly responded member gets the current UTC date in FirstRespondedDate. Clearing HasResponded clears that date.
+- **Assumed.** Fax, DoNotCall, HasOptedOutOfEmail and HasOptedOutOfFax stay empty for both source types. MobilePhone stays empty for leads and LeadSource stays empty for contacts because those sources lack the field.
+- **Assumed.** Creating a lead-only member for a converted lead returns `CANNOT_UPDATE_CONVERTED_LEAD` with “cannot reference converted lead”. Deleting a converted lead clears LeadId on memberships carrying a contact, preserves their contact copies and recounts affected campaigns. Lead-only memberships are deleted.
+- **Assumed.** Creating a member with both IDs exposes the converted lead's ID to readers of the contact who can read the membership. A mismatch returns `FIELD_INTEGRITY_EXCEPTION` with “Contact must be the lead's converted contact”.

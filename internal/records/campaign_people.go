@@ -93,6 +93,15 @@ func campaignPersonHook(person string) Hook {
 			}
 			campaigns = append(campaigns, c)
 		}
-		return func() error { return recountCampaigns(ctx, db, p, campaigns...) }, dbError(rows.Err())
+		if err := rows.Err(); err != nil {
+			return nil, dbError(err)
+		}
+		if person == "Lead" {
+			// Both-id memberships already carry the contact's type, owner and copies.
+			if _, err := db.Exec(ctx, "UPDATE public.campaign_members SET lead_id=NULL WHERE tenant_id=$1 AND lead_id=$2 AND contact_id IS NOT NULL", p.Tenant, id); err != nil {
+				return nil, dbError(err)
+			}
+		}
+		return func() error { return recountCampaigns(ctx, db, p, campaigns...) }, nil
 	}}
 }

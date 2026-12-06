@@ -3,8 +3,8 @@
 - [x] 1. Compatibility record and OpenSpec change
 - [x] 2. Catalog, storage, migration, permissions, access, layouts
 - [x] 3. Campaign and member-status rules
-- [ ] 4. Members, person copies and totals
-- [ ] 5. Lead conversion
+- [x] 4. Members, person copies and totals
+- [x] 5. Lead conversion
 - [x] 6. API description
 - [x] 7. Web app
 - [ ] 8. Acceptance, documentation, final review, push

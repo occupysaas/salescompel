@@ -22,6 +22,15 @@ func campaignMemberBefore(ctx context.Context, db database, p Principal, op, id 
 		if lead == "" && contact == "" {
 			return invalid("REQUIRED_FIELD_MISSING", "Attempted to add a campaign member where either the member id 'null' or the campaign id '"+campaign[:min(15, len(campaign))]+"' is null.")
 		}
+		if contact == "" {
+			var converted bool
+			if err := db.QueryRow(ctx, "SELECT is_converted FROM public.leads WHERE tenant_id=$1 AND id=$2 FOR SHARE", p.Tenant, lead).Scan(&converted); err != nil {
+				return dbError(err)
+			}
+			if converted {
+				return invalid("CANNOT_UPDATE_CONVERTED_LEAD", "cannot reference converted lead")
+			}
+		}
 		if lead != "" && contact != "" {
 			var matches bool
 			err := db.QueryRow(ctx, "SELECT converted_contact_id IS NOT DISTINCT FROM $3 FROM public.leads WHERE tenant_id=$1 AND id=$2 FOR SHARE", p.Tenant, lead, contact).Scan(&matches)

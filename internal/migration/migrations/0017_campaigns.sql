@@ -71,14 +71,14 @@ CREATE TABLE public.campaign_members(
  type varchar(40),
  lead_or_contact_id varchar(18),
  lead_or_contact_owner_id varchar(18),
- created_date timestamptz NOT NULL DEFAULT now(),
+ created_date timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(tenant_id,campaign_id) REFERENCES public.campaigns(tenant_id,id) ON DELETE CASCADE,
  FOREIGN KEY(tenant_id,lead_id) REFERENCES public.leads(tenant_id,id) ON DELETE CASCADE,
  FOREIGN KEY(tenant_id,contact_id) REFERENCES public.contacts(tenant_id,id) ON DELETE CASCADE,
  PRIMARY KEY(tenant_id,id)
 );
 
-CREATE UNIQUE INDEX campaign_members_lead ON public.campaign_members(tenant_id,campaign_id,lead_id) WHERE lead_id IS NOT NULL AND contact_id IS NULL;
+CREATE UNIQUE INDEX campaign_members_lead ON public.campaign_members(tenant_id,campaign_id,lead_id) WHERE lead_id IS NOT NULL;
 CREATE UNIQUE INDEX campaign_members_contact ON public.campaign_members(tenant_id,campaign_id,contact_id) WHERE contact_id IS NOT NULL;
 CREATE UNIQUE INDEX campaign_status_label ON public.campaign_member_statuses(tenant_id,campaign_id,lower(label));
 CREATE UNIQUE INDEX campaign_status_default ON public.campaign_member_statuses(tenant_id,campaign_id) WHERE is_default;

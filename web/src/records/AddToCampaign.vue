@@ -78,7 +78,7 @@ async function save() {
             <option v-for="label in labels" :key="label">{{ label }}</option>
           </select>
         </label>
-        <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ error || lookupError }}</bdi></p>
+        <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></p>
         <button type="submit" :disabled="!status">{{ t('action.save') }}</button>
         <button type="button" @click="close">{{ t('action.cancel') }}</button>
       </fieldset>

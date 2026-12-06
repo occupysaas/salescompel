@@ -7,6 +7,7 @@
   "nav.accounts": "Comptes",
   "nav.contacts": "Contacts",
   "action.new": "Nouvel enregistrement",
+  "campaign.accessDenied": "Vous devez pouvoir modifier cette campagne.",
   "campaign.add": "Ajouter à une campagne",
   "campaign.campaign": "Campagne",
   "campaign.status": "Statut",

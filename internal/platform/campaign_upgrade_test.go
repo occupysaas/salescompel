@@ -19,6 +19,26 @@ func TestCampaignCatalogUpgradeMatchesNewTenant(t *testing.T) {
 	}
 	t.Cleanup(store.Close)
 	newTenant, _ := principals(t, store)
+	for name, query := range map[string]string{
+		"layouts":       `SELECT o.api_name,l.name,l.body FROM sc_setup.layouts l JOIN sc_catalog.objects o USING(tenant_id) WHERE l.object_id=o.id AND l.tenant_id=$1 AND o.api_name IN ('Campaign','Contact','Lead','Opportunity')`,
+		"list views":    `SELECT developer_name,l.label,visibility,builtin,filter_scope,filters,columns,sort_field,sort_direction FROM sc_ui.list_views l JOIN sc_catalog.objects o USING(tenant_id) WHERE l.object_id=o.id AND l.tenant_id=$1 AND o.api_name='Campaign'`,
+		"sharing":       `SELECT internal_access FROM sc_sharing.object_settings s JOIN sc_catalog.objects o USING(tenant_id) WHERE s.object_id=o.id AND s.tenant_id=$1 AND o.api_name='Campaign'`,
+		"object grants": `SELECT p.name,to_jsonb(g)-'tenant_id'-'id'-'parent_id' AS grant FROM sc_setup.object_permissions g JOIN sc_setup.profiles p ON p.tenant_id=g.tenant_id AND p.permission_set_id=g.parent_id WHERE g.tenant_id=$1 AND g.sobject_type LIKE 'Campaign%'`,
+		"field grants":  `SELECT p.name,to_jsonb(g)-'tenant_id'-'id'-'parent_id' AS grant FROM sc_setup.field_permissions g JOIN sc_setup.profiles p ON p.tenant_id=g.tenant_id AND p.permission_set_id=g.parent_id WHERE g.tenant_id=$1 AND (g.sobject_type LIKE 'Campaign%' OR g.field='Opportunity.CampaignId')`,
+	} {
+		var old string
+		for _, tenant := range []string{"first", newTenant.Tenant} {
+			var got string
+			if err := db.QueryRow(t.Context(), "SELECT jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r))::text FROM ("+query+") r", tenant).Scan(&got); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if old != "" && old != got {
+				t.Errorf("%s differs on upgrade: %s vs %s", name, old, got)
+			}
+			old = got
+		}
+	}
+
 	for _, object := range []string{"Campaign", "CampaignMember", "CampaignMemberStatus", "Opportunity"} {
 		var before string
 		for _, tenant := range []string{"first", newTenant.Tenant} {

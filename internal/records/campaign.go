@@ -20,30 +20,31 @@ func campaignHierarchy(ctx context.Context, db database, p Principal, op, id str
 	if err := checkLookups(ctx, db, p, "Campaign", map[string]any{"ParentId": parent}); err != nil {
 		return err
 	}
-	// Serializing reparent operations prevents two updates from locking one
-	// another's parents in opposite order. Child inserts share ancestor locks.
+	// Reparents exclude other hierarchy walks. Concurrent child inserts may
+	// collect the same stable path and share its row locks.
+	hierarchyLock := "pg_advisory_xact_lock_shared"
+	rowLock := "FOR SHARE"
+	var ancestors []string
 	if op == "update" {
-		// One lock per tenant: re-parenting is rare, and serializing it is what
-		// keeps two concurrent moves from forming a cycle.
-		if _, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('campaign hierarchy:' || $1, 0))", p.Tenant); err != nil {
-			return dbError(err)
-		}
-		var locked string
-		if err := db.QueryRow(ctx, "SELECT id FROM public.campaigns WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&locked); err != nil {
-			return dbError(err)
-		}
+		hierarchyLock = "pg_advisory_xact_lock"
+		rowLock = "FOR NO KEY UPDATE"
+		ancestors = append(ancestors, id)
+	}
+	if _, err := db.Exec(ctx, "SELECT "+hierarchyLock+"(hashtextextended('campaign hierarchy:' || $1, 0))", p.Tenant); err != nil {
+		return dbError(err)
 	}
 	depth := 1
 	for parent != "" {
 		if parent == id {
 			return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Campaign hierarchy cannot contain a cycle", "ParentId")
 		}
+		ancestors = append(ancestors, parent)
 		depth++
 		if depth > 5 {
 			return campaignDepthError()
 		}
 		var next *string
-		err := db.QueryRow(ctx, "SELECT parent_id FROM public.campaigns WHERE tenant_id=$1 AND id=$2 FOR SHARE", p.Tenant, parent).Scan(&next)
+		err := db.QueryRow(ctx, "SELECT parent_id FROM public.campaigns WHERE tenant_id=$1 AND id=$2", p.Tenant, parent).Scan(&next)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 		}
@@ -54,6 +55,13 @@ func campaignHierarchy(ctx context.Context, db database, p Principal, op, id str
 			break
 		}
 		parent = *next
+	}
+	locked, err := db.Exec(ctx, "SELECT id FROM public.campaigns WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id "+rowLock, p.Tenant, ancestors)
+	if err != nil {
+		return dbError(err)
+	}
+	if locked.RowsAffected() != int64(len(ancestors)) {
+		return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 	}
 	if op == "update" {
 		var deepest int
