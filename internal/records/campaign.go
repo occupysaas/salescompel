@@ -23,6 +23,8 @@ func campaignHierarchy(ctx context.Context, db database, p Principal, op, id str
 	// Serializing reparent operations prevents two updates from locking one
 	// another's parents in opposite order. Child inserts share ancestor locks.
 	if op == "update" {
+		// One lock per tenant: re-parenting is rare, and serializing it is what
+		// keeps two concurrent moves from forming a cycle.
 		if _, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('campaign hierarchy:' || $1, 0))", p.Tenant); err != nil {
 			return dbError(err)
 		}

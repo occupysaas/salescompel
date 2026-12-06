@@ -10,12 +10,28 @@ func init() {
 	registerHook("CampaignMemberStatus", Hook{Before: campaignStatusBefore, BeforeDelete: campaignStatusDelete})
 }
 
+// shareCampaignStatuses holds the campaign's status list steady until the
+// transaction ends: a member write that resolved a label commits before a
+// rename or delete of that status can check whether it is in use.
+func shareCampaignStatuses(ctx context.Context, db database, p Principal, campaignID string) error {
+	_, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtextextended('campaign statuses:' || $1::text || ':' || $2::text,0))", p.Tenant, campaignID)
+	return dbError(err)
+}
+
+// campaignDefaultStatus and campaignStatus read with system access and take
+// the shared status-list lock first.
 func campaignDefaultStatus(ctx context.Context, db database, p Principal, campaignID string) (label string, responded bool, err error) {
+	if err = shareCampaignStatuses(ctx, db, p, campaignID); err != nil {
+		return "", false, err
+	}
 	err = db.QueryRow(ctx, "SELECT label,has_responded FROM public.campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2 AND is_default", p.Tenant, campaignID).Scan(&label, &responded)
 	return label, responded, dbError(err)
 }
 
 func campaignStatus(ctx context.Context, db database, p Principal, campaignID, label string) (found bool, responded bool, err error) {
+	if err = shareCampaignStatuses(ctx, db, p, campaignID); err != nil {
+		return false, false, err
+	}
 	err = db.QueryRow(ctx, "SELECT has_responded FROM public.campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2 AND label=$3", p.Tenant, campaignID, label).Scan(&responded)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, false, nil
