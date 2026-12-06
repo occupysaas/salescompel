@@ -2,7 +2,8 @@ package metadata
 
 import "salescompel/internal/fieldtype"
 
-// OpportunityObjects is the D38-02 subset and its role/history children.
+// OpportunityObjects is the D38-02 subset and its role/history children, with
+// the two Plan 39 price book fields last.
 func OpportunityObjects() []Object {
 	id := Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}
 	name := std("Name", "Opportunity Name", "name", fieldtype.Text, 120)
@@ -36,6 +37,8 @@ func OpportunityObjects() []Object {
 		std("Description", "Description", "description", fieldtype.LongTextArea, 32000),
 		setupField("IsClosed", "Closed", "is_closed", fieldtype.Checkbox, 0, false, false),
 		setupField("IsWon", "Won", "is_won", fieldtype.Checkbox, 0, false, false), category,
+		setupLookup("Pricebook2Id", "Price Book ID", "pricebook2_id", "Pricebook2", "Pricebook2", "Opportunities", "Restrict", true, true, true),
+		setupField("HasOpportunityLineItem", "Has Line Item", "has_opportunity_line_item", fieldtype.Checkbox, 0, false, false),
 	}
 	role := std("Role", "Role", "role", fieldtype.Picklist, 255)
 	role.PicklistValues = picklist("Business User", "Decision Maker", "Economic Buyer", "Economic Decision Maker", "Evaluator", "Executive Sponsor", "Influencer", "Technical Buyer", "Other")

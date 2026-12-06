@@ -210,7 +210,7 @@ Tax Rates · Tax Treatment Items · Tax Treatments · User Provisioning Requests
 Video Call Participants · Video Calls · Voice Calls · Work Plan Templates ·
 Work Plans · Work Step Templates · Your Account
 
-## SalesCompel implementation status (2026-12-04)
+## SalesCompel implementation status (2026-12-05)
 
 Plan 37 makes **Sales → Leads** live when the caller's queryable catalog
 includes Lead. It opens `/o/Lead`, with create/detail routes, a status path
@@ -233,6 +233,11 @@ reference observation. See the [Plan 38 implementation and evidence record](../p
 and [navigation implementation](../../../web/src/app/navigation.ts).
 Opportunity browser coverage is added; first run in CI on
 plan-38-opportunities. It has not run yet.
+
+Plan 39 makes **Products** and **Price Books** live in the same way. They open
+`/o/Product2` and `/o/Pricebook2`. The reference sub-menu entries (All Products, New
+Price Book) are not implemented. See the
+[Plan 39 record](../plan-39-products-price-books.md).
 
 ## Next steps
 

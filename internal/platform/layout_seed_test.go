@@ -44,7 +44,7 @@ func TestProvisionLayouts(t *testing.T) {
 				}
 				n++
 			}
-			if e = rows.Err(); e != nil || n != 4 {
+			if e = rows.Err(); e != nil || n != 6 {
 				t.Fatalf("layouts=%d error=%v", n, e)
 			}
 		})

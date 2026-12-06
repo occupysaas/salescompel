@@ -309,6 +309,10 @@ export const candidateOperations: readonly (readonly [
     "Lead",
     "OpportunityContactRole",
     "OpportunityShare",
+    "Product2",
+    "Pricebook2",
+    "PricebookEntry",
+    "OpportunityLineItem",
   ].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,

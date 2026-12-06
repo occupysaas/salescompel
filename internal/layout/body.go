@@ -51,11 +51,18 @@ func DefaultBody(object string) Body {
 	case "Lead":
 		b.Detail = []Section{section("Lead Information", 2, "Name", "Company", "Status", "OwnerId", "Title", "Email", "Phone", "Website", "LeadSource", "Industry", "Rating", "AnnualRevenue", "NumberOfEmployees"), section("Address Information", 2, "Street", "City", "State", "PostalCode", "Country"), section("Description Information", 1, "Description")}
 	case "Opportunity":
-		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep"), section("Description Information", 1, "Description")}
+		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
+			{Relationship: "OpportunityLineItems", Columns: []string{"Name", "Quantity", "UnitPrice", "TotalPrice"}, Sort: "Name", Limit: 5},
 			{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
 			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
 		}
+	case "Product2":
+		b.Detail = []Section{section("Product Information", 2, "Name", "ProductCode", "IsActive", "Family", "StockKeepingUnit", "QuantityUnitOfMeasure"), section("Description Information", 1, "Description")}
+		b.Related = []RelatedList{{Relationship: "PricebookEntries", Columns: []string{"Pricebook2Id", "UnitPrice", "UseStandardPrice", "IsActive"}, Sort: "Pricebook2Id", Limit: 5}}
+	case "Pricebook2":
+		b.Detail = []Section{section("Price Book Information", 2, "Name", "IsActive", "IsStandard"), section("Description Information", 1, "Description")}
+		b.Related = []RelatedList{{Relationship: "PricebookEntries", Columns: []string{"Product2Id", "ProductCode", "UnitPrice", "UseStandardPrice", "IsActive"}, Sort: "Name", Limit: 5}}
 	}
 	return b
 }

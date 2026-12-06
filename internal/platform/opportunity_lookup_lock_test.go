@@ -38,6 +38,7 @@ func TestOpportunityWriteLeavesLookupsFree(t *testing.T) {
 	}{
 		{"opportunity", "Opportunity", opp, map[string]any{"Description": "x"}, "Main__c", opp},
 		{"opportunity stage", "Opportunity", opp, map[string]any{"StageName": "Propose"}, "Main__c", opp},
+		{"opportunity amount", "Opportunity", opp, map[string]any{"Amount": "1200"}, "Main__c", opp},
 		{"new role, lookup to its opportunity", "OpportunityContactRole", "", map[string]any{"OpportunityId": opp, "ContactId": contact}, "Main__c", opp},
 		{"role, lookup to its opportunity", "OpportunityContactRole", role, map[string]any{"Role": "Evaluator"}, "Main__c", opp},
 		{"role, lookup to the role", "OpportunityContactRole", role, map[string]any{"Role": "Decision Maker"}, "Buyer__c", role},

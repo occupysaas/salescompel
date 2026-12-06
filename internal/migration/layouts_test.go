@@ -34,29 +34,29 @@ func TestMigrationLayoutsUpgrade(t *testing.T) {
 	p := layoutUpgrade(t)
 	ctx := context.Background()
 	for _, tenant := range []string{"layout1", "layout2"} {
-		rows, e := p.Query(ctx, "SELECT o.api_name,l.name,l.body FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.tenant_id=l.tenant_id AND o.id=l.object_id WHERE l.tenant_id=$1 ORDER BY o.api_name", tenant)
+		rows, e := p.Query(ctx, "SELECT o.api_name,o.label,l.name,l.body FROM sc_setup.layouts l JOIN sc_catalog.objects o ON o.tenant_id=l.tenant_id AND o.id=l.object_id WHERE l.tenant_id=$1 ORDER BY o.api_name", tenant)
 		if e != nil {
 			t.Fatal(e)
 		}
 		n := 0
 		for rows.Next() {
-			var object, name string
+			var object, label, name string
 			var raw []byte
 			var body layout.Body
-			if e = rows.Scan(&object, &name, &raw); e != nil {
+			if e = rows.Scan(&object, &label, &name, &raw); e != nil {
 				t.Fatal(e)
 			}
 			if e = json.Unmarshal(raw, &body); e != nil {
 				t.Fatal(e)
 			}
-			if name != object+" Layout" || !reflect.DeepEqual(body, layout.DefaultBody(object)) {
+			if name != label+" Layout" || !reflect.DeepEqual(body, layout.DefaultBody(object)) {
 				t.Fatalf("%s: %s %s", tenant, name, raw)
 			}
 			n++
 		}
 		e = rows.Err()
 		rows.Close()
-		if e != nil || n != 4 {
+		if e != nil || n != 6 {
 			t.Fatalf("layouts=%d error=%v", n, e)
 		}
 	}
@@ -96,7 +96,7 @@ func TestMigrationLayoutsRLS(t *testing.T) {
 	}
 	for _, table := range []string{"layouts", "layout_assignments"} {
 		var n, foreign int
-		if e = tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='layout1') FROM sc_setup."+table).Scan(&n, &foreign); e != nil || n != 4 || foreign != 0 {
+		if e = tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE tenant_id!='layout1') FROM sc_setup."+table).Scan(&n, &foreign); e != nil || n != 6 || foreign != 0 {
 			t.Fatal(table, n, foreign, e)
 		}
 	}
@@ -118,7 +118,7 @@ func TestMigrationLayoutsParentCascades(t *testing.T) {
 	var assignments, layouts int
 	e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_setup.layout_assignments),
  (SELECT count(*) FROM sc_setup.layouts WHERE tenant_id='layout2')`).Scan(&assignments, &layouts)
-	if e != nil || assignments != 3 || layouts != 3 {
+	if e != nil || assignments != 5 || layouts != 5 {
 		t.Fatal(assignments, layouts, e)
 	}
 }

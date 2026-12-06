@@ -135,6 +135,8 @@
   "app.signInFailed": "Sign-in failed. Please try again.",
   "record.editDenied": "You can't edit this record.",
   "record.deleteDenied": "You can't delete this record.",
+  "record.open": "Open",
+  "lineItem.priceHint": "Enter a sales price or a total price. The other one is calculated when you save.",
   "path.markComplete": "Mark Stage as Complete",
   "path.markCurrent": "Mark as Current Stage",
   "path.closed": "Closed",

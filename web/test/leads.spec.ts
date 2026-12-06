@@ -37,7 +37,10 @@ test('lead conversion journey', async ({ page, request, users }) => {
     await expect(page.locator('main h1')).toHaveText(company);
     const row = page.getByRole('table', { name: 'Opportunity Contact Roles', exact: true }).locator('tbody tr');
     await expect(row).toHaveCount(1);
-    await expect(row.getByRole('link')).toHaveAttribute('href', `#/r/Contact/${result.contactId}`);
+    // A role has no name column, so its row carries the contact link and an Open link to the role itself.
+    await expect(row.getByRole('link')).toHaveCount(2);
+    await expect(row.locator(`a[href="#/r/Contact/${result.contactId}"]`)).toHaveCount(1);
+    await expect(row.getByRole('link', { name: text['record.open'], exact: true })).toHaveAttribute('href', `#/r/OpportunityContactRole/${records[0].Id}`);
     await expect(row.getByRole('cell', { name: '✓', exact: true })).toBeVisible();
   }, () => removeLeadFixtures(cleanup, 'browser admin', (object, target) =>
     api(request, `sobjects/${object}/${target}`, 'DELETE')));

@@ -22,6 +22,7 @@ import { leadFlows } from "./candidate-leads.ts";
 import { reportsFlows } from "./candidate-reports.ts";
 import { searchFlows } from "./candidate-search.ts";
 import { opportunityFlows } from "./candidate-opportunities.ts";
+import { productFlows } from "./candidate-products.ts";
 import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
 import {
@@ -395,6 +396,7 @@ async function main(c: GateContext) {
     await sharingFlows(c, flows);
     await layoutFlows(c, flows);
     await opportunityFlows(c, { ...flows, sfEnv });
+    await productFlows(c, { ...flows, sfEnv });
     await searchFlows(c, { ...flows, sfEnv });
     await reportsFlows(c, flows);
     await evidenceScan(c);

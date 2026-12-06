@@ -6,6 +6,8 @@ export const connectedBrowserCoverage = [
   "opportunity journey en_US",
   "opportunity journey iw",
   "opportunity read-only path",
+  "product journey en_US",
+  "product journey iw",
   "application starts light when the browser prefers dark",
   "application Save hover contrast light",
   "application Save hover contrast dark",

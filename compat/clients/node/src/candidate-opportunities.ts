@@ -136,7 +136,7 @@ export function assertHistoryRows(
     previous = time;
   }
 }
-const errorCode = async (promise: Promise<unknown>) => {
+export const errorCode = async (promise: Promise<unknown>) => {
   try {
     await promise;
     return "none";
@@ -169,22 +169,25 @@ async function fixture(
   assert.ok(row.success && row.id);
   return row.id!;
 }
-async function pythonQuery(c: GateContext, token: string, query: string) {
+/** Runs one mode of the simple-salesforce probe and returns what it printed. */
+export async function pythonProbe(
+  c: GateContext,
+  token: string,
+  mode: string,
+  env: Record<string, string>,
+) {
   let output = "";
   const result = await runCommand(
     {
       executable: c.python,
-      argv: [
-        join(ROOT, "compat/clients/python/probe.py"),
-        "--opportunities-query",
-      ],
+      argv: [join(ROOT, "compat/clients/python/probe.py"), mode],
       cwd: c.scratch,
       env: {
         ...c.env,
+        ...env,
         COMPAT_PROBE_URL: c.url,
         COMPAT_PROBE_TOKEN: token,
         COMPAT_API_VERSION: "65.0",
-        COMPAT_PROBE_QUERY: query,
       },
       privateOutput: (text) => {
         output = text;
@@ -194,7 +197,13 @@ async function pythonQuery(c: GateContext, token: string, query: string) {
     "oauth",
   );
   assert.ok(result.complete && result.exitCode === 0);
-  return JSON.parse(output) as { records: Row[]; totalSize: number };
+  return JSON.parse(output) as Row;
+}
+async function pythonQuery(c: GateContext, token: string, query: string) {
+  const result = await pythonProbe(c, token, "--opportunities-query", {
+    COMPAT_PROBE_QUERY: query,
+  });
+  return result as { records: Row[]; totalSize: number };
 }
 
 export async function opportunityFlows(

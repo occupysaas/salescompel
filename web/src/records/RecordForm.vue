@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
+import { isLineItem } from './line-item.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
 import { updatePage } from '../app/route-guard';
@@ -54,13 +55,14 @@ function cancel() {
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
     <form v-if="state.description" ref="form" class="record-form" @submit.prevent="save">
       <fieldset :disabled="state.loading || state.saving">
+        <p v-if="isLineItem(object)">{{ t('lineItem.priceHint') }}</p>
         <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
           <h2 v-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h2>
           <div v-for="(row, ri) in section.rows" :key="ri" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
             <div v-for="(item, ii) in row" :key="ii">
               <template v-for="name in item.fields" :key="name">
                 <FieldInput v-for="field in state.fields.filter(f => f.name === name)" :key="field.name"
-                  v-model="state.values[field.name]" :field="field" :label="field.label ?? item.label ?? field.name"
+                  :model-value="state.values[field.name] ?? ''" :field="field" @update:model-value="state.input(field.name, $event)" :label="field.label ?? item.label ?? field.name"
                   :disabled="state.loading || state.saving" :readonly="!state.writable(field)" :creating="!id"
                   :display="state.record[field.name]" :locale="locale" :currency="state.currency"
                   :lookup-options="state.lookupOptions[field.name] ?? []" :error="state.fieldErrors[field.name]" />

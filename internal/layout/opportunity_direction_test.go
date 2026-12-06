@@ -19,7 +19,7 @@ func TestOpportunityHistoryLayoutBodyDirection(t *testing.T) {
 	if err = json.Unmarshal(raw, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Related[1]["sortDescending"] != true {
+	if body.Related[2]["sortDescending"] != true {
 		t.Fatalf("history must be newest first: %s", raw)
 	}
 	if _, exists := body.Related[0]["sortDescending"]; exists {

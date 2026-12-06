@@ -83,6 +83,8 @@
   "app.signInFailed": "הכניסה נכשלה. נסו שוב.",
   "record.editDenied": "אין לך הרשאה לערוך רשומה זו.",
   "record.deleteDenied": "אין לך הרשאה למחוק רשומה זו.",
+  "record.open": "פתיחה",
+  "lineItem.priceHint": "יש להזין מחיר מכירה או מחיר כולל. המחיר השני מחושב בעת השמירה.",
   "path.markComplete": "סימון השלב כהושלם",
   "path.markCurrent": "הגדרה כשלב הנוכחי",
   "path.closed": "סגורה",

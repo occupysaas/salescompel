@@ -110,7 +110,6 @@ func manifest() []change {
 	}
 	sum11 := sha256.Sum256(sql11)
 	m = append(m, change{Entry{11, "observed opportunity stages", hex.EncodeToString(sum11[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql11)); return e }})
-
 	sql12, err := sources.ReadFile("migrations/0012_search_list_views.sql")
 	if err != nil {
 		panic("migration: embedded 0012_search_list_views.sql unreadable")
@@ -136,6 +135,12 @@ func manifest() []change {
 	}
 	sum15 := sha256.Sum256(sql15)
 	m = append(m, change{Entry{15, "leads", hex.EncodeToString(sum15[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql15)); return e }})
+	sql16, err := sources.ReadFile("migrations/0016_products.sql")
+	if err != nil {
+		panic("migration: embedded 0016_products.sql unreadable")
+	}
+	sum16 := sha256.Sum256(sql16)
+	m = append(m, change{Entry{16, "products and price books", hex.EncodeToString(sum16[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql16)); return e }})
 	return m
 
 }
