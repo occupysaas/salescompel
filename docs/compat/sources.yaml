@@ -847,3 +847,9 @@ sources:
     version: Plan 37 Task 1 committed D37-01–04 record and controller rulings
     claim: "Lead and LeadStatus catalog observations, explicit candidate differences, and permission defaults"
     extraction: documentation-reviewed
+  - id: plan41-controller-record
+    url: https://github.com/occupysaas/salescompel/blob/740d1cc853eea5939a64900a98b18b91f43bf74e/docs/superpowers/specs/2026-12-06-plan-41-campaigns-design.md
+    accessedAt: 2026-12-06
+    version: Public v65.0 API observations recorded 2026-12-05, Base Edition trial
+    claim: "Campaign metadata, member and status writes, totals, conversion and administrator access"
+    extraction: documentation-reviewed

@@ -1,0 +1,97 @@
+# Plan 41 campaign compatibility record
+
+## Reference capture, 2026-12-05
+
+Probed on the authorized Base Edition trial org as an administrator,
+through public v65.0 REST describe, SOQL, record writes and SOAP
+`convertLead` (CLI-bundled JSforce). All probe records were deleted
+afterwards. No IDs, org IDs or instance names are published. No
+restricted-user session was available.
+
+## Observed behavior
+
+- **Campaign** (prefix `701`): Name (required), ParentId (lookup to
+  Campaign, relationship `Parent`, child `ChildCampaigns`), Type (picklist:
+  Advertisement, Email, Telemarketing, Banner Ads, Seminar / Conference,
+  Public Relations, Partners, Referral Program, Other; default
+  Advertisement), Status (Planned, In Progress, Completed, Aborted; default
+  Planned), StartDate, EndDate, ExpectedRevenue, BudgetedCost, ActualCost
+  (currency), ExpectedResponse (percent), NumberSent (double), IsActive
+  (default false), Description, OwnerId. Read-only totals: NumberOfLeads,
+  NumberOfConvertedLeads, NumberOfContacts, NumberOfResponses,
+  NumberOfOpportunities, NumberOfWonOpportunities, AmountAllOpportunities,
+  AmountWonOpportunities. No hierarchy totals in this edition.
+- **CampaignMemberStatus** (prefix `01Y`): CampaignId (required, create
+  only), Label (required), SortOrder, IsDefault, HasResponded.
+  - A new campaign gets two: `Sent` (SortOrder 1, default) and `Responded`
+    (SortOrder 2, HasResponded).
+  - A new status without SortOrder gets the next number.
+  - Duplicate label in the campaign: `FIELD_INTEGRITY_EXCEPTION`, "Name
+    already exists. Enter a unique name.: Member Status", field Label.
+  - Setting IsDefault on one status clears it on the old default.
+  - Clearing IsDefault on the only default: `FIELD_NOT_UPDATABLE`, "You
+    must have a default campaign member status. Set another status as the
+    default and try again."
+  - Deleting the default: `DELETE_FAILED`, "We couldn't delete the selected
+    campaign member status because it's the default. Select a new default
+    status first."
+  - Deleting a status members use: `DELETE_FAILED`, "We couldn't delete the
+    selected campaign member status because it's assigned to members of
+    this campaign. Change those members' statuses first."
+  - Renaming a status members use: `FIELD_INTEGRITY_EXCEPTION`, "Can’t
+    rename a status assigned to a campaign member. Assign members another
+    status and try again.: Member Status", field Label.
+- **CampaignMember** (prefix `00v`): CampaignId (required), LeadId,
+  ContactId (all three create-only; an update sending one fails
+  `INVALID_FIELD_FOR_INSERT_UPDATE`), Status, HasResponded and
+  FirstRespondedDate (read-only), read-only copies of the person (Name,
+  FirstName, LastName, Salutation, Title, address fields, Email, Phone,
+  Fax, MobilePhone, Description, DoNotCall, HasOptedOutOfEmail,
+  HasOptedOutOfFax, LeadSource, CompanyOrAccount), Type (`Lead` or
+  `Contact`), LeadOrContactId, LeadOrContactOwnerId.
+  - Status describes as an unrestricted picklist with no values.
+  - No Status: the campaign's default status.
+  - A Status not in the campaign's list (create or update): silently
+    replaced by the campaign's default status.
+  - A responded status sets HasResponded and FirstRespondedDate (today); a
+    non-responded status clears both.
+  - Same lead or contact twice in a campaign: `DUPLICATE_VALUE`, "Already a
+    campaign member."
+  - Neither LeadId nor ContactId: `REQUIRED_FIELD_MISSING`, `Attempted to
+    add a campaign member where either the member id 'null' or the campaign
+    id '<15-char id>' is null.`
+  - A contact member's CompanyOrAccount is the account name.
+- **Totals** were current on the next read after each write.
+- **Lead conversion**: the lead's member row is kept and gains the new
+  ContactId; Type becomes `Contact`, Status and HasResponded are unchanged.
+  The campaign then counted NumberOfLeads 2 (converted lead still counts),
+  NumberOfConvertedLeads 1, NumberOfContacts 2 and NumberOfOpportunities 1,
+  so the new opportunity was attributed to the campaign.
+- **Opportunity.CampaignId** ("Primary Campaign Source") is not visible to
+  the admin in this org (no user has Marketing User), but conversion still
+  attributed the opportunity. Its behaviour comes from documentation.
+- **Marketing User**: no user in the org has it, yet the admin created
+  campaigns, members and statuses.
+
+## Candidate decisions
+
+| Decision | Basis | Candidate behavior |
+| --- | --- | --- |
+| D41-01 | assumed | Object permissions and sharing govern writes without a Marketing User check. The capture covered an administrator only (G41-01). |
+| D41-02 | assumed | Store all eight totals. Recompute affected campaigns with `recountCampaigns` in the write transaction. Counts include every qualifying tenant row regardless of reader access. |
+| D41-03 | assumed | Store person fields on the member and refresh them on Lead or Contact updates. Use the contact when present, otherwise the lead. See G41-07. |
+| D41-04 | documented | Attribute a new conversion opportunity to the most recently added campaign. SalesCompel uses the latest readable membership by CreatedDate (assumed). Keep the membership and add ContactId (observed). If the contact already belongs, keep the lead-only row (assumed). |
+| D41-05 | documented | Reading a member requires read access to its campaign and person. Writes require campaign edit and person read. Use the contact when present, otherwise the lead. Restricted-user access was unprobed. |
+| D41-06 | assumed | Match status labels exactly. Fall back to the campaign default on any mismatch. The capture used a clearly unknown label. |
+| D41-07 | assumed | Enable Campaign search by Name and list views. Exclude members and statuses from standalone search and list views. |
+| D41-08 | assumed | Provide an Open link for each related-list row without a name column, including members and statuses. |
+
+## Known gaps
+
+- G41-01 — Marketing User flag enforcement for non-admins
+- G41-02 — Manual CampaignShare
+- G41-03 — Multi-touch CampaignInfluence and influence models
+- G41-04 — Hierarchy totals (absent in the reference edition)
+- G41-05 — Bulk member import and Advanced Setup
+- G41-06 — CampaignMember record types and campaign Brief
+- G41-07 — Renaming an account does not refresh contact members’ CompanyOrAccount.
