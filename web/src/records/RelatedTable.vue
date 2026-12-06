@@ -8,6 +8,7 @@ const props = defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
 // Without a name column no cell leads to the record itself, so a row gets a link.
 const openable = computed(() => {
   const { related, columns, description } = props.state;
+  // D41-08 gives readable member and status rows an Open link when no name cell links to the record.
   const campaignRow = related?.sobject === 'CampaignMember' || related?.sobject === 'CampaignMemberStatus';
   return (campaignRow || description?.updateable || description?.deletable) && !columns.some(c => c.nameField);
 });

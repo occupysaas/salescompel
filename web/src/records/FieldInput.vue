@@ -67,8 +67,9 @@ watch(() => props.statusCampaign, async (campaign, _, onCleanup) => {
   }
 }, { immediate: true });
 const options = computed(() => {
-  if (props.statusCampaign !== undefined) return statuses.value.map(value => ({ value, label: value }));
-  const list = (props.field.picklistValues ?? []).filter((p) => p.active);
+  const list = props.statusCampaign !== undefined
+    ? statuses.value.map(value => ({ value, label: value }))
+    : (props.field.picklistValues ?? []).filter((p) => p.active);
   const current = text.value;
   // An unrestricted picklist may hold a value that is not in its list.
   if (current && !list.some((p) => p.value === current))
@@ -248,6 +249,6 @@ function checkDecimal(event: Event) {
       >{{ t("field.timeZone") }}</small
     >
   </template>
-  <p v-if="statusError" role="alert">{{ t('state.error') }} {{ statusError }}</p>
+  <p v-if="statusError" role="alert" class="p-error">{{ t('state.error') }} {{ statusError }}</p>
   <p v-if="error && !readonly" :id="errorId" class="p-error"><bdi dir="ltr">{{ error }}</bdi></p>
 </template>

@@ -15,14 +15,16 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const { i18n, language } = await server.ssrLoadModule('/src/i18n.ts'); i18n.global.setLocaleMessage('en_US', catalog); i18n.global.locale.value = 'en_US';
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
     const { default: view } = await server.ssrLoadModule('/src/records/RecordView.vue');
-    const render = (component: any, state: any) => renderToString(createSSRApp({ render: () => h(component, { state }) }).use(router).use(i18n));
+    const render = (component: any, state: any) => renderToString(createSSRApp({ render: () => h(component, { state }, { default: () => h('button', 'Add to Campaign') }) }).use(router).use(i18n));
     const state = new RecordState(); Object.assign(state, { object: 'Lead', id: 'lead', convertLeads: true, accountCreateable: true, contactCreateable: true, description: { name: 'Lead', fields: [], updateable: true } });
     assert.match(await render(view, state), /href="\/r\/Lead\/lead\/convert"/);
+    assert.match(await render(view, state), /Add to Campaign/);
     for (const key of ['convertLeads', 'accountCreateable', 'contactCreateable'] as const) {
       state[key] = false; assert.doesNotMatch(await render(view, state), /href="\/r\/Lead\/lead\/convert"/); state[key] = true;
     }
     state.record = { IsConverted: true, ConvertedAccountId: 'account', ConvertedContactId: 'contact', ConvertedOpportunityId: 'opportunity' };
     const html = await render(view, state);
+    assert.doesNotMatch(html, /Add to Campaign/);
     for (const [object, id] of [['Account', 'account'], ['Contact', 'contact'], ['Opportunity', 'opportunity']]) assert.ok(html.includes(`href="/r/${object}/${id}"`));
     assert.doesNotMatch(html, /href="\/r\/Lead\/lead\/(edit|convert)"/);
     const { default: path } = await server.ssrLoadModule('/src/records/SalesPath.vue');
