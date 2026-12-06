@@ -255,7 +255,8 @@ func deleteRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return err
 	}
-	// The hook takes its locks first, so that the lock order holds (Plan 39).
+	// checkDelete only reads. The delete hook takes the first locks, before
+	// the descendants below, so the lock order holds (Plan 39).
 	after, err := hookDelete(ctx, db, p, o, id)
 	if err != nil {
 		return err

@@ -123,7 +123,7 @@ func checkDelete(ctx context.Context, db database, p Principal, o Object, id str
 }
 
 // checkLookups refuses a lookup to a record the caller can't read, as an
-// unknown ID (shr-11).
+// unknown ID (shr-11), so a lookup can't reveal whether a hidden ID exists.
 func checkLookups(ctx context.Context, db database, p Principal, object string, data map[string]any) error {
 	for k, v := range data {
 		s, ok := v.(string)
@@ -135,12 +135,17 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			continue
 		}
 		target, err := p.Catalog.Object(f.ReferenceTo[0])
-		if err != nil || !hasOwner(target) {
+		if err != nil {
 			continue
 		}
-		read, _, err := recordAccess(ctx, db, p, target, s, soql.LevelRead)
-		if err != nil {
-			return err
+		// Owned targets keep their existing rule: record sharing only.
+		// Ownerless ones (products, price books, contact roles, line items)
+		// also need object Read; recordAccess applies their parent's sharing.
+		read := false
+		if hasOwner(target) || p.Perms.Object(target.Name).Read {
+			if read, _, err = recordAccess(ctx, db, p, target, s, soql.LevelRead); err != nil {
+				return err
+			}
 		}
 		if !read {
 			// Missing parents keep their existing error; hidden ones match it.

@@ -128,6 +128,7 @@ the client on create and update, on create only, or the system.
 | The entry belongs to the opportunity's price book | documented (summary) | [price book considerations][book-consider] |
 | An inactive product with an active entry can be added | documented (summary) | [adding products][adding] |
 | An entry of an inactive price book cannot be added | assumed | a deactivated item can no longer be selected ([removing products][product-remove], summary) |
+| An opportunity cannot be given an inactive price book; one it already has stays when it is deactivated | assumed | the same rule for the price book itself; a stored value is not re-checked |
 | ListPrice follows the entry; UnitPrice does not | documented | [price change][price-change] |
 | Deactivating leaves existing line items as they are | documented (summary) | [removing products][product-remove] |
 
@@ -177,10 +178,11 @@ returns, except where noted. Messages are the candidate's own words.
 | Neither or both of UnitPrice and TotalPrice | 400 | `REQUIRED_FIELD_MISSING` / `FIELD_INTEGRITY_EXCEPTION` | assumed |
 | Quantity and Discount without a price; zero Quantity; Discount outside 0 to 100; TotalPrice at 100 percent discount; negative UnitPrice; null price on update | 400 | `FIELD_INTEGRITY_EXCEPTION` | assumed |
 | Entry inactive or in another price book | 400 | `FIELD_INTEGRITY_EXCEPTION` | assumed |
+| Opportunity given an inactive price book | 400 | `FIELD_INTEGRITY_EXCEPTION` | assumed |
 | Pricebook2Id changed while lines exist | 400 | `FIELD_INTEGRITY_EXCEPTION` | assumed |
 | Custom entry without an active standard entry | 400 | `STANDARD_PRICE_NOT_DEFINED` | assumed: named in community posts |
 | Second entry for a product and price book | 400 | `DUPLICATE_VALUE` | assumed: the candidate's code for a unique conflict |
-| Lookup to a product, price book or entry the caller cannot read | 400 | `INVALID_CROSS_REFERENCE_KEY` | assumed: the candidate's code for a hidden lookup target |
+| Lookup, standard or custom, to a product, price book, entry or line item the caller cannot read | 400 | `INVALID_CROSS_REFERENCE_KEY` | assumed: the candidate's code for a hidden lookup target. A missing ID answers alike |
 | Delete of a used or standard record | 400 | `DELETE_FAILED` | assumed: the candidate's code for a referenced record |
 
 ## Access
@@ -190,6 +192,7 @@ returns, except where noted. Messages are the candidate's own words.
 | Price book organization-wide default | Behaves as the documented level Use: everyone with the object permission sees and uses every price book. View Only and No Access are documented ([sharing defaults][owd], summary) and not offered | assumed, G39-01 |
 | Product organization-wide default | Object permissions only. Salesforce has a separate default for products (release note, extract) | assumed, G39-01 |
 | Line items | Follow the opportunity's object and record access, with their own object permission rows | assumed, D39-08 |
+| Copied product values | A product's Name or ProductCode change, or an entry's price change, rewrites the copies on every line item, also on opportunities the caller cannot see. These are derived values, not the caller's writes | assumed |
 | Seeded profiles | Standard User: Read on products, price books and entries, full access to line items. Read Only: Read on all four | assumed, D39-03 |
 
 ## Acceptance evidence

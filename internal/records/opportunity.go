@@ -51,7 +51,7 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 		}
 	}
 	if book != "" {
-		if err := checkPricebook(ctx, db, p, book); err != nil {
+		if err := checkPricebook(ctx, db, p, book, book != stored); err != nil {
 			return err
 		}
 	}
