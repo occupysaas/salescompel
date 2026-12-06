@@ -100,7 +100,15 @@ restricted-user session was available.
 
 ## Evidence
 
-Full CI acceptance is pending. Record the Actions run URL and results here when available.
+Every row passed in
+[CI run 47645515955](https://github.com/occupysaas/salescompel/actions/runs/47645515955)
+on commit `1ff3f10`, with all six groups and the combined verdict. Two earlier runs
+failed. In both, the campaign journeys could not find the Status field by its exact
+label: a label that wraps a select adds the selected option to its accessible name,
+and `1ff3f10` fixed that. The other failures were not caused by Plan 41. The list
+view sharing journey failed once and passed when run again. The report timing check
+read 1.02 s against its 1 s limit; on fresh local databases the report took 380–400 ms
+both on this branch and on main, and the passing run read 669 ms.
 
 | Gate | Required coverage |
 | --- | --- |

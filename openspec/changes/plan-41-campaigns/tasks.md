@@ -7,4 +7,4 @@
 - [x] 5. Lead conversion
 - [x] 6. API description
 - [x] 7. Web app
-- [ ] 8. Acceptance, documentation, final review, push
+- [x] 8. Acceptance, documentation, final review, push

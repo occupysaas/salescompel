@@ -187,7 +187,7 @@ Implementation record, 2026-12-01: Plan 36's live application shell has landed: 
 
 **Plan 41 — Campaigns.** Campaigns, members and attribution to opportunities. *E2E:* browser and API.
 
-Implementation record, 2026-12-06: Plan 41 adds Campaign, CampaignMember and CampaignMemberStatus, campaign sharing and layouts, and Primary Campaign Source on Opportunity. The web app opens campaigns from Sales and Marketing and adds members from lead and contact pages. The acceptance journeys cover member status, eight campaign totals and attribution to the most recently added readable member campaign on conversion. Full CI acceptance is pending. [Guide, decisions, gaps and evidence](../../compat/plan-41-campaigns.md).
+Implementation record, 2026-12-06: Plan 41 adds Campaign, CampaignMember and CampaignMemberStatus, campaign sharing and layouts, and Primary Campaign Source on Opportunity. The web app opens campaigns from Sales and Marketing and adds members from lead and contact pages. The acceptance journeys cover member status, eight campaign totals and attribution to the most recently added readable member campaign on conversion. Full CI acceptance passed on 2026-12-06 (run 47645515955). [Guide, decisions, gaps and evidence](../../compat/plan-41-campaigns.md).
 
 **Plan 42 — List views and search.** Saved list views with filters and sorting, global search, and a SOSL subset. PostgreSQL full-text search first; a dedicated search backend only if tests show the need. *Full design decides:* how closely relevance follows Salesforce.
 
