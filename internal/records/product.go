@@ -2,6 +2,9 @@ package records
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Product and price book rules (Plan 39). Locks are always taken in the order
@@ -18,8 +21,8 @@ func unavailableTarget(field string) error {
 	return fieldProblem("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced", field)
 }
 
-// readableTarget refuses a lookup to an object the caller cannot read.
-// checkLookups covers only objects with an owner.
+// readableTarget refuses a lookup to an object the caller cannot read, with
+// the price book's own field name. checkLookups refuses it too, later.
 func readableTarget(p Principal, object, field string) error {
 	if Readable(p, object) {
 		return nil
@@ -27,18 +30,23 @@ func readableTarget(p Principal, object, field string) error {
 	return unavailableTarget(field)
 }
 
-// checkPricebook checks an opportunity's price book. It takes no lock: the
-// opportunity is locked before its price book.
-func checkPricebook(ctx context.Context, db database, p Principal, id string) error {
+// checkPricebook checks an opportunity's price book. A new choice must be
+// active, as for a line item's entry; a stored one is kept even when it has
+// been deactivated since. It takes no lock: the opportunity is locked before
+// its price book.
+func checkPricebook(ctx context.Context, db database, p Principal, id string, changing bool) error {
 	if err := readableTarget(p, "Pricebook2", "Pricebook2Id"); err != nil {
 		return err
 	}
-	var exists bool
-	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.pricebooks WHERE tenant_id=$1 AND id=$2)", p.Tenant, id).Scan(&exists); err != nil {
+	var active bool
+	if err := db.QueryRow(ctx, "SELECT is_active FROM public.pricebooks WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&active); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return unavailableTarget("Pricebook2Id")
+		}
 		return dbError(err)
 	}
-	if !exists {
-		return unavailableTarget("Pricebook2Id")
+	if changing && !active {
+		return lineProblem("The price book is not active", "Pricebook2Id")
 	}
 	return nil
 }
