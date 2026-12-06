@@ -13,20 +13,27 @@ export async function readableRelated(lists: RelatedList[]): Promise<ResolvedRel
     catch (e) { if (e instanceof ApiError && [403, 404].includes(e.status)) return null; throw e; }
     const readable = new Set(d.fields.map(f => f.name));
     if (!rl.columns.length || ![rl.field, ...(rl.sort ?? []).map(s => s.column)].every(f => readable.has(f))) return null;
+    const columns: RelatedList["columns"] = [];
     const columnFields: Field[] = [];
     for (const c of rl.columns) {
       let field = d.fields.find(f => f.name === c.name);
-      if (!field) {
-        const [relationship, name] = c.name.split('.');
+      if (!field && c.name.includes('.')) {
+        const parts = c.name.split('.');
+        if (parts.length !== 2) continue;
+        const [relationship, name] = parts;
         const lookup = d.fields.find(f => f.relationshipName === relationship);
         const target = lookup?.referenceTo?.[0];
-        if (!target || !objects.some(o => o.name === target && o.queryable)) return null;
-        field = (await describe(target)).fields.find(f => f.name === name);
+        if (!target || !objects.some(o => o.name === target && o.queryable)) continue;
+        try { field = (await describe(target)).fields.find(f => f.name === name); }
+        catch (e) { if (e instanceof ApiError && [403, 404].includes(e.status)) continue; throw e; }
+        if (!field) continue;
       }
       if (!field) return null;
+      columns.push(c);
       columnFields.push({ ...field, name: c.name, label: c.label });
     }
-    return { ...rl, description: d, columnFields };
+    if (!columns.length) return null;
+    return { ...rl, columns, description: d, columnFields };
   }));
   return visible.filter((rl): rl is NonNullable<typeof rl> => rl !== null);
 }

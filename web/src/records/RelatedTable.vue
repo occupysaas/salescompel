@@ -6,7 +6,11 @@ import { cell } from './list-state.ts';
 import FieldValue from './FieldValue.vue';
 const props = defineProps<{ state: Pick<RelatedState, keyof RelatedState> }>();
 // Without a name column no cell leads to the record itself, so a row gets a link.
-const openable = computed(() => !!(props.state.description?.updateable || props.state.description?.deletable) && !props.state.columns.some(c => c.nameField));
+const openable = computed(() => {
+  const { related, columns, description } = props.state;
+  const campaignRow = related?.sobject === 'CampaignMember' || related?.sobject === 'CampaignMemberStatus';
+  return (campaignRow || description?.updateable || description?.deletable) && !columns.some(c => c.nameField);
+});
 </script>
 <template>
   <div :aria-busy="state.loading">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { valueDirection } from './direction.ts';
-import { computed, useId } from "vue";
+import { computed, useId, watch, ref } from "vue";
 import type { Field } from "../api";
 import {
   bounds,
@@ -12,8 +12,12 @@ import {
 } from "./fields";
 import { t } from "../i18n";
 
+import { statusOptions } from './campaign-member.ts';
+import { errorCode } from './errors.ts';
+
 const props = defineProps<{
   field: Field;
+  statusCampaign?: string;
   label: string;
   modelValue: ControlValue;
   disabled: boolean;
@@ -43,7 +47,27 @@ function toggle(value: string, on: boolean) {
   if (on) next.push(value);
   emit("update:modelValue", next);
 }
+const statuses = ref<string[]>([]);
+const statusError = ref('');
+watch(() => props.statusCampaign, async (campaign, _, onCleanup) => {
+  let current = true;
+  onCleanup(() => { current = false; });
+  statuses.value = [];
+  statusError.value = '';
+  if (props.readonly || campaign === undefined) return;
+  if (props.creating) text.value = '';
+  if (!campaign) return;
+  try {
+    const result = await statusOptions(campaign);
+    if (!current) return;
+    statuses.value = result.labels;
+    if (props.creating) text.value = result.selected;
+  } catch (error) {
+    if (current) statusError.value = errorCode(error);
+  }
+}, { immediate: true });
 const options = computed(() => {
+  if (props.statusCampaign !== undefined) return statuses.value.map(value => ({ value, label: value }));
   const list = (props.field.picklistValues ?? []).filter((p) => p.active);
   const current = text.value;
   // An unrestricted picklist may hold a value that is not in its list.
@@ -144,7 +168,7 @@ function checkDecimal(event: Event) {
       v-model="text"
       :aria-label="label"
       :required="required"
-      :disabled="disabled"
+      :disabled="disabled || (statusCampaign !== undefined && !statuses.length)"
     >
       <option v-if="field.nillable" value="">{{ t("field.none") }}</option>
       <option
@@ -224,5 +248,6 @@ function checkDecimal(event: Event) {
       >{{ t("field.timeZone") }}</small
     >
   </template>
+  <p v-if="statusError" role="alert">{{ t('state.error') }} {{ statusError }}</p>
   <p v-if="error && !readonly" :id="errorId" class="p-error"><bdi dir="ltr">{{ error }}</bdi></p>
 </template>

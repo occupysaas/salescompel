@@ -38,6 +38,7 @@ async function remove() {
     <div class="p-title"><h1 tabindex="-1"><bdi>{{ title }}</bdi></h1>
       <RouterLink v-if="state.description?.updateable && !state.convertedLead" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
       <RouterLink v-if="state.canConvert" :to="`/r/Lead/${state.id}/convert`">{{ t('lead.convert') }}</RouterLink>
+      <slot />
       <button v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
     </div>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>

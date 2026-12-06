@@ -64,6 +64,7 @@ function cancel() {
                 <FieldInput v-for="field in state.fields.filter(f => f.name === name)" :key="field.name"
                   :model-value="state.values[field.name] ?? ''" :field="field" @update:model-value="state.input(field.name, $event)" :label="field.label ?? item.label ?? field.name"
                   :disabled="state.loading || state.saving" :readonly="!state.writable(field)" :creating="!id"
+                  :status-campaign="object === 'CampaignMember' && name === 'Status' ? String(state.values.CampaignId ?? state.record.CampaignId ?? '') : undefined"
                   :display="state.record[field.name]" :locale="locale" :currency="state.currency"
                   :lookup-options="state.lookupOptions[field.name] ?? []" :error="state.fieldErrors[field.name]" />
               </template>
