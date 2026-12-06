@@ -68,16 +68,15 @@ async function save() {
     <h2 :id="uid">{{ t('campaign.add') }}</h2>
     <form @submit.prevent="save">
       <fieldset :disabled="saving">
-        <label>{{ t('campaign.campaign') }}
-          <input ref="campaignInput" v-model.trim="campaign" :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
-        </label>
+        <!-- Separate labels: a label wrapping a select adds the selected option to its accessible name. -->
+        <label :for="uid + '-campaign'">{{ t('campaign.campaign') }}</label>
+        <input :id="uid + '-campaign'" ref="campaignInput" v-model.trim="campaign" :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
         <datalist :id="uid + '-campaigns'"><option v-for="c in campaigns" :key="c.Id" :value="c.Id">{{ c.Name }}</option></datalist>
-        <label>{{ t('campaign.status') }}
-          <select v-model="status" required :disabled="!labels.length">
-            <option value="">{{ t('field.none') }}</option>
-            <option v-for="label in labels" :key="label">{{ label }}</option>
-          </select>
-        </label>
+        <label :for="uid + '-status'">{{ t('campaign.status') }}</label>
+        <select :id="uid + '-status'" v-model="status" required :disabled="!labels.length">
+          <option value="">{{ t('field.none') }}</option>
+          <option v-for="label in labels" :key="label">{{ label }}</option>
+        </select>
         <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></p>
         <button type="submit" :disabled="!status">{{ t('action.save') }}</button>
         <button type="button" @click="close">{{ t('action.cancel') }}</button>
@@ -89,5 +88,6 @@ async function save() {
 dialog { color: inherit; background: var(--p-bg, Canvas); max-inline-size: 30rem; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 fieldset { border: 0; }
-label { display: block; margin-block-end: 1rem; }
+label { display: block; }
+input, select { display: block; margin-block-end: 1rem; }
 </style>

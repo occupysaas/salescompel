@@ -96,3 +96,17 @@ test('campaign errors use the localized prefix except for the duplicate message'
   }, { statusError: 'REQUEST_FAILED' });
   assert.match(fieldAlert, /class="p-error"/);
 });
+
+test('campaign dialog fields have exact accessible names', async t => {
+  const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
+  t.after(() => server.close());
+  const { default: Dialog } = await server.ssrLoadModule('/src/records/AddToCampaign.vue');
+  const html = await renderToString(createSSRApp(Dialog, { object: 'Lead', id: 'lead' }));
+  // A label wrapping a select adds the selected option to its name, so labels point at controls by id.
+  for (const control of ['input', 'select']) {
+    const id = new RegExp(`<${control}[^>]* id="([^"]+)"`).exec(html)?.[1];
+    assert.ok(id, control);
+    assert.match(html, new RegExp(`<label for="${id}"[^>]*>[^<]+</label>`));
+  }
+  assert.doesNotMatch(html, /<label[^>]*>[^<]*<(input|select)/);
+});
