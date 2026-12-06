@@ -137,6 +137,11 @@ func checkDelete(ctx context.Context, db database, p Principal, o Object, id str
 // unknown ID (shr-11), so a lookup can't reveal whether a hidden ID exists.
 func checkLookups(ctx context.Context, db database, p Principal, object string, data map[string]any) error {
 	for k, v := range data {
+		if object == "CampaignMember" && k == "LeadId" {
+			if contact, _ := data["ContactId"].(string); contact != "" {
+				continue
+			}
+		}
 		s, ok := v.(string)
 		if !ok || s == "" || strings.EqualFold(k, "OwnerId") {
 			continue
@@ -170,6 +175,9 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			}
 		}
 		if !read {
+			if object == "CampaignMember" {
+				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
+			}
 			// Missing parents keep their existing error; hidden ones match it.
 			var exists bool
 			if err = db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+target.TableSQL()+" WHERE tenant_id=$1 AND id=$2)", p.Tenant, s).Scan(&exists); err != nil {

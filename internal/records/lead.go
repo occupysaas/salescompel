@@ -6,7 +6,9 @@ import (
 )
 
 func init() {
-	registerHook("Lead", Hook{Before: withoutExtra(leadBefore)})
+	h := campaignPersonHook("Lead")
+	h.Before = withoutExtra(leadBefore)
+	registerHook("Lead", h)
 }
 
 func leadBefore(ctx context.Context, db database, p Principal, op, id string, _ map[string]any) error {

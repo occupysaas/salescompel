@@ -1,0 +1,36 @@
+package records
+
+import "context"
+
+// Acquire all campaign locks last, in id order. The separate UPDATE takes a
+// fresh READ COMMITTED snapshot after any competing writer commits.
+func recountCampaigns(ctx context.Context, db database, p Principal, ids ...string) error {
+	var campaigns []string
+	for _, id := range ids {
+		if id != "" {
+			campaigns = append(campaigns, id)
+		}
+	}
+	if len(campaigns) == 0 {
+		return nil
+	}
+	_, err := db.Exec(ctx, "SELECT id FROM public.campaigns WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id FOR NO KEY UPDATE", p.Tenant, campaigns)
+	if err != nil {
+		return dbError(err)
+	}
+	_, err = db.Exec(ctx, `UPDATE public.campaigns c SET
+ (number_of_leads, number_of_converted_leads, number_of_contacts, number_of_responses)=
+ (SELECT count(m.lead_id),count(*) FILTER (WHERE l.is_converted),count(m.contact_id),count(*) FILTER (WHERE m.has_responded)
+ FROM public.campaign_members m LEFT JOIN public.leads l ON l.tenant_id=m.tenant_id AND l.id=m.lead_id
+ WHERE m.tenant_id=c.tenant_id AND m.campaign_id=c.id),
+ (number_of_opportunities, number_of_won_opportunities, amount_all_opportunities, amount_won_opportunities)=
+ (SELECT count(*),count(*) FILTER (WHERE is_won),coalesce(sum(amount),0),coalesce(sum(amount) FILTER (WHERE is_won),0)
+ FROM public.opportunities WHERE tenant_id=c.tenant_id AND campaign_id=c.id)
+ WHERE c.tenant_id=$1 AND c.id=ANY($2)`, p.Tenant, campaigns)
+	return dbError(err)
+}
+
+func recountCampaignDelete(ctx context.Context, db database, p Principal, id string, before map[string]any) error {
+	campaign, _ := before["CampaignId"].(string)
+	return recountCampaigns(ctx, db, p, campaign)
+}

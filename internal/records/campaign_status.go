@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerHook("CampaignMemberStatus", Hook{Before: campaignStatusBefore, BeforeDelete: campaignStatusDelete})
+	registerHook("CampaignMemberStatus", Hook{Before: campaignStatusBefore, After: campaignStatusAfter, BeforeDelete: campaignStatusDelete})
 }
 
 // shareCampaignStatuses holds the campaign's status list steady until the
@@ -56,6 +56,12 @@ func lockCampaignStatus(ctx context.Context, db database, p Principal, id, campa
 	}
 	_, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('campaign statuses:' || $1::text || ':' || $2::text,0))", p.Tenant, s.campaign)
 	if err == nil && id != "" {
+		// Status edits can refresh several members. Lock those members in the
+		// same order as person refreshes and cascading deletes, before the status.
+		_, err = db.Exec(ctx, "SELECT id FROM public.campaign_members WHERE tenant_id=$1 AND campaign_id=$2 AND status=(SELECT label FROM public.campaign_member_statuses WHERE tenant_id=$1 AND id=$3) ORDER BY id FOR NO KEY UPDATE", p.Tenant, s.campaign, id)
+		if err != nil {
+			return s, dbError(err)
+		}
 		err = db.QueryRow(ctx, "SELECT label,is_default FROM public.campaign_member_statuses WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&s.label, &s.isDefault)
 	}
 	return s, dbError(err)
@@ -133,4 +139,18 @@ func campaignStatusDelete(ctx context.Context, db database, p Principal, id stri
 		return invalid("DELETE_FAILED", "We couldn't delete the selected campaign member status because it's assigned to members of this campaign. Change those members' statuses first.")
 	}
 	return nil
+}
+
+func campaignStatusAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
+	if op != "update" || before["HasResponded"] == data["HasResponded"] {
+		return nil
+	}
+	campaign := data["CampaignId"].(string)
+	_, err := db.Exec(ctx, `UPDATE public.campaign_members SET has_responded=$4,first_responded_date=
+ CASE WHEN $4 THEN coalesce(first_responded_date,(now() AT TIME ZONE 'UTC')::date) END
+ WHERE tenant_id=$1 AND campaign_id=$2 AND status=$3`, p.Tenant, campaign, data["Label"], data["HasResponded"])
+	if err != nil {
+		return dbError(err)
+	}
+	return recountCampaigns(ctx, db, p, campaign)
 }

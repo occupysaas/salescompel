@@ -23,6 +23,9 @@ func dbErrorFor(err error, op string) error {
 	if errors.As(err, &pe) {
 		switch pe.Code {
 		case "23505":
+			if pe.ConstraintName == "campaign_members_lead" || pe.ConstraintName == "campaign_members_contact" {
+				return invalid("DUPLICATE_VALUE", "Already a campaign member.")
+			}
 			if strings.Contains(pe.ConstraintName, "compat_key") {
 				return fieldProblem("DUPLICATE_VALUE", "External ID already exists", "Compat_Key__c")
 			}

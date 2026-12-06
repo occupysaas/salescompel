@@ -17,6 +17,8 @@ import (
 // BeforeDelete runs after the access check; AfterDelete receives the deleted row.
 // Neither runs for rows that a foreign key removes.
 type Hook struct {
+	// PrepareDelete captures related row ids before a cascade and returns its post-delete action.
+	PrepareDelete   func(context.Context, database, Principal, string) (func() error, error)
 	ValidationError func(data map[string]any, err error) error
 	Before          func(ctx context.Context, db database, p Principal, op string, id string, data, extra map[string]any) error
 	After           func(ctx context.Context, db database, p Principal, op string, id string, before, data map[string]any) error
@@ -128,12 +130,15 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 // called once the row is gone, or nil.
 func hookDelete(ctx context.Context, db database, p Principal, o Object, id string) (func() error, error) {
 	h := hooks[o.Name]
-	if h.BeforeDelete == nil && h.AfterDelete == nil {
+	if h.BeforeDelete == nil && h.AfterDelete == nil && h.PrepareDelete == nil {
 		return nil, nil
 	}
 	id, err := normalizeID(p, o.Name, id)
 	if err != nil {
 		return nil, dbError(pgx.ErrNoRows)
+	}
+	if h.PrepareDelete != nil {
+		return h.PrepareDelete(ctx, db, p, id)
 	}
 	if h.BeforeDelete != nil {
 		if err = h.BeforeDelete(ctx, db, p, id); err != nil {

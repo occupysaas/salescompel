@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, ValidationError: opportunityValidationError})
+	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, AfterDelete: recountCampaignDelete, ValidationError: opportunityValidationError})
 	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter})
 }
 
@@ -156,6 +156,13 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["Name"] != data["Name"] {
 		if err := renameOpportunityLines(ctx, db, p, id); err != nil {
+			return err
+		}
+	}
+	if before["CampaignId"] != data["CampaignId"] || before["Amount"] != data["Amount"] || before["IsWon"] != data["IsWon"] {
+		old, _ := before["CampaignId"].(string)
+		current, _ := data["CampaignId"].(string)
+		if err := recountCampaigns(ctx, db, p, old, current); err != nil {
 			return err
 		}
 	}
