@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -145,5 +146,56 @@ func TestMemberMissingAndHiddenCampaign(t *testing.T) {
 	for _, id := range []string{hidden, missing} {
 		_, err := createAs(t, f, peer.user, memberObject, map[string]any{"CampaignId": id, "LeadId": lead})
 		wantProblem(t, "unavailable campaign", err, "INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced", "")
+	}
+}
+
+func TestMemberAccountTransfer(t *testing.T) {
+	f := newWriteFixture(t)
+	peer := f.newUser("member-owner", "Standard User")
+	contact := mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Smith", "AccountId": f.account})
+	member := mustCreate(t, f, f.user, memberObject, map[string]any{"CampaignId": ruleCampaign(t, f, ""), "ContactId": contact})
+	mustChange(t, f, "Account", f.account, map[string]any{"OwnerId": peer.user})
+	wantStored(t, f, "member owner", "SELECT lead_or_contact_owner_id FROM campaign_members WHERE tenant_id=$1 AND id=$2", member, peer.user)
+}
+
+func TestMemberUnchangedCopies(t *testing.T) {
+	f := newWriteFixture(t)
+	c := ruleCampaign(t, f, "")
+	for _, person := range []string{"Lead", "Contact"} {
+		d := map[string]any{"LastName": "Smith"}
+		if person == "Lead" {
+			d["Company"] = "Acme"
+		}
+		id := mustCreate(t, f, f.user, person, d)
+		member := mustCreate(t, f, f.user, memberObject, map[string]any{"CampaignId": c, person + "Id": id})
+		const version = "SELECT xmin::text FROM campaign_members WHERE tenant_id=$1 AND id=$2"
+		before := storedText(t, f, version, member)
+		mustChange(t, f, person, id, map[string]any{"LastName": "Smith"})
+		wantStored(t, f, person+" unchanged copies", version, member, before)
+	}
+}
+
+func TestMemberSharesStatusLock(t *testing.T) {
+	f := newWriteFixture(t)
+	c := ruleCampaign(t, f, "")
+	lead := memberLead(t, f)
+	ctx := context.Background()
+	lock, err := f.s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Rollback(ctx)
+	if _, err := lock.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(hashtextextended('campaign statuses:' || $1::text || ':' || $2::text,0))", f.tenant, c); err != nil {
+		t.Fatal(err)
+	}
+	err = as(t, f, f.user, func(s *Store, p Principal) error {
+		if _, err := s.tx.Exec(ctx, "SET LOCAL lock_timeout='1s'"); err != nil {
+			return err
+		}
+		_, err := s.recordTx(p).Create(ctx, memberObject, map[string]any{"CampaignId": c, "LeadId": lead})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

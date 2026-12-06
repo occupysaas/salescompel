@@ -151,3 +151,26 @@ func TestStatusConcurrentDefaults(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestStatusCreateDefaultAndRename(t *testing.T) {
+	f := newWriteFixture(t)
+	c := ruleCampaign(t, f, "")
+	id := mustCreate(t, f, f.user, statusObject, map[string]any{"CampaignId": c, "Label": "Registered", "IsDefault": true})
+	const defaults = "SELECT string_agg(label,',') FROM campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2 AND is_default"
+	wantStored(t, f, "new default", defaults, c, "Registered")
+	mustChange(t, f, statusObject, id, map[string]any{"Label": "Attending"})
+	wantStored(t, f, "renamed default", defaults, c, "Attending")
+	old := ruleStatus(t, f, c, "Sent")
+	if err := deleteAs(t, f, f.user, statusObject, old); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.setupCount("SELECT count(*) FROM campaign_member_statuses WHERE tenant_id=$1 AND id=$2", old); got != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestStatusNullSortOrder(t *testing.T) {
+	f := newWriteFixture(t)
+	id := mustCreate(t, f, f.user, statusObject, map[string]any{"CampaignId": ruleCampaign(t, f, ""), "Label": "Next", "IsDefault": true, "SortOrder": nil})
+	wantStored(t, f, "null sort order", "SELECT coalesce(sort_order::text,'null') FROM campaign_member_statuses WHERE tenant_id=$1 AND id=$2", id, "3")
+}

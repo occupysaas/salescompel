@@ -103,22 +103,24 @@ func campaignStatusBefore(ctx context.Context, db database, p Principal, op, id 
 			}
 		}
 	}
-	if _, given := data["SortOrder"]; op == "create" && !given {
+	if value, given := data["IsDefault"]; given {
+		if value == true {
+			_, err := db.Exec(ctx, "UPDATE public.campaign_member_statuses SET is_default=false WHERE tenant_id=$1 AND campaign_id=$2 AND id<>$3 AND is_default", p.Tenant, s.campaign, id)
+			if err != nil {
+				return dbError(err)
+			}
+		} else if s.isDefault {
+			return invalid("FIELD_NOT_UPDATABLE", "You must have a default campaign member status. Set another status as the default and try again.")
+		}
+	}
+	if op == "create" && data["SortOrder"] == nil {
 		var next int64
 		err := db.QueryRow(ctx, "SELECT coalesce(max(sort_order)::bigint,0)+1 FROM public.campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2", p.Tenant, s.campaign).Scan(&next)
 		if err != nil {
 			return dbError(err)
 		}
+		delete(data, "SortOrder")
 		extra["sort_order"] = next
-	}
-	if value, given := data["IsDefault"]; given {
-		if value == true {
-			_, err := db.Exec(ctx, "UPDATE public.campaign_member_statuses SET is_default=false WHERE tenant_id=$1 AND campaign_id=$2 AND id<>$3 AND is_default", p.Tenant, s.campaign, id)
-			return dbError(err)
-		}
-		if s.isDefault {
-			return invalid("FIELD_NOT_UPDATABLE", "You must have a default campaign member status. Set another status as the default and try again.")
-		}
 	}
 	return nil
 }

@@ -108,3 +108,17 @@ func TestCampaignTotalsIgnoreSharing(t *testing.T) {
 	mustCreate(t, f, peer.user, "Opportunity", d)
 	checkCampaignTotals(t, f, c, "1/0/0/1/1/0/0.00/0.00")
 }
+
+func TestCampaignTotalsFromLines(t *testing.T) {
+	f := newWriteFixture(t)
+	c := ruleCampaign(t, f, "")
+	shop := newLineShop(t, f)
+	opportunityUpdate(t, f, shop.opportunity, map[string]any{"CampaignId": c, "StageName": "Closed Won"})
+	newLineItem(t, f, shop.opportunity, shop.entry, "Quantity", "1", "UnitPrice", "7")
+	line := newLineItem(t, f, shop.opportunity, shop.entry, "Quantity", "2", "UnitPrice", "12.50")
+	checkCampaignTotals(t, f, c, "0/0/0/0/1/1/32.00/32.00")
+	if err := deleteAs(t, f, f.user, "OpportunityLineItem", line); err != nil {
+		t.Fatal(err)
+	}
+	checkCampaignTotals(t, f, c, "0/0/0/0/1/1/7.00/7.00")
+}

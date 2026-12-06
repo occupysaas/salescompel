@@ -47,9 +47,6 @@ func campaignMemberBefore(ctx context.Context, db database, p Principal, op, id 
 			return dbError(err)
 		}
 	}
-	if _, err := lockCampaignStatus(ctx, db, p, "", campaign); err != nil {
-		return err
-	}
 	label, _ := data["Status"].(string)
 	found, responded, err := campaignStatus(ctx, db, p, campaign, label)
 	if err != nil {

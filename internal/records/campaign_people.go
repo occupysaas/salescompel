@@ -55,11 +55,22 @@ func refreshCampaignCopies(ctx context.Context, db database, p Principal, person
 }
 
 func campaignPersonHook(person string) Hook {
+	fields := []string{"Name", "FirstName", "LastName", "Salutation", "Title", "Email", "Phone", "Description", "OwnerId"}
+	if person == "Contact" {
+		fields = append(fields, "MailingStreet", "MailingCity", "MailingState", "MailingPostalCode", "MailingCountry", "AccountId", "MobilePhone")
+	} else {
+		fields = append(fields, "Street", "City", "State", "PostalCode", "Country", "Company", "LeadSource")
+	}
 	return Hook{After: func(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 		if op == "create" {
 			return nil
 		}
-		return refreshCampaignCopies(ctx, db, p, person, id)
+		for _, field := range fields {
+			if before[field] != data[field] {
+				return refreshCampaignCopies(ctx, db, p, person, id)
+			}
+		}
+		return nil
 	}, PrepareDelete: func(ctx context.Context, db database, p Principal, id string) (func() error, error) {
 		table, col := "public.leads", "lead_id"
 		if person == "Contact" {
