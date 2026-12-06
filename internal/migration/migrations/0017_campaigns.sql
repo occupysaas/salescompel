@@ -24,6 +24,7 @@ CREATE TABLE public.campaigns(
  number_of_won_opportunities integer NOT NULL DEFAULT 0,
  amount_all_opportunities numeric(18,2) NOT NULL DEFAULT 0,
  amount_won_opportunities numeric(18,2) NOT NULL DEFAULT 0,
+ FOREIGN KEY(tenant_id,owner_id) REFERENCES sc_setup.users(tenant_id,id) ON DELETE RESTRICT,
  FOREIGN KEY(tenant_id,parent_id) REFERENCES public.campaigns(tenant_id,id) ON DELETE SET NULL (parent_id),
  PRIMARY KEY(tenant_id,id)
 );
@@ -81,6 +82,11 @@ CREATE UNIQUE INDEX campaign_members_lead ON public.campaign_members(tenant_id,c
 CREATE UNIQUE INDEX campaign_members_contact ON public.campaign_members(tenant_id,campaign_id,contact_id) WHERE contact_id IS NOT NULL;
 CREATE UNIQUE INDEX campaign_status_label ON public.campaign_member_statuses(tenant_id,campaign_id,lower(label));
 CREATE UNIQUE INDEX campaign_status_default ON public.campaign_member_statuses(tenant_id,campaign_id) WHERE is_default;
+CREATE INDEX campaigns_owner ON public.campaigns(tenant_id,owner_id);
+CREATE INDEX campaigns_parent ON public.campaigns(tenant_id,parent_id);
+CREATE INDEX campaign_members_campaign ON public.campaign_members(tenant_id,campaign_id);
+CREATE INDEX campaign_members_lead_id ON public.campaign_members(tenant_id,lead_id);
+CREATE INDEX campaign_members_contact_id ON public.campaign_members(tenant_id,contact_id);
 ALTER TABLE public.opportunities ADD COLUMN campaign_id varchar(18),
  ADD FOREIGN KEY(tenant_id,campaign_id) REFERENCES public.campaigns(tenant_id,id) ON DELETE SET NULL (campaign_id);
 CREATE INDEX opportunities_campaign ON public.opportunities(tenant_id,campaign_id);

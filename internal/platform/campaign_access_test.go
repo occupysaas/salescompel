@@ -41,14 +41,20 @@ func TestCampaignMemberTwoParentAccess(t *testing.T) {
 		t.Fatal("converted member follows readable contact", code, body)
 	}
 	setOWD(t, f, "Campaign", "Read")
-	if e := updateAs(t, f, peer.user, "CampaignMember", visible, map[string]any{"Status": "Sent"}); e == nil {
-		t.Fatal("updated member without campaign edit")
+	const denied = "INSUFFICIENT_ACCESS_OR_READONLY"
+	wantCode(t, "member update without campaign edit", updateAs(t, f, peer.user, "CampaignMember", visible, map[string]any{"Status": "Sent"}), denied)
+	wantCode(t, "member delete without campaign edit", deleteAs(t, f, peer.user, "CampaignMember", visible), denied)
+	_, e := createAs(t, f, peer.user, "CampaignMemberStatus", map[string]any{"CampaignId": campaign, "Label": "Other"})
+	wantCode(t, "status create without campaign edit", e, denied)
+	setOWD(t, f, "Campaign", "Edit")
+	if e := updateAs(t, f, peer.user, "CampaignMember", visible, map[string]any{"Status": "Sent"}); e != nil {
+		t.Fatal("member update with campaign edit:", e)
 	}
-	if e := deleteAs(t, f, peer.user, "CampaignMember", visible); e == nil {
-		t.Fatal("deleted member without campaign edit")
+	if _, e := createAs(t, f, peer.user, "CampaignMemberStatus", map[string]any{"CampaignId": campaign, "Label": "Other"}); e != nil {
+		t.Fatal("status create with campaign edit:", e)
 	}
-	if _, e := createAs(t, f, peer.user, "CampaignMemberStatus", map[string]any{"CampaignId": campaign, "Label": "Other"}); e == nil {
-		t.Fatal("created status without campaign edit")
+	if e := deleteAs(t, f, peer.user, "CampaignMember", visible); e != nil {
+		t.Fatal("member delete with campaign edit:", e)
 	}
 }
 
@@ -62,7 +68,9 @@ func TestCampaignMemberStatusFollowsCampaign(t *testing.T) {
 		t.Fatal(got)
 	}
 	setOWD(t, f, "Campaign", "Read")
-	if e := updateAs(t, f, peer.user, "CampaignMemberStatus", status, map[string]any{"Label": "Invited"}); e == nil {
-		t.Fatal("updated status without campaign edit")
+	wantCode(t, "status update without campaign edit", updateAs(t, f, peer.user, "CampaignMemberStatus", status, map[string]any{"Label": "Invited"}), "INSUFFICIENT_ACCESS_OR_READONLY")
+	setOWD(t, f, "Campaign", "Edit")
+	if e := updateAs(t, f, peer.user, "CampaignMemberStatus", status, map[string]any{"Label": "Invited"}); e != nil {
+		t.Fatal("status update with campaign edit:", e)
 	}
 }
