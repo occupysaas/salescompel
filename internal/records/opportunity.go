@@ -159,7 +159,8 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 			return err
 		}
 	}
-	if before["CampaignId"] != data["CampaignId"] || before["Amount"] != data["Amount"] || before["IsWon"] != data["IsWon"] {
+	campaignChanged := before["CampaignId"] != data["CampaignId"] || before["Amount"] != data["Amount"] || before["IsWon"] != data["IsWon"]
+	if campaignChanged && ctx.Value(conversionRecountKey{}) != true {
 		old, _ := before["CampaignId"].(string)
 		current, _ := data["CampaignId"].(string)
 		if err := recountCampaigns(ctx, db, p, old, current); err != nil {
