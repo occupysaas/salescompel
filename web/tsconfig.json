@@ -17,6 +17,7 @@
     "playwright.config.ts",
     "test/opportunities.spec.ts",
     "test/products.spec.ts",
+    "test/campaigns.spec.ts",
     "test/list-views.spec.ts",
     "test/search.spec.ts",
     "test/reports.spec.ts",

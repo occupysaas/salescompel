@@ -95,3 +95,14 @@ restricted-user session was available.
 - G41-05 — Bulk member import and Advanced Setup
 - G41-06 — CampaignMember record types and campaign Brief
 - G41-07 — Renaming an account does not refresh contact members’ CompanyOrAccount.
+- G41-08 — The Add to Campaign picker lists at most 200 campaigns. Enter a campaign ID to select one outside the list.
+- G41-09 — LeadOrContactId is stored as an 18-character text value rather than a polymorphic reference.
+
+## Evidence
+
+Full CI acceptance is pending. Record the Actions run URL and results here when available.
+
+| Gate | Required coverage |
+| --- | --- |
+| OAuth | `campaigns/jsforce-members` checks seeded statuses, default membership, response and duplicate refusal. `campaigns/cli-attribution` reads Primary Campaign Source after conversion. `campaigns/python-totals` reads all eight totals before and after closing the opportunity as won. |
+| Connected browser | `campaign journey en_US` and `campaign journey iw` cover campaign creation, membership, conversion, the related opportunity and visible totals. |
