@@ -99,7 +99,7 @@ func expectedGrants(profile string) []string {
 		"Minimum Access":       "system mad=false vad=false api=false mu=false",
 	}
 	out := []string{system[profile]}
-	writable := map[string]bool{"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true,
+	writable := map[string]bool{"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true, "Campaign": true, "CampaignMember": true, "CampaignMemberStatus": true,
 		"Product2": false, "Pricebook2": false, "PricebookEntry": false}
 	if profile == "Standard User" || profile == "Read Only" {
 		for _, o := range metadata.StandardObjects() {

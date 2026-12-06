@@ -49,3 +49,9 @@ Likely to touch:
 4. Plan: `docs/superpowers/plans/YYYY-MM-DD-plan-30-record-lifecycle.md`
 5. OpenSpec change: `openspec/changes/plan-30-record-lifecycle/`
 6. Branch on your fork: `plan-30-record-lifecycle`. The pull request says `Closes #<issue>`.
+
+## Campaign totals (Plan 41)
+
+Delete and undelete of campaign members, campaigns, opportunities, leads and
+contacts must call `recountCampaigns` for affected campaigns in the same
+transaction. Collect campaign IDs before cascading deletes remove the links.

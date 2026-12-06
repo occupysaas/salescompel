@@ -101,10 +101,13 @@ func ForCaller(l Layout, s metadata.Snapshot, describe func(object string) (reco
 				break
 			}
 			r := DescribeRelatedList{Name: relationship.RelationshipName, Label: child.PluralLabel, SObject: child.Name, Field: relationship.Field, Columns: []RelatedColumn{}, LimitRows: placement.Limit, Sort: []RelatedSort{}}
+			if placement.Label != "" {
+				r.Label = placement.Label
+			}
 			for _, name := range placement.Columns {
-				if f, ok := describedField(child, name); ok {
-					qualified := child.Name + "." + f.Name
-					r.Columns = append(r.Columns, RelatedColumn{Field: qualified, FieldAPIName: qualified, Name: f.Name, Label: f.Label})
+				if f, ok := relatedField(child, name, describe); ok {
+					qualified := child.Name + "." + name
+					r.Columns = append(r.Columns, RelatedColumn{Field: qualified, FieldAPIName: qualified, Name: name, Label: f.Label})
 				}
 			}
 			if len(r.Columns) == 0 {
@@ -120,6 +123,23 @@ func ForCaller(l Layout, s metadata.Snapshot, describe func(object string) (reco
 	out.Layouts = append(out.Layouts, result)
 	out.RecordTypeMappings = append(out.RecordTypeMappings, RecordTypeMapping{RecordTypeID: MasterRecordTypeID, LayoutID: id, Name: "Master", Available: true, DefaultRecordTypeMapping: true, Master: true})
 	return out
+}
+
+// relatedField resolves a related-list column, including one parent lookup.
+func relatedField(child records.Object, path string, describe func(string) (records.Object, bool)) (metadata.Field, bool) {
+	rel, name, qualified := strings.Cut(path, ".")
+	if !qualified {
+		return describedField(child, path)
+	}
+	for _, f := range child.Fields {
+		if f.RelationshipName != nil && strings.EqualFold(*f.RelationshipName, rel) && len(f.ReferenceTo) == 1 {
+			parent, ok := describe(f.ReferenceTo[0])
+			if ok {
+				return describedField(parent, name)
+			}
+		}
+	}
+	return metadata.Field{}, false
 }
 
 func describedField(d records.Object, name string) (metadata.Field, bool) {

@@ -52,3 +52,29 @@ func TestValidate(t *testing.T) {
 		t.Fatal("unknown object accepted")
 	}
 }
+
+func TestCampaignHistoryColumns(t *testing.T) {
+	s := metadata.Snapshot{Objects: metadata.StandardObjects()}
+	b := layout.DefaultBody("Lead")
+	for _, name := range []string{"Campaign.StartDate", "Campaign.Nope", "Nope.X"} {
+		b.Related[0].Columns = []string{"Status", name}
+		err := layout.Validate(s, "Lead", b)
+		if (err == nil) != (name == "Campaign.StartDate") {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	b.Related[0].Columns = []string{"Status", "Campaign.StartDate"}
+	for _, hidden := range []bool{true, false} {
+		describe := func(name string) (metadata.Object, bool) {
+			o, err := s.Object(name)
+			if hidden && name == "Campaign" {
+				o.Fields = nil
+			}
+			return o, err == nil
+		}
+		cols := layout.ForCaller(layout.Layout{Object: "Lead", Body: b}, s, describe).Layouts[0].RelatedLists[0].Columns
+		if hidden && len(cols) != 1 || !hidden && (len(cols) != 2 || cols[1].Name != "Campaign.StartDate") {
+			t.Fatalf("hidden=%v columns=%v", hidden, cols)
+		}
+	}
+}

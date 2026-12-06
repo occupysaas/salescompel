@@ -202,3 +202,21 @@ test('FOR VIEW is once per page open, fire-and-forget, silently fails and reject
     await s.open('Thing__c', invalid); assert.equal(queries.length, 1);
   }
 });
+
+test('readableRelated keeps readable campaign columns in the display and query', async () => {
+  const { readableRelated } = await import('../src/records/record-data.ts');
+  const columns = ['Status', 'Campaign.StartDate', 'Campaign.EndDate', 'Contact.Email']
+    .map(name => ({ name, label: name }));
+  await setup(url => {
+    if (url.endsWith('/sobjects')) return Response.json({ sobjects:
+      ['Campaign', 'CampaignMember', 'Contact'].map(name => ({ name, queryable: true })) });
+    if (url.endsWith('/CampaignMember/describe')) return Response.json({ fields: [
+      { name: 'LeadId' }, { name: 'Status', type: 'picklist' },
+      { name: 'CampaignId', relationshipName: 'Campaign', referenceTo: ['Campaign'] },
+    ] });
+    if (url.endsWith('/Campaign/describe')) return Response.json({ fields: [{ name: 'StartDate', type: 'date' }] });
+  });
+  const [list] = await readableRelated([{ name: 'History', label: 'History', sobject: 'CampaignMember', field: 'LeadId', columns }]);
+  assert.deepEqual(list?.columns, columns.slice(0, 2));
+  assert.deepEqual(list?.columnFields?.map(f => [f.name, f.type]), [['Status', 'picklist'], ['Campaign.StartDate', 'date']]);
+});

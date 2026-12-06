@@ -4566,6 +4566,492 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PricebookEntryCreate'
+  /services/data/v65.0/sobjects/Campaign/describe:
+    get:
+      operationId: candidateDescribeCampaign
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Campaign/{recordId}:
+    get:
+      operationId: candidateReadCampaign
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/CampaignRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateCampaign
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteCampaign
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Campaign:
+    post:
+      operationId: candidateCreateCampaign
+      x-source: observed
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignCreate'
+  /services/data/v65.0/sobjects/CampaignMemberStatus/describe:
+    get:
+      operationId: candidateDescribeCampaignMemberStatus
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/CampaignMemberStatus/{recordId}:
+    get:
+      operationId: candidateReadCampaignMemberStatus
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/CampaignMemberStatusRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateCampaignMemberStatus
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignMemberStatusPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteCampaignMemberStatus
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/CampaignMemberStatus:
+    post:
+      operationId: candidateCreateCampaignMemberStatus
+      x-source: observed
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignMemberStatusCreate'
+  /services/data/v65.0/sobjects/CampaignMember/describe:
+    get:
+      operationId: candidateDescribeCampaignMember
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/CampaignMember/{recordId}:
+    get:
+      operationId: candidateReadCampaignMember
+      x-source: observed
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/CampaignMemberRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateCampaignMember
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignMemberPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteCampaignMember
+      x-source: observed
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/CampaignMember:
+    post:
+      operationId: candidateCreateCampaignMember
+      x-source: observed
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignMemberCreate'
   /services/data/v65.0/sobjects/OpportunityLineItem/describe:
     get:
       operationId: candidateDescribeOpportunityLineItem
@@ -7637,6 +8123,10 @@ components:
       required:
         - attributes
       properties:
+        CampaignMembers:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         OpportunityContactRoles:
           anyOf:
             - type: "null"
@@ -7910,6 +8400,9 @@ components:
               - $ref: "#/components/schemas/Product2Projection"
               - $ref: "#/components/schemas/Pricebook2Projection"
               - $ref: "#/components/schemas/PricebookEntryProjection"
+              - $ref: "#/components/schemas/CampaignProjection"
+              - $ref: "#/components/schemas/CampaignMemberStatusProjection"
+              - $ref: "#/components/schemas/CampaignMemberProjection"
               - $ref: "#/components/schemas/OpportunityLineItemProjection"
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
@@ -8030,7 +8523,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -8499,7 +8992,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -10796,6 +11289,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        CampaignId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Primary Campaign Source (documented).
         attributes:
           $ref: '#/components/schemas/OpportunityAttributes'
         Id:
@@ -10872,6 +11372,17 @@ components:
       type: object
       additionalProperties: false
       properties:
+        CampaignId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Primary Campaign Source (documented).
+        Campaign:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
         OpportunityLineItems:
           anyOf:
           - type: 'null'
@@ -10972,6 +11483,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        CampaignId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Primary Campaign Source (documented).
         Name:
           type: string
           maxLength: 120
@@ -11034,6 +11552,13 @@ components:
       type: object
       additionalProperties: false
       properties:
+        CampaignId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          description: Primary Campaign Source (documented).
         Name:
           type: string
           maxLength: 120
@@ -11599,6 +12124,882 @@ components:
           maxLength: 255
         IsActive:
           type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    CampaignAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Campaign
+        url:
+          type: string
+    CampaignRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 80
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ParentId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Advertisement, Email, Telemarketing, Banner Ads, Seminar / Conference, Public Relations, Partners,
+            Referral Program, Other.'
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Planned, In Progress, Completed, Aborted.'
+        StartDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        EndDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ExpectedRevenue:
+          type:
+          - number
+          - 'null'
+        BudgetedCost:
+          type:
+          - number
+          - 'null'
+        ActualCost:
+          type:
+          - number
+          - 'null'
+        ExpectedResponse:
+          type:
+          - number
+          - 'null'
+        NumberSent:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        NumberOfLeads:
+          type: integer
+        NumberOfConvertedLeads:
+          type: integer
+        NumberOfContacts:
+          type: integer
+        NumberOfResponses:
+          type: integer
+        NumberOfOpportunities:
+          type: integer
+        NumberOfWonOpportunities:
+          type: integer
+        AmountAllOpportunities:
+          type: number
+        AmountWonOpportunities:
+          type: number
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - attributes
+    CampaignProjection:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Name:
+          type: string
+          maxLength: 80
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Owner:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        ParentId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Parent:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Advertisement, Email, Telemarketing, Banner Ads, Seminar / Conference, Public Relations, Partners,
+            Referral Program, Other.'
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Planned, In Progress, Completed, Aborted.'
+        StartDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        EndDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ExpectedRevenue:
+          type:
+          - number
+          - 'null'
+        BudgetedCost:
+          type:
+          - number
+          - 'null'
+        ActualCost:
+          type:
+          - number
+          - 'null'
+        ExpectedResponse:
+          type:
+          - number
+          - 'null'
+        NumberSent:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        NumberOfLeads:
+          type: integer
+        NumberOfConvertedLeads:
+          type: integer
+        NumberOfContacts:
+          type: integer
+        NumberOfResponses:
+          type: integer
+        NumberOfOpportunities:
+          type: integer
+        NumberOfWonOpportunities:
+          type: integer
+        AmountAllOpportunities:
+          type: number
+        AmountWonOpportunities:
+          type: number
+        ChildCampaigns:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        CampaignMembers:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        CampaignMemberStatuses:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        Opportunities:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+      required:
+      - attributes
+    CampaignCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+          maxLength: 80
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ParentId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Advertisement, Email, Telemarketing, Banner Ads, Seminar / Conference, Public Relations, Partners,
+            Referral Program, Other. Defaults to Advertisement.'
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Planned, In Progress, Completed, Aborted. Defaults to Planned.'
+        StartDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        EndDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ExpectedRevenue:
+          type:
+          - number
+          - 'null'
+        BudgetedCost:
+          type:
+          - number
+          - 'null'
+        ActualCost:
+          type:
+          - number
+          - 'null'
+        ExpectedResponse:
+          type:
+          - number
+          - 'null'
+        NumberSent:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+          description: Defaults to false.
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - Name
+    CampaignPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+          maxLength: 80
+        OwnerId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ParentId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Advertisement, Email, Telemarketing, Banner Ads, Seminar / Conference, Public Relations, Partners,
+            Referral Program, Other.'
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          description: 'Values: Planned, In Progress, Completed, Aborted.'
+        StartDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        EndDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ExpectedRevenue:
+          type:
+          - number
+          - 'null'
+        BudgetedCost:
+          type:
+          - number
+          - 'null'
+        ActualCost:
+          type:
+          - number
+          - 'null'
+        ExpectedResponse:
+          type:
+          - number
+          - 'null'
+        NumberSent:
+          type:
+          - number
+          - 'null'
+        IsActive:
+          type: boolean
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    CampaignMemberStatusAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: CampaignMemberStatus
+        url:
+          type: string
+    CampaignMemberStatusRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignMemberStatusAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Label:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+        IsDefault:
+          type: boolean
+        HasResponded:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - attributes
+    CampaignMemberStatusProjection:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignMemberStatusAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Campaign:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Label:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+        IsDefault:
+          type: boolean
+        HasResponded:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+      required:
+      - attributes
+    CampaignMemberStatusCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Label:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+        IsDefault:
+          type: boolean
+          description: Defaults to false.
+        HasResponded:
+          type: boolean
+          description: Defaults to false.
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - CampaignId
+      - Label
+    CampaignMemberStatusPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Label:
+          type: string
+          maxLength: 255
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+        IsDefault:
+          type: boolean
+        HasResponded:
+          type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    CampaignMemberAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: CampaignMember
+        url:
+          type: string
+    CampaignMemberRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignMemberAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        LeadId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        HasResponded:
+          type: boolean
+        FirstRespondedDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Name:
+          type:
+          - string
+          - 'null'
+          maxLength: 511
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LastName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        MobilePhone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        DoNotCall:
+          type: boolean
+        HasOptedOutOfEmail:
+          type: boolean
+        HasOptedOutOfFax:
+          type: boolean
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        CompanyOrAccount:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LeadOrContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+        LeadOrContactOwnerId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CreatedDate:
+          type: string
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - attributes
+    CampaignMemberProjection:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/CampaignMemberAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Campaign:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        LeadId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Lead:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Contact:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        HasResponded:
+          type: boolean
+        FirstRespondedDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        Name:
+          type:
+          - string
+          - 'null'
+          maxLength: 511
+        FirstName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        LastName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Salutation:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Title:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        Street:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        City:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        State:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Country:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        PostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        MobilePhone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+        DoNotCall:
+          type: boolean
+        HasOptedOutOfEmail:
+          type: boolean
+        HasOptedOutOfFax:
+          type: boolean
+        LeadSource:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        CompanyOrAccount:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+        Type:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        LeadOrContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+        LeadOrContactOwnerId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        LeadOrContactOwner:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        CreatedDate:
+          type: string
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+      required:
+      - attributes
+    CampaignMemberCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        CampaignId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        LeadId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+      required:
+      - CampaignId
+      anyOf:
+      - properties:
+          LeadId:
+            type: string
+        required:
+        - LeadId
+      - properties:
+          ContactId:
+            type: string
+        required:
+        - ContactId
+    CampaignMemberPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Status:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
       patternProperties:
         ^[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: '#/components/schemas/FieldValue'
@@ -12222,6 +13623,10 @@ components:
       type: object
       additionalProperties: false
       properties:
+        CampaignMembers:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         attributes:
           $ref: '#/components/schemas/LeadAttributes'
         Id:

@@ -75,3 +75,12 @@ test('report creation and editing resolve to the builder', async () => {
   const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ reportBuilder: builder }) });
   for (const path of ['/analytics/reports/new', '/analytics/reports/r/edit']) assert.equal(router.resolve(path).matched.at(-1)?.components?.default, builder);
 });
+
+test('Sales and Marketing both open the campaign list', () => {
+  const items = liveNavigation(navigation, [object('Campaign')]);
+  for (const group of ['sales', 'marketing']) {
+    const tab = items.find(i => i.key === group)?.children?.find(i => i.key === 'campaigns');
+    assert.equal(tab?.state, 'live');
+    assert.equal(tab?.path, '/o/Campaign');
+  }
+});

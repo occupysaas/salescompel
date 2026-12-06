@@ -9,7 +9,7 @@ import (
 
 func TestSearchableFlag(t *testing.T) {
 	for _, o := range StandardObjects() {
-		want := o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2"
+		want := o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2" || o.Name == "Campaign"
 		if o.Searchable != want {
 			t.Errorf("seed %s searchable=%v, want %v", o.Name, o.Searchable, want)
 		}
@@ -50,7 +50,7 @@ func TestSearchableFlag(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, o := range s.Objects {
-		want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2"
+		want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2" || o.Name == "Campaign"
 		if o.Searchable != want {
 			t.Errorf("loaded %s searchable=%v, want %v", o.Name, o.Searchable, want)
 		}

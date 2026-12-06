@@ -23,7 +23,7 @@ func TestProductDefaultLayouts(t *testing.T) {
 		},
 		"Opportunity": {Version: 1, Edit: []Section{},
 			Detail: []Section{
-				{Heading: "Opportunity Information", UseHeading: true, Columns: 2, Rows: [][]string{{"Name", "AccountId"}, {"OwnerId", "CloseDate"}, {"StageName", "Probability"}, {"Amount", "Type"}, {"LeadSource", "NextStep"}, {"Pricebook2Id"}}},
+				{Heading: "Opportunity Information", UseHeading: true, Columns: 2, Rows: [][]string{{"Name", "AccountId"}, {"OwnerId", "CloseDate"}, {"StageName", "Probability"}, {"Amount", "Type"}, {"LeadSource", "NextStep"}, {"Pricebook2Id", "CampaignId"}}},
 				{Heading: "Description Information", UseHeading: true, Columns: 1, Rows: [][]string{{"Description"}}},
 			},
 			Related: []RelatedList{

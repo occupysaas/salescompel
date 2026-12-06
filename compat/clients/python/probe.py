@@ -45,7 +45,7 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
-    if sys.argv[1:] == ['--opportunities-query']:
+    if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:
             print(json.dumps(sf.query_all(os.environ['COMPAT_PROBE_QUERY'])))

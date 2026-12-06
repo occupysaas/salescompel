@@ -92,6 +92,7 @@ export async function api<T>(
           const errors = await response.json();
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
           if (/^candidate\/(?:reports|dashboards|analytics|leads)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (path === 'sobjects/CampaignMember' && method === 'POST' && code === 'DUPLICATE_VALUE' && errors[0]?.message === 'Already a campaign member.') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
           // Other routes can include private values; their raw messages stay here.
           const match = code === 'FIELD_INTEGRITY_EXCEPTION' && typeof errors[0]?.message === 'string'

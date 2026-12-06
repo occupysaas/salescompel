@@ -74,7 +74,7 @@ func TestMigrationSharingUpgrade(t *testing.T) {
 		t.Fatalf("empty owners %q", got)
 	}
 	var settings, orgGroups, closure, principals int
-	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.tenant_id=s.tenant_id AND o.id=s.object_id WHERE o.api_name NOT IN ('Opportunity','Lead')),
+	if e := p.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_sharing.object_settings s JOIN sc_catalog.objects o ON o.tenant_id=s.tenant_id AND o.id=s.object_id WHERE o.api_name NOT IN ('Opportunity','Lead','Campaign')),
 		(SELECT count(*) FROM sc_setup.groups WHERE type='Organization'),
 		(SELECT count(*) FROM sc_sharing.user_groups ug JOIN sc_setup.groups g ON g.tenant_id=ug.tenant_id AND g.id=ug.group_id AND g.type='Organization'),
 		(SELECT count(*) FROM sc_sharing.user_principals)`).Scan(&settings, &orgGroups, &closure, &principals); e != nil {
@@ -89,7 +89,7 @@ func TestMigrationSharingUpgrade(t *testing.T) {
 	}
 	var fields int
 	if e := p.QueryRow(ctx, `SELECT count(*) FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id
-		WHERE f.api_name='OwnerId' AND f.tenant_id='t1'`).Scan(&fields); e != nil || fields != 5 {
+		WHERE f.api_name='OwnerId' AND f.tenant_id='t1'`).Scan(&fields); e != nil || fields != 6 {
 		t.Fatalf("OwnerId fields %d %v", fields, e)
 	}
 }

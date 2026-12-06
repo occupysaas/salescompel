@@ -106,6 +106,12 @@ export function operationPolicy(
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
     if (source !== "candidate") throw 0;
+  } else if (
+    /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
+      path,
+    )
+  ) {
+    if (source !== "observed") throw 0;
   } else if (layoutOperations.some(([p, , op]) => p === path && op === id)) {
     if (source !== "documented") throw 0;
   } else if (

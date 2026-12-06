@@ -87,16 +87,11 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			return result, err
 		}
 		var account *string
-		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2", p.Tenant, result.ContactID).Scan(&account); err != nil {
+		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, result.ContactID).Scan(&account); err != nil {
 			return result, dbError(err)
 		}
 		if account == nil || *account != result.AccountID {
 			return result, invalid("INVALID_ID_FIELD", "We can't convert the lead because the contact isn't associated with the account.")
-		}
-		if req.OverwriteLeadSource {
-			if err = t.overwriteContactLeadSource(ctx, result.ContactID, lead); err != nil {
-				return result, err
-			}
 		}
 	} else {
 		data := t.mappedLead("Contact", lead)
@@ -106,8 +101,16 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			return result, err
 		}
 	}
+	campaigns, err := t.leadCampaigns(ctx, id)
+	if err != nil {
+		return result, err
+	}
 	if !req.DoNotCreateOpportunity {
 		data := t.mappedLead("Opportunity", lead)
+		campaign, err := t.readableConversionCampaign(ctx, campaigns)
+		if err != nil {
+			return result, err
+		}
 		if req.OpportunityName != "" {
 			data["Name"] = req.OpportunityName
 		}
@@ -122,13 +125,22 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		now := time.Now().UTC()
 		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		data["StageName"], data["AccountId"] = stage, result.AccountID
-		opportunity, err := t.Create(ctx, "Opportunity", t.conversionFields("Opportunity", data))
+		createCtx := context.WithValue(ctx, conversionRecountKey{}, campaign)
+		opportunity, err := t.Create(createCtx, "Opportunity", t.conversionFields("Opportunity", data))
 		if err != nil {
 			return result, err
 		}
 		result.OpportunityID = &opportunity
 		_, err = t.Create(ctx, "OpportunityContactRole", t.conversionFields("OpportunityContactRole", map[string]any{"OpportunityId": opportunity, "ContactId": result.ContactID, "IsPrimary": true}))
 		if err != nil {
+			return result, err
+		}
+	}
+	if err := t.moveConversionMembers(ctx, id, result.ContactID); err != nil {
+		return result, err
+	}
+	if req.ContactID != "" && req.OverwriteLeadSource {
+		if err := t.overwriteContactLeadSource(ctx, result.ContactID, lead); err != nil {
 			return result, err
 		}
 	}
@@ -152,7 +164,10 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			}
 		}
 	}
-	return result, markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID)
+	if err := markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID); err != nil {
+		return result, err
+	}
+	return result, recountCampaigns(ctx, t.db, p, campaigns...)
 }
 
 func (t *Tx) conversionTarget(ctx context.Context, object, id string, edit bool) (string, error) {

@@ -66,9 +66,18 @@ func TestLayoutCommands(t *testing.T) {
 		t.Fatalf("replacement changed identity/assignments: %q -> %q (%v)", before, after, e)
 	}
 	lines := strings.Split(strings.TrimSpace(after), "\n")
-	if len(lines) != 6 || !strings.Contains(lines[0], "\tAccount\tAccount Layout\tStandard User") || !strings.HasSuffix(strings.TrimSpace(lines[1]), "\tContact\tContact Layout") || !strings.HasSuffix(strings.TrimSpace(lines[2]), "\tLead\tLead Layout") || !strings.HasSuffix(strings.TrimSpace(lines[3]), "\tOpportunity\tOpportunity Layout") ||
-		!strings.HasSuffix(strings.TrimSpace(lines[4]), "\tPricebook2\tPrice Book Layout") || !strings.HasSuffix(strings.TrimSpace(lines[5]), "\tProduct2\tProduct Layout") {
+	wantLayouts := []string{
+		"\tAccount\tAccount Layout\tStandard User", "\tCampaign\tCampaign Layout",
+		"\tContact\tContact Layout", "\tLead\tLead Layout", "\tOpportunity\tOpportunity Layout",
+		"\tPricebook2\tPrice Book Layout", "\tProduct2\tProduct Layout",
+	}
+	if len(lines) != len(wantLayouts) {
 		t.Fatalf("list %q", after)
+	}
+	for i, want := range wantLayouts {
+		if !strings.HasSuffix(strings.TrimSpace(lines[i]), want) {
+			t.Fatalf("layout row %d: %q, want suffix %q", i, lines[i], want)
+		}
 	}
 	if _, e = call("delete", account...); e == nil || e.Error() != "layout is assigned to: Standard User" {
 		t.Fatalf("delete: %v", e)

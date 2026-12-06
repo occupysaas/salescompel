@@ -23,6 +23,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	}
 	defer rows.Close()
 	recordTables := map[string]bool{"accounts": true, "contacts": true, "opportunities": true, "opportunity_contact_roles": true, "leads": true,
+		"campaigns": true, "campaign_members": true, "campaign_member_statuses": true,
 		"products": true, "pricebooks": true, "pricebook_entries": true, "opportunity_line_items": true}
 	catalog := map[string]bool{"objects": true, "fields": true, "revisions": true, "artifacts": true, "settings": true, "auto_numbers": true}
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}

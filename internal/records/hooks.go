@@ -15,8 +15,11 @@ import (
 // It puts values for columns outside the catalog in extra, by column name.
 // After receives the stored row, and the locked pre-update row or nil on create.
 // BeforeDelete runs after the access check; AfterDelete receives the deleted row.
-// Neither runs for rows that a foreign key removes.
+// PrepareDelete is mutually exclusive with BeforeDelete and AfterDelete.
+// Neither delete callback runs for rows that a foreign key removes.
 type Hook struct {
+	// PrepareDelete captures related row ids before a cascade and returns its post-delete action.
+	PrepareDelete   func(context.Context, database, Principal, string) (func() error, error)
 	ValidationError func(data map[string]any, err error) error
 	Before          func(ctx context.Context, db database, p Principal, op string, id string, data, extra map[string]any) error
 	After           func(ctx context.Context, db database, p Principal, op string, id string, before, data map[string]any) error
@@ -27,7 +30,12 @@ type Hook struct {
 // Registration happens during package initialization, before requests run.
 var hooks = map[string]Hook{}
 
-func registerHook(object string, h Hook) { hooks[object] = h }
+func registerHook(object string, h Hook) {
+	if h.PrepareDelete != nil && (h.BeforeDelete != nil || h.AfterDelete != nil) {
+		panic(object + ": PrepareDelete cannot be combined with BeforeDelete or AfterDelete")
+	}
+	hooks[object] = h
+}
 
 func hookCreate(ctx context.Context, db database, p Principal, object string, data map[string]any) (string, error) {
 	return hookedWrite(ctx, db, p, "create", object, "", data)
@@ -128,12 +136,15 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 // called once the row is gone, or nil.
 func hookDelete(ctx context.Context, db database, p Principal, o Object, id string) (func() error, error) {
 	h := hooks[o.Name]
-	if h.BeforeDelete == nil && h.AfterDelete == nil {
+	if h.BeforeDelete == nil && h.AfterDelete == nil && h.PrepareDelete == nil {
 		return nil, nil
 	}
 	id, err := normalizeID(p, o.Name, id)
 	if err != nil {
 		return nil, dbError(pgx.ErrNoRows)
+	}
+	if h.PrepareDelete != nil {
+		return h.PrepareDelete(ctx, db, p, id)
 	}
 	if h.BeforeDelete != nil {
 		if err = h.BeforeDelete(ctx, db, p, id); err != nil {

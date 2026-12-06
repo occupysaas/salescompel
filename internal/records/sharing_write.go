@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
 	"salescompel/internal/soql"
 )
 
@@ -74,6 +75,13 @@ func ownerChange(ctx context.Context, db database, p Principal, o Object, id str
 // checkUpdate guards an update: Edit access, and owner-level access for a
 // transfer (owner, above the owner, Modify All; D34-09).
 func checkUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (transfer func() error, err error) {
+	if policy.CampaignChild(o.Name) {
+		nid, e := normalizeID(p, o.Name, id)
+		if e != nil {
+			return nil, dbError(pgx.ErrNoRows)
+		}
+		return nil, requireAccess(ctx, db, p, o, nid, soql.LevelEdit)
+	}
 	if !hasOwner(o) {
 		return nil, nil
 	}
@@ -108,14 +116,28 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 	if err != nil {
 		return nil
 	}
-	_, err = db.Exec(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3 WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id)
-		DELETE FROM sc_sharing.shares s USING moved WHERE s.tenant_id=$1 AND s.record_id=moved.id`, p.Tenant, id, newOwner, oldOwner)
+	var moved []string
+	err = db.QueryRow(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3 WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id),
+ removed_shares AS (DELETE FROM sc_sharing.shares s USING moved WHERE s.tenant_id=$1 AND s.record_id=moved.id)
+ SELECT array_agg(id) FROM moved`, p.Tenant, id, newOwner, oldOwner).Scan(&moved)
+	if err != nil || len(moved) == 0 {
+		return dbError(err)
+	}
+	// Use a fresh snapshot after the contact locks: a member insert may have
+	// committed while the transfer waited for its contact.
+	_, err = db.Exec(ctx, `WITH locked AS MATERIALIZED (
+ SELECT id FROM public.campaign_members WHERE tenant_id=$1 AND contact_id=ANY($2) ORDER BY id FOR NO KEY UPDATE)
+ UPDATE public.campaign_members m SET lead_or_contact_owner_id=$3 FROM locked
+ WHERE m.tenant_id=$1 AND m.id=locked.id`, p.Tenant, moved, newOwner)
 	return dbError(err)
 }
 
 // checkDelete requires owner-level access (shr-11).
 func checkDelete(ctx context.Context, db database, p Principal, o Object, id string) (string, error) {
 	nid, err := normalizeID(p, o.Name, id)
+	if err == nil && policy.CampaignChild(o.Name) {
+		return nid, requireAccess(ctx, db, p, o, nid, soql.LevelEdit)
+	}
 	if err != nil || !hasOwner(o) {
 		return nid, nil // removeRecord reports a malformed ID
 	}
@@ -126,6 +148,11 @@ func checkDelete(ctx context.Context, db database, p Principal, o Object, id str
 // unknown ID (shr-11), so a lookup can't reveal whether a hidden ID exists.
 func checkLookups(ctx context.Context, db database, p Principal, object string, data map[string]any) error {
 	for k, v := range data {
+		if object == "CampaignMember" && k == "LeadId" {
+			if contact, _ := data["ContactId"].(string); contact != "" {
+				continue
+			}
+		}
 		s, ok := v.(string)
 		if !ok || s == "" || strings.EqualFold(k, "OwnerId") {
 			continue
@@ -142,12 +169,26 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 		// Ownerless ones (products, price books, contact roles, line items)
 		// also need object Read; recordAccess applies their parent's sharing.
 		read := false
+		if policy.CampaignChild(object) && !p.Perms.Object(target.Name).Read {
+			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
+		}
+		level := soql.LevelRead
+		if policy.CampaignChild(object) && k == "CampaignId" {
+			level = soql.LevelEdit
+		}
 		if hasOwner(target) || p.Perms.Object(target.Name).Read {
-			if read, _, err = recordAccess(ctx, db, p, target, s, soql.LevelRead); err != nil {
+			var granted bool
+			if read, granted, err = recordAccess(ctx, db, p, target, s, level); err != nil {
 				return err
+			}
+			if read && !granted {
+				return errInsufficientAccess
 			}
 		}
 		if !read {
+			if object == "CampaignMember" {
+				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
+			}
 			// Missing parents keep their existing error; hidden ones match it.
 			var exists bool
 			if err = db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+target.TableSQL()+" WHERE tenant_id=$1 AND id=$2)", p.Tenant, s).Scan(&exists); err != nil {

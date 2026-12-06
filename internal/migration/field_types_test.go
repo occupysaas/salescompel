@@ -224,13 +224,15 @@ func TestMigrationChildRelationshipBackfill(t *testing.T) {
 		t.Fatalf("0005 changed values or IDs:\n%s\n%s", before, after)
 	}
 	names := map[string]string{}
-	rows, e := p.Query(ctx, `SELECT o.api_name||'.'||f.api_name, f.definition->'options'->>'childRelationshipName' FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE f.tenant_id='t1' AND f.api_name<>'OwnerId' AND f.definition->'options'->>'kind' IN ('Lookup','MasterDetail') ORDER BY o.api_name,f.ordinal`)
+	rows, e := p.Query(ctx, `SELECT o.api_name||'.'||f.api_name, coalesce(f.definition->'options'->>'childRelationshipName','') FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE f.tenant_id='t1' AND f.api_name<>'OwnerId' AND f.definition->'options'->>'kind' IN ('Lookup','MasterDetail') ORDER BY o.api_name,f.ordinal`)
 	if e != nil {
 		t.Fatal(e)
 	}
 	for rows.Next() {
 		var key, nm string
-		rows.Scan(&key, &nm)
+		if err := rows.Scan(&key, &nm); err != nil {
+			t.Fatal(err)
+		}
 		names[key] = nm
 	}
 	rows.Close()

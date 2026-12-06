@@ -69,6 +69,14 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path]["x-candidate-extension"], true);
       continue;
     }
+    if (
+      /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(d.paths[path][method]["x-source"], "observed");
+      continue;
+    }
     if (path.includes("/describe/layouts")) {
       assert.equal(d.paths[path][method]["x-source"], "documented");
       continue;

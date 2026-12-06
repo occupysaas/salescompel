@@ -45,7 +45,7 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 				return e
 			}
 			for _, o := range s.Objects {
-				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2"
+				want := !o.Standard || o.Name == "Account" || o.Name == "Contact" || o.Name == "Opportunity" || o.Name == "Lead" || o.Name == "Product2" || o.Name == "Pricebook2" || o.Name == "Campaign"
 				if o.Searchable != want {
 					t.Errorf("%s %s searchable=%v want %v", tenant, o.Name, o.Searchable, want)
 				}
@@ -117,7 +117,7 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 		var n int
 		wantInitial := 0
 		if table == "sc_ui.list_views" {
-			wantInitial = 6
+			wantInitial = 12
 		}
 		if e = p.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); e != nil || n != wantInitial {
 			t.Fatalf("%s initially %d: %v", table, n, e)
@@ -137,7 +137,7 @@ func TestSearchListViewsUpgrade(t *testing.T) {
 			}
 			wantRows := 1
 			if table == "sc_ui.list_views" {
-				wantRows = 4
+				wantRows = 7
 			}
 			if n != wantRows || foreign != 0 {
 				t.Errorf("%s n=%d foreign=%d", table, n, foreign)

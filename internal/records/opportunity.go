@@ -14,7 +14,7 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, ValidationError: opportunityValidationError})
+	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, AfterDelete: recountCampaignDelete, ValidationError: opportunityValidationError})
 	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter})
 }
 
@@ -82,6 +82,9 @@ func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id s
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	if campaign, _ := ctx.Value(conversionRecountKey{}).(string); op == "create" && campaign != "" {
+		data["CampaignId"] = campaign
+	}
 	if err := opportunityPricing(ctx, db, p, op, id, data); err != nil {
 		return err
 	}
@@ -156,6 +159,15 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["Name"] != data["Name"] {
 		if err := renameOpportunityLines(ctx, db, p, id); err != nil {
+			return err
+		}
+	}
+	campaignChanged := before["CampaignId"] != data["CampaignId"] || before["Amount"] != data["Amount"] || before["IsWon"] != data["IsWon"]
+	// Conversion recounts the selected campaign after the membership moves and the lead is marked converted.
+	if campaignChanged && ctx.Value(conversionRecountKey{}) == nil {
+		old, _ := before["CampaignId"].(string)
+		current, _ := data["CampaignId"].(string)
+		if err := recountCampaigns(ctx, db, p, old, current); err != nil {
 			return err
 		}
 	}

@@ -14,7 +14,8 @@ const link = computed(() => {
   return result;
 });
 const text = computed(() => {
-  const raw = props.record[props.field.name];
+  const raw = props.field.name.split('.').reduce<unknown>((row, name) =>
+    row && typeof row === 'object' ? (row as RecordData)[name] : undefined, props.record);
   if (props.field.type === 'reference') return link.value.text;
   if (props.field.nameField && raw && typeof raw === 'object') {
     const name = raw as Record<string, unknown>;

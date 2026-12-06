@@ -8,7 +8,7 @@ import (
 func TestOpportunityDefaultLayout(t *testing.T) {
 	b := DefaultBody("Opportunity")
 	want := []Section{
-		section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id"),
+		section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id", "CampaignId"),
 		section("Description Information", 1, "Description"),
 	}
 	if !reflect.DeepEqual(b.Detail, want) {

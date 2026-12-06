@@ -239,6 +239,10 @@ Plan 39 makes **Products** and **Price Books** live in the same way. They open
 Price Book) are not implemented. See the
 [Plan 39 record](../plan-39-products-price-books.md).
 
+Plan 41 makes **Campaigns** live under Sales and Marketing. Both entries open
+`/o/Campaign`, where users can list and create campaigns. Lead and Contact
+pages offer Add to Campaign and Campaign History. [Plan 41 record](../plan-41-campaigns.md).
+
 ## Next steps
 
 - Retrieve `CustomApplication`, `CustomTab` and `ListView` metadata from the reference

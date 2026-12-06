@@ -44,3 +44,7 @@ Likely to touch:
 4. Plan: `docs/superpowers/plans/YYYY-MM-DD-plan-40-activities-notes.md`
 5. OpenSpec change: `openspec/changes/plan-40-activities-notes/`
 6. Branch on your fork: `plan-40-activities-notes`. The pull request says `Closes #<issue>`.
+
+## Campaign activities (Plan 41)
+
+Campaign may be a Task or Event `WhatId` target. Plan 40 owns that relationship.

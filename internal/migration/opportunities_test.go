@@ -246,7 +246,7 @@ func TestMigrationOpportunitiesOwnerUpgrade(t *testing.T) {
    (SELECT count(*) FROM sc_setup.opportunity_stages WHERE tenant_id=$1),
    (SELECT count(*) FROM sc_setup.object_permissions WHERE tenant_id=$1 AND sobject_type LIKE 'Opportunity%'),
    (SELECT count(*) FROM sc_setup.layouts WHERE tenant_id=$1)`, tenant).Scan(&objects, &stages, &grants, &layouts)
-		if e != nil || objects != 6 || stages != 14 || grants != 6 || layouts != 6 {
+		if e != nil || objects != 6 || stages != 14 || grants != 6 || layouts != 7 {
 			t.Fatal(tenant, objects, stages, grants, layouts, e)
 		}
 	}

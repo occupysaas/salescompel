@@ -17,6 +17,7 @@ test('record view renders readable layout fields, formatted compound values, act
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push('/');
     async function render(component = View) { const app = createSSRApp({ render: () => h(component, { state }) }); app.use(router).use(i18n); return renderToString(app); }
     let html = await render();
+    assert.match(html, /<button[^>]*data-action="delete"[^>]*>Delete record<\/button>/);
     assert.match(html, /aria-expanded="true"/); assert.match(html, /Ada Example/); assert.match(html, /1 Main, Test/); assert.match(html, /€123.50/); assert.match(html, /\/r\/User\/005000000000001AAA/); assert.doesNotMatch(html, /private|Secret|\[object Object\]/);
     assert.match(html, /\/edit/); assert.match(html, /Delete record/); assert.match(html, /Stored, not enforced/); assert.match(html, /Formula/);
     const controls = /aria-controls="([^"]+)"/.exec(html)?.[1];
