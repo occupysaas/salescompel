@@ -82,6 +82,27 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if policy.CampaignChild(obj.Name) {
+		parent := func(name, col string, l Level) string {
+			o, ok := s.object(name)
+			if !ok || !s.p.Perms.Object(name).Read {
+				return "FALSE"
+			}
+			predicate := s.parent(alias, col, o, l, depth)
+			if predicate == "" {
+				return alias + "." + col + " IS NOT NULL"
+			}
+			return predicate
+		}
+		if level == LevelDelete {
+			level = LevelEdit
+		}
+		campaign := parent("Campaign", "campaign_id", level)
+		if obj.Name == "CampaignMemberStatus" {
+			return campaign
+		}
+		return "(" + campaign + " AND CASE WHEN " + alias + ".contact_id IS NOT NULL THEN " + parent("Contact", "contact_id", LevelRead) + " ELSE " + parent("Lead", "lead_id", LevelRead) + " END)"
+	}
 	if parent, ok := policy.ReadParent(obj.Name); ok {
 		// Share rows inherit their parent record access.
 		po, ok := s.object(parent)

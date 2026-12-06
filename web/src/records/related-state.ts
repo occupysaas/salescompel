@@ -49,9 +49,9 @@ export class RelatedState {
     } catch (e) { if (version === this.version) this.error = errorCode(e); }
     finally { if (version === this.version) this.loading = false; }
   }
-  private async first(rl: RelatedList, d: Description, id: string, limit: number, version: number): Promise<void> {
+  private async first(rl: ResolvedRelatedList, d: Description, id: string, limit: number, version: number): Promise<void> {
     this.related = rl; this.description = d;
-    this.columns = rl.columns.map(c => ({ ...d.fields.find(f => f.name === c.name)!, label: c.label }));
+    this.columns = rl.columnFields ?? rl.columns.map(c => ({ ...d.fields.find(f => f.name === c.name)!, label: c.label }));
     const paths = this.columns.filter(f => f.type === 'reference' && f.relationshipName).map(f => ({ name: fieldPath(f), label: f.label ?? f.name }));
     const q = relatedQuery({ ...rl, columns: [...rl.columns, ...paths] }, id, limit);
     await this.fetchPage(`query?q=${encodeURIComponent(q)}`, version);

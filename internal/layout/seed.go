@@ -12,7 +12,7 @@ import (
 // Existing layouts, including administrator edits, are preserved. A default
 // layout is named after the object's label, which is how Resolve finds it.
 func SeedDefaults(ctx context.Context, tx pgx.Tx, tenant string) error {
-	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead", "Product2", "Pricebook2"} {
+	for _, object := range []string{"Account", "Contact", "Opportunity", "Lead", "Product2", "Pricebook2", "Campaign"} {
 		id, e := recordid.New("00h")
 		if e != nil {
 			return e

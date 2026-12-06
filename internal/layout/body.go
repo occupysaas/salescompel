@@ -14,6 +14,7 @@ type Section struct {
 	Rows       [][]string `json:"rows"`
 }
 type RelatedList struct {
+	Label          string   `json:"label,omitempty"`
 	Relationship   string   `json:"relationship"`
 	Columns        []string `json:"columns"`
 	Sort           string   `json:"sort"`
@@ -51,11 +52,19 @@ func DefaultBody(object string) Body {
 	case "Lead":
 		b.Detail = []Section{section("Lead Information", 2, "Name", "Company", "Status", "OwnerId", "Title", "Email", "Phone", "Website", "LeadSource", "Industry", "Rating", "AnnualRevenue", "NumberOfEmployees"), section("Address Information", 2, "Street", "City", "State", "PostalCode", "Country"), section("Description Information", 1, "Description")}
 	case "Opportunity":
-		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id"), section("Description Information", 1, "Description")}
+		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id", "CampaignId"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
 			{Relationship: "OpportunityLineItems", Columns: []string{"Name", "Quantity", "UnitPrice", "TotalPrice"}, Sort: "Name", Limit: 5},
 			{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
 			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
+		}
+	case "Campaign":
+		b.Detail = []Section{section("Campaign Information", 2, "Name", "OwnerId", "ParentId", "Type", "Status", "IsActive", "StartDate", "EndDate", "ExpectedRevenue", "BudgetedCost", "ActualCost", "ExpectedResponse", "NumberSent", "Description"), section("Campaign Totals", 2, "NumberOfLeads", "NumberOfConvertedLeads", "NumberOfContacts", "NumberOfResponses", "NumberOfOpportunities", "NumberOfWonOpportunities", "AmountAllOpportunities", "AmountWonOpportunities")}
+		b.Related = []RelatedList{
+			{Relationship: "CampaignMembers", Columns: []string{"Name", "Type", "Status", "CompanyOrAccount"}, Sort: "Name", Limit: 5},
+			{Relationship: "Opportunities", Columns: []string{"Name", "StageName", "Amount"}, Sort: "Name", Limit: 5},
+			{Relationship: "ChildCampaigns", Columns: []string{"Name", "Type", "Status"}, Sort: "Name", Limit: 5},
+			{Relationship: "CampaignMemberStatuses", Columns: []string{"Label", "IsDefault", "HasResponded", "SortOrder"}, Sort: "SortOrder", Limit: 5},
 		}
 	case "Product2":
 		b.Detail = []Section{section("Product Information", 2, "Name", "ProductCode", "IsActive", "Family", "StockKeepingUnit", "QuantityUnitOfMeasure"), section("Description Information", 1, "Description")}
@@ -63,6 +72,9 @@ func DefaultBody(object string) Body {
 	case "Pricebook2":
 		b.Detail = []Section{section("Price Book Information", 2, "Name", "IsActive", "IsStandard"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{{Relationship: "PricebookEntries", Columns: []string{"Product2Id", "ProductCode", "UnitPrice", "UseStandardPrice", "IsActive"}, Sort: "Name", Limit: 5}}
+	}
+	if object == "Lead" || object == "Contact" {
+		b.Related = append(b.Related, RelatedList{Label: "Campaign History", Relationship: "CampaignMembers", Columns: []string{"CampaignId", "Campaign.StartDate", "Campaign.Type", "Status", "HasResponded"}, Sort: "CreatedDate", SortDescending: true, Limit: 5})
 	}
 	return b
 }

@@ -1987,6 +1987,14 @@
   },
   "childRelationships": [
    {
+    "cascadeDelete": true,
+    "childSObject": "CampaignMember",
+    "deprecatedAndHidden": false,
+    "field": "ContactId",
+    "relationshipName": "CampaignMembers",
+    "restrictedDelete": false
+   },
+   {
     "cascadeDelete": false,
     "childSObject": "Lead",
     "deprecatedAndHidden": false,

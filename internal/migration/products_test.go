@@ -310,7 +310,7 @@ func TestMigrationProductsFieldsFollowCustomFields(t *testing.T) {
 	if e := p.QueryRow(ctx, order).Scan(&after); e != nil {
 		t.Fatal(e)
 	}
-	if want := append(append([]string{}, before...), "Pricebook2Id", "HasOpportunityLineItem"); !reflect.DeepEqual(after, want) {
+	if want := append(append([]string{}, before...), "Pricebook2Id", "HasOpportunityLineItem", "CampaignId"); !reflect.DeepEqual(after, want) {
 		t.Errorf("order = %v, want %v", after, want)
 	}
 }

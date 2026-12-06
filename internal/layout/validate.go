@@ -56,8 +56,9 @@ func Validate(s metadata.Snapshot, object string, b Body) error {
 		if related.Limit < 1 || related.Limit > 50 {
 			return invalid("Related list limit must be between 1 and 50")
 		}
+		childObject, _ := s.Object(child)
 		for _, name := range related.Columns {
-			if _, e = s.Field(child, name); e != nil {
+			if _, ok := relatedField(childObject, name, func(target string) (metadata.Object, bool) { o, err := s.Object(target); return o, err == nil }); !ok {
 				return invalid(fmt.Sprintf("Unknown related column %q", name))
 			}
 		}

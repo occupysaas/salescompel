@@ -84,20 +84,21 @@ func (p Permissions) Object(object string) ObjectAccess {
 	if p.system.ViewAllData {
 		a.Read, a.ViewAll = true, true
 	}
+	if CampaignChild(object) {
+		return parentLimitedAccess(a, p.Object("Campaign"))
+	}
 	if strings.EqualFold(object, "OpportunityLineItem") {
-		return lineItemAccess(a, p.Object("Opportunity"))
+		return parentLimitedAccess(a, p.Object("Opportunity"))
 	}
 	return a
 }
 
-// lineItemAccess limits a line item grant by the opportunity's. Record access
-// is open to everyone under the default sharing setting, so a line permission
-// alone must not read an opportunity's lines or change its Amount.
-func lineItemAccess(a, opportunity ObjectAccess) ObjectAccess {
-	if !opportunity.Read {
+// parentLimitedAccess limits child CRUD to the controlling parent's permissions.
+func parentLimitedAccess(a, parent ObjectAccess) ObjectAccess {
+	if !parent.Read {
 		return ObjectAccess{}
 	}
-	if !opportunity.Edit {
+	if !parent.Edit {
 		a.Create, a.Edit, a.Delete, a.ModifyAll = false, false, false, false
 	}
 	return a
@@ -161,6 +162,11 @@ func fieldKey(object string, f metadata.Field) string {
 // Permissionable reports whether field-level security can be set on f. It is
 // false for Id, required (non-nillable), name, generated and system fields.
 func Permissionable(f metadata.Field) bool { return metadata.Permissionable(f) }
+
+// CampaignChild identifies objects whose writes require campaign edit access.
+func CampaignChild(object string) bool {
+	return strings.EqualFold(object, "CampaignMember") || strings.EqualFold(object, "CampaignMemberStatus")
+}
 
 // SystemWrittenObject identifies snapshots that never accept client writes.
 func SystemWrittenObject(object string) bool { return strings.EqualFold(object, "OpportunityHistory") }
