@@ -52,6 +52,7 @@ export interface Field {
   nameField?: boolean;
 }
 export interface Description {
+  recordTypeInfos?: import('./records/record-type.ts').RecordTypeInfo[];
   updateable?: boolean;
   deletable?: boolean;
   name: string;
