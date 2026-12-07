@@ -54,7 +54,9 @@ func TestDeployStoredTypes(t *testing.T) {
 }
 func TestDeployStandardObject(t *testing.T) {
 	f := setup(t)
-	r := f.files(map[string]string{"objects/Account.object": "<CustomObject><enableHistory>true</enableHistory><fields><fullName>Name</fullName></fields>" + fieldXML("Notes__c", "Text", "<length>80</length>") + "</CustomObject>"})
+	before := f.catalog()
+	account, _ := before.Object("Account")
+	r := f.files(map[string]string{"objects/Account.object": "<CustomObject><label>Renamed</label><pluralLabel>Renamed</pluralLabel><enableHistory>true</enableHistory><fields><fullName>Name</fullName></fields>" + fieldXML("Notes__c", "Text", "<length>80</length>") + "</CustomObject>"})
 	if !r.Success {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
@@ -65,6 +67,18 @@ func TestDeployStandardObject(t *testing.T) {
 	}
 	if _, e = s.Field("Account", "Notes__c"); e != nil {
 		t.Fatal(e)
+	}
+	if o.ID != account.ID || o.Label != account.Label || o.PluralLabel != account.PluralLabel || o.Label == "Renamed" {
+		t.Fatal("Account changed", account.Label, o.Label)
+	}
+	var accounts int
+	if e = f.Pool.QueryRow(f.ctx, "select count(*) from sc_catalog.objects where tenant_id=$1 and api_name='Account'", f.tenant).Scan(&accounts); e != nil || accounts != 1 || len(s.Objects) != len(before.Objects) {
+		t.Fatal(accounts, e, len(s.Objects), len(before.Objects))
+	}
+	for _, m := range r.Details.ComponentSuccesses {
+		if m.ComponentType == "CustomObject" && (m.Created || m.Deleted) {
+			t.Fatal(m)
+		}
 	}
 	var xml string
 	if e = f.Pool.QueryRow(f.ctx, "select xml from sc_setup.metadata_remainders where tenant_id=$1 and type='CustomObject'", f.tenant).Scan(&xml); e != nil || !strings.Contains(xml, "enableHistory") || !strings.Contains(xml, "<fullName>Name</fullName>") {

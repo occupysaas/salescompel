@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
+	"strings"
 )
 
 const storedText = "Stored by SalesCompel and returned on retrieve; not applied."
@@ -15,6 +16,18 @@ func info(c mdapi.Component) []mdapi.DeployMessage {
 	m.Problem = storedText
 	m.ProblemType = "Info"
 	return []mdapi.DeployMessage{m}
+}
+
+// missingStandard reports a standard object (not __c) SalesCompel lacks. Its
+// children and references are kept as text instead of failing.
+func missingStandard(s *Snapshot, name string) bool {
+	_, err := s.Object(name)
+	return err != nil && !strings.HasSuffix(name, "__c")
+}
+
+// keep stores the component's text in the remainders without changing the catalog.
+func keep(c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	return info(c), &Step{noop}
 }
 func StoredApplier() applier { return validator(stored) }
 func stored(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {

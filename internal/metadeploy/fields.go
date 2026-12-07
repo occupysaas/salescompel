@@ -39,6 +39,9 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 		m.ColumnNumber = pos.Col
 		return []mdapi.DeployMessage{m}, nil
 	}
+	if missingStandard(s, c.Parent) {
+		return keep(c)
+	}
 	if n.Child("formula") != nil {
 		kind = "Formula"
 		k = fieldtype.Formula
@@ -77,6 +80,9 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 		return failure(c, "SalesCompel cannot change type on an existing field yet")
 	}
 	if in.ReferenceTo != "" {
+		if missingStandard(s, in.ReferenceTo) {
+			return keep(c)
+		}
 		if _, err := s.Object(in.ReferenceTo); err != nil {
 			return failure(c, "In field: referenceTo - no CustomObject named "+in.ReferenceTo+" found")
 		}

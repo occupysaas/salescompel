@@ -12,6 +12,10 @@ import (
 type Engine struct {
 	Pool  *pgxpool.Pool
 	Clock func() time.Time
+	// last is the tenant whose job ran most recently. RunOnce starts after it,
+	// so a tenant that always has work cannot starve the others. One goroutine
+	// drives an Engine.
+	last string
 }
 
 func (e *Engine) now() time.Time {
@@ -47,6 +51,14 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	start := 0
+	for i, tenant := range tenants {
+		if tenant > e.last {
+			start = i
+			break
+		}
+	}
+	tenants = append(tenants[start:len(tenants):len(tenants)], tenants[:start]...)
 	for _, tenant := range tenants {
 		j := job{tenant: tenant}
 		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
@@ -62,6 +74,7 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		e.last = tenant
 		r, completed := e.deploy(ctx, j)
 		if !completed {
 			err = e.scoped(ctx, tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })

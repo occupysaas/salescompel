@@ -93,15 +93,23 @@ func TestDeployConcurrentTenants(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer writer.Close()
+	type write struct{ start, end time.Time }
 	type measurement struct {
-		max time.Duration
-		err error
+		writes []write
+		err    error
 	}
+	stop := make(chan struct{})
 	done := make(chan measurement, 1)
 	go func() {
-		var maxWait time.Duration
-		for i := 0; i < 200; i++ {
-			start := time.Now()
+		var m measurement
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				done <- m
+				return
+			default:
+			}
+			w := write{start: time.Now()}
 			err := pgx.BeginFunc(b.ctx, writer, func(tx pgx.Tx) error {
 				if _, err := tx.Exec(b.ctx, "select set_config('salescompel.tenant_id',$1,true),pg_advisory_xact_lock_shared(739102)", b.tenant); err != nil {
 					return err
@@ -109,13 +117,14 @@ func TestDeployConcurrentTenants(t *testing.T) {
 				_, err := tx.Exec(b.ctx, "insert into accounts(tenant_id,id,name,owner_id) values($1,$2,'Account','005000000000001AAA')", b.tenant, fmt.Sprintf("001%012dAAA", i))
 				return err
 			})
-			maxWait = max(maxWait, time.Since(start))
+			w.end = time.Now()
+			m.writes = append(m.writes, w)
 			if err != nil {
-				done <- measurement{maxWait, err}
+				m.err = err
+				done <- m
 				return
 			}
 		}
-		done <- measurement{maxWait, nil}
 	}()
 	cfg := a.Pool.Config()
 	timer := &ownerTimer{}
@@ -126,17 +135,38 @@ func TestDeployConcurrentTenants(t *testing.T) {
 	}
 	defer measured.Close()
 	a.Engine = &Engine{Pool: measured}
+	time.Sleep(100 * time.Millisecond) // B is already writing when A starts
 	ran, e := a.RunOnce(a.ctx)
-	elapsed := timer.held
+	close(stop)
+	m := <-done
 	if !ran || e != nil {
 		t.Fatal(ran, e)
 	}
 	if ran, e = b.RunOnce(b.ctx); !ran || e != nil {
 		t.Fatal(ran, e)
 	}
-	m := <-done
-	if elapsed <= 0 || elapsed >= 5*time.Second || m.max >= 5*time.Second || m.err != nil {
-		t.Fatal(elapsed, m)
+	held := timer.released.Sub(timer.acquired)
+	if timer.locks != 1 || timer.acquired.IsZero() || held <= 0 || held >= 5*time.Second || m.err != nil {
+		t.Fatal("locks", timer.locks, "held", held, m.err)
+	}
+	// The exclusive catalog lock is one span. Writes that started before it
+	// finished at once; a write in flight when it was taken waited for the
+	// release (at least half the hold) and then finished, within the ceiling.
+	// Writes are serial, so one write spans the lock.
+	before, during := 0, 0
+	for _, w := range m.writes {
+		if w.end.Sub(w.start) >= 5*time.Second {
+			t.Fatal("write took", w.end.Sub(w.start))
+		}
+		if w.start.Before(timer.acquired) && w.end.Before(timer.acquired.Add(50*time.Millisecond)) {
+			before++
+		}
+		if w.start.Before(timer.released) && !w.end.Before(timer.released) && w.end.Sub(w.start) >= held/2 {
+			during++
+		}
+	}
+	if before == 0 || during == 0 {
+		t.Fatal("B writes did not overlap A's lock", before, during, len(m.writes))
 	}
 	for _, v := range []struct {
 		fixture
@@ -147,14 +177,15 @@ func TestDeployConcurrentTenants(t *testing.T) {
 			t.Fatal(r, e)
 		}
 	}
-	t.Logf("A OwnerTx lock hold %v, B maximum write %v", elapsed, m.max)
+	t.Logf("A OwnerTx lock hold %v, %d B writes before, %d during", held, before, during)
 }
 
-// ownerTimer measures the interval from acquisition of the exclusive catalog
-// lock through the commit that releases it. Only tenant A uses this pool.
+// ownerTimer records every acquisition of the exclusive catalog lock and the
+// commit that releases it. Only tenant A uses this pool.
 type ownerTimer struct {
-	start time.Time
-	held  time.Duration
+	acquired, released time.Time
+	locks              int
+	open               bool
 }
 type queryText struct{}
 
@@ -167,9 +198,13 @@ func (t *ownerTimer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, d pgx.Trace
 		return
 	}
 	if strings.Contains(sql, "pg_advisory_xact_lock(739102)") {
-		t.start = time.Now()
-	} else if sql == "commit" && !t.start.IsZero() {
-		t.held = time.Since(t.start)
-		t.start = time.Time{}
+		t.locks++
+		if t.acquired.IsZero() {
+			t.acquired = time.Now()
+		}
+		t.open = true
+	} else if sql == "commit" && t.open {
+		t.released = time.Now()
+		t.open = false
 	}
 }

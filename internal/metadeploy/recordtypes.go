@@ -9,6 +9,9 @@ import (
 )
 
 func recordType(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	if missingStandard(s, c.Parent) {
+		return keep(c)
+	}
 	if _, err := s.Object(c.Parent); err != nil {
 		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
 	}
