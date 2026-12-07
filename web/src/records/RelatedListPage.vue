@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { reactive, watch, onBeforeUnmount, nextTick } from 'vue';
+import { reactive, watch, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
-import { updatePage } from '../app/route-guard';
+import { usePageUpdate } from '../app/page-update.ts';
 import NotFound from '../app/NotFound.vue';
 import { RelatedState } from './related-state.ts';
 import RelatedTable from './RelatedTable.vue';
 import { onModalClosed } from '../app/route-modal.ts';
 const props = defineProps<{ object: string; id: string; relationship: string }>();
 const state = reactive(new RelatedState());
+const updatePage = usePageUpdate();
 watch(() => [props.object, props.id, props.relationship], async () => {
-  await state.open(props.object, props.id, props.relationship); await nextTick(); updatePage();
+  await state.open(props.object, props.id, props.relationship); await updatePage();
 }, { immediate: true });
 onModalClosed(() => { void state.refresh(); });
 onBeforeUnmount(() => state.cancel());

@@ -4,7 +4,7 @@ import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
-import { updatePage } from '../app/route-guard';
+import { usePageUpdate } from '../app/page-update.ts';
 import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import { TABBABLE, tabStops } from '../app/focus-trap.ts';
@@ -18,6 +18,7 @@ const view = inject(routerViewLocationKey, null), current = useRoute();
 const parent = computed(() => { const p = (view?.value ?? current).query.parent; return typeof p === 'string' ? p : ''; });
 const { close, overDetail } = useRouteModal();
 const state = reactive(new FormState());
+const updatePage = usePageUpdate();
 const modal = ref<InstanceType<typeof AppModal>>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
@@ -42,12 +43,12 @@ function focusFirstField() {
 }
 async function load() {
   await state.open(props.object, props.id, parent.value);
-  await nextTick(); updatePage(); focusFirstField();
+  if (await updatePage()) focusFirstField();
 }
 watch(() => [props.object, props.id, parent.value], load, { immediate: true });
 async function chooseType(id: string) {
   state.recordTypeId = id;
-  await nextTick(); updatePage(); focusFirstField();
+  if (await updatePage()) focusFirstField();
 }
 async function save() {
   const id = await state.save();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, reactive, watch, onBeforeUnmount, nextTick } from 'vue';
-import { updatePage } from '../app/route-guard';
+import { ref, reactive, watch, onBeforeUnmount } from 'vue';
+import { usePageUpdate } from '../app/page-update.ts';
 import { RecordState } from './record-state.ts';
 import { onModalClosed } from '../app/route-modal.ts';
 import RecordView from './RecordView.vue';
@@ -12,6 +12,7 @@ const canQuote = ref(false);
 const canAdd = ref(false);
 const props = defineProps<{ object: string; id: string }>();
 const state = reactive(new RecordState());
+const updatePage = usePageUpdate();
 watch(() => props.object, async (object, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
@@ -27,7 +28,7 @@ watch(() => props.object, async (object, _, onCleanup) => {
   if (current) canAdd.value = !!member?.createable;
 }, { immediate: true });
 watch(() => [props.object, props.id], async () => {
-  await state.open(props.object, props.id); await nextTick(); updatePage();
+  await state.open(props.object, props.id); await updatePage();
 }, { immediate: true });
 // A form closed over this detail: reload it (its related lists remount with the new reloadKey).
 // Skipped while the first load runs, as when a create replaces its form with this new record.
