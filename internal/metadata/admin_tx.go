@@ -31,28 +31,38 @@ func BumpRevisionTx(ctx context.Context, tx pgx.Tx, tenant string) error {
 	return e
 }
 
-func CreateObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInput) (Object, error) {
-	o := Object{}
+func prepareObjectName(in ObjectInput) (Field, string, error) {
 	if !ValidAPIName(in.Name) || !validLabel(in.Label) || !validLabel(in.PluralLabel) {
-		return o, errors.New("invalid object name or label")
+		return Field{}, "", errors.New("invalid object name or label")
 	}
 	name := Field{Name: "Name", Label: "Name", Column: "name", Length: 80, Createable: true, Updateable: true, NameField: true, Options: Options{Kind: fieldtype.Text}}
 	nameColumn := "name varchar(80) NOT NULL CHECK(length(trim(name))>0)"
 	switch in.NameType {
 	case "", "Text":
 		if in.DisplayFormat != "" || in.StartingNumber != 0 {
-			return o, errors.New("display format applies only to an AutoNumber name")
+			return Field{}, "", errors.New("display format applies only to an AutoNumber name")
 		}
 	case "AutoNumber":
 		if !fieldtype.ValidAutoNumberFormat(in.DisplayFormat) || in.StartingNumber < 0 {
-			return o, errors.New("invalid auto-number display format or starting number")
+			return Field{}, "", errors.New("invalid auto-number display format or starting number")
 		}
 		name = Field{ID: randomID(), Name: "Name", Label: "Name", Column: "name", NameField: true, Options: Options{Kind: fieldtype.AutoNumber, DisplayFormat: in.DisplayFormat, StartingNumber: in.StartingNumber}}
 		nameColumn = "name varchar(30)"
 	default:
-		return o, errors.New("name type must be Text or AutoNumber")
+		return Field{}, "", errors.New("name type must be Text or AutoNumber")
 	}
-	name = Complete(name)
+	return Complete(name), nameColumn, nil
+}
+
+func CreateObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInput) (Object, error) {
+	name, column, err := prepareObjectName(in)
+	if err != nil {
+		return Object{}, err
+	}
+	return createObjectTx(ctx, tx, tenant, in, name, column)
+}
+func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInput, name Field, nameColumn string) (Object, error) {
+	var o Object
 	var n int
 	if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.objects WHERE tenant_id=$1 AND NOT standard", tenant).Scan(&n); e != nil {
 		return o, e
@@ -96,11 +106,21 @@ func CreateObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 	return o, nil
 }
 
-func CreateFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput) (Field, error) {
-	f := Field{}
+func validateFieldInput(in FieldInput) error {
 	if _, err := fieldtype.ParseKind(in.Type); err != nil || !ValidAPIName(in.Name) || !validLabel(in.Label) {
-		return f, errors.New("invalid field name, label or type")
+		return errors.New("invalid field name, label or type")
 	}
+	return nil
+}
+
+func CreateFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput) (Field, error) {
+	if err := validateFieldInput(in); err != nil {
+		return Field{}, err
+	}
+	return createFieldTx(ctx, tx, tenant, in)
+}
+func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput) (Field, error) {
+	var f Field
 	snapshot, e := Load(ctx, tx, tenant)
 	if e != nil {
 		return f, e
@@ -156,7 +176,7 @@ func CreateFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	return f, nil
 }
 
-func CreateStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, definition []byte) (StoredField, error) {
+func parseStoredField(definition []byte) (StoredField, error) {
 	var head struct {
 		Name, Label, Type string
 	}
@@ -170,7 +190,17 @@ func CreateStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, 
 	if !ValidAPIName(head.Name) || !validLabel(head.Label) {
 		return StoredField{}, errors.New("invalid stored definition name or label")
 	}
-	out := StoredField{Name: head.Name, Label: head.Label, Kind: head.Type}
+	return StoredField{Name: head.Name, Label: head.Label, Kind: head.Type}, nil
+}
+
+func CreateStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, definition []byte) (StoredField, error) {
+	out, err := parseStoredField(definition)
+	if err != nil {
+		return out, err
+	}
+	return createStoredFieldTx(ctx, tx, tenant, object, definition, out)
+}
+func createStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, definition []byte, out StoredField) (StoredField, error) {
 	snapshot, e := Load(ctx, tx, tenant)
 	if e != nil {
 		return out, e
@@ -184,17 +214,17 @@ func CreateStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, 
 	}
 	out.Object = o.Name
 	for _, f := range o.Fields {
-		if strings.EqualFold(f.Name, head.Name) {
+		if strings.EqualFold(f.Name, out.Name) {
 			return out, errors.New("field already exists")
 		}
 	}
-	if taken, e := storedNameTaken(ctx, tx, tenant, o.ID, head.Name); e != nil || taken {
+	if taken, e := storedNameTaken(ctx, tx, tenant, o.ID, out.Name); e != nil || taken {
 		if e == nil {
 			e = errors.New("field already exists as a stored definition")
 		}
 		return out, e
 	}
-	if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.artifacts(id,tenant_id,source,active,object_id,api_name,kind) VALUES($1,$2,$3,false,$4,$5,$6)", randomID(), tenant, definition, o.ID, head.Name, head.Type); e != nil {
+	if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.artifacts(id,tenant_id,source,active,object_id,api_name,kind) VALUES($1,$2,$3,false,$4,$5,$6)", randomID(), tenant, definition, o.ID, out.Name, out.Kind); e != nil {
 		return out, e
 	}
 	return out, nil
@@ -267,6 +297,12 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 }
 
 func UpdateObjectLabelsTx(ctx context.Context, tx pgx.Tx, tenant, object, label, plural, nameLabel string) (bool, error) {
+	if IsSetupObject(object) {
+		return false, errSetupSchema
+	}
+	if nameLabel != "" && !validLabel(nameLabel) {
+		return false, errors.New("invalid field label")
+	}
 	if !validLabel(label) || !validLabel(plural) {
 		return false, errors.New("invalid object label")
 	}
@@ -286,12 +322,18 @@ func UpdateObjectLabelsTx(ctx context.Context, tx pgx.Tx, tenant, object, label,
 	}
 	if nameLabel != "" {
 		updated, err := UpdateFieldLabelTx(ctx, tx, tenant, object, "Name", nameLabel)
-		return changed || updated, err
+		if err != nil {
+			return false, err
+		}
+		return changed || updated, nil
 	}
 	return changed, nil
 }
 
 func UpdateFieldLabelTx(ctx context.Context, tx pgx.Tx, tenant, object, field, label string) (bool, error) {
+	if IsSetupObject(object) {
+		return false, errSetupSchema
+	}
 	if !validLabel(label) {
 		return false, errors.New("invalid field label")
 	}
@@ -309,6 +351,9 @@ func UpdateFieldLabelTx(ctx context.Context, tx pgx.Tx, tenant, object, field, l
 }
 
 func AddPicklistValuesTx(ctx context.Context, tx pgx.Tx, tenant, object, field string, values []PicklistValue) (int, error) {
+	if IsSetupObject(object) {
+		return 0, errSetupSchema
+	}
 	s, err := Load(ctx, tx, tenant)
 	if err != nil {
 		return 0, err

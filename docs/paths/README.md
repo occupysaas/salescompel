@@ -11,7 +11,7 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plans 31, 33, 34 and 36 have landed. Plans **30** and **35** are free to claim.
+Plans 31, 33, 34 and 36 have landed. Plan **30** is free to claim. Plan 35 is claimed by the maintainer and in progress on branch `plan-35-metadata-subset`; its [compatibility record](../compat/plan-35-metadata-subset.md) holds the observation.
 Plans **37**, **38**, **40** and **42** become unblocked by Plan 36 once
 [#26](https://github.com/occupysaas/salescompel/issues/26) closes, as shown in
 the Needs table below and required by the issue-closure rule under Free items.

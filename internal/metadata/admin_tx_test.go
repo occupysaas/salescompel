@@ -149,3 +149,41 @@ func TestAddPicklistValuesTx(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPublicCreateValidationBeforeTenantLock(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	_, objectErr := CreateObject(ctx, p, "missing", ObjectInput{Name: "Test__c", Label: "Test", PluralLabel: "Tests", NameType: "Unknown"})
+	_, fieldErr := CreateField(ctx, p, "missing", FieldInput{})
+	_, storedErr := CreateStoredField(ctx, p, "missing", "Account", []byte("invalid"))
+	for want, err := range map[string]error{"name type must be Text or AutoNumber": objectErr, "invalid field name, label or type": fieldErr, "definition must be a JSON object": storedErr} {
+		if err == nil || err.Error() != want {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+}
+
+func TestCatalogEditGuards(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "guards"
+	seed(t, p, tenant)
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		_, obj := UpdateObjectLabelsTx(ctx, tx, tenant, "User", "Person", "People", "")
+		_, field := UpdateFieldLabelTx(ctx, tx, tenant, "User", "Username", "Login")
+		_, pick := AddPicklistValuesTx(ctx, tx, tenant, "User", "LocaleSidKey", nil)
+		for _, e := range []error{obj, field, pick} {
+			if e == nil || e.Error() != "setup objects can't be changed" {
+				t.Errorf("setup edit returned %v", e)
+			}
+		}
+		changed, e := UpdateObjectLabelsTx(ctx, tx, tenant, "Account", "Other", "Others", " ")
+		if changed || e == nil {
+			t.Errorf("invalid name label returned changed=%v, error=%v", changed, e)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

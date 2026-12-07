@@ -44,9 +44,10 @@ func TestMetadataUpgrade(t *testing.T) {
 	for _, table := range metadataTables {
 		snapshot := func(p *pgxpool.Pool) []string {
 			rows, e := p.Query(ctx, `SELECT v FROM (
- SELECT attname||':'||format_type(atttypid,atttypmod)||':'||attnotnull AS v FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0
- UNION ALL SELECT relowner::regrole||':'||relrowsecurity||':'||relforcerowsecurity||':'||relacl::text FROM pg_class WHERE oid=$1::regclass
+ SELECT attname||':'||format_type(atttypid,atttypmod)||':'||attnotnull||':'||coalesce(pg_get_expr(adbin,adrelid),'') AS v FROM pg_attribute LEFT JOIN pg_attrdef ON adrelid=attrelid AND adnum=attnum WHERE attrelid=$1::regclass AND attnum>0
+ UNION ALL SELECT relowner::regrole||':'||relrowsecurity||':'||relforcerowsecurity||':'||coalesce(relacl,acldefault('r',relowner))::text FROM pg_class WHERE oid=$1::regclass
  UNION ALL SELECT policyname||':'||qual||':'||with_check FROM pg_policies WHERE schemaname='sc_setup' AND tablename=$2
+ UNION ALL SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgrelid=$1::regclass AND NOT tgisinternal
  UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname='sc_setup' AND tablename=$2
  UNION ALL SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=$1::regclass
  ) schema ORDER BY v`, "sc_setup."+table, table)
@@ -99,6 +100,46 @@ func TestMetadataTablesIsolated(t *testing.T) {
 		}
 		if e = tx.Rollback(ctx); e != nil {
 			t.Fatal(e)
+		}
+	}
+}
+
+func TestMetadataTenantKeysAndGrants(t *testing.T) {
+	p := testPool(t)
+	ctx := t.Context()
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"metadata_jobs", "record_types"} {
+		var key string
+		err := p.QueryRow(ctx, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=$1::regclass AND contype='p'", "sc_setup."+table).Scan(&key)
+		if err != nil || key != "PRIMARY KEY (tenant_id, id)" {
+			t.Errorf("%s key %q: %v", table, key, err)
+		}
+	}
+	for _, table := range metadataTables {
+		var grants string
+		err := p.QueryRow(ctx, `SELECT coalesce(string_agg(privilege_type,',' ORDER BY privilege_type),'') FROM information_schema.table_privileges WHERE table_schema='sc_setup' AND table_name=$1 AND grantee='salescompel_records'`, table).Scan(&grants)
+		want := map[string]string{"metadata_jobs": "INSERT,SELECT", "metadata_components": "SELECT", "record_types": "SELECT", "record_type_visibilities": "SELECT"}[table]
+		if err != nil || grants != want {
+			t.Errorf("%s grants %q want %q: %v", table, grants, want, err)
+		}
+	}
+}
+
+func TestRecordTypeVisibilityDefaults(t *testing.T) {
+	p := testPool(t)
+	ctx := t.Context()
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p, "INSERT INTO tenants VALUES('a')", "INSERT INTO sc_setup.permission_sets(tenant_id,id,name,label) VALUES('a','parent','Parent','Parent')",
+		`INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,created_by,modified_by) SELECT 'a',id,obj,id,id,'actor','actor' FROM (VALUES ('one','Account'),('two','Account'),('three','Contact')) r(id,obj)`)
+	for _, tc := range []struct{ id, obj, code string }{{"one", "Account", ""}, {"two", "Account", "23505"}, {"three", "Contact", ""}, {"two", "Lead", "23503"}} {
+		_, err := p.Exec(ctx, `INSERT INTO sc_setup.record_type_visibilities(tenant_id,parent_id,record_type_id,sobject_type,visible,is_default) VALUES('a','parent',$1,$2,true,true)`, tc.id, tc.obj)
+		var pe *pgconn.PgError
+		if tc.code == "" && err != nil || tc.code != "" && (!errors.As(err, &pe) || pe.Code != tc.code) {
+			t.Errorf("%s/%s: got %v, want SQLSTATE %q", tc.id, tc.obj, err, tc.code)
 		}
 	}
 }
