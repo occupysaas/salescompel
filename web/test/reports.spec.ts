@@ -64,7 +64,9 @@ test('report builder and dashboard journey', async ({ page, request, users }) =>
     expect((await reports).ok()).toBe(true);
     const editor = page.getByRole('dialog', { name: 'Dashboard editor' });
     await expect(editor).toBeVisible();
-    await expect(page.locator('main h1')).toHaveText('Dashboards');
+    // Changing only the hash keeps the document, so the builder opens over the page it came
+    // from (the report just saved), not over the Dashboards fallback of a fresh load.
+    await expect(page.locator('main h1')).toHaveText(name);
     await editor.getByLabel('Name', { exact: true }).fill(`${name} dashboard`);
     await editor.getByLabel('API name', { exact: true }).fill(`P43_DB_${run}`);
     await editor.getByLabel('Folder', { exact: true }).selectOption('Public');
