@@ -27,6 +27,14 @@ func readDeployParts(r *http.Request) ([]byte, mdapi.DeployOptions, error) {
 	if err != nil || kind != "multipart/form-data" || params["boundary"] == "" {
 		return nil, opts, bad
 	}
+	// fail reports a body over the limit as 413 and any other read error as 400.
+	fail := func(err error) error {
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			return problem(413, "REQUEST_ENTITY_TOO_LARGE", "The deployment package is too large")
+		}
+		return bad
+	}
 	var zip []byte
 	haveZip := false
 	mr, err := r.MultipartReader()
@@ -39,7 +47,7 @@ func readDeployParts(r *http.Request) ([]byte, mdapi.DeployOptions, error) {
 			break
 		}
 		if err != nil {
-			return nil, opts, bad
+			return nil, opts, fail(err)
 		}
 		switch part.FormName() {
 		case "file":
@@ -57,7 +65,7 @@ func readDeployParts(r *http.Request) ([]byte, mdapi.DeployOptions, error) {
 			_, err = io.Copy(io.Discard, part)
 		}
 		if err != nil {
-			return nil, opts, bad
+			return nil, opts, fail(err)
 		}
 	}
 	if !haveZip {

@@ -424,3 +424,23 @@ func TestSOAPRetrieveIncludeZipFalse(t *testing.T) {
 		t.Fatal("default must include zip", body)
 	}
 }
+
+func TestRESTDeployOverTheLimitIs413(t *testing.T) {
+	f := newReadFixture(t)
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	p, _ := w.CreateFormFile("file", "package.zip")
+	p.Write(make([]byte, restBodyLimit()+1))
+	w.Close()
+	r := httptest.NewRequest("POST", apiBase+"metadata/deployRequest", &b)
+	r.Header.Set("Content-Type", w.FormDataContentType())
+	r.Header.Set("Authorization", "Bearer "+f.token)
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, r)
+	if rec.Code != 413 || !strings.Contains(rec.Body.String(), "REQUEST_ENTITY_TOO_LARGE") {
+		t.Fatal(rec.Code, rec.Body.String())
+	}
+	if n := f.jobCount(); n != 0 {
+		t.Fatal("jobs written", n)
+	}
+}

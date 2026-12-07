@@ -76,11 +76,11 @@ export async function prepareCandidate(c: GateContext) {
 // One `salescompel metadata worker` per run applies the queued Metadata API
 // jobs. It needs the owner URL, which the server never holds. It outlives
 // server restarts and stops with the other owned processes.
-const metadataWorkers = new WeakSet<GateContext>();
-function startMetadataWorker(c: GateContext) {
-  if (metadataWorkers.has(c)) return;
-  metadataWorkers.add(c);
-  spawnOwned(
+const metadataWorkers = new WeakMap<GateContext, OwnedService>();
+function startMetadataWorker(c: GateContext): OwnedService {
+  const running = metadataWorkers.get(c);
+  if (running) return running;
+  const worker = spawnOwned(
     {
       executable: c.binary,
       argv: ["metadata", "worker"],
@@ -91,10 +91,12 @@ function startMetadataWorker(c: GateContext) {
     c.processes,
     "bindings",
   );
+  metadataWorkers.set(c, worker);
+  return worker;
 }
 export async function startCandidate(c: GateContext): Promise<OwnedService> {
   await availablePort(c.port);
-  startMetadataWorker(c);
+  const worker = startMetadataWorker(c);
   const owned = spawnOwned(
     {
       executable: c.binary,
@@ -118,13 +120,24 @@ export async function startCandidate(c: GateContext): Promise<OwnedService> {
     "bindings",
   );
   for (let i = 0; i < 100; i++) {
-    if (owned.child.exitCode !== null || owned.child.signalCode)
+    // A worker that exited would otherwise surface as a 120 s deploy timeout.
+    if (
+      owned.child.exitCode !== null ||
+      owned.child.signalCode ||
+      worker.child.exitCode !== null ||
+      worker.child.signalCode
+    )
       throw new Error("PROCESS");
+    let ready = false;
     try {
       const r = await candidateRequest(c, "admin", "/services/oauth2/userinfo");
-      if (r.status === 200 && r.body?.organization_id === c.tenants.first)
-        return owned;
+      ready = r.status === 200 && r.body?.organization_id === c.tenants.first;
     } catch {}
+    if (ready) {
+      if (worker.child.exitCode !== null || worker.child.signalCode)
+        throw new Error("PROCESS");
+      return owned;
+    }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error("PROCESS");

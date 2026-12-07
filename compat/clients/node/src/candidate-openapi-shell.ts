@@ -78,7 +78,7 @@ export const metadataOperations = [
     "/services/data/v65.0/metadata/deployRequest",
     "post",
     "candidateDeployRequestCreate",
-    ["201"],
+    ["201", "413"],
   ],
   [
     "/services/data/v65.0/metadata/deployRequest/{id}",

@@ -230,3 +230,26 @@ func TestRecordTypeCrossTenant(t *testing.T) {
 	c, body = b.do("POST", "sobjects/Account", fmt.Sprintf(`{"Name":"Example","RecordTypeId":%q}`, id), false)
 	wantFailure(t, "other tenant", c, body, 400, "INVALID_CROSS_REFERENCE_KEY")
 }
+
+func TestRecordTypeParentRelationshipInSOQL(t *testing.T) {
+	f := newReadFixture(t)
+	rt := rtFixture(t, f, "Account", true, true, false)
+	typed := createTypedAccount(t, f, `,"RecordTypeId":"`+rt+`"`)
+	plain := createTypedAccount(t, f, "")
+	c, b := f.query("SELECT Id, RecordType.DeveloperName, RecordType.Name FROM Account WHERE Id IN ('" + typed + "','" + plain + "') ORDER BY Id")
+	if c != 200 {
+		t.Fatal(c, b)
+	}
+	byID := map[string]map[string]any{}
+	for _, r := range b.(map[string]any)["records"].([]any) {
+		row := r.(map[string]any)
+		byID[row["Id"].(string)[:15]] = row
+	}
+	parent, _ := byID[typed[:15]]["RecordType"].(map[string]any)
+	if parent == nil || parent["DeveloperName"] != rt || parent["Name"] != rt {
+		t.Fatalf("typed account parent: %v", byID[typed[:15]])
+	}
+	if p, ok := byID[plain[:15]]["RecordType"]; !ok || p != nil {
+		t.Fatalf("an account without a type has a null parent: %v", byID[plain[:15]])
+	}
+}

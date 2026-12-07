@@ -27,7 +27,7 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 				_, err = tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type=$2 and full_name=$3", j.tenant, op.c.Type, op.c.FullName)
 				if err == nil && op.c.Type == "CustomObject" {
 					// A deleted object takes its fields' and record types' stored text with it.
-					_, err = tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and starts_with(full_name,$2)", j.tenant, op.c.FullName+".")
+					_, err = tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type in ('CustomField','RecordType') and starts_with(full_name,$2)", j.tenant, op.c.FullName+".")
 				}
 			} else if op.xml != "" {
 				_, err = tx.Exec(ctx, `insert into sc_setup.metadata_remainders values($1,$2,$3,$4) on conflict(tenant_id,type,full_name) do update set xml=excluded.xml where metadata_remainders.xml<>excluded.xml`, j.tenant, op.c.Type, op.c.FullName, op.xml)

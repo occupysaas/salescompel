@@ -39,7 +39,7 @@ func TestDeployDeleteObjectRemovesRemainders(t *testing.T) {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
 	count := func() (n int) {
-		if err := f.Pool.QueryRow(f.ctx, "select count(*) from sc_setup.metadata_remainders where tenant_id=$1 and (full_name=$2 or starts_with(full_name,$2||'.'))", f.tenant, obj).Scan(&n); err != nil {
+		if err := f.Pool.QueryRow(f.ctx, "select count(*) from sc_setup.metadata_remainders where tenant_id=$1 and type<>'Layout' and (full_name=$2 or starts_with(full_name,$2||'.'))", f.tenant, obj).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return
@@ -56,6 +56,10 @@ func TestDeployDeleteObjectRemovesRemainders(t *testing.T) {
 	if types() != 1 {
 		t.Fatal("expected the object's record type", types())
 	}
+	// Only field and record type text goes with the object.
+	if _, err := f.Pool.Exec(f.ctx, "insert into sc_setup.metadata_remainders values($1,'Layout',$2,'<Layout/>')", f.tenant, obj+".Unrelated"); err != nil {
+		t.Fatal(err)
+	}
 	if r := f.files(map[string]string{"destructiveChangesPost.xml": manifest("CustomObject", obj)}); !r.Success {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
@@ -64,6 +68,10 @@ func TestDeployDeleteObjectRemovesRemainders(t *testing.T) {
 	}
 	if n := types(); n != 0 {
 		t.Fatal("record types left", n)
+	}
+	var kept int
+	if err := f.Pool.QueryRow(f.ctx, "select count(*) from sc_setup.metadata_remainders where tenant_id=$1 and type='Layout' and full_name=$2", f.tenant, obj+".Unrelated").Scan(&kept); err != nil || kept != 1 {
+		t.Fatal("another type's remainder was deleted", kept, err)
 	}
 }
 
