@@ -1126,6 +1126,14 @@
     "field": "AccountId",
     "relationshipName": "Opportunities",
     "restrictedDelete": true
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "Quote",
+    "deprecatedAndHidden": false,
+    "field": "AccountId",
+    "relationshipName": "Quotes",
+    "restrictedDelete": false
    }
   ]
  },
@@ -2008,6 +2016,14 @@
     "deprecatedAndHidden": false,
     "field": "ContactId",
     "relationshipName": "OpportunityContactRoles",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "Quote",
+    "deprecatedAndHidden": false,
+    "field": "ContactId",
+    "relationshipName": "Quotes",
     "restrictedDelete": false
    }
   ]
