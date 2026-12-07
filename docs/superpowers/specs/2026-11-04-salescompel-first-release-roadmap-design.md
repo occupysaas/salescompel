@@ -219,6 +219,8 @@ Implementation record, 2026-12-03: Plan 42 adds a transactionally maintained, te
 
 **If ready, never waited for:** Composite Graph and Batch; outbound email from activities; quotes; multi-currency; more complete translations in existing catalogs.
 
+Implementation record, 2026-12-06: Plan 53 adds quotes, discounted quote lines, totals and bidirectional opportunity product sync. The app’s New Quote action copies opportunity products. API quote creation starts with an empty line list. Full CI acceptance is pending. [Guide, decisions, gaps and evidence](../../compat/plan-53-quotes.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.
