@@ -49,9 +49,12 @@ func TestQuotePricebookRules(t *testing.T) {
 	if e := updateAs(t, f, f.user, "Quote", q, map[string]any{"Pricebook2Id": s.standard}); e != nil {
 		t.Fatal(e)
 	}
+	wantStored(t, f, "changed book", "SELECT pricebook2_id FROM quotes WHERE tenant_id=$1 AND id=$2", q, s.standard)
 	mustCreate(t, f, f.user, "QuoteLineItem", quoteLineData(q, s.entry, "Quantity", "1", "UnitPrice", "10"))
 	wantProblem(t, "has lines", updateAs(t, f, f.user, "Quote", q, map[string]any{"Pricebook2Id": s.custom}), integrityError, "The price book cannot change while the quote has products", "Pricebook2Id")
 	newLineItem(t, f, s.opportunity, s.entry, "Quantity", "1", "UnitPrice", "1")
+	empty := makeQuote(t, f, s, "")
+	wantProblem(t, "update mismatch", updateAs(t, f, f.user, "Quote", empty, map[string]any{"Pricebook2Id": s.custom}), integrityError, "The quote's price book must match the opportunity's price book", "Pricebook2Id")
 	_, e := createAs(t, f, f.user, "Quote", map[string]any{"Name": "Mismatch", "OpportunityId": s.opportunity, "Pricebook2Id": s.custom})
 	wantProblem(t, "mismatch", e, integrityError, "The quote's price book must match the opportunity's price book", "Pricebook2Id")
 	if e := updateAs(t, f, f.user, "Pricebook2", s.standard, map[string]any{"IsActive": false}); e != nil {
@@ -66,6 +69,8 @@ func TestQuoteLinePricing(t *testing.T) {
 	s := newLineShop(t, f)
 	q := makeQuote(t, f, s, s.standard)
 	id := mustCreate(t, f, f.user, "QuoteLineItem", quoteLineData(q, s.entry, "Quantity", "2.50", "Discount", "10"))
+	_, err := createAs(t, f, f.user, "QuoteLineItem", quoteLineData(q, s.entry, "Quantity", "1", "UnitPrice", "null"))
+	wantProblem(t, "explicit null", err, "REQUIRED_FIELD_MISSING", "Required value is missing", "UnitPrice")
 	const sql = "SELECT concat_ws('|',product2_id,list_price,unit_price,subtotal,total_price,total_exact) FROM quote_line_items WHERE tenant_id=$1 AND id=$2"
 	wantStored(t, f, "entry price", sql, id, s.product+"|100.00|100.00|250.00|225.00|225.00000000")
 	if e := updateAs(t, f, f.user, "QuoteLineItem", id, numberData("UnitPrice", "19.99")); e != nil {
