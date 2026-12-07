@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"log"
 	"salescompel/internal/mdapi"
 	"time"
 )
@@ -77,20 +78,46 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 			return false, err
 		}
 		e.last = tenant
-		if j.kind == "retrieve" {
-			return true, e.runRetrieve(ctx, j)
-		}
-		if err := json.Unmarshal(j.options, &j.opts); err != nil {
-			return false, err
-		}
-		r, completed := e.deploy(ctx, j)
-		if !completed {
-			err = e.scoped(ctx, tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })
-		}
-		return true, err
+		return true, e.execute(ctx, j)
 	}
 	return false, nil
 }
+
+// execute runs a claimed job. A panic in a validator or generator fails that
+// job and leaves the worker running for every other tenant.
+func (e *Engine) execute(ctx context.Context, j job) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Printf("metadata worker: job %s panicked: %v", j.id, recovered)
+			err = e.fail(ctx, j)
+		}
+	}()
+	if j.kind == "retrieve" {
+		return e.runRetrieve(ctx, j)
+	}
+	if err := json.Unmarshal(j.options, &j.opts); err != nil {
+		return err
+	}
+	r, completed := e.deploy(ctx, j)
+	if !completed {
+		err = e.scoped(ctx, j.tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })
+	}
+	return err
+}
+
+// fail marks a job Failed after an internal error.
+func (e *Engine) fail(ctx context.Context, j job) error {
+	if j.kind == "retrieve" {
+		r := mdapi.RetrieveResult{Done: true, Status: "Failed", ErrorMessage: "The retrieval failed: internal error"}
+		return e.scoped(ctx, j.tenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "update sc_setup.metadata_jobs set status=$3,result=$4,zip=NULL,completed_at=$5 where tenant_id=$1 and id=$2", j.tenant, j.id, r.Status, r, e.now())
+			return err
+		})
+	}
+	r := mdapi.DeployResult{Done: true, Status: "Failed", ErrorMessage: "The deployment failed: internal error", Details: details()}
+	return e.scoped(ctx, j.tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })
+}
+
 func (e *Engine) finish(ctx context.Context, q Querier, j job, r mdapi.DeployResult) error {
 	_, err := q.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status=$3,result=$4,completed_at=$5,state_detail=NULL,zip=NULL WHERE tenant_id=$1 AND id=$2`, j.tenant, j.id, r.Status, r, e.now())
 	return err
@@ -140,7 +167,16 @@ func (e *Engine) Run(ctx context.Context) error {
 		}
 		ran, err := e.RunOnce(ctx)
 		if err != nil {
-			return err
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			// One failing job or a database blip must not stop every tenant's jobs.
+			log.Printf("metadata worker: %v", err)
+			select {
+			case <-ctx.Done():
+			case <-time.After(time.Second):
+			}
+			continue
 		}
 		if ran {
 			continue

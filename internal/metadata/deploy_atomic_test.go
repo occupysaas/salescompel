@@ -79,8 +79,7 @@ func TestDeployLateStepFailureRollsBackEarlierSteps(t *testing.T) {
 	seed(t, p, tenant)
 	// Layouts are not applied by the engine; this test applier succeeds in
 	// validation and fails at apply time, after the object, fields and record type.
-	metadeploy.RegisterApplier("Layout", failingLayout{})
-	defer metadeploy.RegisterApplier("Layout", nil)
+	defer metadeploy.SwapApplier("Layout", failingLayout{})()
 	state := func() (out [3]int) {
 		e := p.QueryRow(ctx, `SELECT revision,(SELECT count(*) FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Late__c'),(SELECT count(*) FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type='Late__c') FROM sc_catalog.revisions WHERE tenant_id=$1`, tenant).Scan(&out[0], &out[1], &out[2])
 		if e != nil {

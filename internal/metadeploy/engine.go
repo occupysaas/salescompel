@@ -34,6 +34,20 @@ func (v validator) Validate(ctx context.Context, s *Snapshot, c mdapi.Component)
 var appliers = map[string]applier{}
 
 func RegisterApplier(typ string, a applier) { appliers[typ] = a }
+
+// SwapApplier registers a and returns a function that puts the previous
+// applier back. It is for tests.
+func SwapApplier(typ string, a applier) (restore func()) {
+	old, had := appliers[typ]
+	appliers[typ] = a
+	return func() {
+		if had {
+			appliers[typ] = old
+		} else {
+			delete(appliers, typ)
+		}
+	}
+}
 func init() {
 	RegisterApplier("CustomObject", validator(object))
 	RegisterApplier("CustomField", validator(field))
