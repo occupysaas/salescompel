@@ -22,6 +22,8 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"OpportunityShare": {"00t", true, true, true},
 		"OpportunityStage": {"01J", false, false, false},
 		"LeadStatus":       {"01g", false, false, false},
+		// Plan 35: record types are read-only through the API.
+		"RecordType": {"012", false, false, false},
 	}
 	objects := SetupObjects()
 	if len(objects) != len(want) {
