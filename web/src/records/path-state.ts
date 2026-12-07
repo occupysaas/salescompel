@@ -41,14 +41,7 @@ export function stageErrorLocation(error: string, dialogOpen: boolean): 'dialog'
 export function stepButtonState(step: Step, selected: string, canEdit: boolean): { 'aria-disabled': true | undefined; 'aria-pressed': boolean | undefined } {
   return { 'aria-disabled': canEdit ? undefined : true, 'aria-pressed': canEdit ? step.apiName === selected : undefined };
 }
-export function dialogTabStops<T extends { type: string; name: string; checked?: boolean; disabled: boolean }>(controls: T[]): T[] {
-  const enabled = controls.filter(control => !control.disabled);
-  return enabled.filter(control => {
-    if (control.type !== 'radio') return true;
-    const group = enabled.filter(candidate => candidate.type === 'radio' && candidate.name === control.name);
-    return control === (group.find(candidate => candidate.checked) ?? group[0]);
-  });
-}
+export { tabStops as dialogTabStops } from '../app/focus-trap.ts';
 
 export interface LeadStatus { ApiName: string; MasterLabel: string; SortOrder: number | null; IsDefault?: boolean; IsConverted: boolean; IsActive?: boolean }
 export function leadPathSteps(statuses: LeadStatus[], current: string, labels: { value: string; label: string }[] = []): Step[] {

@@ -208,6 +208,12 @@
   background: var(--p-hover);
   color: var(--p-accent-text);
 }
+.preview-app .p-danger {
+  background: var(--p-accent);
+  color: var(--p-accent-text);
+  border: 1px solid var(--p-accent);
+  font-weight: 700;
+}
 .p-panel {
   border: 1px solid var(--p-hair);
   padding: 28px;
