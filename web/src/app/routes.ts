@@ -1,6 +1,9 @@
 import { previewDestination } from './navigation.ts';
 import type { Component } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
+import type { RouteLike } from './modal-layers.ts';
+const form: RouteLike['meta'] = { modal: 'standard', kind: 'form' };
+const fullForm: RouteLike['meta'] = { modal: 'full', kind: 'form' };
 export function appRoutes(components: Record<string, Component>): RouteRecordRaw[] {
   return [
     { path: '/preview/:pathMatch(.*)*', redirect: to => ({ path: previewDestination(to.path), query: to.query, hash: to.hash }) },
@@ -10,20 +13,22 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'analytics', component: components.analytics ?? {}, children: [
         { path: '', redirect: '/analytics/reports' },
         { path: 'reports', component: components.reports ?? {} },
-        { path: 'reports/new', component: components.reportBuilder ?? {} },
-        { path: 'reports/:id/edit', component: components.reportBuilder ?? {}, props: true },
         { path: 'reports/:id', component: components.report ?? {}, props: true },
         { path: 'dashboards', component: components.dashboards ?? {} },
-        { path: 'dashboards/new', component: components.dashboardEditor ?? {} },
-        { path: 'dashboards/:id/edit', component: components.dashboardEditor ?? {}, props: true },
         { path: 'dashboards/:id', component: components.dashboard ?? {}, props: true },
       ] },
+      // Builders are full modals over the analytics lists, so they sit beside
+      // the analytics page rather than inside its tabbed frame.
+      { path: 'analytics/reports/new', component: components.reportBuilder ?? {}, meta: fullForm },
+      { path: 'analytics/reports/:id/edit', component: components.reportBuilder ?? {}, props: true, meta: fullForm },
+      { path: 'analytics/dashboards/new', component: components.dashboardEditor ?? {}, meta: fullForm },
+      { path: 'analytics/dashboards/:id/edit', component: components.dashboardEditor ?? {}, props: true, meta: fullForm },
       { path: 'search', component: components.searchResults ?? {}, props: to => ({ q: typeof to.query.q === 'string' ? to.query.q : '' }) },
       { path: 'o/:object', component: components.objectList ?? {}, props: true },
-      { path: 'o/:object/new', component: components.recordForm ?? {}, props: true },
-      { path: 'r/:object/:id', component: components.recordPage ?? {}, props: true },
-      { path: 'r/Lead/:id/convert', component: components.leadConvert ?? {}, props: true },
-      { path: 'r/:object/:id/edit', component: components.recordForm ?? {}, props: true },
+      { path: 'o/:object/new', component: components.recordForm ?? {}, props: true, meta: form },
+      { path: 'r/:object/:id', component: components.recordPage ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
+      { path: 'r/Lead/:id/convert', component: components.leadConvert ?? {}, props: true, meta: fullForm },
+      { path: 'r/:object/:id/edit', component: components.recordForm ?? {}, props: true, meta: form },
       { path: 'r/:object/:id/related/:relationship', component: components.relatedListPage ?? {}, props: true },
       { path: 'unavailable', component: components.unavailable ?? {} },
       { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },

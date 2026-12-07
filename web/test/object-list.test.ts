@@ -42,6 +42,30 @@ test('old query completion cannot overwrite a newer object or sort', async () =>
   await state.open('Other__c'); finish(Response.json({ records: [{ Id: 'old' }] })); await old;
   assert.equal(state.rows[0]?.Id, 'new'); assert.equal(state.loading, false);
 });
+test('refresh keeps the selected view and temporary sort and re-queries the first page once', async () => {
+  const view = (id: string) => ({ id, builtin: null, ownedByMe: true, label: id, developerName: id, visibility: 'Private', filterScope: 'Everything', filters: [], columns: ['Name'], sortField: 'Name', sortDirection: 'ASC' });
+  const queries: string[] = []; const compiled: string[] = [];
+  globalThis.fetch = async path => {
+    const url = String(path);
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
+    if (url.endsWith('/listviews')) return Response.json({ listviews: [view('v1'), view('v2')] });
+    if (url.includes('/listviews/') && url.endsWith('/describe')) return Response.json({ columns: [{ fieldNameOrPath: 'Name', hidden: false, sortable: true }] });
+    if (url.includes('/soql')) { compiled.push(url); return Response.json({ query: 'SELECT Id, Name FROM Thing__c' }); }
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [] }] }] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Thing__c', labelPlural: 'Things', createable: true, fields: [{ name: 'Name', nameField: true, type: 'string' }] });
+    queries.push(url); return Response.json({ records: [{ Id: String(queries.length), Name: 'Row' }] });
+  };
+  await bootstrap();
+  const state = new ObjectListState(); await state.open('Thing__c');
+  await state.selectView('v2'); await state.sortBy('Name');
+  const views = state.views, columns = state.columns, before = queries.length;
+  await state.refresh();
+  assert.equal(queries.length, before + 1);
+  assert.equal(state.views, views); assert.equal(state.views.selected?.id, 'v2'); assert.equal(state.columns, columns);
+  assert.equal(state.sort, 'Name'); assert.equal(state.direction, 'DESC');
+  assert.match(compiled.at(-1)!, /listviews\/v2\/soql\?sort=Name&direction=DESC/);
+  assert.equal(state.rows[0]?.Id, String(queries.length)); assert.equal(state.loading, false);
+});
 test('name and lookup links use canonical public record URLs; null lookups have no link', () => {
   const name = { name: 'Name', type: 'string', nameField: true } as Field;
   const owner = { name: 'OwnerId', type: 'reference', relationshipName: 'Owner', referenceTo: ['User'] } as Field;

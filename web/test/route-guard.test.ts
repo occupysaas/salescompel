@@ -34,10 +34,20 @@ test('page effects focus the heading and announce its document title', () => {
   let focused = false;
   const heading = { textContent: 'Things', tabIndex: 0, focus: () => { focused = true; } };
   const announcement = { textContent: '' };
-  const doc = { title: '', querySelector: () => heading, getElementById: () => announcement };
+  const doc = { title: '', querySelector: () => heading, querySelectorAll: () => [], getElementById: () => announcement };
   updatePage(doc as unknown as Document);
   assert.equal(focused, true); assert.equal(heading.tabIndex, -1);
   assert.equal(doc.title, 'Things | SalesCompel'); assert.equal(announcement.textContent, doc.title);
+});
+test('with a modal open the page title comes from the topmost modal and focus stays put', () => {
+  let focused = false;
+  const heading = { textContent: 'Accounts', tabIndex: 0, focus: () => { focused = true; } };
+  const announcement = { textContent: '' };
+  const dialog = (title: string) => ({ querySelector: (s: string) => s === '[data-modal-title]' ? { textContent: ` ${title} ` } : null });
+  const doc = { title: '', querySelector: () => heading, querySelectorAll: (s: string) => s === 'dialog[open]' ? [dialog('Account'), dialog('Edit Account')] : [], getElementById: () => announcement };
+  updatePage(doc as unknown as Document);
+  assert.equal(doc.title, 'Edit Account | SalesCompel'); assert.equal(announcement.textContent, doc.title);
+  assert.equal(focused, false);
 });
 test('initial session expiry does not cancel the pending deep-link guard', async () => {
   const { sessionEndedRedirect } = await import('../src/app/routing.ts');

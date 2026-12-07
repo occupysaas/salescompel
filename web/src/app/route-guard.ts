@@ -51,11 +51,20 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
   };
 }
 export function updatePage(doc: Document = document): void {
+  // With a modal open, its title names the page; focus follows the modal's own rules.
+  const modalTitle = Array.from(doc.querySelectorAll('dialog[open]')).at(-1)?.querySelector('[data-modal-title]');
+  if (modalTitle) {
+    announce(doc, modalTitle.textContent);
+    return;
+  }
   const heading = doc.querySelector<HTMLElement>('main h1');
   if (!heading) return;
   heading.tabIndex = -1;
   heading.focus();
-  doc.title = `${heading.textContent?.trim()} | SalesCompel`;
+  announce(doc, heading.textContent);
+}
+function announce(doc: Document, title: string | null): void {
+  doc.title = `${title?.trim()} | SalesCompel`;
   const announcement = doc.getElementById('route-announcement');
   if (announcement) announcement.textContent = doc.title;
 }

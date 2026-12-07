@@ -10,7 +10,14 @@ import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
 import { navigation as inventory, liveNavigation } from "./navigation";
+import { layers, pageRoute, detailRoute } from "./route-modal";
+import { isModal, type RouteLike } from "./modal-layers";
 const navigation = computed(() => liveNavigation(inventory, objects.value));
+// The page stays mounted under any modal routes; modals render after it.
+const page = computed(() => (layers.value ? pageRoute.value : route));
+const modalRoutes = computed(() =>
+  [detailRoute.value, route].filter((r): r is NonNullable<typeof r> => !!r && isModal(r as unknown as RouteLike)),
+);
 const preferences = usePreferencesStore();
 const route = useRoute(),
   router = useRouter();
@@ -114,7 +121,10 @@ async function logout() {
       </aside>
       <main id="main" ref="main" class="p-main" tabindex="-1">
         <p v-if="loadError" role="alert" class="p-error">{{ t(loadError) }}</p>
-        <RouterView :key="route.path" />
+        <RouterView :route="page" v-slot="{ Component }">
+          <component :is="Component" :key="page.path" />
+        </RouterView>
+        <RouterView v-for="r in modalRoutes" :key="r.path" :route="r" />
       </main>
     </div>
   </div>
