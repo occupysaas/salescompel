@@ -57,6 +57,7 @@ Label and type for the formula fields come from the [Quote field reference][f-qu
 | Email, Phone, Fax | Email, Phone, Fax | email, phone, phone | client | documented ([blog][blog], contact details of the quote) |
 | BillingName and Billing address | Bill To Name, … | string + address | client | documented ([CData][cdata-quote]); label text assumed |
 | ShippingName and Shipping address | Ship To Name, … | string + address | client | documented ([CData][cdata-quote]) |
+| AdditionalName and Additional address | Additional To Name, … | string + address | client | documented ([CData][cdata-quote], unofficial); label text assumed; latitude/longitude not modelled (G53-08) |
 | QuoteToName and QuoteTo address | Quote To Name, … | string + address | client | documented ([CData][cdata-quote]) |
 | Tax | Tax | currency | client | documented: "total taxes for the quote" ([fields][h-fields], help) |
 | ShippingHandling | Shipping and Handling | currency | client | label documented ([fields][h-fields], help) |
@@ -83,7 +84,7 @@ page says an administrator sets the default for new quotes, so the default
 | --- | --- | --- | --- | --- |
 | QuoteId | Quote ID | reference | create only | documented as a required parent, Edit on the quote needed to write lines ([QuoteLineItem][o-line], extract); create-only assumed |
 | PricebookEntryId | Price Book Entry ID | reference | create only | documented: the API checks the entry belongs to the quote's price book ([QuoteLineItem][o-line], extract); create-only assumed |
-| Product2Id | Product ID | reference | see Contradictions | an extract says required and set on create |
+| Product2Id | Product ID | reference | system | ruled read only, taken from the entry, as on OpportunityLineItem (Plan 39); assumed (G53-07). One extract says required and set on create (Contradictions 4) |
 | Quantity | Quantity | double | client | documented ([CData][cdata-line]); "greater than zero" assumed, reusing Plan 39 |
 | UnitPrice | Sales Price | currency | client | label documented ([field reference][f-line], extract); default to the entry price assumed |
 | ListPrice | List Price | currency | system | read only documented ([CData][cdata-line]); the extract search did not show it on the official page, so the value source is assumed |
@@ -120,7 +121,7 @@ page says an administrator sets the default for new quotes, so the default
 | One quote synced per opportunity; syncing another stops the first | documented | [sync][h-sync], [overview][h-overview] (help) |
 | Opportunity Pricebook2 maps to the quote's | documented | [sync][h-sync] (help) |
 | Opportunity Amount maps to the quote's TotalPrice (sum of its lines) | documented | [sync][h-sync] (help); D53-06 reaches the same number through Plan 39's roll-up |
-| Line items map between sides for Quantity, UnitPrice, ServiceDate, Discount; sort order also syncs | documented | [sync][h-sync], [overview][h-overview] (help). Description is not listed (see Contradictions) |
+| Line items map between sides for Quantity, UnitPrice, ServiceDate, Discount; sort order also syncs | documented | [sync][h-sync], [overview][h-overview] (help). Description is not listed; ruled not mirrored (Contradictions 2) |
 | Adding or removing a line on either side adds or removes it on the other | documented | [overview][h-overview], [considerations][h-consider] (help) |
 | Replacing the synced quote replaces the opportunity's line items with the new quote's | documented | [overview][h-overview] (help) |
 | Starting the first sync deletes and recreates the opportunity's existing lines | assumed | Help pages read do not say; a consultancy blog says Start Sync replaces them (search extracts of [blog][blog] and [blog2][blog2], not read in full). Same result as the documented switch rule |
@@ -128,7 +129,7 @@ page says an administrator sets the default for new quotes, so the default
 | Deleting either record ends the sync | documented | [overview][h-overview] (help) |
 | Amount cannot be edited, even after sync stops | documented | [overview][h-overview] (help); see D53-06 |
 | New quote through the New Quote action copies the opportunity's products | documented | [considerations][h-consider] (help); custom buttons and quick actions do not |
-| A quote created by API does not copy the opportunity's products | documented | [considerations][h-consider] (help); see Contradictions |
+| A quote created by API does not copy the opportunity's products | documented | [considerations][h-consider] (help); ruled (Contradictions 1) |
 | Custom fields do not sync | documented | [considerations][h-consider] (help); G53-04 below |
 | Sync needs a price book on the quote | assumed | a vendor page says price book assignment is needed for sync ([Conga][conga]); not an official source |
 | Quote access follows the opportunity | assumed | no sharing page read (G53-06) |
@@ -152,22 +153,23 @@ DiscountAmount are not, as no other object here has them (G53-08).
    opportunity's products only when the quote is created with the New Quote
    action on the Quotes related list; custom buttons and quick actions do not,
    and for quotes created from the API line items are not generated from
-   opportunity line items. The spec copies on every create path (documented
-   for the app, assumed for the API). Spec says: copy in the same transaction
-   for REST, Composite, Collections and the app alike.
+   opportunity line items. The first draft copied on every create path.
+   Ruled: API create copies nothing; the app's New Quote copies via one
+   all-or-none Composite request.
 2. **Description is not a mirrored field (D53-05).** The [sync][h-sync] page
    maps Quantity, UnitPrice, ServiceDate and Discount (plus schedule flags in
-   Revenue Cloud). Description is not listed. Spec says: mirror Description.
+   Revenue Cloud). Description is not listed. The first draft mirrored it. Ruled: not mirrored.
 3. **Sort order syncs.** The [overview][h-overview] says product sort order
-   also syncs between the two sides. The spec's mirrored list has no
-   SortOrder, and OpportunityLineItem has no SortOrder field in Plan 39. Spec
-   says: Quantity, UnitPrice, Discount, Description, ServiceDate only.
+   also syncs between the two sides. The first draft's mirrored list had no
+   SortOrder, although Plan 39's OpportunityLineItem has a SortOrder field
+   (writable, assumed; see the Plan 39 record). Ruled: mirror SortOrder with
+   `OpportunityLineItem.SortOrder`.
 4. **Product2Id on QuoteLineItem is settable (extract).** A search extract of
    the QuoteLineItem reference describes Product2Id as a required reference set
    on create, with a note that in API 39.0 and later it is nulled and the
    entry fills it in. Another extract of the CData table lacks the column. The
    spec makes it read only, taken from the entry. Low confidence: contradictory
-   extracts, `reverify`.
+   extracts, `reverify`. Ruled: read only, assumed (G53-07).
 5. **Quote Discount wording.** The Help page calls it the weighted average of
    line discounts; the spec formula (Subtotal − TotalPrice) / Subtotal × 100 is
    the same number, so this is not a conflict. Recorded to show it was checked.
@@ -176,11 +178,12 @@ DiscountAmount are not, as no other object here has them (G53-08).
    state, postal code, country, latitude, longitude); the Billing, Shipping and
    QuoteTo groups also have latitude and longitude. One search extract says the
    QuoteLineItem field reference has a `DiscountAmount` currency field, which
-   the Object Reference extract and CData do not show. The spec has none of
-   these. Not a conflict, an omission; recorded as a gap (G53-08).
+   the Object Reference extract and CData do not show. Not a conflict, an
+   omission. Ruled: add the Additional name and address (now in the spec and
+   the Quote table); latitude/longitude and DiscountAmount stay out (G53-08).
 7. **Key prefix of Quote.** The prefix list has no Quote row and gives `0Q0`
    to "Quote Doc" (see Key prefixes). The spec's `0Q0` is consistent with
-   community knowledge but is not documented (G53-07).
+   community knowledge but is not documented; the spec now says assumed (G53-07).
 
 ## Candidate decisions
 
@@ -188,9 +191,9 @@ DiscountAmount are not, as no other object here has them (G53-08).
 | --- | --- | --- |
 | D53-01 | assumed | Documentation only; no org observed (G53-01). |
 | D53-02 | documented | Quote totals stored, recomputed by `recomputeQuote`. Formulas as above; the nulls and the zero-subtotal rule assumed. |
-| D53-03 | documented for the app, contradicted for the API | Copy the opportunity's lines on quote create (spec). See Contradictions 1. |
+| D53-03 | documented | API create copies no lines. The app's New Quote copies the opportunity's lines in one all-or-none Composite request, so ordinary checks apply (ruling on Contradictions 1). |
 | D53-04 | documented (switch), assumed (first start) | Starting sync replaces the opportunity's lines from the quote. |
-| D53-05 | assumed | Mirror the final stored Quantity, UnitPrice, Discount, Description and ServiceDate. See Contradictions 2 and 3. |
+| D53-05 | documented | Mirror the final stored Quantity, UnitPrice, Discount, ServiceDate and SortOrder (`OpportunityLineItem.SortOrder` on the other side); not Description (rulings on Contradictions 2 and 3). |
 | D53-06 | documented | Amount is Plan 39's roll-up; equals the quote's TotalPrice. Tax, shipping and GrandTotal never feed Amount. Amount stays non-editable after stop because the lines remain. |
 | D53-07 | assumed | Mirrored opportunity-line creates run Plan 39's entry checks. Start sync may change the opportunity's price book (documented mapping). |
 | D53-08 | assumed | Start-sync deletes go through the ordinary delete path; new IDs. |

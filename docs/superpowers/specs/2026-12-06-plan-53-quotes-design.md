@@ -167,8 +167,9 @@ checks each.
     where needed.
 - **Opportunity.SyncedQuoteId** — lookup to Quote, updateable, `SetNull`
   when the quote is deleted. Readable and editable where Opportunity is.
-- Key prefixes: Quote `0Q0`, QuoteLineItem `0QL` (documented in the Object
-  Reference key-prefix list; Task 1 confirms).
+- Key prefixes: QuoteLineItem `0QL` (documented, key-prefix list); Quote
+  `0Q0` (assumed: the list has no Quote row and shows `0Q0` as "Quote Doc";
+  G53-07).
 
 ### Rules (hooks)
 
@@ -196,8 +197,9 @@ checks each.
 - **While synced:** a create, update or delete of a quote line does the
   same to its mirrored opportunity line, and the reverse: an opportunity
   line written directly creates, updates or deletes the matching quote
-  line. Mirrored fields: Quantity, UnitPrice, Discount, Description,
-  ServiceDate (PricebookEntryId on create). A context flag marks the
+  line. Mirrored fields: Quantity, UnitPrice, Discount, ServiceDate and
+  SortOrder (the target is Plan 39's `OpportunityLineItem.SortOrder`; not
+  Description; PricebookEntryId on create). A context flag marks the
   mirrored write so it does not mirror back. Refusals on either side
   (e.g. Discount out of range) fail the whole request.
 - **Stopping sync:** clearing SyncedQuoteId leaves both sets of lines as
@@ -285,12 +287,16 @@ checks each.
 - Gaps to record: G53-01 nothing observed (edition lacks quotes); G53-02
   QuoteDocument and PDF; G53-03 quote email; G53-04 custom field sync
   mapping; G53-05 approvals; G53-06 messages assumed for every refusal not
-  quoted from a public page.
+  quoted from a public page; G53-07 Object and Field Reference pages read
+  as extracts only, and the Quote prefix `0Q0`, the `SyncedQuote`
+  relationship name, the SyncedQuoteId API label and Product2Id read-only
+  are assumed; G53-08 address latitude/longitude and QuoteLineItem
+  DiscountAmount not modelled.
 
 ## Testing
 
 - Go unit/DB tests (`internal/records`, `internal/platform`): pricing and
-  totals for every write; quote create copies lines; start sync replaces
+  totals for every write; API create copies nothing and the New Quote request copies the lines; start sync replaces
   opportunity lines and Amount; mirrored create, update, delete from both
   sides; no mirroring when not synced; stop sync and synced-quote delete;
   another opportunity's quote refused; concurrent writes to both sides of a
