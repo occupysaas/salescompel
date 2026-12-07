@@ -127,7 +127,7 @@ func (s *Store) Describe(ctx context.Context, p Principal, object string) (Objec
 		var e error
 		out, e = records.Describe(p, object)
 		if e == nil {
-			out.RecordTypeInfos, e = records.RecordTypeInfos(ctx, store.tx, p.Tenant, p.User, out.Name)
+			out.RecordTypeInfos, e = records.RecordTypeInfos(ctx, store.tx, p, out.Name)
 		}
 		return e
 	})

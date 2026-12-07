@@ -1,8 +1,10 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"testing"
@@ -82,6 +84,7 @@ func TestRecordTypeIdDefaults(t *testing.T) {
 	checkType(t, f, createTypedAccount(t, f, ""), nil)
 	d := rtFixture(t, f, "Account", true, true, true)
 	checkType(t, f, createTypedAccount(t, f, ""), d)
+	checkType(t, f, createTypedAccount(t, f, `,"RecordTypeId":null`), d)
 	checkType(t, f, createTypedAccount(t, f, `,"RecordTypeId":"`+a+`"`), a)
 }
 
@@ -136,11 +139,32 @@ func TestRecordTypeIdStays(t *testing.T) {
 	f := newReadFixture(t)
 	id := rtFixture(t, f, "Account", true, true, true)
 	row := createTypedAccount(t, f, "")
-	_, e := f.s.pool.Exec(t.Context(), "DELETE FROM sc_setup.record_types WHERE id=$1", id)
-	if e != nil {
-		t.Fatal(e)
+	const del = "DELETE FROM sc_setup.record_types WHERE tenant_id=$1 AND id=$2"
+	_, err := f.s.pool.Exec(t.Context(), del, f.tenant, id)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		t.Fatalf("delete referenced record type: %v", err)
 	}
 	checkType(t, f, row, id)
+	c, b := f.do("PATCH", "sobjects/Account/"+row, `{"RecordTypeId":null}`, false)
+	if c != 204 {
+		t.Fatal(c, b)
+	}
+	tag, err := f.s.pool.Exec(t.Context(), del, f.tenant, id)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	checkType(t, f, row, nil)
+	c, b = f.do("GET", "sobjects/Account/describe", "", false)
+	if c != 200 {
+		t.Fatal(c, b)
+	}
+	for _, raw := range b.(map[string]any)["fields"].([]any) {
+		if raw.(map[string]any)["name"] == "RecordTypeId" {
+			return
+		}
+	}
+	t.Fatal("RecordTypeId missing from describe")
 }
 
 func TestRecordTypePermissionSetVisibility(t *testing.T) {
@@ -163,4 +187,46 @@ func TestRecordTypePermissionSetVisibility(t *testing.T) {
 	if code != 200 || body.(map[string]any)["totalSize"] != float64(1) {
 		t.Fatal(code, body)
 	}
+}
+
+func TestRecordTypeProvisionedProfiles(t *testing.T) {
+	f := newReadFixture(t)
+	admin := rtFixture(t, f, "Account", true, true, true)
+	restricted := rtFixture(t, f, "Account", true, false, false)
+	_, err := f.s.pool.Exec(t.Context(), `INSERT INTO sc_setup.record_type_visibilities SELECT tenant_id,permission_set_id,$2,'Account',true,true FROM sc_setup.profiles WHERE tenant_id=$1 AND name='Standard User'`, f.tenant, restricted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for role, want := range map[string]string{"admin": admin, "restricted": restricted} {
+		t.Run(role, func(t *testing.T) {
+			caller := f
+			caller.token = "role-" + role + "-" + f.tenant
+			if err := f.s.Provision(t.Context(), caller.token, Principal{Tenant: f.tenant, User: "provisioned-" + role, Role: role}); err != nil {
+				t.Fatal(err)
+			}
+			c, b := caller.do("GET", "sobjects/Account/describe", "", false)
+			if c != 200 {
+				t.Fatal(c, b)
+			}
+			for _, r := range b.(map[string]any)["recordTypeInfos"].([]any) {
+				info := r.(map[string]any)
+				if info["available"] != (info["recordTypeId"] == want) || info["defaultRecordTypeMapping"] != (info["recordTypeId"] == want) {
+					t.Fatalf("wrong profile visibility: %v", info)
+				}
+			}
+			checkType(t, f, createTypedAccount(t, caller, ""), want)
+		})
+	}
+}
+
+func TestRecordTypeCrossTenant(t *testing.T) {
+	a, b := newReadFixture(t), newReadFixture(t)
+	id := rtFixture(t, a, "Account", true, true, true)
+	rtFixture(t, b, "Account", true, true, true)
+	c, body := b.query("SELECT Id FROM RecordType WHERE Id='" + id + "'")
+	if c != 200 || body.(map[string]any)["totalSize"] != float64(0) {
+		t.Fatal(c, body)
+	}
+	c, body = b.do("POST", "sobjects/Account", fmt.Sprintf(`{"Name":"Example","RecordTypeId":%q}`, id), false)
+	wantFailure(t, "other tenant", c, body, 400, "INVALID_CROSS_REFERENCE_KEY")
 }

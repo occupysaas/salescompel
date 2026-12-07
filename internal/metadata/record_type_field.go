@@ -46,7 +46,8 @@ func AddRecordTypeFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string)
 	f := setupLookup("RecordTypeId", "Record Type ID", "f_"+id, "RecordType", "RecordType", "", "Restrict", true, true, true)
 	f.ID = id
 	col := pgx.Identifier{f.Column}.Sanitize()
-	if _, e = tx.Exec(ctx, "ALTER TABLE "+o.TableSQL()+" ADD COLUMN "+col+" text"); e != nil {
+	ddl := "ALTER TABLE " + o.TableSQL() + " ADD COLUMN " + col + " varchar(18), ADD CONSTRAINT " + pgx.Identifier{"fk_" + id}.Sanitize() + " FOREIGN KEY(tenant_id," + col + ") REFERENCES sc_setup.record_types(tenant_id,id) ON DELETE RESTRICT"
+	if _, e = tx.Exec(ctx, ddl); e != nil {
 		return false, e
 	}
 	if _, e = tx.Exec(ctx, "CREATE INDEX "+pgx.Identifier{"ix_" + id}.Sanitize()+" ON "+o.TableSQL()+"(tenant_id,"+col+")"); e != nil {
