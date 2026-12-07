@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
 import ModalShell from '../app/ModalShell.vue';
 const shell = ref<InstanceType<typeof ModalShell>>();
@@ -12,6 +12,8 @@ function ask(): Promise<boolean> {
   if (resolve) close();
   return new Promise(done => { resolve = done; shell.value?.open(); });
 }
+// A pending ask() must settle if the page goes away while the confirmation is open.
+onBeforeUnmount(() => { resolve?.(false); resolve = undefined; });
 defineExpose({ ask, close });
 </script>
 <template>

@@ -70,6 +70,14 @@ test('focus returns to the opener, or to the page heading when the opener is gon
   assert.equal(focused(), h1);
 });
 
+test('unmounting while the leave confirmation is open resolves it false', async t => {
+  const leave = Vue.ref<{ ask(): Promise<boolean> }>();
+  const { app } = await mountSfc('/src/records/LeaveDialog.vue', { ref: leave }, t);
+  const pending = leave.value!.ask();
+  app.unmount();
+  assert.equal(await pending, false);
+});
+
 test('wrapFocus wraps both ways', () => {
   const [a, b, c] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as unknown as HTMLElement[];
   assert.equal(wrapFocus([a!, b!, c!], c!, false), a);
