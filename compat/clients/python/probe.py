@@ -62,6 +62,23 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
+    if sys.argv[1:] == ['--record-types']:
+        # Records with and without RecordTypeId, and an id that isn't valid.
+        try:
+            ids = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            rows = getattr(sf, ids['object'])
+            plain = rows.create({'Name': 'Compat P35 plain'})
+            chosen = rows.create({'Name': 'Compat P35 chosen', 'RecordTypeId': ids['recordType']})
+            refusal = None
+            try:
+                rows.create({'Name': 'Compat P35 invalid', 'RecordTypeId': ids['invalid']})
+            except Exception as exc:
+                refusal = {'type': type(exc).__name__, 'content': getattr(exc, 'content', None)}
+            print(json.dumps({'plain': rows.get(plain['id']), 'chosen': rows.get(chosen['id']), 'refusal': refusal}))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

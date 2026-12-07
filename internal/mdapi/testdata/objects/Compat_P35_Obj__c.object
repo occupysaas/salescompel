@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fields>
+        <fullName>Name</fullName>
+        <trackHistory>false</trackHistory>
+    </fields>
+    <fields>
+        <fullName>Compat_P35_Txt__c</fullName>
+        <label>Compat_P35_Text</label>
+        <length>80</length>
+        <type>Text</type>
+    </fields>
+    <recordTypes>
+        <fullName>Compat_P35_RT</fullName>
+        <active>true</active>
+        <label>Compat_P35_RT</label>
+    </recordTypes>
+    <listViews>
+        <fullName>Compat_P35_List</fullName>
+        <columns>Name</columns>
+    </listViews>
+</CustomObject>

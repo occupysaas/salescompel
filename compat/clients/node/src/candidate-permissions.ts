@@ -104,13 +104,14 @@ export async function sfAs(
   env: NodeJS.ProcessEnv,
   args: string[],
   label = { prefix: "Permissions", stage, check: "c4" },
+  cwd = c.scratch,
 ) {
   let stdout = "";
   const r = await runCommand(
     {
       executable: process.execPath,
       argv: [SF_BIN, ...args, "--json"],
-      cwd: c.scratch,
+      cwd,
       env,
       timeout: 120000,
       privateOutput: (out) => {

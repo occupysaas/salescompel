@@ -1,4 +1,7 @@
 {
+  "recordType.choose": "בחירת סוג רשומה",
+  "recordType.label": "סוג רשומה",
+  "recordType.next": "הבא",
   "quote.new": "הצעת מחיר חדשה",
   "quote.startSync": "התחלת סנכרון",
   "quote.stopSync": "הפסקת סנכרון",

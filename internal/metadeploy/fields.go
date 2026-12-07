@@ -1,0 +1,193 @@
+package metadeploy
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"slices"
+	"strconv"
+)
+
+func integer(n *mdapi.Node, k string) int { i, _ := strconv.Atoi(n.Value(k)); return i }
+func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	n := c.Node
+	name := n.Value("fullName")
+	typ := n.Value("type")
+	kind := typ
+	aliases := map[string]string{"Summary": "RollupSummary", "Location": "Geolocation", "Html": "RichTextArea", "URL": "Url", "Time": "Time", "Hierarchy": "Hierarchy", "ExternalLookup": "ExternalLookup", "IndirectLookup": "IndirectLookup", "MetadataRelationship": "MetadataRelationship", "File": "File"}
+	mapped, special := aliases[typ]
+	if special {
+		kind = mapped
+	}
+	k, err := fieldtype.ParseKind(kind)
+	if err != nil && !special {
+		m := message(c)
+		m.FullName = c.Parent
+		m.ComponentType = "CustomObject"
+		m.Success = false
+		m.ProblemType = "Error"
+		m.Problem = fmt.Sprintf("Error parsing file: '%s' is not a valid value for the enum 'FieldType'", typ)
+		pos := n.Child("type")
+		if pos == nil {
+			pos = n
+		}
+		m.LineNumber = pos.Line
+		m.ColumnNumber = pos.Col
+		return []mdapi.DeployMessage{m}, nil
+	}
+	if missingStandard(s, c.Parent) {
+		return keep(c)
+	}
+	if n.Child("formula") != nil {
+		kind = "Formula"
+		k = fieldtype.Formula
+	}
+	vs := n.Child("valueSet")
+	if k.Stored() || !k.Active() || (vs != nil && vs.Child("valueSetName") != nil) {
+		return storedField(s, c, kind)
+	}
+	o, err := s.Object(c.Parent)
+	if err != nil {
+		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
+	}
+	in := metadata.FieldInput{Object: o.Name, Name: name, Label: n.Value("label"), Type: kind, Length: integer(n, "length"), Precision: integer(n, "precision"), Scale: integer(n, "scale"), VisibleLines: integer(n, "visibleLines"), Required: n.Value("required") == "true", ReferenceTo: n.Value("referenceTo"), ChildRelationshipName: n.Value("relationshipName"), DisplayFormat: n.Value("displayFormat"), StartingNumber: int64(integer(n, "startingNumber")), DeleteBehavior: n.Value("deleteConstraint"), Reparentable: n.Value("reparentableMasterDetail") == "true"}
+	if d := n.Child("defaultValue"); d != nil {
+		in.Default = &d.Text
+	}
+	if vs != nil {
+		in.Restricted = vs.Value("restricted") == "true"
+		if def := vs.Child("valueSetDefinition"); def != nil {
+			for _, v := range def.Children {
+				if v.Name == "value" {
+					value := v.Value("fullName")
+					label := v.Value("label")
+					if label == "" {
+						label = value
+					}
+					in.Values = append(in.Values, metadata.PicklistValue{Value: value, Label: label, Active: v.Value("isActive") != "false", DefaultValue: v.Value("default") == "true"})
+				}
+			}
+		}
+	}
+	if f, err := s.Field(o.Name, name); err == nil {
+		return updateField(s, c, in, f)
+	}
+	if slices.ContainsFunc(s.Stored, func(f metadata.StoredField) bool { return f.Object == o.Name && f.Name == name }) {
+		return failure(c, "SalesCompel cannot change type on an existing field yet")
+	}
+	if in.ReferenceTo != "" {
+		if missingStandard(s, in.ReferenceTo) {
+			return keep(c)
+		}
+		if _, err := s.Object(in.ReferenceTo); err != nil {
+			return failure(c, "In field: referenceTo - no CustomObject named "+in.ReferenceTo+" found")
+		}
+	}
+	hasRows := false
+	if in.Required && o.ID != "" {
+		if err := s.Tx.QueryRow(ctx, "select exists(select from "+o.TableSQL()+" where tenant_id=$1)", s.Tenant).Scan(&hasRows); err != nil {
+			return failure(c, err.Error())
+		}
+	}
+	f, _, err := metadata.BuildField(in, o, s.Snapshot, hasRows)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	for i := range s.Objects {
+		if s.Objects[i].Name == o.Name {
+			s.Objects[i].Fields = append(s.Objects[i].Fields, f)
+			break
+		}
+	}
+	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		_, err := metadata.CreateFieldTx(ctx, tx, s.Tenant, in)
+		return err == nil, err == nil, err
+	}}
+}
+func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metadata.Field) ([]mdapi.DeployMessage, *Step) {
+	n := c.Node
+	bad := ""
+	switch {
+	case in.Type != string(f.Kind()):
+		bad = "type"
+	case n.Child("length") != nil && in.Length != f.Length:
+		bad = "length"
+	case n.Child("precision") != nil && in.Precision != f.Precision:
+		bad = "precision"
+	case n.Child("scale") != nil && in.Scale != f.Scale:
+		bad = "scale"
+	case n.Child("required") != nil && in.Required == f.Nillable:
+		bad = "required"
+	case n.Child("unique") != nil && (n.Value("unique") == "true") != f.Unique:
+		bad = "unique"
+	case in.ReferenceTo != "" && !slices.Contains(f.ReferenceTo, in.ReferenceTo):
+		bad = "referenceTo"
+	}
+	if n.Child("valueSet") != nil {
+		for _, v := range f.PicklistValues {
+			if !slices.ContainsFunc(in.Values, func(new metadata.PicklistValue) bool { return new.Value == v.Value }) {
+				bad = "picklist values"
+				break
+			}
+		}
+	}
+	if bad != "" {
+		return failure(c, "SalesCompel cannot change "+bad+" on an existing field yet")
+	}
+	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		changed := false
+		var err error
+		if in.Label != "" {
+			changed, err = metadata.UpdateFieldLabelTx(ctx, tx, s.Tenant, in.Object, in.Name, in.Label)
+		}
+		if err != nil {
+			return false, false, err
+		}
+		if len(in.Values) > 0 {
+			count, err := metadata.AddPicklistValuesTx(ctx, tx, s.Tenant, in.Object, in.Name, in.Values)
+			return changed || count > 0, false, err
+		}
+		return changed, false, nil
+	}}
+}
+func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
+	n := c.Node
+	name := n.Value("fullName")
+	label := n.Value("label")
+	o, e := s.Object(c.Parent)
+	if e != nil {
+		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
+	}
+	if !metadata.ValidAPIName(name) || label == "" {
+		return failure(c, "invalid stored definition name or label")
+	}
+	if _, e := s.Field(c.Parent, name); e == nil {
+		return failure(c, "SalesCompel cannot change type on an existing field yet")
+	}
+	exists := false
+	for _, f := range s.Stored {
+		if f.Object == c.Parent && f.Name == name {
+			if f.Kind != kind {
+				return failure(c, "SalesCompel cannot change type on an existing field yet")
+			}
+			exists = true
+			break
+		}
+	}
+	if !exists {
+		s.Stored = append(s.Stored, metadata.StoredField{Object: c.Parent, Name: name, Kind: kind, Label: label})
+	}
+	raw, _ := json.Marshal(map[string]string{"name": name, "label": label, "type": kind, "xml": string(n.Marshal())})
+	return info(c), &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		if exists {
+			tag, err := tx.Exec(ctx, "update sc_catalog.artifacts set source=$4,kind=$5 where tenant_id=$1 and object_id=$2 and api_name=$3 and not active and source is distinct from $4", s.Tenant, o.ID, name, raw, kind)
+			return tag.RowsAffected() > 0, false, err
+		}
+		_, err := metadata.CreateMetadataStoredFieldTx(ctx, tx, s.Tenant, c.Parent, raw)
+		return err == nil, err == nil, err
+	}}
+}

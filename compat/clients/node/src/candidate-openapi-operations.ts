@@ -4,6 +4,7 @@ import {
   layoutOperations,
   leadConvertOperation,
   leadPermissionsOperation,
+  metadataOperations,
   sessionOperations,
 } from "./candidate-openapi-shell.ts";
 
@@ -16,6 +17,7 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   ...layoutOperations,
+  ...metadataOperations,
   leadConvertOperation,
   leadPermissionsOperation,
   ...listViewOperations,
@@ -109,6 +111,18 @@ export const candidateOperations: readonly (readonly [
     base + "/sobjects/Profile/{recordId}",
     "get",
     "candidateReadProfile",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/RecordType/describe",
+    "get",
+    "candidateDescribeRecordType",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/RecordType/{recordId}",
+    "get",
+    "candidateReadRecordType",
     ["200"],
   ],
   [

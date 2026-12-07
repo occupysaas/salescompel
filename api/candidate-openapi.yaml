@@ -3,7 +3,7 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: SalesCompel implemented candidate API
   version: 0.1.0
-  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. No Bulk API or metadata deployment is provided. Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands; no Metadata API deployment is provided. Search adds a SOSL subset and GET parameterizedSearch over readable fields of searchable objects, saved list view reads and candidate definition APIs, and FOR VIEW with recent records. Sharing and field security apply before visible search limits. Ranking is SalesCompel's own order, not Salesforce parity; explicit ORDER BY uses the requested order instead of relevance.
+  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. No Bulk API is provided; Metadata API deploy and retrieve cover a documented subset (see the Metadata API operations). Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands or the Metadata API subset, which queues jobs that a separate worker process applies. Search adds a SOSL subset and GET parameterizedSearch over readable fields of searchable objects, saved list view reads and candidate definition APIs, and FOR VIEW with recent records. Sharing and field security apply before visible search limits. Ranking is SalesCompel's own order, not Salesforce parity; explicit ORDER BY uses the requested order instead of relevance.
 servers:
   - url: /
 security:
@@ -802,6 +802,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProfileRead"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+  /services/data/v65.0/sobjects/RecordType/describe:
+    get:
+      operationId: candidateDescribeRecordType
+      x-source:
+        - "https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md"
+      responses:
+        "200":
+          description: "Current candidate response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/RecordType/{recordId}:
+    get:
+      operationId: candidateReadRecordType
+      x-source:
+        - "https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md"
+      responses:
+        "200":
+          description: "Current candidate response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordTypeRead"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -3162,6 +3219,111 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/Soap/m/65.0:
+    post:
+      operationId: candidateMetadataSoap
+      x-source: documented
+      security: []
+      description: >-
+        Metadata API SOAP endpoint (describeMetadata, listMetadata, deploy,
+        checkDeployStatus, retrieve, checkRetrieveStatus). The session is the
+        sessionId in the SessionHeader of the envelope, not an Authorization
+        header. Refused requests are SOAP faults with HTTP 500 (INVALID_SESSION_ID,
+        UNSUPPORTED_API_VERSION, INVALID_XML, INVALID_ID_FIELD,
+        INSUFFICIENT_ACCESS, UNKNOWN_EXCEPTION). Other versions in the URL are
+        refused. Deploy and retrieve only queue a job; a separate worker
+        process applies it. Needs Modify All Data and API Enabled.
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              $ref: "#/components/schemas/MetadataSoapDocument"
+      responses:
+        "200":
+          description: SOAP response envelope
+          content:
+            text/xml:
+              schema:
+                $ref: "#/components/schemas/MetadataSoapDocument"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          description: SOAP fault envelope
+          content:
+            text/xml:
+              schema:
+                $ref: "#/components/schemas/MetadataSoapDocument"
+  /services/data/v65.0/metadata/deployRequest:
+    post:
+      operationId: candidateDeployRequestCreate
+      x-source: observed
+      description: >-
+        Queues a metadata deployment. Multipart form with the zip in part
+        file and JSON {"deployOptions":{...}} in part entity_content (or json).
+        Needs Modify All Data and API Enabled. A worker process applies the
+        job; poll the returned id.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MetadataDeployUpload"
+      responses:
+        "201":
+          description: Queued deployment; deployResult has status Pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeployRequest"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/metadata/deployRequest/{id}:
+    get:
+      operationId: candidateDeployRequestStatus
+      x-source: observed
+      description: >-
+        Returns the deployment status. deployOptions is null here. Every
+        nullable key is present as null. A job id from another tenant is 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: includeDetails
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+      responses:
+        "200":
+          description: Deployment status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeployRequest"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/sobjects/{object}/describe/layouts:
     get:
       operationId: candidateDescribeLayouts
@@ -7561,6 +7723,289 @@ components:
               type: string
             timeZone:
               type: string
+    MetadataSoapDocument:
+      type: string
+      description: SOAP 1.1 envelope in the Metadata API namespace.
+    MetadataDeployUpload:
+      type: string
+      description: multipart/form-data with the parts file (application/zip) and entity_content or json (application/json).
+    DeployOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - allowMissingFiles
+        - autoUpdatePackage
+        - checkOnly
+        - ignoreWarnings
+        - performRetrieve
+        - purgeOnDelete
+        - rollbackOnError
+        - runTests
+        - singlePackage
+        - testLevel
+      properties:
+        allowMissingFiles:
+          type: boolean
+        autoUpdatePackage:
+          type: boolean
+        checkOnly:
+          type: boolean
+        ignoreWarnings:
+          type: boolean
+        performRetrieve:
+          type: boolean
+        purgeOnDelete:
+          type: boolean
+        rollbackOnError:
+          type: boolean
+        runTests:
+          type: [array, "null"]
+          items:
+            type: string
+        singlePackage:
+          type: boolean
+        testLevel:
+          type: string
+    DeployMessage:
+      type: object
+      additionalProperties: false
+      required:
+        - changed
+        - columnNumber
+        - componentType
+        - created
+        - createdDate
+        - deleted
+        - fileName
+        - fullName
+        - id
+        - lineNumber
+        - problem
+        - problemType
+        - success
+      properties:
+        changed:
+          type: boolean
+        columnNumber:
+          type: [integer, "null"]
+        componentType:
+          type: string
+        created:
+          type: boolean
+        createdDate:
+          type: [string, "null"]
+        deleted:
+          type: boolean
+        fileName:
+          type: string
+        fullName:
+          type: string
+        id:
+          type: [string, "null"]
+        lineNumber:
+          type: [integer, "null"]
+        problem:
+          type: [string, "null"]
+        problemType:
+          type: [string, "null"]
+        success:
+          type: boolean
+    DeployRunTestResult:
+      type: object
+      additionalProperties: false
+      required:
+        - apexLogId
+        - codeCoverage
+        - codeCoverageWarnings
+        - failures
+        - flowCoverage
+        - flowCoverageWarnings
+        - numFailures
+        - numTestsRun
+        - successes
+        - totalTime
+      properties:
+        apexLogId:
+          type: [string, "null"]
+        codeCoverage:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        codeCoverageWarnings:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        failures:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        flowCoverage:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        flowCoverageWarnings:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        numFailures:
+          type: [integer, "null"]
+        numTestsRun:
+          type: [integer, "null"]
+        successes:
+          type: array
+          maxItems: 0
+          items:
+            type: string
+        totalTime:
+          type: number
+    DeployDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - componentFailures
+        - componentSuccesses
+        - retrieveResult
+        - runTestResult
+      properties:
+        componentFailures:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeployMessage"
+        componentSuccesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeployMessage"
+        retrieveResult:
+          type: "null"
+        runTestResult:
+          $ref: "#/components/schemas/DeployRunTestResult"
+    DeployResult:
+      type: object
+      additionalProperties: false
+      required:
+        - canceledBy
+        - canceledByName
+        - checkOnly
+        - completedDate
+        - createdBy
+        - createdByName
+        - createdDate
+        - done
+        - errorMessage
+        - errorStatusCode
+        - id
+        - ignoreWarnings
+        - lastModifiedDate
+        - numberComponentErrors
+        - numberComponentsDeployed
+        - numberComponentsTotal
+        - numberFiles
+        - numberTestErrors
+        - numberTestsCompleted
+        - numberTestsTotal
+        - rollbackOnError
+        - runTestsEnabled
+        - startDate
+        - stateDetail
+        - status
+        - success
+        - zipSize
+        - deployExtensionResults
+        - notifications
+        - details
+      properties:
+        canceledBy:
+          type: [string, "null"]
+        canceledByName:
+          type: [string, "null"]
+        checkOnly:
+          type: boolean
+        completedDate:
+          type: [string, "null"]
+        createdBy:
+          type: [string, "null"]
+        createdByName:
+          type: [string, "null"]
+        createdDate:
+          type: [string, "null"]
+        done:
+          type: boolean
+        errorMessage:
+          type: [string, "null"]
+        errorStatusCode:
+          type: [string, "null"]
+        id:
+          type: string
+        ignoreWarnings:
+          type: boolean
+        lastModifiedDate:
+          type: [string, "null"]
+        numberComponentErrors:
+          type: [integer, "null"]
+        numberComponentsDeployed:
+          type: [integer, "null"]
+        numberComponentsTotal:
+          type: [integer, "null"]
+        numberFiles:
+          type: [integer, "null"]
+        numberTestErrors:
+          type: [integer, "null"]
+        numberTestsCompleted:
+          type: [integer, "null"]
+        numberTestsTotal:
+          type: [integer, "null"]
+        rollbackOnError:
+          type: boolean
+        runTestsEnabled:
+          type: boolean
+        startDate:
+          type: [string, "null"]
+        stateDetail:
+          type: [string, "null"]
+        status:
+          type: string
+        success:
+          type: boolean
+        zipSize:
+          type: [integer, "null"]
+        deployExtensionResults:
+          type: [array, "null"]
+          maxItems: 0
+          items:
+            type: string
+        notifications:
+          type: [array, "null"]
+          maxItems: 0
+          items:
+            type: string
+        details:
+          oneOf:
+            - $ref: "#/components/schemas/DeployDetails"
+            - type: "null"
+    DeployRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - deployOptions
+        - deployResult
+        - id
+        - validatedDeployRequestId
+      properties:
+        deployOptions:
+          oneOf:
+            - $ref: "#/components/schemas/DeployOptions"
+            - type: "null"
+        deployResult:
+          $ref: "#/components/schemas/DeployResult"
+        id:
+          type: string
+        validatedDeployRequestId:
+          type: "null"
     Error:
       type: object
       additionalProperties: false
@@ -8745,6 +9190,7 @@ components:
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
               - $ref: "#/components/schemas/ProfileProjection"
+              - $ref: "#/components/schemas/RecordTypeProjection"
               - $ref: "#/components/schemas/PermissionSetProjection"
               - $ref: "#/components/schemas/ObjectPermissionsProjection"
               - $ref: "#/components/schemas/FieldPermissionsProjection"
@@ -8861,7 +9307,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -9330,7 +9776,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -9343,6 +9789,10 @@ components:
           items:
             $ref: "#/components/schemas/ChildRelationship"
           description: Parent-to-child relationships visible to the principal; denied fields are omitted.
+        recordTypeInfos:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordTypeInfo"
         createable:
           type: boolean
         updateable:
@@ -10217,6 +10667,151 @@ components:
         EmailEncodingKey:
           type: string
           maxLength: 40
+    RecordTypeAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: RecordType
+        url:
+          type: string
+    RecordTypeProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/RecordTypeAttributes"
+        Id:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        Name:
+          type: string
+          maxLength: 80
+        DeveloperName:
+          type: string
+          maxLength: 80
+        Description:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        SobjectType:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        BusinessProcessId:
+          anyOf:
+            - type: string
+            - type: "null"
+        NamespacePrefix:
+          anyOf:
+            - type: string
+              maxLength: 15
+            - type: "null"
+        CreatedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        CreatedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        LastModifiedDate:
+          type: string
+        SystemModstamp:
+          type: string
+      description: "One RecordType query row (Plan 35 setup object)."
+    RecordTypeRead:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+        - Id
+      properties:
+        attributes:
+          $ref: "#/components/schemas/RecordTypeAttributes"
+        Id:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        Name:
+          type: string
+          maxLength: 80
+        DeveloperName:
+          type: string
+          maxLength: 80
+        Description:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        SobjectType:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        BusinessProcessId:
+          anyOf:
+            - type: string
+            - type: "null"
+        NamespacePrefix:
+          anyOf:
+            - type: string
+              maxLength: 15
+            - type: "null"
+        CreatedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        CreatedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        LastModifiedDate:
+          type: string
+        SystemModstamp:
+          type: string
+    RecordTypeInfo:
+      description: "One entry of an object describe's recordTypeInfos (Plan 35)."
+      type: object
+      additionalProperties: false
+      required:
+        - recordTypeId
+        - name
+        - developerName
+        - master
+        - active
+        - available
+        - defaultRecordTypeMapping
+        - urls
+      properties:
+        recordTypeId:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        name:
+          type: string
+        developerName:
+          type: string
+        master:
+          type: boolean
+        active:
+          type: boolean
+        available:
+          type: boolean
+        defaultRecordTypeMapping:
+          type: boolean
+        urls:
+          type: object
+          additionalProperties: false
+          required:
+            - layout
+          properties:
+            layout:
+              type: string
     ProfileAttributes:
       type: object
       additionalProperties: false

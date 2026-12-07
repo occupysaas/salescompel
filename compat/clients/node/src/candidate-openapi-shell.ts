@@ -70,6 +70,24 @@ export function compatibilityPaths(paths: Record<string, any>) {
   );
 }
 
+// Plan 35 Metadata API. The SOAP session is a SessionHeader value in the
+// body, so that operation declares no security and faults are HTTP 500.
+export const metadataOperations = [
+  ["/services/Soap/m/65.0", "post", "candidateMetadataSoap", ["200"]],
+  [
+    "/services/data/v65.0/metadata/deployRequest",
+    "post",
+    "candidateDeployRequestCreate",
+    ["201", "413"],
+  ],
+  [
+    "/services/data/v65.0/metadata/deployRequest/{id}",
+    "get",
+    "candidateDeployRequestStatus",
+    ["200"],
+  ],
+] as const;
+
 export const leadPermissionsOperation = [
   "/services/data/v65.0/candidate/leads/permissions",
   "get",
@@ -91,6 +109,19 @@ export function operationPolicy(
 ) {
   if (sessionOperations.some(([p]) => p === path)) return;
   const id = operation.operationId as string;
+  const metadata = metadataOperations.find(
+    ([p, , i]) => p === path && i === id,
+  );
+  if (metadata) {
+    const soap = path === metadataOperations[0][0];
+    if (
+      operation["x-source"] !== (soap ? "documented" : "observed") ||
+      JSON.stringify(operation.security) !== (soap ? "[]" : undefined) ||
+      (!soap && !operation.responses["403"])
+    )
+      throw 0;
+    return;
+  }
   if (
     id.startsWith("candidateOAuth") && id !== "candidateOAuthIdentity"
       ? JSON.stringify(operation.security) !== "[]"

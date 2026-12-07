@@ -136,3 +136,15 @@ with `MIGRATION_DATABASE_URL`. Serve uses separate record (`DATABASE_URL`) and
 identity (`AUTH_DATABASE_URL`) credentials and refuses owner privileges. Exact
 legacy catalog v1/v2/v3 layouts are adopted without rewriting business or OAuth
 state. Rollback restores the backup. See the [operator guide](docs/compat/plan-27-dynamic-schema.md#operator-setup-and-upgrade).
+
+## Metadata API worker
+
+The server accepts Metadata API deploy and retrieve requests (SOAP
+`/services/Soap/m/65.0` and REST `/services/data/v65.0/metadata/deployRequest`)
+and queues them, but it never applies a deployment: it has no owner
+credentials. Run `salescompel metadata worker` beside `salescompel serve`, with
+`MIGRATION_DATABASE_URL` set to the owner database URL. The worker listens on
+the `sc_metadata_jobs` channel, polls every second as a fallback, applies jobs
+per tenant in arrival order, and marks a job it finds left in progress as
+Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
+The acceptance harness starts the worker beside the candidate server.

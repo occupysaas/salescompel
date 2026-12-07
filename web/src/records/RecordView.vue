@@ -2,6 +2,7 @@
 import { computed, ref, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { t } from '../i18n';
+import { recordTypeName } from './record-type.ts';
 import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
 import NotFound from '../app/NotFound.vue';
@@ -19,6 +20,7 @@ async function saveStage(stage: string) {
   path.value?.restoreFocus(props.state.stageFocusTarget);
 }
 const dialog = ref<InstanceType<typeof DeleteDialog>>();
+const typeName = computed(() => props.state.description ? recordTypeName(props.state.description, props.state.record.RecordTypeId) : undefined);
 const title = computed(() => {
   const name = props.state.description?.fields.find(f => f.nameField);
   const raw = name ? props.state.record[name.name] : undefined;
@@ -48,6 +50,7 @@ async function remove() {
     </p>
     <p v-if="stageErrorLocation(state.stageError, state.stageDialogOpen) === 'record'" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
     <template v-if="state.description">
+      <dl v-if="typeName !== undefined"><dt>{{ t('recordType.label') }}</dt><dd><bdi>{{ typeName }}</bdi></dd></dl>
       <ConvertedLeadBanner v-if="state.convertedLead" :account-id="state.record.ConvertedAccountId" :contact-id="state.record.ConvertedContactId" :opportunity-id="state.record.ConvertedOpportunityId" />
       <SalesPath ref="path" v-if="state.object === 'Lead'" mode="lead" :stages="[]" :statuses="state.statuses" :current="String(state.record.Status ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'Status')?.picklistValues" @save="saveStage" />
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />

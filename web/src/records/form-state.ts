@@ -7,7 +7,12 @@ import { parentPrefill, formSections } from './form.ts';
 import { amountFromLines, entryOptions, isLineItem, lineItemInput, lineItemPrices, type LookupOption } from './line-item.ts';
 import { announceAction } from '../app/announcements.ts';
 import { createQuote } from './quote-sync.ts';
+import { availableTypes, type RecordTypeInfo } from './record-type.ts';
+
 export class FormState {
+  recordTypeOptions: RecordTypeInfo[] = [];
+  recordTypeId = '';
+  get needsRecordType(): boolean { return this.recordTypeOptions.length > 1 && !this.recordTypeId; }
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = [];
   values: Record<string, ControlValue> = {}; original: Record<string, ControlValue> = {};
@@ -18,7 +23,7 @@ export class FormState {
   get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
     const names = new Set(this.sections.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
-    return this.description?.fields.filter(f => names.has(f.name)) ?? [];
+    return this.description?.fields.filter(f => names.has(f.name) && (this.id || f.name !== 'RecordTypeId')) ?? [];
   }
   writable(f: Field): boolean {
     if (this.object === 'Opportunity' && f.name === 'SyncedQuoteId') return false;
@@ -45,6 +50,7 @@ export class FormState {
   }
   async open(object: string, id = '', parent = ''): Promise<void> {
     const version = ++this.version;
+    this.recordTypeOptions = []; this.recordTypeId = '';
     this.object = object; this.id = id; this.description = null; this.sections = []; this.record = {};
     this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {};
     this.currency = 'USD'; this.error = ''; this.notFound = false; this.loading = true; this.saving = false;
@@ -55,6 +61,8 @@ export class FormState {
       ]);
       if (version !== this.version) return;
       this.description = d; this.sections = formSections(l, d); this.record = record; this.currency = currency;
+      this.recordTypeOptions = id ? [] : availableTypes(d);
+      if (this.recordTypeOptions.length === 1) this.recordTypeId = this.recordTypeOptions[0].recordTypeId;
       const prefill = !id ? parentPrefill(parent, d) : null;
       for (const f of this.fields) {
         const defaultValue = f.defaultValue ?? (f.type === 'multipicklist'
@@ -81,7 +89,7 @@ export class FormState {
     } finally { if (version === this.version) this.loading = false; }
   }
   async save(): Promise<string | null> {
-    if (!this.description || this.loading || this.saving) return null;
+    if (!this.description || this.loading || this.saving || this.needsRecordType) return null;
     const version = this.version;
     this.saving = true; this.error = ''; this.fieldErrors = {};
     try {
@@ -94,6 +102,7 @@ export class FormState {
         if (!this.id && f.defaultedOnCreate && (value === '' || (Array.isArray(value) && !value.length))) continue;
         data[f.name] = toApiValue(f, value);
       }
+      if (!this.id && this.recordTypeId) data.RecordTypeId = this.recordTypeId;
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
       const result = this.object === 'Quote' && !this.id ? await createQuote(data)
         : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data);
