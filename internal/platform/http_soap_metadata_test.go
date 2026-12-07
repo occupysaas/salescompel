@@ -25,11 +25,13 @@ const mdNS = "http://soap.sforce.com/2006/04/metadata"
 
 func (f readFixture) soap(version, session, op, payload string) (int, string) {
 	f.t.Helper()
-	header := ""
+	// The CLI sends CallOptions before the session and declares xsi.
+	header := `<soapenv:Header><sf:CallOptions><sf:client>sfdx-cli</sf:client></sf:CallOptions>`
 	if session != "" {
-		header = `<soapenv:Header><sf:SessionHeader><sf:sessionId>` + session + `</sf:sessionId></sf:SessionHeader></soapenv:Header>`
+		header += `<sf:SessionHeader><sf:sessionId>` + session + `</sf:sessionId></sf:SessionHeader>`
 	}
-	body := `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:sf="` + mdNS + `">` + header +
+	header += `</soapenv:Header>`
+	body := `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:sf="` + mdNS + `">` + header +
 		`<soapenv:Body><sf:` + op + `>` + payload + `</sf:` + op + `></soapenv:Body></soapenv:Envelope>`
 	r := httptest.NewRequest("POST", "/services/Soap/m/"+version, strings.NewReader(body))
 	r.Header.Set("Content-Type", "text/xml")
@@ -120,13 +122,13 @@ func TestSOAPRetrieveFlow(t *testing.T) {
 	f := newReadFixture(t)
 	f.soap("65.0", f.token, "deploy", `<sf:zipFile>`+base64.StdEncoding.EncodeToString(objectArchive(t))+`</sf:zipFile>`)
 	f.work()
-	_, body := f.soap("65.0", f.token, "retrieve", `<sf:retrieveRequest><sf:apiVersion>65.0</sf:apiVersion><sf:singlePackage>true</sf:singlePackage><sf:unpackaged><sf:types><sf:members>Compat_P35_Obj__c</sf:members><sf:name>CustomObject</sf:name></sf:types><sf:version>65.0</sf:version></sf:unpackaged></sf:retrieveRequest>`)
+	_, body := f.soap("65.0", f.token, "retrieve", `<sf:request><sf:apiVersion>65.0</sf:apiVersion><sf:singlePackage>true</sf:singlePackage><sf:unpackaged><sf:types><sf:members>Compat_P35_Obj__c</sf:members><sf:name>CustomObject</sf:name></sf:types><sf:version>65.0</sf:version></sf:unpackaged></sf:request>`)
 	id := match(t, body)
 	if !strings.HasPrefix(id, "09S") {
 		t.Fatal(id)
 	}
 	f.work()
-	_, body = f.soap("65.0", f.token, "checkRetrieveStatus", `<sf:asyncProcessId>`+id+`</sf:asyncProcessId><sf:includeZip>true</sf:includeZip>`)
+	_, body = f.soap("65.0", f.token, "checkRetrieveStatus", `<sf:asyncProcessId>`+id+`</sf:asyncProcessId>`)
 	m := regexp.MustCompile(`<zipFile>([^<]+)</zipFile>`).FindStringSubmatch(body)
 	if m == nil || !strings.Contains(body, "<status>Succeeded</status>") {
 		t.Fatal(body)
@@ -295,4 +297,70 @@ func decodeJSON(t *testing.T, raw []byte) map[string]any {
 		}
 	}
 	return out
+}
+
+func (f readFixture) jobCount() int {
+	f.t.Helper()
+	var n int
+	if e := f.s.pool.QueryRow(context.Background(), "SELECT count(*) FROM sc_setup.metadata_jobs").Scan(&n); e != nil {
+		f.t.Fatal(e)
+	}
+	return n
+}
+
+func TestSOAPJsforceDeployShape(t *testing.T) {
+	f := newReadFixture(t)
+	payload := `<sf:ZipFile>` + base64.StdEncoding.EncodeToString(objectArchive(t)) + `</sf:ZipFile><sf:DeployOptions><sf:singlePackage>true</sf:singlePackage><sf:checkOnly>true</sf:checkOnly></sf:DeployOptions>`
+	code, body := f.soap("65.0", f.token, "deploy", payload)
+	if code != 200 || !strings.Contains(body, "<state>Queued</state>") {
+		t.Fatal(code, body)
+	}
+	var opts string
+	var size int
+	if e := f.s.pool.QueryRow(context.Background(), "SELECT options::text, length(zip) FROM sc_setup.metadata_jobs").Scan(&opts, &size); e != nil || size == 0 || !strings.Contains(opts, `"CheckOnly": true`) && !strings.Contains(opts, `"checkOnly": true`) {
+		t.Fatal(e, opts)
+	}
+}
+
+func TestSOAPDeployRefusesMissingZip(t *testing.T) {
+	f := newReadFixture(t)
+	for _, payload := range []string{``, `<sf:zipFile></sf:zipFile>`, `<sf:ZipFile>  </sf:ZipFile>`} {
+		code, body := f.soap("65.0", f.token, "deploy", payload)
+		if code != 500 || !strings.Contains(body, "<faultcode>sf:INVALID_XML</faultcode>") {
+			t.Fatal(payload, code, body)
+		}
+	}
+	if n := f.jobCount(); n != 0 {
+		t.Fatal("jobs written", n)
+	}
+}
+
+func TestSOAPDeployBadSessionWritesNoJob(t *testing.T) {
+	f := newReadFixture(t)
+	payload := `<sf:zipFile>` + base64.StdEncoding.EncodeToString(objectArchive(t)) + `</sf:zipFile>`
+	for _, session := range []string{"", "nope"} {
+		if code, body := f.soap("65.0", session, "deploy", payload); code != 500 || !strings.Contains(body, "sf:INVALID_SESSION_ID") {
+			t.Fatal(code, body)
+		}
+	}
+	if n := f.jobCount(); n != 0 {
+		t.Fatal("jobs written", n)
+	}
+}
+
+func TestSOAPRetrieveIncludeZipFalse(t *testing.T) {
+	f := newReadFixture(t)
+	f.soap("65.0", f.token, "deploy", `<sf:zipFile>`+base64.StdEncoding.EncodeToString(objectArchive(t))+`</sf:zipFile>`)
+	f.work()
+	_, body := f.soap("65.0", f.token, "retrieve", `<sf:retrieveRequest><sf:apiVersion>65.0</sf:apiVersion><sf:unpackaged><sf:types><sf:members>Compat_P35_Obj__c</sf:members><sf:name>CustomObject</sf:name></sf:types><sf:version>65.0</sf:version></sf:unpackaged></sf:retrieveRequest>`)
+	id := match(t, body)
+	f.work()
+	_, body = f.soap("65.0", f.token, "checkRetrieveStatus", `<sf:asyncProcessId>`+id+`</sf:asyncProcessId><sf:includeZip>false</sf:includeZip>`)
+	if !strings.Contains(body, "<status>Succeeded</status>") || strings.Contains(body, "<zipFile>") && !strings.Contains(body, "<zipFile/>") && !strings.Contains(body, "<zipFile></zipFile>") {
+		t.Fatal(body)
+	}
+	_, body = f.soap("65.0", f.token, "checkRetrieveStatus", `<sf:asyncProcessId>`+id+`</sf:asyncProcessId>`)
+	if !regexp.MustCompile(`<zipFile>[^<]+</zipFile>`).MatchString(body) {
+		t.Fatal("default must include zip", body)
+	}
 }

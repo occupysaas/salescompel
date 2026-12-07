@@ -194,12 +194,27 @@ func deployOptions(n *mdapi.Node) mdapi.DeployOptions {
 	return o
 }
 
+// either returns the first present child, or nil.
+func either(n *mdapi.Node, names ...string) *mdapi.Node {
+	for _, name := range names {
+		if c := n.Child(name); c != nil {
+			return c
+		}
+	}
+	return nil
+}
+
 func soapDeploy(ctx context.Context, q metadeploy.Querier, p Principal, n *mdapi.Node) ([]byte, error) {
-	zip, e := base64.StdEncoding.DecodeString(strings.TrimSpace(n.Value("zipFile")))
-	if e != nil {
+	// The CLI sends zipFile and deployOptions, jsforce sends ZipFile and DeployOptions.
+	encoded := ""
+	if z := either(n, "zipFile", "ZipFile"); z != nil {
+		encoded = strings.TrimSpace(z.Text)
+	}
+	zip, e := base64.StdEncoding.DecodeString(encoded)
+	if e != nil || len(zip) == 0 {
 		return nil, malformed
 	}
-	id, e := metadeploy.StartDeploy(ctx, q, p.Tenant, p.User, zip, deployOptions(n.Child("DeployOptions")))
+	id, e := metadeploy.StartDeploy(ctx, q, p.Tenant, p.User, zip, deployOptions(either(n, "DeployOptions", "deployOptions")))
 	if e != nil {
 		return nil, e
 	}
@@ -233,7 +248,7 @@ func packageOf(n *mdapi.Node) mdapi.Package {
 }
 
 func soapRetrieve(ctx context.Context, q metadeploy.Querier, p Principal, n *mdapi.Node) ([]byte, error) {
-	rq := n.Child("retrieveRequest")
+	rq := either(n, "request", "retrieveRequest")
 	if rq == nil {
 		return nil, malformed
 	}
@@ -255,8 +270,12 @@ func soapRetrieve(ctx context.Context, q metadeploy.Querier, p Principal, n *mda
 	return queued(id), nil
 }
 
+// includeZip is true unless the request says false: neither the CLI nor
+// jsforce sends it, and the documented default returns the zip.
+func includeZip(n *mdapi.Node) bool { return strings.TrimSpace(n.Value("includeZip")) != "false" }
+
 func soapCheckRetrieve(ctx context.Context, q metadeploy.Querier, p Principal, n *mdapi.Node) ([]byte, error) {
-	r, e := metadeploy.RetrieveStatus(ctx, q, p.Tenant, n.Value("asyncProcessId"), boolValue(n, "includeZip"))
+	r, e := metadeploy.RetrieveStatus(ctx, q, p.Tenant, n.Value("asyncProcessId"), includeZip(n))
 	if e != nil {
 		return nil, e
 	}
