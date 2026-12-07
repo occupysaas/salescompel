@@ -286,7 +286,7 @@ Record types at the data level (assumed unless noted):
 
 ## Acceptance evidence
 
-CI pending. The [client steps](../../compat/clients/node/src/candidate-metadata.ts),
+Full acceptance passed in CI on the merged plan branch ([run 47838795308](https://github.com/occupysaas/salescompel/actions/runs/47838795308), 2026-12-07; the browser group passed on a rerun after a one-off search journey timeout). The [client steps](../../compat/clients/node/src/candidate-metadata.ts),
 the [fixture project](../../compat/fixtures/plan-35) (`sourceApiVersion` 65.0, with
 `bad/` holding the invalid-type field) and the
 [browser journeys](../../web/test/record-types.spec.ts) are written, but they run

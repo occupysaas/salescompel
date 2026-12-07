@@ -8,4 +8,4 @@
 - [x] 6. Profiles, permission sets, layouts; retrieve, describeMetadata, listMetadata
 - [x] 7. Endpoints and API description
 - [x] 8. Web app record types
-- [ ] 9. Acceptance, documentation, final review, push
+- [x] 9. Acceptance, documentation, final review, push
