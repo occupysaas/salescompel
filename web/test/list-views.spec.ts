@@ -31,8 +31,13 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(editor).not.toBeVisible();
   const picker = page.getByLabel('List view', { exact: true });
-  await expect(picker).toHaveValue(/00B[A-Za-z0-9]{15}/);
-  const viewId = await picker.inputValue();
+  // Saving closes the editor before the view list reloads, so the picker can
+  // still hold the previous (built-in) view. Read the new view's own option.
+  const option = picker.getByRole('option', { name, exact: true });
+  await expect(option).toHaveCount(1);
+  const viewId = (await option.getAttribute('value'))!;
+  expect(viewId).toMatch(/^00B[A-Za-z0-9]{15}$/);
+  await expect(picker).toHaveValue(viewId);
   const rows = page.getByRole('table', { name: 'Opportunities', exact: true }).locator('tbody tr');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(`${name} Z`);
