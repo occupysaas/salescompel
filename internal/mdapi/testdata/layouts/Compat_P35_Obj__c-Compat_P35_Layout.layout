@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Layout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <layoutSections>
+        <label>Compat_P35_Section</label>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Compat_P35_Txt__c</field>
+            </layoutItems>
+        </layoutColumns>
+    </layoutSections>
+</Layout>

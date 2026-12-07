@@ -199,6 +199,7 @@ otherwise.
 | Stored text, exact: `Stored by SalesCompel and returned on retrieve; not applied.` | assumed (D35-07) |
 | Deploy, retrieve, describeMetadata and listMetadata need `PermissionsModifyAllData` and `PermissionsApiEnabled` (SOAP `sf:INSUFFICIENT_ACCESS`, REST 403 `INSUFFICIENT_ACCESS`). Salesforce also accepts "Modify Metadata Through Metadata API Functions" (G35-06) | assumed |
 | Limits: a 39 MB compressed zip (40894464 bytes), 400 MB uncompressed (419430400 bytes) and 10,000 files. Jobs are kept 30 days | documented for 400 MB and 10,000 files (REST deploy excerpt); assumed for 39 MB and the 30 days |
+| Directory entries count toward the 10,000-file limit. The dry-run deploy reported five entries in `numberFiles` for three files and two folders. | assumed for limit enforcement; folder counting observed in b2 |
 | Ids: deploy jobs `0Af`, retrieve jobs `09S` (observed); record types `012`; the Master record type is `012000000000000AAA` | observed for `0Af` and `09S`; assumed for the rest |
 | The SOAP endpoint is `/services/Soap/m/65.0`, SalesCompel's choice | assumed |
 | The CLI picks the URL version as the highest the org lists in `GET /services/data`. Not observed: the CLI used 68.0, the trial org's maximum, and no `GET /services/data` call was captured | assumed (unobserved) |
