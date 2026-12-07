@@ -8,8 +8,8 @@ import type {
   CandidateTrafficResult,
   CandidateTrafficIssueCode,
 } from "./candidate-openapi-model.ts";
-
 import {
+  opaqueUpload,
   requestMedia,
   responseMedia,
   stringMedia,
@@ -435,13 +435,7 @@ export async function createCandidateTrafficValidator(
           mediaType(exchange.request.contentType) !== operation.request.name
         )
           req.add("request-media");
-        else if (
-          // Only the deploy upload carries an opaque zip part.
-          !(
-            operation.request.name === "multipart/form-data" &&
-            operation.id === "candidateDeployRequestCreate"
-          )
-        ) {
+        else if (!opaqueUpload(operation.request.name, operation.id)) {
           try {
             const text = new TextDecoder("utf-8", { fatal: true }).decode(
               requestBody,

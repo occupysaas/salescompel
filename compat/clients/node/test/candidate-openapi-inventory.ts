@@ -1,3 +1,4 @@
+import { plan35Expected } from "./candidate-openapi-inventory-plan35.ts";
 export const expected = [
   [
     "/services/data/v65.0/candidate/leads/permissions",
@@ -212,16 +213,6 @@ export const expected = [
     "/services/data/v65.0/sobjects/Profile/{recordId}",
     "get",
     "candidateReadProfile",
-  ],
-  [
-    "/services/data/v65.0/sobjects/RecordType/describe",
-    "get",
-    "candidateDescribeRecordType",
-  ],
-  [
-    "/services/data/v65.0/sobjects/RecordType/{recordId}",
-    "get",
-    "candidateReadRecordType",
   ],
   [
     "/services/data/v65.0/sobjects/PermissionSet/describe",
@@ -505,4 +496,5 @@ export const expected = [
   ["/services/data/v65.0/query", "get", "candidateQuery"],
   ["/services/data/v65.0/query/{locator}", "get", "candidateQueryMore"],
   ["/services/data/v65.0/openapi.yaml", "get", "candidateOpenAPI"],
+  ...plan35Expected,
 ];

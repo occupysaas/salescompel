@@ -40,3 +40,8 @@ export const responseMedia = [
 ];
 // Text media whose schema must be a plain string.
 export const stringMedia = ["text/html", "text/xml", "multipart/form-data"];
+
+// Only the deploy upload carries an opaque zip part that is not validated.
+export const opaqueUpload = (media: string, operationId?: string) =>
+  media === "multipart/form-data" &&
+  operationId === "candidateDeployRequestCreate";
