@@ -156,3 +156,14 @@ test('secondary fields skip reference and id types, with no secondary when only 
     Object.defineProperty(globalThis, 'location', { configurable: true, value: originalLocation });
   }
 });
+test('refresh keeps the current results and limits until the new results arrive', async () => {
+  const calls: string[] = [];
+  let release: (value: unknown) => void = () => {};
+  const s = new SearchState({ objects: async () => objects, request: async p => { calls.push(p); return calls.length < 3 ? { searchRecords: [record('Old')] } : new Promise(r => { release = r; }); } });
+  await s.search('acme'); await s.more('Account');
+  const pending = s.refresh(); await flush();
+  assert.equal(s.rows[0]?.Name, 'Old'); assert.equal(s.groups.length, 1);
+  assert.equal(new URLSearchParams(calls[2]!.split('?')[1]).get('Account.limit'), '50');
+  release({ searchRecords: [record('New')] }); await pending;
+  assert.equal(s.rows[0]?.Name, 'New');
+});

@@ -65,6 +65,11 @@ export class SearchState {
     if (!this.valid) { this.message = 'search.tooShort'; return; }
     await this.run(this.version, 25);
   }
+  /** Searches again for the same text, keeping the current results and limits until new ones arrive. */
+  async refresh(): Promise<void> {
+    if (!this.valid) return;
+    this.cancel(); await this.run(this.version, 25);
+  }
   async more(object: string): Promise<void> {
     if (this.loading || !this.objects.some(o => o.name === object)) return;
     this.limits[object] = (this.limits[object] ?? 25) + 25;

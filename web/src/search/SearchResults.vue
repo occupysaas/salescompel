@@ -7,7 +7,8 @@ const props = defineProps<{ q: string }>();
 const { t } = useI18n();
 const state = reactive(new SearchState());
 watch(() => props.q, q => { void state.search(q); }, { immediate: true });
-onModalClosed(() => { void state.search(props.q); });
+// A closed modal may have changed records: search again without clearing the results first.
+onModalClosed(() => { void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
 </script>
 <template>
