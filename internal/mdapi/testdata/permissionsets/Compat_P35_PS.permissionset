@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Compat_P35_Description</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Compat_P35_PS</label>
+</PermissionSet>

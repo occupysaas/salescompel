@@ -101,7 +101,20 @@ type ChildRelationship struct {
 	DeprecatedAndHidden bool   `json:"deprecatedAndHidden"`
 }
 
+const MasterRecordTypeID = "012000000000000AAA"
+
+type RecordTypeInfo struct {
+	RecordTypeID  string            `json:"recordTypeId"`
+	Name          string            `json:"name"`
+	DeveloperName string            `json:"developerName"`
+	Master        bool              `json:"master"`
+	Active        bool              `json:"active"`
+	Available     bool              `json:"available"`
+	Default       bool              `json:"defaultRecordTypeMapping"`
+	URLs          map[string]string `json:"urls"`
+}
 type Object struct {
+	RecordTypeInfos                   []RecordTypeInfo    `json:"recordTypeInfos,omitempty"`
 	ID, Tenant, Schema, Table, Prefix string              `json:"-"`
 	PluralLabel                       string              `json:"labelPlural"`
 	Standard                          bool                `json:"-"`

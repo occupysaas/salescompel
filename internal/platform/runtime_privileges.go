@@ -31,6 +31,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
 		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "lead_statuses": true, "user_roles": true, "groups": true, "group_members": true}
+	// Metadata writes run in the owner worker. The runtime can enqueue jobs.
+	metadataRead := map[string]bool{"metadata_jobs": true, "metadata_components": true, "metadata_remainders": false, "record_types": true, "record_type_visibilities": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
 	for rows.Next() {
 		var schema, table string
@@ -46,8 +48,10 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
 		searchUI := schema == "sc_search" && (table == "field_terms" || table == "backfill") || schema == "sc_ui" && (table == "list_views" || table == "recent_views" || table == "reports" || table == "dashboards" || table == "dashboard_reports" || table == "report_objects")
+		readMetadata, metadataTable := metadataRead[table]
+		metadataTable = metadataTable && schema == "sc_setup"
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
-		if (record || history || meta || locator || setup || searchUI) && (!rls || !force || !closed) {
+		if (record || history || meta || locator || setup || metadataTable || searchUI) && (!rls || !force || !closed) {
 			return false, nil
 		}
 		if schema == "sc_control" && table == "schema_migrations" {
@@ -62,7 +66,9 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		}
 		want[0] = want[0] || organization && group == "salescompel_records"
 		if group == "salescompel_records" {
-			if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses") {
+			if metadataTable {
+				want[0], want[1] = readMetadata, table == "metadata_jobs"
+			} else if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses") {
 				want[0] = true
 			} else if history {
 				want[0], want[1] = true, true

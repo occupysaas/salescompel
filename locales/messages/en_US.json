@@ -1,4 +1,7 @@
 {
+  "recordType.choose": "Choose a record type",
+  "recordType.label": "Record Type",
+  "recordType.next": "Next",
   "quote.new": "New Quote",
   "quote.startSync": "Start Sync",
   "quote.stopSync": "Stop Sync",

@@ -359,6 +359,12 @@ sources:
     version: eaa64c23626d32ee34170d4f3baf803aee3608b7 (Plan 33 candidate defaults)
     claim: Candidate setup objects (Organization, User, Profile, PermissionSet, ObjectPermissions, FieldPermissions, PermissionSetAssignment), their write rules and per-user time zones; not live reference evidence
     extraction: documentation-reviewed
+  - id: metadata-subset-plan35
+    url: https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md
+    accessedAt: 2026-12-07
+    version: da36f469367351f10b3d9dd3ce4206dc49243d05 (Plan 35 candidate defaults)
+    claim: Candidate RecordType setup object and describe recordTypeInfos; not live reference evidence
+    extraction: documentation-reviewed
 
   # Plan 31 additions; preserve earlier provenance.
   - id: composite-design-plan31

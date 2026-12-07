@@ -24,6 +24,9 @@ func dispatch(args []string, out io.Writer) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	if args[0] == "metadata" {
+		return metadataCommand(args)
+	}
 	if args[0] == "migrate" {
 		migrationCtx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer stop()

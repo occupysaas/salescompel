@@ -12,7 +12,6 @@ import (
 	"salescompel/internal/contract"
 	"salescompel/internal/layout"
 	"salescompel/internal/metadata"
-	"salescompel/internal/recordid"
 )
 
 // LayoutInfo describes a stored layout and the profile names assigned to it.
@@ -92,16 +91,8 @@ func (s *Store) SetLayout(ctx context.Context, tenant, object, name string, raw 
 		if e != nil {
 			return e
 		}
-		raw, e = json.Marshal(body)
+		id, e = layout.SetBodyTx(ctx, tx, tenant, o.Name, name, body)
 		if e != nil {
-			return e
-		}
-		newID, e := recordid.New("00h")
-		if e != nil {
-			return e
-		}
-		if e = tx.QueryRow(ctx, `INSERT INTO sc_setup.layouts(tenant_id,id,object_id,name,body) VALUES($1,$2,$3,$4,$5)
-   ON CONFLICT(tenant_id,object_id,name) DO UPDATE SET body=excluded.body RETURNING id`, tenant, newID, o.ID, name, raw).Scan(&id); e != nil {
 			return e
 		}
 		return bumpLayoutRevision(ctx, tx, tenant)
@@ -153,13 +144,7 @@ func (s *Store) AssignLayout(ctx context.Context, tenant, object, profile, name 
 		if e != nil {
 			return e
 		}
-		id, e := layoutID(ctx, tx, tenant, o.ID, name)
-		if e != nil {
-			return e
-		}
-		_, e = tx.Exec(ctx, `INSERT INTO sc_setup.layout_assignments(tenant_id,profile_id,object_id,layout_id) VALUES($1,$2,$3,$4)
-   ON CONFLICT(tenant_id,profile_id,object_id) DO UPDATE SET layout_id=excluded.layout_id`, tenant, profileID, o.ID, id)
-		if e != nil {
+		if e := layout.AssignTx(ctx, tx, tenant, o.Name, profileID, name); e != nil {
 			return e
 		}
 		return bumpLayoutRevision(ctx, tx, tenant)

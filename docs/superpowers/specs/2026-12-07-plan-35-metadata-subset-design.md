@@ -99,10 +99,23 @@ which together make the migration path.
    applies it in one short transaction. The status calls read the row. This matches the observed
    protocol and survives slow deploys. A server restart marks unfinished jobs
    Failed ("The deployment was interrupted").
-3. **A separate worker process or queue.** This adds no protocol benefit and
-   costs a new moving part. Rejected.
+3. **A separate worker process.** The server queues the job, and a separate
+   process applies it.
 
-Designer's call: **2**.
+Designer's call: **3**. Approach 2 was the first choice, but the running
+server connects only with the limited records and identity roles
+(`internal/platform/runtime.go`, which checks them in
+`runtime_privileges.go`) and cannot run catalog DDL. Today only the admin
+CLI, using the owner database URL, creates objects and fields. Giving the
+server owner credentials would undo that boundary.
+
+- The server inserts a job row and sends `NOTIFY sc_metadata_jobs`. It
+  answers the status calls from the job row.
+- `salescompel metadata worker` runs with the owner database URL. It listens
+  on that channel, polls every second as a fallback, and validates and
+  applies jobs as described below.
+- Operators run the worker beside the server. The acceptance setup starts it
+  too.
 
 ## Design
 
@@ -478,6 +491,7 @@ with, in `sc_setup.metadata_remainders` (tenant, type, full name, XML).
 | G35-06 | "Modify Metadata Through Metadata API Functions" is not modelled; Modify All Data gates deploy | Plan 33 follow-up |
 | G35-07 | Field types with no column (formulas, roll-ups and others), references to standard objects and fields SalesCompel lacks, and custom metadata, events, external objects and custom settings are stored, not applied | the plans that add them |
 | G35-10 | Changing an existing field's type, size, flags or reference, or removing or renaming picklist values, fails | a field-change follow-up |
+| G35-12 | Opportunity `StageName` and Lead `Status` picklist values are stored, not applied, because they live in the stage and status setup tables | the existing CLI, or a follow-up |
 | G35-11 | Layout item behavior (Required, Readonly) and exact cell positions live only in the remainder; the app uses field metadata | a layout follow-up |
 | G35-08 | Translations are stored, not shown in describe or the app | a translations plan |
 | G35-09 | Tests are never run; `testLevel` is accepted and reports zero tests | Apex (roadmap §5) |

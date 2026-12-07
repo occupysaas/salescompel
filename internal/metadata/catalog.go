@@ -12,6 +12,12 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 	if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(739102)"); e != nil {
 		return out, e
 	}
+	return LoadSnapshot(ctx, tx, tenant)
+}
+
+// LoadSnapshot reads the catalog in a caller-owned repeatable-read transaction.
+func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
+	out := Snapshot{Tenant: tenant, Objects: []Object{}}
 	if e := tx.QueryRow(ctx, "SELECT r.revision,s.currency_iso_code FROM sc_catalog.revisions r JOIN sc_catalog.settings s ON s.tenant_id=r.tenant_id WHERE r.tenant_id=$1", tenant).Scan(&out.Revision, &out.Currency); e != nil {
 		return out, e
 	}

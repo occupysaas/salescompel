@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>Compat_P35_Label</fullName>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Compat P35 label</shortDescription>
+        <value>Compat P35 value</value>
+    </labels>
+</CustomLabels>

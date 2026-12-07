@@ -85,6 +85,14 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], "observed");
       continue;
     }
+    if (path === "/services/Soap/m/65.0") {
+      assert.equal(d.paths[path][method]["x-source"], "documented");
+      continue;
+    }
+    if (path.startsWith("/services/data/v65.0/metadata/deployRequest")) {
+      assert.equal(d.paths[path][method]["x-source"], "observed");
+      continue;
+    }
     if (path.includes("/describe/layouts")) {
       assert.equal(d.paths[path][method]["x-source"], "documented");
       continue;

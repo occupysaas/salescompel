@@ -81,7 +81,9 @@ the compat page:
 | D35-02 | XML parsing | `encoding/xml` with `Strict`, a `CharsetReader` that only allows UTF-8, a refusal of any `<!DOCTYPE`, a depth limit of 64, and a 5 MB limit per file. |
 | D35-03 | Remainder format | The component's XML, as deployed, in `sc_setup.metadata_remainders.xml` (text). |
 | D35-04 | Merge identity | Repeated elements are matched by their identity child: `fullName` (fields, recordTypes, listViews…), `object` / `field` / `recordType` / `layout` / `name` / `tab` / `application` / `apexClass` / `apexPage` for permission lists, `label` + position for layoutSections. Anything else is matched by position. |
-| D35-05 | Worker | One goroutine per process, which drains jobs per tenant in `created_at` order and is woken by a channel. On startup, a job left InProgress becomes Failed with "The deployment was interrupted". |
+| D35-05 | Worker | A separate process, `salescompel metadata worker`, using the owner database URL (the same configuration as the admin CLI). It listens on `sc_metadata_jobs`, polls every second as a fallback, and drains jobs per tenant in `created_at` order. On startup, a job left InProgress becomes Failed with "The deployment was interrupted". The server only inserts jobs, notifies the channel and reads status. |
+| D35-09 | Runtime grants | `salescompel_records` gets: `metadata_jobs` SELECT, INSERT; `metadata_components` SELECT; `record_types` SELECT; `record_type_visibilities` SELECT; `metadata_remainders` nothing. `runtime_privileges.go` lists each table with exactly those rights. The worker writes through the owner path. |
+| D35-10 | Stage and status picklists | `Opportunity.StageName` and `Lead.Status` value changes are kept in the remainder, not applied (G35-12). |
 | D35-06 | `testLevel` | Accepted and echoed. `runTestResult` has zero tests. |
 | D35-07 | Problem type for stored items | `Info`. Task 9's `metadata/cli-deploy` step proves the CLI exits 0 with `ignoreWarnings=false`. If it doesn't, drop `problemType` and keep the text (a one-line change, recorded on the compat page). |
 | D35-08 | Assumed messages | Listed in the table below. All are `assumed` on the compat page unless marked observed. |
@@ -370,9 +372,17 @@ Needs Tasks 2, 3 and 4.
 
 **Interfaces — Produces:**
 - `type Engine struct{ Pool *pgxpool.Pool; Clock func() time.Time }`
-- `func (e *Engine) StartDeploy(ctx context.Context, tenant, user string, zip []byte, opts mdapi.DeployOptions) (id string, err error)`
-- `func (e *Engine) DeployStatus(ctx context.Context, tenant, id string, includeDetails bool) (mdapi.DeployResult, error)`
-  (`ErrNotFound` covers another tenant's id)
+- Server side, using the records pool, in `internal/metadeploy/jobs.go`:
+  - `func StartDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte, opts mdapi.DeployOptions) (id string, err error)`
+    inserts a job and sends `NOTIFY sc_metadata_jobs`;
+  - `func DeployStatus(ctx context.Context, q Querier, tenant, id string, includeDetails bool) (mdapi.DeployResult, error)`
+    reads the job row. `ErrNotFound` covers another tenant's id.
+- Worker side, using the owner pool, in `internal/metadeploy/worker.go`:
+  - `func (e *Engine) Run(ctx context.Context) error` runs until `ctx` is
+    cancelled;
+  - `func (e *Engine) RunOnce(ctx context.Context) (ran bool, err error)`
+    is for tests.
+- `cmd/salescompel/metadata.go`: the `salescompel metadata worker` command.
 - `type applier interface{ Validate(ctx, snap *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step); }`
   plus `Step.Apply(ctx, tx pgx.Tx) (changed, created bool, err error)`.
   There is one applier per type; Task 6 adds Profile, PermissionSet and
@@ -449,10 +459,13 @@ Needs Task 5.
   `classAccesses`. It is written fresh, not copied.
 
 **Interfaces — Produces:**
-- `func (e *Engine) StartRetrieve(ctx, tenant, user string, req mdapi.RetrieveRequest) (string, error)`
-- `func (e *Engine) RetrieveStatus(ctx, tenant, id string, includeZip bool) (mdapi.RetrieveResult, error)`
-- `func (e *Engine) DescribeMetadata(ctx, tenant string) (mdapi.DescribeMetadataResult, error)`
-- `func (e *Engine) ListMetadata(ctx, tenant string, q []mdapi.ListQuery) ([]mdapi.FileProperties, error)`
+- `func StartRetrieve(ctx, q Querier, tenant, user string, req mdapi.RetrieveRequest) (string, error)`
+  and `func RetrieveStatus(ctx, q Querier, tenant, id string, includeZip bool) (mdapi.RetrieveResult, error)`.
+  These are on the server side; the worker builds the zip.
+- `func DescribeMetadata(ctx, q Querier, tenant string) (mdapi.DescribeMetadataResult, error)`
+  and `func ListMetadata(ctx, q Querier, tenant string, qs []mdapi.ListQuery) ([]mdapi.FileProperties, error)`.
+  These are synchronous on the server side, reading the catalog and
+  `metadata_components` with the records role.
 - `profileFullName(name string) string` and `profileName(fullName string) string`:
   - the four seeded names map to `Admin`, `Standard`, `ReadOnly` and
     `Minimum Access - Salesforce`;
@@ -510,8 +523,10 @@ Needs Task 6.
   `internal/platform/http_metadata_rest.go`, with `_test.go` files
 - Modify: `internal/platform/http.go` (routes: `POST /services/Soap/m/65.0`;
   `POST` and `GET /services/data/v65.0/metadata/deployRequest[/{id}]`)
-- Modify: `internal/platform` server start-up (start the worker and run
-  interrupted-job recovery)
+- Modify: the docs for running SalesCompel (README or `docs/`) and the
+  acceptance setup (`scripts/check-candidate-acceptance.sh` / the Node
+  candidate start) so that `salescompel metadata worker` runs beside the
+  server
 - Modify: `api/candidate-openapi.yaml`, plus the Node inventory and tests (the
   Plan 53 Task 5 pattern)
 
