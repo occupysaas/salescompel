@@ -22,14 +22,11 @@ func heapBytes() uint64 {
 
 func TestEnvelopeBudgets(t *testing.T) {
 	body := []byte(envelope("<retrieve><request><apiVersion>65</apiVersion></request></retrieve>"))
-	old := DefaultLimits.Compressed
-	defer func() { DefaultLimits.Compressed = old }()
-	DefaultLimits.Compressed = int64(len(body))
-	if _, _, _, err := ParseEnvelope(body); err != nil {
+	maxBytes := int64(len(body))
+	if _, _, _, err := parseEnvelope(body, maxBytes, 10); err != nil {
 		t.Fatal(err)
 	}
-	DefaultLimits.Compressed--
-	_, _, _, err := ParseEnvelope(body)
+	_, _, _, err := parseEnvelope(body, maxBytes-1, 10)
 	var p *ParseError
 	if !errors.As(err, &p) {
 		t.Fatalf("over byte cap: %v", err)
@@ -108,7 +105,7 @@ func TestReviewRetainedPaths(t *testing.T) {
 func TestReviewElementBudgets(t *testing.T) {
 	body := []byte(envelope("<retrieve><request/></retrieve>"))
 	before := heapBytes()
-	_, _, node, err := parseEnvelope(body, 3)
+	_, _, node, err := parseEnvelope(body, int64(len(body)), 3)
 	after := heapBytes()
 	runtime.KeepAlive(node)
 	t.Logf("envelope retained heap %d -> %d bytes", before, after)
@@ -116,7 +113,7 @@ func TestReviewElementBudgets(t *testing.T) {
 	if !errors.As(err, &p) || p.Msg != "too many XML elements" || after > before+64<<20 {
 		t.Fatalf("error %v, retained heap %d -> %d", err, before, after)
 	}
-	if _, _, _, err := parseEnvelope(body, 4); err != nil {
+	if _, _, _, err := parseEnvelope(body, int64(len(body)), 4); err != nil {
 		t.Fatal(err)
 	}
 	a := &Archive{Files: map[string][]byte{}}
