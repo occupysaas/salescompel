@@ -107,6 +107,12 @@ export function operationPolicy(
   ) {
     if (source !== "candidate") throw 0;
   } else if (
+    /^\/services\/data\/v65\.0\/sobjects\/Quote(?:LineItem)?(?:\/describe|\/\{recordId\})?$/.test(
+      path,
+    )
+  ) {
+    if (source !== "documented") throw 0;
+  } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
       path,
     )

@@ -12,7 +12,7 @@ test("campaign write schemas enforce required, create-only and calculated fields
     ),
   );
   const compile = (name: string) =>
-    new Ajv2020({ strict: true }).compile({
+    new Ajv2020({ keywords: ["x-source"], strict: true }).compile({
       $defs: defs,
       $ref: "#/$defs/" + name,
     });

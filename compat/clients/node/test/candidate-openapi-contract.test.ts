@@ -70,6 +70,14 @@ test("candidateContractProvenance", async () => {
       continue;
     }
     if (
+      /^\/services\/data\/v65\.0\/sobjects\/Quote(?:LineItem)?(?:\/describe|\/\{recordId\})?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(d.paths[path][method]["x-source"], "documented");
+      continue;
+    }
+    if (
       /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
         path,
       )
@@ -123,7 +131,7 @@ test("candidateContractShapes", async () => {
     ),
   );
   const check = (name: string, data: unknown) =>
-    new Ajv2020({ strict: true }).compile({
+    new Ajv2020({ strict: true, keywords: ["x-source"] }).compile({
       $defs: definitions,
       $ref: "#/$defs/" + name,
     })(data);
