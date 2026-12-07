@@ -164,7 +164,16 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		ctx, cancel := timeBound(r)
 		defer cancel()
 		r = r.WithContext(ctx)
-		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		if strings.HasPrefix(requestPath, soapPrefix) {
+			// The session is in the SOAP header, not a bearer token.
+			serveSOAP(s, o, w, r)
+			return
+		}
+		limit := int64(1 << 20)
+		if strings.HasPrefix(requestPath, deployRequestPath) {
+			limit = restBodyLimit()
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		auth := r.Header.Get("Authorization")
 		token := ""
 		if strings.HasPrefix(auth, "Bearer ") {
@@ -252,6 +261,14 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				return
 			}
 			parts[i] = decoded
+		}
+		if parts[0] == "metadata" && len(parts) >= 2 && parts[1] == "deployRequest" && len(parts) <= 3 {
+			id := ""
+			if len(parts) == 3 {
+				id = parts[2]
+			}
+			serveDeployRequest(s, p, w, r, id)
+			return
 		}
 		catalog, e := s.Catalog(ctx, p)
 		if e != nil {

@@ -73,8 +73,28 @@ export async function prepareCandidate(c: GateContext) {
       SALESCOMPEL_TOKEN: c.tokens[principal],
     });
 }
+// One `salescompel metadata worker` per run applies the queued Metadata API
+// jobs. It needs the owner URL, which the server never holds. It outlives
+// server restarts and stops with the other owned processes.
+const metadataWorkers = new WeakSet<GateContext>();
+function startMetadataWorker(c: GateContext) {
+  if (metadataWorkers.has(c)) return;
+  metadataWorkers.add(c);
+  spawnOwned(
+    {
+      executable: c.binary,
+      argv: ["metadata", "worker"],
+      cwd: ROOT,
+      env: { ...c.env, MIGRATION_DATABASE_URL: c.database },
+      timeout: Math.max(1, c.processes.deadline - Date.now()),
+    },
+    c.processes,
+    "bindings",
+  );
+}
 export async function startCandidate(c: GateContext): Promise<OwnedService> {
   await availablePort(c.port);
+  startMetadataWorker(c);
   const owned = spawnOwned(
     {
       executable: c.binary,

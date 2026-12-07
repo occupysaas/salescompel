@@ -25,3 +25,18 @@ export interface CandidateTrafficResult {
 export interface CandidateTrafficValidator {
   validate(exchange: CandidateExchange): CandidateTrafficResult;
 }
+
+export const requestMedia = [
+  "application/json",
+  "application/x-www-form-urlencoded",
+  "multipart/form-data",
+  "text/xml",
+];
+export const responseMedia = [
+  "application/json",
+  "application/yaml",
+  "text/html",
+  "text/xml",
+];
+// Text media whose schema must be a plain string.
+export const stringMedia = ["text/html", "text/xml", "multipart/form-data"];

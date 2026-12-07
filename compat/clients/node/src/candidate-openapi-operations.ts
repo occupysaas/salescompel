@@ -4,6 +4,7 @@ import {
   layoutOperations,
   leadConvertOperation,
   leadPermissionsOperation,
+  metadataOperations,
   sessionOperations,
 } from "./candidate-openapi-shell.ts";
 
@@ -16,6 +17,7 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   ...layoutOperations,
+  ...metadataOperations,
   leadConvertOperation,
   leadPermissionsOperation,
   ...listViewOperations,

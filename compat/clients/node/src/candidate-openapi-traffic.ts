@@ -9,6 +9,11 @@ import type {
   CandidateTrafficIssueCode,
 } from "./candidate-openapi-model.ts";
 
+import {
+  requestMedia,
+  responseMedia,
+  stringMedia,
+} from "./candidate-openapi-model.ts";
 type Parameter = {
   name: string;
   in: "path" | "query";
@@ -205,17 +210,11 @@ export async function createCandidateTrafficValidator(
       const names = Object.keys(map);
       if (!names.length || (request && names.length !== 1)) return fail();
       return names.map((name) => {
-        if (
-          !(
-            request
-              ? ["application/json", "application/x-www-form-urlencoded"]
-              : ["application/json", "application/yaml", "text/html"]
-          ).includes(name)
-        )
+        if (!(request ? requestMedia : responseMedia).includes(name))
           return fail();
         if (Object.keys(map[name]).some((k) => k !== "schema")) return fail();
         if (
-          name === "text/html" &&
+          stringMedia.includes(name) &&
           (resolve(map[name].schema) as { type?: unknown }).type !== "string"
         )
           return fail();
@@ -436,7 +435,7 @@ export async function createCandidateTrafficValidator(
           mediaType(exchange.request.contentType) !== operation.request.name
         )
           req.add("request-media");
-        else {
+        else if (operation.request.name !== "multipart/form-data") {
           try {
             const text = new TextDecoder("utf-8", { fatal: true }).decode(
               requestBody,
@@ -455,7 +454,8 @@ export async function createCandidateTrafficValidator(
                 fields[key] = entry;
               }
               value = fields;
-            } else value = JSON.parse(text);
+            } else if (operation.request.name === "text/xml") value = text;
+            else value = JSON.parse(text);
             if (!operation.request.check(value)) req.add("request-schema");
           } catch {
             req.add("request-json");
