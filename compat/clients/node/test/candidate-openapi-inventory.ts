@@ -124,6 +124,17 @@ export const expected = [
   ["/candidate/session/callback", "get", "candidateSessionCallback"],
   ["/candidate/session/token", "post", "candidateSessionToken"],
   ["/candidate/session/logout", "post", "candidateSessionLogout"],
+  ["/services/Soap/m/65.0", "post", "candidateMetadataSoap"],
+  [
+    "/services/data/v65.0/metadata/deployRequest",
+    "post",
+    "candidateDeployRequestCreate",
+  ],
+  [
+    "/services/data/v65.0/metadata/deployRequest/{id}",
+    "get",
+    "candidateDeployRequestStatus",
+  ],
   [
     "/services/data/v65.0/sobjects/{object}/describe/layouts",
     "get",
