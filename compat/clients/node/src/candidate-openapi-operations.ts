@@ -114,6 +114,18 @@ export const candidateOperations: readonly (readonly [
     ["200"],
   ],
   [
+    base + "/sobjects/RecordType/describe",
+    "get",
+    "candidateDescribeRecordType",
+    ["200"],
+  ],
+  [
+    base + "/sobjects/RecordType/{recordId}",
+    "get",
+    "candidateReadRecordType",
+    ["200"],
+  ],
+  [
     base + "/sobjects/PermissionSet/describe",
     "get",
     "candidateDescribePermissionSet",

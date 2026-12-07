@@ -435,7 +435,13 @@ export async function createCandidateTrafficValidator(
           mediaType(exchange.request.contentType) !== operation.request.name
         )
           req.add("request-media");
-        else if (operation.request.name !== "multipart/form-data") {
+        else if (
+          // Only the deploy upload carries an opaque zip part.
+          !(
+            operation.request.name === "multipart/form-data" &&
+            operation.id === "candidateDeployRequestCreate"
+          )
+        ) {
           try {
             const text = new TextDecoder("utf-8", { fatal: true }).decode(
               requestBody,

@@ -172,3 +172,83 @@ test("SOAP metadata POST validates XML media in both directions", async () => {
     ["request-media"],
   );
 });
+
+const describeOf = (recordTypeInfos: unknown): CandidateExchange => ({
+  method: "GET",
+  path: "/services/data/v65.0/sobjects/Compat_P35_Obj__c/describe",
+  request: { contentType: null },
+  response: json(200, {
+    name: "Compat_P35_Obj__c",
+    label: "Compat",
+    fields: [],
+    childRelationships: [],
+    createable: true,
+    updateable: true,
+    deletable: true,
+    queryable: true,
+    ...(recordTypeInfos === undefined ? {} : { recordTypeInfos }),
+  }),
+});
+const info = (extra: Record<string, unknown> = {}) => ({
+  recordTypeId: "012000000000000AAA",
+  name: "Master",
+  developerName: "Master",
+  master: true,
+  active: true,
+  available: true,
+  defaultRecordTypeMapping: true,
+  urls: {
+    layout:
+      "/services/data/v65.0/sobjects/Compat_P35_Obj__c/describe/layouts/012000000000000AAA",
+  },
+  ...extra,
+});
+
+test("a describe with recordTypeInfos matches ObjectDescribe", async () => {
+  const v = await validator();
+  clean(v.validate(describeOf(undefined)));
+  clean(v.validate(describeOf([info(), info({ master: false })])));
+  assert.deepEqual(
+    v.validate(describeOf([info({ surprise: 1 })])).responseIssues,
+    ["response-schema"],
+  );
+  assert.deepEqual(
+    v.validate(describeOf([{ ...info(), urls: {} }])).responseIssues,
+    ["response-schema"],
+  );
+});
+
+test("RecordType is a read-only setup object like Profile", async () => {
+  const v = await validator();
+  const row = {
+    attributes: {
+      type: "RecordType",
+      url: "/services/data/v65.0/sobjects/RecordType/012000000000001AAA",
+    },
+    Id: "012000000000001AAA",
+    Name: "Gold",
+    DeveloperName: "Gold",
+    SobjectType: "Compat_P35_Obj__c",
+    IsActive: true,
+  };
+  const get = (path: string, body: unknown): CandidateExchange => ({
+    method: "GET",
+    path,
+    request: { contentType: null },
+    response: json(200, body),
+  });
+  clean(
+    v.validate(
+      get("/services/data/v65.0/sobjects/RecordType/012000000000001AAA", row),
+    ),
+  );
+  clean(
+    v.validate(
+      get("/services/data/v65.0/query?q=SELECT+Id+FROM+RecordType", {
+        done: true,
+        totalSize: 1,
+        records: [row],
+      }),
+    ),
+  );
+});

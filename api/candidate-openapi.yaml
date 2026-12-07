@@ -823,6 +823,63 @@ paths:
           schema:
             type: string
             minLength: 1
+  /services/data/v65.0/sobjects/RecordType/describe:
+    get:
+      operationId: candidateDescribeRecordType
+      x-source:
+        - "https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md"
+      responses:
+        "200":
+          description: "Current candidate response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/RecordType/{recordId}:
+    get:
+      operationId: candidateReadRecordType
+      x-source:
+        - "https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md"
+      responses:
+        "200":
+          description: "Current candidate response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordTypeRead"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
   /services/data/v65.0/sobjects/PermissionSet/describe:
     get:
       operationId: candidateDescribePermissionSet
@@ -9131,6 +9188,7 @@ components:
               - $ref: "#/components/schemas/OrganizationProjection"
               - $ref: "#/components/schemas/UserProjection"
               - $ref: "#/components/schemas/ProfileProjection"
+              - $ref: "#/components/schemas/RecordTypeProjection"
               - $ref: "#/components/schemas/PermissionSetProjection"
               - $ref: "#/components/schemas/ObjectPermissionsProjection"
               - $ref: "#/components/schemas/FieldPermissionsProjection"
@@ -9247,7 +9305,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -9716,7 +9774,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -9729,6 +9787,10 @@ components:
           items:
             $ref: "#/components/schemas/ChildRelationship"
           description: Parent-to-child relationships visible to the principal; denied fields are omitted.
+        recordTypeInfos:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordTypeInfo"
         createable:
           type: boolean
         updateable:
@@ -10603,6 +10665,151 @@ components:
         EmailEncodingKey:
           type: string
           maxLength: 40
+    RecordTypeAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: RecordType
+        url:
+          type: string
+    RecordTypeProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/RecordTypeAttributes"
+        Id:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        Name:
+          type: string
+          maxLength: 80
+        DeveloperName:
+          type: string
+          maxLength: 80
+        Description:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        SobjectType:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        BusinessProcessId:
+          anyOf:
+            - type: string
+            - type: "null"
+        NamespacePrefix:
+          anyOf:
+            - type: string
+              maxLength: 15
+            - type: "null"
+        CreatedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        CreatedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        LastModifiedDate:
+          type: string
+        SystemModstamp:
+          type: string
+      description: "One RecordType query row (Plan 35 setup object)."
+    RecordTypeRead:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+        - Id
+      properties:
+        attributes:
+          $ref: "#/components/schemas/RecordTypeAttributes"
+        Id:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        Name:
+          type: string
+          maxLength: 80
+        DeveloperName:
+          type: string
+          maxLength: 80
+        Description:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        SobjectType:
+          type: string
+          maxLength: 255
+        IsActive:
+          type: boolean
+        BusinessProcessId:
+          anyOf:
+            - type: string
+            - type: "null"
+        NamespacePrefix:
+          anyOf:
+            - type: string
+              maxLength: 15
+            - type: "null"
+        CreatedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        CreatedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        LastModifiedDate:
+          type: string
+        SystemModstamp:
+          type: string
+    RecordTypeInfo:
+      description: "One entry of an object describe's recordTypeInfos (Plan 35)."
+      type: object
+      additionalProperties: false
+      required:
+        - recordTypeId
+        - name
+        - developerName
+        - master
+        - active
+        - available
+        - defaultRecordTypeMapping
+        - urls
+      properties:
+        recordTypeId:
+          type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        name:
+          type: string
+        developerName:
+          type: string
+        master:
+          type: boolean
+        active:
+          type: boolean
+        available:
+          type: boolean
+        defaultRecordTypeMapping:
+          type: boolean
+        urls:
+          type: object
+          additionalProperties: false
+          required:
+            - layout
+          properties:
+            layout:
+              type: string
     ProfileAttributes:
       type: object
       additionalProperties: false
