@@ -8,6 +8,7 @@ import {
   writeView,
   filterError,
   viewGroups,
+  draftChanged,
 } from '../src/records/list-view-state.ts';
 import type { Field } from '../src/api.ts';
 import type { ListView } from '../src/records/list-views.ts';
@@ -337,4 +338,47 @@ test('opening an editor uses saved sort, and custom shared views cannot be edite
     true,
   );
   assert.equal(canDeleteView({ ...view, builtin: 'All' }), false);
+});
+
+test('draftChanged ignores a fresh copy and notices changed columns', () => {
+  const copy = (v: ListView): ListView => ({
+    ...v,
+    filters: v.filters.map((f) => ({ ...f })),
+    columns: [...v.columns],
+  });
+  const draft = copy(view);
+  assert.equal(draftChanged(view, draft), false);
+  draft.columns.push('Phone');
+  assert.equal(draftChanged(view, draft), true);
+});
+test('the editor root is a standard modal titled for a new view', async () => {
+  const { createServer } = await import('vite');
+  const { fileURLToPath } = await import('node:url');
+  const { createSSRApp, h } = await import('vue');
+  const { renderToString } = await import('vue/server-renderer');
+  const server = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)),
+    cacheDir: '/tmp/p42-task8-vite-cache',
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, watch: null, ws: false },
+    appType: 'custom',
+  });
+  try {
+    const { default: Editor } = await server.ssrLoadModule(
+      '/src/records/ListViewEditor.vue',
+    );
+    const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
+    i18n.global.setLocaleMessage('en_US', { 'listView.create': 'New View' });
+    i18n.global.locale.value = 'en_US';
+    const app = createSSRApp({
+      render: () =>
+        h(Editor, { object: 'Account', view: { ...view, id: '' }, fields: [] }),
+    });
+    app.use(i18n);
+    const html = await renderToString(app);
+    assert.match(html, /<dialog class="sc-modal standard"/);
+    assert.match(html, /<h2[^>]*>New View<\/h2>/);
+  } finally {
+    await server.close();
+  }
 });

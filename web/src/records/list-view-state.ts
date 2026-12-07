@@ -127,3 +127,18 @@ export function editorView(state: {
       }
     : null;
 }
+
+export function draftChanged(initial: ListView, draft: ListView): boolean {
+  const shape = (v: ListView) =>
+    JSON.stringify([
+      v.label,
+      v.developerName,
+      v.visibility,
+      v.filterScope,
+      v.filters,
+      v.columns,
+      v.sortField,
+      v.sortDirection,
+    ]);
+  return shape(initial) !== shape(draft);
+}

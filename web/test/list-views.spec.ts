@@ -12,7 +12,9 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await signIn(page, users.admin, '#/o/Opportunity');
   await page.locator('header select').first().selectOption('en_US');
   await page.getByRole('button', { name: 'New view', exact: true }).click();
-  const editor = page.getByRole('form', { name: 'List view editor', exact: true });
+  const editor = page.getByRole('dialog', { name: 'New view', exact: true });
+  await expect(editor).toBeVisible();
+  await expect(page).toHaveURL(/viewEditor=new/);
   await editor.getByLabel('View name', { exact: true }).fill(name);
   await editor.getByLabel('API name', { exact: true }).fill(`P42_${process.env.CANDIDATE_RUN_ID}`);
   await editor.getByLabel('Visibility', { exact: true }).selectOption('Everyone');
@@ -30,6 +32,7 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await editor.getByLabel('Sort direction', { exact: true }).selectOption('DESC');
   await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(editor).not.toBeVisible();
+  await expect(page).not.toHaveURL(/viewEditor/);
   const picker = page.getByLabel('List view', { exact: true });
   // Saving closes the editor before the view list reloads, so the picker can
   // still hold the previous (built-in) view. Read the new view's own option.
@@ -57,8 +60,22 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await signIn(page, users.admin, '#/o/Opportunity');
   await picker.selectOption(viewId);
   await page.getByRole('button', { name: 'Edit view', exact: true }).click();
-  await editor.getByRole('button', { name: 'Delete view', exact: true }).click();
-  await editor.getByRole('group', { name: 'Delete this list view?', exact: true }).getByRole('button', { name: 'Delete view', exact: true }).click();
-  await expect(editor).not.toBeVisible();
+  const edit = page.getByRole('dialog', { name: 'Edit view', exact: true });
+  await edit.getByRole('button', { name: 'Delete view', exact: true }).click();
+  await edit.getByRole('group', { name: 'Delete this list view?', exact: true }).getByRole('button', { name: 'Delete view', exact: true }).click();
+  await expect(edit).not.toBeVisible();
   await expect(picker.getByRole('option', { name, exact: true })).toHaveCount(0);
+});
+
+test('list view editor opens from its address over the list', async ({ page, users }) => {
+  await signIn(page, users.admin, '#/o/Opportunity');
+  await page.locator('header select').first().selectOption('en_US');
+  await page.goto('#/o/Opportunity?viewEditor=new');
+  await page.reload();
+  const editor = page.getByRole('dialog', { name: 'New view', exact: true });
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Opportunities', exact: true })).toBeAttached();
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(page).not.toHaveURL(/viewEditor/);
 });

@@ -3,16 +3,18 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
-  onMounted,
   reactive,
   ref,
+  useId,
 } from 'vue';
 import { t } from '../i18n';
 import type { Field } from '../api.ts';
+import AppModal from '../app/AppModal.vue';
 import FilterRow from './FilterRow.vue';
 import {
   canEditView,
   canDeleteView,
+  draftChanged,
   filterError,
   operators,
   writeView,
@@ -29,14 +31,29 @@ const draft = reactive<ListView>({
   filters: props.view.filters.map((f) => ({ ...f })),
   columns: [...props.view.columns],
 });
+const initial: ListView = {
+  ...props.view,
+  filters: props.view.filters.map((f) => ({ ...f })),
+  columns: [...props.view.columns],
+};
+const dirty = computed(() => draftChanged(initial, draft));
+const modal = ref<InstanceType<typeof AppModal>>();
+const formId = useId();
 const busy = ref(false);
 const error = ref<ReturnType<typeof filterError> | null>(null);
 const deleting = ref(false);
 const form = ref<HTMLFormElement>();
+const message = computed(() =>
+  error.value ? `${t(error.value.key)} ${error.value.code}` : undefined,
+);
 const builtIn = computed(() => !!draft.builtin);
 let active = true;
 onBeforeUnmount(() => {
   active = false;
+});
+defineExpose({
+  dirty,
+  requestClose: async () => (await modal.value?.requestClose()) ?? false,
 });
 const available = computed(() =>
   props.fields.filter((f) => !['address', 'location'].includes(f.type)),
@@ -47,13 +64,6 @@ const filterFields = computed(() =>
 const sortFields = computed(() =>
   props.fields.filter((f) => f.sortable !== false),
 );
-onMounted(() => {
-  form.value
-    ?.querySelector<HTMLInputElement>(
-      'input:not(:disabled),button:not(:disabled),select:not(:disabled)',
-    )
-    ?.focus();
-});
 function addFilter() {
   const f = filterFields.value[0];
   if (f)
@@ -114,19 +124,25 @@ async function remove() {
 }
 </script>
 <template>
+  <AppModal
+    ref="modal"
+    size="standard"
+    :title="t(draft.id ? 'listView.edit' : 'listView.create')"
+    :dirty="dirty"
+    :busy="busy"
+    :error="message"
+    open-on-mount
+    @close="emit('cancel')"
+  >
   <form
+    :id="formId"
     ref="form"
     class="list-view-editor"
     :aria-label="t('listView.editor')"
     :aria-busy="busy"
     @submit.prevent="submit"
-    @keydown.esc.prevent="!busy && emit('cancel')"
   >
-    <h2>{{ t(draft.id ? 'listView.edit' : 'listView.create') }}</h2>
     <p v-if="builtIn">{{ t('listView.builtinHint') }}</p>
-    <p v-if="error" class="p-error" role="alert">
-      {{ t(error.key) }} <bdi dir="ltr">{{ error.code }}</bdi>
-    </p>
     <fieldset :disabled="busy">
       <label
         >{{ t('listView.name')
@@ -265,14 +281,8 @@ async function remove() {
         </select></label
       >
       <div class="editor-actions">
-        <button type="submit" class="p-primary" :disabled="!canEditView(draft)">
-          {{ t('action.save') }}
-        </button>
         <button v-if="draft.id" type="button" @click="asCopy">
           {{ t('listView.saveAs') }}
-        </button>
-        <button type="button" @click="emit('cancel')">
-          {{ t('action.cancel') }}
         </button>
         <button
           v-if="draft.id && !builtIn"
@@ -298,13 +308,23 @@ async function remove() {
       </div>
     </fieldset>
   </form>
+  <template #footer>
+    <button type="button" :disabled="busy" @click="emit('cancel')">
+      {{ t('action.cancel') }}
+    </button>
+    <button
+      type="submit"
+      class="p-primary"
+      :form="formId"
+      :disabled="busy || !canEditView(draft)"
+    >
+      {{ t('action.save') }}
+    </button>
+  </template>
+  </AppModal>
 </template>
 <style scoped>
 .list-view-editor {
-  padding: 1rem;
-  margin-block: 1rem;
-  border: 1px solid var(--p-rule);
-  background: var(--p-bg);
   color: var(--p-ink);
 }
 .list-view-editor label {
