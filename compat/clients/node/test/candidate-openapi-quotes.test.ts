@@ -83,7 +83,21 @@ test("quote write contracts distinguish create-only and system fields", async ()
   );
   assert.equal(linePatch({ Quantity: 0 }), false);
   assert.equal(linePatch({ Discount: 101 }), false);
-  assert.ok(compile("OpportunityPatch")({ SyncedQuoteId: null }));
+  const opportunityCreate = compile("OpportunityCreate");
+  const opportunity = {
+    Name: "Renewal",
+    StageName: "Prospecting",
+    CloseDate: "2026-12-31",
+  };
+  const quoteId = "0Q0000000000001";
+  assert.ok(opportunityCreate(opportunity));
+  assert.equal(
+    opportunityCreate({ ...opportunity, SyncedQuoteId: quoteId }),
+    false,
+  );
+  const opportunityPatch = compile("OpportunityPatch");
+  assert.ok(opportunityPatch({ SyncedQuoteId: quoteId }));
+  assert.ok(opportunityPatch({ SyncedQuoteId: null }));
 });
 
 test("quote query projections expose catalog relationships and provenance", async () => {

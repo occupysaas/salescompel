@@ -11847,14 +11847,6 @@ components:
       type: object
       additionalProperties: false
       properties:
-        SyncedQuoteId:
-          description: Set to a quote on this opportunity to start sync, or clear to stop. Synced lines mirror Quantity, UnitPrice, Discount, ServiceDate and SortOrder.
-          type:
-          - string
-          - 'null'
-          maxLength: 18
-          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
-          x-source: assumed
         CampaignId:
           type:
           - string

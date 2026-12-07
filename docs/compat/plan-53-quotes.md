@@ -14,6 +14,11 @@ paraphrased; no text is copied beyond a few words.
 - `assumed`: a candidate choice, an inference or an unofficial source. The row
   gives the reason, and a G53 gap says what would settle it.
 
+A field's status here and its `x-source` in the candidate OpenAPI description
+indicate whether its existence and type are documented. A detail marked
+“(assumed)” in the field description records a candidate assumption, such as
+a default value, a create-only restriction or an auto-number format.
+
 ## How the sources were read
 
 The Object Reference and Field Reference pages (`developer.salesforce.com`)
