@@ -3,7 +3,7 @@
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, readonly, shallowRef, type ComputedRef, type Ref } from 'vue';
 import { START_LOCATION, type RouteLocationNormalized, type RouteLocationNormalizedLoaded, type Router } from 'vue-router';
 import { describe as liveDescribe } from '../records/metadata.ts';
-import { closeTarget, fallbackLayers, isModal, nextLayers, parentReference, readSavedLayers, shouldNotifyClosed, type Layers, type RouteLike } from './modal-layers.ts';
+import { closeTarget, fallbackLayers, isModal, keepsNavigationFocus, nextLayers, parentReference, readSavedLayers, shouldNotifyClosed, type Layers, type RouteLike } from './modal-layers.ts';
 declare module 'vue-router' {
   interface RouteMeta {
     modal?: 'standard' | 'full';
@@ -18,6 +18,9 @@ const layerState = shallowRef<Layers | null>(null);
 // Layers before the latest navigation; scrollBehavior runs after afterEach.
 let previousLayers: Layers | null = null;
 const closedCallbacks = new Set<() => void>();
+// One-shot: the next navigation (a close to the page) moves focus to the page heading.
+let focusPageNext = false;
+let focusPage = false;
 export const layers: Readonly<Ref<Layers | null>> = readonly(layerState);
 const like = (r: RouteLocationNormalized): RouteLike => r as unknown as RouteLike;
 const resolve = (router: Router, path: string) => router.resolve(path) as unknown as RouteLocationNormalizedLoaded;
@@ -56,6 +59,8 @@ export function installRouteModals(router: Router, deps: { describe?: Describe; 
     pending = nextLayers(target, like(from), layerState.value);
   });
   router.afterEach(async (to, from, failure) => {
+    focusPage = !failure && focusPageNext;
+    focusPageNext = false;
     if (failure) return;
     previousLayers = layerState.value;
     layerState.value = pending;
@@ -72,6 +77,11 @@ export function keepsScroll(to: RouteLocationNormalized, from: RouteLocationNorm
   if (!isModal(like(from)) || !previousLayers || !current.value) return false;
   return to.path === current.value.resolve(previousLayers.page).path;
 }
+// Whether the latest navigation leaves focus where the closing modal returned it, instead of
+// moving it to the page heading. Read synchronously in a later afterEach hook.
+export function keepsFocus(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  return !focusPage && keepsNavigationFocus(like(to), like(from));
+}
 async function go(target: string): Promise<void> {
   const router = current.value!;
   if ((browserHistory?.state as { back?: unknown } | null)?.back !== target) {
@@ -83,14 +93,17 @@ async function go(target: string): Promise<void> {
     router.back();
   });
 }
-export function useRouteModal(): { close(): Promise<void>; closeToPage(): Promise<void>; overDetail: ComputedRef<boolean> } {
+// focusPage: the element that opened the modal may be gone (a deleted record's row), so focus the page heading.
+export function useRouteModal(): { close(): Promise<void>; closeToPage(options?: { focusPage?: boolean }): Promise<void>; overDetail: ComputedRef<boolean> } {
   const top = () => like(current.value!.currentRoute.value);
   return {
     async close() {
       if (layerState.value) await go(closeTarget(top(), layerState.value));
     },
-    async closeToPage() {
-      if (layerState.value) await go(layerState.value.page);
+    async closeToPage(options = {}) {
+      if (!layerState.value) return;
+      focusPageNext = !!options.focusPage;
+      try { await go(layerState.value.page); } finally { focusPageNext = false; }
     },
     overDetail: computed(() => !!current.value && top().meta.kind === 'form' && !!layerState.value?.detail),
   };

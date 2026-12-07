@@ -121,3 +121,17 @@ test('scroll is kept when opening a modal or closing to its page, and reset when
   assert.equal(await step('/o/Contact'), false);
   assert.equal(await step('/o/Account'), false);
 });
+test('closing to the page with focusPage moves focus to the page heading once; other closes keep it', async () => {
+  const { installRouteModals, useRouteModal, keepsFocus } = await import('../src/app/route-modal.ts');
+  const r = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  installRouteModals(r, { history: { state: null, replaceState() {} } });
+  const kept: boolean[] = [];
+  r.afterEach((to, from, failure) => { if (!failure) kept.push(keepsFocus(to, from)); });
+  await r.push('/o/Account'); await r.push('/r/Account/001x');
+  await useRouteModal().closeToPage();
+  await r.push('/r/Account/001x');
+  await useRouteModal().closeToPage({ focusPage: true });
+  await r.push('/r/Account/001x');
+  await useRouteModal().closeToPage();
+  assert.deepEqual(kept, [false, false, true, false, false, false, true]);
+});

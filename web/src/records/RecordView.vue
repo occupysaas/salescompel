@@ -31,7 +31,8 @@ const title = computed(() => {
 async function remove() {
   const deleted = await props.state.remove();
   dialog.value?.close();
-  if (deleted) await closeToPage();
+  // The deleted record's row leaves the list, so focus goes to the page heading.
+  if (deleted) await closeToPage({ focusPage: true });
 }
 </script>
 <template>
