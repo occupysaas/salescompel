@@ -286,17 +286,23 @@ Record types at the data level (assumed unless noted):
 
 ## Acceptance evidence
 
-CI pending. The unmodified-client steps and browser journeys below are planned
-in the spec and run in CI only; this table will record the run URL and result
-after the plan branch is pushed.
+CI pending. The [client steps](../../compat/clients/node/src/candidate-metadata.ts),
+the [fixture project](../../compat/fixtures/plan-35) (`sourceApiVersion` 65.0, with
+`bad/` holding the invalid-type field) and the
+[browser journeys](../../web/test/record-types.spec.ts) are written, but they run
+in CI only; this table will record the run URL and result after the plan branch
+is pushed. Every step uses names starting `Compat_P35_` and deletes them with a
+destructive deploy (`destructiveChangesPost.xml`) afterwards. The fixture's Admin
+profile overlay only names the synthetic object, so nothing already in the profile
+changes. Deleting the object removes the permission rows, but the stored Admin remainder still holds the `Compat_P35_*` entries and they return on retrieve until a later profile deploy overwrites them (assumed behaviour).
 
 | Step or journey | What it proves |
 | --- | --- |
-| `metadata/cli-deploy` | Deploys a custom object with a text field, a picklist field and a record type, a permission set, a layout, an Admin profile overlay and two stored components. describe, SOQL and the layout then show the result. Decides D35-07 |
+| `metadata/cli-deploy` | Deploys a custom object with a text field, a picklist field and a record type, a permission set, a layout, an Admin profile overlay and two stored components. describe, SOQL and the layout then show the result. The CLI exits 0 with `ignoreWarnings` false although the stored components carry `Info`. Decides D35-07 |
 | `metadata/cli-retrieve` | Retrieves the same manifest; every retrieved file contains what was deployed. A `Translations` wildcard with nothing stored returns nothing and no message; an unknown type gives the "not available" message |
 | `metadata/cli-failed-deploy` | One good field and one invalid field type: CLI exit 1, the observed problem text, nothing from the package exists afterwards |
 | `metadata/cli-dry-run` | `--dry-run` succeeds and changes nothing |
-| `metadata/rest-deploy` | The same deploy over REST |
+| `metadata/rest-deploy` | The same deploy over REST (`org-metadata-rest-deploy` set in the project's local config only) |
 | `metadata/jsforce` | jsforce `metadata.deploy`, `checkDeployStatus`, `retrieve`, `describe`, `list`; a non-admin is refused |
 | `metadata/python-record-type` | simple-salesforce creates records with and without `RecordTypeId`; the invalid-id refusal |
 | `record type journey en_US`, `record type journey iw` | New asks for the record type in a modal; the record shows it |
