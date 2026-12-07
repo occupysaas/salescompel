@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue';
+import { ref, useId, watch } from 'vue';
 import { api, ApiError } from '../api.ts';
 import { t } from '../i18n';
 import { addMember, statusOptions } from './campaign-member.ts';
 import { errorCode } from './errors.ts';
 import { announceAction } from '../app/announcements.ts';
+import AppModal from '../app/AppModal.vue';
 
 const props = defineProps<{ object: 'Lead' | 'Contact'; id: string }>();
 const emit = defineEmits<{ saved: [] }>();
-const dialog = ref<HTMLDialogElement>();
-const campaignInput = ref<HTMLInputElement>();
-let opener: HTMLElement | null = null;
+const modal = ref<InstanceType<typeof AppModal>>();
 const duplicateMessage = 'Already a campaign member.';
 const uid = useId();
 const campaigns = ref<{ Id: string; Name: string }[]>([]);
@@ -19,9 +18,7 @@ const lookupError = ref(''), error = ref(''), saving = ref(false);
 async function open() {
   campaign.value = ''; status.value = ''; labels.value = [];
   lookupError.value = ''; error.value = '';
-  opener = document.activeElement as HTMLElement;
-  dialog.value?.showModal();
-  campaignInput.value?.focus();
+  modal.value?.open();
   try {
     const q = 'SELECT Id,Name FROM Campaign ORDER BY Name LIMIT 200';
     campaigns.value = (await api<{records: typeof campaigns.value}>(`query?q=${encodeURIComponent(q)}`)).records;
@@ -29,17 +26,8 @@ async function open() {
 }
 function close() {
   if (saving.value) return;
-  dialog.value?.close();
-  opener?.focus();
+  modal.value?.close();
 }
-function trap(event: KeyboardEvent) {
-  if (event.key !== 'Tab') return;
-  const controls = dialog.value?.querySelectorAll<HTMLElement>('input:enabled, select:enabled, button:enabled');
-  const first = controls?.[0], last = controls?.[controls.length - 1];
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-}
-onBeforeUnmount(() => dialog.value?.close());
 watch(campaign, async (value, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
@@ -64,13 +52,12 @@ async function save() {
 </script>
 <template>
   <button @click="open">{{ t('campaign.add') }}</button>
-  <dialog ref="dialog" :aria-labelledby="uid" @cancel.prevent="close" @keydown="trap">
-    <h2 :id="uid">{{ t('campaign.add') }}</h2>
-    <form @submit.prevent="save">
+  <AppModal ref="modal" :title="t('campaign.add')" :busy="saving" initial-focus="[data-initial]" @close="close">
+    <form :id="uid + '-form'" @submit.prevent="save">
       <fieldset :disabled="saving">
         <!-- Separate labels: a label wrapping a select adds the selected option to its accessible name. -->
         <label :for="uid + '-campaign'">{{ t('campaign.campaign') }}</label>
-        <input :id="uid + '-campaign'" ref="campaignInput" v-model.trim="campaign" :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
+        <input :id="uid + '-campaign'" v-model.trim="campaign" data-initial :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
         <datalist :id="uid + '-campaigns'"><option v-for="c in campaigns" :key="c.Id" :value="c.Id">{{ c.Name }}</option></datalist>
         <label :for="uid + '-status'">{{ t('campaign.status') }}</label>
         <select :id="uid + '-status'" v-model="status" required :disabled="!labels.length">
@@ -78,16 +65,16 @@ async function save() {
           <option v-for="label in labels" :key="label">{{ label }}</option>
         </select>
         <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></p>
-        <button type="submit" :disabled="!status">{{ t('action.save') }}</button>
-        <button type="button" @click="close">{{ t('action.cancel') }}</button>
       </fieldset>
     </form>
-  </dialog>
+    <template #footer>
+      <button type="button" :disabled="saving" @click="close">{{ t('action.cancel') }}</button>
+      <button type="submit" :form="uid + '-form'" :disabled="!status || saving">{{ t('action.save') }}</button>
+    </template>
+  </AppModal>
 </template>
 <style scoped>
-dialog { color: inherit; background: var(--p-bg, Canvas); max-inline-size: 30rem; }
-dialog::backdrop { background: rgb(0 0 0 / .45); }
-fieldset { border: 0; }
+fieldset { border: 0; padding: 0; margin: 0; }
 label { display: block; }
 input, select { display: block; margin-block-end: 1rem; }
 </style>

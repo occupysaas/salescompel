@@ -30,7 +30,7 @@ for (const locale of ['en_US', 'iw']) test(`campaign journey ${locale}`, async (
     for (const [object, id] of [['Lead', lead], ['Contact', contact]]) {
       await page.goto(`/#/r/${object}/${id}`);
       await page.getByRole('button', { name: text['campaign.add'], exact: true }).click();
-      const dialog = page.getByRole('dialog');
+      const dialog = page.getByRole('dialog', { name: text['campaign.add'], exact: true });
       await dialog.getByLabel(text['campaign.campaign'], { exact: true }).fill(campaign);
       await expect(dialog.getByLabel(text['campaign.status'], { exact: true })).toHaveValue('Sent');
       await dialog.getByRole('button', { name: text['action.save'], exact: true }).click();

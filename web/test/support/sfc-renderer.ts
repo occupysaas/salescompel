@@ -18,6 +18,9 @@ export class FakeElement {
   focus() { this.onFocus(this); }
   hasAttribute(name: string) { return this.props[name] !== undefined; }
   setAttribute(name: string, value: string) { this.props[name] = value; }
+  get options() { return this.find('option'); }
+  addEventListener() {}
+  removeEventListener() {}
   showModal() { this.open = true; }
   close() { this.open = false; }
   findAll(match: (el: FakeElement) => boolean): FakeElement[] {

@@ -30,6 +30,7 @@ test('Start Sync modal keeps focus, dismissal, retry and a single pending PATCH 
   assert.equal(cancel!.text, 'action.cancel');
   assert.equal(start!.text, 'quote.startSync');
   async function open() {
+    trigger.focus(); // a real click focuses the button; the modal returns focus to it
     await trigger.props.onClick(); await Vue.nextTick();
     assert.equal(dialog!.open, true); assert.equal(focused(), cancel);
   }

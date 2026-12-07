@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-import { createRenderer, createSSRApp, h, markRaw } from 'vue';
+import * as Vue from 'vue';
+import { createSSRApp, h } from 'vue';
+import { mountSfc, startServer } from './support/sfc-renderer.ts';
 import { renderToString } from 'vue/server-renderer';
 
-test('campaign dialog restores focus, wraps Tab, and blocks dismissal during save', async t => {
-  const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
-  t.after(() => server.close());
-  const { default: Dialog } = await server.ssrLoadModule('/src/records/AddToCampaign.vue');
-  const { bootstrap } = await server.ssrLoadModule('/src/session.ts');
+test('campaign dialog restores focus and blocks dismissal during save', async t => {
+  const server = await startServer(t);
+  const { bootstrap, signOut } = await server.ssrLoadModule('/src/session.ts');
   let finishSave: () => void;
   t.mock.method(globalThis, 'fetch', async (path: string) => {
     if (path.includes('/query?')) return Response.json({ records: [] });
@@ -18,44 +18,32 @@ test('campaign dialog restores focus, wraps Tab, and blocks dismissal during sav
     }
     return Response.json({ accessToken: 'mock', expiresIn: 300, user: { id: 'u' } });
   });
-  await bootstrap();
-  const document = { activeElement: null as unknown };
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: document });
-  t.after(() => Reflect.deleteProperty(globalThis, 'document'));
-  const control = () => markRaw({ focus() { document.activeElement = this; } });
-  const opener = control(), input = control(), cancel = control();
-  const close = t.mock.fn();
-  // Mount the component lifecycle with stand-ins for the native dialog and focusable controls.
-  const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, nextSibling() { return null; } } as any);
-  const app = renderer.createApp({ ...Dialog, render: () => null }, { object: 'Lead', id: 'lead' });
-  app.provide(Symbol.for("v-scx"), {});
-  const vm = app.mount({}).$.setupState;
-  vm.dialog = { showModal() {}, close, querySelectorAll: () => [input, cancel] };
-  vm.campaignInput = input;
-  opener.focus();
-  await vm.open();
-  assert.equal(document.activeElement, input);
-  const preventDefault = t.mock.fn();
-  vm.trap({ key: 'Tab', shiftKey: true, preventDefault });
-  assert.equal(document.activeElement, cancel);
-  vm.trap({ key: 'Tab', shiftKey: false, preventDefault });
-  assert.equal(document.activeElement, input);
-  assert.equal(preventDefault.mock.callCount(), 2);
-  vm.close();
-  assert.equal(document.activeElement, opener);
-  await vm.open();
-  vm.status = 'Sent';
-  const saving = vm.save();
-  vm.close();
-  assert.equal(close.mock.callCount(), 1);
+  await bootstrap(); t.after(signOut);
+  const saved = t.mock.fn();
+  const { root, focused } = await mountSfc('/src/records/AddToCampaign.vue', { object: 'Lead', id: 'lead', onSaved: saved }, t, server);
+  const trigger = root.find('button')[0]!;
+  const dialog = root.find('dialog')[0]!;
+  const [x, cancel] = dialog.find('button');
+  async function open() { trigger.focus(); await trigger.props.onClick(); await Vue.nextTick(); }
+  await open();
+  assert.equal(focused(), dialog.find('input')[0]);
+  await cancel!.props.onClick();
+  assert.equal(dialog.open, false);
+  assert.equal(focused(), trigger);
+  await open();
+  dialog.find('select')[0]!.props['onUpdate:modelValue']('Sent');
+  await Vue.nextTick();
+  const saving = dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
+  await dialog.props.onCancel({ preventDefault() {} });
+  await x!.props.onClick();
+  assert.equal(dialog.open, true);
+  assert.equal(x!.props.disabled, true);
   finishSave!();
-  await saving;
-  assert.equal(document.activeElement, opener);
-  assert.equal(close.mock.callCount(), 2);
-  await vm.open();
-  app.unmount();
-  assert.equal(close.mock.callCount(), 3);
+  await saving; await Vue.nextTick();
+  assert.equal(dialog.open, false);
+  assert.equal(focused(), trigger);
+  assert.equal(saved.mock.callCount(), 1);
 });
 
 test('campaign status picker renders an unlisted current value', async t => {
