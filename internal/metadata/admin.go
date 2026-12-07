@@ -104,10 +104,14 @@ func startCounter(ctx context.Context, tx pgx.Tx, tenant string, o Object, f Fie
 }
 
 func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in ObjectInput) (Object, error) {
+	name, column, err := prepareObjectName(in)
+	if err != nil {
+		return Object{}, err
+	}
 	var o Object
-	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+	err = OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		var err error
-		o, err = CreateObjectTx(ctx, tx, tenant, in)
+		o, err = createObjectTx(ctx, tx, tenant, in, name, column)
 		if err != nil {
 			return err
 		}
@@ -124,10 +128,13 @@ func storedNameTaken(ctx context.Context, tx pgx.Tx, tenant, objectID, name stri
 }
 
 func CreateField(ctx context.Context, p *pgxpool.Pool, tenant string, in FieldInput) (Field, error) {
+	if err := validateFieldInput(in); err != nil {
+		return Field{}, err
+	}
 	var f Field
 	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		var err error
-		f, err = CreateFieldTx(ctx, tx, tenant, in)
+		f, err = createFieldTx(ctx, tx, tenant, in)
 		if err != nil {
 			return err
 		}
@@ -140,10 +147,14 @@ func CreateField(ctx context.Context, p *pgxpool.Pool, tenant string, in FieldIn
 // roll-up summary, encrypted text, geolocation or rich text). It creates no
 // column and is never described; its exact source bytes are kept.
 func CreateStoredField(ctx context.Context, p *pgxpool.Pool, tenant, object string, definition []byte) (StoredField, error) {
+	parsed, err := parseStoredField(definition)
+	if err != nil {
+		return StoredField{}, err
+	}
 	var out StoredField
-	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+	err = OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		var err error
-		out, err = CreateStoredFieldTx(ctx, tx, tenant, object, definition)
+		out, err = createStoredFieldTx(ctx, tx, tenant, object, definition, parsed)
 		if err != nil {
 			return err
 		}
