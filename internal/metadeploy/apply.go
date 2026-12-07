@@ -14,6 +14,11 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 			if err != nil {
 				return err
 			}
+			if op.c.Type == "CustomObject" {
+				if err := indexChildren(ctx, tx, j, op); err != nil {
+					return err
+				}
+			}
 			m := &r.Details.ComponentSuccesses[op.index]
 			m.Changed = changed
 			m.Created = created

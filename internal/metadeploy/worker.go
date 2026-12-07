@@ -2,6 +2,7 @@ package metadeploy
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,9 +27,10 @@ func (e *Engine) now() time.Time {
 }
 
 type job struct {
-	tenant, id, user string
-	zip              []byte
-	opts             mdapi.DeployOptions
+	tenant, id, user, kind string
+	options                []byte
+	zip                    []byte
+	opts                   mdapi.DeployOptions
 }
 
 func (e *Engine) tenants(ctx context.Context) ([]string, error) {
@@ -66,7 +68,7 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 			if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35005,hashtext($1))", tenant); err != nil {
 				return err
 			}
-			return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND kind='deploy' AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.opts)
+			return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options,kind`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.options, &j.kind)
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
@@ -75,6 +77,12 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 			return false, err
 		}
 		e.last = tenant
+		if j.kind == "retrieve" {
+			return true, e.runRetrieve(ctx, j)
+		}
+		if err := json.Unmarshal(j.options, &j.opts); err != nil {
+			return false, err
+		}
 		r, completed := e.deploy(ctx, j)
 		if !completed {
 			err = e.scoped(ctx, tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })
@@ -112,7 +120,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	for _, tenant := range tenants {
 		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result='{"done":true,"errorMessage":"The deployment was interrupted"}',state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND kind='deploy' AND status='InProgress'`, tenant, e.now()); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))
