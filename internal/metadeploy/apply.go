@@ -1,0 +1,35 @@
+package metadeploy
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+)
+
+func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.DeployResult) error {
+	return metadata.OwnerTx(ctx, e.Pool, j.tenant, func(tx pgx.Tx) error {
+		for _, op := range ops {
+			changed, created, err := op.step.Apply(ctx, tx)
+			if err != nil {
+				return err
+			}
+			m := &r.Details.ComponentSuccesses[op.index]
+			m.Changed = changed
+			m.Created = created
+			m.Deleted = op.deletion
+			if op.deletion {
+				_, err = tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type=$2 and full_name=$3", j.tenant, op.c.Type, op.c.FullName)
+			} else if op.xml != "" {
+				_, err = tx.Exec(ctx, `insert into sc_setup.metadata_remainders values($1,$2,$3,$4) on conflict(tenant_id,type,full_name) do update set xml=excluded.xml where metadata_remainders.xml<>excluded.xml`, j.tenant, op.c.Type, op.c.FullName, op.xml)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if err := metadata.BumpRevisionTx(ctx, tx, j.tenant); err != nil {
+			return err
+		}
+		return e.finish(ctx, tx, j, *r)
+	})
+}

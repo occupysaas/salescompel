@@ -1,0 +1,4 @@
+<CustomObject><label>Example</label><pluralLabel>Examples</pluralLabel><nameField><label>Title</label><type>Text</type></nameField><sharingModel>Private</sharingModel>
+<fields><fullName>Notes__c</fullName><label>Notes</label><type>Text</type><length>80</length></fields>
+<fields><fullName>Colour__c</fullName><label>Colour</label><type>Picklist</type><valueSet><valueSetDefinition><value><fullName>Blue</fullName><label>Blue</label></value></valueSetDefinition></valueSet></fields>
+<recordTypes><fullName>Normal</fullName><active>true</active><label>Normal</label></recordTypes></CustomObject>
