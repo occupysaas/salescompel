@@ -1,8 +1,8 @@
 # UI and UX directions for the web app
 
 These rules apply to everything in `web/src`. Follow them in new work. When
-you change an existing screen that doesn't follow them yet, bring it into line
-(see "Current state" at the end).
+you find a screen that drifts from them, bring it into line (see "Current
+state" at the end).
 
 ## Modals
 
@@ -90,6 +90,16 @@ tab's own Save at the end of that tab's form.
   layout works right to left (`iw`).
 - Modals stack at most two deep: a form plus its confirmation. Don't open a
   form from inside another form's modal; finish or close the first one.
+- A full-page detail modal acts as the page for stacking: an edit or convert
+  modal may open over it, and that modal's confirmation over that. So the
+  deepest stack is page, record detail, edit form, discard confirmation.
+  Forms never open from inside other forms.
+- Build new modals on the shared pieces: `web/src/app/AppModal.vue` (adds
+  unsaved-changes handling) or `ModalShell.vue` (confirmations),
+  `web/src/app/route-modal.ts` (`useRouteModal`, `onModalClosed`, and the
+  route meta `modal` and `kind`) for modals that have an address, and
+  `web/src/app/modal-leave-guard.ts` (`useModalLeaveGuard`) to ask before
+  navigating away with unsaved changes.
 
 ## Pages
 
@@ -111,14 +121,6 @@ tab's own Save at the end of that tab's form.
 
 ## Current state
 
-The rules above are the target. Today:
-
-- Create and edit (`#/o/:object/new`, `#/r/:object/:id/edit`) and record
-  detail (`#/r/:object/:id`) are full pages, not modals.
-- `DeleteDialog`, `LeaveDialog`, `CloseStageDialog` and `AddToCampaign` are
-  modals and close on Escape, but they have no X in a title bar, and each
-  repeats its own focus-trap code.
-- There is no shared modal component yet.
-
-Moving the existing screens over is follow-up work. New screens follow the
-rules from the start.
+The web app follows this guide as of the modals and sidebar plan. Report and
+dashboard views and the related-list page are pages by design: they are
+destinations like a list, not detail over one. Only the builders are modals.
