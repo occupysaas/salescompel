@@ -55,3 +55,10 @@ Likely to touch:
 Delete and undelete of campaign members, campaigns, opportunities, leads and
 contacts must call `recountCampaigns` for affected campaigns in the same
 transaction. Collect campaign IDs before cascading deletes remove the links.
+
+## Quote sync (Plan 53)
+
+Delete and undelete of quotes, quote line items and opportunity line items of a
+synced pair must keep both sides equal in the same transaction. Call
+`stopQuoteSync` when a synced quote or its opportunity is deleted, and
+`recomputeQuote` after any quote line is restored or removed.

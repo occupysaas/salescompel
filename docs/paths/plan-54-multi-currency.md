@@ -44,3 +44,8 @@ Likely to touch:
 4. Plan: `docs/superpowers/plans/YYYY-MM-DD-plan-54-multi-currency.md`
 5. OpenSpec change: `openspec/changes/plan-54-multi-currency/`
 6. Branch on your fork: `plan-54-multi-currency`. The pull request says `Closes #<issue>`.
+
+## Quotes (Plan 53)
+
+Add `CurrencyIsoCode` to Quote and QuoteLineItem. A quote's currency follows
+its opportunity, and a quote line's follows its quote.
