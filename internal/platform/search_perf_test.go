@@ -69,8 +69,8 @@ func TestSearchPerformance(t *testing.T) {
 	if raceEnabled {
 		t.Skip("search performance timings exclude the race detector; measured by the dedicated non-race database gate invocation")
 	}
-	if os.Getenv("SEARCH_PERF") != "1" {
-		t.Skip("set SEARCH_PERF=1 for 50,000-record search performance check")
+	if os.Getenv("TIMING_TESTS") != "1" {
+		t.Skip("set TIMING_TESTS=1 for 50,000-record search performance check")
 	}
 	// A shared database holds other tenants' index rows. Statistics then count
 	// several tenants, as in CI after the rest of the suite, so a per-tenant

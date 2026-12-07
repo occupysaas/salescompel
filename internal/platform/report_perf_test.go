@@ -15,8 +15,8 @@ func TestReportPerformance(t *testing.T) {
 	if raceEnabled {
 		t.Skip("report performance timings exclude the race detector; measured by the dedicated non-race database gate invocation")
 	}
-	if os.Getenv("SEARCH_PERF") != "1" {
-		t.Skip("set SEARCH_PERF=1 for 50,000-record report performance check")
+	if os.Getenv("TIMING_TESTS") != "1" {
+		t.Skip("set TIMING_TESTS=1 for 50,000-record report performance check")
 	}
 	f, viewer := reportPerformanceFixture(t)
 	d := pipelineReport()

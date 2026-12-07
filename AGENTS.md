@@ -121,6 +121,20 @@ These rules apply to delegated agents (Codex, subagents) as well as the
 controller. They change how often you check, not the test coverage required
 or the accuracy of what you report.
 
+## Timing in tests
+
+No test may fail because the machine ran slowly (maintainer, 2026-12-07).
+CI runners vary in size, so a wall-clock limit there is a random failure, not
+a measurement. Performance belongs on dedicated servers.
+
+- A check that compares elapsed time against a limit runs only when
+  `TIMING_TESTS=1` is set. Without it, the test keeps its correctness checks
+  and drops the limit (or skips, if timing is all it does).
+- Timing tests are never required acceptance coverage and never run in CI.
+- Waits for something to happen use a generous deadline (seconds, not
+  milliseconds) that only a hang would reach.
+- A check that a slow machine can only make pass, never fail, is fine.
+
 ## Other rules
 
 - Every commit is signed off (`git commit -s`), see CONTRIBUTING.md.

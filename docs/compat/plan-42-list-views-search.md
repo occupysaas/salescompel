@@ -248,10 +248,10 @@ matching, LIMIT 25 per object across Account/Contact/Opportunity (75 results),
 the unchanged 300 ms threshold. These are local measurements, not CI results.
 The final dedicated non-race rerun measured 255/213 ms. Fixture setup explicitly
 ANALYZEs as the test operator before timing; runtime still relies on
-autovacuum/autoanalyze. CI's database gate passes `SEARCH_PERF=1` to a dedicated
-non-race invocation of `TestSearchPerformance`; the race suite deliberately
-skips timing. Full acceptance, browser journeys and CI performance remain
-pending (G42-50).
+autovacuum/autoanalyze. The performance tests are opt-in (`TIMING_TESTS=1`)
+and are not part of CI: GitHub Actions runners vary in size, so a time limit
+there is noise, not evidence (maintainer, 2026-12-07). Performance is measured
+by hand on a dedicated machine.
 
 ## Gaps
 
@@ -310,7 +310,7 @@ and highlight syntax are accepted; their unimplemented enrichment is separate.
 | G42-47 | Candidate definition GET refuses unreadable filter fields (INVALID_FIELD), omits unreadable columns; PATCH preserves hidden stored columns | assumed | unassigned; candidate editor security contract. |
 | G42-48 | Migration 0013 exposes tenant IDs to the records role via SELECT(id) on public.tenants for startup search backfill only | assumed | unassigned; least-privilege operational tradeoff, migration number finalized at merge. |
 | G42-49 | Search backfill blocks startup and scales with tenant data; production relies on autovacuum/autoanalyze because the records role cannot ANALYZE | assumed | unassigned; upgrade/startup and statistics operations. |
-| G42-50 | Local 50,000-record p95 evidence is not CI verification; full candidate acceptance, browser and SEARCH_PERF=1 performance gates pending | assumed | Plan 42 CI verification before merge. |
+| G42-50 | Local 50,000-record p95 evidence is not CI verification; performance is not a CI gate (TIMING_TESTS=1 runs it on a dedicated machine) | assumed | Performance testing on dedicated servers. |
 
 ## Sources
 

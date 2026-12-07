@@ -3,6 +3,7 @@ package platform
 import (
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -47,8 +48,9 @@ func TestBodyManyMembersIsLinear(t *testing.T) {
 	if err != nil || len(data) != 110000 {
 		t.Fatalf("len=%d err=%v", len(data), err)
 	}
-	// The quadratic version took minutes here; linear parsing takes well under a second.
-	if d := time.Since(start); d > 10*time.Second {
+	// The quadratic version took minutes here; linear parsing takes well under a
+	// second. The time limit is opt-in (TIMING_TESTS=1): runner speed varies.
+	if d := time.Since(start); os.Getenv("TIMING_TESTS") == "1" && d > 10*time.Second {
 		t.Fatalf("body took %v for 110,000 members", d)
 	}
 }

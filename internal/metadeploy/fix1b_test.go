@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"errors"
+	"os"
 	"salescompel/internal/mdapi"
 	"strings"
 	"testing"
@@ -95,9 +96,15 @@ func TestRunPicksUpPendingJob(t *testing.T) {
 			}
 		}
 		start := time.Now()
-		limit := 2 * time.Second
-		if notify {
-			limit = 700 * time.Millisecond // well under the 1 s poll
+		// The tight limits prove the notify path beats the 1 s poll, but they
+		// measure wall-clock time, so they are opt-in (TIMING_TESTS=1). By
+		// default the loop only waits for the deploy to finish.
+		limit := 30 * time.Second
+		if os.Getenv("TIMING_TESTS") == "1" {
+			limit = 2 * time.Second
+			if notify {
+				limit = 700 * time.Millisecond // well under the 1 s poll
+			}
 		}
 		for {
 			r, err := DeployStatus(f.ctx, f.Pool, f.tenant, id, false)

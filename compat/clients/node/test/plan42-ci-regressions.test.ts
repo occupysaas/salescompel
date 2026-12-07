@@ -60,7 +60,7 @@ test("served describe searchable flags validate for both business and setup obje
   }
 });
 
-test("database race skip and non-race proof survive actual report publication", async () => {
+test("database performance skips survive actual report publication", async () => {
   const dir = await mkdtemp(join(tmpdir(), "p42-publication-"));
   try {
     let report = newReport("a".repeat(24), "group", "database");
@@ -75,8 +75,8 @@ test("database race skip and non-race proof survive actual report publication", 
           id,
           outcome: "passed" as const,
         })),
-        { id: "TestSearchPerformance/race", outcome: "skipped" },
-        { id: "TestReportPerformance/race", outcome: "skipped" },
+        { id: "TestSearchPerformance", outcome: "skipped" },
+        { id: "TestReportPerformance", outcome: "skipped" },
       ],
     });
     assert.equal(gate.outcome, "passed");
@@ -88,7 +88,7 @@ test("database race skip and non-race proof survive actual report publication", 
       JSON.parse(await readFile(path, "utf8")).gates.find(
         (g: { id: string }) => g.id === "database",
       ).coverage.allowedSkipped,
-      ["TestSearchPerformance/race", "TestReportPerformance/race"],
+      ["TestSearchPerformance", "TestReportPerformance"],
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
