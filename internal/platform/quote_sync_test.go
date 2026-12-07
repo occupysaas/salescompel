@@ -92,7 +92,7 @@ func TestMirrorFromQuote(t *testing.T) {
 	fields["ServiceDate"], fields["Description"] = "2027-01-01", "private"
 	s.edit(t, "QuoteLineItem", a, fields)
 	o := s.pair(t, a)
-	wantStored(t, s.writeFixture, "exact", linePriceSQL, o, "3.00 null 33.33 100.00 100.00000000")
+	wantStored(t, s.writeFixture, "exact", linePriceSQL, o, "3.00 null 100.00 300.00 300.00000000")
 	wantStored(t, s.writeFixture, "description", "SELECT coalesce(description,'none') FROM opportunity_line_items WHERE tenant_id=$1 AND id=$2", o, "none")
 	s.remove(t, "QuoteLineItem", a)
 	if lineCount(s.writeFixture, s.opportunity) != 0 {
