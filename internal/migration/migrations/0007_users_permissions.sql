@@ -235,6 +235,8 @@ DECLARE tid text;
 BEGIN
  FOR tid IN SELECT id FROM public.tenants ORDER BY id LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
+  -- A tenant without a catalog is seeded in full when it is provisioned.
+  CONTINUE WHEN NOT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=tid);
   INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) VALUES(md5('object:'||tid||':Organization'),tid,'Organization','Organization','Organizations',true,'sc_setup','organization','00D');
   INSERT INTO sc_catalog.fields(id,tenant_id,object_id,api_name,physical_column,definition,ordinal) VALUES
    (md5('field:'||tid||':Organization:Id'),tid,md5('object:'||tid||':Organization'),'Id','id','{"v":2,"field":{"name":"Id","label":"Id","type":"id","soapType":"tns:ID","nillable":false,"createable":false,"updateable":false,"externalId":false,"length":0,"precision":0,"scale":0,"digits":0,"referenceTo":[],"relationshipName":null,"relationshipOrder":null,"cascadeDelete":false,"restrictedDelete":false,"picklistValues":[],"restrictedPicklist":false,"dependentPicklist":false,"autoNumber":false,"calculated":false,"defaultValue":null,"defaultedOnCreate":false,"nameField":false,"compoundFieldName":null,"htmlFormatted":false,"filterable":true,"sortable":true,"groupable":true,"unique":false},"options":{"kind":"Id"}}',0),
@@ -326,6 +328,8 @@ DECLARE
 BEGIN
  FOR tid IN SELECT id FROM public.tenants ORDER BY id LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
+  -- A tenant without a catalog is seeded in full when it is provisioned.
+  CONTINUE WHEN NOT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=tid);
   INSERT INTO sc_setup.revisions(tenant_id,revision) VALUES(tid,1);
   FOR prof IN SELECT * FROM (VALUES
    ('System Administrator',true,true,true,true,'none'),
