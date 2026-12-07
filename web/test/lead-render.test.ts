@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import { RecordState } from '../src/records/record-state.ts';
 import { LeadConvertState } from '../src/records/lead-convert-state.ts';
 test('Lead actions, converted links, keyboard path and conversion form labels render accessibly', async () => {
@@ -33,11 +33,15 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     language.value = 'iw';
     const rtlHtml = await renderToString(createSSRApp({ render: () => h(path, { mode: 'lead', statuses: [], stages: [], current: '', canEdit: false, busy: false }) }).use(i18n));
     assert.match(rtlHtml, /dir="rtl"/); language.value = 'en_US';
-    const { default: form } = await server.ssrLoadModule('/src/records/LeadConvertForm.vue');
+    const { default: leadForm } = await server.ssrLoadModule('/src/records/LeadConvertForm.vue');
+    // The form registers leave guards, so it renders as a route's component.
+    const form = { props: ['state'], render() { return h(leadForm, { state: this.state }); } };
+    const formRouter = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: form }] });
+    const renderForm = async (state: any) => { await formRouter.push('/'); return renderToString(createSSRApp({ render: () => h(RouterView, null, { default: ({ Component }: any) => h(Component, { state }) }) }).use(formRouter).use(i18n)); };
     const conversion = new LeadConvertState(); Object.assign(conversion, { loaded: true, leadUpdateable: true, convertLeads: true, accountCreateable: true, contactCreateable: true, opportunityCreateable: true, convertedStatuses: [{ ApiName: 'c', MasterLabel: 'Converted API label' }, { ApiName: 'd', MasterLabel: 'Other' }] });
     await assert.rejects(conversion.submit());
-    assert.ok((await render(form, conversion)).includes('role="alert"><bdi>Lead conversion is unavailable.</bdi>'));
-    const formHtml = await render(form, conversion);
+    assert.ok((await renderForm(conversion)).includes('role="alert"><bdi>Lead conversion is unavailable.</bdi>'));
+    const formHtml = await renderForm(conversion);
     const selects = [...formHtml.matchAll(/<select\b([^>]*)>/g)]; assert.ok(selects.length > 0);
     for (const match of selects) assert.match(match[1]!, /aria-label="[^"]+"/);
     assert.match(formHtml, /Converted API label/);
@@ -47,7 +51,7 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const associatedInputs = inputs.filter(([input]) => explicitLabels.some(([, id]) => input.includes(` id="${id}"`)));
     assert.ok(inputs.length >= 5); assert.equal(labelledInputs.length + associatedInputs.length, inputs.length);
     conversion.opportunityCreateable = false;
-    assert.doesNotMatch(await render(form, conversion), /Opportunity name|aria-label="Opportunity"|type="checkbox"/i);
+    assert.doesNotMatch(await renderForm(conversion), /Opportunity name|aria-label="Opportunity"|type="checkbox"/i);
     state.record.ConvertedOpportunityId = null;
     assert.doesNotMatch(await render(view, state), /href="\/r\/Opportunity\//);
     for (const locale of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {

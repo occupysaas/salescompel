@@ -1,22 +1,58 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { t, language } from '../i18n';
 import type { Field } from '../api';
 import type { LeadConvertState } from './lead-convert-state.ts';
+import { useRouteModal } from '../app/route-modal.ts';
+import AppModal from '../app/AppModal.vue';
 import FieldInput from './FieldInput.vue';
-import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
-defineProps<{ state: Pick<LeadConvertState, keyof LeadConvertState> }>();
+const props = defineProps<{ state: Pick<LeadConvertState, keyof LeadConvertState> }>();
+const { close } = useRouteModal();
+const modal = ref<InstanceType<typeof AppModal>>();
+const formId = useId();
+const error = computed(() => props.state.error === 'lead.unavailable' ? t(props.state.error) : props.state.error);
+const converted = computed(() => !!props.state.result || !!props.state.lead.IsConverted);
+const dirty = computed(() => props.state.dirty && !props.state.result);
+// Set once the person chose to leave (Cancel, Discard in the X confirmation, or a finished conversion), so the leave guard doesn't ask again.
+let discarding = false;
+// True while a route guard asks; the modal's close event then must not start a second navigation.
+let guarding = false;
+async function canLeave() {
+  if (discarding || !dirty.value) return true;
+  guarding = true;
+  try { return await modal.value?.requestClose() ?? false; }
+  finally { guarding = false; }
+}
+onBeforeRouteLeave(canLeave);
+onBeforeRouteUpdate(canLeave);
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (dirty.value) { event.preventDefault(); event.returnValue = ''; }
+}
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', beforeUnload);
+onBeforeUnmount(() => { if (typeof window !== 'undefined') window.removeEventListener('beforeunload', beforeUnload); });
+// Leaving may be refused or fail to unmount this view, so the flag lasts only for the close navigation.
+async function leave() {
+  discarding = true;
+  try { await close(); }
+  finally { discarding = false; }
+}
+function closed() {
+  if (guarding) return;
+  void leave();
+}
+async function submit() {
+  try { await props.state.submit(); } catch { return; }
+  await leave();
+}
 const lookup = (name: string, object: string): Field => ({ name, type: 'reference', referenceTo: [object], nillable: true, createable: true, updateable: true, length: 18 });
 </script>
 <template>
-  <section :aria-busy="state.loading || state.saving">
-    <h1 tabindex="-1">{{ t('lead.convert') }}</h1>
+  <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" open-on-mount @close="closed">
+    <section :aria-busy="state.loading || state.saving">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" class="p-error" role="alert"><bdi>{{ state.error === 'lead.unavailable' ? t(state.error) : state.error }}</bdi></p>
-    <ConvertedLeadBanner v-if="state.result || state.lead.IsConverted"
-      :account-id="state.result?.accountId ?? state.lead.ConvertedAccountId"
-      :contact-id="state.result?.contactId ?? state.lead.ConvertedContactId"
-      :opportunity-id="state.result?.opportunityId ?? state.lead.ConvertedOpportunityId" />
-    <form v-else-if="state.canConvert" @submit.prevent="state.submit().catch(() => {})">
+    <p v-if="error" class="p-error" role="alert"><bdi>{{ error }}</bdi></p>
+    <form v-if="state.canConvert && !converted" :id="formId" @submit.prevent="submit">
       <fieldset :disabled="state.loading || state.saving">
         <legend>{{ t('lead.account') }}</legend>
         <p>{{ t('lead.newAccount') }}: <bdi>{{ state.accountName }}</bdi></p>
@@ -42,10 +78,13 @@ const lookup = (name: string, object: string): Field => ({ name, type: 'referenc
         <p v-else>{{ t('lead.convertedStatus') }}: <bdi>{{ state.convertedStatuses[0]?.MasterLabel }}</bdi></p>
         <FieldInput :field="lookup('OwnerId', 'User')" :label="t('lead.owner')" :model-value="state.ownerId"
           @update:model-value="state.ownerId = String($event)" :disabled="state.saving" :readonly="false" :creating="true" :display="''" :locale="language" currency="USD" :lookup-options="state.lookupOptions.User ?? []" />
-        <button type="submit" :disabled="!state.convertedStatus">{{ t('lead.convert') }}</button>
       </fieldset>
     </form>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('lead.unavailable') }}</p>
-    <RouterLink :to="`/r/Lead/${encodeURIComponent(state.leadId)}`">{{ t('lead.back') }}</RouterLink>
-  </section>
+    </section>
+    <template #footer>
+      <button type="button" :disabled="state.saving" @click="leave">{{ t('action.cancel') }}</button>
+      <button v-if="state.canConvert && !converted" class="p-primary" type="submit" :form="formId" :disabled="!state.convertedStatus || state.loading || state.saving">{{ t('lead.convert') }}</button>
+    </template>
+  </AppModal>
 </template>

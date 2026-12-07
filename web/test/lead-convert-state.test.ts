@@ -89,3 +89,14 @@ test('web default opportunity name respects the described length in Unicode char
   const state = new LeadConvertState(); await state.load('lead');
   assert.equal(state.body().opportunityName, '😀😀');
 });
+test('dirty reflects differences from the values right after load', async () => {
+  await setup(); const state = new LeadConvertState(); await state.load('lead');
+  assert.equal(state.dirty, false);
+  state.opportunityName = 'Changed'; assert.equal(state.dirty, true);
+  state.opportunityName = 'Example company'; assert.equal(state.dirty, false);
+  state.doNotCreateOpportunity = true; assert.equal(state.dirty, true); state.doNotCreateOpportunity = false;
+  state.accountId = 'account'; assert.equal(state.dirty, true); state.accountId = '';
+  state.convertedStatus = 'done2'; assert.equal(state.dirty, true); state.convertedStatus = 'done';
+  state.ownerId = 'other'; assert.equal(state.dirty, true); state.ownerId = 'current-user';
+  assert.equal(state.dirty, false);
+});

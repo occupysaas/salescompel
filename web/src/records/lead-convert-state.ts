@@ -15,11 +15,15 @@ export class LeadConvertState {
   leadUpdateable = false; convertLeads = false; accountCreateable = false; contactCreateable = false; opportunityCreateable = false;
   loading = false; loaded = false; saving = false; error = ''; result: LeadConvertResult | null = null;
   lookupOptions: Record<string, { id: string; name: string }[]> = {};
-  private account = ''; private contact = ''; private version = 0;
+  private account = ''; private contact = ''; private version = 0; private snapshot = '';
   get accountId(): string { return this.account; }
   set accountId(value: string) { if (this.account !== value) this.contact = ''; this.account = value; }
   get contactId(): string { return this.contact; }
   set contactId(value: string) { this.contact = this.account ? value : ''; }
+  private fingerprint(): string {
+    return JSON.stringify([this.account, this.contact, this.overwriteLeadSource, this.doNotCreateOpportunity, this.opportunityName, this.convertedStatus, this.ownerId]);
+  }
+  get dirty(): boolean { return this.loaded && this.fingerprint() !== this.snapshot; }
   get canConvert(): boolean { return this.loaded && this.leadUpdateable && !this.lead.IsConverted && this.convertLeads && this.accountCreateable && this.contactCreateable; }
   get showOpportunity(): boolean { return this.opportunityCreateable && !this.doNotCreateOpportunity; }
   cancel(): void { this.version++; }
@@ -43,7 +47,7 @@ export class LeadConvertState {
       this.ownerId = user?.id ?? ''; this.convertLeads = permissions.convertLeads;
       this.accountCreateable = !!account.createable; this.contactCreateable = !!contact.createable; this.opportunityCreateable = !!opportunity?.createable;
       this.convertedStatuses = statuses.records.filter(s => s.IsConverted && !leadDescription.fields.find(f => f.name === 'Status')?.picklistValues?.some(p => p.value === s.ApiName && !p.active)).sort((a, b) => (a.SortOrder ?? Infinity) - (b.SortOrder ?? Infinity));
-      this.convertedStatus = this.convertedStatuses[0]?.ApiName ?? ''; this.loaded = true;
+      this.convertedStatus = this.convertedStatuses[0]?.ApiName ?? ''; this.loaded = true; this.snapshot = this.fingerprint();
       this.loading = false;
       // Lookup suggestions are optional, as in the normal record form; manual IDs remain available.
       await Promise.all(['Account', 'Contact', 'User'].map(async object => {

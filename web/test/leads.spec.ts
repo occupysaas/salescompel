@@ -14,9 +14,10 @@ test('lead conversion journey', async ({ page, request, users }) => {
   await withReportCleanup(async () => {
     await signIn(page, users.admin, `#/r/Lead/${id}/convert`);
     await page.locator('header select').first().selectOption({ value: 'en_US' });
-    await expect(page.getByLabel(text['lead.opportunityName'], { exact: true })).toHaveValue(company);
+    const convertDialog = page.getByRole('dialog', { name: text['lead.convert'], exact: true });
+    await expect(convertDialog.getByLabel(text['lead.opportunityName'], { exact: true })).toHaveValue(company);
     const converted = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/candidate/leads/${id}/convert`) && r.request().method() === 'POST');
-    await page.getByRole('button', { name: text['lead.convert'], exact: true }).click();
+    await convertDialog.getByRole('button', { name: text['lead.convert'], exact: true }).click();
     const response = await converted;
     expect(response.status()).toBe(200);
     const result: LeadConvertResult = await response.json();
@@ -27,7 +28,11 @@ test('lead conversion journey', async ({ page, request, users }) => {
       const query = new URL(r.url()).searchParams.get('q') ?? '';
       return /FROM OpportunityContactRole\b/i.test(query) && query.includes(result.opportunityId!);
     });
-    const banner = page.getByRole('status', { name: text['lead.converted'], exact: true });
+    // Converting closes to the Lead dialog underneath, which now shows the converted banner.
+    await expect(convertDialog).toBeHidden();
+    const leadDialog = page.getByRole('dialog', { name: company, exact: true });
+    await expect(leadDialog).toBeVisible();
+    const banner = leadDialog.getByRole('status', { name: text['lead.converted'], exact: true });
     await banner.getByRole('link', { name: text['lead.opportunity'], exact: true }).click();
     const rolesResponse = await rolesLoaded;
     expect(rolesResponse.ok()).toBe(true);
