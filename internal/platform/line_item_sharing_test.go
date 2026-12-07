@@ -98,6 +98,7 @@ func TestSharingSettingsRefusedWhereUseless(t *testing.T) {
 	const unowned, controlled = " has no owner and follows object permissions only", " is controlled by its parent and is always ControlledByParent"
 	for object, message := range map[string]string{
 		"Product2": unowned, "Pricebook2": unowned, "PricebookEntry": unowned,
+		"Quote": controlled, "QuoteLineItem": controlled,
 		"OpportunityLineItem": controlled, "OpportunityContactRole": controlled, "OpportunityHistory": controlled,
 	} {
 		if e := f.s.SetDefaultAccess(ctx, f.tenant, object, "Read"); e == nil || e.Error() != object+message {

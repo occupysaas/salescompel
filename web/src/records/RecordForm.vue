@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
-import { isLineItem } from './line-item.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
 import { updatePage } from '../app/route-guard';
@@ -49,13 +48,14 @@ function cancel() {
     <h1 tabindex="-1">{{ t(id ? 'editor.edit' : 'editor.new') }} <bdi>{{ state.description?.label ?? object }}</bdi></h1>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" ref="topError" class="p-error" role="alert" tabindex="-1"><template v-if="state.error === 'record.editDenied'">{{ t(state.error) }}</template>
+      <template v-else-if="state.error === 'LIMIT_EXCEEDED'">{{ t('quote.limitExceeded') }}</template>
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button v-if="!state.description" :disabled="state.loading" @click="load">{{ t('app.retry') }}</button>
     </p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
     <form v-if="state.description" ref="form" class="record-form" @submit.prevent="save">
       <fieldset :disabled="state.loading || state.saving">
-        <p v-if="isLineItem(object)">{{ t('lineItem.priceHint') }}</p>
+        <p v-if="object === 'OpportunityLineItem'">{{ t('lineItem.priceHint') }}</p>
         <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
           <h2 v-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h2>
           <div v-for="(row, ri) in section.rows" :key="ri" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
@@ -82,6 +82,7 @@ function cancel() {
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .layout-row { display: grid; gap: 1rem; }
 .record-form :deep(label) { margin-block: 1rem; }
+.record-form :deep(label[for]) { margin-block: 1rem 0; }
 .record-form :deep(input), .record-form :deep(select), .record-form :deep(textarea) {
   display: block; inline-size: 100%; padding: .75rem; margin-block-start: .5rem;
   border: 1px solid var(--p-rule); background: var(--p-bg); color: var(--p-ink); font: inherit;

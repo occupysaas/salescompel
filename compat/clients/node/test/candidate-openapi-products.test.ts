@@ -21,7 +21,11 @@ async function compiler() {
     ),
   );
   return (name: string) =>
-    new Ajv2020({ strict: true, allowUnionTypes: true }).compile({
+    new Ajv2020({
+      keywords: ["x-source"],
+      strict: true,
+      allowUnionTypes: true,
+    }).compile({
       $defs: definitions,
       $ref: "#/$defs/" + name,
     });

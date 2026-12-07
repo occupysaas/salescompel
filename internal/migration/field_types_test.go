@@ -387,7 +387,7 @@ func TestFieldTypesRLS(t *testing.T) {
 	tx, _ := r.Begin(ctx)
 	defer tx.Rollback(ctx)
 	tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id','t1',true)")
-	if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.auto_numbers").Scan(&n); e != nil || n != 1 {
+	if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.auto_numbers").Scan(&n); e != nil || n != 3 {
 		t.Fatalf("t1 counters %d %v", n, e)
 	}
 	tag, e := tx.Exec(ctx, "UPDATE sc_catalog.auto_numbers SET next_value=next_value+1 WHERE tenant_id='t2'")

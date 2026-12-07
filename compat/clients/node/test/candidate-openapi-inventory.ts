@@ -351,6 +351,8 @@ export const expected = [
     "Campaign",
     "CampaignMemberStatus",
     "CampaignMember",
+    "Quote",
+    "QuoteLineItem",
   ].flatMap((o) => [
     [
       `/services/data/v65.0/sobjects/${o}/describe`,
@@ -374,6 +376,8 @@ export const expected = [
       "Campaign",
       "CampaignMemberStatus",
       "CampaignMember",
+      "Quote",
+      "QuoteLineItem",
     ].includes(o)
       ? [
           [`/services/data/v65.0/sobjects/${o}`, "post", `candidateCreate${o}`],

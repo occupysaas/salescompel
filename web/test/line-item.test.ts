@@ -32,13 +32,13 @@ async function setup(o: Options = {}) {
     }
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: fields.map(f => ({ type: 'Field', value: f.name })) }] }] }] }] });
     if (url.endsWith('/PricebookEntry/describe')) return Response.json({ name: 'PricebookEntry', fields: (o.entryFields ?? ['Id', 'Name', 'ProductCode', 'UnitPrice']).map(name => field(name)) });
-    if (url.endsWith('/Opportunity/describe') && o.object !== 'Opportunity') return Response.json({ name: 'Opportunity', fields: o.hiddenBook ? [field('Name')] : [field('Name'), field('Pricebook2Id')] });
+    if ((url.endsWith('/Opportunity/describe') || url.endsWith('/Quote/describe')) && o.object !== 'Opportunity') return Response.json({ name: url.endsWith('/Quote/describe') ? 'Quote' : 'Opportunity', fields: o.hiddenBook ? [field('Name')] : [field('Name'), field('Pricebook2Id')] });
     if (url.endsWith('/describe')) return Response.json({ name: o.object ?? 'OpportunityLineItem', fields });
     const q = /\/query\?q=(.*)$/.exec(url)?.[1];
     if (q) {
       queries.push(q);
       await o.hold?.(q);
-      if (q.includes('FROM Opportunity ')) {
+      if (q.includes('FROM Opportunity ') || q.includes('FROM Quote WHERE')) {
         if (o.hiddenBook && q.includes('Pricebook2Id')) return Response.json([{ errorCode: 'INVALID_FIELD' }], { status: 400 });
         if (o.hiddenBook) return Response.json({ records: [{ Id: opportunity }] });
         const id = /Id = '(\w+)'/.exec(q)![1]!;
@@ -140,4 +140,24 @@ for (const lines of [true, false]) test(`Amount is ${lines ? 'read-only' : 'edit
   assert.equal(state.writable(state.fields.find(f => f.name === 'Amount')!), !lines);
   state.input('Name', 'Renamed'); state.input('Amount', '5'); await state.save();
   assert.deepEqual(bodies, [lines ? '{"Name":"Renamed"}' : '{"Name":"Renamed","Amount":5}']);
+});
+for (const priceBook of [book, null]) test(`quote product choices with price book ${priceBook}`, async () => {
+  const quote = '0Q0000000000001AAA';
+  const fields = lineFields().map(f => f.name === 'OpportunityId' ? { ...f, name: 'QuoteId', referenceTo: ['Quote'] }
+    : f.name === 'TotalPrice' ? { ...f, ...readOnly } : f);
+  const { queries, entryQueries, bodies } = await setup({ object: 'QuoteLineItem', fields, bookOf: { [quote]: priceBook } });
+  const state = await open('', `QuoteId:${quote}`, 'QuoteLineItem');
+  assert.ok(queries.includes(`SELECT Pricebook2Id FROM Quote WHERE Id = '${quote}'`));
+  if (!priceBook) { assert.deepEqual(state.lookupOptions.PricebookEntryId, []); return; }
+  assert.match(entryQueries()[0]!, new RegExp(`IsActive = true AND Pricebook2.IsActive = true AND Pricebook2Id = '${book}'`));
+  state.input('PricebookEntryId', entryA);
+  assert.equal(state.values.UnitPrice, '10.5');
+  state.input('Quantity', '2');
+  assert.equal(await state.save(), line);
+  assert.deepEqual(JSON.parse(bodies[0]!), { QuoteId: quote, PricebookEntryId: entryA, Quantity: 2, UnitPrice: 10.5, Discount: null });
+  state.input('QuoteId', '');
+  assert.equal(state.values.PricebookEntryId, '');
+  assert.equal(state.values.UnitPrice, '');
+  assert.deepEqual(state.lookupOptions.PricebookEntryId, []);
+  await settle();
 });

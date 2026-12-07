@@ -46,8 +46,12 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 	if locked {
 		// The lock makes a concurrent first line visible to the search below,
 		// or makes its write wait for this one.
-		if err := db.QueryRow(ctx, "SELECT coalesce(pricebook2_id,'') FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&stored); err != nil {
+		var syncing bool
+		if err := db.QueryRow(ctx, "SELECT coalesce(pricebook2_id,''),synced_quote_id IS NOT NULL FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&stored, &syncing); err != nil {
 			return dbError(err)
+		}
+		if syncing && bookSent && stored != book {
+			return lineProblem("The price book cannot change while a quote is syncing", "Pricebook2Id")
 		}
 	}
 	if book != "" {
@@ -84,6 +88,9 @@ func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id s
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
 	if campaign, _ := ctx.Value(conversionRecountKey{}).(string); op == "create" && campaign != "" {
 		data["CampaignId"] = campaign
+	}
+	if err := validateSyncedQuote(ctx, db, p, id, data); err != nil {
+		return err
 	}
 	if err := opportunityPricing(ctx, db, p, op, id, data); err != nil {
 		return err
@@ -157,6 +164,21 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 }
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
+	if op == "update" && before["AccountId"] != data["AccountId"] {
+		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3 WHERE tenant_id=$1 AND opportunity_id=$2", p.Tenant, id, data["AccountId"]); err != nil {
+			return dbError(err)
+		}
+	}
+	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] {
+		if err := stopQuoteSync(ctx, db, p, id); err != nil {
+			return err
+		}
+		if q, ok := data["SyncedQuoteId"].(string); ok {
+			if err := startQuoteSync(ctx, db, p, id, q); err != nil {
+				return err
+			}
+		}
+	}
 	if op == "update" && before["Name"] != data["Name"] {
 		if err := renameOpportunityLines(ctx, db, p, id); err != nil {
 			return err

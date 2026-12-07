@@ -75,7 +75,7 @@ func ownerChange(ctx context.Context, db database, p Principal, o Object, id str
 // checkUpdate guards an update: Edit access, and owner-level access for a
 // transfer (owner, above the owner, Modify All; D34-09).
 func checkUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (transfer func() error, err error) {
-	if policy.CampaignChild(o.Name) {
+	if policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" {
 		nid, e := normalizeID(p, o.Name, id)
 		if e != nil {
 			return nil, dbError(pgx.ErrNoRows)
@@ -135,7 +135,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 // checkDelete requires owner-level access (shr-11).
 func checkDelete(ctx context.Context, db database, p Principal, o Object, id string) (string, error) {
 	nid, err := normalizeID(p, o.Name, id)
-	if err == nil && policy.CampaignChild(o.Name) {
+	if err == nil && (policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem") {
 		return nid, requireAccess(ctx, db, p, o, nid, soql.LevelEdit)
 	}
 	if err != nil || !hasOwner(o) {
@@ -173,7 +173,7 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 		}
 		level := soql.LevelRead
-		if policy.CampaignChild(object) && k == "CampaignId" {
+		if policy.CampaignChild(object) && k == "CampaignId" || strings.EqualFold(object, "Quote") && f.Name == "OpportunityId" || strings.EqualFold(object, "QuoteLineItem") && f.Name == "QuoteId" {
 			level = soql.LevelEdit
 		}
 		if hasOwner(target) || p.Perms.Object(target.Name).Read {

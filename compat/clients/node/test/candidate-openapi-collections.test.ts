@@ -199,7 +199,7 @@ test("Composite II and Collections contracts fix their envelopes", async () => {
     JSON.stringify(c).replaceAll("#/components/schemas/", "#/$defs/"),
   );
   const check = (name: string, data: unknown) =>
-    new Ajv2020({ strict: true }).compile({
+    new Ajv2020({ keywords: ["x-source"], strict: true }).compile({
       $defs: definitions,
       $ref: "#/$defs/" + name,
     })(data);

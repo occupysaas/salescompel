@@ -4566,6 +4566,331 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PricebookEntryCreate'
+  /services/data/v65.0/sobjects/Quote/describe:
+    get:
+      operationId: candidateDescribeQuote
+      x-source: documented
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/Quote/{recordId}:
+    get:
+      operationId: candidateReadQuote
+      x-source: documented
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/QuoteRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateQuote
+      x-source: documented
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotePatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteQuote
+      x-source: documented
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/Quote:
+    post:
+      operationId: candidateCreateQuote
+      description: Creates the quote without copying opportunity line items.
+      x-source: documented
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteCreate'
+  /services/data/v65.0/sobjects/QuoteLineItem/describe:
+    get:
+      operationId: candidateDescribeQuoteLineItem
+      x-source: documented
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/sobjects/QuoteLineItem/{recordId}:
+    get:
+      operationId: candidateReadQuoteLineItem
+      x-source: documented
+      responses:
+        '200':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/QuoteLineItemRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      operationId: candidateUpdateQuoteLineItem
+      x-source: documented
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteLineItemPatch'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteQuoteLineItem
+      x-source: documented
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/QuoteLineItem:
+    post:
+      operationId: candidateCreateQuoteLineItem
+      x-source: documented
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteLineItemCreate'
   /services/data/v65.0/sobjects/Campaign/describe:
     get:
       operationId: candidateDescribeCampaign
@@ -7986,6 +8311,11 @@ components:
       required:
         - attributes
       properties:
+        Quotes:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         Opportunities:
           anyOf:
             - type: "null"
@@ -8123,6 +8453,11 @@ components:
       required:
         - attributes
       properties:
+        Quotes:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         CampaignMembers:
           anyOf:
           - type: 'null'
@@ -8369,6 +8704,7 @@ components:
             oneOf:
               - $ref: "#/components/schemas/AccountProjection"
               - $ref: "#/components/schemas/ContactProjection"
+              - $ref: "#/components/schemas/QuoteProjection"
               - $ref: "#/components/schemas/OpportunityProjection"
               - $ref: "#/components/schemas/LeadProjection"
               - $ref: "#/components/schemas/DynamicProjection"
@@ -8391,6 +8727,7 @@ components:
             oneOf:
               - $ref: "#/components/schemas/AccountProjection"
               - $ref: "#/components/schemas/ContactProjection"
+              - $ref: "#/components/schemas/QuoteProjection"
               - $ref: "#/components/schemas/OpportunityProjection"
               - $ref: "#/components/schemas/OpportunityContactRoleProjection"
               - $ref: "#/components/schemas/OpportunityHistoryProjection"
@@ -8400,6 +8737,7 @@ components:
               - $ref: "#/components/schemas/Product2Projection"
               - $ref: "#/components/schemas/Pricebook2Projection"
               - $ref: "#/components/schemas/PricebookEntryProjection"
+              - $ref: "#/components/schemas/QuoteLineItemProjection"
               - $ref: "#/components/schemas/CampaignProjection"
               - $ref: "#/components/schemas/CampaignMemberStatusProjection"
               - $ref: "#/components/schemas/CampaignMemberProjection"
@@ -8523,7 +8861,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -8992,7 +9330,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -11289,6 +11627,14 @@ components:
       type: object
       additionalProperties: false
       properties:
+        SyncedQuoteId:
+          description: Set to a quote on this opportunity to start sync, or clear to stop. Synced lines mirror Quantity, UnitPrice, Discount, ServiceDate and SortOrder.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: assumed
         CampaignId:
           type:
           - string
@@ -11372,6 +11718,24 @@ components:
       type: object
       additionalProperties: false
       properties:
+        Quotes:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+        SyncedQuote:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        SyncedQuoteId:
+          description: Set to a quote on this opportunity to start sync, or clear to stop. Synced lines mirror Quantity, UnitPrice, Discount, ServiceDate and SortOrder.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: assumed
         CampaignId:
           type:
           - string
@@ -11552,6 +11916,14 @@ components:
       type: object
       additionalProperties: false
       properties:
+        SyncedQuoteId:
+          description: Set to a quote on this opportunity to start sync, or clear to stop. Synced lines mirror Quantity, UnitPrice, Discount, ServiceDate and SortOrder.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: assumed
         CampaignId:
           type:
           - string
@@ -11889,6 +12261,11 @@ components:
       required:
       - attributes
       properties:
+        QuoteLineItems:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         attributes:
           $ref: '#/components/schemas/Product2Attributes'
         PricebookEntries:
@@ -12058,6 +12435,11 @@ components:
       required:
       - attributes
       properties:
+        Quotes:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         attributes:
           $ref: '#/components/schemas/Pricebook2Attributes'
         PricebookEntries:
@@ -12124,6 +12506,1429 @@ components:
           maxLength: 255
         IsActive:
           type: boolean
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuoteAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: Quote
+        url:
+          type: string
+    QuoteRead:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/QuoteAttributes'
+        Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Name:
+          type: string
+          maxLength: 255
+          x-source: assumed
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Pricebook2Id:
+          description: The candidate defaults the price book from the opportunity (assumed).
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Status:
+          description: The candidate defaults new quotes to Draft (assumed).
+          type:
+          - string
+          - 'null'
+          enum:
+          - Draft
+          - Needs Review
+          - In Review
+          - Approved
+          - Rejected
+          - Presented
+          - Accepted
+          - Denied
+          - null
+          x-source: documented
+        ExpirationDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+          x-source: documented
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteNumber:
+          description: System-generated. The eight-digit display format is assumed.
+          type: string
+          maxLength: 30
+          x-source: documented
+        IsSyncing:
+          type: boolean
+          x-source: documented
+        LineItemCount:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
+        Tax:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        ShippingHandling:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Subtotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        GrandTotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        BillingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        BillingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        BillingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        ShippingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        ShippingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        ShippingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        QuoteToName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteToState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        QuoteToCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        AdditionalName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        AdditionalState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        AdditionalCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuoteProjection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/QuoteAttributes'
+        Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Name:
+          type: string
+          maxLength: 255
+          x-source: assumed
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        AccountId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Pricebook2Id:
+          description: The candidate defaults the price book from the opportunity (assumed).
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Status:
+          description: The candidate defaults new quotes to Draft (assumed).
+          type:
+          - string
+          - 'null'
+          enum:
+          - Draft
+          - Needs Review
+          - In Review
+          - Approved
+          - Rejected
+          - Presented
+          - Accepted
+          - Denied
+          - null
+          x-source: documented
+        ExpirationDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+          x-source: documented
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteNumber:
+          description: System-generated. The eight-digit display format is assumed.
+          type: string
+          maxLength: 30
+          x-source: documented
+        IsSyncing:
+          type: boolean
+          x-source: documented
+        LineItemCount:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
+        Tax:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        ShippingHandling:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Subtotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        GrandTotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        BillingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        BillingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        BillingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        ShippingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        ShippingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        ShippingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        QuoteToName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteToState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        QuoteToCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        AdditionalName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        AdditionalState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        AdditionalCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalAddress:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/AddressValue'
+          x-source: documented
+        Opportunity:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Account:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Pricebook2:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Contact:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        QuoteLineItems:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    QuoteCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - Name
+      - OpportunityId
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+          x-source: assumed
+        OpportunityId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Pricebook2Id:
+          description: The candidate defaults the price book from the opportunity (assumed).
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Status:
+          description: The candidate defaults new quotes to Draft (assumed).
+          type:
+          - string
+          - 'null'
+          enum:
+          - Draft
+          - Needs Review
+          - In Review
+          - Approved
+          - Rejected
+          - Presented
+          - Accepted
+          - Denied
+          - null
+          x-source: documented
+        ExpirationDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+          x-source: documented
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Tax:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        ShippingHandling:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        BillingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        BillingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        BillingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        ShippingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        ShippingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteToState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        QuoteToCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        AdditionalState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        AdditionalCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuotePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Name:
+          type: string
+          maxLength: 255
+          x-source: assumed
+        Pricebook2Id:
+          description: The candidate defaults the price book from the opportunity (assumed).
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        ContactId:
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Status:
+          description: The candidate defaults new quotes to Draft (assumed).
+          type:
+          - string
+          - 'null'
+          enum:
+          - Draft
+          - Needs Review
+          - In Review
+          - Approved
+          - Rejected
+          - Presented
+          - Accepted
+          - Denied
+          - null
+          x-source: documented
+        ExpirationDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 32000
+          x-source: documented
+        Email:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        Phone:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Fax:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        Tax:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        ShippingHandling:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        BillingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        BillingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        BillingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        BillingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        BillingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ShippingCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        ShippingState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        ShippingPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        ShippingCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        QuoteToCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        QuoteToState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        QuoteToPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        QuoteToCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalName:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalStreet:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        AdditionalCity:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+          x-source: documented
+        AdditionalState:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+        AdditionalPostalCode:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          x-source: documented
+        AdditionalCountry:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+          x-source: documented
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuoteLineItemAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: QuoteLineItem
+        url:
+          type: string
+    QuoteLineItemRead:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/QuoteLineItemAttributes'
+        Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        QuoteId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Product2Id:
+          description: Read-only product from the price book entry.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: assumed
+        OpportunityLineItemId:
+          description: Read-only lookup. Linking the mirrored line during sync is assumed.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Quantity:
+          exclusiveMinimum: 0
+          description: The candidate requires a positive quantity (assumed).
+          type: number
+          x-source: documented
+        UnitPrice:
+          description: When omitted on create, the candidate uses the entry price (assumed).
+          type: number
+          x-source: documented
+        ListPrice:
+          description: Read-only list price. Sourcing the value from the entry is assumed.
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+          x-source: documented
+        Subtotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
+        LineNumber:
+          description: System-generated. The eight-digit display format is assumed.
+          type: string
+          maxLength: 30
+          x-source: documented
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuoteLineItemProjection:
+      type: object
+      additionalProperties: false
+      required:
+      - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/QuoteLineItemAttributes'
+        Id:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        QuoteId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Product2Id:
+          description: Read-only product from the price book entry.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: assumed
+        OpportunityLineItemId:
+          description: Read-only lookup. Linking the mirrored line during sync is assumed.
+          type:
+          - string
+          - 'null'
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+        Quantity:
+          exclusiveMinimum: 0
+          description: The candidate requires a positive quantity (assumed).
+          type: number
+          x-source: documented
+        UnitPrice:
+          description: When omitted on create, the candidate uses the entry price (assumed).
+          type: number
+          x-source: documented
+        ListPrice:
+          description: Read-only list price. Sourcing the value from the entry is assumed.
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+          x-source: documented
+        Subtotal:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        TotalPrice:
+          type:
+          - number
+          - 'null'
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
+        LineNumber:
+          description: System-generated. The eight-digit display format is assumed.
+          type: string
+          maxLength: 30
+          x-source: documented
+        Quote:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        PricebookEntry:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        Product2:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+        OpportunityLineItem:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+        ^[A-Za-z][A-Za-z0-9_]*__r$:
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ParentObject1'
+          - $ref: '#/components/schemas/ChildResult'
+    QuoteLineItemCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - QuoteId
+      - PricebookEntryId
+      - Quantity
+      properties:
+        QuoteId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+          description: The candidate assumes this lookup can only be set on create.
+        PricebookEntryId:
+          type: string
+          maxLength: 18
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+          x-source: documented
+          description: The candidate assumes this lookup can only be set on create.
+        Quantity:
+          exclusiveMinimum: 0
+          description: The candidate requires a positive quantity (assumed).
+          type: number
+          x-source: documented
+        UnitPrice:
+          description: When omitted on create, the candidate uses the entry price (assumed).
+          type: number
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__c$:
+          $ref: '#/components/schemas/FieldValue'
+    QuoteLineItemPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        Quantity:
+          exclusiveMinimum: 0
+          description: The candidate requires a positive quantity (assumed).
+          type: number
+          x-source: documented
+        UnitPrice:
+          description: When omitted on create, the candidate uses the entry price (assumed).
+          type: number
+          x-source: documented
+        Discount:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+          x-source: documented
+        Description:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: documented
+        ServiceDate:
+          type:
+          - string
+          - 'null'
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          x-source: documented
+        SortOrder:
+          type:
+          - integer
+          - 'null'
+          x-source: documented
       patternProperties:
         ^[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: '#/components/schemas/FieldValue'
@@ -13057,6 +14862,11 @@ components:
       required:
       - attributes
       properties:
+        QuoteLineItems:
+          x-source: assumed
+          anyOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/ChildResult'
         attributes:
           $ref: '#/components/schemas/PricebookEntryAttributes'
         OpportunityLineItems:

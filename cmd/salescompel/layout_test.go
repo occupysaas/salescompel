@@ -69,7 +69,7 @@ func TestLayoutCommands(t *testing.T) {
 	wantLayouts := []string{
 		"\tAccount\tAccount Layout\tStandard User", "\tCampaign\tCampaign Layout",
 		"\tContact\tContact Layout", "\tLead\tLead Layout", "\tOpportunity\tOpportunity Layout",
-		"\tPricebook2\tPrice Book Layout", "\tProduct2\tProduct Layout",
+		"\tPricebook2\tPrice Book Layout", "\tProduct2\tProduct Layout", "\tQuote\tQuote Layout",
 	}
 	if len(lines) != len(wantLayouts) {
 		t.Fatalf("list %q", after)

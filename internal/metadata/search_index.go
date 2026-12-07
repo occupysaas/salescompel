@@ -10,6 +10,12 @@ import (
 // F7 excludes picklists; stored, long and rich text never contribute terms.
 func SearchIndexField(o Object, f Field) searchindex.Field {
 	out := searchindex.Field{ID: f.ID, Column: f.Column}
+	if o.Name == "Quote" {
+		if f.Name == "Name" || f.Name == "QuoteNumber" {
+			out.Class = searchindex.ClassName
+		}
+		return out
+	}
 	if f.Calculated || f.HTMLFormatted || f.Kind().Stored() || f.Kind() == fieldtype.LongTextArea {
 		return out
 	}

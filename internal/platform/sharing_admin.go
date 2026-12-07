@@ -55,7 +55,7 @@ func recordObject(snap metadata.Snapshot, name string) (metadata.Object, error) 
 // refuseUnshared refuses an object on which a sharing setting does nothing:
 // one that follows its opportunity, and one without an owner or a parent.
 func refuseUnshared(o metadata.Object) error {
-	if policy.CampaignChild(o.Name) || o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" || o.Name == "OpportunityLineItem" {
+	if policy.CampaignChild(o.Name) || o.Name == "OpportunityContactRole" || o.Name == "OpportunityHistory" || o.Name == "OpportunityLineItem" || o.Name == "Quote" || o.Name == "QuoteLineItem" {
 		return fmt.Errorf("%s is controlled by its parent and is always ControlledByParent", o.Name)
 	}
 	if _, ok := policy.ControllingField(o); ok {

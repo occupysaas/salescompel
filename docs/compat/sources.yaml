@@ -853,3 +853,51 @@ sources:
     version: Public v65.0 API observations recorded 2026-12-05, Base Edition trial
     claim: "Campaign metadata, member and status writes, totals, conversion and administrator access"
     extraction: documentation-reviewed
+  - id: plan53-quote-object-reference
+    url: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_quote.htm
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Quote fields, OpportunityId create-only, QuoteNumber, IsSyncing, LineItemCount, Discount formula; 403 to the reader, search extracts only"
+    extraction: reverify
+  - id: plan53-quotelineitem-object-reference
+    url: https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_quotelineitem.htm
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "QuoteLineItem fields, Subtotal and TotalPrice read-only formulas, OpportunityLineItemId, SortOrder, Product2Id; 403 to the reader, search extracts only"
+    extraction: reverify
+  - id: plan53-quote-field-reference
+    url: https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-quote.html
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Quote field labels and types; 403 to the reader, search extracts only"
+    extraction: reverify
+  - id: plan53-quotes-help-fields
+    url: https://help.salesforce.com/s/articleView?id=sf.quotes_fields.htm&language=en_US&type=5
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Quote Status options, Subtotal, Discount, Total Price, Grand Total, Tax, Shipping, Line Items, Syncing; first 100,000 characters read"
+    extraction: documentation-reviewed
+  - id: plan53-quotes-help-sync
+    url: https://help.salesforce.com/s/articleView?id=sf.quotes_synch.htm&language=en_US&type=5
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Start and stop sync, one synced quote, price book and Amount mapping, mapped line item fields; first 100,000 characters read"
+    extraction: documentation-reviewed
+  - id: plan53-quotes-help-sync-overview
+    url: https://help.salesforce.com/s/articleView?id=sf.quotes_synch_overview.htm&language=en_US&type=5
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "How syncing works, sort order, replacing the synced quote, deleting ends sync, Amount not editable; first 100,000 characters read"
+    extraction: documentation-reviewed
+  - id: plan53-quotes-help-considerations
+    url: https://help.salesforce.com/s/articleView?id=sf.quotes_considerations_for_creating.htm&language=en_US&type=5
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Opportunity products copied by New Quote only, API creates copy nothing, active price book, custom fields do not sync; first 100,000 characters read"
+    extraction: documentation-reviewed
+  - id: plan53-quotes-key-prefix-list
+    url: https://help.salesforce.com/apex/HTViewSolution?id=000005995
+    accessedAt: 2026-12-06
+    version: version-sensitive; pin to reference org (not available, G53-01)
+    claim: "Key prefixes 0QL QuoteLineItem, 0QD QuoteDocument, 0Q0 listed as Quote Doc; read in a mirror, no row named Quote"
+    extraction: reverify

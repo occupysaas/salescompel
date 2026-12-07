@@ -147,6 +147,12 @@ func manifest() []change {
 	}
 	sum17 := sha256.Sum256(sql17)
 	m = append(m, change{Entry{17, "campaigns", hex.EncodeToString(sum17[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql17)); return e }})
+	sql18, err := sources.ReadFile("migrations/0018_quotes.sql")
+	if err != nil {
+		panic("migration: embedded 0018_quotes.sql unreadable")
+	}
+	sum18 := sha256.Sum256(sql18)
+	m = append(m, change{Entry{18, "quotes", hex.EncodeToString(sum18[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql18)); return e }})
 	return m
 
 }

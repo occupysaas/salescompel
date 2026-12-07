@@ -112,7 +112,13 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		}
 		return s.parent(alias, col, po, LevelRead, depth)
 	}
-	if strings.EqualFold(obj.Name, "OpportunityContactRole") || strings.EqualFold(obj.Name, "OpportunityHistory") || strings.EqualFold(obj.Name, "OpportunityLineItem") {
+	switch strings.ToLower(obj.Name) {
+	case "quote", "quotelineitem":
+		if level == LevelDelete {
+			level = LevelEdit
+		}
+		fallthrough
+	case "opportunitycontactrole", "opportunityhistory", "opportunitylineitem":
 		f, ok := policy.ControllingField(obj)
 		po, found := s.object(firstOf(f.ReferenceTo))
 		if !ok || !found {

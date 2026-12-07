@@ -210,7 +210,7 @@ Tax Rates · Tax Treatment Items · Tax Treatments · User Provisioning Requests
 Video Call Participants · Video Calls · Voice Calls · Work Plan Templates ·
 Work Plans · Work Step Templates · Your Account
 
-## SalesCompel implementation status (2026-12-05)
+## SalesCompel implementation status (2026-12-06)
 
 Plan 37 makes **Sales → Leads** live when the caller's queryable catalog
 includes Lead. It opens `/o/Lead`, with create/detail routes, a status path
@@ -242,6 +242,10 @@ Price Book) are not implemented. See the
 Plan 41 makes **Campaigns** live under Sales and Marketing. Both entries open
 `/o/Campaign`, where users can list and create campaigns. Lead and Contact
 pages offer Add to Campaign and Campaign History. [Plan 41 record](../plan-41-campaigns.md).
+
+Plan 53 makes **Sales → Quotes** live at `/o/Quote` when the caller can query
+Quote. Opportunity pages offer New Quote, and quote pages offer Start Sync
+and Stop Sync. [Plan 53 record](../plan-53-quotes.md).
 
 ## Next steps
 

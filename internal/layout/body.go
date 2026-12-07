@@ -52,12 +52,21 @@ func DefaultBody(object string) Body {
 	case "Lead":
 		b.Detail = []Section{section("Lead Information", 2, "Name", "Company", "Status", "OwnerId", "Title", "Email", "Phone", "Website", "LeadSource", "Industry", "Rating", "AnnualRevenue", "NumberOfEmployees"), section("Address Information", 2, "Street", "City", "State", "PostalCode", "Country"), section("Description Information", 1, "Description")}
 	case "Opportunity":
-		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id", "CampaignId"), section("Description Information", 1, "Description")}
+		b.Detail = []Section{section("Opportunity Information", 2, "Name", "AccountId", "OwnerId", "CloseDate", "StageName", "Probability", "Amount", "Type", "LeadSource", "NextStep", "Pricebook2Id", "CampaignId", "SyncedQuoteId"), section("Description Information", 1, "Description")}
 		b.Related = []RelatedList{
 			{Relationship: "OpportunityLineItems", Columns: []string{"Name", "Quantity", "UnitPrice", "TotalPrice"}, Sort: "Name", Limit: 5},
 			{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
 			{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
+			{Relationship: "Quotes", Columns: []string{"QuoteNumber", "Name", "Status", "IsSyncing", "GrandTotal", "ExpirationDate"}, Sort: "QuoteNumber", Limit: 5},
 		}
+	case "Quote":
+		b.Detail = []Section{
+			section("Quote Information", 2, "Name", "QuoteNumber", "OpportunityId", "Status", "ExpirationDate", "IsSyncing", "AccountId", "Pricebook2Id", "Description"),
+			section("Totals", 2, "Subtotal", "Discount", "TotalPrice", "Tax", "ShippingHandling", "GrandTotal", "LineItemCount"),
+			section("Prepared For", 2, "ContactId", "Email", "Phone", "Fax"),
+			section("Address Information", 2, "BillingName", "BillingAddress", "ShippingName", "ShippingAddress", "QuoteToName", "QuoteToAddress", "AdditionalName", "AdditionalAddress"),
+		}
+		b.Related = []RelatedList{{Relationship: "QuoteLineItems", Columns: []string{"Product2Id", "Quantity", "UnitPrice", "Discount", "TotalPrice"}, Sort: "LineNumber", Limit: 5}}
 	case "Campaign":
 		b.Detail = []Section{section("Campaign Information", 2, "Name", "OwnerId", "ParentId", "Type", "Status", "IsActive", "StartDate", "EndDate", "ExpectedRevenue", "BudgetedCost", "ActualCost", "ExpectedResponse", "NumberSent", "Description"), section("Campaign Totals", 2, "NumberOfLeads", "NumberOfConvertedLeads", "NumberOfContacts", "NumberOfResponses", "NumberOfOpportunities", "NumberOfWonOpportunities", "AmountAllOpportunities", "AmountWonOpportunities")}
 		b.Related = []RelatedList{
