@@ -137,7 +137,7 @@ func TestLayoutSkipsMissingAndUnreadableItems(t *testing.T) {
 	}
 }
 
-func TestDescribeLayoutsRecordType(t *testing.T) {
+func TestDescribeLayoutsByRecordType(t *testing.T) {
 	f := newReadFixture(t)
 	code, body := f.do("GET", "sobjects/Account/describe/layouts/012000000000000AAA", "", false)
 	if code != 200 {
@@ -148,6 +148,18 @@ func TestDescribeLayoutsRecordType(t *testing.T) {
 	if stringJSON(single) != stringJSON(collection) {
 		t.Fatal(single, collection)
 	}
+	id := rtFixture(t, f, "Account", true, true, false)
+	code, body = f.do("GET", "sobjects/Account/describe/layouts/"+id, "", false)
+	if code != 200 || stringJSON(body) != stringJSON(collection) {
+		t.Fatal(code, body)
+	}
+	code, body = f.do("GET", "sobjects/Account/describe/layouts/"+id[:15], "", false)
+	if code != 200 || stringJSON(body) != stringJSON(collection) {
+		t.Fatal(code, body)
+	}
+	other := rtFixture(t, f, "Contact", true, true, false)
+	code, body = f.do("GET", "sobjects/Account/describe/layouts/"+other, "", false)
+	wantFailure(t, "other object", code, body, 404, "NOT_FOUND")
 	for _, suffix := range []string{"/012000000000001AAA", "/012000000000000AAA/extra"} {
 		code, body = f.do("GET", "sobjects/Account/describe/layouts"+suffix, "", false)
 		wantFailure(t, suffix, code, body, 404, "NOT_FOUND")

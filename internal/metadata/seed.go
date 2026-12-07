@@ -179,7 +179,8 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 }
 
 var systemFields = map[string]bool{
-	"id": true, "createddate": true, "createdbyid": true, "lastmodifieddate": true,
+	"recordtypeid": true,
+	"id":           true, "createddate": true, "createdbyid": true, "lastmodifieddate": true,
 	"lastmodifiedbyid": true, "systemmodstamp": true, "isdeleted": true,
 }
 

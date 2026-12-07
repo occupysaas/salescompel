@@ -17,10 +17,29 @@ func TestMetadataUpgrade(t *testing.T) {
 	if err := up(ctx, old, manifest()[:18]); err != nil {
 		t.Fatal(err)
 	}
+	productExec(t, old, "INSERT INTO public.tenants(id) VALUES('upgrade')")
 	for _, p := range []*pgxpool.Pool{old, fresh} {
 		if err := Up(ctx, p); err != nil {
 			t.Fatal(err)
 		}
+	}
+	seedTenant(t, fresh, "fresh")
+	catalog := func(p *pgxpool.Pool, tenant string) []string {
+		rows, e := p.Query(ctx, `SELECT jsonb_build_array(o.api_name,o.label,o.plural_label,o.standard,o.physical_schema,o.physical_table,o.prefix,o.searchable,f.api_name,f.physical_column,f.definition,f.ordinal)::text
+ FROM sc_catalog.objects o JOIN sc_catalog.fields f ON f.tenant_id=o.tenant_id AND f.object_id=o.id
+ WHERE o.tenant_id=$1 AND o.api_name='RecordType' ORDER BY f.ordinal`, tenant)
+		if e != nil {
+			t.Fatal(e)
+		}
+		values, e := pgx.CollectRows(rows, pgx.RowTo[string])
+		if e != nil {
+			t.Fatal(e)
+		}
+		return values
+	}
+	got, want := catalog(old, "upgrade"), catalog(fresh, "fresh")
+	if len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Fatalf("RecordType catalog differs: %v versus %v", got, want)
 	}
 	for _, table := range metadataTables {
 		snapshot := func(p *pgxpool.Pool) []string {

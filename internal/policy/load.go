@@ -54,12 +54,21 @@ var ErrUnknownRole = errors.New("unknown provisioned role")
 // roleProfiles maps a provisioned token's stored role to its seeded profile.
 var roleProfiles = map[string]string{"admin": "System Administrator", "restricted": "Standard User"}
 
+// ProvisionedProfile returns the seeded profile used by a static-token role.
+func ProvisionedProfile(role string) (string, error) {
+	name, ok := roleProfiles[role]
+	if !ok {
+		return "", ErrUnknownRole
+	}
+	return name, nil
+}
+
 // RoleProfilePermissions gives a provisioned (static-token) principal the
 // permissions of the seeded profile its role maps to, and the revision.
 func RoleProfilePermissions(ctx context.Context, q Querier, tenant, role string) (Permissions, int64, error) {
-	profile, ok := roleProfiles[role]
-	if !ok {
-		return Permissions{}, 0, ErrUnknownRole
+	profile, e := ProvisionedProfile(role)
+	if e != nil {
+		return Permissions{}, 0, e
 	}
 	rev, e := Revision(ctx, q, tenant)
 	if e != nil {

@@ -375,7 +375,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) == 3 && parts[2] == "describe" {
 			if method(w, r, "GET") {
-				d, dErr := records.Describe(p, object)
+				d, dErr := s.Describe(ctx, p, object)
 				if dErr != nil {
 					writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
 					return
