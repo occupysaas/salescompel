@@ -137,7 +137,7 @@ func TestLayoutSkipsMissingAndUnreadableItems(t *testing.T) {
 	}
 }
 
-func TestDescribeLayoutsRecordType(t *testing.T) {
+func TestDescribeLayoutsByRecordType(t *testing.T) {
 	f := newReadFixture(t)
 	code, body := f.do("GET", "sobjects/Account/describe/layouts/012000000000000AAA", "", false)
 	if code != 200 {
@@ -147,6 +147,11 @@ func TestDescribeLayoutsRecordType(t *testing.T) {
 	collection := layoutResponse(t, f)["layouts"].([]any)[0]
 	if stringJSON(single) != stringJSON(collection) {
 		t.Fatal(single, collection)
+	}
+	id := rtFixture(t, f, "Account", true, true, false)
+	code, body = f.do("GET", "sobjects/Account/describe/layouts/"+id, "", false)
+	if code != 200 || stringJSON(body) != stringJSON(collection) {
+		t.Fatal(code, body)
 	}
 	for _, suffix := range []string{"/012000000000001AAA", "/012000000000000AAA/extra"} {
 		code, body = f.do("GET", "sobjects/Account/describe/layouts"+suffix, "", false)

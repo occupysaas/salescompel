@@ -100,6 +100,9 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	if err != nil {
 		return "", err
 	}
+	if err = applyRecordType(ctx, db, p, object, data, true); err != nil {
+		return "", err
+	}
 	data, err = normalizeReferences(p, object, data)
 	if err != nil {
 		return "", err
@@ -194,6 +197,9 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	}
 	data, err = canonicalFields(p, object, data)
 	if err != nil {
+		return err
+	}
+	if err = applyRecordType(ctx, db, p, object, data, false); err != nil {
 		return err
 	}
 	data, err = normalizeReferences(p, object, data)

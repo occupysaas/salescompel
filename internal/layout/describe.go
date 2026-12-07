@@ -7,7 +7,7 @@ import (
 	"salescompel/internal/records"
 )
 
-const MasterRecordTypeID = "012000000000000AAA"
+const MasterRecordTypeID = metadata.MasterRecordTypeID
 
 // GeneratedLayoutID is a stable placeholder, not a stored layout identifier.
 const GeneratedLayoutID = "00h000000000000AAA"

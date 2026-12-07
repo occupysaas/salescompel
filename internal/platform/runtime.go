@@ -123,7 +123,14 @@ func (s *Store) within(ctx context.Context, p Principal, fn func(*Store, Princip
 }
 func (s *Store) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object
-	e := s.within(ctx, p, func(_ *Store, p Principal) error { var e error; out, e = records.Describe(p, object); return e })
+	e := s.within(ctx, p, func(store *Store, p Principal) error {
+		var e error
+		out, e = records.Describe(p, object)
+		if e == nil {
+			out.RecordTypeInfos, e = records.RecordTypeInfos(ctx, store.tx, p.Tenant, p.User, out.Name)
+		}
+		return e
+	})
 	return out, e
 }
 func (s *Store) Catalog(ctx context.Context, p Principal) (metadata.Snapshot, error) {

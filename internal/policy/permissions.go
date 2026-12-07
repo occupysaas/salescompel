@@ -113,7 +113,7 @@ func parentLimitedAccess(a, parent ObjectAccess) ObjectAccess {
 // permissions (an inactive or unknown user) read nothing. Writes follow the
 // setup write rules in internal/records.
 func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
-	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "LeadStatus") || metadata.IsSharingSetupObject(object)
+	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "RecordType") || strings.EqualFold(object, "LeadStatus") || metadata.IsSharingSetupObject(object)
 	if metadata.IsShareObject(object) {
 		// Every API user reads and writes share rows; the share rules
 		// (internal/records) decide which rows and writes (D34-04).
