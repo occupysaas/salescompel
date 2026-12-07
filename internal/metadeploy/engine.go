@@ -16,6 +16,7 @@ type Snapshot struct {
 	Tx          pgx.Tx
 	Files       map[string][]byte
 	whole       map[string]bool
+	layouts     map[string]bool
 	RecordTypes map[string]string
 }
 type Step struct {

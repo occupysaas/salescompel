@@ -62,6 +62,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		}
 	}
 	if remove == nil {
+		if m, step, ok := destructiveSetup(ctx, s, c); ok {
+			return m, step
+		}
 		var exists bool
 		err := s.Tx.QueryRow(ctx, "select exists(select from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3)", s.Tenant, c.Type, c.FullName).Scan(&exists)
 		if err != nil {
