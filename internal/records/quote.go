@@ -43,9 +43,11 @@ func quoteBefore(ctx context.Context, db database, p Principal, op, id string, d
 			return nil
 		}
 		var old string
-		var lines bool
-		err := db.QueryRow(ctx, `SELECT coalesce(pricebook2_id,''),EXISTS(SELECT FROM public.quote_line_items WHERE tenant_id=$1 AND quote_id=$2)
- FROM public.quotes WHERE tenant_id=$1 AND id=$2`, p.Tenant, id).Scan(&old, &lines)
+		var lines, parentLines bool
+		var parentBook *string
+		err := db.QueryRow(ctx, `SELECT coalesce(q.pricebook2_id,''),o.pricebook2_id,o.has_opportunity_line_item,EXISTS(SELECT FROM public.quote_line_items WHERE tenant_id=$1 AND quote_id=$2)
+ FROM public.quotes q JOIN public.opportunities o ON o.tenant_id=q.tenant_id AND o.id=q.opportunity_id
+ WHERE q.tenant_id=$1 AND q.id=$2`, p.Tenant, id).Scan(&old, &parentBook, &parentLines, &lines)
 		if err != nil {
 			return dbError(err)
 		}
@@ -54,9 +56,11 @@ func quoteBefore(ctx context.Context, db database, p Principal, op, id string, d
 			return lineProblem("The price book cannot change while the quote has products", "Pricebook2Id")
 		}
 		if next != "" {
-			return checkPricebook(ctx, db, p, next, old != next)
+			if err := checkPricebook(ctx, db, p, next, old != next); err != nil {
+				return err
+			}
 		}
-		return nil
+		return quoteBookMatchesOpportunity(book, parentBook, parentLines)
 	}
 	opportunity := data["OpportunityId"].(string)
 	if err := lineOpportunityAccess(ctx, db, p, opportunity, true); err != nil {
@@ -87,6 +91,10 @@ func quoteBefore(ctx context.Context, db database, p Principal, op, id string, d
 			return err
 		}
 	}
+	return quoteBookMatchesOpportunity(book, parentBook, lines)
+}
+
+func quoteBookMatchesOpportunity(book any, parentBook *string, lines bool) error {
 	if lines && parentBook != nil && book != *parentBook {
 		return lineProblem("The quote's price book must match the opportunity's price book", "Pricebook2Id")
 	}

@@ -201,7 +201,7 @@ DiscountAmount are not, as no other object here has them (G53-08).
 | D53-10 | assumed | Lock order opportunity, quote, quote lines, opportunity lines. |
 | D53-11 | assumed | Quote number is a per-tenant counter, eight digits zero-padded, never reused. Auto-generated and read only documented; format not. |
 | D53-12 | assumed | Quote searchable (Name, QuoteNumber) with All Quotes; QuoteLineItem neither. |
-| D53-13 | assumed | Fixed `FIELD_INTEGRITY_EXCEPTION` messages for six cases (below). No public page quotes them. |
+| D53-13 | assumed | Fixed `FIELD_INTEGRITY_EXCEPTION` messages for seven cases (below). No public page quotes them. |
 
 Assumed refusal messages (D53-13):
 
@@ -213,6 +213,7 @@ Assumed refusal messages (D53-13):
 | Quote price book changes while the quote has lines | Pricebook2Id | `The price book cannot change while the quote has products` |
 | Quote line entry not in the quote's price book | PricebookEntryId | `The price book entry is not in the quote's price book` |
 | Quote line on a quote without a price book | PricebookEntryId | `Choose a price book for the quote before adding products` |
+| Negative quote line quantity | Quantity | `Quantity must be positive` |
 
 ## Gaps
 

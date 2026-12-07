@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"errors"
+	"maps"
 	"math/big"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,16 @@ func init() {
 }
 
 func quoteLinePrice(stored *lineValues, sent map[string]any) (*linePrice, error) {
+	if _, unitSent := sent["UnitPrice"]; stored != nil && !unitSent {
+		_, quantitySent := sent["Quantity"]
+		_, discountSent := sent["Discount"]
+		if !quantitySent && !discountSent {
+			return nil, nil
+		}
+		// Quote line totals are derived only from the sales price.
+		sent = maps.Clone(sent)
+		sent["UnitPrice"] = stored.unitPrice
+	}
 	price, err := linePrices(stored, sent)
 	if err != nil || price == nil {
 		return price, err
@@ -47,9 +58,8 @@ func lockQuoteLine(ctx context.Context, db database, p Principal, id string) (*l
 		return nil, err
 	}
 	var line lineValues
-	err := db.QueryRow(ctx, `SELECT quantity::text,coalesce(discount,0)::text,unit_price::text,
- coalesce(total_exact,unit_price*quantity*(1-coalesce(discount,0)/100))::text
- FROM public.quote_line_items WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE`, p.Tenant, id).Scan(&line.quantity, &line.discount, &line.unitPrice, &line.totalExact)
+	err := db.QueryRow(ctx, `SELECT quantity::text,coalesce(discount,0)::text,unit_price::text
+ FROM public.quote_line_items WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE`, p.Tenant, id).Scan(&line.quantity, &line.discount, &line.unitPrice)
 	return &line, dbError(err)
 }
 
@@ -79,6 +89,7 @@ func quoteLineReferences(ctx context.Context, db database, p Principal, data map
 			return err
 		}
 	}
+	// Check access before locking, then recheck because sharing can change while we wait.
 	if err := checkLookups(ctx, db, p, "QuoteLineItem", data); err != nil {
 		return err
 	}

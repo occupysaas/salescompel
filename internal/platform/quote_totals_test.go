@@ -74,3 +74,40 @@ func TestQuoteTotalsConcurrent(t *testing.T) {
 	wantQuoteTotals(t, f, q, "20|799.60|10.01|719.60|719.60")
 	wantStored(t, f, "fresh sum", "SELECT concat_ws('|',count(*),sum(subtotal),sum(total_price)) FROM quote_line_items WHERE tenant_id=$1 AND quote_id=$2", q, "20|799.60|719.60")
 }
+
+func TestQuoteQuantityRepricesLineAndQuote(t *testing.T) {
+	f := newWriteFixture(t)
+	s := newLineShop(t, f)
+	for _, tc := range []struct {
+		name, initialDiscount     string
+		update                    map[string]any
+		subtotal, total, discount string
+	}{
+		{"quantity", "0", numberData("Quantity", "3"), "300.00", "300.00", "0.00"},
+		{"quantity and discount", "0", numberData("Quantity", "4", "Discount", "25"), "400.00", "300.00", "25.00"},
+		{"fully discounted quantity", "100", numberData("Quantity", "2"), "200.00", "0.00", "100.00"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := makeQuote(t, f, s, s.standard)
+			id := mustCreate(t, f, f.user, "QuoteLineItem", quoteLineData(q, s.entry, "Quantity", "1", "UnitPrice", "100", "Discount", tc.initialDiscount))
+			if err := updateAs(t, f, f.user, "QuoteLineItem", id, tc.update); err != nil {
+				t.Fatal(err)
+			}
+			wantStored(t, f, "line", "SELECT concat_ws('|',unit_price,subtotal,total_price) FROM quote_line_items WHERE tenant_id=$1 AND id=$2", id, "100.00|"+tc.subtotal+"|"+tc.total)
+			wantQuoteTotals(t, f, q, "1|"+tc.subtotal+"|"+tc.discount+"|"+tc.total+"|"+tc.total)
+		})
+	}
+}
+func TestQuoteDiscountClampsRoundingDifference(t *testing.T) {
+	f := newWriteFixture(t)
+	s := newLineShop(t, f)
+	q := makeQuote(t, f, s, s.standard)
+	id := mustCreate(t, f, f.user, "QuoteLineItem", quoteLineData(q, s.entry, "Quantity", "3", "UnitPrice", "33.33"))
+	if _, err := f.s.pool.Exec(t.Context(), "UPDATE quote_line_items SET total_price=100,total_exact=100 WHERE tenant_id=$1 AND id=$2", f.tenant, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := updateAs(t, f, f.user, "Quote", q, numberData("Tax", "2")); err != nil {
+		t.Fatal(err)
+	}
+	wantQuoteTotals(t, f, q, "1|99.99|0.00|100.00|102.00")
+}
