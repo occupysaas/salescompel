@@ -53,7 +53,7 @@ const lookup = (name: string, object: string): Field => ({ name, type: 'referenc
           @update:model-value="state.ownerId = String($event)" :disabled="state.saving" :readonly="false" :creating="true" :display="''" :locale="language" currency="USD" :lookup-options="state.lookupOptions.User ?? []" />
       </fieldset>
     </form>
-    <p v-else-if="!state.loading && !state.error" role="status">{{ t('lead.unavailable') }}</p>
+    <p v-else-if="!state.loading && !state.error && !state.result" role="status">{{ t('lead.unavailable') }}</p>
     </section>
     <template #footer>
       <button type="button" :disabled="state.saving" @click="discard">{{ t('action.cancel') }}</button>

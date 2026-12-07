@@ -50,6 +50,10 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const explicitLabels = [...formHtml.matchAll(/<label for="([^"]+)">[^<]+<\/label>/g)];
     const associatedInputs = inputs.filter(([input]) => explicitLabels.some(([, id]) => input.includes(` id="${id}"`)));
     assert.ok(inputs.length >= 5); assert.equal(labelledInputs.length + associatedInputs.length, inputs.length);
+    // A successful convert does not announce "unavailable" while the modal closes.
+    Object.assign(conversion, { error: '', result: { accountId: 'a', contactId: 'c', opportunityId: null } });
+    assert.doesNotMatch(await renderForm(conversion), /Lead conversion is unavailable/);
+    conversion.result = null;
     conversion.opportunityCreateable = false;
     assert.doesNotMatch(await renderForm(conversion), /Opportunity name|aria-label="Opportunity"|type="checkbox"/i);
     state.record.ConvertedOpportunityId = null;
