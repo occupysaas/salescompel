@@ -14,10 +14,16 @@ var metadataTables = []string{"metadata_jobs", "metadata_components", "metadata_
 func TestMetadataUpgrade(t *testing.T) {
 	ctx := t.Context()
 	old, fresh := testPool(t), testPool(t)
-	if err := up(ctx, old, manifest()[:18]); err != nil {
+	// The upgraded tenant exists before the catalog migrations, so it has a
+	// catalog at 0018. The bare tenant is created afterwards and has none.
+	if err := up(ctx, old, manifest()[:1]); err != nil {
 		t.Fatal(err)
 	}
 	productExec(t, old, "INSERT INTO public.tenants(id) VALUES('upgrade')")
+	if err := up(ctx, old, manifest()[:18]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, old, "INSERT INTO public.tenants(id) VALUES('bare')")
 	for _, p := range []*pgxpool.Pool{old, fresh} {
 		if err := Up(ctx, p); err != nil {
 			t.Fatal(err)
@@ -40,6 +46,13 @@ func TestMetadataUpgrade(t *testing.T) {
 	got, want := catalog(old, "upgrade"), catalog(fresh, "fresh")
 	if len(want) == 0 || !reflect.DeepEqual(got, want) {
 		t.Fatalf("RecordType catalog differs: %v versus %v", got, want)
+	}
+	if bare := catalog(old, "bare"); len(bare) != 0 {
+		t.Fatalf("a tenant without a catalog got RecordType rows: %d", len(bare))
+	}
+	var objects int
+	if e := old.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.objects WHERE tenant_id='bare'").Scan(&objects); e != nil || objects != 0 {
+		t.Fatalf("bare tenant catalog objects %d: %v", objects, e)
 	}
 	for _, table := range metadataTables {
 		snapshot := func(p *pgxpool.Pool) []string {
