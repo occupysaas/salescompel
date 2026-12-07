@@ -66,6 +66,16 @@ test('refresh keeps the selected view and temporary sort and re-queries the firs
   assert.match(compiled.at(-1)!, /listviews\/v2\/soql\?sort=Name&direction=DESC/);
   assert.equal(state.rows[0]?.Id, String(queries.length)); assert.equal(state.loading, false);
 });
+test('a failed refresh clears the stale rows so a deleted record is not left actionable; retry reloads', async () => {
+  let fail = false;
+  await setup(async () => fail ? Response.json([{ errorCode: 'SERVER_UNAVAILABLE' }], { status: 503 }) : Response.json({ records: [{ Id: 'deleted', Name: 'Gone' }, { Id: 'kept', Name: 'Kept' }] }));
+  const state = new ObjectListState(); await state.open('Thing__c');
+  assert.equal(state.rows.length, 2);
+  fail = true; await state.refresh();
+  assert.equal(state.error, 'SERVER_UNAVAILABLE'); assert.deepEqual(state.rows, []); assert.equal(state.hasMore, false); assert.equal(state.loading, false);
+  fail = false; await state.open('Thing__c');
+  assert.equal(state.error, ''); assert.equal(state.rows.length, 2);
+});
 test('name and lookup links use canonical public record URLs; null lookups have no link', () => {
   const name = { name: 'Name', type: 'string', nameField: true } as Field;
   const owner = { name: 'OwnerId', type: 'reference', relationshipName: 'Owner', referenceTo: ['User'] } as Field;

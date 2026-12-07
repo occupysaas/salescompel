@@ -77,14 +77,15 @@ export class ObjectListState {
     finally { if (version === this.version) this.loading = false; }
   }
   // Reloads the first page for the current view, sort and direction, keeping
-  // the rows on screen until the new page arrives.
+  // the rows on screen until the new page arrives. A failed reload drops them:
+  // they may hold a record that was just deleted or changed.
   async refresh(): Promise<void> {
     if (!this.description) return this.object ? this.open(this.object) : undefined;
     const version = ++this.version;
     this.buffered = []; this.next = ''; this.error = '';
     this.loading = true;
     try { await this.first(version); }
-    catch (e) { if (version === this.version) this.error = errorCode(e); }
+    catch (e) { if (version === this.version) { this.rows = []; this.error = errorCode(e); } }
     finally { if (version === this.version) this.loading = false; }
   }
   private resetPage(): void {
