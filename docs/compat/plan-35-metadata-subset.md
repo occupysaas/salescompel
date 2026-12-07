@@ -126,7 +126,9 @@ nothing.
 | Response `201 Created` with `{deployOptions, deployResult, id, validatedDeployRequestId}`. `deployResult` has every key, nullable ones as null, `done false`, `status Pending` | observed |
 | Poll `GET .../deployRequest/{id}?includeDetails=true` gives `200` and the same shape, `deployOptions` null. First poll after 0.2 s, then about every 1.0 s. Dates read `2026-12-07T06:33:09.000+0000` | observed |
 | `details` is `{componentFailures, componentSuccesses, retrieveResult, runTestResult}`; the failure text and line and column are the same as on SOAP | observed |
-| `entity_content` is the part name jsforce uses; the documentation example names a part `json`. Both are accepted | documented (jsforce, excerpt) |
+| The CLI sends the parts `entity_content` and `file` | observed |
+| The documentation example names the JSON part `json` | documented (excerpt) |
+| SalesCompel accepts both `entity_content` and `json` | assumed (SalesCompel decision) |
 | No SOAP, no `DeployOptions` XML and no SourceMember call on REST. Retrieve stays SOAP and was not re-run under REST | observed |
 
 ### describeMetadata and listMetadata
@@ -198,8 +200,10 @@ otherwise.
 | Deploy, retrieve, describeMetadata and listMetadata need `PermissionsModifyAllData` and `PermissionsApiEnabled` (SOAP `sf:INSUFFICIENT_ACCESS`, REST 403 `INSUFFICIENT_ACCESS`). Salesforce also accepts "Modify Metadata Through Metadata API Functions" (G35-06) | assumed |
 | Limits: a 39 MB compressed zip (40894464 bytes), 400 MB uncompressed (419430400 bytes) and 10,000 files. Jobs are kept 30 days | documented for 400 MB and 10,000 files (REST deploy excerpt); assumed for 39 MB and the 30 days |
 | Ids: deploy jobs `0Af`, retrieve jobs `09S` (observed); record types `012`; the Master record type is `012000000000000AAA` | observed for `0Af` and `09S`; assumed for the rest |
-| The SOAP endpoint is `/services/Soap/m/65.0` and the URL version is the highest the org lists in `GET /services/data` (observed for the CLI's choice) | observed |
-| `GET .../tooling/sobjects/SourceMember/describe` keeps answering 404 `NOT_FOUND`; the CLI depends on it to skip source tracking | observed |
+| The SOAP endpoint is `/services/Soap/m/65.0`, SalesCompel's choice | assumed |
+| The CLI picks the URL version as the highest the org lists in `GET /services/data`. Not observed: the CLI used 68.0, the trial org's maximum, and no `GET /services/data` call was captured | assumed (unobserved) |
+| The trial org's 404 `NOT_FOUND` on `GET .../tooling/sobjects/SourceMember/describe` was tolerated silently on the source-tracking retrieve path | observed |
+| SalesCompel keeps answering that 404, because the CLI depends on it to skip source tracking | assumed |
 | Profile mapping: `Admin` is System Administrator, `Standard` is Standard User, `ReadOnly` is Read Only; Minimum Access is `Minimum Access - Salesforce` | assumed |
 | Profile deploy is an overlay: only entries in the file change; a new profile starts from the Minimum Access baseline (API 60+) | documented (excerpt) |
 
@@ -259,7 +263,7 @@ directories and suffixes come from the observation and the jsforce schema.
 | CustomObjectTranslation | `objectTranslations`, `objectTranslation` | Stored (G35-08) | observed (one retrieved) |
 | Translations | `translations`, `translation` | Stored (G35-08). Not available in the trial org, so a wildcard retrieve returns the "not available" message there; SalesCompel lists it in describeMetadata and returns nothing and no message when nothing is stored | observed (unavailable in org), assumed (SalesCompel behavior) |
 | Any other type (ApexClass, Flow, CustomLabels and so on) | per `describeMetadata` | Stored | assumed |
-| Destructive changes | `destructiveChangesPre.xml`, `destructiveChanges.xml`, `destructiveChangesPost.xml` | Custom objects and fields are deleted through the existing deletes; a record type only if no record uses it; a permission set only if unassigned; a custom profile only if no user has it; a layout only if unassigned; a stored component is removed. Deleting a missing component is a Warning | documented (file names, excerpt), assumed (rules) |
+| Destructive changes | `destructiveChangesPre.xml`, `destructiveChanges.xml`, `destructiveChangesPost.xml` | Custom objects and fields are deleted through the existing deletes; a record type only if no record uses it; a permission set only if unassigned; a custom profile only if no user has it; a layout only if unassigned; a stored component is removed. Deleting a missing component is a Warning | documented (`destructiveChanges.xml` only, excerpt); assumed (`destructiveChangesPre.xml` and `destructiveChangesPost.xml`, which research tags as recalled, and the rules) |
 
 Deploy order: `destructiveChangesPre.xml`, custom objects, fields, record
 types, layouts, permission sets, profiles, stored types, then
@@ -275,7 +279,7 @@ Record types at the data level (assumed unless noted):
 - describe `recordTypeInfos` lists Master (`012000000000000AAA`, `master
   true`, always) and every record type with `active`, `available`,
   `defaultRecordTypeMapping`, `developerName`, `name`, `recordTypeId` and
-  `urls.layout`. The field names are `documented` (excerpt); the Master entry
+  `urls.layout`. The field names other than `urls.layout` are `documented` (excerpt); `urls.layout`, the Master entry
   and the default rules are `assumed`.
 
 ## Acceptance evidence
