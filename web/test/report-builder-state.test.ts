@@ -208,3 +208,22 @@ test('dirty is false after load, true after an edit and false after a successful
   s.label = 'Other'; assert.equal(s.dirty, true);
   s.cancel();
 });
+
+test('Save as moves focus to the copy form\'s first field', async t => {
+  const Vue = await import('vue');
+  const { createRouter, createMemoryHistory } = await import('vue-router');
+  const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
+  const server = await startServer(t);
+  const { BuilderState: State } = await server.ssrLoadModule('/src/analytics/builder-state.ts');
+  const state = new State();
+  state.fields = [field()]; state.label = 'Saved'; state.developerName = 'Saved';
+  Object.assign(state.definition, { object: 'Account', format: 'Tabular', columns: ['Name'] });
+  state.schedulePreview = () => {};
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] });
+  await router.push('/');
+  const { root, focused } = await mountSfc('/src/analytics/ReportBuilder.vue', { state }, t, server, app => { app.use(router); });
+  const saveAs = root.find('footer')[0]!.find('button').find(b => b.text === 'analytics.saveAs')!;
+  saveAs.props.onClick(); await Vue.nextTick(); await Vue.nextTick();
+  const first = root.find('form').at(-1)!.find('input')[0]!;
+  assert.equal(focused(), first);
+});

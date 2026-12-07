@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
@@ -22,9 +22,10 @@ const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await
 const state = reactive(props.state ?? new BuilderState());
 const column = ref(''), filter = ref(''), grouping = ref(''), measure = ref('');
 const currency = ref('USD');
-const copyOpen = ref(false);
+const copyOpen = ref(false), copyForm = ref<HTMLFormElement>();
 const copy = reactive({ label: '', developerName: '', folder: 'Private' as 'Private' | 'Public' });
-function openCopy() { copy.label = `${state.label} ${t('analytics.copy')}`; copy.developerName = `${state.developerName}_copy`; copy.folder = 'Private'; copyOpen.value = true; }
+function openCopy() { copy.label = `${state.label} ${t('analytics.copy')}`; copy.developerName = `${state.developerName}_copy`; copy.folder = 'Private'; copyOpen.value = true;
+  void nextTick(() => copyForm.value?.querySelector<HTMLInputElement>('input')?.focus()); }
 const sortDirection = computed({
   get: () => state.definition.sortDirection || 'ASC',
   set: (value: string) => { state.definition.sortDirection = value; },
@@ -108,7 +109,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
         <label>{{ t('analytics.sort') }}<select :aria-label="t('analytics.sort')" v-model="state.definition.sortPath" :disabled="state.isHidden(state.definition.sortPath)"><option value="">{{ t('analytics.none') }}</option><option v-for="path in [...new Set([...state.definition.columns, ...(state.isHidden(state.definition.sortPath) ? [state.definition.sortPath!] : [])])]" :key="path" :value="path">{{ label(path) }}</option></select></label>
         <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" v-model="sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
       </fieldset>
-      <form v-if="copyOpen" @submit.prevent="save(true)">
+      <form v-if="copyOpen" ref="copyForm" @submit.prevent="save(true)">
         <fieldset :disabled="state.saving">
           <legend>{{ t('analytics.saveAs') }}</legend>
           <label>{{ t('analytics.name') }}<input v-model="copy.label" required maxlength="80" /></label>
