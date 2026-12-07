@@ -24,6 +24,13 @@ const route = useRoute(),
 const open = ref(false),
   menuButton = ref<HTMLButtonElement>();
 const main = ref<HTMLElement>();
+const hideButton = ref<HTMLButtonElement>(),
+  showButton = ref<HTMLButtonElement>();
+async function setSidebar(collapsed: boolean) {
+  preferences.setSidebarCollapsed(collapsed);
+  await nextTick();
+  (collapsed ? showButton : hideButton).value?.focus();
+}
 const loadError = ref("");
 const names: Record<string, string> = {
   en_US: "English",
@@ -56,11 +63,19 @@ async function logout() {
 }
 </script>
 <template>
-  <div class="preview-app" @keydown.esc="open && close()">
+  <div class="preview-app" :class="{ 'p-sidebar-hidden': preferences.sidebarCollapsed }" @keydown.esc="open && close()">
     <a class="p-skip" href="#main" @click.prevent="main?.focus()">{{
       t("preview.skip")
     }}</a>
     <header class="p-header">
+      <button
+        ref="showButton"
+        class="p-sidebar-show"
+        aria-expanded="false"
+        aria-controls="app-nav"
+        :aria-label="t('app.showNavigation')"
+        @click="setSidebar(false)"
+      >☰</button>
       <RouterLink class="p-brand" to="/"
         >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
       >
@@ -100,14 +115,23 @@ async function logout() {
         class="p-menu"
         :aria-expanded="open"
         aria-controls="app-nav"
+        :aria-label="t(open ? 'preview.closeNav' : 'preview.openNav')"
         @click="open = !open"
-      >
-        {{ t(open ? "preview.closeNav" : "preview.openNav") }}
-      </button>
+      >☰</button>
     </header>
     <div class="p-frame">
       <aside id="app-nav" class="p-sidebar" :class="{ 'p-open': open }">
-        <div class="p-nav-label">{{ t("preview.workspace") }}</div>
+        <div class="p-sidebar-top">
+          <div class="p-nav-label">{{ t("preview.workspace") }}</div>
+          <button
+            ref="hideButton"
+            class="p-sidebar-hide flip-rtl"
+            aria-expanded="true"
+            aria-controls="app-nav"
+            :aria-label="t('app.hideNavigation')"
+            @click="setSidebar(true)"
+          >‹</button>
+        </div>
         <nav :aria-label="t('preview.navigation')">
           <ul class="p-nav-items">
             <NavItem

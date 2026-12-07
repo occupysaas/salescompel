@@ -275,5 +275,7 @@
   "lead.convertedStatus": "Status após a conversão",
   "lead.owner": "Proprietário do registro",
   "lead.unavailable": "A conversão de leads não está disponível.",
-  "lead.back": "Voltar ao lead"
+  "lead.back": "Voltar ao lead",
+  "app.hideNavigation": "Ocultar navegação",
+  "app.showNavigation": "Mostrar navegação"
 }

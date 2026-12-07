@@ -506,3 +506,33 @@
 .preview-app .p-sidebar .p-nav-children .p-nav-children .p-nav-planned {
   flex-wrap: wrap;
 }
+.p-sidebar-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+}
+.preview-app .p-sidebar-hide,
+.preview-app .p-sidebar-show {
+  display: none;
+}
+.preview-app .p-sidebar .p-nav-row > .p-nav-top {
+  color: var(--p-accent);
+  font-weight: 700;
+}
+@media (min-width: 721px) {
+  .preview-app .p-sidebar-hide {
+    display: block;
+    margin-inline-end: 16px;
+    padding: 2px 8px;
+  }
+  .preview-app.p-sidebar-hidden .p-sidebar-show {
+    display: block;
+    padding: 4px 10px;
+  }
+  .preview-app.p-sidebar-hidden .p-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview-app.p-sidebar-hidden .p-sidebar {
+    display: none;
+  }
+}

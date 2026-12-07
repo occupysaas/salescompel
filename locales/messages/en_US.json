@@ -330,5 +330,7 @@
   "lead.convertedStatus": "Converted status",
   "lead.owner": "Record owner",
   "lead.unavailable": "Lead conversion is unavailable.",
-  "lead.back": "Back to lead"
+  "lead.back": "Back to lead",
+  "app.hideNavigation": "Hide navigation",
+  "app.showNavigation": "Show navigation"
 }

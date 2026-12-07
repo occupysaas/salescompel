@@ -275,5 +275,7 @@
   "lead.convertedStatus": "Statut après conversion",
   "lead.owner": "Propriétaire de l’enregistrement",
   "lead.unavailable": "La conversion du prospect est indisponible.",
-  "lead.back": "Retour au prospect"
+  "lead.back": "Retour au prospect",
+  "app.hideNavigation": "Masquer la navigation",
+  "app.showNavigation": "Afficher la navigation"
 }

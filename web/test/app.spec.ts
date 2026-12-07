@@ -25,7 +25,6 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       expect(nav!.x).toBeGreaterThan(main!.x + main!.width / 2);
     }
     await screenshots(page, `home-${locale}`);
-    await page.locator('.p-nav-group').first().click();
     // Invoices has no object behind it, so it stays a planned entry.
     const invoicesText = messagesFor(locale)['preview.nav.invoices'];
     const invoices = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${invoicesText}$`) }) }).first();
@@ -97,6 +96,41 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
   });
 }
 
+test('the sidebar can be hidden and shown, and the choice survives a reload', async ({ page, users }) => {
+  await signIn(page, users.admin);
+  const hide = page.getByRole('button', { name: 'Hide navigation' });
+  await hide.click();
+  await expect(page.locator('#app-nav')).toBeHidden();
+  const show = page.getByRole('button', { name: 'Show navigation' });
+  await expect(show).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#app-nav')).toBeHidden();
+  await page.getByRole('button', { name: 'Show navigation' }).click();
+  await expect(page.locator('#app-nav')).toBeVisible();
+  await expect(hide).toBeFocused();
+});
+
+test('a collapsed group stays collapsed after a reload, and opens for its current page', async ({ page, users }) => {
+  await signIn(page, users.admin);
+  const sales = page.locator('.p-nav-group').first();
+  await expect(sales).toHaveAttribute('aria-expanded', 'true');
+  await sales.click();
+  await expect(sales).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(page.locator('.p-nav-group').first()).toHaveAttribute('aria-expanded', 'false');
+  await page.goto('/#/o/Lead');
+  await expect(page.locator('.p-nav-group').first()).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('nav a[href="#/o/Lead"]').first()).toHaveAttribute('aria-current', 'page');
+});
+
+test('the drawer button opens the navigation at 600px', async ({ page, users }) => {
+  await page.setViewportSize({ width: 600, height: 844 });
+  await signIn(page, users.admin);
+  await expect(page.locator('#app-nav')).toBeHidden();
+  await page.locator('button.p-menu').click();
+  await expect(page.locator('#app-nav')).toBeVisible();
+});
+
 test('application starts light when the browser prefers dark', async ({ page, users }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await signIn(page, users.admin);
@@ -123,7 +157,6 @@ for (const locale of ['en_US', 'iw']) {
     // Reach the Sales group and a real destination using Tab, without focus injection.
     await page.keyboard.press('Tab');
     await expect(page.locator('.p-nav-group').first()).toBeFocused();
-    await page.keyboard.press('Enter');
     const accounts = page.locator('nav a[href="#/o/Account"]').first();
     for (let tabs = 0; tabs < 12; tabs++) {
       if (await accounts.evaluate(element => element === document.activeElement)) break;
@@ -255,7 +288,6 @@ test('application works with blocked storage', async ({ browser, users }) => {
     await page.locator('header select').first().selectOption('iw');
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.locator('.p-nav-group').first().click();
     await page.locator('nav a[href="#/o/Account"]').first().click();
     await expect(page).toHaveURL(/#\/o\/Account$/);
     await expect(page.locator('main h1')).toBeVisible();

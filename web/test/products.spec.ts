@@ -33,7 +33,6 @@ for (const locale of ['en_US', 'iw']) test(`product journey ${locale}`, async ({
   await signIn(page, users.admin);
   await page.locator('header select').first().selectOption(locale);
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
-  await page.locator('.p-nav-group').first().click();
   await page.locator('nav a[href="#/o/Pricebook2"]').first().click();
   await settled(page, 'Price Books');
   await expect(page.locator(`a[href="#/r/Pricebook2/${standard}"]`)).toHaveCount(1);

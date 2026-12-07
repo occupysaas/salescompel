@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
       // Include expanded navigation so duplicate links and planned destinations are scanned.
       // With a modal open the navigation is inert behind it, so the scan covers the open dialog instead.
       if (modals.has(name)) await expect(page.getByRole('dialog').last()).toBeVisible();
-      else for (const button of await page.locator('.p-nav-group').all()) await button.click();
+      else for (const button of await page.locator('.p-nav-group[aria-expanded="false"]').all()) await button.click();
       const results = await new AxeBuilder({ page }).analyze();
       const failures = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
       await testInfo.attach('axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
@@ -61,6 +61,22 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
       expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
     });
   }
+}
+
+for (const language of ['en_US', 'iw']) {
+  test(`home with the sidebar hidden passes axe: ${language}`, async ({ page }) => {
+    await page.addInitScript(language => {
+      localStorage.setItem('salescompel.sidebar', 'collapsed');
+      localStorage.setItem('salescompel.locale', language);
+    }, language);
+    await publicApi(page, language);
+    await page.goto('/#/');
+    await expect(page.locator('main h1')).toBeVisible();
+    await expect(page.locator('#app-nav')).toBeHidden();
+    await expect(page.getByRole('button', { name: /^(Show navigation|הצגת הניווט)$/ })).toBeVisible();
+    const failures = (await new AxeBuilder({ page }).analyze()).violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+    expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+  });
 }
 
 test('an open record dialog and the edit form dialog over it pass axe', async ({ page }, testInfo) => {

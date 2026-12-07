@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BuilderState, granularities } from '../src/analytics/builder-state.ts';
@@ -114,12 +115,14 @@ test('builder renders limit buttons, locked hidden entries, date choices and all
     i18n.global.locale.value = 'en_US';
     const app = createSSRApp({ render: () => h(Builder, { state: hidden }) }); app.use(i18n); app.use(router);
     const html = await renderToString(app); assert.ok((html.match(/\(hidden field\)/g) ?? []).length >= 5); hidden.cancel();
+    const { installRouteModals } = await server.ssrLoadModule('/src/app/route-modal.ts');
+    installRouteModals(router, { describe: async () => ({ fields: [] }), history: { state: {}, replaceState() {} } });
     const { navigation, liveNavigation } = await import('../src/app/navigation.ts');
     const flatten = (items: any[]): any[] => items.flatMap(i => [i, ...flatten(i.children ?? [])]);
     const items = flatten(liveNavigation(navigation, [])).filter(i => i.key === 'analytics');
     for (const path of ['/analytics/reports/new', '/analytics/reports/r/edit', '/o/Account']) {
       await router.push(path);
-      const navApp = createSSRApp({ render: () => h('ul', items.map(item => h(NavItem, { item }))) }); navApp.use(i18n).use(router);
+      const navApp = createSSRApp({ render: () => h('ul', items.map(item => h(NavItem, { item }))) }); navApp.use(createPinia()).use(i18n).use(router);
       const navHTML = await renderToString(navApp);
       assert.equal((navHTML.match(/aria-current="page"/g) ?? []).length, path.startsWith('/analytics/') ? 1 : 0);
     }

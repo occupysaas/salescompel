@@ -278,5 +278,7 @@
   "lead.convertedStatus": "סטטוס לאחר ההמרה",
   "lead.owner": "בעל הרשומה",
   "lead.unavailable": "המרת הליד אינה זמינה.",
-  "lead.back": "חזרה לליד"
+  "lead.back": "חזרה לליד",
+  "app.hideNavigation": "הסתרת הניווט",
+  "app.showNavigation": "הצגת הניווט"
 }
