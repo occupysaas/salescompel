@@ -7,11 +7,10 @@ import (
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"slices"
-	"strings"
 )
 
 func generateLayout(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, full string, r *mdapi.Node) (*mdapi.Node, error) {
-	obj, name, _ := strings.Cut(full, "-")
+	obj, name, _ := splitLayout(full)
 	var b layout.Body
 	err := tx.QueryRow(ctx, "select body from sc_setup.layouts l join sc_catalog.objects o on (o.tenant_id,o.id)=(l.tenant_id,l.object_id) where l.tenant_id=$1 and o.api_name=$2 and l.name=$3", s.Tenant, obj, name).Scan(&b)
 	if err != nil {

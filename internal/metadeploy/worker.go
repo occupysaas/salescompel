@@ -107,7 +107,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	for _, tenant := range tenants {
 		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result='{"done":true,"errorMessage":"The deployment was interrupted"}',state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))

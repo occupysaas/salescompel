@@ -55,6 +55,10 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 				if kind == "Profile" {
 					p.FullName = profileFullName(p.FullName)
 				}
+				if kind == "Layout" {
+					obj, name, _ := strings.Cut(p.FullName, "-")
+					p.FullName = layoutFullName(obj, name)
+				}
 				d := baseTypes[kind]
 				base := p.FullName
 				if childTags[kind] != "" {

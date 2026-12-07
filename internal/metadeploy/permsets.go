@@ -30,7 +30,11 @@ func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bo
 		if profile && n.Name != "userPermissions" {
 			return nil, true, nil
 		}
-		query = "update sc_setup.permission_sets set " + column + "=$3 where tenant_id=$1 and id=$2 and " + column + " is distinct from $3"
+		current := column
+		if column == "description" {
+			current = "coalesce(description,'')"
+		}
+		query = "update sc_setup.permission_sets set " + column + "=$3 where tenant_id=$1 and id=$2 and " + current + " is distinct from $3"
 		args = []any{value}
 	case "fieldPermissions", "objectPermissions":
 		field := n.Name == "fieldPermissions"
@@ -97,7 +101,7 @@ func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bo
 			return nil, true, nil
 		}
 		full := n.Value("layout")
-		obj, name, _ := strings.Cut(full, "-")
+		obj, name, _ := splitLayout(full)
 		var exists bool
 		if err := s.Tx.QueryRow(ctx, "select exists(select from sc_setup.layouts l join sc_catalog.objects o on (o.tenant_id,o.id)=(l.tenant_id,l.object_id) where l.tenant_id=$1 and o.api_name=$2 and l.name=$3)", s.Tenant, obj, name).Scan(&exists); err != nil {
 			return nil, false, err

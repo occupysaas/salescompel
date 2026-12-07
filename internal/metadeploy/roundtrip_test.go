@@ -38,9 +38,14 @@ func TestDeployRealShapeProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// One modelled entry proves the Profile applier ran, not just the stored path.
+	b = []byte(strings.Replace(string(b), "</Profile>", "<userPermissions><name>ApiEnabled</name><enabled>false</enabled></userPermissions></Profile>", 1))
 	r := f.component("Profile", "profiles/Admin.profile", string(b))
 	if !r.Success || r.Details.ComponentSuccesses[0].Problem != storedText {
 		t.Fatal(r.ErrorMessage, r.Details)
+	}
+	if f.count("select count(*) from sc_setup.permission_sets s join sc_setup.profiles p on (p.tenant_id,p.permission_set_id)=(s.tenant_id,s.id) where p.tenant_id=$1 and p.name='System Administrator' and not s.permissions_api_enabled") != 1 {
+		t.Fatal("modelled userPermission not applied")
 	}
 	a, _ := f.retrieve(member("Profile", "Admin"))
 	w, err := mdapi.ParseTree("Admin", b)
@@ -164,14 +169,25 @@ func TestDeployProfileOverlay(t *testing.T) {
 		return data
 	}
 	before := other()
+	_, defBefore, err := records.AvailableRecordTypes(f.ctx, f.Pool, f.tenant, user, "Compat_P35_Obj__c")
+	if err != nil || defBefore != "" {
+		t.Fatal("default before the deploy", defBefore, err)
+	}
 	const visibility = "<recordTypeVisibilities><recordType>Compat_P35_Obj__c.Normal</recordType><visible>true</visible><default>true</default></recordTypeVisibilities>"
 	r = f.component("Profile", "profiles/Admin.profile", "<Profile><objectPermissions><object>Account</object><allowRead>true</allowRead></objectPermissions>"+visibility+"</Profile>")
 	if !r.Success || other() != before {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
 	ids, def, err := records.AvailableRecordTypes(f.ctx, f.Pool, f.tenant, user, "Compat_P35_Obj__c")
-	if err != nil || def == "" || !slices.Contains(ids, def) {
-		t.Fatal(ids, def, err)
+	var normal string
+	if e := f.Pool.QueryRow(f.ctx, "select id from sc_setup.record_types where tenant_id=$1 and developer_name='Normal'", f.tenant).Scan(&normal); e != nil {
+		t.Fatal(e)
+	}
+	if err != nil || def != normal || !slices.Contains(ids, def) {
+		t.Fatal(ids, def, normal, err)
+	}
+	if f.count("select count(*) from sc_setup.object_permissions o join sc_setup.profiles p on (p.tenant_id,p.permission_set_id)=(o.tenant_id,o.parent_id) where p.tenant_id=$1 and p.name='System Administrator' and o.sobject_type='Account' and o.permissions_read") != 1 {
+		t.Fatal("Account allowRead not applied")
 	}
 	r = f.component("Profile", "profiles/Admin.profile", "<Profile>"+visibility+visibility+"</Profile>")
 	if len(r.Details.ComponentFailures) != 1 || r.Details.ComponentFailures[0].Problem != "Only one default record type is allowed per object" {

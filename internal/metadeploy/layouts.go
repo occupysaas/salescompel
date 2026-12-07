@@ -4,12 +4,25 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"net/url"
 	"reflect"
 	"salescompel/internal/layout"
 	"salescompel/internal/mdapi"
 	"strings"
 )
 
+// layoutFullName encodes the layout part of a full name like a profile name;
+// splitLayout reverses it.
+func layoutFullName(obj, name string) string {
+	return obj + "-" + strings.ReplaceAll(url.QueryEscape(name), "+", " ")
+}
+func splitLayout(full string) (obj, name string, ok bool) {
+	obj, name, ok = strings.Cut(full, "-")
+	if decoded, err := url.PathUnescape(name); err == nil {
+		name = decoded
+	}
+	return obj, name, ok
+}
 func named(n *mdapi.Node, key string) []*mdapi.Node {
 	var out []*mdapi.Node
 	for _, c := range n.Children {
@@ -21,7 +34,7 @@ func named(n *mdapi.Node, key string) []*mdapi.Node {
 }
 func init() { RegisterApplier("Layout", validator(deployLayout)) }
 func deployLayout(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
-	obj, name, ok := strings.Cut(c.FullName, "-")
+	obj, name, ok := splitLayout(c.FullName)
 	if !ok || name == "" {
 		return failure(c, "layout name required")
 	}

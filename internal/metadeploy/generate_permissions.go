@@ -25,7 +25,10 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 		return nil, err
 	}
 	if !profile {
-		live = node(p.Type, "label", label, "description", desc)
+		live = node(p.Type, "label", label)
+		if desc != "" {
+			live.Children = append(live.Children, &mdapi.Node{Name: "description", Text: desc})
+		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(systemColumns)) {
 		live.Children = append(live.Children, node("userPermissions", "name", key, "enabled", fmt.Sprint(values[systemColumns[key]])))
@@ -58,6 +61,10 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 				return nil, err
 			}
 			key := vals[0].(string)
+			if src.kind == "Layout" {
+				obj, name, _ := strings.Cut(key, "-")
+				key = layoutFullName(obj, name)
+			}
 			if !inScope(src.kind, key) {
 				continue
 			}

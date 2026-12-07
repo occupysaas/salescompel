@@ -2,7 +2,6 @@ package metadeploy
 
 import (
 	"context"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
@@ -39,7 +38,7 @@ func destructiveSetup(ctx context.Context, s *Snapshot, c mdapi.Component) (msgs
 		inUse = "This permission set is assigned to users and can't be deleted"
 		del = "delete from sc_setup.permission_sets where tenant_id=$1 and name=$2 and not is_owned_by_profile"
 	case "Layout":
-		obj, name, _ := strings.Cut(c.FullName, "-")
+		obj, name, _ := splitLayout(c.FullName)
 		args = []any{s.Tenant, obj, name}
 		if err := s.Tx.QueryRow(ctx, "select exists(select from sc_setup.layouts l join sc_catalog.objects o on (o.tenant_id,o.id)=(l.tenant_id,l.object_id) where l.tenant_id=$1 and o.api_name=$2 and l.name=$3)", args...).Scan(&exists); err != nil || !exists {
 			return failIf(c, err)

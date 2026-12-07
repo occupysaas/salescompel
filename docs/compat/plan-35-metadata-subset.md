@@ -221,7 +221,8 @@ otherwise.
 | Record type in use | DeployMessage | `This record type is in use and can't be deleted` | assumed |
 | Delete missing component | DeployMessage, problemType Warning, success true | `No <Type> named: <Name> found` | assumed |
 | Zip over the limits, unsafe path, no package.xml | `errorMessage`, status Failed | `The deployment package is invalid: <reason>` | assumed |
-| Interrupted | `errorMessage` | `The deployment was interrupted` | assumed |
+| Interrupted | `errorMessage` | `The deployment was interrupted` (deploy), `The retrieval was interrupted` (retrieve) | assumed |
+| New profile without a licence | DeployMessage | `userLicense is required` | assumed |
 | Unknown type on retrieve | RetrieveResult `messages` | `Entity type '<Type>' is not available in this organization` | observed |
 | Missing member on retrieve | RetrieveResult `messages` | `Entity of type '<Type>' named '<Name>' cannot be found` | assumed |
 | Bad RecordTypeId | REST 400 `INVALID_CROSS_REFERENCE_KEY`, fields `[RecordTypeId]` | `Record Type ID: this ID value isn't valid for the user: <id>` | documented (community excerpts); the inactive and other-object cases assumed |

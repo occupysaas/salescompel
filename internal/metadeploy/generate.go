@@ -42,6 +42,16 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if childTags[kind] != "" {
 		kind = "CustomObject"
 		name, _, _ = strings.Cut(name, ".")
+		// A child of a stored-whole object (Case, __mdt, custom settings) has no
+		// catalog object; return the stored object content as is.
+		var stored []byte
+		err := tx.QueryRow(ctx, "select content from sc_setup.metadata_components where tenant_id=$1 and type='CustomObject' and full_name=$2", tenant, name).Scan(&stored)
+		if err == nil {
+			return stored, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
 	}
 	r, err := remainder(ctx, tx, tenant, kind, name)
 	if err != nil {
