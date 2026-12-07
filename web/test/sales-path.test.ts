@@ -70,7 +70,7 @@ test('SSR path has a current ordered step, hides actions without edit and render
     }
     const readOnlyState = { object: 'Opportunity', id: '006000000000001AAA', stages: seeded, record: { Name: 'Read-only deal', StageName: 'Qualify' }, canEditStage: false, savingStage: false, description: { name: 'Opportunity', fields: [{ name: 'Name', nameField: true }], updateable: false, createable: false }, sections: [], related: [], stored: [], currency: 'USD' };
     const readOnlyView = await render({ render: () => h('main', [h(View, { state: readOnlyState })]) }, {});
-    assert.match(readOnlyView, /<main><section[^>]*>[\s\S]*?<h1[^>]*><bdi>Read-only deal<\/bdi><\/h1>/);
+    assert.match(readOnlyView, /<main>(?:<!--\[-->)?<dialog class="sc-modal full"[^>]*><header[^>]*><h2[^>]*data-modal-title[^>]*>Read-only deal<\/h2>/);
     const labels = [{ value: 'start', label: 'Describe start' }, { value: 'won', label: 'Describe won' }];
     assert.match(await render(Path, { stages, current: 'start', canEdit: true, busy: false, labels }), /Describe start/);
     assert.match(await render(Path, { stages, current: 'won', canEdit: true, busy: false, labels }), /Describe won/);
@@ -185,7 +185,9 @@ test('denial remains localized on the record when refresh removes stage edit per
       const html = await renderToString(app);
       assert.ok(html.includes(messages['record.editDenied'].replaceAll("'", '&#39;')), code);
       assert.equal((html.match(/role="alert"/g) ?? []).length, 1);
-      assert.doesNotMatch(html, /<dialog|INSUFFICIENT_ACCESS_OR_READONLY|record.editDenied/);
+      // Only the record modal and its unsaved-changes confirmation: no stage dialog.
+      assert.equal((html.match(/<dialog/g) ?? []).length, 2);
+      assert.doesNotMatch(html, /INSUFFICIENT_ACCESS_OR_READONLY|record.editDenied/);
     }
   } finally {
     await server?.close();

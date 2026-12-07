@@ -2,10 +2,12 @@
 import { reactive, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath } from './search-state';
+import { onModalClosed } from '../app/route-modal';
 const props = defineProps<{ q: string }>();
 const { t } = useI18n();
 const state = reactive(new SearchState());
 watch(() => props.q, q => { void state.search(q); }, { immediate: true });
+onModalClosed(() => { void state.search(props.q); });
 onBeforeUnmount(() => state.cancel());
 </script>
 <template>

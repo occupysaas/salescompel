@@ -9,7 +9,7 @@ const bodyId = useId();
 </script>
 <template>
   <section class="p-panel">
-    <h2 v-if="section.useHeading"><button :aria-expanded="expanded" :aria-controls="bodyId" @click="expanded = !expanded"><bdi>{{ section.heading }}</bdi></button></h2>
+    <h3 v-if="section.useHeading"><button :aria-expanded="expanded" :aria-controls="bodyId" @click="expanded = !expanded"><bdi>{{ section.heading }}</bdi></button></h3>
     <div :id="bodyId" v-show="!section.useHeading || expanded">
       <div v-for="(row, index) in section.rows" :key="index" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
         <div v-for="(item, itemIndex) in row" :key="itemIndex">

@@ -12,7 +12,7 @@ onBeforeUnmount(() => state.cancel());
 </script>
 <template>
   <section v-if="!state.notFound" class="p-panel">
-    <div class="p-title"><h2><bdi>{{ related.label }}</bdi></h2>
+    <div class="p-title"><h3><bdi>{{ related.label }}</bdi></h3>
       <RouterLink v-if="state.description?.createable" :to="`/o/${encodeURIComponent(related.sobject)}/new?parent=${related.field}:${id}`">{{ t('action.new') }}</RouterLink>
     </div>
     <RelatedTable :state="state" />

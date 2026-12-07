@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const id = '001000000000001AAA';
-test('record sections, related links, dialog focus trap, cancellation, deletion and shared 404', async ({ page }) => {
+test('record modal: sections, related links, dialog focus trap, cancellation, deletion and a not-found modal', async ({ page }) => {
   let removed = false;
   await page.route('**/candidate/session/token', route => route.fulfill({ json: { accessToken: 'mock', expiresIn: 300, user: { id: 'u', language: 'en_US' } } }));
   await page.route('**/services/data/v65.0/**', async route => {
@@ -18,18 +18,22 @@ test('record sections, related links, dialog focus trap, cancellation, deletion 
     await route.fulfill({ json });
   });
   await page.goto(`/#/r/Thing__c/${id}`);
-  await expect(page.getByRole('heading', { name: 'Example record' })).toBeVisible();
-  const heading = page.getByRole('button', { name: 'Details' });
+  const record = page.getByRole('dialog', { name: 'Example record', exact: true });
+  await expect(record).toBeVisible();
+  const heading = record.getByRole('button', { name: 'Details' });
   await heading.click(); await expect(heading).toHaveAttribute('aria-expanded', 'false');
   await heading.click(); await expect(heading).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('link', { name: 'View all' })).toHaveAttribute('href', `#/r/Thing__c/${id}/related/Children`);
-  await expect(page.getByRole('link', { name: 'New record', exact: true })).toHaveAttribute('href', `#/o/Child__c/new?parent=Parent__c:${id}`);
-  await page.getByRole('link', { name: 'View all' }).click();
+  await expect(record.getByRole('link', { name: 'View all' })).toHaveAttribute('href', `#/r/Thing__c/${id}/related/Children`);
+  await expect(record.getByRole('link', { name: 'New record', exact: true })).toHaveAttribute('href', `#/o/Child__c/new?parent=Parent__c:${id}`);
+  // A page link closes the record modal.
+  await record.getByRole('link', { name: 'View all' }).click();
+  await expect(record).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Children');
   await expect(page.getByRole('link', { name: 'Child sample' })).toBeVisible();
   await page.getByRole('link', { name: 'Back to record' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Example record');
-  const remove = page.getByRole('button', { name: 'Delete record', exact: true });
+  await expect(record).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Children');
+  const remove = record.getByRole('button', { name: 'Delete record', exact: true });
   const confirmation = page.getByRole('dialog', { name: 'Delete record', exact: true });
   await remove.click(); await expect(confirmation).toBeVisible(); await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.keyboard.press('Shift+Tab'); await expect(confirmation.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
@@ -37,8 +41,12 @@ test('record sections, related links, dialog focus trap, cancellation, deletion 
   await page.keyboard.press('Tab'); await expect(confirmation.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
   await page.keyboard.press('Tab'); await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.keyboard.press('Escape'); await expect(confirmation).not.toBeVisible(); await expect(remove).toBeFocused(); expect(removed).toBe(false);
-  await remove.click(); await confirmation.getByRole('button', { name: 'Confirm delete' }).click(); await expect(page).toHaveURL(/#\/o\/Thing__c$/); expect(removed).toBe(true);
-  await page.goto('/#/r/Thing__c/404000000000000AAA'); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
-  const missing = await page.locator('main').innerText();
-  await page.goto('/#/unknown'); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found'); expect(await page.locator('main').innerText()).toBe(missing);
+  // Delete closes to the page underneath: here the related list the record was opened from.
+  await remove.click(); await confirmation.getByRole('button', { name: 'Confirm delete' }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}/related/Children$`)); expect(removed).toBe(true);
+  await expect(record).toBeHidden();
+  await page.goto('/#/r/Thing__c/404000000000000AAA');
+  const missing = page.getByRole('dialog', { name: 'Page not found', exact: true });
+  await expect(missing).toBeVisible(); await expect(missing).toContainText('This page is unavailable.');
+  await expect(missing).not.toContainText('Example record');
+  await page.goto('/#/unknown'); await expect(missing).toBeHidden(); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
 });

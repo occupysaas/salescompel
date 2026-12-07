@@ -220,3 +220,27 @@ test('readableRelated keeps readable campaign columns in the display and query',
   assert.deepEqual(list?.columns, columns.slice(0, 2));
   assert.deepEqual(list?.columnFields?.map(f => [f.name, f.type]), [['Status', 'picklist'], ['Campaign.StartDate', 'date']]);
 });
+test('related refresh reloads the first page in place, keeping the rows on screen until the new ones arrive', async () => {
+  let rows = [{ Id: 'first' }]; let release: ((r: Response) => void) | undefined; let hold = false;
+  await setup(url => {
+    if (!url.includes('FROM Child__c')) return undefined;
+    if (hold) return new Promise(resolve => { release = resolve; });
+    return Response.json({ records: rows });
+  });
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Children', 5);
+  assert.deepEqual(state.rows.map(r => r.Id), ['first']);
+  hold = true; rows = [{ Id: 'first' }, { Id: 'added' }];
+  const pending = state.refresh();
+  while (!release) await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(state.rows.map(r => r.Id), ['first']); assert.ok(state.related); assert.equal(state.loading, true);
+  release(Response.json({ records: rows })); await pending;
+  assert.deepEqual(state.rows.map(r => r.Id), ['first', 'added']); assert.equal(state.loading, false);
+});
+test('a failed record refresh drops the loaded record, so no stale actions remain', async () => {
+  let fail = false;
+  await setup(url => fail && url.endsWith(id) ? new Response(null, { status: 500 }) : undefined);
+  const state = new RecordState(); await state.open('Thing__c', id);
+  assert.ok(state.description); assert.equal(state.record.Name, 'Example');
+  fail = true; await state.refresh();
+  assert.ok(state.error); assert.equal(state.description, null); assert.deepEqual(state.record, {});
+});

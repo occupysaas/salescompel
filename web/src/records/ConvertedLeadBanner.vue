@@ -4,7 +4,7 @@ defineProps<{ accountId?: unknown; contactId?: unknown; opportunityId?: unknown 
 </script>
 <template>
   <section class="p-panel" role="status" :aria-label="t('lead.converted')">
-    <h2>{{ t('lead.converted') }}</h2>
+    <h3>{{ t('lead.converted') }}</h3>
     <ul>
       <li v-if="accountId"><RouterLink :to="`/r/Account/${encodeURIComponent(String(accountId))}`">{{ t('lead.account') }}</RouterLink></li>
       <li v-if="contactId"><RouterLink :to="`/r/Contact/${encodeURIComponent(String(contactId))}`">{{ t('lead.contact') }}</RouterLink></li>

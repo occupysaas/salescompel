@@ -2,6 +2,7 @@
 import { ref, reactive, watch, onBeforeUnmount, nextTick } from 'vue';
 import { updatePage } from '../app/route-guard';
 import { RecordState } from './record-state.ts';
+import { onModalClosed } from '../app/route-modal.ts';
 import RecordView from './RecordView.vue';
 import { describe } from './metadata.ts';
 import AddToCampaign from './AddToCampaign.vue';
@@ -28,6 +29,9 @@ watch(() => props.object, async (object, _, onCleanup) => {
 watch(() => [props.object, props.id], async () => {
   await state.open(props.object, props.id); await nextTick(); updatePage();
 }, { immediate: true });
+// A form closed over this detail: reload it (its related lists remount with the new reloadKey).
+// Skipped while the first load runs, as when a create replaces its form with this new record.
+onModalClosed(() => { if (!state.loading) void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
 </script>
 <template><RecordView :state="state">

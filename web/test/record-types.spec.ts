@@ -36,17 +36,20 @@ for (const locale of ['en_US', 'iw']) test(`record type journey ${locale}`, asyn
     await page.locator('header select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['action.new'], exact: true }).click();
-    const picker = page.getByRole('dialog', { name: text['recordType.choose'], exact: true });
+    // The record type choice is the first step inside the New modal.
+    const form = page.getByRole('dialog', { name: `${text['editor.new']} Compat P35 Web`, exact: true });
+    const picker = form.getByRole('group', { name: text['recordType.choose'], exact: true });
     await expect(picker).toBeVisible();
+    await expect(picker.getByRole('radio', { name: 'Web Type One' })).toBeFocused();
     await expect(picker.getByRole('radio')).toHaveCount(2);
     await expect(picker.getByRole('radio', { name: 'Web Type One' })).toBeChecked();
     await picker.getByRole('radio', { name: 'Web Type Two' }).check();
-    await picker.getByRole('button', { name: text['recordType.next'], exact: true }).click();
+    await form.getByRole('button', { name: text['recordType.next'], exact: true }).click();
     await expect(picker).toBeHidden();
-    await page.getByLabel('Web Name', { exact: true }).fill(name);
+    await form.getByLabel('Web Name', { exact: true }).fill(name);
     await save(page);
     cleanup.push([OBJECT, page.url().split('/').at(-1)!]);
-    const shown = page.locator('dl').filter({ has: page.getByText(text['recordType.label'], { exact: true }) }).locator('dd');
+    const shown = page.getByRole('dialog').locator('dl').filter({ has: page.getByText(text['recordType.label'], { exact: true }) }).locator('dd');
     await expect(shown).toHaveText('Web Type Two');
     const row = await api(request, `query?q=${encodeURIComponent(`SELECT RecordType.DeveloperName FROM ${OBJECT} WHERE Name = '${name}'`)}`);
     expect(row.records[0].RecordType.DeveloperName).toBe('Web_Type_Two');

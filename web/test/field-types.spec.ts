@@ -39,9 +39,9 @@ test("connected/field-types-edit", async ({ page, request, users }) => {
   const { id: parent } = await (await createBrowserFixture(request, 'Account', { Name: `p36-typed-parent-${process.env.CANDIDATE_RUN_ID}` })).json();
   await page.getByLabel('Parent', { exact: true }).fill(parent);
   await save(page);
-  await expect(page.locator('main h1')).toHaveText(/^TI-\d{4}$/);
+  await expect(page.getByRole('dialog', { name: /^TI-\d{4}$/ })).toBeVisible();
   await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);
-  await page.locator('.p-title > a[href$="/edit"]').click();
+  await page.getByRole('dialog', { name: /^TI-\d{4}$/ }).getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue(
     "1234567890123456.79",
   );
@@ -78,7 +78,7 @@ test("connected/field-types-edit", async ({ page, request, users }) => {
   await save(page);
   await expect(page.locator('main')).toContainText('edited code');
   await expect(page.locator(`a[href="#/r/Account/${parent}"]`)).toBeVisible();
-  await page.locator('.p-title > a[href$="/edit"]').click();
+  await page.getByRole('dialog', { name: /^TI-\d{4}$/ }).getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Code', { exact: true })).toHaveValue('edited code');
   await expect(page.getByLabel('Done', { exact: true })).not.toBeChecked();
 });

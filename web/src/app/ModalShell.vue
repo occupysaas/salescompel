@@ -55,7 +55,7 @@ defineExpose({ open, close, focusClose });
 .sc-modal.full { inline-size: calc(100vw - 2rem); block-size: calc(100vh - 2rem); }
 .sc-modal::backdrop { background: rgb(0 0 0 / .45); }
 .sc-modal header { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; }
-.sc-modal h2 { flex: 1; margin: 0; font-size: 1.125rem; }
+.sc-modal h2 { flex: 1; min-inline-size: 0; margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
 .sc-modal-body { flex: 1; overflow: auto; padding: 0 1rem 1rem; }
 .sc-modal .p-error { margin: 0; padding: 0 1rem .5rem; }
 .sc-modal footer { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1rem; border-top: 1px solid var(--p-hair, currentColor); }

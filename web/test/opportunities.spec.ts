@@ -21,7 +21,7 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   await save(page);
   const recordURL = page.url();
   const id = recordURL.split('/').at(-1)!;
-  await expect(page.locator('main h1')).toHaveText(name);
+  await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
   const path = page.getByRole('region', { name: text['path.label'], exact: true });
   await expect(path.locator('ol button[aria-current=step]')).toHaveText('Qualify');
   for (const stage of ['Meet & Present', 'Propose']) {
@@ -46,7 +46,9 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   await page.getByLabel('Contact ID', { exact: true }).fill(contact);
   await page.getByLabel('Role', { exact: true }).selectOption('Decision Maker');
   await page.getByLabel('Primary', { exact: true }).check();
+  // Created from the opportunity, so Save returns to it.
   await save(page);
+  await expect(page).toHaveURL(recordURL);
   const role = await api(request, `query?q=${encodeURIComponent(`SELECT Id, IsPrimary, ContactId FROM OpportunityContactRole WHERE OpportunityId = '${id}'`)}`);
   expect(role.records).toHaveLength(1);
   expect(role.records[0].IsPrimary).toBe(true);
@@ -79,6 +81,8 @@ test('opportunity read-only path', async ({ page, users }) => {
   await page.getByLabel('Stage', { exact: true }).selectOption('Qualify');
   await save(page);
   const opportunity = page.url().split('/').at(-1)!;
+  // Sign out is behind the record modal: close it first.
+  await page.getByRole('dialog', { name: tag, exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.p-sidebar-bottom button').click();
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, { id, username, password }, `#/r/Opportunity/${opportunity}`);

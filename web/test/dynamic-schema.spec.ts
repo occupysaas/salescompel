@@ -14,7 +14,7 @@ test('connected/dynamic-schema', async ({ page, users }) => {
   await expect(page.locator('img[src=x]')).toHaveCount(0);
   await save(page);
   await expect(page.locator('main')).toContainText('Browser custom value');
-  await page.locator('.p-title > a[href$="/edit"]').click();
+  await page.getByRole('dialog', { name, exact: true }).getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page.getByLabel('Project key', { exact: true })).toHaveValue('  UI key  ');
   await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('Browser custom value');
 });

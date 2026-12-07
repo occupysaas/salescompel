@@ -61,7 +61,8 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await expect(target, `Account ${id} was not found within 20 list pages`).toHaveCount(1);
     await target.click();
-    const contacts = page.locator('section.p-panel').filter({ has: page.getByRole('heading', { name: 'Contacts', exact: true }) });
+    const account = page.getByRole('dialog', { name, exact: true });
+    const contacts = account.locator('section.p-panel').filter({ has: page.getByRole('heading', { name: 'Contacts', exact: true }) });
     await expect(contacts).toBeVisible();
     await screenshots(page, `record-${locale}`);
     await contacts.locator('a[href*="/related/"]').click();
@@ -71,17 +72,23 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     await expect(page.locator('input[data-field=AccountId]')).toHaveValue(id);
     await page.locator('input[data-field=LastName]').fill(name);
     await screenshots(page, `form-${locale}`);
+    // Created from the account, so Save returns to it; its related list now shows the contact.
     await save(page);
-    await page.locator('.p-title > a[href$="/edit"]').click();
+    await expect(page).toHaveURL(new RegExp(`#/r/Account/${id}$`));
+    await contacts.getByRole('link', { name, exact: true }).click();
+    await expect(page).toHaveURL(/#\/r\/Contact\/[A-Za-z0-9]{18}$/);
+    await page.getByRole('dialog', { name, exact: true }).locator('a[href^="#/r/Contact/"][href$="/edit"]').click();
     await page.locator('input[data-field=LastName]').fill(name + ' edited');
     await screenshots(page, `edit-${locale}`);
     await save(page);
-    await expect(page.locator('main h1')).toContainText(name + ' edited');
+    await expect(page.getByRole('dialog', { name: name + ' edited', exact: true })).toBeVisible();
     await remove(page);
     await expect(page.getByRole('link', { name: name + ' edited', exact: true })).toHaveCount(0);
     await page.goto('/#/r/Account/001000000000000AAA');
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     await screenshots(page, `not-found-${locale}`);
+    // Sign out is behind the modal; a page route closes it.
+    await page.goto('/#/');
     await page.locator('.p-sidebar-bottom button').click();
     await expect(page).toHaveURL(/#\/signed-out/);
     await page.goto('/#/');
@@ -183,7 +190,7 @@ for (const locale of ['en_US', 'iw']) {
           }
           await expect(target, 'Long-text record must appear within 20 list pages').toHaveText(name);
         } else if (kind === 'record') {
-          await expect(page.locator('main h1')).toHaveText(name);
+          await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
           await expect(page.locator('main dd').filter({ hasText: description })).toHaveCount(1);
         } else {
           await expect(page.locator('input[data-field=Name]')).toHaveValue(name);
@@ -205,7 +212,7 @@ for (const theme of ['light', 'dark']) {
     await signIn(page, users.admin, '#/o/Account/new');
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     await page.locator('header select').nth(1).selectOption(theme);
-    const save = page.locator('form button[type=submit]');
+    const save = page.getByRole('dialog').last().locator('footer button[type=submit]');
     await expect(save).toHaveClass(/p-primary/);
     await save.hover();
     const ratio = await save.evaluate(element => {

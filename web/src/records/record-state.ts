@@ -67,6 +67,8 @@ export class RecordState {
       if (version !== this.version) return;
       if (e instanceof ApiError && e.status === 404) this.notFound = true;
       else this.error = errorCode(e);
+      // A failed reload (as after a save) must not leave the old record on screen with its actions.
+      this.description = null; this.record = {};
     } finally {
       if (version === this.version) {
         this.loading = false;

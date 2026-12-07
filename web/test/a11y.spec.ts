@@ -29,6 +29,8 @@ async function publicApi(page: Page, language: string) {
     await route.fulfill({ json });
   });
 }
+// Record, form and edit open as modals over a page (docs/ui-ux.md, "Modals").
+const modals = new Set(['record', 'form', 'edit']);
 const pages = [
   ['home', '/'], ['list', '/o/Thing__c'], ['record', `/r/Thing__c/${id}`],
   ['form', '/o/Thing__c/new'], ['edit', `/r/Thing__c/${id}/edit`],
@@ -49,7 +51,9 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'iw' ? 'rtl' : 'ltr');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       // Include expanded navigation so duplicate links and planned destinations are scanned.
-      for (const button of await page.locator('.p-nav-group').all()) await button.click();
+      // With a modal open the navigation is inert behind it, so the scan covers the open dialog instead.
+      if (modals.has(name)) await expect(page.getByRole('dialog').last()).toBeVisible();
+      else for (const button of await page.locator('.p-nav-group').all()) await button.click();
       const results = await new AxeBuilder({ page }).analyze();
       const failures = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
       await testInfo.attach('axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
@@ -58,3 +62,23 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
     });
   }
 }
+
+test('an open record dialog and the edit form dialog over it pass axe', async ({ page }, testInfo) => {
+  await publicApi(page, 'en_US');
+  await page.goto(`/#/r/Thing__c/${id}`);
+  const record = page.getByRole('dialog', { name: 'Example record', exact: true });
+  await expect(record).toBeVisible();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  const scan = async (label: string) => {
+    const results = await new AxeBuilder({ page }).analyze();
+    await testInfo.attach(`axe-${label}`, { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+    const failures = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+    expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+  };
+  await scan('record-dialog');
+  await record.getByRole('link', { name: 'Edit', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Edit record Thing', exact: true });
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Example record');
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await scan('form-dialog');
+});

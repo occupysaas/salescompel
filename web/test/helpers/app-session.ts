@@ -50,15 +50,24 @@ export async function api(request: APIRequestContext, path: string, method = 'GE
   expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
   return response.status() === 204 ? undefined : response.json();
 }
+// Saves the topmost form modal (its footer Save submits the form) and waits for the record detail it returns to.
 export async function save(page: Page) {
-  await page.locator('form button[type=submit]').click();
+  await page.getByRole('dialog').last().locator('footer button[type=submit]').click();
   await expect(page).toHaveURL(/#\/r\/[^/]+\/[A-Za-z0-9]{18}$/);
   await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
 }
+// Deletes the open record: its delete confirmation opens over the record modal, and Delete closes to the page.
 export async function remove(page: Page) {
-  await page.locator('[data-action="delete"]').click();
-  await page.getByRole('dialog').getByRole('button').last().click();
-  await expect(page).toHaveURL(/#\/o\/[^/]+$/);
+  await page.getByRole('dialog').last().locator('[data-action="delete"]').click();
+  await expect(page.getByRole('dialog')).toHaveCount(2);
+  await page.getByRole('dialog').last().getByRole('button').last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/#\/r\/[^/]+\/[A-Za-z0-9]{18}$/);
+}
+// A fresh load of an app route (a deep link), not an in-app navigation from the current page.
+export async function openFresh(page: Page, route: string) {
+  await page.goto('about:blank');
+  await page.goto('/' + route);
 }
 export async function screenshots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {

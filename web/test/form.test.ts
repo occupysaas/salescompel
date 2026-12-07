@@ -1,7 +1,9 @@
-import { test, afterEach } from 'node:test';
+import { test, afterEach, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { parentPrefill } from '../src/records/form.ts';
-import { reactive } from 'vue';
+import { reactive, computed, nextTick } from 'vue';
+import { createRouter, createMemoryHistory, matchedRouteKey } from 'vue-router';
+import { mountSfc, startServer, type FakeElement } from './support/sfc-renderer.ts';
 import { actionAnnouncement } from '../src/app/announcements.ts';
 import { FormState } from '../src/records/form-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
@@ -95,4 +97,92 @@ test('the opportunity form leaves SyncedQuoteId read-only', () => {
   state.object = 'Opportunity';
   const lookup = field('SyncedQuoteId', { type: 'reference', createable: true, updateable: true });
   for (state.id of ['', id]) assert.equal(state.writable(lookup), false);
+});
+
+// RecordForm as a route modal: real template, router and route-modal host; fake elements stand in for the DOM.
+async function mountForm(t: TestContext, path: string, props: Record<string, unknown>, posts: string[] = []) {
+  const server = await startServer(t);
+  const account: Description = { name: 'Account', label: 'Account', createable: true, fields: [field('Name', { nillable: false })] };
+  globalThis.fetch = (async (path: string, init?: RequestInit) => {
+    const url = String(path);
+    if (url.endsWith('/session/token')) return Response.json({ accessToken: 'mock', expiresIn: 300, user: { id: 'u' } });
+    if (init?.method === 'POST') { posts.push(url); return Response.json({ id: 'new' + id.slice(3) }); }
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ editLayoutSections: [{ heading: 'Edit', columns: 1, layoutRows: [{ layoutItems: [{ layoutComponents: [{ type: 'Field', value: 'Name' }] }] }] }] }] });
+    if (url.endsWith('/describe')) return Response.json(account);
+    return Response.json({ records: [] });
+  }) as typeof fetch;
+  const session = await server.ssrLoadModule('/src/session.ts');
+  await session.bootstrap();
+  t.after(async () => { globalThis.fetch = async () => new Response(null, { status: 204 }); await session.signOut(); });
+  const { installRouteModals } = await server.ssrLoadModule('/src/app/route-modal.ts');
+  const { appRoutes } = await server.ssrLoadModule('/src/app/routes.ts');
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  installRouteModals(router, { describe: async () => ({ fields: [] }), history: { state: {} as unknown, replaceState(state: unknown) { this.state = state; } } });
+  for (const step of path.split(' ')) await router.push(step);
+  // RecordForm guards `beforeunload` on window.
+  (globalThis as any).window = Object.create(globalThis, { addEventListener: { value() {} }, removeEventListener: { value() {} } });
+  // Stands in for the RouterView, so onBeforeRouteLeave registers on this route's record.
+  const record = router.currentRoute.value.matched.at(-1)!;
+  const mounted = await mountSfc('/src/records/RecordForm.vue', props, t, server, app => { app.use(router); app.provide(matchedRouteKey, computed(() => record)); });
+  t.after(() => { delete (globalThis as any).window; }); // after the unmount, which removes the listener
+  for (let i = 0; i < 200 && !mounted.root.find('form').length; i++) await new Promise(r => setImmediate(r));
+  const [modal, leave] = mounted.root.find('dialog') as [FakeElement, FakeElement];
+  const form = mounted.root.find('form')[0]!;
+  const footer = modal.find('footer')[0]!;
+  const [cancel, save] = footer.find('button');
+  const type = async (value: string) => { const input = form.find('input')[0]!; (input as any).value = value; input.dispatch('input'); await nextTick(); };
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+  return { ...mounted, router, record, modal, leave, form, cancel: cancel!, save: save!, type, settle };
+}
+const leaveButtons = (leave: FakeElement) => { const [, keep, discard] = leave.find('button'); return { keep: keep!, discard: discard! }; };
+
+test('form modal: footer has Cancel then Save submitting the form', async t => {
+  const { modal, form, cancel, save } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
+  assert.match(String(modal.props.class), /\bsc-modal standard\b/);
+  assert.equal(modal.find('h2')[0]!.text, 'editor.new Account');
+  assert.equal(cancel.text, 'action.cancel');
+  assert.equal(save.text, 'action.save'); assert.equal(save.props.type, 'submit'); assert.equal(save.props.form, form.props.id);
+});
+
+test('form modal: with unsaved changes a leave guard asks through the modal; Keep editing gives false, Discard gives true', async t => {
+  const { router, record, leave, type } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
+  await type('Draft');
+  const [guard] = [...record.leaveGuards] as unknown as (() => Promise<boolean>)[];
+  const to = router.resolve('/o/Account'), from = router.currentRoute.value;
+  let pending = (guard as any).call(undefined, to, from, () => {});
+  await nextTick(); assert.equal(leave.open, true);
+  await leaveButtons(leave).keep.props.onClick();
+  assert.equal(await pending, false);
+  pending = (guard as any).call(undefined, to, from, () => {});
+  await nextTick(); assert.equal(leave.open, true);
+  await leaveButtons(leave).discard.props.onClick();
+  assert.equal(await pending, true);
+  // The guard's own navigation goes ahead; the modal's close event starts none of its own.
+  assert.equal(router.currentRoute.value.fullPath, '/o/Account/new');
+});
+
+test('form modal: Cancel closes without asking even with unsaved changes', async t => {
+  const { router, leave, cancel, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
+  await type('Draft');
+  cancel.props.onClick(); await settle();
+  assert.equal(leave.open, false);
+  assert.equal(router.currentRoute.value.fullPath, '/o/Account');
+});
+
+test('form modal: Save over a detail closes back to it', async t => {
+  const posts: string[] = [];
+  const { router, form, type, settle } = await mountForm(t, `/o/Account /r/Account/${id} /o/Account/new`, { object: 'Account' }, posts);
+  await type('Created');
+  await form.props.onSubmit({ preventDefault() {} }); await settle();
+  assert.equal(posts.length, 1);
+  assert.equal(router.currentRoute.value.fullPath, `/r/Account/${id}`);
+});
+
+test('form modal: Save over a page replaces the form with the new record', async t => {
+  const { router, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
+  await type('Created');
+  await form.props.onSubmit({ preventDefault() {} }); await settle();
+  assert.equal(router.currentRoute.value.fullPath, `/r/Account/new${id.slice(3)}`);
+  router.back(); await settle();
+  assert.equal(router.currentRoute.value.fullPath, '/o/Account');
 });

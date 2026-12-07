@@ -9,12 +9,13 @@ export class RelatedState {
   columns: Field[] = []; rows: RecordData[] = []; currency = 'USD'; loading = false; error = ''; notFound = false;
   private buffered: RecordData[] = []; private next = ''; private version = 0; private limit = 0;
   private embedded: ResolvedRelatedList | null = null;
+  private resolved: ResolvedRelatedList | null = null;
   get hasMore(): boolean { return !this.limit && (this.buffered.length > 0 || !!this.next); }
   cancel(): void { this.version++; }
   private reset(object: string, id: string, relationship: string, limit: number): number {
     const version = ++this.version;
     this.object = object; this.id = id; this.relationship = relationship; this.limit = limit;
-    this.description = null; this.related = null; this.columns = []; this.rows = []; this.buffered = []; this.next = ''; this.currency = 'USD';
+    this.description = null; this.related = null; this.resolved = null; this.columns = []; this.rows = []; this.buffered = []; this.next = ''; this.currency = 'USD';
     this.loading = true; this.error = ''; this.notFound = false;
     return version;
   }
@@ -50,7 +51,7 @@ export class RelatedState {
     finally { if (version === this.version) this.loading = false; }
   }
   private async first(rl: ResolvedRelatedList, d: Description, id: string, limit: number, version: number): Promise<void> {
-    this.related = rl; this.description = d;
+    this.related = rl; this.resolved = rl; this.description = d;
     this.columns = rl.columnFields ?? rl.columns.map(c => ({ ...d.fields.find(f => f.name === c.name)!, label: c.label }));
     const paths = this.columns.filter(f => f.type === 'reference' && f.relationshipName).map(f => ({ name: fieldPath(f), label: f.label ?? f.name }));
     const q = relatedQuery({ ...rl, columns: [...rl.columns, ...paths] }, id, limit);
@@ -61,6 +62,18 @@ export class RelatedState {
     if (this.hasMore) await this.more();
     else if (this.embedded) await this.openEmbedded(this.embedded, this.id, this.currency);
     else await this.open(this.object, this.id, this.relationship, this.limit);
+  }
+  // Reloads the first page in place: the rows on screen stay until the new ones arrive.
+  async refresh(): Promise<void> {
+    const rl = this.resolved, d = this.description;
+    if (!rl || !d) { await this.retry(); return; }
+    const version = ++this.version;
+    this.loading = true; this.error = '';
+    try {
+      this.buffered = []; this.next = '';
+      await this.first(rl, d, this.id, this.limit, version);
+    } catch (e) { if (version === this.version) this.error = errorCode(e); }
+    finally { if (version === this.version) this.loading = false; }
   }
   private async fetchPage(path: string, version: number): Promise<void> {
     const page = await api<{ records: RecordData[]; nextRecordsUrl?: string }>(path);

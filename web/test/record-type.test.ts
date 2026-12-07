@@ -42,12 +42,12 @@ for (const count of [0, 1, 2]) {
     assert.deepEqual(writes, [count ? { RecordTypeId: count === 1 ? 'a' : 'b' } : {}]);
   });
 }
-test('picker labels its options, focuses the default, and only dismisses through its controls', async t => {
+test('picker is a step without its own dialog: labels its options, focuses the default, Cancel and Next', async t => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
   t.after(() => server.close());
   const path = '/src/records/RecordTypePicker.vue';
   const { default: Picker } = await server.ssrLoadModule(path);
-  // Exercise the actual client template and event handlers with native dialog methods as test doubles.
+  // Exercise the actual client template and event handlers against a minimal element double.
   const { descriptor } = parse(await readFile(new URL('..' + path, import.meta.url), 'utf8'));
   const { bindings } = compileScript(descriptor, { id: 'sync' });
   const { code } = compile(descriptor.template!.content, { mode: 'function', prefixIdentifiers: true, bindingMetadata: bindings });
@@ -55,7 +55,7 @@ test('picker labels its options, focuses the default, and only dismisses through
   let focused: Element | undefined;
   class Element {
     tag: string;
-    text = ''; open = false;
+    text = '';
     props: Record<string, any> = {};
     children: Element[] = [];
     parent: Element | null = null;
@@ -64,8 +64,6 @@ test('picker labels its options, focuses the default, and only dismisses through
       return selector === 'input:checked' ? this.find('input').find(el => el.props.checked) : undefined;
     }
     focus() { focused = this; }
-    showModal() { this.open = true; }
-    close() { this.open = false; }
     find(tag: string): Element[] {
       return this.children.flatMap(el => [...(el.tag === tag ? [el] : []), ...el.find(tag)]);
     }
@@ -79,31 +77,26 @@ test('picker labels its options, focuses the default, and only dismisses through
     parentNode: el => el.parent, nextSibling: el => el.parent?.children[el.parent.children.indexOf(el) + 1] ?? null,
   });
   for (const useDefault of [false, true]) {
-    for (const action of ['escape', 'close', 'cancel', 'next']) {
+    for (const action of ['cancel', 'next']) {
       const root = new Element('root'), cancel = t.mock.fn(), choose = t.mock.fn();
       const options = [type('a'), type('b', { defaultRecordTypeMapping: useDefault })];
       const app = renderer.createApp({ ...Picker, render }, { options, onCancel: cancel, onChoose: choose });
       app.provide(Symbol.for('v-scx'), {}); app.mount(root);
       try {
-        const [dialog] = root.find('dialog'), [title] = root.find('h2');
-        assert.ok(dialog?.open); assert.equal(title!.text, 'recordType.choose');
-        assert.equal(dialog.props['aria-labelledby'], title!.props.id);
-        assert.equal(dialog.props.onClick, undefined);
-        assert.ok(root.find('fieldset')[0]!.find('legend')[0]!.text);
+        // The New modal hosts the picker, so it has no dialog, title bar or footer of its own.
+        assert.deepEqual([...root.find('dialog'), ...root.find('header'), ...root.find('footer')], []);
+        assert.equal(root.find('fieldset')[0]!.find('legend')[0]!.text, 'recordType.choose');
         const radios = root.find('input'), labels = root.find('label');
         assert.deepEqual(radios.map(r => r.props.type), ['radio', 'radio']);
         assert.ok(radios[0]!.props.name); assert.equal(radios[0]!.props.name, radios[1]!.props.name);
         assert.deepEqual(labels.map(l => l.props.for), radios.map(r => r.props.id));
         assert.equal(focused, radios[Number(useDefault)]); assert.ok(focused!.props.checked);
-        const [x] = root.find('header')[0]!.find('button');
-        const [back, next] = root.find('footer')[0]!.find('button');
-        assert.equal(x!.props['aria-label'], 'action.close');
+        const [back, next] = root.find('button');
         assert.equal(back!.text, 'action.cancel'); assert.equal(next!.text, 'recordType.next');
-        if (action === 'escape') dialog.props.onCancel({ preventDefault() {} });
-        else if (action === 'next') {
+        if (action === 'next') {
           radios[Number(!useDefault)]!.props.onChange(); await Vue.nextTick();
           next!.props.onClick();
-        } else (action === 'close' ? x : back)!.props.onClick();
+        } else back!.props.onClick();
         assert.equal(cancel.mock.callCount(), Number(action !== 'next'));
         assert.deepEqual(choose.mock.calls.map(c => c.arguments), action === 'next' ? [[useDefault ? 'a' : 'b']] : []);
       } finally { app.unmount(); }

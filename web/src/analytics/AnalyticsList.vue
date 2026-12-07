@@ -4,9 +4,11 @@ import { t, language, languages } from '../i18n';
 import { AnalyticsListState } from './state.ts';
 import { formatMeasure } from './format.ts';
 import type { Kind } from './api.ts';
+import { onModalClosed } from '../app/route-modal.ts';
 const props = defineProps<{ kind: Kind; state?: AnalyticsListState }>();
 const state = reactive(props.state ?? new AnalyticsListState(props.kind));
 onMounted(() => { void state.load(); });
+onModalClosed(() => { void state.load(); });
 onBeforeUnmount(() => state.cancel());
 const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US';
 </script>

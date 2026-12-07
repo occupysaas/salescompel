@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const id = '001000000000001AAA';
-test('layout forms, field errors and focus, dirty navigation including reuse, cancel, save and beforeunload', async ({ page }) => {
+test('form modal: layout fields, field errors and focus, dirty navigation including reuse, X, Cancel, save and beforeunload', async ({ page }) => {
   const writes: { method: string; body: unknown }[] = [];
   let reject = true;
   let errorFields = ['Name', 'Parent__c'];
@@ -30,48 +30,64 @@ test('layout forms, field errors and focus, dirty navigation including reuse, ca
   await page.goto('/#/');
   await page.getByRole('link', { name: 'Things', exact: true }).first().click();
   await page.getByRole('link', { name: 'New record', exact: true }).click();
-  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  const form = page.getByRole('dialog', { name: 'Create record Thing__c', exact: true });
+  const name = form.getByRole('textbox', { name: 'Name', exact: true });
   await expect(name).toBeVisible(); await expect(name).toHaveAttribute('required', '');
-  await expect(page.getByLabel('Owner', { exact: true })).not.toHaveAttribute('required', '');
-  await expect(page.getByText('Secret', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Read only', exact: true })).toHaveCount(0);
-  // No changes: cancel returns to the actual prior page without asking.
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(page).toHaveURL(/#\/o\/Thing__c$/);
+  await expect(form.getByLabel('Owner', { exact: true })).not.toHaveAttribute('required', '');
+  await expect(form.getByText('Secret', { exact: true })).toHaveCount(0);
+  await expect(form.getByRole('textbox', { name: 'Read only', exact: true })).toHaveCount(0);
+  // No changes: cancel returns to the page underneath without asking.
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(page).toHaveURL(/#\/o\/Thing__c$/);
+  await expect(form).toBeHidden();
   await page.goto(`/#/o/Thing__c/new?parent=Parent__c:${id}`);
-  await expect(page.getByLabel('Parent', { exact: true })).toHaveValue(id);
-  await name.fill('Draft'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByLabel('Parent', { exact: true })).toHaveValue(id);
+  await name.fill('Draft'); await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(name).toHaveAttribute('aria-invalid', 'true'); await expect(name).toBeFocused();
   const errorId = await name.getAttribute('aria-describedby'); expect(errorId).toBeTruthy(); await expect(page.locator(`[id="${errorId}"]`)).toContainText('INVALID_FIELD');
   expect(writes[0]).toEqual({ method: 'POST', body: { Name: 'Draft', Parent__c: id } });
-  await page.getByRole('link', { name: 'SALESCOMPEL.', exact: true }).first().click();
-  const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible();
+  // In-app navigation with unsaved changes asks through the discard confirmation (the page behind the modal is inert).
+  await page.evaluate(() => { location.hash = '#/'; });
+  const dialog = page.getByRole('dialog', { name: 'Unsaved changes', exact: true }); await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
   await page.keyboard.press('Shift+Tab'); await expect(dialog.getByRole('button', { name: 'Discard changes' })).toBeFocused();
   await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible(); await expect(name).toHaveValue('Draft');
+  await expect(page).toHaveURL(new RegExp(`#/o/Thing__c/new\\?parent=Parent__c:${id}$`));
   // A reused form route must guard changes too.
   await page.evaluate(() => { location.hash = '#/o/Thing__c/new?parent=Parent__c:001000000000002AAA'; });
   await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByLabel('Parent', { exact: true })).toHaveValue(id);
-  const cancelButton = page.getByRole('button', { name: 'Cancel', exact: true });
-  await cancelButton.click(); await dialog.getByRole('button', { name: 'Keep editing' }).click(); await expect(cancelButton).toBeFocused();
-  await page.getByRole('link', { name: 'SALESCOMPEL.', exact: true }).first().click(); await dialog.getByRole('button', { name: 'Discard changes' }).click(); await expect(page).toHaveURL(/#\/$/);
-  // Editing uses PATCH and only changed fields. Successful save leaves without a dirty dialog.
-  await page.goto(`/#/r/Thing__c/${id}/edit`); await expect(name).toHaveValue('Original');
-  await expect(page.getByLabel('Owner', { exact: true })).toHaveAttribute('required', '');
-  await name.fill('Changed');
+  await expect(form.getByLabel('Parent', { exact: true })).toHaveValue(id);
+  // The X asks too; Keep editing returns focus to it.
+  const x = form.getByRole('button', { name: 'Close', exact: true });
+  await x.click(); await dialog.getByRole('button', { name: 'Keep editing' }).click(); await expect(x).toBeFocused();
+  await page.evaluate(() => { location.hash = '#/'; }); await dialog.getByRole('button', { name: 'Discard changes' }).click(); await expect(page).toHaveURL(/#\/$/);
+  await expect(form).toBeHidden();
+  // Editing uses PATCH and only changed fields. Successful save returns to the detail without a dirty dialog.
+  await page.goto('about:blank'); await page.goto(`/#/r/Thing__c/${id}/edit`);
+  const edit = page.getByRole('dialog', { name: 'Edit record Thing__c', exact: true });
+  const editName = edit.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(editName).toHaveValue('Original');
+  await expect(edit.getByLabel('Owner', { exact: true })).toHaveAttribute('required', '');
+  await editName.fill('Changed');
   const unload = await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }); expect(unload).toBe(true);
-  reject = false; await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
+  reject = false; await edit.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
   expect(writes.at(-1)).toEqual({ method: 'PATCH', body: { Name: 'Changed' } });
-  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeHidden(); await expect(dialog).toHaveCount(0);
+  // The describe names no name field, so the detail is titled by its object.
+  await expect(page.getByRole('dialog', { name: 'Thing__c', exact: true })).toBeVisible();
   expect(await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
+  // Created over the detail: a save error stays inside the form modal, focused in its alert.
   await page.goto('/#/o/Thing__c/new'); await name.fill('Created');
   reject = true; errorFields = [];
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeFocused(); await expect(page.getByRole('alert')).toContainText('INVALID_FIELD');
-  // Cancel on a dirty form uses the same accessible confirmation.
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toBeFocused(); await expect(form.getByRole('alert')).toContainText('INVALID_FIELD');
   reject = false;
-  await page.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
+  await form.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
   expect(writes.at(-1)).toEqual({ method: 'POST', body: { Name: 'Created', Parent__c: null } });
+  await expect(form).toBeHidden();
+  // Cancel is a deliberate choice: it discards unsaved changes without asking.
+  await page.goto('/#/o/Thing__c/new'); await name.fill('Thrown away');
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(form).toBeHidden(); await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
 });

@@ -29,7 +29,11 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
   await box.press('Enter');
   expect((await firstView).ok()).toBe(true);
   await expect(page).toHaveURL(new RegExp(`#/r/Account/(${ids.join('|')})$`));
-  await expect(page.locator('main h1')).toContainText(name);
+  // The record opens as a modal; the header search is behind it until it closes.
+  const record = page.getByRole('dialog', { name: new RegExp(`^${name} [AB]$`) });
+  await expect(record).toBeVisible();
+  await record.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(record).toBeHidden();
   // Reopen with no active option; Enter navigates to the full results route.
   const nextSearch = page.waitForResponse(response => isSearchResponse(response, name));
   await box.fill(name);
@@ -42,7 +46,10 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
   await page.getByRole('main').getByRole('link', { name: `${name} B`, exact: true }).click();
   expect((await viewedB).ok()).toBe(true);
   await expect(page).toHaveURL(new RegExp(`#/r/Account/${ids[1]}$`));
-  await expect(page.locator('main h1')).toHaveText(`${name} B`);
+  const recordB = page.getByRole('dialog', { name: `${name} B`, exact: true });
+  await expect(recordB).toBeVisible();
+  await recordB.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(recordB).toBeHidden();
   // FOR VIEW committed before its response above; auto-wait on the recent
   // options after focusing the empty header box.
   await box.fill('');

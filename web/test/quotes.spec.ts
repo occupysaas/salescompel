@@ -29,9 +29,14 @@ for (const locale of ['en_US', 'iw']) test(`quote journey ${locale}`, async ({ p
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['quote.new'], exact: true }).click();
     await field('Quote Name').fill(name);
+    // New Quote opens over the opportunity, and Save returns to it.
     await save(page);
-    const quoteURL = page.url(), quote = quoteURL.split('/').at(-1)!;
+    await expect(page).toHaveURL(new RegExp(`${route}$`));
+    const quote = (await api(request, 'query?q=' + encodeURIComponent(`SELECT Id FROM Quote WHERE OpportunityId = '${opportunity}'`))).records[0].Id as string;
     cleanup.push(['Quote', quote]);
+    const quoteURL = '/#/r/Quote/' + quote;
+    await page.goto(quoteURL);
+    await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
     const lines = page.getByRole('table', { name: 'Quote Line Items', exact: true });
     await expect(lines.locator('tbody tr')).toHaveCount(1);
     await expect(lines.locator(`a[href="#/r/Product2/${original.id}"]`)).toBeVisible();

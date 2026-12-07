@@ -5,11 +5,13 @@ import { updatePage } from '../app/route-guard';
 import NotFound from '../app/NotFound.vue';
 import { RelatedState } from './related-state.ts';
 import RelatedTable from './RelatedTable.vue';
+import { onModalClosed } from '../app/route-modal.ts';
 const props = defineProps<{ object: string; id: string; relationship: string }>();
 const state = reactive(new RelatedState());
 watch(() => [props.object, props.id, props.relationship], async () => {
   await state.open(props.object, props.id, props.relationship); await nextTick(); updatePage();
 }, { immediate: true });
+onModalClosed(() => { void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
 </script>
 <template>

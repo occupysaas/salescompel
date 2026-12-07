@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue';
-import { useRouter } from 'vue-router';
 import { t } from '../i18n';
+import { useRouteModal } from '../app/route-modal.ts';
 import { recordTypeName } from './record-type.ts';
 import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
-import NotFound from '../app/NotFound.vue';
+import AppModal from '../app/AppModal.vue';
 import LayoutSection from './LayoutSection.vue';
 import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
 import SalesPath from './SalesPath.vue';
 import RelatedList from './RelatedList.vue';
 import DeleteDialog from './DeleteDialog.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
-const router = useRouter();
+const { close, closeToPage } = useRouteModal();
 const path = ref<InstanceType<typeof SalesPath>>();
 async function saveStage(stage: string) {
   if (!await props.state.saveStage(stage)) return;
@@ -22,27 +22,28 @@ async function saveStage(stage: string) {
 const dialog = ref<InstanceType<typeof DeleteDialog>>();
 const typeName = computed(() => props.state.description ? recordTypeName(props.state.description, props.state.record.RecordTypeId) : undefined);
 const title = computed(() => {
+  if (props.state.notFound) return t('app.notFound');
   const name = props.state.description?.fields.find(f => f.nameField);
   const raw = name ? props.state.record[name.name] : undefined;
   if (raw && typeof raw === 'object') return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => (raw as Record<string, unknown>)[k]).filter(Boolean).join(' ');
   return String(raw ?? props.state.description?.label ?? props.state.object);
 });
 async function remove() {
-  const object = props.state.object;
   const deleted = await props.state.remove();
   dialog.value?.close();
-  if (deleted) await router.push(`/o/${encodeURIComponent(object)}`);
+  if (deleted) await closeToPage();
 }
 </script>
 <template>
-  <NotFound v-if="state.notFound" />
-  <section v-else :aria-busy="state.loading">
-    <div class="p-title"><h1 tabindex="-1"><bdi>{{ title }}</bdi></h1>
+  <AppModal size="full" :title="title" open-on-mount @close="close()">
+    <template v-if="!state.notFound" #actions>
       <RouterLink v-if="state.description?.updateable && !state.convertedLead" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
       <RouterLink v-if="state.canConvert" :to="`/r/Lead/${state.id}/convert`">{{ t('lead.convert') }}</RouterLink>
       <slot v-if="!state.convertedLead" />
       <button data-action="delete" v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
-    </div>
+    </template>
+    <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
+    <section v-else :aria-busy="state.loading">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" class="p-error" role="alert"><template v-if="state.error === 'record.deleteDenied'">{{ t(state.error) }}</template>
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
@@ -56,10 +57,11 @@ async function remove() {
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
-      <section v-if="state.stored.length" class="p-panel" role="note"><h2>{{ t('record.storedHeading') }}</h2><p>{{ t('field.storedHint') }}</p>
+      <section v-if="state.stored.length" class="p-panel" role="note"><h3>{{ t('record.storedHeading') }}</h3><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>
     </template>
+    </section>
     <DeleteDialog v-if="state.description?.deletable" ref="dialog" :busy="state.deleting" @confirm="remove" />
-  </section>
+  </AppModal>
 </template>

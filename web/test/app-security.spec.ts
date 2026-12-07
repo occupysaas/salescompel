@@ -17,7 +17,7 @@ test('field hidden by field-level security never renders', async ({ page, reques
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     if (path.endsWith('/edit') || path.endsWith('/new')) await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
     else if (path === '#/o/Account') await expect(page.getByRole('columnheader').first()).toBeVisible();
-    else await expect(page.locator('main h1')).toHaveText(name);
+    else await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
     await expect(page.locator('main')).not.toContainText('browser hidden secret');
     await expect(page.locator('[data-field=Compat_Text__c]')).toHaveCount(0);
   }
@@ -30,11 +30,13 @@ test('hidden record matches unknown id', async ({ page, request, users }) => {
   owner(['sharing', 'set-default', '--tenant', tenant(), '--object', 'Account', '--access', 'None']);
   try {
     await signIn(page, users.restricted, `#/r/Account/${id}`);
-    await expect(page.locator('main h1')).toHaveText('Page not found');
-    const hidden = await page.locator('main').innerText();
+    const missing = page.getByRole('dialog', { name: 'Page not found', exact: true });
+    await expect(missing).toBeVisible();
+    const hidden = await missing.innerText();
     await page.goto('/#/r/Account/001000000000000AAA');
-    await expect(page.locator('main h1')).toHaveText('Page not found');
-    expect(await page.locator('main').innerText()).toBe(hidden);
+    await expect(missing).toBeVisible();
+    expect(await missing.innerText()).toBe(hidden);
+    await expect(page.locator('main')).not.toContainText(name);
     await page.goto('/#/o/Account');
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);

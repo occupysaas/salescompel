@@ -34,7 +34,7 @@ test('lead conversion journey', async ({ page, request, users }) => {
     const { records } = await rolesResponse.json();
     for (const row of records) cleanup.push(['OpportunityContactRole', row.Id]);
     await expect(page).toHaveURL(url => url.hash === `#/r/Opportunity/${result.opportunityId}`);
-    await expect(page.locator('main h1')).toHaveText(company);
+    await expect(page.getByRole('dialog', { name: company, exact: true })).toBeVisible();
     const row = page.getByRole('table', { name: 'Opportunity Contact Roles', exact: true }).locator('tbody tr');
     await expect(row).toHaveCount(1);
     // A role has no name column, so its row carries the contact link and an Open link to the role itself.
