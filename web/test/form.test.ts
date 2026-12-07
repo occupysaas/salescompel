@@ -100,12 +100,13 @@ test('the opportunity form leaves SyncedQuoteId read-only', () => {
 });
 
 // RecordForm as a route modal: real template, router and route-modal host; fake elements stand in for the DOM.
-async function mountForm(t: TestContext, path: string, props: Record<string, unknown>, posts: string[] = []) {
+async function mountForm(t: TestContext, path: string, props: Record<string, unknown>, posts: string[] = [], postError?: string) {
   const server = await startServer(t);
   const account: Description = { name: 'Account', label: 'Account', createable: true, fields: [field('Name', { nillable: false })] };
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
     const url = String(path);
     if (url.endsWith('/session/token')) return Response.json({ accessToken: 'mock', expiresIn: 300, user: { id: 'u' } });
+    if (init?.method === 'POST' && postError) return Response.json([{ errorCode: postError, message: 'private' }], { status: 400 });
     if (init?.method === 'POST') { posts.push(url); return Response.json({ id: 'new' + id.slice(3) }); }
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ editLayoutSections: [{ heading: 'Edit', columns: 1, layoutRows: [{ layoutItems: [{ layoutComponents: [{ type: 'Field', value: 'Name' }] }] }] }] }] });
     if (url.endsWith('/describe')) return Response.json(account);
@@ -139,7 +140,9 @@ const leaveButtons = (leave: FakeElement) => { const [, keep, discard] = leave.f
 test('form modal: footer has Cancel then Save submitting the form', async t => {
   const { modal, form, cancel, save } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
   assert.match(String(modal.props.class), /\bsc-modal standard\b/);
-  assert.equal(modal.find('h2')[0]!.text, 'editor.new Account');
+  const h2 = modal.find('h2')[0]!;
+  assert.equal(h2.children.map(n => n.text).join(''), 'editor.new Account');
+  assert.equal(h2.find('bdi')[0]!.text, 'Account');
   assert.equal(cancel.text, 'action.cancel');
   assert.equal(save.text, 'action.save'); assert.equal(save.props.type, 'submit'); assert.equal(save.props.form, form.props.id);
 });
@@ -159,6 +162,16 @@ test('form modal: with unsaved changes a leave guard asks through the modal; Kee
   assert.equal(await pending, true);
   // The guard's own navigation goes ahead; the modal's close event starts none of its own.
   assert.equal(router.currentRoute.value.fullPath, '/o/Account/new');
+});
+
+test('form modal: a failed save shows the message with the error code isolated', async t => {
+  const { modal, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' }, [], 'DUPLICATE_VALUE');
+  await type('Created');
+  await form.props.onSubmit({ preventDefault() {} }); await settle();
+  const alert = modal.find('p').find(p => p.props.role === 'alert')!;
+  const [message, code] = alert.find('bdi');
+  assert.equal(message!.text, 'state.error');
+  assert.equal(code!.text, 'DUPLICATE_VALUE'); assert.equal(code!.props.dir, 'ltr');
 });
 
 test('form modal: Cancel closes without asking even with unsaved changes', async t => {

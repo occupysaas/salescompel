@@ -377,8 +377,37 @@ test('the editor root is a standard modal titled for a new view', async () => {
     app.use(i18n);
     const html = await renderToString(app);
     assert.match(html, /<dialog class="sc-modal standard"/);
-    assert.match(html, /<h2[^>]*>New View<\/h2>/);
+    assert.match(html, /<h2[^>]*>New View(?:<!---->)?<\/h2>/);
   } finally {
     await server.close();
   }
+});
+
+test('a failed save shows the localized message with the error code isolated', async (t) => {
+  const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
+  const server = await startServer(t);
+  const fetchBefore = globalThis.fetch;
+  globalThis.fetch = (async (path: string, init?: RequestInit) => {
+    if (String(path).endsWith('/session/token'))
+      return Response.json({ accessToken: 'mock', expiresIn: 300, user: { id: 'u' } });
+    if (init?.method === 'PATCH')
+      return Response.json([{ errorCode: 'INVALID_FIELD', message: 'private' }], { status: 400 });
+    return Response.json({});
+  }) as typeof fetch;
+  const session = await server.ssrLoadModule('/src/session.ts');
+  await session.bootstrap();
+  t.after(async () => {
+    globalThis.fetch = async () => new Response(null, { status: 204 });
+    await session.signOut();
+    globalThis.fetch = fetchBefore;
+  });
+  const { root } = await mountSfc('/src/records/ListViewEditor.vue', { object: 'Account', view, fields: [] }, t, server);
+  const form = root.find('form')[0]!;
+  await form.props.onSubmit({ preventDefault() {} });
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  const alert = root.find('p').find((p) => p.props.role === 'alert')!;
+  const [message, code] = alert.find('bdi');
+  assert.equal(message!.text, 'listView.saveError');
+  assert.equal(code!.text, 'INVALID_FIELD');
+  assert.equal(code!.props.dir, 'ltr');
 });

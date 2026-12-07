@@ -18,6 +18,11 @@ export class FakeElement {
   focus() { this.onFocus(this); }
   hasAttribute(name: string) { return this.props[name] !== undefined; }
   setAttribute(name: string, value: string) { this.props[name] = value; }
+  get type(): string { return this.props.type ?? ''; }
+  get disabled(): boolean { return !!this.props.disabled; }
+  get name(): string { return this.props.name ?? ''; }
+  // Supports a bare tag name only.
+  closest(tag: string): FakeElement | null { return this.tag === tag ? this : this.parent?.closest(tag) ?? null; }
   get options() { return this.find('option'); }
   listeners: Record<string, ((event: unknown) => void)[]> = {};
   addEventListener(type: string, listener: (event: unknown) => void) { (this.listeners[type] ??= []).push(listener); }
@@ -74,7 +79,7 @@ export async function mountSfc(path: string, props: Record<string, unknown>, t: 
   let active: FakeElement | undefined;
   const track = (el: FakeElement) => { el.onFocus = found => { active = found; }; return el; };
   const renderer = Vue.createRenderer<FakeElement, FakeElement>({
-    createElement: tag => Vue.markRaw(track(new FakeElement(tag))), createText: () => track(new FakeElement('#text')), createComment: () => track(new FakeElement('#comment')),
+    createElement: tag => Vue.markRaw(track(new FakeElement(tag))), createText: text => Object.assign(track(new FakeElement('#text')), { text }), createComment: () => track(new FakeElement('#comment')),
     setText(el, text) { el.text = text; }, setElementText(el, text) { el.text = text; },
     patchProp(el, key, _, value) { el.props[key] = value; },
     insert(el, parent, before) { el.parent = parent; parent.children.splice(before ? parent.children.indexOf(before) : parent.children.length, 0, el); },

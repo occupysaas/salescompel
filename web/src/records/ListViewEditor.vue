@@ -43,9 +43,6 @@ const busy = ref(false);
 const error = ref<ReturnType<typeof filterError> | null>(null);
 const deleting = ref(false);
 const form = ref<HTMLFormElement>();
-const message = computed(() =>
-  error.value ? `${t(error.value.key)} ${error.value.code}` : undefined,
-);
 const builtIn = computed(() => !!draft.builtin);
 let active = true;
 onBeforeUnmount(() => {
@@ -130,7 +127,8 @@ async function remove() {
     :title="t(draft.id ? 'listView.edit' : 'listView.create')"
     :dirty="dirty"
     :busy="busy"
-    :error="message"
+    :error="error ? t(error.key) : undefined"
+    :error-code="error?.code"
     open-on-mount
     @close="emit('cancel')"
   >

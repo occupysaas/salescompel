@@ -19,7 +19,7 @@ test('record view renders readable layout fields, formatted compound values, act
     // A full-page modal: the record name titles it and Edit sits in its title bar.
     assert.match(html, /^(?:<!--\[-->)?<dialog class="sc-modal full"/);
     const bar = /<header[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
-    assert.match(bar, /<h2[^>]*data-modal-title[^>]*>Ada Example<\/h2>/);
+    assert.match(bar, /<h2[^>]*data-modal-title[^>]*>Ada Example(?:<!---->)?<\/h2>/);
     assert.match(bar, /href="\/r\/Thing__c\/a{15}\/edit"/);
     assert.doesNotMatch(html, /<h1/);
     assert.match(html, /<button[^>]*data-action="delete"[^>]*>Delete record<\/button>/);
@@ -35,7 +35,7 @@ test('record view renders readable layout fields, formatted compound values, act
     // No footer: the record dialog ends after its body.
     assert.doesNotMatch(html.slice(0, html.indexOf('</dialog>')), /<footer[ >]/);
     state.notFound = true; html = await render();
-    assert.match(html, /<h2[^>]*data-modal-title[^>]*>Page not found<\/h2>/); assert.match(html, /This page is unavailable\./);
+    assert.match(html, /<h2[^>]*data-modal-title[^>]*>Page not found(?:<!---->)?<\/h2>/); assert.match(html, /This page is unavailable\./);
     assert.doesNotMatch(html, /Ada Example|Formula/);
   } finally { await server.close(); }
 });

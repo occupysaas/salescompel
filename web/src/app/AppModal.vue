@@ -4,7 +4,7 @@ import ModalShell from './ModalShell.vue';
 import LeaveDialog from '../records/LeaveDialog.vue';
 
 defineOptions({ inheritAttrs: false });
-const props = defineProps<{ title: string; size?: 'standard' | 'full'; busy?: boolean; initialFocus?: string; error?: string; dirty?: boolean; openOnMount?: boolean }>();
+const props = defineProps<{ title: string; size?: 'standard' | 'full'; busy?: boolean; initialFocus?: string; error?: string; errorCode?: string; titleDetail?: string; dirty?: boolean; openOnMount?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const slots = useSlots();
 const shell = ref<InstanceType<typeof ModalShell>>(), leave = ref<InstanceType<typeof LeaveDialog>>();
@@ -20,7 +20,7 @@ onMounted(() => { if (props.openOnMount) shell.value?.open(); });
 defineExpose({ open: () => shell.value?.open(), close: () => shell.value?.close(), requestClose });
 </script>
 <template>
-  <ModalShell ref="shell" :title="title" :size="size" :busy="busy" :initial-focus="initialFocus" :error="error" @close="requestClose">
+  <ModalShell ref="shell" :title="title" :size="size" :busy="busy" :initial-focus="initialFocus" :error="error" :error-code="errorCode" :title-detail="titleDetail" @close="requestClose">
     <slot />
     <template v-if="slots.actions" #actions><slot name="actions" /></template>
     <template v-if="slots.footer" #footer><slot name="footer" /></template>

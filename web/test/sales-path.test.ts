@@ -70,7 +70,7 @@ test('SSR path has a current ordered step, hides actions without edit and render
     }
     const readOnlyState = { object: 'Opportunity', id: '006000000000001AAA', stages: seeded, record: { Name: 'Read-only deal', StageName: 'Qualify' }, canEditStage: false, savingStage: false, description: { name: 'Opportunity', fields: [{ name: 'Name', nameField: true }], updateable: false, createable: false }, sections: [], related: [], stored: [], currency: 'USD' };
     const readOnlyView = await render({ render: () => h('main', [h(View, { state: readOnlyState })]) }, {});
-    assert.match(readOnlyView, /<main>(?:<!--\[-->)?<dialog class="sc-modal full"[^>]*><header[^>]*><h2[^>]*data-modal-title[^>]*>Read-only deal<\/h2>/);
+    assert.match(readOnlyView, /<main>(?:<!--\[-->)?<dialog class="sc-modal full"[^>]*><header[^>]*><h2[^>]*data-modal-title[^>]*>Read-only deal(?:<!---->)?<\/h2>/);
     const labels = [{ value: 'start', label: 'Describe start' }, { value: 'won', label: 'Describe won' }];
     assert.match(await render(Path, { stages, current: 'start', canEdit: true, busy: false, labels }), /Describe start/);
     assert.match(await render(Path, { stages, current: 'won', canEdit: true, busy: false, labels }), /Describe won/);

@@ -3,15 +3,19 @@ import { ref, onBeforeUnmount, useId, useSlots } from 'vue';
 import { t } from '../i18n';
 import { TABBABLE, tabStops, wrapFocus } from './focus-trap.ts';
 
-const props = withDefaults(defineProps<{ title: string; size?: 'standard' | 'full'; busy?: boolean; initialFocus?: string; error?: string }>(), { size: 'standard' });
+const props = withDefaults(defineProps<{ title: string; size?: 'standard' | 'full'; busy?: boolean; initialFocus?: string; error?: string; errorCode?: string; titleDetail?: string }>(), { size: 'standard' });
 const emit = defineEmits<{ close: [] }>();
 const slots = useSlots();
 const dialog = ref<HTMLDialogElement>(), body = ref<HTMLElement>(), closeButton = ref<HTMLButtonElement>();
 const titleId = useId();
 let opener: HTMLElement | null = null;
 
+// Only this dialog's own rendered controls: not those of closed nested modals, nor hidden inputs.
+// (getClientRects is missing in the unit test renderer; there everything counts as rendered.)
 function stops(root: ParentNode | undefined) {
-  return tabStops(Array.from(root?.querySelectorAll<HTMLInputElement>(TABBABLE) ?? []));
+  const own = Array.from(root?.querySelectorAll<HTMLInputElement>(TABBABLE) ?? []).filter(el =>
+    el.closest('dialog') === dialog.value && el.type !== 'hidden' && (!el.getClientRects || el.getClientRects().length > 0));
+  return tabStops(own);
 }
 function open() {
   opener = document.activeElement as HTMLElement | null;
@@ -20,7 +24,8 @@ function open() {
   target?.focus();
 }
 function close() {
-  dialog.value?.close();
+  if (!dialog.value?.open) return;
+  dialog.value.close();
   let target: HTMLElement | null = opener?.isConnected ? opener : document.querySelector<HTMLElement>('main h1');
   if (target && !opener?.isConnected && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
   target?.focus();
@@ -33,18 +38,18 @@ function trap(event: KeyboardEvent) {
   const next = wrapFocus(stops(dialog.value), document.activeElement, event.shiftKey);
   if (next) { event.preventDefault(); next.focus(); }
 }
-onBeforeUnmount(() => { if (dialog.value?.open) close(); });
+onBeforeUnmount(close);
 defineExpose({ open, close, focusClose });
 </script>
 <template>
   <dialog ref="dialog" class="sc-modal" :class="size" :aria-labelledby="titleId" @cancel.prevent="requestClose" @keydown="trap">
     <header>
-      <h2 :id="titleId" data-modal-title>{{ title }}</h2>
+      <h2 :id="titleId" data-modal-title>{{ title }}<template v-if="titleDetail">{{ ' ' }}<bdi>{{ titleDetail }}</bdi></template></h2>
       <slot name="actions" />
       <button ref="closeButton" type="button" class="sc-modal-x" :aria-label="t('action.close')" :disabled="busy" @click="requestClose">&times;</button>
     </header>
     <div ref="body" class="sc-modal-body"><slot /></div>
-    <p v-if="error" role="alert" class="p-error"><bdi>{{ error }}</bdi></p>
+    <p v-if="error" role="alert" class="p-error"><bdi>{{ error }}</bdi><template v-if="errorCode">{{ ' ' }}<bdi dir="ltr">{{ errorCode }}</bdi></template></p>
     <footer v-if="slots.footer"><slot name="footer" /></footer>
   </dialog>
 </template>

@@ -23,12 +23,15 @@ const form = ref<HTMLFormElement>();
 const formId = useId();
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
 const ended = ref(false);
-const title = computed(() => state.notFound ? t('app.notFound') : `${t(props.id ? 'editor.edit' : 'editor.new')} ${state.description?.label ?? props.object}`);
+const title = computed(() => state.notFound ? t('app.notFound') : t(props.id ? 'editor.edit' : 'editor.new'));
+// The object label is isolated in the heading, like the error code in the alert.
+const titleDetail = computed(() => state.notFound ? undefined : state.description?.label ?? props.object);
+const special = computed(() => state.error === 'record.editDenied' || state.error === 'LIMIT_EXCEEDED');
 const topError = computed(() => {
   if (!state.error) return '';
   if (state.error === 'record.editDenied') return t(state.error);
   if (state.error === 'LIMIT_EXCEEDED') return t('quote.limitExceeded');
-  return `${t('state.error')} ${state.error}`;
+  return t('state.error');
 });
 const stopSession = onSessionEnded(() => { ended.value = true; state.cancel(); });
 const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => state.dirty, close, skip: () => ended.value });
@@ -63,7 +66,7 @@ async function save() {
 function cancel() { void discard(); }
 </script>
 <template>
-  <AppModal ref="modal" size="standard" :title="title" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" open-on-mount @close="closed">
+  <AppModal ref="modal" size="standard" :title="title" :title-detail="titleDetail" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" :error-code="special ? undefined : state.error || undefined" open-on-mount @close="closed">
     <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
     <section v-else :aria-busy="state.loading || state.saving">
       <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
