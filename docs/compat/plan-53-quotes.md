@@ -136,8 +136,16 @@ page says an administrator sets the default for new quotes, so the default
 
 ## Contradictions
 
-Documented values that differ from the spec. The spec is unchanged; the
-controller rules on each before Task 2 starts.
+Documented values that differed from the first draft of the spec, and the
+controller's rulings (2026-12-06). The spec and plan were updated to match.
+
+Rulings: (1) follow the documentation: API create copies nothing; the app's
+New Quote copies the lines in one all-or-none Composite request (D53-03).
+(2, 3) mirror Quantity, UnitPrice, Discount, ServiceDate and SortOrder; not
+Description (D53-05). (4) Product2Id stays read-only and set from the entry,
+as on OpportunityLineItem in Plan 39; assumed (G53-07). (5) the Additional
+name and address fields are added; address latitude/longitude and
+DiscountAmount are not, as no other object here has them (G53-08).
 
 1. **Quote create through the API copies no lines (D53-03).** The Help page
    on [considerations][h-consider] says quote line items are copied from the

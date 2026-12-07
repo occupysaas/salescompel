@@ -48,7 +48,8 @@ recorded as a decision, not silently applied.
 - **Syncing:** `Opportunity.SyncedQuoteId` and `Quote.IsSyncing`; start,
   stop, two-way mirroring of line items and the opportunity's Amount, all
   in one transaction.
-- **New quote copies the opportunity's products** as its line items.
+- **The app's New Quote copies the opportunity's products** as its line
+  items; a quote created through the API starts empty (documented).
 - **Usable everywhere:** REST, SOQL (with `Opportunity`, `QuoteLineItems`,
   `Quotes` relationships), Composite, Collections, describe, search, the app
   and the unmodified clients.
@@ -140,6 +141,7 @@ checks each.
     Presented, Accepted, Denied; default Draft), ExpirationDate,
     Description, Email, Phone, Fax, BillingName and Billing address,
     ShippingName and Shipping address, QuoteToName and QuoteTo address,
+    AdditionalName and Additional address,
     Tax, ShippingHandling (currency), and read-only QuoteNumber
     (auto-number, `00000001` format, per tenant), IsSyncing, LineItemCount,
     Subtotal, Discount (percent), TotalPrice, GrandTotal.
@@ -170,10 +172,12 @@ checks each.
 
 ### Rules (hooks)
 
-- **Quote create:** Pricebook2Id defaults to the opportunity's; if the
-  opportunity has line items, each becomes a quote line (same entry,
-  quantity, sales price, discount, description, service date) in the same
-  transaction (D53-03; documented for the app, assumed for the API).
+- **Quote create:** Pricebook2Id defaults to the opportunity's. The API
+  copies no lines (documented). The app's New Quote action copies the
+  opportunity's lines (same entry, quantity, sales price, discount,
+  description, service date, sort order) by sending the quote and its lines
+  in one all-or-none Composite request (D53-03, documented for the New
+  Quote action).
   Pricebook2Id must be active; a quote may not name a price book different
   from one already on an opportunity with line items (assumed message).
 - **Quote update:** Pricebook2Id can change only while the quote has no
@@ -205,8 +209,9 @@ checks each.
 ### Sync details (my calls, settled after the builder check)
 
 - **Mirrored values (D53-05):** the mirror copies the side's final stored
-  Quantity, UnitPrice and Discount, plus Description and ServiceDate, never
-  the raw request. An opportunity line written with TotalPrice gets its
+  Quantity, UnitPrice and Discount, plus ServiceDate and SortOrder, never
+  the raw request. Description is not mirrored (documented field mapping).
+  Start sync creates the opportunity lines with the same fields. An opportunity line written with TotalPrice gets its
   UnitPrice from Plan 39's rule first; the quote line receives that
   UnitPrice. Both sides compute the total with the same shared function, so
   their TotalPrice is always equal; tests assert equality after every
@@ -226,11 +231,11 @@ checks each.
   through the ordinary delete path (so Plan 30's delete tracking sees them)
   and recreated with new IDs. The context flag only stops mirroring; the
   Amount roll-up runs once at the end.
-- **Copy on quote create (D53-03):** the lines are copied as they are,
-  without re-checking whether their entry is still active (they were valid
-  when added). A quote naming a different price book from an opportunity
-  that has lines is refused, so copied entries always fit the quote's
-  price book.
+- **Copy on New Quote (D53-03):** the app sends ordinary quote-line
+  creates, so the normal checks apply; a line whose entry has become
+  inactive fails the whole request with Plan 39's message. A quote naming a
+  different price book from an opportunity that has lines is refused, so
+  copied entries always fit the quote's price book.
 - **OpportunityLineItemId (D53-09):** a nullable reference with `SET NULL`
   when the opportunity line is deleted; cleared on every line of the quote
   when sync stops or the synced quote is deleted.

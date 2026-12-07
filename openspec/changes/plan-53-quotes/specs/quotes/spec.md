@@ -4,7 +4,7 @@
 
 ### Requirement: Quote catalog
 
-Quote SHALL use prefix `0Q0` and expose the fields in the compatibility record: Name (required), OpportunityId (required, create-only), AccountId, Pricebook2Id, ContactId, Status, ExpirationDate, Description, Email, Phone, Fax, billing, shipping and quote-to names and addresses, Tax, ShippingHandling, and the read-only QuoteNumber, IsSyncing, LineItemCount, Subtotal, Discount, TotalPrice and GrandTotal. Quote SHALL have no owner.
+Quote SHALL use prefix `0Q0` and expose the fields in the compatibility record: Name (required), OpportunityId (required, create-only), AccountId, Pricebook2Id, ContactId, Status, ExpirationDate, Description, Email, Phone, Fax, billing, shipping, quote-to and additional names and addresses, Tax, ShippingHandling, and the read-only QuoteNumber, IsSyncing, LineItemCount, Subtotal, Discount, TotalPrice and GrandTotal. Quote SHALL have no owner.
 
 #### Scenario: Quote catalog
 
@@ -110,13 +110,18 @@ Pricebook2Id SHALL change only while the quote has no lines. Otherwise the reque
 - **WHEN** a quote with lines changes its price book
 - **THEN** the request fails with that message.
 
-### Requirement: Copy on quote create
+### Requirement: Copy on New Quote
 
-Creating a quote SHALL copy each of the opportunity's line items as a quote line with the same entry, quantity, sales price, discount, description and service date in the same transaction, without re-checking whether the entry is still active. The compatibility record lists the documented difference for API creates (Contradiction 1), which the controller rules on.
+A quote created through the API SHALL have no lines. The app's New Quote action SHALL create the quote and one quote line per opportunity line item (same entry, quantity, sales price, discount, description, service date and sort order) in one all-or-none Composite request, so every ordinary quote-line check applies.
 
-#### Scenario: Copy on quote create
+#### Scenario: API create copies nothing
 
-- **WHEN** a quote is created for an opportunity with two products
+- **WHEN** a quote is created through the API for an opportunity with two products
+- **THEN** the quote has no lines and its totals are zero.
+
+#### Scenario: New Quote in the app copies the products
+
+- **WHEN** a user saves New Quote from an opportunity with two products
 - **THEN** the quote has two lines equal to them and its totals match.
 
 ### Requirement: Start sync
@@ -148,7 +153,7 @@ Starting sync with quote B while quote A is synced SHALL set A's IsSyncing false
 
 ### Requirement: Mirroring from the quote
 
-While synced, creating, updating or deleting a quote line SHALL do the same to its mirrored opportunity line in the same transaction, mirroring the final stored Quantity, UnitPrice, Discount, Description and ServiceDate, running Plan 39's entry checks on create, and failing the whole request if either side refuses.
+While synced, creating, updating or deleting a quote line SHALL do the same to its mirrored opportunity line in the same transaction, mirroring the final stored Quantity, UnitPrice, Discount, ServiceDate and SortOrder (not Description), running Plan 39's entry checks on create, and failing the whole request if either side refuses.
 
 #### Scenario: Mirroring from the quote
 
