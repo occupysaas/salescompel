@@ -45,6 +45,23 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
+    if sys.argv[1:] == ['--quotes-mirror']:
+        try:
+            ids = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            sf.OpportunityLineItem.update(ids['opportunityLine'], {
+                'Quantity': 3, 'UnitPrice': 50, 'Discount': 20,
+                'ServiceDate': '2027-01-15', 'SortOrder': 2,
+            })
+            line = sf.QuoteLineItem.get(ids['quoteLine'])
+            quote = sf.Quote.get(ids['quote'])
+            sf.Opportunity.update(ids['opportunity'], {'SyncedQuoteId': None})
+            print(json.dumps({'line': line, 'quote': quote,
+                              'isSyncing': sf.Quote.get(ids['quote'])['IsSyncing'],
+                              'syncedQuote': sf.Opportunity.get(ids['opportunity'])['SyncedQuoteId']}))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

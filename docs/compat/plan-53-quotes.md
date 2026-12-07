@@ -196,9 +196,9 @@ DiscountAmount are not, as no other object here has them (G53-08).
 | --- | --- | --- |
 | D53-01 | assumed | Documentation only; no org observed (G53-01). |
 | D53-02 | documented | Quote totals stored, recomputed by `recomputeQuote`. Formulas as above; the nulls and the zero-subtotal rule assumed. |
-| D53-03 | documented | API create copies no lines. The app's New Quote copies the opportunity's lines in one all-or-none Composite request, so ordinary checks apply (ruling on Contradictions 1). |
+| D53-03 | documented (fields), assumed (mechanism) | API create copies no lines. The app's New Quote copies the opportunity's lines in one all-or-none Composite request, so ordinary checks apply (ruling on Contradictions 1). |
 | D53-04 | documented (switch), assumed (first start) | Starting sync replaces the opportunity's lines from the quote. |
-| D53-05 | documented | Mirror the final stored Quantity, UnitPrice, Discount, ServiceDate and SortOrder (`OpportunityLineItem.SortOrder` on the other side); not Description (rulings on Contradictions 2 and 3). |
+| D53-05 | documented (fields), assumed (mechanism) | Mirror the final stored Quantity, UnitPrice, Discount, ServiceDate and SortOrder (`OpportunityLineItem.SortOrder` on the other side); not Description (rulings on Contradictions 2 and 3). |
 | D53-06 | documented | Amount is Plan 39's roll-up; equals the quote's TotalPrice. Tax, shipping and GrandTotal never feed Amount. Amount stays non-editable after stop because the lines remain. |
 | D53-07 | assumed | Mirrored opportunity-line creates run Plan 39's entry checks. Start sync may change the opportunity's price book (documented mapping). |
 | D53-08 | assumed | Start-sync deletes go through the ordinary delete path; new IDs. |
@@ -232,6 +232,18 @@ Assumed refusal messages (D53-13):
 | G53-06 | Messages assumed for every refusal not quoted from a public page; sharing of quotes by parent rule assumed | probes on an authorized org |
 | G53-07 | Object and Field Reference pages read as extracts; Help pages read to 100,000 characters; no release note reviewed. Key prefix of Quote, relationship name `SyncedQuote` and the API label of SyncedQuoteId come from unofficial sources | a person reads them in a browser, or a describe of an authorized org |
 | G53-08 | Additional address group, address latitude/longitude and QuoteLineItem DiscountAmount, if present, are not modelled | a describe of an authorized org |
+
+## Acceptance evidence
+
+CI pending. The [client steps](../../compat/clients/node/src/candidate-quotes.ts)
+and [browser journeys](../../web/test/quotes.spec.ts) exercise the candidate.
+
+| Step or journey | What it proves |
+| --- | --- |
+| `quotes/jsforce-lines` | API quote creation copies zero opportunity products. Adding a discounted line sets the line and quote totals, including tax and shipping. |
+| `quotes/cli-sync` | Updating SyncedQuoteId starts sync. The CLI reads the replacement product, mirrored fields and opportunity Amount. |
+| `quotes/python-mirror` | Updating the opportunity product changes the paired quote line and totals. Clearing SyncedQuoteId stops sync. |
+| `quote journey en_US`, `quote journey iw` | New Quote copies the original product. Adding a second, discounted product updates totals. Confirming Start Sync updates the opportunity products and Amount. |
 
 ## Sources
 
