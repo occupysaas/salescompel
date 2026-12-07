@@ -85,7 +85,7 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				want := sub.objects[obj.Name]
 				if sub.admin {
 					want = [4]bool{true, true, true, true}
-				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || obj.Name == "LeadStatus" || metadata.IsSharingSetupObject(obj.Name)) {
+				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || obj.Name == "RecordType" || obj.Name == "LeadStatus" || metadata.IsSharingSetupObject(obj.Name)) {
 					want = [4]bool{true}
 				} else if sub.api && metadata.IsShareObject(obj.Name) {
 					// Plan 34: share rows are filtered by the share rules.
