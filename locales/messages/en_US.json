@@ -1,4 +1,8 @@
 {
+  "quote.new": "New Quote",
+  "quote.startSync": "Start Sync",
+  "quote.stopSync": "Stop Sync",
+  "quote.confirmSync": "Replace the opportunity’s products with the products on this quote and start syncing?",
   "preview.nav.quotes": "Quotes",
   "fixture.greeting": "Hello {name}",
   "app.subtitle": "Your records, connected.",

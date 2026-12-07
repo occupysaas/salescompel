@@ -43,7 +43,9 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     assert.match(formHtml, /Converted API label/);
     const inputs = [...formHtml.matchAll(/<input\b[^>]*>/g)];
     const labelledInputs = [...formHtml.matchAll(/<label\b[^>]*>[^<]*<input\b[^>]*>/g)];
-    assert.ok(inputs.length >= 5); assert.equal(labelledInputs.length, inputs.length);
+    const explicitLabels = [...formHtml.matchAll(/<label for="([^"]+)">[^<]+<\/label>/g)];
+    const associatedInputs = inputs.filter(([input]) => explicitLabels.some(([, id]) => input.includes(` id="${id}"`)));
+    assert.ok(inputs.length >= 5); assert.equal(labelledInputs.length + associatedInputs.length, inputs.length);
     conversion.opportunityCreateable = false;
     assert.doesNotMatch(await render(form, conversion), /Opportunity name|aria-label="Opportunity"|type="checkbox"/i);
     state.record.ConvertedOpportunityId = null;

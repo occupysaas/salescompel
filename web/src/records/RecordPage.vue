@@ -5,13 +5,22 @@ import { RecordState } from './record-state.ts';
 import RecordView from './RecordView.vue';
 import { describe } from './metadata.ts';
 import AddToCampaign from './AddToCampaign.vue';
+import QuoteSync from './QuoteSync.vue';
+import { t } from '../i18n';
+const canQuote = ref(false);
 const canAdd = ref(false);
 const props = defineProps<{ object: string; id: string }>();
 const state = reactive(new RecordState());
 watch(() => props.object, async (object, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
-  canAdd.value = false;
+  canAdd.value = false; canQuote.value = false;
+  if (object === 'Opportunity' || object === 'Quote') {
+    const d = await describe(object === 'Opportunity' ? 'Quote' : 'Opportunity').catch(() => null);
+    if (current) canQuote.value = object === 'Opportunity' ? !!d?.createable
+      : !!d?.updateable && d.fields.some(f => f.name === 'SyncedQuoteId' && f.updateable);
+    return;
+  }
   if (object !== 'Lead' && object !== 'Contact') return;
   const member = await describe('CampaignMember').catch(() => null);
   if (current) canAdd.value = !!member?.createable;
@@ -22,5 +31,8 @@ watch(() => [props.object, props.id], async () => {
 onBeforeUnmount(() => state.cancel());
 </script>
 <template><RecordView :state="state">
+  <RouterLink v-if="canQuote && state.description && object === 'Opportunity'" :to="`/o/Quote/new?parent=OpportunityId:${id}`">{{ t('quote.new') }}</RouterLink>
+  <QuoteSync v-if="canQuote && object === 'Quote' && typeof state.record.IsSyncing === 'boolean' && typeof state.record.OpportunityId === 'string'"
+    :key="id" :opportunity="state.record.OpportunityId" :quote="id" :syncing="state.record.IsSyncing" :loading="state.loading" @saved="state.refresh()" />
   <AddToCampaign v-if="canAdd && state.description && (object === 'Lead' || object === 'Contact')" :key="object + id" :object="object" :id="id" @saved="state.refresh()" />
 </RecordView></template>

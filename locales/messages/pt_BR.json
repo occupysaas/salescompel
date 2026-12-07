@@ -1,4 +1,8 @@
 {
+  "quote.new": "Nova cotação",
+  "quote.startSync": "Iniciar sincronização",
+  "quote.stopSync": "Parar sincronização",
+  "quote.confirmSync": "Substituir os produtos da oportunidade pelos desta cotação e iniciar a sincronização?",
   "preview.nav.quotes": "Cotações",
   "fixture.greeting": "Olá {name}",
   "app.subtitle": "Seus dados, conectados.",
