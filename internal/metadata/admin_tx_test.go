@@ -187,3 +187,49 @@ func TestCatalogEditGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeleteObjectRemovesItsRecordTypes(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "rtdelete"
+	seed(t, p, tenant)
+	count := func(object string) (n int) {
+		err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type=$2", tenant, object).Scan(&n)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		if _, e := CreateObjectTx(ctx, tx, tenant, ObjectInput{Name: "Typed__c", Label: "Typed", PluralLabel: "Typeds"}); e != nil {
+			return e
+		}
+		if _, e := AddRecordTypeFieldTx(ctx, tx, tenant, "Typed__c"); e != nil {
+			return e
+		}
+		for _, id := range []string{"012000000000001AAA", "012000000000002AAA"} {
+			if _, e := tx.Exec(ctx, "INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,created_by,modified_by) VALUES($1,$2,'Typed__c',$2,$2,'actor','actor')", tenant, id); e != nil {
+				return e
+			}
+		}
+		_, e := tx.Exec(ctx, "INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,created_by,modified_by) VALUES($1,'012000000000003AAA','Account','Keep','Keep','actor','actor')", tenant)
+		return e
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count("Typed__c") != 2 {
+		t.Fatal("seed")
+	}
+	if err = OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error { return DeleteObjectTx(ctx, tx, tenant, "Typed__c") }); err != nil {
+		t.Fatal(err)
+	}
+	if n := count("Typed__c"); n != 0 {
+		t.Fatalf("%d record types left behind", n)
+	}
+	if n := count("Account"); n != 1 {
+		t.Fatalf("another object's record type changed: %d", n)
+	}
+}

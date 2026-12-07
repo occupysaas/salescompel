@@ -47,11 +47,23 @@ func TestDeployDeleteObjectRemovesRemainders(t *testing.T) {
 	if count() < 2 {
 		t.Fatal("expected object and child remainders", count())
 	}
+	types := func() (n int) {
+		if err := f.Pool.QueryRow(f.ctx, "select count(*) from sc_setup.record_types where tenant_id=$1 and sobject_type=$2", f.tenant, obj).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if types() != 1 {
+		t.Fatal("expected the object's record type", types())
+	}
 	if r := f.files(map[string]string{"destructiveChangesPost.xml": manifest("CustomObject", obj)}); !r.Success {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
 	if n := count(); n != 0 {
 		t.Fatal("remainders left", n)
+	}
+	if n := types(); n != 0 {
+		t.Fatal("record types left", n)
 	}
 }
 

@@ -311,6 +311,11 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", tenant, o.ID); e != nil {
 		return e
 	}
+	// The object's record types and their profile and permission set
+	// visibilities (cascade) go with it.
+	if _, e = tx.Exec(ctx, "DELETE FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type=$2", tenant, o.Name); e != nil {
+		return e
+	}
 	if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
 		return e
 	}

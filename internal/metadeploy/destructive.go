@@ -20,6 +20,11 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, "only custom objects can be deleted")
 			}
 			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
+			for key := range s.RecordTypes {
+				if strings.HasPrefix(key, obj+".") {
+					delete(s.RecordTypes, key)
+				}
+			}
 			remove = func(ctx context.Context, tx pgx.Tx) error { return metadata.DeleteObjectTx(ctx, tx, s.Tenant, obj) }
 		}
 	case "CustomField":
