@@ -102,6 +102,27 @@ tab's own Save at the end of that tab's form.
   `web/src/app/modal-leave-guard.ts` (`useModalLeaveGuard`) to ask before
   navigating away with unsaved changes.
 
+### Rulings
+
+Decisions made while building the modals and sidebar plan (2026-12-07).
+Follow them in new screens.
+
+- The document title follows the topmost open modal, so a record detail
+  modal titles the tab with the record's name.
+- A modal can name the element to focus first. It is looked up anywhere in
+  the dialog, including the title bar's actions, not only the body.
+- When a modal's own record is deleted, focus moves to the page heading
+  underneath, because the control that opened it no longer exists.
+- An address for a record that doesn't exist opens a "Page not found" modal
+  over the page, like the record would have. The page underneath stays.
+- When a modal closes, the page underneath refreshes its list, related
+  lists or search results. If that refresh fails, the stale rows go and the
+  error shows: never leave old data on screen next to an error.
+- When a record fails to reload for a reason other than "not found", the
+  error shows and the old copy of the record goes.
+- Error codes inside localized text are isolated left to right
+  (`<bdi dir="ltr">`) so they read correctly in right-to-left languages.
+
 ## Pages
 
 - List pages and the app frame (navigation, header) stay as pages. Modals
@@ -119,6 +140,8 @@ tab's own Save at the end of that tab's form.
 - Playwright finds a modal by role and name
   (`page.getByRole('dialog', { name: 'New Quote' })`) and its controls
   inside it. Never find them by position or CSS structure.
+- No test fails because the machine is slow: see "Timing in tests" in
+  `AGENTS.md`.
 
 ## Current state
 
