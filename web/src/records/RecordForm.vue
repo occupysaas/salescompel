@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, reactive, ref, watch, nextTick, onBeforeUnmount, useId } from 'vue';
-import { onBeforeRouteLeave, onBeforeRouteUpdate, routerViewLocationKey, useRouter, useRoute } from 'vue-router';
+import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
 import { updatePage } from '../app/route-guard';
 import { useRouteModal } from '../app/route-modal.ts';
+import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import { TABBABLE, tabStops } from '../app/focus-trap.ts';
 import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
@@ -29,24 +30,9 @@ const topError = computed(() => {
   if (state.error === 'LIMIT_EXCEEDED') return t('quote.limitExceeded');
   return `${t('state.error')} ${state.error}`;
 });
-// Set once the person chose to leave (Cancel, or Discard in the X confirmation), so the leave guard doesn't ask again.
-let discarding = false;
-// True while a route guard asks; the modal's close event then must not start a second navigation.
-let guarding = false;
 const stopSession = onSessionEnded(() => { ended.value = true; state.cancel(); });
-async function canLeave() {
-  if (ended.value || discarding || !state.dirty) return true;
-  guarding = true;
-  try { return await modal.value?.requestClose() ?? false; }
-  finally { guarding = false; }
-}
-onBeforeRouteLeave(canLeave);
-onBeforeRouteUpdate(canLeave);
-function beforeUnload(event: BeforeUnloadEvent) {
-  if (!ended.value && state.dirty) { event.preventDefault(); event.returnValue = ''; }
-}
-window.addEventListener('beforeunload', beforeUnload);
-onBeforeUnmount(() => { state.cancel(); stopSession(); window.removeEventListener('beforeunload', beforeUnload); });
+const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => state.dirty, close, skip: () => ended.value });
+onBeforeUnmount(() => { state.cancel(); stopSession(); });
 function focusFirstField() {
   const fields = Array.from(form.value?.querySelectorAll<HTMLInputElement>(TABBABLE) ?? []);
   tabStops(fields)[0]?.focus();
@@ -74,15 +60,7 @@ async function save() {
   if (!field && alert) alert.tabIndex = -1;
   (field ?? alert)?.focus();
 }
-function closed() {
-  if (guarding) return;
-  discarding = true;
-  void close();
-}
-function cancel() {
-  discarding = true;
-  void close();
-}
+function cancel() { void discard(); }
 </script>
 <template>
   <AppModal ref="modal" size="standard" :title="title" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" open-on-mount @close="closed">

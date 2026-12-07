@@ -51,7 +51,7 @@ test('Start Sync modal keeps focus, dismissal, retry and a single pending PATCH 
   complete(Response.json([{ errorCode: 'INVALID_FIELD' }], { status: 400 }));
   await pending; await Vue.nextTick();
   assert.equal(dialog.open, true);
-  assert.ok(dialog.find('p').some(p => p.props.role === 'alert' && p.text === 'quote.syncFailed'));
+  assert.ok(dialog.find('p').some(p => p.props.role === 'alert' && p.find('bdi').some(b => b.text === 'quote.syncFailed')));
   const retry = start!.props.onClick();
   await new Promise(resolve => setImmediate(resolve));
   complete(new Response(null, { status: 204 }));

@@ -44,7 +44,7 @@ defineExpose({ open, close, focusClose });
       <button ref="closeButton" type="button" class="sc-modal-x" :aria-label="t('action.close')" :disabled="busy" @click="requestClose">&times;</button>
     </header>
     <div ref="body" class="sc-modal-body"><slot /></div>
-    <p v-if="error" role="alert" class="p-error">{{ error }}</p>
+    <p v-if="error" role="alert" class="p-error"><bdi>{{ error }}</bdi></p>
     <footer v-if="slots.footer"><slot name="footer" /></footer>
   </dialog>
 </template>

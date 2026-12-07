@@ -40,7 +40,7 @@ test('Lead actions, converted links, keyboard path and conversion form labels re
     const renderForm = async (state: any) => { await formRouter.push('/'); return renderToString(createSSRApp({ render: () => h(RouterView, null, { default: ({ Component }: any) => h(Component, { state }) }) }).use(formRouter).use(i18n)); };
     const conversion = new LeadConvertState(); Object.assign(conversion, { loaded: true, leadUpdateable: true, convertLeads: true, accountCreateable: true, contactCreateable: true, opportunityCreateable: true, convertedStatuses: [{ ApiName: 'c', MasterLabel: 'Converted API label' }, { ApiName: 'd', MasterLabel: 'Other' }] });
     await assert.rejects(conversion.submit());
-    assert.ok((await renderForm(conversion)).includes('role="alert"><bdi>Lead conversion is unavailable.</bdi>'));
+    assert.match(await renderForm(conversion), /role="alert"[^>]*><bdi[^>]*>Lead conversion is unavailable\.<\/bdi>/);
     const formHtml = await renderForm(conversion);
     const selects = [...formHtml.matchAll(/<select\b([^>]*)>/g)]; assert.ok(selects.length > 0);
     for (const match of selects) assert.match(match[1]!, /aria-label="[^"]+"/);
