@@ -202,7 +202,8 @@ test('dirty is false after load, true after an edit and false after a successful
     if (path.includes('/fields?')) return [field(), field('Amount', 'currency')];
     return original;
   });
-  await s.load('r/1'); assert.equal(s.dirty, false);
+  const loading = s.load('r/1'); assert.equal(s.dirty, false, 'not dirty before the first load completes');
+  await loading; assert.equal(s.dirty, false);
   s.addColumn('Amount'); assert.equal(s.dirty, true);
   assert.equal(await s.save(), 'r/1'); assert.equal(s.dirty, false);
   s.label = 'Other'; assert.equal(s.dirty, true);

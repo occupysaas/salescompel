@@ -12,7 +12,8 @@ const request = async (path: string, method?: string) => {
 
 test('editor dirty follows edits and resets after a successful save', async () => {
   const s = new DashboardEditorState(request);
-  await s.load('d1'); assert.equal(s.dirty, false);
+  const loading = s.load('d1'); assert.equal(s.dirty, false, 'not dirty before the first load completes');
+  await loading; assert.equal(s.dirty, false);
   s.components[0]!.title = 'Changed'; assert.equal(s.dirty, true);
   s.components[0]!.reportId = 'r1';
   assert.equal(await s.save(), 'd1'); assert.equal(s.dirty, false);

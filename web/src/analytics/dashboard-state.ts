@@ -64,8 +64,8 @@ export class DashboardEditorState {
   constructor(request: Request = api) { this.request = request; }
   cancel() { this.version++; }
   private fingerprint() { return JSON.stringify({ label: this.label, developerName: this.developerName, description: this.description, folder: this.folder, components: this.components }); }
-  /** True when the form differs from the last loaded or saved state. */
-  get dirty(): boolean { return this.fingerprint() !== this.snapshot; }
+  /** True when the form differs from the last loaded or saved state; never before the first load completes. */
+  get dirty(): boolean { return !!this.snapshot && this.fingerprint() !== this.snapshot; }
   get canAdd() { return this.components.length < 12; }
   get canSave() { return !this.loading && !this.saving && (this.id ? this.canEdit : this.canCreate) && !!this.label.trim() && !!this.developerName.trim() && this.components.length > 0 && this.components.every(c => !!c.reportId); }
   add() { if (this.canAdd) this.components.push({ type: 'Metric', reportId: '', title: '', measure: -1, sortDir: 'DESC' }); }

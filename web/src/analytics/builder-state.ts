@@ -19,8 +19,8 @@ export class BuilderState {
   private version = 0; private previewVersion = 0; private snapshot = '';
   constructor(request: Request = api) { this.request = request; }
   private fingerprint() { return JSON.stringify({ label: this.label, developerName: this.developerName, description: this.description, folder: this.folder, definition: this.definition }); }
-  /** True when the form differs from the last loaded or saved state. */
-  get dirty(): boolean { return this.fingerprint() !== this.snapshot; }
+  /** True when the form differs from the last loaded or saved state; never before the first load completes. */
+  get dirty(): boolean { return !!this.snapshot && this.fingerprint() !== this.snapshot; }
   get canAddColumn() { return this.definition.columns.length < 30; }
   get canAddFilter() { return (this.definition.filters?.length ?? 0) < 10; }
   get canAddGrouping() { return this.definition.format === 'Summary' && (this.definition.groupings?.length ?? 0) < 2; }
