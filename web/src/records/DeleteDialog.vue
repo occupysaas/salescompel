@@ -13,7 +13,7 @@ defineExpose({ open, close });
   <AppModal ref="modal" :title="t('action.delete')" :busy="busy" initial-focus="[data-initial]" @close="close">
     <p>{{ t('record.deleteConfirm') }}</p>
     <template #footer>
-      <button type="button" data-initial @click="close">{{ t('action.cancel') }}</button>
+      <button type="button" data-initial :disabled="busy" @click="close">{{ t('action.cancel') }}</button>
       <button type="button" class="p-danger" :disabled="busy" @click="emit('confirm')">{{ t('action.confirm') }}</button>
     </template>
   </AppModal>

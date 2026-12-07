@@ -32,7 +32,7 @@ onBeforeUnmount(() => {
 defineExpose({ open, close });
 </script>
 <template>
-  <AppModal ref="modal" :title="t('path.closeTitle')" :busy="false" :error="dialogError" initial-focus="[data-initial]" @close="close">
+  <AppModal ref="modal" :title="t('path.closeTitle')" :busy="busy" :error="dialogError" initial-focus="[data-initial]" @close="close">
     <form :id="titleId" @submit.prevent="emit('confirm', selected)">
       <label v-for="stage in choices" :key="stage.ApiName">
         <input v-model="selected" type="radio" :name="titleId" :value="stage.ApiName" :disabled="busy" />
@@ -40,7 +40,7 @@ defineExpose({ open, close });
       </label>
     </form>
     <template #footer>
-      <button type="button" data-initial @click="close">{{ t('path.cancel') }}</button>
+      <button type="button" data-initial :disabled="busy" @click="close">{{ t('path.cancel') }}</button>
       <button type="submit" :form="titleId" :disabled="busy || !choices.some(s => s.ApiName === selected)">{{ t('path.save') }}</button>
     </template>
   </AppModal>

@@ -32,10 +32,11 @@ test('DeleteDialog: shared modal with focus on Cancel and a danger Confirm', asy
   assert.ok(danger(confirm!));
 });
 
-test('DeleteDialog: busy disables the X and Confirm', async t => {
+test('DeleteDialog: busy disables the X, Cancel and Confirm', async t => {
   const m = await mount(t, '/src/records/DeleteDialog.vue', { busy: true });
   assert.equal(m.x.props.disabled, true);
   assert.equal(m.button(danger).props.disabled, true);
+  assert.equal(m.button(initial).props.disabled, true, 'Cancel');
 });
 
 test('CloseStageDialog: shared modal with focus on Cancel; close() reports whether it was open', async t => {
@@ -47,6 +48,16 @@ test('CloseStageDialog: shared modal with focus on Cancel; close() reports wheth
   expectModal(m, m.button(initial));
   assert.equal((m.exposed.value as any).close(), true);
   assert.equal(m.dialog.open, false);
+});
+
+test('CloseStageDialog: busy disables the X and Cancel, and Escape does not close', async t => {
+  const stages = [{ ApiName: 'Won', MasterLabel: 'Won', IsClosed: true, IsWon: true, SortOrder: 1 }];
+  const m = await mount(t, '/src/records/CloseStageDialog.vue', { stages, busy: true });
+  await m.exposed.value!.open(); await Vue.nextTick();
+  assert.equal(m.x.props.disabled, true);
+  assert.equal(m.button(initial).props.disabled, true, 'Cancel');
+  await m.dialog.props.onCancel({ preventDefault() {} }); await Vue.nextTick();
+  assert.equal(m.dialog.open, true);
 });
 
 test('AddToCampaign: shared modal with focus on the campaign field', async t => {
