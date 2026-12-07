@@ -87,10 +87,11 @@ Formulas, Flow, Apex and the rest of roadmap §5 come after the first release.
 
 ## Claiming
 
-- **Claim:** comment `claiming` on the item's issue, then mention it in
-  Discord `#contributing-coordination`. Only the maintainer can add labels
-  today, so the maintainer confirms your claim by adding `claimed` and
-  assigning you.
+- **Claim:** comment `claiming` on the item's issue, then post the issue
+  link in [Discord](https://discord.com/invite/jZYA3r27tG)
+  `#contributing-coordination`, so the maintainer sees it. Only the
+  maintainer can add labels today, so the maintainer confirms your claim by
+  adding `claimed` and assigning you.
 - **A claim request blocks like a claim.** An open issue with a comment
   starting with `claiming`, from someone other than the maintainer
   (`thomasmeadows`), and no `claimed` label is **claim requested**. It counts

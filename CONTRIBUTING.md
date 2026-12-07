@@ -16,6 +16,10 @@ changes and what every contribution must agree to.
 3. **Agree on the work first.** Open an issue, or ask the maintainer, before
    starting anything substantial, so effort isn't spent on changes that
    can't be merged. Reviews may take a while.
+4. **Join the [SalesCompel Discord][discord].** Coordination happens in
+   `#contributing-coordination`. The maintainer watches Discord more closely
+   than GitHub notifications, so a claim or pull request that is only on
+   GitHub can go unnoticed for days.
 
 ## Rules for every contribution
 
@@ -24,8 +28,10 @@ experience.
 
 - **Claim the plan before you start.** Comment `claiming` on the plan's issue
   (every open plan is listed in [docs/paths](docs/paths/README.md)), check
-  that nobody else has claimed it, then mention it in the Discord
-  `#contributing-coordination` channel. For a bug, comment on its issue. Two
+  that nobody else has claimed it, then post the issue link in the
+  [Discord][discord] `#contributing-coordination` channel. The claim stays
+  "claim requested" until the maintainer confirms it, and posting in Discord
+  is how the maintainer finds out. For a bug, comment on its issue. Two
   people building the same plan wastes both of their work.
 - **One plan or one bug per pull request.** A plan may land as one pull
   request with a commit per task; do not mix plans or add unrelated fixes.
@@ -44,8 +50,8 @@ experience.
 
 ### Your first contribution
 
-- Pick a small bug or one task of a plan, claim it, and ask in Discord if
-  anything is unclear.
+- Pick a small bug or one task of a plan, claim it, and ask in
+  [Discord][discord] if anything is unclear.
 - Fork, branch from `main`, push to your fork and open the pull request.
 - A one-file fix with a test is a complete contribution.
 
@@ -71,7 +77,8 @@ experience.
 
 - CI must be green: the platform candidate, the compatibility laboratory and
   the file-size check.
-- Post the pull request link in Discord so reviewers see it.
+- Post the pull request link in [Discord][discord]
+  `#contributing-coordination` so reviewers see it.
 - A maintainer reviews against this list: one plan or bug, a claim, tests,
   the clean-room checklist, a public source for compatibility behavior, and
   no file growth. A strong model may review first (see step 5 below).
@@ -226,3 +233,5 @@ run `git rebase --signoff main`.
 The required `sign-off` check on every pull request fails when a commit has
 no `Signed-off-by` line matching its author email. Run
 `scripts/check-dco.sh main HEAD` to check locally before you push.
+
+[discord]: https://discord.com/invite/jZYA3r27tG

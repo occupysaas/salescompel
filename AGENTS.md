@@ -56,8 +56,10 @@ the issues before starting.
 1. Claim it: comment `claiming` on its issue. If the person is the
    maintainer, also add the `claimed` label and assign them. Otherwise, don't
    add labels even if you can. Say that the claim stays "claim requested"
-   until the maintainer confirms it, and suggest mentioning it in Discord
-   `#contributing-coordination`.
+   until the maintainer confirms it, and that they should post the issue link
+   in Discord `#contributing-coordination`
+   (<https://discord.com/invite/jZYA3r27tG>), because that is how the
+   maintainer notices claims.
 2. Read its brief and the roadmap section it restates.
 3. Work through brainstorming → spec → plan → implementation as usual. The
    brief's "How to start" section gives the file paths and branch name.
