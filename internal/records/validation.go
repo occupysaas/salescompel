@@ -111,6 +111,10 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 	}
 	if create {
 		for _, f := range fieldsFor(p, object) {
+			// The quote-line create hook supplies the entry price when omitted.
+			if object == "QuoteLineItem" && f.Name == "UnitPrice" {
+				continue
+			}
 			// OwnerId is defaulted by create; it is absent only when the
 			// tenant has no user to own the record.
 			if f.Name != "Id" && f.Name != "OwnerId" && !f.Nillable && f.Createable && f.Kind() != fieldtype.Checkbox {

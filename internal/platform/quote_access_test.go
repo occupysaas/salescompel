@@ -10,7 +10,7 @@ func TestQuoteFollowsOpportunity(t *testing.T) {
 	f := newWriteFixture(t)
 	peer := f.newUser("quote-peer", "Standard User")
 	s := newLineShop(t, f)
-	quote := mustCreate(t, f, f.user, "Quote", map[string]any{"Name": "offermarker", "OpportunityId": s.opportunity})
+	quote := mustCreate(t, f, f.user, "Quote", map[string]any{"Name": "offermarker", "OpportunityId": s.opportunity, "Pricebook2Id": s.standard})
 	line := mustCreate(t, f, f.user, "QuoteLineItem", map[string]any{"QuoteId": quote, "PricebookEntryId": s.entry, "UnitPrice": json.Number("5"), "Quantity": json.Number("1")})
 	setOWD(t, f, "Opportunity", "None")
 	for _, access := range []string{"None", "Read"} {
