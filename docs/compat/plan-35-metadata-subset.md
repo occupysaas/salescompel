@@ -294,7 +294,7 @@ in CI only; this table will record the run URL and result after the plan branch
 is pushed. Every step uses names starting `Compat_P35_` and deletes them with a
 destructive deploy (`destructiveChangesPost.xml`) afterwards. The fixture's Admin
 profile overlay only names the synthetic object, so nothing already in the profile
-changes and deleting the object removes the overlay's entries.
+changes. Deleting the object removes the permission rows, but the stored Admin remainder still holds the `Compat_P35_*` entries and they return on retrieve until a later profile deploy overwrites them (assumed behaviour).
 
 | Step or journey | What it proves |
 | --- | --- |

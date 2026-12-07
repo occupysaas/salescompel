@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  cleanupMembers,
   missing,
   parseXml,
   zipNames,
@@ -38,4 +39,11 @@ test("stored zips list their entries and open in an unmodified reader", () => {
     { encoding: "utf8" },
   );
   assert.equal(listing.trim(), "package.xml,objects/B.object");
+});
+
+test("cleanup deletes the object before the layout its overlay assigns", () => {
+  const [first, second] = cleanupMembers;
+  assert.deepEqual(Object.keys(first!).sort(), ["CustomObject", "RecordType"]);
+  assert.ok(!("Layout" in first!));
+  assert.ok(second!.Layout?.length && second!.PermissionSet?.length);
 });

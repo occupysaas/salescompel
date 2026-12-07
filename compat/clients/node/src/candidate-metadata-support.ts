@@ -16,16 +16,23 @@ export const OBJECT = "Compat_P35_Obj__c";
 export const STORED =
   "Stored by SalesCompel and returned on retrieve; not applied.";
 
-/** Everything the fixture project deploys, for the destructive cleanup. */
-export const fixtureMembers: Members = {
-  Layout: [`${OBJECT}-Compat_P35_Layout`],
-  RecordType: [`${OBJECT}.Compat_P35_RT`],
-  CustomField: [`${OBJECT}.Compat_P35_Txt__c`, `${OBJECT}.Compat_P35_Pick__c`],
-  PermissionSet: ["Compat_P35_PS"],
-  CustomObjectTranslation: [`${OBJECT}-en_US`],
-  CustomLabels: ["CustomLabels"],
-  CustomObject: [OBJECT],
-};
+/**
+ * Cleanup in two destructive deploys. The object goes first with its record
+ * types (its layouts and assignments go with it); a layout the Admin overlay
+ * assigns can't be deleted on its own. The rest follows, and members already
+ * gone only warn.
+ */
+export const cleanupMembers: Members[] = [
+  { RecordType: [`${OBJECT}.Compat_P35_RT`], CustomObject: [OBJECT] },
+  {
+    Layout: [`${OBJECT}-Compat_P35_Layout`],
+    PermissionSet: ["Compat_P35_PS"],
+    CustomObjectTranslation: [`${OBJECT}-en_US`],
+    CustomLabels: ["CustomLabels"],
+    CustomField: ["Account.Compat_P35_Good__c", "Account.Compat_P35_Bad__c"],
+    CustomObject: ["Compat_P35_Js__c"],
+  },
+];
 
 /** A throwaway copy of a fixture project, so retrieves never touch the originals. */
 export function projectCopy(scratch: string, name: string, from = FIXTURE) {
@@ -160,7 +167,7 @@ export async function deployAndWait(
   assert.fail("deploy did not finish");
 }
 
-/** Deletes components through destructiveChangesPost.xml; failures to find them are only warnings. */
+/** Deletes components through destructiveChangesPost.xml. "No T named: X found" is a Warning on a successful deploy, so success covers it. */
 export async function destroy(conn: Connection, members: Members) {
   const result = await deployAndWait(conn, destructiveZip(members));
   assert.equal(

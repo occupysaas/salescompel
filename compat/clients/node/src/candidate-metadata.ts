@@ -10,12 +10,11 @@ import { metadataJsforce } from "./candidate-metadata-jsforce.ts";
 import {
   FIXTURE,
   OBJECT,
-  STORED,
   assertRetrievedContains,
   describeFails,
   destroy,
   emptyProject,
-  fixtureMembers,
+  cleanupMembers,
   projectCopy,
   storedProblems,
   walk,
@@ -74,11 +73,7 @@ export async function metadataFlows(c: GateContext, o: Options) {
     // Records go first: a record type in use can't be deleted.
     const rows = await records().catch(() => []);
     for (const row of rows) await conn.sobject(OBJECT).destroy(row.Id);
-    await destroy(conn, fixtureMembers);
-    await destroy(conn, {
-      CustomField: ["Account.Compat_P35_Good__c", "Account.Compat_P35_Bad__c"],
-      CustomObject: ["Compat_P35_Js__c"],
-    });
+    for (const members of cleanupMembers) await destroy(conn, members);
   };
   const sourceFiles = (result: Row) =>
     (result.json.result?.files ?? []) as Row[];
