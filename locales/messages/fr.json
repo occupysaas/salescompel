@@ -1,4 +1,8 @@
 {
+  "quote.new": "Nouveau devis",
+  "quote.startSync": "Démarrer la synchronisation",
+  "quote.stopSync": "Arrêter la synchronisation",
+  "quote.confirmSync": "Remplacer les produits de l’opportunité par ceux de ce devis et démarrer la synchronisation ?",
   "preview.nav.quotes": "Devis",
   "fixture.greeting": "Bonjour {name}",
   "app.subtitle": "Vos données, connectées.",

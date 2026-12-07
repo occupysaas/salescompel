@@ -6,6 +6,7 @@ import { corporateCurrency, errorCode } from './record-data.ts';
 import { parentPrefill, formSections } from './form.ts';
 import { amountFromLines, entryOptions, isLineItem, lineItemInput, lineItemPrices, type LookupOption } from './line-item.ts';
 import { announceAction } from '../app/announcements.ts';
+import { createQuote } from './quote-sync.ts';
 export class FormState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = [];
@@ -29,11 +30,16 @@ export class FormState {
   input(name: string, value: ControlValue): void {
     if (!isLineItem(this.object)) { this.values[name] = value; return; }
     lineItemInput(this.values, name, value, this.lookupOptions.PricebookEntryId ?? []);
-    if (name === 'OpportunityId') void this.loadEntries();
+    if (name === 'OpportunityId' || name === 'QuoteId') void this.loadEntries();
+  }
+  private productEntries() {
+    const parent = this.object === 'QuoteLineItem' ? 'Quote' : 'Opportunity';
+    return entryOptions(this.values[parent + 'Id'], parent).catch(() => []);
   }
   private async loadEntries(): Promise<void> {
     const version = this.version, entries = ++this.entryVersion;
-    const options = await entryOptions(this.values.OpportunityId).catch(() => []);
+    this.lookupOptions.PricebookEntryId = [];
+    const options = await this.productEntries();
     if (version === this.version && entries === this.entryVersion) this.lookupOptions.PricebookEntryId = options;
   }
   async open(object: string, id = '', parent = ''): Promise<void> {
@@ -57,7 +63,7 @@ export class FormState {
       }
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const options = await Promise.all(this.fields.filter(f => this.writable(f) && f.type === 'reference').map(async f => {
-        if (isLineItem(object) && f.name === 'PricebookEntryId') return [f.name, await entryOptions(this.values.OpportunityId).catch(() => [])] as const;
+        if (isLineItem(object) && f.name === 'PricebookEntryId') return [f.name, await this.productEntries()] as const;
         const target = f.referenceTo?.[0];
         if (!target || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(target)) return [f.name, []] as const;
         try {
@@ -88,7 +94,8 @@ export class FormState {
         data[f.name] = toApiValue(f, value);
       }
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
-      const result = await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data);
+      const result = this.object === 'Quote' && !this.id ? await createQuote(data)
+        : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data);
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const id = this.id || result?.id || null;

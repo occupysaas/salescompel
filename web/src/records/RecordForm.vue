@@ -2,7 +2,6 @@
 import { computed, reactive, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
-import { isLineItem } from './line-item.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
 import { updatePage } from '../app/route-guard';
@@ -55,7 +54,7 @@ function cancel() {
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
     <form v-if="state.description" ref="form" class="record-form" @submit.prevent="save">
       <fieldset :disabled="state.loading || state.saving">
-        <p v-if="isLineItem(object)">{{ t('lineItem.priceHint') }}</p>
+        <p v-if="object === 'OpportunityLineItem'">{{ t('lineItem.priceHint') }}</p>
         <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
           <h2 v-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h2>
           <div v-for="(row, ri) in section.rows" :key="ri" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">

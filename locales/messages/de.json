@@ -1,4 +1,8 @@
 {
+  "quote.new": "Neues Angebot",
+  "quote.startSync": "Synchronisierung starten",
+  "quote.stopSync": "Synchronisierung beenden",
+  "quote.confirmSync": "Die Produkte der Verkaufschance durch die Produkte dieses Angebots ersetzen und die Synchronisierung starten?",
   "preview.nav.quotes": "Angebote",
   "fixture.greeting": "Hallo {name}",
   "app.subtitle": "Ihre Daten, verbunden.",

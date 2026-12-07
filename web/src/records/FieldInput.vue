@@ -163,11 +163,10 @@ function checkDecimal(event: Event) {
       />{{ option.label }}</label
     >
   </fieldset>
-  <label v-else-if="field.type === 'picklist'"
-    >{{ label
-    }}<select v-bind="errorAttrs"
+  <template v-else-if="field.type === 'picklist'">
+    <label :for="uid">{{ label }}</label>
+    <select :id="uid" v-bind="errorAttrs"
       v-model="text"
-      :aria-label="label"
       :required="required"
       :disabled="disabled || (statusCampaign !== undefined && !statuses.length)"
     >
@@ -179,40 +178,38 @@ function checkDecimal(event: Event) {
       >
         {{ option.label }}
       </option>
-    </select></label
-  >
+    </select>
+  </template>
   <template v-else-if="field.type === 'reference'">
-    <label
-      >{{ label
-      }}<input v-bind="errorAttrs"
-        v-model="text"
-        type="text"
-        dir="ltr"
-        autocomplete="off"
-        :list="listId"
-        :required="required"
-        :placeholder="t('field.lookupManual')"
-        :disabled="disabled" /></label
-    ><datalist :id="listId">
+    <label :for="uid">{{ label }}</label>
+    <input :id="uid" v-bind="errorAttrs"
+      v-model="text"
+      type="text"
+      dir="ltr"
+      autocomplete="off"
+      :list="listId"
+      :required="required"
+      :placeholder="t('field.lookupManual')"
+      :disabled="disabled" />
+    <datalist :id="listId">
       <option v-for="option in lookups" :key="option.id" :value="option.id">
         {{ option.name }}
       </option>
     </datalist>
   </template>
   <template v-else-if="isNumeric(field)">
-    <label
-      >{{ label
-      }}<input v-bind="errorAttrs"
-        v-model="text"
-        type="text"
-        dir="ltr"
-        inputmode="decimal"
-        autocomplete="off"
-        :aria-describedby="described(!!preview)"
-        :required="required"
-        :disabled="disabled"
-        @input="checkDecimal" /></label
-    ><small
+    <label :for="uid">{{ label }}</label>
+    <input :id="uid" v-bind="errorAttrs"
+      v-model="text"
+      type="text"
+      dir="ltr"
+      inputmode="decimal"
+      autocomplete="off"
+      :aria-describedby="described(!!preview)"
+      :required="required"
+      :disabled="disabled"
+      @input="checkDecimal" />
+    <small
       v-if="preview"
       :id="hintId"
       class="hint field-hint"
@@ -221,28 +218,27 @@ function checkDecimal(event: Event) {
       >{{ preview }}</small
     >
   </template>
-  <label v-else-if="textArea"
-    >{{ label
-    }}<textarea v-bind="errorAttrs"
+  <template v-else-if="textArea">
+    <label :for="uid">{{ label }}</label>
+    <textarea :id="uid" v-bind="errorAttrs"
       v-model="text"
       :required="required"
       :maxlength="field.length || undefined"
       :disabled="disabled"
     ></textarea>
-  </label>
+  </template>
   <template v-else>
-    <label
-      >{{ label
-      }}<input v-bind="errorAttrs"
-        v-model="text"
-        :type="inputType"
-        :dir="valueDirection(field)"
-        :inputmode="field.type === 'url' ? 'url' : undefined"
-        :aria-describedby="described(field.type === 'datetime')"
-        :required="required"
-        :maxlength="field.length || undefined"
-        :disabled="disabled" /></label
-    ><small
+    <label :for="uid">{{ label }}</label>
+    <input :id="uid" v-bind="errorAttrs"
+      v-model="text"
+      :type="inputType"
+      :dir="valueDirection(field)"
+      :inputmode="field.type === 'url' ? 'url' : undefined"
+      :aria-describedby="described(field.type === 'datetime')"
+      :required="required"
+      :maxlength="field.length || undefined"
+      :disabled="disabled" />
+    <small
       v-if="field.type === 'datetime'"
       :id="hintId"
       class="hint field-hint"
