@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useRouteModal } from '../app/route-modal.ts';
+import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
+import AppModal from '../app/AppModal.vue';
 import { t } from '../i18n';
 import { DashboardEditorState } from './dashboard-state.ts';
 import type { DashboardComponent } from './api.ts';
 const props = defineProps<{ id?: string; state?: DashboardEditorState }>();
 const state = reactive(props.state ?? new DashboardEditorState());
 const router = useRouter();
+const { close } = useRouteModal();
+const modal = ref<InstanceType<typeof AppModal>>();
+const formId = useId();
+const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => state.dirty, close });
 const locked = computed(() => state.loading || state.saving || !(state.id ? state.canEdit : state.canCreate));
 const source = (c: DashboardComponent) => state.reports.find(r => r.id === c.reportId);
 const reports = (c: DashboardComponent) => state.reports.filter(r => c.type === 'Metric' || r.definition.format === 'Summary');
@@ -16,11 +23,11 @@ onBeforeUnmount(() => state.cancel());
 async function save() { const id = await state.save(); if (id) void router.push(`/analytics/dashboards/${encodeURIComponent(id)}`); }
 </script>
 <template>
+  <AppModal ref="modal" size="full" :title="t('analytics.dashboardEditor')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
-    <h1 tabindex="-1">{{ t('analytics.dashboardEditor') }}</h1>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="state.load(id)">{{ t('app.retry') }}</button></p>
-    <form @submit.prevent="save">
+    <form :id="formId" @submit.prevent="save">
       <fieldset :disabled="locked">
         <legend>{{ t('analytics.definition') }}</legend>
         <label>{{ t('analytics.name') }}<input v-model="state.label" required maxlength="80" /></label>
@@ -50,9 +57,13 @@ async function save() { const id = await state.save(); if (id) void router.push(
         </ol>
         <button type="button" :disabled="!state.canAdd" @click="state.add()">{{ t('analytics.addComponent') }}</button>
       </fieldset>
-      <button type="submit" :disabled="!state.canSave">{{ t('analytics.save') }}</button>
     </form>
   </section>
+  <template #footer>
+    <button type="button" :disabled="state.saving" @click="discard">{{ t('analytics.cancel') }}</button>
+    <button type="submit" class="p-primary" :form="formId" :disabled="!state.canSave">{{ t('analytics.save') }}</button>
+  </template>
+  </AppModal>
 </template>
 <style scoped>
 label { display: grid; gap: .25rem; margin-block: .5rem; }

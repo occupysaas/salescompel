@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useRouteModal } from '../app/route-modal.ts';
+import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
+import AppModal from '../app/AppModal.vue';
 import { t, language, languages } from '../i18n';
 import { objects, loadObjects } from '../app/catalog.ts';
 import { corporateCurrency } from '../records/record-data.ts';
@@ -13,6 +16,9 @@ import { BuilderState, filterField } from './builder-state.ts';
 import type { Definition } from './api.ts';
 const props = defineProps<{ id?: string; state?: BuilderState }>();
 const router = useRouter();
+const { close } = useRouteModal();
+const modal = ref<InstanceType<typeof AppModal>>();
+const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => state.dirty, close });
 const state = reactive(props.state ?? new BuilderState());
 const column = ref(''), filter = ref(''), grouping = ref(''), measure = ref('');
 const currency = ref('USD');
@@ -39,8 +45,8 @@ onBeforeUnmount(() => state.cancel());
 async function save(asCopy = false) { const id = await state.save(asCopy, asCopy ? copy : undefined); if (id) void router.push(`/analytics/reports/${encodeURIComponent(id)}`); }
 </script>
 <template>
+  <AppModal ref="modal" size="full" :title="t('analytics.builder')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
-    <h1 tabindex="-1">{{ t('analytics.builder') }}</h1>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="load">{{ t('app.retry') }}</button></p>
     <label v-if="!id && !state.id">{{ t('analytics.object') }}
@@ -102,8 +108,6 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
         <label>{{ t('analytics.sort') }}<select :aria-label="t('analytics.sort')" v-model="state.definition.sortPath" :disabled="state.isHidden(state.definition.sortPath)"><option value="">{{ t('analytics.none') }}</option><option v-for="path in [...new Set([...state.definition.columns, ...(state.isHidden(state.definition.sortPath) ? [state.definition.sortPath!] : [])])]" :key="path" :value="path">{{ label(path) }}</option></select></label>
         <label>{{ t('analytics.direction') }}<select :aria-label="t('analytics.direction')" v-model="sortDirection" :disabled="state.isHidden(state.definition.sortPath)"><option value="ASC">{{ t('listView.ascending') }}</option><option value="DESC">{{ t('listView.descending') }}</option></select></label>
       </fieldset>
-      <button type="button" :disabled="!state.canSave" @click="save()">{{ t('analytics.save') }}</button>
-      <button type="button" :disabled="!state.canCopy" @click="openCopy">{{ t('analytics.saveAs') }}</button>
       <form v-if="copyOpen" @submit.prevent="save(true)">
         <fieldset :disabled="state.saving">
           <legend>{{ t('analytics.saveAs') }}</legend>
@@ -115,13 +119,18 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
         </fieldset>
       </form>
       <p v-if="state.hiddenPaths.length">{{ t('analytics.hiddenCopy') }}</p>
-      <RouterLink to="/analytics/reports">{{ t('analytics.cancel') }}</RouterLink>
       <h2>{{ t('analytics.preview') }}</h2>
       <p v-if="state.previewing" role="status">{{ t('state.loading') }}</p>
       <p v-if="state.previewError" role="alert"><bdi>{{ state.previewError }}</bdi></p>
       <ReportTable v-if="state.result" :result="state.result" :fields="state.fields" :measures="state.definition.measures ?? []" :locale="locale" :currency="currency" />
     </template>
   </section>
+  <template #footer>
+    <button type="button" :disabled="state.saving" @click="discard">{{ t('analytics.cancel') }}</button>
+    <button type="button" :disabled="!state.canCopy" @click="openCopy">{{ t('analytics.saveAs') }}</button>
+    <button type="button" class="p-primary" :disabled="!state.canSave" @click="save()">{{ t('analytics.save') }}</button>
+  </template>
+  </AppModal>
 </template>
 <style scoped>
 label { display: grid; gap: .25rem; margin-block: .5rem; }

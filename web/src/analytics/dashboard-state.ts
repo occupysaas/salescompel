@@ -60,9 +60,12 @@ export class DashboardState {
 export class DashboardEditorState {
   id = ''; label = ''; developerName = ''; description = ''; folder: 'Private' | 'Public' = 'Private';
   components: DashboardComponent[] = []; reports: Report[] = []; fieldsByObject: Record<string, ReportField[]> = {}; canEdit = false; canCreate = false; canUsePublic = false;
-  loading = false; saving = false; error = ''; private version = 0; private request: Request;
+  loading = false; saving = false; error = ''; private version = 0; private request: Request; private snapshot = '';
   constructor(request: Request = api) { this.request = request; }
   cancel() { this.version++; }
+  private fingerprint() { return JSON.stringify({ label: this.label, developerName: this.developerName, description: this.description, folder: this.folder, components: this.components }); }
+  /** True when the form differs from the last loaded or saved state. */
+  get dirty(): boolean { return this.fingerprint() !== this.snapshot; }
   get canAdd() { return this.components.length < 12; }
   get canSave() { return !this.loading && !this.saving && (this.id ? this.canEdit : this.canCreate) && !!this.label.trim() && !!this.developerName.trim() && this.components.length > 0 && this.components.every(c => !!c.reportId); }
   add() { if (this.canAdd) this.components.push({ type: 'Metric', reportId: '', title: '', measure: -1, sortDir: 'DESC' }); }
@@ -87,14 +90,16 @@ export class DashboardEditorState {
       }));
       if (version === this.version) this.fieldsByObject = fields;
     } catch (e) { if (version === this.version) this.error = message(e); }
-    finally { if (version === this.version) this.loading = false; }
+    finally { if (version === this.version) { this.loading = false; this.snapshot = this.fingerprint(); } }
   }
   async save(): Promise<string | null> {
     if (!this.canSave) return null;
     const version = this.version; this.saving = true; this.error = '';
     try {
       const result = await this.request(this.id ? dashboardPath(this.id) : 'candidate/dashboards', this.id ? 'PATCH' : 'POST', { label: this.label, developerName: this.developerName, description: this.description, folder: this.folder, components: this.components }) as { id: string } | undefined;
-      return version === this.version ? this.id || result!.id : null;
+      if (version !== this.version) return null;
+      this.snapshot = this.fingerprint();
+      return this.id || result!.id;
     } catch (e) { if (version === this.version) this.error = message(e); return null; }
     finally { if (version === this.version) this.saving = false; }
   }

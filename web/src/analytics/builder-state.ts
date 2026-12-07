@@ -16,8 +16,11 @@ export class BuilderState {
   hiddenPaths: string[] = []; canEdit = true; canUsePublic = false;
   loading = false; saving = false; previewing = false; error = ''; previewError = ''; result: Result | null = null;
   private request: Request; private timer?: ReturnType<typeof setTimeout>;
-  private version = 0; private previewVersion = 0;
+  private version = 0; private previewVersion = 0; private snapshot = '';
   constructor(request: Request = api) { this.request = request; }
+  private fingerprint() { return JSON.stringify({ label: this.label, developerName: this.developerName, description: this.description, folder: this.folder, definition: this.definition }); }
+  /** True when the form differs from the last loaded or saved state. */
+  get dirty(): boolean { return this.fingerprint() !== this.snapshot; }
   get canAddColumn() { return this.definition.columns.length < 30; }
   get canAddFilter() { return (this.definition.filters?.length ?? 0) < 10; }
   get canAddGrouping() { return this.definition.format === 'Summary' && (this.definition.groupings?.length ?? 0) < 2; }
@@ -51,7 +54,7 @@ export class BuilderState {
       if (!id && this.fields.length) this.definition.columns = [this.fields.find(f => f.path === 'Name')?.path ?? this.fields[0]!.path];
       if (this.definition.object) this.schedulePreview();
     } catch (e) { if (version === this.version) this.error = message(e); }
-    finally { if (version === this.version) this.loading = false; }
+    finally { if (version === this.version) { this.loading = false; this.snapshot = this.fingerprint(); } }
   }
   addColumn(path: string) { if (this.canAddColumn && this.fields.some(f => f.path === path)) this.definition.columns.push(path); }
   removeColumn(index: number) { if (this.definition.columns.length > 1 && !this.isHidden(this.definition.columns[index])) { const [path] = this.definition.columns.splice(index, 1); if (this.definition.sortPath === path && !this.definition.columns.includes(path!)) this.definition.sortPath = ''; } }
@@ -88,7 +91,9 @@ export class BuilderState {
       const create = copy || !this.id;
       const body = { developerName: this.developerName, label: this.label, description: this.description, folder: this.folder, ...(copy ? metadata : {}), definition: this.writeDefinition() };
       const response = await this.request(create ? 'candidate/reports' : reportPath(this.id), create ? 'POST' : 'PATCH', body) as { id: string } | undefined;
-      return version === this.version ? (create ? response!.id : this.id) : null;
+      if (version !== this.version) return null;
+      this.snapshot = this.fingerprint();
+      return create ? response!.id : this.id;
     } catch (e) { if (version === this.version) this.error = message(e); return null; }
     finally { if (version === this.version) this.saving = false; }
   }

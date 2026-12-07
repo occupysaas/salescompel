@@ -190,3 +190,18 @@ test('definition writes normalize absent sorts and default a selected column to 
   state.definition.sortPath = '';
   assert.equal(state.writeDefinition().sortDirection, '');
 });
+
+test('dirty is false after load, true after an edit and false after a successful save', async () => {
+  const original = report();
+  const s = new BuilderState(async (path, method) => {
+    if (method === 'PATCH') return undefined;
+    if (path === 'candidate/analytics/permissions') return { createCustomizeReports: true, manageReportsInPubFolders: true };
+    if (path.includes('/fields?')) return [field(), field('Amount', 'currency')];
+    return original;
+  });
+  await s.load('r/1'); assert.equal(s.dirty, false);
+  s.addColumn('Amount'); assert.equal(s.dirty, true);
+  assert.equal(await s.save(), 'r/1'); assert.equal(s.dirty, false);
+  s.label = 'Other'; assert.equal(s.dirty, true);
+  s.cancel();
+});
