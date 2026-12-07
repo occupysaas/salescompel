@@ -125,3 +125,5 @@ or the accuracy of what you report.
 - New migrations take their number at merge time, see CONTRIBUTING.md,
   "Migration numbers".
 - No source file over 500 lines (`sh scripts/check-file-size.sh`).
+- Web app work follows [docs/ui-ux.md](docs/ui-ux.md) (modals, closing rules,
+  structure, accessibility).

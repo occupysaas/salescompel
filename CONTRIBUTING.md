@@ -37,6 +37,9 @@ experience.
   [How to split a big file](#how-to-split-a-big-file).
 - **Tests are required.** New behavior comes with a test that fails without
   it. Put the commands you ran and what they printed in the pull request.
+- **Web app changes follow [docs/ui-ux.md](docs/ui-ux.md):** create, edit
+  and delete in modals, full-page modals for large detail pages, and modals
+  that close only from their X or a footer action.
 - **Sign off every commit** (`git commit -s`, see below).
 
 ### Your first contribution
