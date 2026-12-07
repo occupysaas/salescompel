@@ -239,7 +239,7 @@ Assumed refusal messages (D53-13):
 
 ## Acceptance evidence
 
-CI pending. The [client steps](../../compat/clients/node/src/candidate-quotes.ts)
+Full acceptance passed in CI on the merged plan branch ([run 47746471668](https://github.com/occupysaas/salescompel/actions/runs/47746471668), 2026-12-07). The [client steps](../../compat/clients/node/src/candidate-quotes.ts)
 and [browser journeys](../../web/test/quotes.spec.ts) exercise the candidate.
 
 | Step or journey | What it proves |

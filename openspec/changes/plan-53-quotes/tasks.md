@@ -6,4 +6,4 @@
 - [x] 4. Syncing
 - [x] 5. API description
 - [x] 6. Web app
-- [ ] 7. Acceptance, documentation, final review, push
+- [x] 7. Acceptance, documentation, final review, push
