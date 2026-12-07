@@ -6,11 +6,11 @@ import { pageRoute } from "./route-modal";
 import { containsCurrent, groupOpen } from "./sidebar";
 import { usePreferencesStore } from "../stores/preferences";
 const props = withDefaults(defineProps<{ item: NavItem; level?: number }>(), { level: 0 });
+const { t } = useI18n({ useScope: "global" });
 const preferences = usePreferencesStore();
 const current = computed(() => isCurrentNavigation(props.item, pageRoute.value.path));
 const topGroup = computed(() => props.level === 0 && !!props.item.children && !props.item.path && !props.item.object);
 const label = computed(() => props.item.literalLabel ? props.item.label : t(props.item.label));
-const { t } = useI18n({ useScope: "global" });
 const expanded = ref(false);
 const open = computed(() => topGroup.value
   ? groupOpen(props.item.key, preferences.collapsedGroups, containsCurrent(props.item, pageRoute.value.path))

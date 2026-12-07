@@ -12,6 +12,8 @@ import NavItem from "./NavItem.vue";
 import { navigation as inventory, liveNavigation } from "./navigation";
 import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
+const route = useRoute(),
+  router = useRouter();
 const navigation = computed(() => liveNavigation(inventory, objects.value));
 // The page stays mounted under any modal routes; modals render after it.
 const page = computed(() => (layers.value ? pageRoute.value : route));
@@ -19,8 +21,6 @@ const modalRoutes = computed(() =>
   [detailRoute.value, route].filter((r): r is NonNullable<typeof r> => !!r && isModal(r as unknown as RouteLike)),
 );
 const preferences = usePreferencesStore();
-const route = useRoute(),
-  router = useRouter();
 const open = ref(false),
   menuButton = ref<HTMLButtonElement>();
 const main = ref<HTMLElement>();

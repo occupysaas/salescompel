@@ -88,7 +88,8 @@ tab's own Save at the end of that tab's form.
   of the field's accessible name (Plan 41 found this in CI).
 - Every string is localized in every catalog in `locales/messages/`, and the
   layout works right to left (`iw`).
-- Modals stack at most two deep: a form plus its confirmation. Don't open a
+- Modals stack at most two deep, a form plus its confirmation, not counting
+  a full-page detail modal, which acts as the page (next rule). Don't open a
   form from inside another form's modal; finish or close the first one.
 - A full-page detail modal acts as the page for stacking: an edit or convert
   modal may open over it, and that modal's confirmation over that. So the
