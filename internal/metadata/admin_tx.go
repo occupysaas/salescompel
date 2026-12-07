@@ -15,8 +15,13 @@ import (
 	"salescompel/internal/searchindex"
 )
 
+var ownerTxHook func()
+
 // OwnerTx serializes catalog edits and locks the tenant revision before applying them.
 func OwnerTx(ctx context.Context, p *pgxpool.Pool, tenant string, fn func(pgx.Tx) error) error {
+	if ownerTxHook != nil {
+		ownerTxHook()
+	}
 	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		if err := lockRevision(ctx, tx, tenant); err != nil {
 			return err
@@ -200,6 +205,25 @@ func CreateStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, 
 	}
 	return createStoredFieldTx(ctx, tx, tenant, object, definition, out)
 }
+
+// CreateMetadataStoredFieldTx retains metadata-only field definitions, including
+// global-value-set picklists which the local column builder cannot enforce.
+func CreateMetadataStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, definition []byte) (StoredField, error) {
+	var in struct{ Name, Label, Type string }
+	if err := json.Unmarshal(definition, &in); err != nil {
+		return StoredField{}, err
+	}
+	switch in.Type {
+	case "Picklist", "MultiselectPicklist", "Hierarchy", "ExternalLookup", "IndirectLookup", "MetadataRelationship", "File", "Time":
+		if !ValidAPIName(in.Name) || !validLabel(in.Label) {
+			return StoredField{}, errors.New("invalid stored definition name or label")
+		}
+		return createStoredFieldTx(ctx, tx, tenant, object, definition, StoredField{Name: in.Name, Label: in.Label, Kind: in.Type})
+	default:
+		return CreateStoredFieldTx(ctx, tx, tenant, object, definition)
+	}
+}
+
 func createStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, definition []byte, out StoredField) (StoredField, error) {
 	snapshot, e := Load(ctx, tx, tenant)
 	if e != nil {
@@ -400,3 +424,6 @@ func writeFieldDefinition(ctx context.Context, tx pgx.Tx, tenant string, f Field
 	_, err = tx.Exec(ctx, "UPDATE sc_catalog.fields SET definition=$3 WHERE tenant_id=$1 AND id=$2", tenant, f.ID, raw)
 	return err
 }
+
+// ValidateObjectInput checks the definition without opening a catalog transaction.
+func ValidateObjectInput(in ObjectInput) error { _, _, err := prepareObjectName(in); return err }

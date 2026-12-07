@@ -1,0 +1,136 @@
+package metadeploy
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"slices"
+	"sort"
+	"strings"
+)
+
+type Snapshot struct {
+	metadata.Snapshot
+	User        string
+	Tx          pgx.Tx
+	Files       map[string][]byte
+	whole       map[string]bool
+	RecordTypes map[string]string
+}
+type Step struct {
+	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
+}
+type applier interface {
+	Validate(context.Context, *Snapshot, mdapi.Component) ([]mdapi.DeployMessage, *Step)
+}
+type validator func(context.Context, *Snapshot, mdapi.Component) ([]mdapi.DeployMessage, *Step)
+
+func (v validator) Validate(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	return v(ctx, s, c)
+}
+
+var appliers = map[string]applier{}
+
+func RegisterApplier(typ string, a applier) { appliers[typ] = a }
+func init() {
+	RegisterApplier("CustomObject", validator(object))
+	RegisterApplier("CustomField", validator(field))
+	RegisterApplier("RecordType", validator(recordType))
+}
+func message(c mdapi.Component) mdapi.DeployMessage {
+	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
+}
+func failure(c mdapi.Component, text string) ([]mdapi.DeployMessage, *Step) {
+	m := message(c)
+	m.Success = false
+	m.ProblemType = "Error"
+	m.Problem = text
+	return []mdapi.DeployMessage{m}, nil
+}
+
+type operation struct {
+	c        mdapi.Component
+	step     *Step
+	index    int
+	deletion bool
+	xml      string
+}
+
+func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {
+	r := mdapi.DeployResult{Done: true, Status: "Failed", Details: details(), NumberComponentsDeployed: new(int), NumberComponentsTotal: new(int), NumberComponentErrors: new(int)}
+	a, err := mdapi.ReadZip(j.zip, mdapi.DefaultLimits)
+	if err != nil {
+		r.ErrorMessage = err.Error()
+		return r, false
+	}
+	size, files := len(j.zip), len(a.Files)
+	r.ZipSize = &size
+	r.NumberFiles = &files
+	r.NumberTestErrors = new(int)
+	r.NumberTestsCompleted = new(int)
+	r.NumberTestsTotal = new(int)
+	cs, failures := mdapi.Split(a)
+	set := manifestMembers(a.Manifest)
+	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
+	for _, m := range failures {
+		if strings.HasPrefix(m.Problem, "The deployment package is invalid:") {
+			r.ErrorMessage = m.Problem
+			return r, false
+		}
+		if set.includesFile(m) {
+			r.Details.ComponentFailures = append(r.Details.ComponentFailures, m)
+		}
+	}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
+	rank := func(c mdapi.Component) int {
+		if n := ranks[c.Type]; n != 0 {
+			return n
+		}
+		return 7
+	}
+	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	ops, err := e.validate(ctx, j, a, cs, r.Details)
+	if err != nil {
+		r.ErrorMessage = err.Error()
+		return r, false
+	}
+	count := len(r.Details.ComponentFailures)
+	*r.NumberComponentErrors = count
+	*r.NumberComponentsTotal = len(ops) + count
+	now := e.now()
+	for i := range r.Details.ComponentSuccesses {
+		r.Details.ComponentSuccesses[i].CreatedDate = &now
+	}
+	for i := range r.Details.ComponentFailures {
+		r.Details.ComponentFailures[i].CreatedDate = &now
+	}
+	r.Details.ComponentSuccesses = append(r.Details.ComponentSuccesses, mdapi.DeployMessage{FullName: "package.xml", FileName: "package.xml", CreatedDate: &now, Success: true})
+	if count > 0 && j.opts.RollbackOnError {
+		return r, false
+	}
+	*r.NumberComponentsDeployed = len(ops)
+	r.Status = "Succeeded"
+	r.Success = count == 0
+	if count > 0 {
+		r.Status = "SucceededPartial"
+	}
+	if !j.opts.CheckOnly && len(ops) > 0 {
+		err = e.apply(ctx, j, ops, &r)
+		if err != nil {
+			*r.NumberComponentsDeployed = 0
+			r.Status = "Failed"
+			r.Success = false
+			r.ErrorMessage = err.Error()
+			for i := range r.Details.ComponentSuccesses {
+				m := &r.Details.ComponentSuccesses[i]
+				m.Changed = false
+				m.Created = false
+				m.Deleted = false
+			}
+			return r, false
+		}
+		return r, true
+	}
+	return r, false
+}

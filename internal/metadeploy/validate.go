@@ -1,0 +1,110 @@
+package metadeploy
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+)
+
+func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails) ([]operation, error) {
+	var ops []operation
+	err := pgx.BeginTxFunc(ctx, e.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", j.tenant); err != nil {
+			return err
+		}
+		catalog, err := metadata.LoadSnapshot(ctx, tx, j.tenant)
+		if err != nil {
+			return err
+		}
+		s := &Snapshot{Snapshot: catalog, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}}
+		rows, err := tx.Query(ctx, "select sobject_type||'.'||developer_name,id from sc_setup.record_types where tenant_id=$1", j.tenant)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name, id string
+			if err := rows.Scan(&name, &id); err != nil {
+				rows.Close()
+				return err
+			}
+			s.RecordTypes[name] = id
+		}
+		rows.Close()
+		if err = rows.Err(); err != nil {
+			return err
+		}
+		last := ""
+		visit := func(c mdapi.Component, del bool) error {
+			if !del && s.whole[c.Parent] {
+				return nil
+			}
+			if last != c.Type {
+				last = c.Type
+				err := e.scoped(ctx, j.tenant, func(t pgx.Tx) error {
+					_, err := t.Exec(ctx, "update sc_setup.metadata_jobs set state_detail=$3 where tenant_id=$1 and id=$2", j.tenant, j.id, "Processing Type: "+c.Type)
+					return err
+				})
+				if err != nil {
+					return err
+				}
+			}
+			v := appliers[c.Type]
+			if del {
+				v = validator(destructive)
+			} else if v == nil {
+				v = StoredApplier()
+			}
+			ms, step := v.Validate(ctx, s, c)
+			if len(ms) == 0 {
+				ms = []mdapi.DeployMessage{message(c)}
+			}
+			index := len(d.ComponentSuccesses)
+			for _, m := range ms {
+				if m.Success {
+					d.ComponentSuccesses = append(d.ComponentSuccesses, m)
+				} else {
+					d.ComponentFailures = append(d.ComponentFailures, m)
+				}
+			}
+			if step != nil {
+				op := operation{c: c, step: step, index: index, deletion: del}
+				if !del && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+					if c.Parent == "" && c.Type != "CustomObject" {
+						op.xml = string(s.Files[c.FileName])
+					} else {
+						op.xml = string(c.Node.Marshal())
+					}
+				}
+				ops = append(ops, op)
+			}
+			return nil
+		}
+		deletes := func(p *mdapi.Package, path string) error {
+			if p != nil {
+				for _, typ := range p.Types {
+					for _, name := range typ.Members {
+						if err := visit(mdapi.Component{Type: typ.Name, FullName: name, FileName: path}, true); err != nil {
+							return err
+						}
+					}
+				}
+			}
+			return nil
+		}
+		if err := deletes(a.Pre, "destructiveChangesPre.xml"); err != nil {
+			return err
+		}
+		for _, c := range cs {
+			if err := visit(c, false); err != nil {
+				return err
+			}
+		}
+		path := "destructiveChangesPost.xml"
+		if _, ok := a.Files[path]; !ok {
+			path = "destructiveChanges.xml"
+		}
+		return deletes(a.Post, path)
+	})
+	return ops, err
+}

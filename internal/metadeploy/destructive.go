@@ -1,0 +1,85 @@
+package metadeploy
+
+import (
+	"context"
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"slices"
+	"strings"
+)
+
+func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	obj, name, _ := strings.Cut(c.FullName, ".")
+	o, _ := s.Object(obj)
+	var remove func(context.Context, pgx.Tx) error
+	switch c.Type {
+	case "CustomObject":
+		if o.Name != "" {
+			if o.Standard {
+				return failure(c, "only custom objects can be deleted")
+			}
+			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
+			remove = func(ctx context.Context, tx pgx.Tx) error { return metadata.DeleteObjectTx(ctx, tx, s.Tenant, obj) }
+		}
+	case "CustomField":
+		if f, err := s.Field(obj, name); err == nil {
+			if !strings.HasSuffix(f.Name, "__c") {
+				return failure(c, "only custom fields can be deleted")
+			}
+			for i := range s.Objects {
+				if s.Objects[i].Name == obj {
+					s.Objects[i].Fields = slices.DeleteFunc(s.Objects[i].Fields, func(f metadata.Field) bool { return f.Name == name })
+				}
+			}
+			remove = func(ctx context.Context, tx pgx.Tx) error {
+				return metadata.DeleteFieldTx(ctx, tx, s.Tenant, obj, name)
+			}
+		} else if i := slices.IndexFunc(s.Stored, func(f metadata.StoredField) bool { return f.Object == obj && f.Name == name }); i >= 0 {
+			s.Stored = slices.Delete(s.Stored, i, i+1)
+			remove = func(ctx context.Context, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, "delete from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and api_name=$3 and not active", s.Tenant, o.ID, name)
+				return err
+			}
+		}
+	case "RecordType":
+		if id, ok := s.RecordTypes[c.FullName]; ok {
+			if f, err := s.Field(obj, "RecordTypeId"); err == nil {
+				var used bool
+				err = s.Tx.QueryRow(ctx, "select exists(select from "+o.TableSQL()+" where tenant_id=$1 and "+pgx.Identifier{f.Column}.Sanitize()+"=$2)", s.Tenant, id).Scan(&used)
+				if err != nil {
+					return failure(c, err.Error())
+				}
+				if used {
+					return failure(c, "This record type is in use and can't be deleted")
+				}
+			}
+			delete(s.RecordTypes, c.FullName)
+			remove = func(ctx context.Context, tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, "delete from sc_setup.record_types where tenant_id=$1 and id=$2", s.Tenant, id)
+				return err
+			}
+		}
+	}
+	if remove == nil {
+		var exists bool
+		err := s.Tx.QueryRow(ctx, "select exists(select from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3)", s.Tenant, c.Type, c.FullName).Scan(&exists)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		if !exists {
+			m := message(c)
+			m.ProblemType = "Warning"
+			m.Problem = "No " + c.Type + " named: " + c.FullName + " found"
+			return []mdapi.DeployMessage{m}, nil
+		}
+		remove = func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", s.Tenant, c.Type, c.FullName)
+			return err
+		}
+	}
+	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		err := remove(ctx, tx)
+		return err == nil, false, err
+	}}
+}

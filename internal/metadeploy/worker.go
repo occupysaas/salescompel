@@ -1,0 +1,164 @@
+package metadeploy
+
+import (
+	"context"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/mdapi"
+	"time"
+)
+
+type Engine struct {
+	Pool  *pgxpool.Pool
+	Clock func() time.Time
+	// last is the tenant whose job ran most recently. RunOnce starts after it,
+	// so a tenant that always has work cannot starve the others. One goroutine
+	// drives an Engine.
+	last string
+}
+
+func (e *Engine) now() time.Time {
+	if e.Clock != nil {
+		return e.Clock()
+	}
+	return time.Now().UTC()
+}
+
+type job struct {
+	tenant, id, user string
+	zip              []byte
+	opts             mdapi.DeployOptions
+}
+
+func (e *Engine) tenants(ctx context.Context) ([]string, error) {
+	rows, err := e.Pool.Query(ctx, "select id from public.tenants order by id")
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+func (e *Engine) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, e.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
+	tenants, err := e.tenants(ctx)
+	if err != nil {
+		return false, err
+	}
+	start := 0
+	for i, tenant := range tenants {
+		if tenant > e.last {
+			start = i
+			break
+		}
+	}
+	tenants = append(tenants[start:len(tenants):len(tenants)], tenants[:start]...)
+	for _, tenant := range tenants {
+		j := job{tenant: tenant}
+		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
+			// Serialise claims for each tenant, including when another worker is draining.
+			if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35005,hashtext($1))", tenant); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND kind='deploy' AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.opts)
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		e.last = tenant
+		r, completed := e.deploy(ctx, j)
+		if !completed {
+			err = e.scoped(ctx, tenant, func(tx pgx.Tx) error { return e.finish(ctx, tx, j, r) })
+		}
+		return true, err
+	}
+	return false, nil
+}
+func (e *Engine) finish(ctx context.Context, q Querier, j job, r mdapi.DeployResult) error {
+	_, err := q.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status=$3,result=$4,completed_at=$5,state_detail=NULL,zip=NULL WHERE tenant_id=$1 AND id=$2`, j.tenant, j.id, r.Status, r, e.now())
+	return err
+}
+
+func (e *Engine) Run(ctx context.Context) error {
+	listener, err := e.Pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	// Session locks and LISTEN registrations must never return to the pool.
+	conn := listener.Hijack()
+	defer conn.Close(context.Background())
+	var exclusive bool
+	if err := conn.QueryRow(ctx, "select pg_try_advisory_lock(35005,0)").Scan(&exclusive); err != nil {
+		return err
+	}
+	if !exclusive {
+		return errors.New("metadata worker is already running")
+	}
+	if _, err = conn.Exec(ctx, "LISTEN sc_metadata_jobs"); err != nil {
+		return err
+	}
+	tenants, err := e.tenants(ctx)
+	if err != nil {
+		return err
+	}
+	for _, tenant := range tenants {
+		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result='{"done":true,"errorMessage":"The deployment was interrupted"}',state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND kind='deploy' AND status='InProgress'`, tenant, e.now()); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	nextCleanup := e.now().Add(24 * time.Hour)
+	for ctx.Err() == nil {
+		if !e.now().Before(nextCleanup) {
+			if err := e.cleanup(ctx); err != nil {
+				return err
+			}
+			nextCleanup = e.now().Add(24 * time.Hour)
+		}
+		ran, err := e.RunOnce(ctx)
+		if err != nil {
+			return err
+		}
+		if ran {
+			continue
+		}
+		wait, cancel := context.WithTimeout(ctx, time.Second)
+		_, err = conn.WaitForNotification(wait)
+		cancel()
+		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+func (e *Engine) cleanup(ctx context.Context) error {
+	tenants, err := e.tenants(ctx)
+	if err != nil {
+		return err
+	}
+	for _, tenant := range tenants {
+		if err := e.scoped(ctx, tenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

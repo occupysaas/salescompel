@@ -15,6 +15,7 @@ type Component struct {
 
 var directories = map[string]struct{ suffix, kind string }{
 	"objects":            {"object", "CustomObject"},
+	"labels":             {"labels", "CustomLabels"},
 	"layouts":            {"layout", "Layout"},
 	"profiles":           {"profile", "Profile"},
 	"permissionsets":     {"permissionset", "PermissionSet"},
