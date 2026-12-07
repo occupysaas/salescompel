@@ -3,6 +3,7 @@
   "quote.startSync": "Start Sync",
   "quote.stopSync": "Stop Sync",
   "quote.confirmSync": "Replace the opportunity’s products with the products on this quote and start syncing?",
+  "quote.stopFailed": "The sync could not stop. Please try again.",
   "quote.syncFailed": "The sync could not start. Please try again.",
   "quote.limitExceeded": "A quote can copy at most 1,019 products. Remove some products from the opportunity first.",
   "preview.nav.quotes": "Quotes",

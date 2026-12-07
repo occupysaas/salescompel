@@ -21,6 +21,7 @@ export class FormState {
     return this.description?.fields.filter(f => names.has(f.name)) ?? [];
   }
   writable(f: Field): boolean {
+    if (this.object === 'Opportunity' && f.name === 'SyncedQuoteId') return false;
     if (f.name === 'Amount' && amountFromLines(this.object, this.record)) return false;
     return this.id ? f.updateable : f.createable;
   }

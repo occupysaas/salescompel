@@ -8,7 +8,7 @@ const emit = defineEmits<{ saved: [] }>();
 const busy = ref(false), error = ref(''), failure = ref('');
 const dialog = ref<HTMLDialogElement>(), cancel = ref<HTMLButtonElement>(), trigger = ref<HTMLButtonElement>();
 const titleId = useId();
-function message(code: string) { return t(code === 'LIMIT_EXCEEDED' ? 'quote.limitExceeded' : 'quote.syncFailed'); }
+function message(code: string) { return t(code === 'LIMIT_EXCEEDED' ? 'quote.limitExceeded' : props.syncing ? 'quote.stopFailed' : 'quote.syncFailed'); }
 async function run() {
   busy.value = true;
   try { await changeSync(props.opportunity, props.quote, props.syncing, () => true); return true; }

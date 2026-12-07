@@ -3,6 +3,7 @@
   "quote.startSync": "Démarrer la synchronisation",
   "quote.stopSync": "Arrêter la synchronisation",
   "quote.confirmSync": "Remplacer les produits de l’opportunité par ceux de ce devis et démarrer la synchronisation ?",
+  "quote.stopFailed": "La synchronisation n’a pas pu être arrêtée. Veuillez réessayer.",
   "quote.syncFailed": "La synchronisation n’a pas pu démarrer. Veuillez réessayer.",
   "quote.limitExceeded": "Un devis peut copier au plus 1 019 produits. Retirez d’abord des produits de l’opportunité.",
   "preview.nav.quotes": "Devis",

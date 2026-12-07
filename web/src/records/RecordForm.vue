@@ -82,6 +82,7 @@ function cancel() {
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .layout-row { display: grid; gap: 1rem; }
 .record-form :deep(label) { margin-block: 1rem; }
+.record-form :deep(label[for]) { margin-block: 1rem 0; }
 .record-form :deep(input), .record-form :deep(select), .record-form :deep(textarea) {
   display: block; inline-size: 100%; padding: .75rem; margin-block-start: .5rem;
   border: 1px solid var(--p-rule); background: var(--p-bg); color: var(--p-ink); font: inherit;

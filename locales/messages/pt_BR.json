@@ -3,6 +3,7 @@
   "quote.startSync": "Iniciar sincronização",
   "quote.stopSync": "Parar sincronização",
   "quote.confirmSync": "Substituir os produtos da oportunidade pelos desta cotação e iniciar a sincronização?",
+  "quote.stopFailed": "Não foi possível interromper a sincronização. Tente novamente.",
   "quote.syncFailed": "Não foi possível iniciar a sincronização. Tente novamente.",
   "quote.limitExceeded": "Uma cotação pode copiar no máximo 1.019 produtos. Remova antes alguns produtos da oportunidade.",
   "preview.nav.quotes": "Cotações",

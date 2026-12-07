@@ -3,6 +3,7 @@
   "quote.startSync": "Synchronisierung starten",
   "quote.stopSync": "Synchronisierung beenden",
   "quote.confirmSync": "Die Produkte der Verkaufschance durch die Produkte dieses Angebots ersetzen und die Synchronisierung starten?",
+  "quote.stopFailed": "Die Synchronisierung konnte nicht beendet werden. Bitte erneut versuchen.",
   "quote.syncFailed": "Die Synchronisierung konnte nicht gestartet werden. Bitte erneut versuchen.",
   "quote.limitExceeded": "Ein Angebot kann höchstens 1.019 Produkte übernehmen. Entfernen Sie zuerst einige Produkte aus der Verkaufschance.",
   "preview.nav.quotes": "Angebote",

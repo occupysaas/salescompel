@@ -89,3 +89,10 @@ test('read-only record save is localized and announced without discarding the di
   assert.equal(state.error, 'record.editDenied'); assert.equal(actionAnnouncement.value, 'record.editDenied');
   assert.equal(state.dirty, true); assert.equal(state.values.Name, 'Unsaved draft'); assert.equal(state.id, id);
 });
+
+test('the opportunity form leaves SyncedQuoteId read-only', () => {
+  const state = new FormState();
+  state.object = 'Opportunity';
+  const lookup = field('SyncedQuoteId', { type: 'reference', createable: true, updateable: true });
+  for (state.id of ['', id]) assert.equal(state.writable(lookup), false);
+});
