@@ -44,7 +44,12 @@ func object(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.Deploy
 		if err := metadata.ValidateObjectInput(in); err != nil {
 			return failure(c, err.Error())
 		}
-		s.Objects = append(s.Objects, metadata.Object{Name: c.FullName, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "pending"})
+		// Later components (layouts, permissions) may name the standard fields.
+		fields, err := metadata.NewObjectFields(in)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		s.Objects = append(s.Objects, metadata.Object{Name: c.FullName, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "pending", Fields: fields})
 	}
 	access := map[string]string{"ReadWrite": "Edit", "Read": "Read", "Private": "None"}[n.Value("sharingModel")]
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
