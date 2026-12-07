@@ -32,13 +32,13 @@ async function setup(o: Options = {}) {
     }
     if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: fields.map(f => ({ type: 'Field', value: f.name })) }] }] }] }] });
     if (url.endsWith('/PricebookEntry/describe')) return Response.json({ name: 'PricebookEntry', fields: (o.entryFields ?? ['Id', 'Name', 'ProductCode', 'UnitPrice']).map(name => field(name)) });
-    if ((url.endsWith('/Opportunity/describe') || url.endsWith('/Quote/describe')) && o.object !== 'Opportunity') return Response.json({ name: 'Opportunity', fields: o.hiddenBook ? [field('Name')] : [field('Name'), field('Pricebook2Id')] });
+    if ((url.endsWith('/Opportunity/describe') || url.endsWith('/Quote/describe')) && o.object !== 'Opportunity') return Response.json({ name: url.endsWith('/Quote/describe') ? 'Quote' : 'Opportunity', fields: o.hiddenBook ? [field('Name')] : [field('Name'), field('Pricebook2Id')] });
     if (url.endsWith('/describe')) return Response.json({ name: o.object ?? 'OpportunityLineItem', fields });
     const q = /\/query\?q=(.*)$/.exec(url)?.[1];
     if (q) {
       queries.push(q);
       await o.hold?.(q);
-      if ((q.includes('FROM Opportunity ') || q.includes('FROM Quote WHERE'))) {
+      if (q.includes('FROM Opportunity ') || q.includes('FROM Quote WHERE')) {
         if (o.hiddenBook && q.includes('Pricebook2Id')) return Response.json([{ errorCode: 'INVALID_FIELD' }], { status: 400 });
         if (o.hiddenBook) return Response.json({ records: [{ Id: opportunity }] });
         const id = /Id = '(\w+)'/.exec(q)![1]!;

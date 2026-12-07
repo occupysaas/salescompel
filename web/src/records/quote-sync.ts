@@ -6,7 +6,18 @@ const copiedFields = ['PricebookEntryId', 'Quantity', 'UnitPrice', 'Discount', '
 interface Subresponse {
   referenceId: string;
   httpStatusCode: number;
-  body: { id: string } | { errorCode: string; fields?: string[] }[];
+  body: { id: string } | SubError[];
+}
+// A failed subrequest answers [{errorCode, fields}]; a failed Collections subrequest answers one
+// {success, errors: [{statusCode, fields}]} per record, with ALL_OR_NONE_OPERATION_ROLLED_BACK for the untouched ones.
+interface SubError { errorCode?: string; fields?: string[]; errors?: { statusCode?: string; fields?: string[] }[] }
+const echoes = ['PROCESSING_HALTED', 'ALL_OR_NONE_OPERATION_ROLLED_BACK'];
+function realError(body: Subresponse['body']): { code: string; fields?: string[] } | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const found = body.flatMap(item => item.errors?.map(e => ({ code: e.statusCode, fields: e.fields }))
+    ?? [{ code: item.errorCode, fields: item.fields }]);
+  const real = found.find(e => e.code && !echoes.includes(e.code)) ?? found.find(e => e.code);
+  return real?.code ? { code: real.code, fields: real.fields } : undefined;
 }
 export async function createQuote(data: RecordData): Promise<{ id: string }> {
   if (typeof data.OpportunityId !== 'string' || !recordId.test(data.OpportunityId))
@@ -40,10 +51,10 @@ export async function createQuote(data: RecordData): Promise<{ id: string }> {
     allOrNone: true, compositeRequest: requests,
   });
   const failures = compositeResponse.filter(r => r.httpStatusCode >= 400);
-  const failed = failures.find(r => Array.isArray(r.body) && r.body[0]?.errorCode !== 'PROCESSING_HALTED') ?? failures[0];
+  const failed = failures.find(r => { const code = realError(r.body)?.code; return code && !echoes.includes(code); }) ?? failures[0];
   if (failed) {
-    const detail = Array.isArray(failed.body) ? failed.body[0] : undefined;
-    throw new ApiError(failed.httpStatusCode, detail?.errorCode ?? 'REQUEST_FAILED', failed.referenceId === 'quote' ? detail?.fields : []);
+    const detail = realError(failed.body);
+    throw new ApiError(failed.httpStatusCode, detail?.code ?? 'REQUEST_FAILED', failed.referenceId === 'quote' ? detail?.fields : []);
   }
   const result = compositeResponse.find(r => r.referenceId === 'quote')?.body;
   if (!result || Array.isArray(result) || !result.id) throw new ApiError(500, 'REQUEST_FAILED');

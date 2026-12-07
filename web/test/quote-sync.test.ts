@@ -26,7 +26,9 @@ test('New Quote prefills the opportunity and saves the quote and its products at
       writes.push(JSON.parse(String(init.body)));
       const compositeResponse = writes.at(-1)!.compositeRequest.map(({ referenceId }) => ({
         referenceId, httpStatusCode: refuse ? 400 : 201,
-        body: refuse ? [{ errorCode: referenceId === 'line0' ? 'INVALID_FIELD' : 'PROCESSING_HALTED' }] : { id: quote },
+        body: refuse && referenceId === 'lines0' ? ['ALL_OR_NONE_OPERATION_ROLLED_BACK', 'INVALID_FIELD'].map(statusCode => ({
+          success: false, errors: [{ statusCode, message: 'Failure', fields: ['Quantity'] }],
+        })) : refuse ? [{ errorCode: referenceId === 'line0' ? 'INVALID_FIELD' : 'PROCESSING_HALTED' }] : { id: quote },
       }));
       return Response.json({ compositeResponse });
     }
@@ -47,23 +49,33 @@ test('New Quote prefills the opportunity and saves the quote and its products at
     refuse = true;
     assert.equal(await form.save(), null);
     assert.equal(form.error, 'INVALID_FIELD');
-    refuse = false; count = 25;
-    assert.equal(await form.save(), quote);
-    const request = writes.at(-1)!;
-    assert.equal(request.allOrNone, true);
-    assert.ok(request.compositeRequest.length <= 25);
-    const collection = request.compositeRequest[1]!;
-    assert.equal(collection.url, '/services/data/v65.0/composite/sobjects');
-    assert.deepEqual(collection.body.records, Array.from({ length: count }, (_, i) => ({
-      attributes: { type: 'QuoteLineItem' }, ...line, Quantity: 2 + i, QuoteId: '@{quote.id}',
-    })));
-    count = 0;
-    assert.equal(await form.save(), quote);
-    assert.equal(writes.at(-1)!.compositeRequest.length, 1);
-    count = 1020;
+    count = 25;
     assert.equal(await form.save(), null);
-    assert.equal(form.error, 'LIMIT_EXCEEDED');
-    assert.equal(writes.length, 4);
+    assert.equal(form.error, 'INVALID_FIELD');
+    assert.deepEqual(form.fieldErrors, {});
+    refuse = false;
+    for (const [size, batches, singles] of [[0, [], 0], [24, [], 24], [25, [25], 0], [200, [200], 0],
+      [1019, [200, 200, 200, 200, 200], 19], [1020, [], 0]] as const) {
+      count = size;
+      const before = writes.length;
+      if (size === 1020) {
+        assert.equal(await form.save(), null);
+        assert.equal(form.error, 'LIMIT_EXCEEDED');
+        assert.equal(writes.length, before);
+        continue;
+      }
+      assert.equal(await form.save(), quote);
+      assert.equal(writes.length, before + 1);
+      const request = writes.at(-1)!;
+      assert.equal(request.allOrNone, true);
+      const lines = request.compositeRequest.slice(1);
+      const collections = lines.filter(r => r.url.endsWith('/composite/sobjects'));
+      assert.deepEqual(collections.map(r => r.body.records!.length), batches);
+      assert.equal(lines.filter(r => r.url === base + 'QuoteLineItem').length, singles);
+      assert.deepEqual(collections.flatMap(r => r.body.records!), Array.from({ length: size - singles }, (_, i) => ({
+        attributes: { type: 'QuoteLineItem' }, ...line, Quantity: i + 2, QuoteId: '@{quote.id}',
+      })));
+    }
   } finally { await signOut(); }
 });
 test('sync confirms replacement before starting and stops by clearing the opportunity lookup', async t => {
