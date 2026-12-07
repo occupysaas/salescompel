@@ -186,21 +186,81 @@ func TestSOAPFaults(t *testing.T) {
 			t.Fatal(c.name, code, body)
 		}
 	}
-	r := httptest.NewRequest("POST", "/services/Soap/m/65.0", strings.NewReader("<not-soap/>"))
-	w := httptest.NewRecorder()
-	f.h.ServeHTTP(w, r)
-	if w.Code != 500 || !strings.Contains(w.Body.String(), "sf:INVALID_XML") {
-		t.Fatal(w.Code, w.Body.String())
+	// Without a session header the request is refused before it is parsed.
+	if code, out := f.soapRaw(strings.NewReader("<not-soap/>")); code != 500 || !strings.Contains(out, "sf:INVALID_SESSION_ID") {
+		t.Fatal(code, out)
+	}
+	// An authenticated request that is not a SOAP envelope is malformed.
+	if code, out := f.soapRaw(strings.NewReader(sessionHeader(f.token) + `</wrong>`)); code != 500 || !strings.Contains(out, "sf:INVALID_XML") {
+		t.Fatal(code, out)
 	}
 }
 
-func TestSOAPBodyCapBeforeParsing(t *testing.T) {
-	f := newReadFixture(t)
-	r := httptest.NewRequest("POST", "/services/Soap/m/65.0", io.LimitReader(zeros{}, soapBodyLimit()+1024))
+func (f readFixture) soapRaw(body io.Reader) (int, string) {
+	f.t.Helper()
+	r := httptest.NewRequest("POST", "/services/Soap/m/65.0", body)
 	w := httptest.NewRecorder()
 	f.h.ServeHTTP(w, r)
-	if w.Code != 500 || !strings.Contains(w.Body.String(), "sf:INVALID_XML") {
-		t.Fatal(w.Code, w.Body.Len())
+	return w.Code, w.Body.String()
+}
+
+const soapHead = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:sf="` + mdNS + `">`
+
+func sessionHeader(session string) string {
+	return soapHead + `<soapenv:Header><sf:SessionHeader><sf:sessionId>` + session + `</sf:sessionId></sf:SessionHeader></soapenv:Header>`
+}
+
+// An authenticated request over the cap is refused as malformed.
+func TestSOAPBodyCapBeforeParsing(t *testing.T) {
+	f := newReadFixture(t)
+	body := io.MultiReader(strings.NewReader(sessionHeader(f.token)+`<soapenv:Body><sf:deploy><sf:zipFile>`), io.LimitReader(zeros{}, soapBodyLimit()+1024))
+	if code, out := f.soapRaw(body); code != 500 || !strings.Contains(out, "sf:INVALID_XML") {
+		t.Fatal(code, len(out))
+	}
+}
+
+// counting reports how many bytes the server consumed.
+type counting struct {
+	r io.Reader
+	n int
+}
+
+func (c *counting) Read(p []byte) (int, error) { n, err := c.r.Read(p); c.n += n; return n, err }
+
+func TestSOAPAuthenticatesBeforeReadingTheBody(t *testing.T) {
+	f := newReadFixture(t)
+	for _, c := range []struct{ name, head string }{
+		{"bad session", sessionHeader("nope") + `<soapenv:Body><sf:deploy><sf:zipFile>`},
+		{"no header", soapHead + `<soapenv:Body><sf:deploy><sf:zipFile>`},
+		{"header past the prefix", soapHead + `<!--` + strings.Repeat("x", 70*1024) + `-->` + sessionHeader(f.token)[len(soapHead):]},
+		{"not xml", "<<<<"},
+	} {
+		in := &counting{r: io.MultiReader(strings.NewReader(c.head), io.LimitReader(zeros{}, soapBodyLimit()))}
+		code, out := f.soapRaw(in)
+		if code != 500 || !strings.Contains(out, "sf:INVALID_SESSION_ID") {
+			t.Fatal(c.name, code, out)
+		}
+		if in.n > soapPrefixLimit+4096 {
+			t.Fatal(c.name, "read", in.n, "bytes before authenticating")
+		}
+	}
+	if n := f.jobCount(); n != 0 {
+		t.Fatal("jobs written", n)
+	}
+}
+
+func TestSOAPSessionScan(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{sessionHeader("abc") + `<soapenv:Body/></soapenv:Envelope>`, "abc"},
+		{soapHead + `<soapenv:Header><sf:CallOptions><sf:client>x</sf:client></sf:CallOptions><sf:SessionHeader><sf:sessionId> tok </sf:sessionId></sf:SessionHeader></soapenv:Header>`, "tok"},
+		{soapHead + `<soapenv:Body><sf:SessionHeader><sf:sessionId>late</sf:sessionId></sf:SessionHeader>`, ""},
+		{soapHead + `<soapenv:Header><sf:sessionId>loose</sf:sessionId></soapenv:Header>`, ""},
+		{"", ""},
+		{sessionHeader(strings.Repeat("a", 5000)), ""},
+	} {
+		if got := soapSession([]byte(c.in)); got != c.want {
+			t.Errorf("%.60q: got %q want %q", c.in, got, c.want)
+		}
 	}
 }
 
@@ -302,7 +362,7 @@ func decodeJSON(t *testing.T, raw []byte) map[string]any {
 func (f readFixture) jobCount() int {
 	f.t.Helper()
 	var n int
-	if e := f.s.pool.QueryRow(context.Background(), "SELECT count(*) FROM sc_setup.metadata_jobs").Scan(&n); e != nil {
+	if e := f.s.pool.QueryRow(context.Background(), "SELECT count(*) FROM sc_setup.metadata_jobs WHERE tenant_id=$1", f.tenant).Scan(&n); e != nil {
 		f.t.Fatal(e)
 	}
 	return n
@@ -317,7 +377,7 @@ func TestSOAPJsforceDeployShape(t *testing.T) {
 	}
 	var opts string
 	var size int
-	if e := f.s.pool.QueryRow(context.Background(), "SELECT options::text, length(zip) FROM sc_setup.metadata_jobs").Scan(&opts, &size); e != nil || size == 0 || !strings.Contains(opts, `"CheckOnly": true`) && !strings.Contains(opts, `"checkOnly": true`) {
+	if e := f.s.pool.QueryRow(context.Background(), "SELECT options::text, length(zip) FROM sc_setup.metadata_jobs WHERE tenant_id=$1", f.tenant).Scan(&opts, &size); e != nil || size == 0 || !strings.Contains(opts, `"CheckOnly": true`) && !strings.Contains(opts, `"checkOnly": true`) {
 		t.Fatal(e, opts)
 	}
 }

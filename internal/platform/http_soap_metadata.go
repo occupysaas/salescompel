@@ -56,20 +56,18 @@ func serveSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		writeFault(w, "sf:UNSUPPORTED_API_VERSION", "Unsupported API version: "+v)
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, soapBodyLimit()))
+	// Authenticate from a bounded prefix before the rest of the body is read
+	// or parsed, so a request without a session costs at most the prefix.
+	body := http.MaxBytesReader(w, r.Body, soapBodyLimit())
+	prefix, err := readSOAPPrefix(body)
 	if err != nil {
 		writeFault(w, "sf:INVALID_XML", "Malformed request")
 		return
 	}
-	op, session, payload, err := mdapi.ParseEnvelope(raw)
-	if err != nil {
-		writeFault(w, "sf:INVALID_XML", "Malformed request")
-		return
-	}
-	// The session is checked before any zip is decoded.
 	invalidSession := func() {
 		writeFault(w, "sf:INVALID_SESSION_ID", "Invalid Session ID found in SessionHeader: Illegal Session")
 	}
+	session := soapSession(prefix)
 	if session == "" {
 		invalidSession()
 		return
@@ -88,13 +86,23 @@ func serveSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		invalidSession()
 		return
 	}
+	if !metadataAccess(p) {
+		writeFault(w, "sf:INSUFFICIENT_ACCESS", "Insufficient access to the Metadata API")
+		return
+	}
+	rest, err := io.ReadAll(body)
+	if err != nil {
+		writeFault(w, "sf:INVALID_XML", "Malformed request")
+		return
+	}
+	op, parsed, payload, err := mdapi.ParseEnvelope(append(prefix, rest...))
+	if err != nil || strings.TrimSpace(parsed) != session {
+		writeFault(w, "sf:INVALID_XML", "Malformed request")
+		return
+	}
 	handler := soapOperations[op]
 	if handler == nil {
 		writeFault(w, "sf:UNKNOWN_EXCEPTION", "Operation "+op+" is not supported by SalesCompel")
-		return
-	}
-	if !metadataAccess(p) {
-		writeFault(w, "sf:INSUFFICIENT_ACCESS", "Insufficient access to the Metadata API")
 		return
 	}
 	var out []byte
