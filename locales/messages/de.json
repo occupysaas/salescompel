@@ -1,4 +1,7 @@
 {
+  "recordType.choose": "Datensatztyp auswählen",
+  "recordType.label": "Datensatztyp",
+  "recordType.next": "Weiter",
   "quote.new": "Neues Angebot",
   "quote.startSync": "Synchronisierung starten",
   "quote.stopSync": "Synchronisierung beenden",

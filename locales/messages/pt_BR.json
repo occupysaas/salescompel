@@ -1,4 +1,7 @@
 {
+  "recordType.choose": "Escolher um tipo de registro",
+  "recordType.label": "Tipo de registro",
+  "recordType.next": "Avançar",
   "quote.new": "Nova cotação",
   "quote.startSync": "Iniciar sincronização",
   "quote.stopSync": "Parar sincronização",

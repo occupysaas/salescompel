@@ -5,6 +5,7 @@ import { FormState } from './form-state.ts';
 import { t, language, languages } from '../i18n';
 import { onSessionEnded } from '../session.ts';
 import { updatePage } from '../app/route-guard';
+import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
 import LeaveDialog from './LeaveDialog.vue';
 import NotFound from '../app/NotFound.vue';
@@ -30,6 +31,10 @@ async function load() {
   await nextTick(); updatePage();
 }
 watch(() => [props.object, props.id, route.query.parent], load, { immediate: true });
+async function chooseType(id: string) {
+  state.recordTypeId = id;
+  await nextTick(); updatePage();
+}
 async function save() {
   const id = await state.save();
   if (id) { await router.push(`/r/${encodeURIComponent(state.object)}/${id}`); return; }
@@ -53,7 +58,8 @@ function cancel() {
       <button v-if="!state.description" :disabled="state.loading" @click="load">{{ t('app.retry') }}</button>
     </p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
-    <form v-if="state.description" ref="form" class="record-form" @submit.prevent="save">
+    <RecordTypePicker v-if="state.needsRecordType" :key="state.object" :options="state.recordTypeOptions" @choose="chooseType" @cancel="cancel" />
+    <form v-else-if="state.description" ref="form" class="record-form" @submit.prevent="save">
       <fieldset :disabled="state.loading || state.saving">
         <p v-if="object === 'OpportunityLineItem'">{{ t('lineItem.priceHint') }}</p>
         <section v-for="(section, index) in state.sections" :key="index" class="p-panel">

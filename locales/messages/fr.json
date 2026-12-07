@@ -1,4 +1,7 @@
 {
+  "recordType.choose": "Choisir un type d’enregistrement",
+  "recordType.label": "Type d’enregistrement",
+  "recordType.next": "Suivant",
   "quote.new": "Nouveau devis",
   "quote.startSync": "Démarrer la synchronisation",
   "quote.stopSync": "Arrêter la synchronisation",
