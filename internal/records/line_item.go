@@ -9,9 +9,8 @@ import (
 )
 
 // Line item rules (Plan 39). A write holds the opportunity's lock until the
-// transaction ends, so the lines of one opportunity and its Amount change
-// together. The whole lock order is opportunity, price book, product, entry,
-// line item.
+// transaction ends, so its lines and Amount change together. The synced
+// quote is locked immediately after the opportunity, before catalog or line locks.
 
 func init() {
 	registerHook("OpportunityLineItem", Hook{
@@ -76,6 +75,15 @@ func lockLineItem(ctx context.Context, db database, p Principal, id string) (lin
 	if err := lockOpportunity(ctx, db, p, opportunity, false); err != nil {
 		return out, err
 	}
+	if err := lockSyncedQuote(ctx, db, p, opportunity); err != nil {
+		return out, err
+	}
+	// The opportunity serializes both directions. Take the existing quote
+	// line lock first as well, in the same order as a quote-originating edit.
+	if _, err := db.Exec(ctx, `SELECT id FROM public.quote_line_items
+ WHERE tenant_id=$1 AND opportunity_line_item_id=$2 FOR NO KEY UPDATE`, p.Tenant, id); err != nil {
+		return out, dbError(err)
+	}
 	if err := db.QueryRow(ctx, `SELECT quantity::text,coalesce(discount,0)::text,unit_price::text,total_exact::text
 		FROM public.opportunity_line_items WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, p.Tenant, id).Scan(&out.quantity, &out.discount, &out.unitPrice, &out.totalExact); err != nil {
 		return out, dbError(err)
@@ -95,6 +103,9 @@ func lineItemBefore(ctx context.Context, db database, p Principal, op, id string
 			return err
 		}
 		stored = &line
+	}
+	if applyMirrorPrice(ctx, data, extra, false) {
+		return nil
 	}
 	price, err := linePrices(stored, data)
 	if err != nil || price == nil {
@@ -133,6 +144,9 @@ func lineItemReferences(ctx context.Context, db database, p Principal, data map[
 		return err
 	}
 
+	if err := lockSyncedQuote(ctx, db, p, opportunity); err != nil {
+		return err
+	}
 	// The parents of an entry never change, so they can be read before the locks.
 	var book, product string
 	if err := db.QueryRow(ctx, "SELECT pricebook2_id,product2_id FROM public.pricebook_entries WHERE tenant_id=$1 AND id=$2", p.Tenant, entry).Scan(&book, &product); err != nil {
@@ -167,17 +181,35 @@ func lineItemReferences(ctx context.Context, db database, p Principal, data map[
 	return nil
 }
 
-func lineItemAfter(ctx context.Context, db database, p Principal, _, _ string, _, data map[string]any) error {
+func lineItemAfter(ctx context.Context, db database, p Principal, _, id string, _, data map[string]any) error {
 	opportunity, _ := data["OpportunityId"].(string)
+	if ctx.Value(mirroringKey{}) != nil {
+		return nil
+	}
+	if err := mirrorOpportunityLine(ctx, db, p, id, opportunity, data); err != nil {
+		return err
+	}
 	return rollUpOpportunity(ctx, db, p, opportunity)
 }
 
 func lineItemBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
-	_, err := lockLineItem(ctx, db, p, id)
-	return err
+	if _, err := lockLineItem(ctx, db, p, id); err != nil {
+		return err
+	}
+	if ctx.Value(mirroringKey{}) != nil {
+		return nil
+	}
+	var opportunity string
+	if err := db.QueryRow(ctx, "SELECT opportunity_id FROM public.opportunity_line_items WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&opportunity); err != nil {
+		return dbError(err)
+	}
+	return mirrorOpportunityLine(ctx, db, p, id, opportunity, nil)
 }
 
 func lineItemAfterDelete(ctx context.Context, db database, p Principal, _ string, before map[string]any) error {
+	if ctx.Value(mirroringKey{}) != nil {
+		return nil
+	}
 	opportunity, _ := before["OpportunityId"].(string)
 	return rollUpOpportunity(ctx, db, p, opportunity)
 }

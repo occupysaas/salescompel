@@ -85,6 +85,9 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	if campaign, _ := ctx.Value(conversionRecountKey{}).(string); op == "create" && campaign != "" {
 		data["CampaignId"] = campaign
 	}
+	if err := validateSyncedQuote(ctx, db, p, id, data); err != nil {
+		return err
+	}
 	if err := opportunityPricing(ctx, db, p, op, id, data); err != nil {
 		return err
 	}
@@ -157,6 +160,16 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 }
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
+	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] {
+		if err := stopQuoteSync(ctx, db, p, id); err != nil {
+			return err
+		}
+		if q, ok := data["SyncedQuoteId"].(string); ok {
+			if err := startQuoteSync(ctx, db, p, id, q); err != nil {
+				return err
+			}
+		}
+	}
 	if op == "update" && before["Name"] != data["Name"] {
 		if err := renameOpportunityLines(ctx, db, p, id); err != nil {
 			return err

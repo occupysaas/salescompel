@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	registerHook("Quote", Hook{Before: withoutExtra(quoteBefore), After: quoteAfter, BeforeDelete: lockEditableQuote})
+	registerHook("Quote", Hook{Before: withoutExtra(quoteBefore), After: quoteAfter, BeforeDelete: quoteBeforeDelete})
 }
 
 // The opportunity lookup is immutable, so we can discover it before taking
@@ -102,8 +102,28 @@ func quoteBookMatchesOpportunity(book any, parentBook *string, lines bool) error
 }
 
 func quoteAfter(ctx context.Context, db database, p Principal, op, id string, before, after map[string]any) error {
+	if after["IsSyncing"] == true && before["Pricebook2Id"] != after["Pricebook2Id"] {
+		if _, err := db.Exec(ctx, "UPDATE public.opportunities SET pricebook2_id=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, after["OpportunityId"], after["Pricebook2Id"]); err != nil {
+			return dbError(err)
+		}
+	}
 	if op == "create" || before["Tax"] != after["Tax"] || before["ShippingHandling"] != after["ShippingHandling"] {
 		return recomputeQuote(ctx, db, p, id)
+	}
+	return nil
+}
+
+func quoteBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
+	if err := lockEditableQuote(ctx, db, p, id); err != nil {
+		return err
+	}
+	var opportunity string
+	var synced bool
+	if err := db.QueryRow(ctx, "SELECT opportunity_id,is_syncing FROM public.quotes WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&opportunity, &synced); err != nil {
+		return dbError(err)
+	}
+	if synced {
+		return stopQuoteSync(ctx, db, p, opportunity)
 	}
 	return nil
 }
