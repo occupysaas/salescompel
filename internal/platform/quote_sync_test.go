@@ -65,8 +65,18 @@ func TestSyncRefusals(t *testing.T) {
 	data["SyncedQuoteId"] = s.q
 	_, err := createAs(t, s.writeFixture, s.user, "Opportunity", data)
 	wantCode(t, "create with SyncedQuoteId", err, fieldRefused)
-	for _, tc := range []struct{ q, msg string }{{makeQuote(t, s.writeFixture, other, s.standard), "The synced quote must belong to this opportunity"}, {makeQuote(t, s.writeFixture, s.lineShop, ""), "Choose a price book for the quote before syncing"}} {
+	cases := []struct{ q, msg string }{{makeQuote(t, s.writeFixture, other, s.standard), "The synced quote must belong to this opportunity"}, {makeQuote(t, s.writeFixture, s.lineShop, ""), "Choose a price book for the quote before syncing"}}
+	a := s.line(t)
+	s.sync(t, s.q)
+	old := s.pair(t, a)
+	for _, tc := range cases {
 		wantProblem(t, "sync", updateAs(t, s.writeFixture, s.user, "Opportunity", s.opportunity, map[string]any{"SyncedQuoteId": tc.q}), integrityError, tc.msg, "SyncedQuoteId")
+		if lineCount(s.writeFixture, s.opportunity) != 1 || s.pair(t, a) != old {
+			t.Fatal("refusal changed the opportunity lines")
+		}
+		wantStored(t, s.writeFixture, "unchanged opportunity", opportunityStateSQL, s.opportunity, "100.00 "+s.standard+" true")
+		wantStored(t, s.writeFixture, "active quote", "SELECT is_syncing::text FROM quotes WHERE tenant_id=$1 AND id=$2", s.q, "true")
+		wantStored(t, s.writeFixture, "refused quote", "SELECT is_syncing::text FROM quotes WHERE tenant_id=$1 AND id=$2", tc.q, "false")
 	}
 }
 
@@ -79,6 +89,10 @@ func TestSyncSwitch(t *testing.T) {
 	b := s.line(t)
 	s.sync(t, s.q)
 	s.pair(t, b)
+	if lineCount(s.writeFixture, s.opportunity) != 1 {
+		t.Fatal("expected only the new quote line")
+	}
+	wantStored(t, s.writeFixture, "new quote", "SELECT is_syncing::text FROM quotes WHERE tenant_id=$1 AND id=$2", s.q, "true")
 	wantStored(t, s.writeFixture, "old quote", "SELECT is_syncing::text FROM quotes WHERE tenant_id=$1 AND id=$2", old, "false")
 	wantStored(t, s.writeFixture, "old link", "SELECT coalesce(opportunity_line_item_id,'none') FROM quote_line_items WHERE tenant_id=$1 AND id=$2", a, "none")
 }
@@ -92,6 +106,7 @@ func TestMirrorFromQuote(t *testing.T) {
 	fields["ServiceDate"], fields["Description"] = "2027-01-01", "private"
 	s.edit(t, "QuoteLineItem", a, fields)
 	o := s.pair(t, a)
+	wantStored(t, s.writeFixture, "mirrored amount", opportunityStateSQL, s.opportunity, "300.00 "+s.standard+" true")
 	wantStored(t, s.writeFixture, "exact", linePriceSQL, o, "3.00 null 100.00 300.00 300.00000000")
 	wantStored(t, s.writeFixture, "description", "SELECT coalesce(description,'none') FROM opportunity_line_items WHERE tenant_id=$1 AND id=$2", o, "none")
 	s.remove(t, "QuoteLineItem", a)
@@ -104,6 +119,7 @@ func TestMirrorFromOpportunity(t *testing.T) {
 	s := newSyncShop(t)
 	s.sync(t, s.q)
 	o := newLineItem(t, s.writeFixture, s.opportunity, s.entry, "Quantity", "3", "TotalPrice", "100")
+	wantQuoteTotals(t, s.writeFixture, s.q, "1|99.99|0.00|100.00|100.00")
 	a := storedText(t, s.writeFixture, "SELECT id FROM quote_line_items WHERE tenant_id=$1 AND opportunity_line_item_id=$2", o)
 	s.pair(t, a)
 	s.edit(t, "OpportunityLineItem", o, numberData("Quantity", "1", "UnitPrice", "100"))
@@ -131,6 +147,7 @@ func TestStopSync(t *testing.T) {
 	s.sync(t, s.q)
 	o := s.pair(t, a)
 	s.sync(t, nil)
+	wantStored(t, s.writeFixture, "retained amount", opportunityStateSQL, s.opportunity, "100.00 "+s.standard+" true")
 	wantStored(t, s.writeFixture, "stopped", "SELECT is_syncing::text FROM quotes WHERE tenant_id=$1 AND id=$2", s.q, "false")
 	wantStored(t, s.writeFixture, "cleared link", "SELECT coalesce(opportunity_line_item_id,'none') FROM quote_line_items WHERE tenant_id=$1 AND id=$2", a, "none")
 	s.remove(t, "QuoteLineItem", a)
@@ -162,4 +179,15 @@ func TestSyncedQuotePricebookChange(t *testing.T) {
 	s.sync(t, s.q)
 	s.edit(t, "Quote", s.q, map[string]any{"Pricebook2Id": s.custom})
 	wantStored(t, s.writeFixture, "book", "SELECT pricebook2_id FROM opportunities WHERE tenant_id=$1 AND id=$2", s.opportunity, s.custom)
+}
+
+func TestSyncedPricebookRefusals(t *testing.T) {
+	s := newSyncShop(t)
+	s.sync(t, s.q)
+	t.Run("clear quote", func(t *testing.T) {
+		wantProblem(t, "clear", updateAs(t, s.writeFixture, s.user, "Quote", s.q, map[string]any{"Pricebook2Id": nil}), integrityError, "The price book cannot change while the quote is syncing", "Pricebook2Id")
+	})
+	t.Run("change opportunity", func(t *testing.T) {
+		wantProblem(t, "change", updateAs(t, s.writeFixture, s.user, "Opportunity", s.opportunity, map[string]any{"Pricebook2Id": s.custom}), integrityError, "The price book cannot change while a quote is syncing", "Pricebook2Id")
+	})
 }

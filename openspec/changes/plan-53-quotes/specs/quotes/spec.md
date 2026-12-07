@@ -126,6 +126,8 @@ A quote created through the API SHALL have no lines. The app's New Quote action 
 
 ### Requirement: Start sync
 
+While syncing, clearing the quote’s book SHALL fail with "The price book cannot change while the quote is syncing". Changing the opportunity’s book SHALL fail with "The price book cannot change while a quote is syncing". Both refusals use `FIELD_INTEGRITY_EXCEPTION` on Pricebook2Id (assumed).
+
 Setting Opportunity.SyncedQuoteId to a quote of that opportunity SHALL, in one transaction, delete the opportunity's line items and recreate them from the quote's lines, set the opportunity's Pricebook2Id to the quote's, roll Amount up as in Plan 39, set the quote's IsSyncing true and any previously synced quote's false, and record each mirror in the quote line's OpportunityLineItemId. A quote with no price book SHALL fail on SyncedQuoteId with "Choose a price book for the quote before syncing".
 
 #### Scenario: Start sync

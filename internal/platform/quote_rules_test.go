@@ -25,6 +25,9 @@ func TestQuoteDefaults(t *testing.T) {
 		for _, n := range numbers {
 			q := makeQuote(t, f, s, "")
 			wantStored(t, f, "defaults", "SELECT concat_ws('|',status,quote_number,account_id,pricebook2_id) FROM quotes WHERE tenant_id=$1 AND id=$2", q, "Draft|"+n+"|"+f.account+"|"+s.standard)
+			opportunityUpdate(t, f, s.opportunity, map[string]any{"AccountId": nil})
+			wantStored(t, f, "updated account", "SELECT coalesce(account_id,'none') FROM quotes WHERE tenant_id=$1 AND id=$2", q, "none")
+			opportunityUpdate(t, f, s.opportunity, map[string]any{"AccountId": f.account})
 		}
 	}
 }
@@ -84,5 +87,20 @@ func TestQuoteLinePricing(t *testing.T) {
 	for _, c := range []struct{ q, e, msg string }{{q, s.customEntry, "The price book entry is not in the quote's price book"}, {makeQuote(t, f, s, ""), s.entry, "Choose a price book for the quote before adding products"}} {
 		_, err := createAs(t, f, f.user, "QuoteLineItem", quoteLineData(c.q, c.e, "Quantity", "1"))
 		wantProblem(t, "entry", err, integrityError, c.msg, "PricebookEntryId")
+	}
+}
+
+func TestQuoteDefaultsNullBook(t *testing.T) {
+	f := newWriteFixture(t)
+	s := newLineShop(t, f)
+	opportunityUpdate(t, f, s.opportunity, map[string]any{"Pricebook2Id": s.standard})
+	for _, name := range []string{"empty", "with products"} {
+		t.Run(name, func(t *testing.T) {
+			if name == "with products" {
+				newLineItem(t, f, s.opportunity, s.entry, "Quantity", "1", "UnitPrice", "10")
+			}
+			q := mustCreate(t, f, f.user, "Quote", map[string]any{"Name": name, "OpportunityId": s.opportunity, "Pricebook2Id": nil})
+			wantStored(t, f, "default", "SELECT coalesce(pricebook2_id,'none') FROM quotes WHERE tenant_id=$1 AND id=$2", q, s.standard)
+		})
 	}
 }

@@ -57,6 +57,7 @@ func lockQuoteLine(ctx context.Context, db database, p Principal, id string) (*l
 	if err := lockEditableQuote(ctx, db, p, quote); err != nil {
 		return nil, err
 	}
+	// Leave totalExact empty because quote lines always reprice from the stored UnitPrice.
 	var line lineValues
 	err := db.QueryRow(ctx, `SELECT quantity::text,coalesce(discount,0)::text,unit_price::text
  FROM public.quote_line_items WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE`, p.Tenant, id).Scan(&line.quantity, &line.discount, &line.unitPrice)

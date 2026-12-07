@@ -43,15 +43,18 @@ func quoteBefore(ctx context.Context, db database, p Principal, op, id string, d
 			return nil
 		}
 		var old string
-		var lines, parentLines bool
+		var lines, parentLines, syncing bool
 		var parentBook *string
-		err := db.QueryRow(ctx, `SELECT coalesce(q.pricebook2_id,''),o.pricebook2_id,o.has_opportunity_line_item,EXISTS(SELECT FROM public.quote_line_items WHERE tenant_id=$1 AND quote_id=$2)
+		err := db.QueryRow(ctx, `SELECT coalesce(q.pricebook2_id,''),o.pricebook2_id,o.has_opportunity_line_item,q.is_syncing,EXISTS(SELECT FROM public.quote_line_items WHERE tenant_id=$1 AND quote_id=$2)
  FROM public.quotes q JOIN public.opportunities o ON o.tenant_id=q.tenant_id AND o.id=q.opportunity_id
- WHERE q.tenant_id=$1 AND q.id=$2`, p.Tenant, id).Scan(&old, &parentBook, &parentLines, &lines)
+ WHERE q.tenant_id=$1 AND q.id=$2`, p.Tenant, id).Scan(&old, &parentBook, &parentLines, &syncing, &lines)
 		if err != nil {
 			return dbError(err)
 		}
 		next, _ := book.(string)
+		if syncing && next == "" {
+			return lineProblem("The price book cannot change while the quote is syncing", "Pricebook2Id")
+		}
 		if old != next && lines {
 			return lineProblem("The price book cannot change while the quote has products", "Pricebook2Id")
 		}
@@ -82,7 +85,7 @@ func quoteBefore(ctx context.Context, db database, p Principal, op, id string, d
 	if account != nil {
 		data["AccountId"] = *account
 	}
-	if !sent && parentBook != nil {
+	if (book == nil || book == "") && parentBook != nil {
 		book = *parentBook
 		data["Pricebook2Id"] = book
 	}

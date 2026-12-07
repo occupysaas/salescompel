@@ -98,6 +98,7 @@ func TestQuoteQuantityRepricesLineAndQuote(t *testing.T) {
 		})
 	}
 }
+
 func TestQuoteDiscountClampsRoundingDifference(t *testing.T) {
 	f := newWriteFixture(t)
 	s := newLineShop(t, f)

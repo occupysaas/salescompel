@@ -206,13 +206,17 @@ DiscountAmount are not, as no other object here has them (G53-08).
 | D53-10 | assumed | Lock order opportunity, quote, quote lines, opportunity lines. |
 | D53-11 | assumed | Quote number is a per-tenant counter, eight digits zero-padded, never reused. Auto-generated and read only documented; format not. |
 | D53-12 | assumed | Quote searchable (Name, QuoteNumber) with All Quotes; QuoteLineItem neither. |
-| D53-13 | assumed | Fixed `FIELD_INTEGRITY_EXCEPTION` messages for seven cases (below). No public page quotes them. |
+| Catalog labels | assumed | Keep the house “X ID” lookup labels: Quote.AccountId is “Account ID” and QuoteLineItem.OpportunityLineItemId is “Opportunity Line Item ID”. Quote.LineItemCount is “Line Item Count”. QuoteLineItem.Description and LineNumber are “Line Description” and “Line Number”. The field tables above give the documented labels. |
+| Quote.AccountId | assumed | Changing or clearing the opportunity account updates AccountId on all its quotes. |
+| D53-13 | assumed | Fixed `FIELD_INTEGRITY_EXCEPTION` messages for nine cases (below). No public page quotes them. |
 
 Assumed refusal messages (D53-13):
 
 | Case | Field | Message |
 | --- | --- | --- |
 | SyncedQuoteId names another opportunity's quote | SyncedQuoteId | `The synced quote must belong to this opportunity` |
+| Clear a synced quote’s book | Pricebook2Id | `The price book cannot change while the quote is syncing` |
+| Change a synced opportunity’s book | Pricebook2Id | `The price book cannot change while a quote is syncing` |
 | SyncedQuoteId names a quote without a price book | SyncedQuoteId | `Choose a price book for the quote before syncing` |
 | Quote price book differs from an opportunity that has products | Pricebook2Id | `The quote's price book must match the opportunity's price book` |
 | Quote price book changes while the quote has lines | Pricebook2Id | `The price book cannot change while the quote has products` |
