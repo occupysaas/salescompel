@@ -19,6 +19,7 @@
     "test/products.spec.ts",
     "test/campaigns.spec.ts",
     "test/quotes.spec.ts",
+    "test/record-types.spec.ts",
     "test/list-views.spec.ts",
     "test/search.spec.ts",
     "test/reports.spec.ts",
