@@ -316,6 +316,8 @@ export const candidateOperations: readonly (readonly [
     "Campaign",
     "CampaignMemberStatus",
     "CampaignMember",
+    "Quote",
+    "QuoteLineItem",
   ].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,

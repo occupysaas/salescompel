@@ -119,11 +119,13 @@ export async function createCandidateTrafficValidator(
         "maxProperties",
         "minLength",
         "maxLength",
+        "exclusiveMinimum",
         "minimum",
         "maximum",
         "pattern",
         "description",
         "title",
+        "x-source",
       ]);
       for (const key of Object.keys(node)) if (!allowed.has(key)) return fail();
       if (
@@ -174,6 +176,7 @@ export async function createCandidateTrafficValidator(
     }
     const ajv = new Ajv2020({
       strict: true,
+      keywords: ["x-source"],
       allErrors: false,
       coerceTypes: false,
       useDefaults: false,
