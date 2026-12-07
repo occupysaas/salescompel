@@ -1,19 +1,15 @@
 package metadata
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"regexp"
 	"salescompel/internal/fieldtype"
-	"salescompel/internal/listviewseed"
-	"salescompel/internal/searchindex"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -73,10 +69,6 @@ func lockRevision(ctx context.Context, tx pgx.Tx, tenant string) error {
 	}
 	return nil
 }
-func bumpRevision(ctx context.Context, tx pgx.Tx, tenant string) error {
-	_, e := tx.Exec(ctx, "UPDATE sc_catalog.revisions SET revision=revision+1 WHERE tenant_id=$1", tenant)
-	return e
-}
 
 // startCounter creates an auto-number counter and numbers existing records
 // in ascending Id order, then makes the column required and unique.
@@ -112,74 +104,16 @@ func startCounter(ctx context.Context, tx pgx.Tx, tenant string, o Object, f Fie
 }
 
 func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in ObjectInput) (Object, error) {
-	o := Object{}
-	if !ValidAPIName(in.Name) || !validLabel(in.Label) || !validLabel(in.PluralLabel) {
-		return o, errors.New("invalid object name or label")
-	}
-	name := Field{Name: "Name", Label: "Name", Column: "name", Length: 80, Createable: true, Updateable: true, NameField: true, Options: Options{Kind: fieldtype.Text}}
-	nameColumn := "name varchar(80) NOT NULL CHECK(length(trim(name))>0)"
-	switch in.NameType {
-	case "", "Text":
-		if in.DisplayFormat != "" || in.StartingNumber != 0 {
-			return o, errors.New("display format applies only to an AutoNumber name")
+	var o Object
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		var err error
+		o, err = CreateObjectTx(ctx, tx, tenant, in)
+		if err != nil {
+			return err
 		}
-	case "AutoNumber":
-		if !fieldtype.ValidAutoNumberFormat(in.DisplayFormat) || in.StartingNumber < 0 {
-			return o, errors.New("invalid auto-number display format or starting number")
-		}
-		name = Field{ID: randomID(), Name: "Name", Label: "Name", Column: "name", NameField: true, Options: Options{Kind: fieldtype.AutoNumber, DisplayFormat: in.DisplayFormat, StartingNumber: in.StartingNumber}}
-		nameColumn = "name varchar(30)"
-	default:
-		return o, errors.New("name type must be Text or AutoNumber")
-	}
-	name = Complete(name)
-	e := ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := lockRevision(ctx, tx, tenant); e != nil {
-			return e
-		}
-		var n int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.objects WHERE tenant_id=$1 AND NOT standard", tenant).Scan(&n); e != nil {
-			return e
-		}
-		if n >= 3844 {
-			return errors.New("custom object prefixes exhausted")
-		}
-		const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-		id := randomID()
-		o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: "a" + string(alphabet[n/62]) + string(alphabet[n%62]), Createable: true, Updateable: true, Deletable: true, Queryable: true, Searchable: true, Fields: []Field{Complete(Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}), name, OwnerField()}}
-		if _, e := tx.Exec(ctx, "CREATE TABLE "+o.TableSQL()+"(tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,id varchar(18) NOT NULL,"+nameColumn+","+ownerColumnSQL+",PRIMARY KEY(tenant_id,id))"); e != nil {
-			return e
-		}
-		if _, e := tx.Exec(ctx, "CREATE INDEX ON "+o.TableSQL()+"(tenant_id,owner_id)"); e != nil {
-			return e
-		}
-		if _, e := tx.Exec(ctx, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable) VALUES($1,$2,$3,$4,$5,false,$6,$7,$8,true)`, id, tenant, in.Name, in.Label, in.PluralLabel, o.Schema, o.Table, o.Prefix); e != nil {
-			return e
-		}
-		for i, f := range o.Fields {
-			if f.ID == "" {
-				f.ID = randomID()
-				o.Fields[i].ID = f.ID
-			}
-			if e := insertField(ctx, tx, tenant, id, f, i); e != nil {
-				return e
-			}
-		}
-		if name.Options.Kind == fieldtype.AutoNumber {
-			if e := startCounter(ctx, tx, tenant, o, name); e != nil {
-				return e
-			}
-		}
-		if e := ProtectTable(ctx, tx, o.Schema, o.Table, false); e != nil {
-			return e
-		}
-		// New custom objects use the generated layout: Name, Id, OwnerId.
-		if e := listviewseed.Ensure(ctx, tx, tenant, o.ID, o.Name, o.PluralLabel, true, []string{"Name", "Id", "OwnerId"}); e != nil {
-			return e
-		}
-		return bumpRevision(ctx, tx, tenant)
+		return BumpRevisionTx(ctx, tx, tenant)
 	})
-	return o, e
+	return o, err
 }
 
 // storedNameTaken reports whether a stored-not-enforced definition reserves name.
@@ -190,122 +124,32 @@ func storedNameTaken(ctx context.Context, tx pgx.Tx, tenant, objectID, name stri
 }
 
 func CreateField(ctx context.Context, p *pgxpool.Pool, tenant string, in FieldInput) (Field, error) {
-	f := Field{}
-	if _, err := fieldtype.ParseKind(in.Type); err != nil || !ValidAPIName(in.Name) || !validLabel(in.Label) {
-		return f, errors.New("invalid field name, label or type")
-	}
-	e := ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := lockRevision(ctx, tx, tenant); e != nil {
-			return e
+	var f Field
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		var err error
+		f, err = CreateFieldTx(ctx, tx, tenant, in)
+		if err != nil {
+			return err
 		}
-		snapshot, e := Load(ctx, tx, tenant)
-		if e != nil {
-			return e
-		}
-		o, e := snapshot.Object(in.Object)
-		if e != nil {
-			return e
-		}
-		if IsSetupObject(o.Name) {
-			return errSetupSchema
-		}
-		if taken, e := storedNameTaken(ctx, tx, tenant, o.ID, in.Name); e != nil || taken {
-			if e == nil {
-				e = errors.New("field already exists as a stored definition")
-			}
-			return e
-		}
-		var hasRecords bool
-		if e = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+o.TableSQL()+" WHERE tenant_id=$1)", tenant).Scan(&hasRecords); e != nil {
-			return e
-		}
-		var ddl ColumnDDL
-		if f, ddl, e = BuildField(in, o, snapshot, hasRecords); e != nil {
-			return e
-		}
-		col := pgx.Identifier{f.Column}.Sanitize()
-		sql := "ALTER TABLE " + o.TableSQL() + " ADD COLUMN " + col + " " + ddl.Type
-		if ddl.Check != "" {
-			sql += " CHECK(" + ddl.Check + ")"
-		}
-		if ddl.ForeignKey != "" {
-			sql += ", ADD " + ddl.ForeignKey
-		}
-		if _, e = tx.Exec(ctx, sql); e != nil {
-			return e
-		}
-		if ddl.ForeignKey != "" {
-			if _, e = tx.Exec(ctx, "CREATE INDEX "+pgx.Identifier{"ix_" + f.ID}.Sanitize()+" ON "+o.TableSQL()+"(tenant_id,"+col+")"); e != nil {
-				return e
-			}
-		}
-		if e = insertField(ctx, tx, tenant, o.ID, f, len(o.Fields)); e != nil {
-			return e
-		}
-		if f.Options.Kind == fieldtype.AutoNumber {
-			if e = startCounter(ctx, tx, tenant, o, f); e != nil {
-				return e
-			}
-		}
-		if e = indexSearchField(ctx, tx, tenant, o, f); e != nil {
-			return e
-		}
-		return bumpRevision(ctx, tx, tenant)
+		return BumpRevisionTx(ctx, tx, tenant)
 	})
-	return f, e
+	return f, err
 }
 
 // CreateStoredField retains a stored-not-enforced definition (formula,
 // roll-up summary, encrypted text, geolocation or rich text). It creates no
 // column and is never described; its exact source bytes are kept.
 func CreateStoredField(ctx context.Context, p *pgxpool.Pool, tenant, object string, definition []byte) (StoredField, error) {
-	var head struct {
-		Name, Label, Type string
-	}
-	if e := json.Unmarshal(definition, &head); e != nil || !bytes.HasPrefix(bytes.TrimSpace(definition), []byte("{")) {
-		return StoredField{}, errors.New("definition must be a JSON object")
-	}
-	k, err := fieldtype.ParseKind(head.Type)
-	if err != nil || !k.Stored() {
-		return StoredField{}, fmt.Errorf("type %q is not a stored-not-enforced type", head.Type)
-	}
-	if !ValidAPIName(head.Name) || !validLabel(head.Label) {
-		return StoredField{}, errors.New("invalid stored definition name or label")
-	}
-	out := StoredField{Name: head.Name, Label: head.Label, Kind: head.Type}
-	e := ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := lockRevision(ctx, tx, tenant); e != nil {
-			return e
+	var out StoredField
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		var err error
+		out, err = CreateStoredFieldTx(ctx, tx, tenant, object, definition)
+		if err != nil {
+			return err
 		}
-		snapshot, e := Load(ctx, tx, tenant)
-		if e != nil {
-			return e
-		}
-		o, e := snapshot.Object(object)
-		if e != nil {
-			return e
-		}
-		if IsSetupObject(o.Name) {
-			return errSetupSchema
-		}
-		out.Object = o.Name
-		for _, f := range o.Fields {
-			if strings.EqualFold(f.Name, head.Name) {
-				return errors.New("field already exists")
-			}
-		}
-		if taken, e := storedNameTaken(ctx, tx, tenant, o.ID, head.Name); e != nil || taken {
-			if e == nil {
-				e = errors.New("field already exists as a stored definition")
-			}
-			return e
-		}
-		if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.artifacts(id,tenant_id,source,active,object_id,api_name,kind) VALUES($1,$2,$3,false,$4,$5,$6)", randomID(), tenant, definition, o.ID, head.Name, head.Type); e != nil {
-			return e
-		}
-		return bumpRevision(ctx, tx, tenant)
+		return BumpRevisionTx(ctx, tx, tenant)
 	})
-	return out, e
+	return out, err
 }
 
 // errSetupSchema refuses schema changes on the setup objects, whose
@@ -332,41 +176,11 @@ func dropGrants(ctx context.Context, tx pgx.Tx, tenant, column, value string, ta
 // DeleteField drops a custom field made by CreateField, with its column and
 // field permissions, in one transaction.
 func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field string) error {
-	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := lockRevision(ctx, tx, tenant); e != nil {
-			return e
+	return OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		if err := DeleteFieldTx(ctx, tx, tenant, object, field); err != nil {
+			return err
 		}
-		snapshot, e := Load(ctx, tx, tenant)
-		if e != nil {
-			return e
-		}
-		f, e := snapshot.Field(object, field)
-		if e != nil {
-			return e
-		}
-		o, _ := snapshot.Object(object)
-		if IsSetupObject(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
-			return errors.New("only custom fields can be deleted")
-		}
-		if _, e = tx.Exec(ctx, "ALTER TABLE "+o.TableSQL()+" DROP COLUMN "+pgx.Identifier{f.Column}.Sanitize()); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
-			return e
-		}
-		if e = repairReportsField(ctx, tx, tenant, o, f.Name); e != nil {
-			return e
-		}
-		if e = repairListViews(ctx, tx, tenant, o, f.Name); e != nil {
-			return e
-		}
-		if e = searchindex.DropField(ctx, tx, tenant, o.ID, f.ID); e != nil {
-			return e
-		}
-		if e = dropGrants(ctx, tx, tenant, "field", o.Name+"."+f.Name, "field_permissions"); e != nil {
-			return e
-		}
-		return bumpRevision(ctx, tx, tenant)
+		return BumpRevisionTx(ctx, tx, tenant)
 	})
 }
 
@@ -374,39 +188,11 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 // fields and object and field permissions, in one transaction. A table that
 // another object's lookup still references is not dropped.
 func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) error {
-	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		if e := lockRevision(ctx, tx, tenant); e != nil {
-			return e
+	return OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		if err := DeleteObjectTx(ctx, tx, tenant, object); err != nil {
+			return err
 		}
-		snapshot, e := Load(ctx, tx, tenant)
-		if e != nil {
-			return e
-		}
-		o, e := snapshot.Object(object)
-		if e != nil {
-			return e
-		}
-		if o.Standard || o.Schema != "sc_records" || !customTable.MatchString(o.Table) {
-			return errors.New("only custom objects can be deleted")
-		}
-		// Lock order: revision before table/report locks, as in DeleteField.
-		// The revision lock serializes schema repair for this tenant.
-		if e = repairReportsObject(ctx, tx, tenant, o); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, "DROP TABLE "+o.TableSQL()); e != nil {
-			return e
-		}
-		if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", tenant, o.ID); e != nil {
-			return e
-		}
-		if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
-			return e
-		}
-		if e = dropGrants(ctx, tx, tenant, "sobject_type", o.Name, "object_permissions", "field_permissions"); e != nil {
-			return e
-		}
-		return bumpRevision(ctx, tx, tenant)
+		return BumpRevisionTx(ctx, tx, tenant)
 	})
 }
 

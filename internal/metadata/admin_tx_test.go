@@ -1,0 +1,151 @@
+package metadata_test
+
+import (
+	"errors"
+	"reflect"
+	. "salescompel/internal/metadata"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/records"
+)
+
+func TestTxVariantsRollBack(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "rollback"
+	seed(t, p, tenant)
+	stop := errors.New("rollback")
+	var o Object
+	var f Field
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		var err error
+		o, err = CreateObjectTx(ctx, tx, tenant, ObjectInput{Name: "Temp__c", Label: "Temp", PluralLabel: "Temps"})
+		if err != nil {
+			return err
+		}
+		f, err = CreateFieldTx(ctx, tx, tenant, FieldInput{Object: "Account", Name: "Temp__c", Label: "Temp", Type: "Text", Length: 80})
+		if err != nil {
+			return err
+		}
+		if _, err = AddPicklistValuesTx(ctx, tx, tenant, "Opportunity", "StageName", []PicklistValue{{Value: "Testing", Label: "Testing", Active: true}}); err != nil {
+			return err
+		}
+		return stop
+	})
+	if !errors.Is(err, stop) {
+		t.Fatal(err)
+	}
+	var exists bool
+	err = p.QueryRow(ctx, `SELECT EXISTS(SELECT FROM information_schema.tables WHERE table_schema='sc_records' AND table_name=$1) OR EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='accounts' AND column_name=$2)`, o.Table, f.Column).Scan(&exists)
+	if err != nil || exists {
+		t.Fatalf("DDL present %v: %v", exists, err)
+	}
+	err = OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		s, e := Load(ctx, tx, tenant)
+		if e != nil {
+			return e
+		}
+		if _, e = s.Object("Temp__c"); e == nil {
+			t.Fatal("object survived")
+		}
+		if _, e = s.Field("Account", "Temp__c"); e == nil {
+			t.Fatal("field survived")
+		}
+		stage, e := s.Field("Opportunity", "StageName")
+		if e != nil {
+			return e
+		}
+		for _, v := range stage.PicklistValues {
+			if v.Value == "Testing" {
+				t.Fatal("value survived")
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdateLabelsTx(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "labels"
+	seed(t, p, tenant)
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		o, e := CreateObjectTx(ctx, tx, tenant, ObjectInput{Name: "Item__c", Label: "Item", PluralLabel: "Items"})
+		if e != nil {
+			return e
+		}
+		for _, want := range []bool{true, false} {
+			changed, e := UpdateObjectLabelsTx(ctx, tx, tenant, o.Name, "Thing", "Things", "Thing name")
+			if e != nil || changed != want {
+				t.Fatalf("object changed=%v err=%v", changed, e)
+			}
+			changed, e = UpdateFieldLabelTx(ctx, tx, tenant, o.Name, "OwnerId", "Assignee")
+			if e != nil || changed != want {
+				t.Fatalf("field changed=%v err=%v", changed, e)
+			}
+		}
+		s, e := Load(ctx, tx, tenant)
+		if e != nil {
+			return e
+		}
+		obj, e := records.Describe(records.Principal{Catalog: &s, Perms: adminPerms(), Role: "admin"}, o.Name)
+		if e != nil {
+			return e
+		}
+		labels := map[string]string{}
+		for _, f := range obj.Fields {
+			labels[f.Name] = f.Label
+		}
+		if obj.Label != "Thing" || obj.PluralLabel != "Things" || labels["Name"] != "Thing name" || labels["OwnerId"] != "Assignee" || s.Revision != 1 {
+			t.Fatal(obj, s.Revision)
+		}
+		return BumpRevisionTx(ctx, tx, tenant)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAddPicklistValuesTx(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "picks"
+	seed(t, p, tenant)
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		s, e := Load(ctx, tx, tenant)
+		if e != nil {
+			return e
+		}
+		f, e := s.Field("Opportunity", "StageName")
+		if e != nil {
+			return e
+		}
+		old := f.PicklistValues
+		newValue := PicklistValue{Value: "Testing", Label: "Test stage", Active: true}
+		for _, want := range []int{1, 0} {
+			added, e := AddPicklistValuesTx(ctx, tx, tenant, "Opportunity", "StageName", []PicklistValue{{Value: old[0].Value, Label: "ignored"}, newValue, newValue})
+			if added != want || e != nil {
+				t.Fatalf("added %d err %v", added, e)
+			}
+		}
+		s, e = Load(ctx, tx, tenant)
+		if e != nil {
+			return e
+		}
+		f, e = s.Field("Opportunity", "StageName")
+		if e != nil {
+			return e
+		}
+		if !reflect.DeepEqual(f.PicklistValues, append(old, newValue)) {
+			t.Fatal(f.PicklistValues)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
