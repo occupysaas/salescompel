@@ -90,3 +90,34 @@ test('a deep-linked child form resolves its parent object through describe; fail
   await saved.push('/r/Account/001x');
   assert.deepEqual(layers.value, { page: '/o/Account?view=x' });
 });
+test('close goes back when the previous entry is the layer below, and replaces otherwise', async () => {
+  const { installRouteModals, useRouteModal } = await import('../src/app/route-modal.ts');
+  const history = { state: null as unknown, replaceState(state: unknown) { this.state = state; } };
+  const r = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  installRouteModals(r, { history });
+  const calls: string[] = [];
+  const back = r.back.bind(r), replace = r.replace.bind(r);
+  r.back = () => { calls.push('back'); back(); };
+  r.replace = to => { calls.push('replace'); return replace(to); };
+  await r.push('/o/Account'); await r.push('/r/Account/001x'); await r.push('/r/Account/001x/edit');
+  history.state = { ...(history.state as object), back: '/r/Account/001x' };
+  await useRouteModal().close();
+  assert.deepEqual(calls, ['back']);
+  assert.equal(r.currentRoute.value.fullPath, '/r/Account/001x');
+  history.state = { ...(history.state as object), back: '/somewhere-else' };
+  await useRouteModal().close();
+  assert.deepEqual(calls, ['back', 'replace']);
+  assert.equal(r.currentRoute.value.fullPath, '/o/Account');
+});
+test('scroll is kept when opening a modal or closing to its page, and reset when leaving for another page', async () => {
+  const { installRouteModals, keepsScroll } = await import('../src/app/route-modal.ts');
+  const r = createRouter({ history: createMemoryHistory(), routes: appRoutes({}) });
+  installRouteModals(r, { history: { state: null, replaceState() {} } });
+  const step = async (path: string) => { const from = r.currentRoute.value; await r.push(path); return keepsScroll(r.currentRoute.value, from); };
+  assert.equal(await step('/o/Account'), false);
+  assert.equal(await step('/r/Account/001x'), true);
+  assert.equal(await step('/o/Account'), true);
+  await step('/r/Account/001x');
+  assert.equal(await step('/o/Contact'), false);
+  assert.equal(await step('/o/Account'), false);
+});

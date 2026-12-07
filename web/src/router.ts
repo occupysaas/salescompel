@@ -21,8 +21,7 @@ import LiveRecordForm from "./records/RecordForm.vue";
 import { appRoutes } from "./app/routes";
 import { sessionLanguage } from "./app/routing";
 import { createSessionGuard, updatePage } from "./app/route-guard";
-import { installRouteModals, pageRoute } from "./app/route-modal";
-import { isModal, type RouteLike } from "./app/modal-layers";
+import { installRouteModals, keepsScroll } from "./app/route-modal";
 import { loadObjects } from "./app/catalog";
 import { bootstrap, onSessionEnded } from "./session";
 import { languages, setLanguage } from "./i18n";
@@ -34,7 +33,7 @@ export const router = createRouter({
       leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
-  scrollBehavior: (to, from) => isModal(to as unknown as RouteLike) || (isModal(from as unknown as RouteLike) && to.path === pageRoute.value.path) ? false : { top: 0 },
+  scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },
 });
 installRouteModals(router);
 

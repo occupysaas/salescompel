@@ -15,6 +15,8 @@ type HistoryLike = Pick<History, 'state' | 'replaceState'>;
 const current = shallowRef<Router | null>(null);
 let browserHistory: HistoryLike | null = null;
 const layerState = shallowRef<Layers | null>(null);
+// Layers before the latest navigation; scrollBehavior runs after afterEach.
+let previousLayers: Layers | null = null;
 const closedCallbacks = new Set<() => void>();
 export const layers: Readonly<Ref<Layers | null>> = readonly(layerState);
 const like = (r: RouteLocationNormalized): RouteLike => r as unknown as RouteLike;
@@ -39,6 +41,7 @@ export function installRouteModals(router: Router, deps: { describe?: Describe; 
   current.value = router;
   browserHistory = history;
   layerState.value = null;
+  previousLayers = null;
   let pending: Layers | null = null;
   router.beforeResolve(async (to, from) => {
     const target = like(to);
@@ -54,6 +57,7 @@ export function installRouteModals(router: Router, deps: { describe?: Describe; 
   });
   router.afterEach(async (to, from, failure) => {
     if (failure) return;
+    previousLayers = layerState.value;
     layerState.value = pending;
     history.replaceState({ ...(history.state as object | null), scLayers: pending }, '');
     if (!shouldNotifyClosed(like(to), like(from))) return;
@@ -61,6 +65,12 @@ export function installRouteModals(router: Router, deps: { describe?: Describe; 
     await nextTick();
     for (const callback of [...closedCallbacks]) callback();
   });
+}
+// Opening a modal, or closing to the page that was underneath it, keeps the page's scroll position.
+export function keepsScroll(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
+  if (isModal(like(to))) return true;
+  if (!isModal(like(from)) || !previousLayers || !current.value) return false;
+  return to.path === current.value.resolve(previousLayers.page).path;
 }
 async function go(target: string): Promise<void> {
   const router = current.value!;
