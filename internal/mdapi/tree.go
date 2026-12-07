@@ -114,7 +114,7 @@ func mergeNodes(r, l *Node, path []string, owned func([]string) bool) *Node {
 	used := make([]bool, len(l.Children))
 	for i, k := range keys(r.Children) {
 		c := r.Children[i]
-		p := append(path, c.Name)
+		p := slices.Concat(path, []string{c.Name})
 		if k.identity != "" {
 			p = append(p, k.identity)
 		}

@@ -101,7 +101,7 @@ func (r DeployResult) REST() map[string]any {
 		"createdBy":                nullable(r.CreatedBy),
 		"createdByName":            nullable(r.CreatedByName),
 		"createdDate":              date(r.CreatedDate, restDate),
-		"deployExtensionResults":   r.DeployExtensionResults,
+		"deployExtensionResults":   nil,
 		"details":                  nil,
 		"done":                     r.Done,
 		"errorMessage":             nullable(r.ErrorMessage),
@@ -109,7 +109,7 @@ func (r DeployResult) REST() map[string]any {
 		"id":                       r.ID,
 		"ignoreWarnings":           r.IgnoreWarnings,
 		"lastModifiedDate":         date(r.LastModifiedDate, restDate),
-		"notifications":            r.Notifications,
+		"notifications":            nil,
 		"numberComponentErrors":    count(r.NumberComponentErrors),
 		"numberComponentsDeployed": count(r.NumberComponentsDeployed),
 		"numberComponentsTotal":    count(r.NumberComponentsTotal),
@@ -128,7 +128,7 @@ func (r DeployResult) REST() map[string]any {
 	if r.Details != nil {
 		out["details"] = r.Details.rest()
 	}
-	if r.Done {
+	if r.Status != "Pending" {
 		out["notifications"] = array(r.Notifications)
 		out["deployExtensionResults"] = array(r.DeployExtensionResults)
 	}

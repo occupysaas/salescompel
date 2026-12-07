@@ -1,6 +1,7 @@
 package mdapi
 
 import (
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -22,6 +23,10 @@ var directories = map[string]struct{ suffix, kind string }{
 }
 
 func Split(a *Archive) ([]Component, []DeployMessage) {
+	return split(a, maxMetadataElements, 2_000_000)
+}
+
+func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 	var out []Component
 	var msgs []DeployMessage
 	for _, file := range slices.Sorted(maps.Keys(a.Files)) {
@@ -33,9 +38,16 @@ func Split(a *Archive) ([]Component, []DeployMessage) {
 		name := strings.TrimSuffix(base, ext)
 		d, known := directories[dir]
 		kind := d.kind
-		n, e := ParseTree(file, a.Files[file])
 		if known && ext != "."+d.suffix {
+			msgs = append(msgs, DeployMessage{FileName: file, FullName: name, ComponentType: kind, ProblemType: "Error", Problem: fmt.Sprintf("Expected suffix .%s for files in %s", d.suffix, dir)})
 			continue
+		}
+		budget := min(perFile, remaining)
+		left := budget
+		n, e := parseXML(a.Files[file], 5<<20, &left, nil)
+		remaining -= budget - left
+		if p, ok := e.(*ParseError); ok && p.Msg == tooManyElements {
+			return nil, []DeployMessage{{FileName: file, FullName: name, ComponentType: kind, LineNumber: p.Line, ColumnNumber: p.Column, ProblemType: "Error", Problem: (&InvalidPackageError{Reason: tooManyElements}).Error()}}
 		}
 		if !known {
 			for _, t := range a.Manifest.Types {

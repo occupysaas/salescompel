@@ -9,6 +9,10 @@ import (
 const soapNS = "http://schemas.xmlsoap.org/soap/envelope/"
 
 func ParseEnvelope(body []byte) (op, session string, payload *Node, err error) {
+	return parseEnvelope(body, 10_000)
+}
+
+func parseEnvelope(body []byte, maxElements int) (op, session string, payload *Node, err error) {
 	malformed := errors.New("Malformed request")
 	parent := ""
 	check := func(depth int, name xml.Name) error {
@@ -33,8 +37,7 @@ func ParseEnvelope(body []byte) (op, session string, payload *Node, err error) {
 		}
 		return nil
 	}
-	// SOAP deploy carries a base64-encoded archive in a single text node.
-	root, e := parseXML(body, ((40894464+2)/3)*4+(5<<20), check)
+	root, e := parseXML(body, DefaultLimits.Compressed, &maxElements, check)
 	if e != nil {
 		return "", "", nil, e
 	}

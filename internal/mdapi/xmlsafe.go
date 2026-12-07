@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+const maxMetadataElements = 200_000
+const tooManyElements = "too many XML elements"
 const metadataNS = "http://soap.sforce.com/2006/04/metadata"
 
 type ParseError struct {
@@ -27,15 +29,18 @@ type Node struct {
 	Line, Col int
 }
 
-func ParseTree(path string, data []byte) (*Node, error) { return parseXML(data, 5<<20, nil) }
+func ParseTree(path string, data []byte) (*Node, error) {
+	remaining := maxMetadataElements
+	return parseXML(data, 5<<20, &remaining, nil)
+}
 
 type frame struct {
 	node *Node
 	text strings.Builder
 }
 
-func parseXML(data []byte, max int, check func(depth int, name xml.Name) error) (*Node, error) {
-	if len(data) > max {
+func parseXML(data []byte, maxBytes int64, remaining *int, check func(depth int, name xml.Name) error) (*Node, error) {
+	if int64(len(data)) > maxBytes {
 		return nil, &ParseError{1, 1, "XML exceeds size limit"}
 	}
 	d := xml.NewDecoder(bytes.NewReader(data))
@@ -62,6 +67,10 @@ func parseXML(data []byte, max int, check func(depth int, name xml.Name) error) 
 		case xml.Directive:
 			return bad("XML directives are unsupported")
 		case xml.StartElement:
+			if *remaining == 0 {
+				return bad(tooManyElements)
+			}
+			*remaining--
 			if depth >= 64 {
 				return bad("XML exceeds nesting limit")
 			}

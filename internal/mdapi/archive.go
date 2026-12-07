@@ -44,6 +44,9 @@ func ReadZip(data []byte, lim Limits) (*Archive, error) {
 }
 
 func readArchive(z *zip.Reader, lim Limits) (*Archive, error) {
+	if len(z.File) > lim.Files {
+		return invalid("archive exceeds limits")
+	}
 	seen := map[string]bool{}
 	var files []*zip.File
 	remaining := lim.Uncompressed
@@ -60,7 +63,7 @@ func readArchive(z *zip.Reader, lim Limits) (*Archive, error) {
 		if !f.Mode().IsRegular() {
 			return invalid("unsupported entry: " + name)
 		}
-		if len(files) >= lim.Files || f.UncompressedSize64 > uint64(remaining) {
+		if f.UncompressedSize64 > uint64(remaining) {
 			return invalid("archive exceeds limits")
 		}
 		remaining -= int64(f.UncompressedSize64)
