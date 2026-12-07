@@ -64,6 +64,9 @@ func quoteLineBefore(ctx context.Context, db database, p Principal, op, id strin
 	if err != nil {
 		return err
 	}
+	if applyMirrorPrice(ctx, data, extra, true) {
+		return nil
+	}
 	price, err := quoteLinePrice(stored, data)
 	if err != nil || price == nil {
 		return err
@@ -139,7 +142,13 @@ func quoteEntryError(err error) error {
 	return dbError(err)
 }
 
-func quoteLineAfter(ctx context.Context, db database, p Principal, _, _ string, _, data map[string]any) error {
+func quoteLineAfter(ctx context.Context, db database, p Principal, _, id string, _, data map[string]any) error {
+	if ctx.Value(mirroringKey{}) != nil {
+		return nil
+	}
+	if err := mirrorQuoteLine(ctx, db, p, id, data, false); err != nil {
+		return err
+	}
 	return recomputeQuote(ctx, db, p, data["QuoteId"].(string))
 }
 
@@ -148,6 +157,12 @@ func quoteLineBeforeDelete(ctx context.Context, db database, p Principal, id str
 	return err
 }
 
-func quoteLineAfterDelete(ctx context.Context, db database, p Principal, _ string, before map[string]any) error {
+func quoteLineAfterDelete(ctx context.Context, db database, p Principal, id string, before map[string]any) error {
+	if ctx.Value(mirroringKey{}) != nil {
+		return nil
+	}
+	if err := mirrorQuoteLine(ctx, db, p, id, before, true); err != nil {
+		return err
+	}
 	return recomputeQuote(ctx, db, p, before["QuoteId"].(string))
 }
