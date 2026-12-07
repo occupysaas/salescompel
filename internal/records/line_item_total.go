@@ -14,7 +14,7 @@ type lineValues struct{ quantity, discount, unitPrice, totalExact string }
 
 // linePrice is what a write stores. exact is the unrounded total that
 // Opportunity.Amount sums.
-type linePrice struct{ unit, total, exact string }
+type linePrice struct{ unit, total, exact, subtotal string }
 
 func lineProblem(message string, fields ...string) error {
 	return &APIError{Status: 400, Code: "FIELD_INTEGRITY_EXCEPTION", Message: message, Fields: fields}
