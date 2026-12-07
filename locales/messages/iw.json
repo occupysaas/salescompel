@@ -1,4 +1,5 @@
 {
+  "preview.nav.quotes": "הצעות מחיר",
   "fixture.greeting": "שלום {name}",
   "app.subtitle": "הנתונים שלך, מחוברים.",
   "auth.token": "אסימון גישה",

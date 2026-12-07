@@ -108,6 +108,7 @@ func StandardObjects() []Object {
 	objects = append(objects, LeadObjects()...)
 	objects = append(objects, ProductObjects()...)
 	objects = append(objects, CampaignObjects()...)
+	objects = append(objects, QuoteObjects()...)
 	return append(objects, SetupObjects()...)
 }
 
@@ -148,8 +149,14 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 			return false, e
 		}
 		for i, f := range o.Fields {
+			f.ID = randomID()
 			if e = insertField(ctx, tx, tenant, id, f, i); e != nil {
 				return false, e
+			}
+			if f.AutoNumber {
+				if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.auto_numbers(tenant_id,field_id,next_value) VALUES($1,$2,$3)", tenant, f.ID, f.Options.StartingNumber); e != nil {
+					return false, e
+				}
 			}
 		}
 	}
@@ -200,6 +207,7 @@ var seededProfiles = []struct {
 // value says whether Standard User may also write them (D39-03).
 var seededGrants = map[string]bool{
 	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true,
+	"Quote": true, "QuoteLineItem": true,
 	"Campaign": true, "CampaignMember": true, "CampaignMemberStatus": true,
 	"Product2": false, "Pricebook2": false, "PricebookEntry": false,
 }

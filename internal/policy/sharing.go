@@ -77,7 +77,9 @@ func ControllingField(o metadata.Object) (metadata.Field, bool) {
 		parentField = "AccountId"
 	case "campaignmember", "campaignmemberstatus":
 		parentField = "CampaignId"
-	case "opportunitycontactrole", "opportunityhistory", "opportunitylineitem":
+	case "quotelineitem":
+		parentField = "QuoteId"
+	case "quote", "opportunitycontactrole", "opportunityhistory", "opportunitylineitem":
 		parentField = "OpportunityId"
 	}
 	if parentField != "" {

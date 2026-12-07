@@ -1,4 +1,5 @@
 {
+  "preview.nav.quotes": "Cotações",
   "fixture.greeting": "Olá {name}",
   "app.subtitle": "Seus dados, conectados.",
   "auth.token": "Token de acesso",

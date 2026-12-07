@@ -1,4 +1,5 @@
 {
+  "preview.nav.quotes": "Quotes",
   "fixture.greeting": "Hello {name}",
   "app.subtitle": "Your records, connected.",
   "auth.token": "Access token",

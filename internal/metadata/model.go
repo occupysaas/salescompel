@@ -211,6 +211,10 @@ func MintChildRelationshipName(child Object, fieldAPIName string) string {
 }
 
 func childRelationshipName(o Object, f Field) string {
+	// Sync pointers can be described as lookups but have no named reverse traversal.
+	if o.Name == "Opportunity" && f.Name == "SyncedQuoteId" || o.Name == "QuoteLineItem" && f.Name == "OpportunityLineItemId" {
+		return ""
+	}
 	if f.Options.ChildRelationshipName != "" {
 		return f.Options.ChildRelationshipName
 	}
@@ -232,10 +236,14 @@ func (s Snapshot) ChildRelationships(object string) []ChildRelationship {
 			if !f.Options.Kind.Reference() || !fieldReferences(f, object) || f.Name == "OwnerId" || IsShareObject(o.Name) {
 				continue
 			}
+			name := childRelationshipName(o, f)
+			if name == "" {
+				continue
+			}
 			out = append(out, ChildRelationship{
 				ChildSObject:     o.Name,
 				Field:            f.Name,
-				RelationshipName: childRelationshipName(o, f),
+				RelationshipName: name,
 				CascadeDelete:    f.CascadeDelete,
 				RestrictedDelete: f.RestrictedDelete,
 			})
@@ -256,7 +264,7 @@ func (s Snapshot) ChildRelationship(parent, name string) (Object, Field, error) 
 			if !f.Options.Kind.Reference() || !fieldReferences(f, parent) {
 				continue
 			}
-			if strings.EqualFold(childRelationshipName(o, f), name) {
+			if rel := childRelationshipName(o, f); rel != "" && strings.EqualFold(rel, name) {
 				return o, f, nil
 			}
 		}

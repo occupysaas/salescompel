@@ -12,7 +12,7 @@ export interface NavItem {
 }
 const destinations: Record<string, string> = {
   leads: 'Lead', contacts: 'Contact', accounts: 'Account',
-  campaigns: 'Campaign', opportunities: 'Opportunity', products: 'Product2', priceBooks: 'Pricebook2',
+  quotes: 'Quote', campaigns: 'Campaign', opportunities: 'Opportunity', products: 'Product2', priceBooks: 'Pricebook2',
 };
 // One-release redirects for bookmarks into the retired fixture preview.
 const previewDestinations: Record<string, string> = { accounts: 'Account', contacts: 'Contact' };
@@ -36,7 +36,7 @@ const accounts = () => subitems('accounts', ['allAccounts', 'recentlyViewed', 'm
 export const navigation: NavItem[] = [
   planned('home'),
   planned('sales', [planned('leads'), contacts(), accounts(),
-    ...['opportunities', 'campaigns', 'products', 'priceBooks', 'calendar', 'analytics', 'invoices', 'videoCalls'].map(key => planned(key))]),
+    ...['opportunities', 'quotes', 'campaigns', 'products', 'priceBooks', 'calendar', 'analytics', 'invoices', 'videoCalls'].map(key => planned(key))]),
   planned('service', [planned('cases'), contacts(), accounts(),
     ...['quickText', 'messagingSessions', 'analytics', 'knowledge'].map(key => planned(key))]),
   planned('marketing', [planned('home'), planned('campaigns'), contacts(),

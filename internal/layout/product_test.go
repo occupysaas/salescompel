@@ -23,13 +23,14 @@ func TestProductDefaultLayouts(t *testing.T) {
 		},
 		"Opportunity": {Version: 1, Edit: []Section{},
 			Detail: []Section{
-				{Heading: "Opportunity Information", UseHeading: true, Columns: 2, Rows: [][]string{{"Name", "AccountId"}, {"OwnerId", "CloseDate"}, {"StageName", "Probability"}, {"Amount", "Type"}, {"LeadSource", "NextStep"}, {"Pricebook2Id", "CampaignId"}}},
+				{Heading: "Opportunity Information", UseHeading: true, Columns: 2, Rows: [][]string{{"Name", "AccountId"}, {"OwnerId", "CloseDate"}, {"StageName", "Probability"}, {"Amount", "Type"}, {"LeadSource", "NextStep"}, {"Pricebook2Id", "CampaignId"}, {"SyncedQuoteId"}}},
 				{Heading: "Description Information", UseHeading: true, Columns: 1, Rows: [][]string{{"Description"}}},
 			},
 			Related: []RelatedList{
 				{Relationship: "OpportunityLineItems", Columns: []string{"Name", "Quantity", "UnitPrice", "TotalPrice"}, Sort: "Name", Limit: 5},
 				{Relationship: "OpportunityContactRoles", Columns: []string{"ContactId", "Role", "IsPrimary"}, Sort: "ContactId", Limit: 5},
 				{Relationship: "OpportunityHistories", Columns: []string{"StageName", "Amount", "Probability", "CloseDate", "CreatedDate"}, Sort: "CreatedDate", SortDescending: true, Limit: 5},
+				{Relationship: "Quotes", Columns: []string{"QuoteNumber", "Name", "Status", "IsSyncing", "GrandTotal", "ExpirationDate"}, Sort: "QuoteNumber", Limit: 5},
 			},
 		},
 	} {

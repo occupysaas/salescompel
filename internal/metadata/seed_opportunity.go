@@ -40,6 +40,7 @@ func OpportunityObjects() []Object {
 		setupLookup("Pricebook2Id", "Price Book ID", "pricebook2_id", "Pricebook2", "Pricebook2", "Opportunities", "Restrict", true, true, true),
 		setupField("HasOpportunityLineItem", "Has Line Item", "has_opportunity_line_item", fieldtype.Checkbox, 0, false, false),
 		setupLookup("CampaignId", "Campaign ID", "campaign_id", "Campaign", "Campaign", "Opportunities", "SetNull", true, true, true),
+		setupLookup("SyncedQuoteId", "Synced Quote", "synced_quote_id", "Quote", "SyncedQuote", "", "SetNull", true, true, true),
 	}
 	role := std("Role", "Role", "role", fieldtype.Picklist, 255)
 	role.PicklistValues = picklist("Business User", "Decision Maker", "Economic Buyer", "Economic Decision Maker", "Evaluator", "Executive Sponsor", "Influencer", "Technical Buyer", "Other")

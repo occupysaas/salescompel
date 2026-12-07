@@ -25,7 +25,7 @@ type matrixSubject struct {
 func none(string, string) bool { return false }
 
 func businessObject(o string) bool {
-	return o == "Account" || o == "Contact" || o == "Opportunity" || o == "OpportunityContactRole" || o == "OpportunityLineItem" || o == "Lead" || o == "Campaign" || o == "CampaignMember" || o == "CampaignMemberStatus" || catalogObject(o)
+	return o == "Account" || o == "Contact" || o == "Opportunity" || o == "OpportunityContactRole" || o == "OpportunityLineItem" || o == "Lead" || o == "Quote" || o == "QuoteLineItem" || o == "Campaign" || o == "CampaignMember" || o == "CampaignMemberStatus" || catalogObject(o)
 }
 
 // catalogObject names the objects Standard User only reads (D39-03).
@@ -61,17 +61,17 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 	f.created("PermissionSetAssignment", `{"AssigneeId":"`+custom+`","PermissionSetId":"`+set+`"}`)
 
 	crud := map[string][4]bool{"Account": {true, true, true, true}, "Contact": {true, true, true, true}, "Opportunity": {true, true, true, true}, "OpportunityContactRole": {true, true, true, true}, "OpportunityLineItem": {true, true, true, true},
-		"Lead": {true, true, true, true}, "Campaign": {true, true, true, true}, "CampaignMember": {true, true, true, true}, "CampaignMemberStatus": {true, true, true, true}, "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}}
+		"Lead": {true, true, true, true}, "Quote": {true, true, true, true}, "QuoteLineItem": {true, true, true, true}, "Campaign": {true, true, true, true}, "CampaignMember": {true, true, true, true}, "CampaignMemberStatus": {true, true, true, true}, "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}}
 	stdRead := func(o, fl string) bool { return businessObject(o) && o+"."+fl != "Account.Compat_Text__c" }
 	subjects := []matrixSubject{
 		{name: "System Administrator", user: f.user, admin: true, api: true, read: none, edit: none},
 		{name: "Standard User", user: std, api: true, objects: crud, read: stdRead, edit: stdRead},
-		{name: "Read Only", user: ro, api: true, objects: map[string][4]bool{"Account": {true}, "Contact": {true}, "Opportunity": {true}, "OpportunityContactRole": {true}, "OpportunityLineItem": {true}, "Lead": {true}, "Campaign": {true}, "CampaignMember": {true}, "CampaignMemberStatus": {true}, "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}},
+		{name: "Read Only", user: ro, api: true, objects: map[string][4]bool{"Account": {true}, "Contact": {true}, "Opportunity": {true}, "OpportunityContactRole": {true}, "OpportunityLineItem": {true}, "Lead": {true}, "Quote": {true}, "QuoteLineItem": {true}, "Campaign": {true}, "CampaignMember": {true}, "CampaignMemberStatus": {true}, "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}},
 			read: func(o, _ string) bool { return businessObject(o) }, edit: none},
 		{name: "Minimum Access", user: min, read: none, edit: none},
 		{name: "Standard User + custom set", user: custom, api: true,
 			objects: map[string][4]bool{"Account": crud["Account"], "Contact": crud["Contact"], "Opportunity": crud["Opportunity"], "OpportunityContactRole": crud["OpportunityContactRole"], "OpportunityLineItem": crud["OpportunityLineItem"],
-				"Lead": crud["Lead"], "Campaign": crud["Campaign"], "CampaignMember": crud["CampaignMember"], "CampaignMemberStatus": crud["CampaignMemberStatus"], "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}, "Matrix__c": {true, true, true, false}},
+				"Lead": crud["Lead"], "Quote": crud["Quote"], "QuoteLineItem": crud["QuoteLineItem"], "Campaign": crud["Campaign"], "CampaignMember": crud["CampaignMember"], "CampaignMemberStatus": crud["CampaignMemberStatus"], "Product2": {true}, "Pricebook2": {true}, "PricebookEntry": {true}, "Matrix__c": {true, true, true, false}},
 			read: func(o, fl string) bool {
 				return stdRead(o, fl) || o+"."+fl == "Account.Compat_Text__c" || o+"."+fl == "Matrix__c.Note__c"
 			},

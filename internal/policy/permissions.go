@@ -87,7 +87,10 @@ func (p Permissions) Object(object string) ObjectAccess {
 	if CampaignChild(object) {
 		return parentLimitedAccess(a, p.Object("Campaign"))
 	}
-	if strings.EqualFold(object, "OpportunityLineItem") {
+	if strings.EqualFold(object, "QuoteLineItem") {
+		return parentLimitedAccess(a, p.Object("Quote"))
+	}
+	if strings.EqualFold(object, "OpportunityLineItem") || strings.EqualFold(object, "Quote") {
 		return parentLimitedAccess(a, p.Object("Opportunity"))
 	}
 	return a
