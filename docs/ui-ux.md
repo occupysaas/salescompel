@@ -34,6 +34,7 @@ you change an existing screen that doesn't follow them yet, bring it into line
 A modal closes **only** when the person:
 
 - clicks the **X** in the top right corner, or
+- presses **Escape**, which works like the X, or
 - clicks an **action in its footer** (Save, Cancel, Delete, Convert, and so
   on), or an action that the modal's content explicitly offers to finish
   the task.
@@ -41,12 +42,11 @@ A modal closes **only** when the person:
 Nothing else closes it:
 
 - **Clicking outside it** (on the backdrop) does nothing.
-- **Escape** does nothing. Prevent the native `<dialog>` `cancel` event
-  without closing.
 - **Navigating** within the app with unsaved changes asks first, through the
   same discard confirmation the X uses.
 
-If the modal holds unsaved changes, the X asks before discarding them
+If the modal holds unsaved changes, the X and Escape ask before
+discarding them
 (`LeaveDialog`). Cancel in the footer counts as a deliberate choice and
 discards without asking.
 
@@ -102,9 +102,9 @@ tab's own Save at the end of that tab's form.
 
 ## Testing
 
-- Unit tests check the closing rules: the backdrop and Escape don't close
-  the modal; the X and the footer actions do; the X asks when there are
-  unsaved changes.
+- Unit tests check the closing rules: the backdrop doesn't close the
+  modal; the X, Escape and the footer actions do; the X and Escape ask when
+  there are unsaved changes.
 - Playwright finds a modal by role and name
   (`page.getByRole('dialog', { name: 'New Quote' })`) and its controls
   inside it. Never find them by position or CSS structure.
@@ -116,7 +116,7 @@ The rules above are the target. Today:
 - Create and edit (`#/o/:object/new`, `#/r/:object/:id/edit`) and record
   detail (`#/r/:object/:id`) are full pages, not modals.
 - `DeleteDialog`, `LeaveDialog`, `CloseStageDialog` and `AddToCampaign` are
-  modals, but Escape closes them, there is no X in a title bar, and each
+  modals and close on Escape, but they have no X in a title bar, and each
   repeats its own focus-trap code.
 - There is no shared modal component yet.
 
