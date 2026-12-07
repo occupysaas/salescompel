@@ -50,7 +50,9 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
     },
   };
 }
-export function updatePage(doc: Document = document): void {
+// keepFocus: the navigation closed a modal or changed only the query (see keepsNavigationFocus);
+// focus then stays on a connected element inside main, such as the closed modal's opener.
+export function updatePage(doc: Document = document, keepFocus = false): void {
   // With a modal open, its title names the page; focus follows the modal's own rules.
   const modalTitle = Array.from(doc.querySelectorAll('dialog[open]')).at(-1)?.querySelector('[data-modal-title]');
   if (modalTitle) {
@@ -59,6 +61,11 @@ export function updatePage(doc: Document = document): void {
   }
   const heading = doc.querySelector<HTMLElement>('main h1');
   if (!heading) return;
+  const active = doc.activeElement;
+  if (keepFocus && active && active !== doc.body && active.isConnected && doc.querySelector('main')?.contains(active)) {
+    announce(doc, heading.textContent);
+    return;
+  }
   heading.tabIndex = -1;
   heading.focus();
   announce(doc, heading.textContent);

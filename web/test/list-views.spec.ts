@@ -79,3 +79,16 @@ test('list view editor opens from its address over the list', async ({ page, use
   await expect(editor).not.toBeVisible();
   await expect(page).not.toHaveURL(/viewEditor/);
 });
+
+test('cancelling the list view editor returns focus to the toolbar button that opened it', async ({ page, users }) => {
+  await signIn(page, users.admin, '#/o/Opportunity');
+  await page.locator('header select').first().selectOption('en_US');
+  const create = page.getByRole('button', { name: 'New view', exact: true });
+  await create.click();
+  const editor = page.getByRole('dialog', { name: 'New view', exact: true });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(page).not.toHaveURL(/viewEditor/);
+  await expect(create).toBeFocused();
+});

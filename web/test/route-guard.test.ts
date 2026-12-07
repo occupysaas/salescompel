@@ -65,3 +65,27 @@ test('first-load failure shows unavailable with the deep link and allows Retry t
   await router.replace(String(router.currentRoute.value.query.return));
   assert.equal(router.currentRoute.value.fullPath, '/r/Thing__c/001?x=1');
 });
+test('closing a modal or changing only the query keeps focus where the closing modal put it', async () => {
+  const { keepsNavigationFocus } = await import('../src/app/modal-layers.ts');
+  const r = (fullPath: string, modal?: 'standard' | 'full') => ({ path: fullPath.split('?')[0]!, fullPath, params: {}, query: {}, meta: modal ? { modal } : {} });
+  assert.equal(keepsNavigationFocus(r('/o/Account'), r('/r/Account/1', 'full')), true);
+  assert.equal(keepsNavigationFocus(r('/o/Account'), r('/o/Account?viewEditor=new')), true);
+  assert.equal(keepsNavigationFocus(r('/o/Contact'), r('/o/Account')), false);
+  assert.equal(keepsNavigationFocus(r('/r/Account/1', 'full'), r('/o/Account')), false);
+  let focused = false;
+  const heading = { textContent: 'Accounts', tabIndex: 0, focus: () => { focused = true; } };
+  const announcement = { textContent: '' };
+  const body = {}, opener = { isConnected: true }, gone = { isConnected: false };
+  const main = { contains: (el: unknown) => el === opener || el === gone };
+  const doc = { title: '', body, activeElement: opener as unknown, querySelector: (s: string) => s === 'main' ? main : heading, querySelectorAll: () => [], getElementById: () => announcement };
+  updatePage(doc as unknown as Document, true);
+  assert.equal(focused, false); assert.equal(doc.title, 'Accounts | SalesCompel'); assert.equal(announcement.textContent, doc.title);
+  for (const active of [body, gone, null]) {
+    focused = false; doc.activeElement = active;
+    updatePage(doc as unknown as Document, true);
+    assert.equal(focused, true);
+  }
+  focused = false; doc.activeElement = opener;
+  updatePage(doc as unknown as Document);
+  assert.equal(focused, true);
+});

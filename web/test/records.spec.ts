@@ -195,4 +195,6 @@ test('closing a record keeps the list as it was: sort order and scroll position'
   await expect(header).toHaveAttribute('aria-sort', 'descending');
   await expect(page.getByRole('combobox', { name: 'List view', exact: true })).toHaveValue(view);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+  // Focus returns to the row link that opened the record (docs/ui-ux.md, "Modals").
+  await expect(link).toBeFocused();
 });

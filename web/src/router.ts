@@ -22,6 +22,7 @@ import { appRoutes } from "./app/routes";
 import { sessionLanguage } from "./app/routing";
 import { createSessionGuard, updatePage } from "./app/route-guard";
 import { installRouteModals, keepsScroll } from "./app/route-modal";
+import { keepsNavigationFocus, type RouteLike } from "./app/modal-layers";
 import { loadObjects } from "./app/catalog";
 import { bootstrap, onSessionEnded } from "./session";
 import { languages, setLanguage } from "./i18n";
@@ -47,8 +48,8 @@ onSessionEnded(reason => {
   const target = guard.sessionEndedRedirect(router.currentRoute.value, reason);
   if (target) void router.replace(target);
 });
-router.afterEach(async (_to, _from, failure) => {
+router.afterEach(async (to, from, failure) => {
   if (failure) return;
   await nextTick();
-  updatePage();
+  updatePage(document, keepsNavigationFocus(to as unknown as RouteLike, from as unknown as RouteLike));
 });

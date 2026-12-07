@@ -44,6 +44,10 @@ export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
 }
 export const closeTarget = (top: RouteLike, layers: Layers): string =>
   top.meta.kind === 'form' && layers.detail ? layers.detail : layers.page;
+// A navigation that closed a modal to the page, or changed only the page's query (the list view
+// editor), leaves focus where the closing modal returned it instead of moving it to the heading.
+export const keepsNavigationFocus = (to: RouteLike, from: RouteLike): boolean =>
+  (isModal(from) && !isModal(to)) || (!isModal(to) && !isModal(from) && to.path === from.path);
 export const shouldNotifyClosed = (to: RouteLike, from: RouteLike): boolean =>
   isModal(from) && (!isModal(to) || from.meta.kind === 'form');
 const appPath = (value: unknown): value is string => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
