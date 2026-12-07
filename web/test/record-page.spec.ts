@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const id = '001000000000001AAA';
-test('record modal: sections, related links, dialog focus trap, cancellation, deletion and a not-found modal', async ({ page }) => {
+test('record sections, related links, dialog focus trap, cancellation, deletion and shared 404', async ({ page }) => {
   let removed = false;
   await page.route('**/candidate/session/token', route => route.fulfill({ json: { accessToken: 'mock', expiresIn: 300, user: { id: 'u', language: 'en_US' } } }));
   await page.route('**/services/data/v65.0/**', async route => {

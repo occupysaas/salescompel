@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const id = '001000000000001AAA';
-test('form modal: layout fields, field errors and focus, dirty navigation including reuse, X, Cancel, save and beforeunload', async ({ page }) => {
+test('layout forms, field errors and focus, dirty navigation including reuse, cancel, save and beforeunload', async ({ page }) => {
   const writes: { method: string; body: unknown }[] = [];
   let reject = true;
   let errorFields = ['Name', 'Parent__c'];
