@@ -29,8 +29,9 @@ test('lead conversion journey', async ({ page, request, users }) => {
       return /FROM OpportunityContactRole\b/i.test(query) && query.includes(result.opportunityId!);
     });
     // Converting closes to the Lead dialog underneath, which now shows the converted banner.
+    // The Lead dialog is titled by the Lead's name (its LastName here), not by Company.
     await expect(convertDialog).toBeHidden();
-    const leadDialog = page.getByRole('dialog', { name: company, exact: true });
+    const leadDialog = page.getByRole('dialog', { name: company + ' contact', exact: true });
     await expect(leadDialog).toBeVisible();
     const banner = leadDialog.getByRole('status', { name: text['lead.converted'], exact: true });
     await banner.getByRole('link', { name: text['lead.opportunity'], exact: true }).click();
@@ -39,6 +40,7 @@ test('lead conversion journey', async ({ page, request, users }) => {
     const { records } = await rolesResponse.json();
     for (const row of records) cleanup.push(['OpportunityContactRole', row.Id]);
     await expect(page).toHaveURL(url => url.hash === `#/r/Opportunity/${result.opportunityId}`);
+    // The new Opportunity is named after Company, the convert form's default opportunity name.
     await expect(page.getByRole('dialog', { name: company, exact: true })).toBeVisible();
     const row = page.getByRole('table', { name: 'Opportunity Contact Roles', exact: true }).locator('tbody tr');
     await expect(row).toHaveCount(1);
