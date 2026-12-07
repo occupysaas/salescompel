@@ -262,6 +262,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			}
 			parts[i] = decoded
 		}
+		if sourceMemberDescribe(parts) {
+			writeError(w, problem(404, "NOT_FOUND", "The requested resource does not exist"))
+			return
+		}
 		if parts[0] == "metadata" && len(parts) >= 2 && parts[1] == "deployRequest" && len(parts) <= 3 {
 			id := ""
 			if len(parts) == 3 {

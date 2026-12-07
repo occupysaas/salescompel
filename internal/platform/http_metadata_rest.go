@@ -123,3 +123,11 @@ func writeDeployRequest(ctx context.Context, w http.ResponseWriter, status int, 
 	}
 	writeJSON(w, status, map[string]any{"id": id, "deployOptions": opts, "deployResult": result.REST(), "validatedDeployRequestId": nil})
 }
+
+// sourceMemberDescribe matches the Tooling API describe of SourceMember. An org
+// without source tracking answers it with the 404 below, word for word, and the
+// Salesforce CLI then retrieves without tracking; any other text fails the
+// retrieve (docs/compat/plan-35-metadata-subset.md).
+func sourceMemberDescribe(parts []string) bool {
+	return len(parts) == 4 && parts[0] == "tooling" && parts[1] == "sobjects" && parts[2] == "SourceMember" && parts[3] == "describe"
+}

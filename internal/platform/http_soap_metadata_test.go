@@ -346,6 +346,11 @@ func TestSourceMemberDescribe404(t *testing.T) {
 	if code != http.StatusNotFound || len(e) != 1 || e[0].(map[string]any)["errorCode"] != "NOT_FOUND" {
 		t.Fatal(code, body)
 	}
+	// The CLI skips source tracking silently only on the org's exact text;
+	// any other message fails `sf project retrieve start` with NOT_FOUND.
+	if msg := e[0].(map[string]any)["message"]; msg != "The requested resource does not exist" {
+		t.Fatal(msg)
+	}
 }
 
 func decodeJSON(t *testing.T, raw []byte) map[string]any {
