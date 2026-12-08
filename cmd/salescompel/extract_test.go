@@ -74,6 +74,30 @@ func TestExtractFlagRules(t *testing.T) {
 	}
 }
 
+func TestExtractOutRules(t *testing.T) {
+	srv, hits := extractFake(t, 0)
+	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", extractToken)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "afile")
+	os.WriteFile(file, []byte("keep"), 0o600)
+	for _, args := range [][]string{
+		{"--out", file}, {"--out", file, "--force"}, {"--out", "."}, {"--out", "./"},
+	} {
+		code, _, err := runExtract(append(args, "--instance-url", srv.URL)...)
+		if code != 1 || err == nil {
+			t.Errorf("%v: code %d err %v", args, code, err)
+		}
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "keep" || hits.Load() != 0 {
+		t.Fatalf("file %q %v hits %d", b, err, hits.Load())
+	}
+	out := filepath.Join(dir, "b")
+	code, text, err := runExtract("--out", out+"/", "--instance-url", srv.URL, "--no-metadata")
+	if code != 0 || err != nil || !strings.Contains(text, "Wrote "+out+":") {
+		t.Fatalf("code %d err %v\n%s", code, err, text)
+	}
+}
+
 func TestExtractSFOrg(t *testing.T) {
 	srv, _ := extractFake(t, 0)
 	old := runSF
@@ -107,6 +131,9 @@ func TestExtractTokenNeverPrinted(t *testing.T) {
 	}
 	bad, _ := extractFake(t, http.StatusUnauthorized)
 	code, text, err = runExtract("--out", filepath.Join(t.TempDir(), "b"), "--instance-url", bad.URL, "--no-metadata")
+	if err != nil && !strings.Contains(err.Error(), "the source session expired or the access token is invalid; sign in again and rerun") {
+		t.Fatalf("wording: %v", err)
+	}
 	if code != 1 || err == nil || strings.Contains(text+err.Error(), extractToken) {
 		t.Fatalf("401: code %d err %v\n%s", code, err, text)
 	}

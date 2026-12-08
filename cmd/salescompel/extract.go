@@ -23,7 +23,14 @@ const extractUsage = "usage: salescompel extract --out <dir> (--instance-url <ur
 var runSF = func(ctx context.Context, alias string) (token, instanceURL string, err error) {
 	out, err := exec.CommandContext(ctx, "sf", "org", "display", "--target-org", alias, "--json").Output()
 	if err != nil {
-		return "", "", errors.New("sf org display failed")
+		var ee *exec.ExitError
+		switch {
+		case errors.Is(err, exec.ErrNotFound):
+			return "", "", errors.New("sf command not found")
+		case errors.As(err, &ee):
+			return "", "", fmt.Errorf("sf org display failed (exit %d)", ee.ExitCode())
+		}
+		return "", "", errors.New("sf org display could not be run")
 	}
 	var r struct {
 		Result struct {
@@ -54,8 +61,9 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *out == "" || (*instance == "") == (*sfOrg == "") {
 		return 1, errors.New(extractUsage)
 	}
-	if ents, err := os.ReadDir(*out); err == nil && len(ents) > 0 && !*force {
-		return 1, fmt.Errorf("%s exists and is not empty; use --force to replace it", *out)
+	cleanOut, err := extract.PrepareOut(*out, *force)
+	if err != nil {
+		return 1, err
 	}
 	ctx := context.Background()
 	token, base := os.Getenv("SALESCOMPEL_SOURCE_TOKEN"), *instance
@@ -78,10 +86,13 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 		}
 	}
 	sum, err := extract.Run(ctx, c, extract.Options{
-		Out: *out, Force: *force, Objects: only, NoData: *noData, NoMetadata: *noMeta, NoFiles: *noFiles,
+		Out: cleanOut, Force: *force, Objects: only, NoData: *noData, NoMetadata: *noMeta, NoFiles: *noFiles,
 		APIVersion: *version, Now: time.Now(), Progress: stderr,
 	})
 	if err != nil {
+		if errors.Is(err, extract.ErrUnauthorized) {
+			return 1, errors.New("the source session expired or the access token is invalid; sign in again and rerun")
+		}
 		return 1, err
 	}
 	fmt.Fprintf(stdout, "Wrote %s: %d objects, %d rows, %d files, %d metadata components, %d inaccessible\n",

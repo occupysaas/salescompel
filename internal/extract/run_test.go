@@ -31,7 +31,9 @@ const runToken = "run-secret-token"
 
 func newOrg(t *testing.T) *orgFake {
 	t.Helper()
+	old := retryDelay
 	retryDelay = 0
+	t.Cleanup(func() { retryDelay = old })
 	o := &orgFake{fake: newFake(t)}
 	o.soap = newSOAPFake(t, o.fake)
 	o.soap.statuses = []string{statusXML(true, "Succeeded", buildZip(t, map[string]string{"unpackaged/classes/A.cls": "class A {}"}),
@@ -256,5 +258,61 @@ func TestProgressHasNoValues(t *testing.T) {
 		if strings.Contains(progress.String(), s) {
 			t.Errorf("progress contains %q", s)
 		}
+	}
+}
+
+func TestRunRejectsBadOut(t *testing.T) {
+	o := newOrg(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "afile")
+	os.WriteFile(file, []byte("keep"), 0o600)
+	for _, force := range []bool{false, true} {
+		opts := runOpts(dir)
+		opts.Out, opts.Force = file, force
+		if _, err := Run(context.Background(), o.client(t), opts); err == nil {
+			t.Fatalf("force=%v: want error", force)
+		}
+		if b, err := os.ReadFile(file); err != nil || string(b) != "keep" {
+			t.Fatalf("file touched: %q %v", b, err)
+		}
+	}
+	for _, bad := range []string{".", "", "/", ".."} {
+		opts := runOpts(dir)
+		opts.Out = bad
+		if _, err := Run(context.Background(), o.client(t), opts); err == nil {
+			t.Errorf("out %q accepted", bad)
+		}
+	}
+	if len(o.calls()) != 0 {
+		t.Fatalf("network calls: %v", o.calls())
+	}
+}
+
+func TestRunCleansOutPath(t *testing.T) {
+	o := newOrg(t)
+	dir := t.TempDir()
+	opts := runOpts(dir)
+	opts.Out = filepath.Join(dir, "b") + string(filepath.Separator)
+	sum, err := Run(context.Background(), o.client(t), opts)
+	if err != nil || sum.Path != filepath.Join(dir, "b") {
+		t.Fatalf("%v %+v", err, sum)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "b", "manifest.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunRefusesStaleOld(t *testing.T) {
+	o := newOrg(t)
+	opts := runOpts(t.TempDir())
+	opts.Force = true
+	marked(t, opts)
+	os.MkdirAll(opts.Out+".old", 0o700)
+	_, err := Run(context.Background(), o.client(t), opts)
+	if err == nil || !strings.Contains(err.Error(), opts.Out+".old") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(o.calls()) != 0 {
+		t.Fatalf("network calls: %v", o.calls())
 	}
 }

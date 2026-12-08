@@ -45,9 +45,6 @@ type Summary struct {
 // existing o.Out is left as it was.
 func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	var sum Summary
-	if o.Out == "" {
-		return sum, errors.New("output directory is required")
-	}
 	if o.APIVersion == "" {
 		o.APIVersion = "65.0"
 	}
@@ -60,9 +57,11 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	if o.RetrieveDeadline == 0 {
 		o.RetrieveDeadline = 30 * time.Minute
 	}
-	if ents, err := os.ReadDir(o.Out); err == nil && len(ents) > 0 && !o.Force {
-		return sum, fmt.Errorf("%s exists and is not empty; use --force to replace it", o.Out)
+	out, err := PrepareOut(o.Out, o.Force)
+	if err != nil {
+		return sum, err
 	}
+	o.Out = out
 	partial := o.Out + ".partial"
 	if err := os.RemoveAll(partial); err != nil {
 		return sum, err
@@ -82,7 +81,7 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 		os.RemoveAll(partial)
 		return Summary{}, err
 	}
-	if err := install(partial, o.Out); err != nil {
+	if err := install(partial, o.Out, o.Force); err != nil {
 		os.RemoveAll(partial)
 		return Summary{}, err
 	}
@@ -90,21 +89,71 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	return sum, nil
 }
 
-// install renames partial to out. An existing out is moved aside first and
-// removed only after the new folder is in place.
-func install(partial, out string) error {
-	old := out + ".old"
-	if _, err := os.Lstat(out); err != nil {
+// PrepareOut checks the output path before anything is read from the org and
+// returns it cleaned. The path must be a new or empty directory, or, with
+// force, a non-empty directory. A file, "." or "/" is never accepted, and
+// neither is a left-over <out>.old from an earlier forced run.
+func PrepareOut(out string, force bool) (string, error) {
+	if out == "" {
+		return "", errors.New("output directory is required")
+	}
+	clean := filepath.Clean(out)
+	if b := filepath.Base(clean); b == "." || b == ".." || b == string(filepath.Separator) {
+		return "", fmt.Errorf("%s is not a usable output directory", out)
+	}
+	if _, err := os.Lstat(clean + ".old"); err == nil {
+		return "", fmt.Errorf("%s.old exists from an earlier run; remove or rename it first", clean)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	fi, err := os.Lstat(clean)
+	if errors.Is(err, os.ErrNotExist) {
+		return clean, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !fi.IsDir() {
+		return "", fmt.Errorf("%s exists and is not a directory", clean)
+	}
+	ents, err := os.ReadDir(clean)
+	if err != nil {
+		return "", err
+	}
+	if len(ents) > 0 && !force {
+		return "", fmt.Errorf("%s exists and is not empty; use --force to replace it", clean)
+	}
+	return clean, nil
+}
+
+// install renames partial to out. A non-empty out is moved aside only with
+// force, and removed only after the new folder is in place.
+func install(partial, out string, force bool) error {
+	fi, err := os.Lstat(out)
+	if err != nil {
 		return os.Rename(partial, out)
 	}
-	if err := os.RemoveAll(old); err != nil {
+	if !fi.IsDir() {
+		return fmt.Errorf("%s exists and is not a directory", out)
+	}
+	ents, err := os.ReadDir(out)
+	if err != nil {
 		return err
+	}
+	if len(ents) > 0 && !force {
+		return fmt.Errorf("%s exists and is not empty; use --force to replace it", out)
+	}
+	old := out + ".old"
+	if _, err := os.Lstat(old); err == nil {
+		return fmt.Errorf("%s exists; remove or rename it first", old)
 	}
 	if err := os.Rename(out, old); err != nil {
 		return err
 	}
 	if err := os.Rename(partial, out); err != nil {
-		os.Rename(old, out)
+		if rerr := os.Rename(old, out); rerr != nil {
+			return errors.Join(err, fmt.Errorf("could not restore %s; the previous output is in %s", out, old))
+		}
 		return err
 	}
 	return os.RemoveAll(old)
