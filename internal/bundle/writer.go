@@ -181,6 +181,14 @@ func (w *Writer) Remove(rel string) error {
 	return nil
 }
 
+// SetSource replaces the manifest source, for values only known after the
+// extraction has started (edition, namespace). Call it before Close.
+func (w *Writer) SetSource(src ManifestSource) {
+	w.mu.Lock()
+	w.m.Source = src
+	w.mu.Unlock()
+}
+
 // Inaccessible records something the extractor could not read.
 func (w *Writer) Inaccessible(e InaccessibleEntry) {
 	w.mu.Lock()

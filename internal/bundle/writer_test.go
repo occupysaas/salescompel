@@ -209,3 +209,18 @@ func TestWriterExistingEmptyDirMode(t *testing.T) {
 		t.Errorf("mode %v", st.Mode().Perm())
 	}
 }
+
+func TestWriterSetSource(t *testing.T) {
+	w, dir := newTestWriter(t)
+	w.SetSource(ManifestSource{Kind: "salesforce", APIVersion: "65.0", Edition: "Developer Edition", Namespace: "ns"})
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"edition": "Developer Edition"`) || !strings.Contains(string(b), `"namespace": "ns"`) {
+		t.Fatalf("%s", b)
+	}
+}
