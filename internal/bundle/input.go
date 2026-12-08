@@ -49,9 +49,6 @@ type Input struct {
 	archives []*zip.ReadCloser
 }
 
-// Manifest is a placeholder. Task 4 fills in the manifest fields and parser.
-type Manifest struct{}
-
 type ObjectFile struct {
 	Name  string
 	Parts []Entry
@@ -121,6 +118,9 @@ func (in *Input) addSource(source string, lim Limits, multiple bool) error {
 		in.Kind = src.Kind
 	}
 	in.Sources = append(in.Sources, src)
+	if src.Kind == KindBundle {
+		in.verifyBundle(w.entries)
+	}
 	var metadata []Entry
 	hasCSV := false
 	csvDir := ""
@@ -131,7 +131,6 @@ func (in *Input) addSource(source string, lim Limits, multiple bool) error {
 		dir, base := path.Split(e.Path)
 		switch {
 		case src.Kind == KindBundle && e.Path == "manifest.json":
-		// Task 4 reads the manifest.
 		case dir == csvDir && strings.EqualFold(path.Ext(base), ".csv") && len(base) > 4:
 			name := base[:len(base)-4]
 			o := in.Objects[name]

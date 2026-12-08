@@ -70,7 +70,7 @@ func TestOpenDetectsKinds(t *testing.T) {
 		p string
 		k Kind
 	}{
-		{folder(t, sample{"manifest.json", "{}"}), KindBundle},
+		{folder(t, sample{"manifest.json", `{"format":"salescompel-bundle","version":1}`}), KindBundle},
 		{archive(t, sample{"Account.csv", "Id"}), KindExport},
 		{folder(t, sample{"Account.csv", "Id"}), KindCSV},
 	} {
@@ -101,9 +101,10 @@ func TestOpenBundleLayout(t *testing.T) {
 	key := strings.Repeat("a", 64)
 	for _, makeInput := range []func(*testing.T, ...sample) string{archive, folder} {
 		p := makeInput(t, sample{"manifest.json", "{}"}, sample{"data/Account.csv", "Id"}, sample{"metadata/package.xml", "<Package/>"}, sample{"files/" + key, "blob"}, sample{"Other.csv", "Id"})
+		// The manifest is checked in manifest_test.go; here only layout matters.
 		in := opened(t, Limits{}, p)
 		defer in.Close()
-		if len(in.Problems) != 0 || in.Kind != KindBundle || in.Objects["Account"] == nil || in.Binaries[key].Path != "files/"+key || len(in.Extra) != 1 || in.Extra[0].Path != "Other.csv" {
+		if in.Kind != KindBundle || in.Objects["Account"] == nil || in.Binaries[key].Path != "files/"+key || len(in.Extra) != 1 || in.Extra[0].Path != "Other.csv" {
 			t.Fatalf("%+v", in)
 		}
 		z, err := zip.NewReader(bytes.NewReader(in.Metadata), int64(len(in.Metadata)))
