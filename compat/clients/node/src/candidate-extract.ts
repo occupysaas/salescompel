@@ -18,7 +18,15 @@ type Manifest = {
   files?: { path: string }[];
   inaccessible?: { object: string }[];
 };
-type Report = { verdict: string; items: { code?: string }[] };
+type Report = {
+  verdict: string;
+  items: {
+    code?: string;
+    classification?: string;
+    type?: string;
+    path?: string;
+  }[];
+};
 
 // checkExtract names problems by code and object name only.
 export function checkExtract(
@@ -29,7 +37,14 @@ export function checkExtract(
   const notes: string[] = [];
   if (report.verdict === "invalid") {
     const codes = [...new Set(report.items.map((i) => i.code).filter(Boolean))];
-    notes.push(`dry run verdict invalid: ${codes.join(",")}`);
+    // Metadata type and file path name a component, never a record value.
+    const bad = report.items
+      .filter((i) => i.classification === "invalid")
+      .slice(0, 5)
+      .map((i) => `${i.code}:${i.type ?? ""}:${i.path ?? ""}`);
+    notes.push(
+      `dry run verdict invalid: ${codes.join(",")} [${bad.join(" ")}]`,
+    );
   }
   const paths = new Set((manifest.files ?? []).map((f) => f.path));
   const skipped = new Set((manifest.inaccessible ?? []).map((i) => i.object));
