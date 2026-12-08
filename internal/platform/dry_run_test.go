@@ -111,9 +111,6 @@ func TestDryRunReadOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.pool.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,false)", p.Tenant); err != nil {
-		t.Fatal(err)
-	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +119,13 @@ func TestDryRunReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO sc_setup.metadata_remainders(tenant_id,type,full_name,xml) VALUES($1,'Queue','Q','<Queue/>')", p.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, "INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES($1,'Queue','Q','queues/Q.queue','<Queue/>','00','admin')", p.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	var accountTable string
+	if err = tx.QueryRow(ctx, "SELECT physical_schema||'.'||physical_table FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Account'", p.Tenant).Scan(&accountTable); err != nil {
 		t.Fatal(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -137,8 +141,9 @@ func TestDryRunReadOnly(t *testing.T) {
 		if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", p.Tenant); err != nil {
 			t.Fatal(err)
 		}
-		rows, err := tx.Query(ctx, `SELECT DISTINCT table_schema||'.'||table_name FROM information_schema.columns
- WHERE column_name='tenant_id' AND table_schema IN ('sc_setup','sc_data','public') ORDER BY 1`)
+		rows, err := tx.Query(ctx, `SELECT DISTINCT c.table_schema||'.'||c.table_name FROM information_schema.columns c
+ JOIN information_schema.tables t ON t.table_schema=c.table_schema AND t.table_name=c.table_name
+ WHERE c.column_name='tenant_id' AND t.table_type='BASE TABLE' AND c.table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1`)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -153,7 +158,7 @@ func TestDryRunReadOnly(t *testing.T) {
 		rows.Close()
 		for _, n := range tables {
 			var sum *string
-			if err = tx.QueryRow(ctx, fmt.Sprintf("SELECT md5(string_agg(t::text, '' ORDER BY t::text)) FROM %s t", n)).Scan(&sum); err != nil {
+			if err = tx.QueryRow(ctx, fmt.Sprintf("SELECT md5(string_agg(t::text, '' ORDER BY t::text)) FROM %s t WHERE t.tenant_id=$1", n), p.Tenant).Scan(&sum); err != nil {
 				t.Fatal(n, err)
 			}
 			out[n] = "<empty>"
@@ -164,8 +169,10 @@ func TestDryRunReadOnly(t *testing.T) {
 		return out
 	}
 	before := sums()
-	if len(before) < 3 {
-		t.Fatalf("too few tables checksummed: %v", before)
+	for _, want := range []string{"sc_catalog.objects", "sc_setup.metadata_remainders", "sc_setup.metadata_components", accountTable} {
+		if _, ok := before[want]; !ok {
+			t.Fatalf("%s not checksummed; covered %d tables", want, len(before))
+		}
 	}
 	for _, name := range []string{"clean-export", "apex"} {
 		f := loadDryFixture(t, name)
@@ -210,11 +217,20 @@ func TestDryRunMetadataWithBundle(t *testing.T) {
 	w := zip.NewWriter(&b)
 	manifest := `{"format":"salescompel-bundle","version":1,"createdAt":"2026-01-01T00:00:00Z","source":{"kind":"x"},"files":[],"inaccessible":[]}`
 	for name, body := range map[string]string{"manifest.json": manifest, "data/Account.csv": "Id,Name\n001000000000001AAA,A\n"} {
-		f, _ := w.Create(name)
-		f.Write([]byte(body))
+		f, err := w.Create(name)
+		if err == nil {
+			_, err = f.Write([]byte(body))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
-	w.Close()
-	os.WriteFile(zp, b.Bytes(), 0o600)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(zp, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	meta := filepath.Join(dir, "m.zip")
 	zipFolder(t, filepath.Join("..", "..", "compat", "fixtures", "plan-44", "apex", "metadata"), meta)
 	_, err := s.DryRun(context.Background(), DryRunOptions{Tenant: p.Tenant, Inputs: []string{zp}, Metadata: meta, Limits: bundle.DefaultLimits})
@@ -229,11 +245,11 @@ func TestDryRunCustomFieldFromMetadata(t *testing.T) {
 	p := dryTenant(t, s)
 	dir := t.TempDir()
 	csv := filepath.Join(dir, "in")
-	os.MkdirAll(csv, 0o755)
-	os.WriteFile(filepath.Join(csv, "Account.csv"), []byte("Id,Name,Founded__c\n001000000000001AAA,Acme,1999-01-01\n"), 0o600)
+	must(t, os.MkdirAll(csv, 0o755))
+	must(t, os.WriteFile(filepath.Join(csv, "Account.csv"), []byte("Id,Name,Founded__c\n001000000000001AAA,Acme,1999-01-01\n"), 0o600))
 	md := filepath.Join(dir, "md")
-	os.MkdirAll(filepath.Join(md, "objects"), 0o755)
-	os.WriteFile(filepath.Join(md, "package.xml"), []byte(`<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>Account</members><name>CustomObject</name></types><version>65.0</version></Package>`), 0o600)
+	must(t, os.MkdirAll(filepath.Join(md, "objects"), 0o755))
+	must(t, os.WriteFile(filepath.Join(md, "package.xml"), []byte(`<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>Account</members><name>CustomObject</name></types><version>65.0</version></Package>`), 0o600))
 	os.WriteFile(filepath.Join(md, "objects", "Account.object"), []byte(`<?xml version="1.0" encoding="UTF-8"?><CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><fields><fullName>Founded__c</fullName><label>Founded</label><type>Date</type></fields></CustomObject>`), 0o600)
 	mz := filepath.Join(dir, "md.zip")
 	zipFolder(t, md, mz)
@@ -256,9 +272,19 @@ func TestDryRunCustomFieldFromMetadata(t *testing.T) {
 	if len(without) == 0 {
 		t.Fatal("expected the column to be reported absent without metadata")
 	}
+	if len(with) == 0 {
+		t.Fatal("no Founded__c item in the run with metadata")
+	}
 	for _, g := range with {
-		if !strings.HasPrefix(g, "supported/") && !strings.HasPrefix(g, "supported") {
+		if !strings.HasPrefix(g, "supported/") {
 			t.Fatalf("with metadata: %v", with)
 		}
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
 	}
 }
