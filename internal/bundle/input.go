@@ -45,6 +45,8 @@ type Input struct {
 	Manifest *Manifest
 	Extra    []Entry
 	Problems []Problem
+
+	archives []*zip.ReadCloser
 }
 
 // Manifest is a placeholder. Task 4 fills in the manifest fields and parser.
@@ -55,6 +57,8 @@ type ObjectFile struct {
 	Parts []Entry
 }
 
+// Open discovers entries in the sources. The caller must close the returned Input
+// after finishing all ZIP entry reads.
 func Open(paths []string, lim Limits) (*Input, error) {
 	if len(paths) == 0 {
 		return nil, errors.New("no input paths supplied")
@@ -68,10 +72,23 @@ func Open(paths []string, lim Limits) (*Input, error) {
 	in := &Input{Objects: make(map[string]*ObjectFile), Binaries: make(map[string]Entry)}
 	for _, source := range paths {
 		if err := in.addSource(source, lim, len(paths) > 1); err != nil {
+			in.Close()
 			return nil, err
 		}
 	}
 	return in, nil
+}
+
+// Close releases all ZIP archives opened by this Input.
+func (in *Input) Close() error {
+	var errs []error
+	for _, archive := range in.archives {
+		if err := archive.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	in.archives = nil
+	return errors.Join(errs...)
 }
 
 func (in *Input) addSource(source string, lim Limits, multiple bool) error {
@@ -88,9 +105,6 @@ func (in *Input) addSource(source string, lim Limits, multiple bool) error {
 		err = w.folder()
 	case st.Mode().IsRegular():
 		err = w.archive(&src)
-		if w.archiveReader != nil {
-			defer w.archiveReader.Close()
-		}
 	default:
 		in.problem("path-unsafe", filepath.Base(source), "input must be a regular file or directory")
 	}

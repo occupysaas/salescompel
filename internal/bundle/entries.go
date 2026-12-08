@@ -20,13 +20,12 @@ type Entry struct {
 }
 
 type entryWalk struct {
-	input         *Input
-	source        string
-	lim           Limits
-	seen          map[string]bool
-	entries       []Entry
-	archiveReader *zip.ReadCloser
-	bundle        bool
+	input   *Input
+	source  string
+	lim     Limits
+	seen    map[string]bool
+	entries []Entry
+	bundle  bool
 }
 
 func (w *entryWalk) accept(name string, mode fs.FileMode) bool {
@@ -116,15 +115,9 @@ func (w *entryWalk) archive(src *SourceInfo) error {
 		}
 		return err
 	}
-	w.archiveReader = z
-	// A manifest can follow the metadata files in the central directory.
+	w.input.archives = append(w.input.archives, z)
+	limit := w.lim.MaxEntry
 	for _, f := range z.File {
-		if f.Name == "manifest.json" && f.Mode().IsRegular() {
-			w.bundle = true
-			break
-		}
-	}
-	for index, f := range z.File {
 		name := strings.TrimSuffix(f.Name, "/")
 		if !w.accept(name, f.Mode()) || f.Mode().IsDir() {
 			continue
@@ -135,56 +128,16 @@ func (w *entryWalk) archive(src *SourceInfo) error {
 			w.input.problem("size-limit", name, "entry exceeds the size or compression ratio limit")
 			continue
 		}
-		e := Entry{Input: w.source, Path: name, Size: int64(size), Open: zipOpener(w.source, index, f, w.lim.MaxEntry)}
-		if w.bundle && strings.HasPrefix(name, "metadata/") {
-			// Metadata is consumed before addSource closes the archive.
-			e.Open = func() (io.ReadCloser, error) {
-				r, err := f.Open()
-				if err != nil {
-					return nil, err
-				}
-				return limitReader(r, w.lim.MaxEntry), nil
+		w.entries = append(w.entries, Entry{Input: w.source, Path: name, Size: int64(size), Open: func() (io.ReadCloser, error) {
+			r, err := f.Open()
+			if err != nil {
+				return nil, err
 			}
-		}
-		w.entries = append(w.entries, e)
+			return limitReader(r, limit), nil
+		}})
 	}
 	return nil
 }
-
-// Each returned reader owns its archive descriptor. Retain only the index
-// and identifying header fields between reads.
-func zipOpener(source string, index int, f *zip.File, limit int64) func() (io.ReadCloser, error) {
-	name, crc := f.Name, f.CRC32
-	size, compressed := f.UncompressedSize64, f.CompressedSize64
-	return func() (io.ReadCloser, error) {
-		z, err := zip.OpenReader(source)
-		if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
-			return nil, err
-		}
-		if index >= len(z.File) {
-			z.Close()
-			return nil, zip.ErrFormat
-		}
-		entry := z.File[index]
-		if entry.Name != name || entry.CRC32 != crc || entry.UncompressedSize64 != size || entry.CompressedSize64 != compressed {
-			z.Close()
-			return nil, zip.ErrFormat
-		}
-		r, err := entry.Open()
-		if err != nil {
-			z.Close()
-			return nil, err
-		}
-		return limitReader(&zipEntryReader{r, z}, limit), nil
-	}
-}
-
-type zipEntryReader struct {
-	io.ReadCloser
-	archive *zip.ReadCloser
-}
-
-func (r *zipEntryReader) Close() error { return errors.Join(r.ReadCloser.Close(), r.archive.Close()) }
 
 var errSizeLimit = errors.New("entry exceeds the size limit")
 

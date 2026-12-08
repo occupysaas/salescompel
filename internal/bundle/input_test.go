@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -74,6 +75,7 @@ func TestOpenDetectsKinds(t *testing.T) {
 		{folder(t, sample{"Account.csv", "Id"}), KindCSV},
 	} {
 		in := opened(t, Limits{}, tc.p)
+		defer in.Close()
 		if in.Kind != tc.k || len(in.Problems) != 0 || len(in.Sources) != 1 {
 			t.Fatalf("%+v", in)
 		}
@@ -100,6 +102,7 @@ func TestOpenBundleLayout(t *testing.T) {
 	for _, makeInput := range []func(*testing.T, ...sample) string{archive, folder} {
 		p := makeInput(t, sample{"manifest.json", "{}"}, sample{"data/Account.csv", "Id"}, sample{"metadata/package.xml", "<Package/>"}, sample{"files/" + key, "blob"}, sample{"Other.csv", "Id"})
 		in := opened(t, Limits{}, p)
+		defer in.Close()
 		if len(in.Problems) != 0 || in.Kind != KindBundle || in.Objects["Account"] == nil || in.Binaries[key].Path != "files/"+key || len(in.Extra) != 1 || in.Extra[0].Path != "Other.csv" {
 			t.Fatalf("%+v", in)
 		}
@@ -136,6 +139,7 @@ func TestOpenMissing(t *testing.T) {
 func TestMultiPartMerge(t *testing.T) {
 	paths := []string{archive(t, sample{"Account.csv", "first"}), archive(t, sample{"Account.csv", "second"})}
 	in := opened(t, Limits{}, paths...)
+	defer in.Close()
 	o := in.Objects["Account"]
 	if len(in.Problems) != 0 || o == nil || o.Name != "Account" || len(o.Parts) != 2 {
 		t.Fatalf("%+v", in)
@@ -156,9 +160,46 @@ func TestMultiPartMerge(t *testing.T) {
 func TestBinariesByFolder(t *testing.T) {
 	keys := []string{"Attachments/00P000000000001", "ContentVersion/068000000000001"}
 	in := opened(t, Limits{}, archive(t, sample{"Account.csv", "Id"}, sample{keys[0], "a"}, sample{keys[1], "b"}))
+	defer in.Close()
 	for _, k := range keys {
 		if in.Binaries[k].Path != k {
 			t.Fatal(in.Binaries)
 		}
+	}
+}
+
+func TestSharedZIPEntries(t *testing.T) {
+	files := make([]sample, 2000)
+	for i := range files {
+		name := fmt.Sprintf("Attachments/%d", i)
+		files[i] = sample{name, name}
+	}
+	in := opened(t, Limits{}, archive(t, files...))
+	defer in.Close()
+	for _, f := range files {
+		e, ok := in.Binaries[f.path]
+		if !ok {
+			t.Fatalf("missing %s", f.path)
+		}
+		r, err := e.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(r)
+		closeErr := r.Close()
+		if err != nil || closeErr != nil || string(b) != f.data {
+			t.Fatalf("%s: read %q, read error %v, close error %v", f.path, b, err, closeErr)
+		}
+	}
+	if err := in.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r, err := in.Binaries[files[0].path].Open()
+	if err == nil {
+		defer r.Close()
+		_, err = io.ReadAll(r)
+	}
+	if !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("reading after Close: got %v, want os.ErrClosed", err)
 	}
 }
