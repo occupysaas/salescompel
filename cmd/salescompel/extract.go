@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,10 +19,19 @@ import (
 const extractUsage = "usage: salescompel extract --out <dir> (--instance-url <url> | --sf-org <alias>) [--api-version 65.0] [--objects A,B] [--no-data] [--no-metadata] [--no-files] [--force]\n" +
 	"The access token is read from SALESCOMPEL_SOURCE_TOKEN when --instance-url is used."
 
+const noTokenMsg = "the sf CLI did not reveal an access token for this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and use --instance-url instead"
+
+var sessionIDRE = regexp.MustCompile(`^[A-Za-z0-9!._-]{20,}$`)
+
+// sfOutput runs `sf org display` for the alias. Tests replace it.
+var sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
+	return exec.CommandContext(ctx, "sf", "org", "display", "--target-org", alias, "--json").Output()
+}
+
 // runSF returns the access token and instance URL of a Salesforce CLI org
 // alias. Tests replace it.
 var runSF = func(ctx context.Context, alias string) (token, instanceURL string, err error) {
-	out, err := exec.CommandContext(ctx, "sf", "org", "display", "--target-org", alias, "--json").Output()
+	out, err := sfOutput(ctx, alias)
 	if err != nil {
 		var ee *exec.ExitError
 		switch {
@@ -38,8 +48,12 @@ var runSF = func(ctx context.Context, alias string) (token, instanceURL string, 
 			InstanceURL string `json:"instanceUrl"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal(out, &r); err != nil || r.Result.AccessToken == "" || r.Result.InstanceURL == "" {
-		return "", "", errors.New("sf org display returned no access token or instance URL")
+	if err := json.Unmarshal(out, &r); err != nil || r.Result.InstanceURL == "" {
+		return "", "", errors.New("sf org display returned no instance URL")
+	}
+	// The CLI may mask the token; a masked value is not a session id.
+	if t := r.Result.AccessToken; strings.Contains(t, "*") || !sessionIDRE.MatchString(t) {
+		return "", "", errors.New(noTokenMsg)
 	}
 	return r.Result.AccessToken, r.Result.InstanceURL, nil
 }
@@ -97,6 +111,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 	fmt.Fprintf(stdout, "Wrote %s: %d objects, %d rows, %d files, %d metadata components, %d inaccessible\n",
 		sum.Path, sum.Objects, sum.Rows, sum.Files, sum.Components, sum.Inaccessible)
+	fmt.Fprintln(stdout, "The bundle holds what the signed-in user can see; use an administrator with View All Data for a full copy.")
 	fmt.Fprintf(stdout, "Next: salescompel import dry-run --tenant <tenant> %s\n", sum.Path)
 	return 0, nil
 }

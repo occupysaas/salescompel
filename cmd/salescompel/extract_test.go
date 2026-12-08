@@ -114,11 +114,33 @@ func TestExtractSFOrg(t *testing.T) {
 	if code != 0 || err != nil {
 		t.Fatalf("code %d err %v\n%s", code, err, text)
 	}
-	if !strings.Contains(text, "Next: salescompel import dry-run --tenant <tenant> "+out+"\n") {
+	if !strings.Contains(text, "The bundle holds what the signed-in user can see; use an administrator with View All Data for a full copy.\n") ||
+		!strings.Contains(text, "Next: salescompel import dry-run --tenant <tenant> "+out+"\n") {
 		t.Fatalf("no next line:\n%s", text)
 	}
 	if _, err := os.Stat(filepath.Join(out, "manifest.json")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestExtractSFMaskedToken(t *testing.T) {
+	srv, hits := extractFake(t, 0)
+	old := sfOutput
+	t.Cleanup(func() { sfOutput = old })
+	for _, tok := range []string{"00D0000000000AB!AQ****", ""} {
+		sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
+			return []byte(`{"result":{"accessToken":"` + tok + `","instanceUrl":"` + srv.URL + `"}}`), nil
+		}
+		code, text, err := runExtract("--out", filepath.Join(t.TempDir(), "b"), "--sf-org", "myorg")
+		if code != 1 || err == nil || !strings.Contains(err.Error(), "did not reveal an access token") {
+			t.Fatalf("%q: code %d err %v", tok, code, err)
+		}
+		if tok != "" && strings.Contains(text+err.Error(), tok) {
+			t.Fatalf("token echoed")
+		}
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("network calls: %d", hits.Load())
 	}
 }
 
