@@ -254,7 +254,7 @@ The Go tests cover the same ground without a binary:
 
 | Test | What it proves |
 | --- | --- |
-| `TestFixtures` (`internal/dryrun`) | The same fixtures through the library, with row counts |
+| `TestDryRunFixtures` (`internal/dryrun`) | The same fixtures through the library, with row counts |
 | `TestKnownTypesCovered`, `TestRuleRows`, `TestProfileStoredElements` | Every known metadata type has a rule row and a fixture |
 | `TestEveryCodeHasMessageAndDoc` | Every reason code has a message and a section in `docs/migration/dry-run-codes.md` |
 | `TestVerdict`, `TestDeterministic`, `TestShareable`, `TestNoValuesLeak` | Verdict rules, stable output, counts-only share block, no values in reports |

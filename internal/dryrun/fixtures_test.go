@@ -125,7 +125,7 @@ func fixtureNames(t *testing.T) []string {
 	return names
 }
 
-func TestFixtures(t *testing.T) {
+func TestDryRunFixtures(t *testing.T) {
 	names := fixtureNames(t)
 	if len(names) < 28 {
 		t.Fatalf("found %d fixtures: %v", len(names), names)

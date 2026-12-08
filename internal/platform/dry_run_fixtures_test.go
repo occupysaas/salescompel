@@ -50,7 +50,7 @@ func checkDryFixture(t *testing.T, name string, f dryFixture, r dryrun.Report) {
 	}
 }
 
-func TestFixtures(t *testing.T) {
+func TestDryRunFixturesDatabase(t *testing.T) {
 	dirs, err := os.ReadDir(dryFixtureRoot)
 	if err != nil {
 		t.Fatal(err)
