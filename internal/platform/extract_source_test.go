@@ -2,16 +2,17 @@ package platform
 
 import (
 	"context"
+	"encoding/csv"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
+	"salescompel/internal/bundle"
 	"salescompel/internal/extract"
-	"salescompel/internal/metadeploy"
 )
 
 func TestExtractFromSalesCompel(t *testing.T) {
@@ -36,15 +37,14 @@ func TestExtractFromSalesCompel(t *testing.T) {
 	defer server.Close()
 	// The metadata job worker runs beside the server in production.
 	ectx, stop := context.WithCancel(context.Background())
-	defer stop()
-	engine := &metadeploy.Engine{Pool: s.pool}
+	done := make(chan struct{})
 	go func() {
-		for ectx.Err() == nil {
-			if ran, err := engine.RunOnce(ectx); err != nil || !ran {
-				time.Sleep(10 * time.Millisecond)
-			}
+		defer close(done)
+		if err := s.RunMetadataWorker(ectx); err != nil && ectx.Err() == nil {
+			t.Log("metadata worker:", err)
 		}
 	}()
+	defer func() { stop(); <-done }()
 	c, err := extract.NewClient(server.URL, token, "65.0", server.Client())
 	if err != nil {
 		t.Fatal(err)
@@ -60,22 +60,31 @@ func TestExtractFromSalesCompel(t *testing.T) {
 	if sum.Rows < 5 {
 		t.Fatalf("rows = %d", sum.Rows)
 	}
-	csv, err := os.ReadFile(filepath.Join(out, "data", "Account.csv"))
+	f, err := os.Open(filepath.Join(out, "data", "Account.csv"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lines := strings.Split(strings.TrimSpace(string(csv)), "\n"); len(lines) != 4 {
-		t.Fatalf("Account.csv lines = %d", len(lines))
+	recs, err := csv.NewReader(f).ReadAll()
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs)-1 != 3 {
+		t.Fatalf("Account.csv data rows = %d", len(recs)-1)
 	}
 	if _, err := os.Stat(filepath.Join(out, "metadata", "objects", "Account.object")); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := os.ReadFile(filepath.Join(out, "manifest.json")); err == nil {
-		for _, l := range strings.Split(string(m), "\n") {
-			if strings.Contains(l, "inaccessible") {
-				t.Log(strings.TrimSpace(l))
-			}
-		}
+	mb, err := os.ReadFile(filepath.Join(out, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man bundle.Manifest
+	if err := json.Unmarshal(mb, &man); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range man.Inaccessible {
+		t.Logf("inaccessible: object=%s type=%s name=%s reason=%s", e.Object, e.Type, e.Name, e.Reason)
 	}
 	rep, err := s.DryRun(context.Background(), DryRunOptions{Tenant: a.Tenant, Inputs: []string{out}})
 	if err != nil {
