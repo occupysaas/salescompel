@@ -1,0 +1,138 @@
+package platform
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"salescompel/internal/bundle"
+	"salescompel/internal/dryrun"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
+)
+
+// DryRunOptions are the inputs of a dry run.
+type DryRunOptions struct {
+	Tenant          string
+	Inputs          []string
+	Metadata        string // path or ""
+	Namespace       string // default: the bundle manifest's source namespace
+	Limits          bundle.Limits
+	Version, Commit string
+	Now             time.Time
+}
+
+var errFirstRecord = errors.New("first record found")
+
+// DryRun classifies the inputs against the tenant without writing anything.
+// Errors are exit-1 cases only: unknown tenant, database failure, unreadable
+// input, --metadata combined with a bundle. Everything else is a report item.
+func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, error) {
+	in, err := bundle.Open(o.Inputs, o.Limits)
+	if err != nil {
+		return dryrun.Report{}, err
+	}
+	defer in.Close()
+	if in.Kind == bundle.KindBundle && o.Metadata != "" {
+		return dryrun.Report{}, errors.New("a bundle carries its own metadata; drop --metadata")
+	}
+	data := in.Metadata
+	invalid := ""
+	if o.Metadata != "" {
+		if data, invalid, err = readMetadataFile(o.Metadata); err != nil {
+			return dryrun.Report{}, err
+		}
+	}
+	namespace := o.Namespace
+	if namespace == "" && in.Manifest != nil {
+		namespace = in.Manifest.Source.Namespace
+	}
+	var rest []byte
+	var code []mdapi.Component
+	if len(data) > 0 {
+		if rest, code, err = dryrun.SplitCode(data); err != nil {
+			invalid = err.Error()
+		}
+	}
+	metadataGiven := len(data) > 0 || invalid != ""
+
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return dryrun.Report{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", o.Tenant); err != nil {
+		return dryrun.Report{}, err
+	}
+	var exists bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM public.tenants WHERE id=$1)", o.Tenant).Scan(&exists); err != nil {
+		return dryrun.Report{}, err
+	}
+	if !exists {
+		return dryrun.Report{}, errors.New("unknown tenant")
+	}
+	snap, err := metadata.LoadSnapshot(ctx, tx, o.Tenant)
+	if err != nil {
+		return dryrun.Report{}, err
+	}
+	check := metadeploy.CheckResult{ErrorMessage: invalid}
+	if invalid == "" && len(data) > 0 {
+		// User "" : the check needs no user.
+		if check, err = (&metadeploy.Engine{Pool: s.pool}).Check(ctx, tx, o.Tenant, "", rest); err != nil {
+			return dryrun.Report{}, err
+		}
+	}
+	view := dryrun.ClassifyMetadata(check, code, namespace, recordsExist(in))
+	items := append([]dryrun.Item{}, view.Items...)
+	items = append(items, dryrun.ClassifyData(in, dryrun.Target{Catalog: snap, Meta: view}, metadataGiven)...)
+	items = append(items, dryrun.ClassifyFiles(in)...)
+	items = append(items, dryrun.ProblemItems(in.Problems)...)
+	return dryrun.Build(items, dryrun.Meta{Now: o.Now, Version: o.Version, Commit: o.Commit, Tenant: o.Tenant, Inputs: in.Sources, MetadataGiven: metadataGiven}), nil
+}
+
+// readMetadataFile reads the --metadata ZIP, capped at mdapi's compressed
+// limit. A file over the cap is reported through bad, not as an error.
+func readMetadataFile(path string) (data []byte, bad string, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, "", err
+	}
+	defer f.Close()
+	limit := mdapi.DefaultLimits.Compressed
+	data, err = io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Sprintf("metadata ZIP is larger than %d bytes", limit), nil
+	}
+	return data, "", nil
+}
+
+// recordsExist reports whether an object file has at least one record. It
+// scans an object once and stops at the first record.
+func recordsExist(in *bundle.Input) func(string) bool {
+	cache := map[string]bool{}
+	return func(object string) bool {
+		key := strings.ToLower(object)
+		if v, ok := cache[key]; ok {
+			return v
+		}
+		found := false
+		for name, f := range in.Objects {
+			if strings.EqualFold(name, object) {
+				f.Rows(func(int, []string) error { found = true; return errFirstRecord })
+				break
+			}
+		}
+		cache[key] = found
+		return found
+	}
+}
