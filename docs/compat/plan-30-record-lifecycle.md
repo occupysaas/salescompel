@@ -1,0 +1,364 @@
+# Plan 30 — Record lifecycle: observation and decisions
+
+Status: 2026-12-08. Observation (Task 1), decisions and gaps of
+[Plan 30](../superpowers/plans/2026-12-08-plan-30-record-lifecycle.md); design in
+the [spec](../superpowers/specs/2026-12-08-plan-30-record-lifecycle-design.md).
+Issue [#20](https://github.com/occupysaas/salescompel/issues/20).
+
+## Summary
+
+The reference trial org (Base Edition, 15,000 daily API requests) was probed
+through the REST API at v65.0 with the Salesforce CLI's `sf api request rest`
+as the transport. Probe records were named `P30 Probe ...` (Accounts, Contacts,
+an Opportunity, a Case, a Campaign, a CampaignMember, an
+OpportunityContactRole and a Task). All of them were deleted afterwards. About
+250 API requests were used.
+
+What the org could not show:
+
+- **SOAP.** The CLI sends `Authorization: Bearer` and masks the session id, and
+  the partner SOAP API reads only `SessionHeader`. A hand-written `undelete`
+  envelope answered the `INVALID_SESSION_ID` fault (kept as
+  `soap-undelete-fault.xml`). So no `undelete`, `emptyRecycleBin`,
+  `getDeleted` or `getUpdated` call was made, and **undelete behavior was not
+  observed at all** (G30-01, G30-02).
+- **Documentation.** The Salesforce developer documentation pages answered 403
+  to the fetch tool. Rows marked `documented` below are from the SOAP API
+  reference as recalled, not re-read on 2026-12-08; they are labelled `assumed`
+  where recall is not firm.
+- **Emptying the bin.** Bulk API 2.0 `hardDelete` is refused for this user
+  (D30-31), so the probe records stay in the org's Recycle Bin until the 15-day
+  purge (about 2026-12-23). They hold only the `P30 Probe` names.
+
+Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). The CLI was a black box. JSforce
+and simple-salesforce were read only as installed public API surfaces (type
+declarations, docstrings). No org id, instance host, username, user id, record
+id or token appears here or in the test data; ids in the test data are
+synthetic with the real shapes. Raw outputs stay outside the repository.
+
+Every row is one of:
+
+- `observed`: seen on the wire on 2026-12-08.
+- `documented`: a public page states it (see above).
+- `assumed`: recalled or inferred. A gap says what would settle it.
+
+## Observation (2026-12-08)
+
+### Audit fields in describe
+
+`GET /sobjects/Account/describe`, the same on every record object checked:
+
+| Field | type | createable | updateable | filterable | sortable | nillable | defaultedOnCreate | reference |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `IsDeleted` | boolean | false | false | true | true | false | true | |
+| `CreatedDate` | datetime | false | false | true | true | false | true | |
+| `CreatedById` | reference, length 18 | false | false | true | true | false | true | `referenceTo ["User"]`, `relationshipName CreatedBy` |
+| `LastModifiedDate` | datetime | false | false | true | true | false | true | |
+| `LastModifiedById` | reference, length 18 | false | false | true | true | false | true | `referenceTo ["User"]`, `relationshipName LastModifiedBy` |
+| `SystemModstamp` | datetime | false | false | true | true | false | true | |
+
+All six have `calculated false`, `autoNumber false`, `permissionable false`;
+`soapType` is `xsd:boolean`, `xsd:dateTime` or `tns:ID`. Order in the
+describe's `fields` array: `IsDeleted` right after `Id`/`MasterRecordId`, the
+five audit fields after the object's own fields, in the order
+`CreatedDate, CreatedById, LastModifiedDate, LastModifiedById, SystemModstamp`.
+Object flags on Account: `deletable`, `undeletable`, `replicateable`,
+`retrieveable`, `queryable` all true. Status: observed.
+
+### Writing an audit field
+
+POST and PATCH on `/sobjects/Account[/id]` with any of `CreatedDate`,
+`CreatedById`, `LastModifiedDate`, `SystemModstamp`, `IsDeleted` (and
+`LastModifiedById` by the same rule) answer HTTP 400:
+
+```json
+[{"message": "Unable to create/update fields: CreatedDate. Please check the security settings of this field and verify that it is read/write for your profile or permission set.", "errorCode": "INVALID_FIELD_FOR_INSERT_UPDATE", "fields": ["CreatedDate"]}]
+```
+
+With several, the names are joined with `, ` in the message in request order
+and listed in `fields`. The record is not written. Status: observed
+(`audit-field-not-writable.json`).
+
+### Timestamps
+
+| Fact | Status |
+| --- | --- |
+| Created: `CreatedDate`, `LastModifiedDate` and `SystemModstamp` are equal, to the second; the user columns are the running user | observed |
+| JSON form `2026-12-08T22:56:28.000+0000`; resolution one second | observed |
+| Deleting a record sets its `LastModifiedDate` and `SystemModstamp` to the delete time (Contact created 22:56:41, deleted 22:58:41: both 22:58:41); `LastModifiedById` unchanged | observed |
+| A cascaded child gets the same delete time as its root (all rows 23:02:08) | observed |
+| A live row whose lookup is cleared by a parent's delete (`Contact.ReportsToId`, SetNull) gets `LastModifiedDate` and `SystemModstamp` moved to the delete time | observed |
+| Adding a CampaignMember: the Campaign's `NumberOfContacts` goes 0 to 1 and its `SystemModstamp` moves (23:01:47 to 23:01:51), its `LastModifiedDate` stays 23:01:47 | observed |
+| Deleting the Account that held the member: the Campaign's `NumberOfContacts` goes back to 0 and its `SystemModstamp` moves again (23:02:08), `LastModifiedDate` stays | observed |
+| Deleting a child (Contact) does not touch the parent Account's timestamps; an Account PATCH sets both timestamps to the PATCH time | observed |
+
+### Account delete
+
+| Fact | Status |
+| --- | --- |
+| Account with a Contact, an open Opportunity, an OpportunityContactRole (Opportunity-Contact), a CampaignMember (via the Contact) and a Task (`WhatId` the Account): `DELETE` answers 204 and every one of them is deleted at the same instant (`IsDeleted true` in `queryAll`) | observed |
+| Account with a child Account (`ParentId`): `DELETE` of the parent answers 204; the child stays live with `ParentId` null and its timestamps moved to the delete time | observed |
+| Account with a closed-won Opportunity: 400 `DELETE_FAILED`, message `Your attempt to delete <Account Name> could not be completed because some opportunities in that account were closed won. The opportunities that could not be deleted are shown below.: <Opportunity Name>\n` | observed |
+| Account with a Case: 400 `DELETE_FAILED`, message `Your attempt to delete <Account Name> could not be completed because it is associated with the following cases.: <CaseNumber>\n` (CaseNumber is the 8-digit auto number) | observed |
+| After the closed-won Opportunity (deletable by itself, 204) or the Case is deleted, the Account deletes (204) | observed |
+| A Contract could not be tried: `Contract` is not a resource in this org (404) | observed |
+| Both error bodies have `"fields": []` | observed |
+| Contact deleted alone: 204, the Account is untouched, `queryAll` shows the Contact with `AccountId` still set | observed |
+| A Contact's lookup `ReportsToId` to a Contact that is deleted: the live Contact's `ReportsToId` is cleared | observed |
+| Deleted Task row read through `queryAll`: `WhatId` null | observed |
+| Campaign totals follow the CampaignMember delete (see above) | observed |
+| AccountShare with `Manual` row cause could not be created: the org's Account sharing default is Public Read/Write, and `Read` is "below organization levels" (400). So whether a manual share survives delete/undelete was not observed | observed |
+
+### Deleted records on read
+
+| Request on a deleted record | Result | Status |
+| --- | --- | --- |
+| `GET /sobjects/Contact/{id}` | 404 `NOT_FOUND`, `The requested resource does not exist` | observed |
+| `PATCH /sobjects/Contact/{id}` | 404 `ENTITY_IS_DELETED`, message `entity is deleted`, `fields []` | observed |
+| `DELETE /sobjects/Contact/{id}` | 404 `ENTITY_IS_DELETED`, same body | observed |
+| `POST /sobjects/Contact` with `AccountId` or `POST /sobjects/Opportunity` with `AccountId` of a deleted Account | 400 `ENTITY_IS_DELETED`, same body | observed |
+| `GET /query?q=SELECT Id FROM Contact WHERE Id='<deleted>'` | 200, `totalSize 0` | observed |
+| `GET /query` with `WHERE IsDeleted=true` | 200, `totalSize 0` | observed |
+| `GET /queryAll` the same | the deleted row, `IsDeleted true`, `AccountId` still set | observed |
+| `GET /queryAll?q=SELECT COUNT() FROM Account` | counts live and deleted rows (15) | observed |
+| `queryAll` with `(SELECT Id FROM Contacts)` under an Account | the subquery returns the deleted Contact | observed |
+| `queryAll` with a parent path (`Account.Name`) from a deleted Contact whose Account is live | the parent object is returned | observed |
+
+### queryAll paging and errors
+
+| Fact | Status |
+| --- | --- |
+| `GET /services/data/v65.0/queryAll?q=` returns `{totalSize, done, nextRecordsUrl, records}`, key order as `query` | observed |
+| `Sforce-Query-Options: batchSize=200`: the first page has 200 rows, the next page 2,000 | observed |
+| `nextRecordsUrl` is `/services/data/v65.0/query/<locator>-<offset>` even for a `queryAll` (not under `/queryAll/`); following it keeps the all-rows mode | observed |
+| `GET /queryAll/<locator>-<offset>` also works and returns a `nextRecordsUrl` under `/query/` | observed |
+| `GET /queryAll/` with a trailing slash and a query works | observed |
+| Bad locator: 400 `INVALID_QUERY_LOCATOR`, `bad id nonsense` | observed |
+| No `q`: 400 `MALFORMED_QUERY`, `A query string has to be specified` | observed |
+| Unknown object: 400 `INVALID_TYPE` with the usual three-line SOQL message | observed |
+| JSforce `query.scanAll(true)` and simple-salesforce `include_deleted=True` (which follows a locator through `/queryAll/<locator>`) and `sf data query --all-rows` all target this call | documented (public client docs and docstrings) |
+
+### updated and deleted
+
+`GET /sobjects/{Object}/updated/?start=&end=` and `.../deleted/?start=&end=`:
+
+| Fact | Status |
+| --- | --- |
+| `updated` body: `{"ids": [...], "latestDateCovered": "..."}` | observed (`updated.json`) |
+| `deleted` body: `{"deletedRecords": [{"deletedDate", "id"}], "earliestDateAvailable", "latestDateCovered"}`; each entry has `deletedDate` before `id` | observed (`deleted.json`) |
+| Entries are sorted by id ascending, not by date | observed |
+| `deleted` lists cascaded rows (Contact, Opportunity, OpportunityContactRole, CampaignMember and Task each listed on their own object) with the delete time of the root | observed |
+| `updated` omits deleted records and includes a live row changed by a SetNull clear | observed |
+| Date forms accepted: `2026-12-08T22:00:00Z`, `...00%2B00:00`, with or without seconds | observed |
+| `latestDateCovered` = `end` cut down to the minute (`04:54:30` gives `04:54:00`, `12:07:31` gives `12:07:00`). With `end` after 2026-12-08T04:55 the answer was always `04:55:00` while rows up to `end` were still returned; the cap is unexplained | observed (G30-04) |
+| Time format `YYYY-MM-DDThh:mm:ss.000+0000`; the SOAP forms use `Z` | observed / documented |
+| `earliestDateAvailable` `2026-11-27T21:30:00.000+0000` (about when the org was created, on the half hour) | observed |
+| `end` in the future: 200 | observed |
+| `start` after `end` or `start` equal `end`: 200 with empty `ids` / `deletedRecords` | observed |
+| `User` (not recyclable here): 200, `ids []` | observed |
+| Unknown object: 404 `NOT_FOUND`, `The requested resource does not exist` | observed |
+
+Errors, all HTTP 400 with the usual array:
+
+| Case | `errorCode` | `message` |
+| --- | --- | --- |
+| `start` missing | `MISSING_ARGUMENT` | `Missing 'start' date argument. This operation requires properly formatted 'start' and 'end' date/time parameters to be specified. Please consult the documentation for the format of these date/time fields.` |
+| `end` missing | `MISSING_ARGUMENT` | the same with `'end'` |
+| unparsable | `INVALID_DATE_FORMAT` | `Error parsing the 'start' date string. This operation requires properly formatted ...` (same tail; `'start'` is checked first) |
+| `start` more than 30 days before now (also when `end` is later) | `INVALID_REPLICATION_DATE` | `startDate cannot be more than 30 days ago` |
+| `start` before `earliestDateAvailable` (and within 30 days) | `INVALID_REPLICATION_DATE` | `startDate before org replication enabled date` |
+
+`updated-range-error.json` is the first `INVALID_REPLICATION_DATE` body. Status: observed.
+
+### Conditional headers
+
+On `GET /sobjects/Account/{id}` the response carries `ETag` and
+`Last-Modified` (RFC 1123, GMT, the record's `LastModifiedDate` to the
+second); the `Opportunity` row carried `Last-Modified` and no `ETag`.
+
+| Request | Result | Status |
+| --- | --- | --- |
+| ETag form | `"<44 base64 characters>="`, quoted, strong; when the response is gzip the CLI saw `--gzip` before the closing quote (`"...=--gzip"`); `Accept-Encoding: identity` shows the plain tag | observed |
+| The tag changes with each change of the record; two different records with the same history had the same tag (not a function of the id) | observed |
+| `GET` `If-None-Match: <etag>` | 304, empty body, `ETag` and `Last-Modified` present; also with the tag with the `--gzip` suffix removed | observed |
+| `GET` `If-None-Match: *` | 304 | observed |
+| `GET` `If-None-Match: W/<etag>` or another tag | 200 | observed |
+| `GET` `If-Modified-Since` equal to `Last-Modified` or later (within the past) | 304, only `Last-Modified` | observed |
+| `GET` `If-Modified-Since` one second before `Last-Modified` or older | 200 | observed |
+| `GET` `If-Modified-Since` later than the server clock, or not a date | 200 (ignored) | observed |
+| `GET` with `If-Match` or `If-Unmodified-Since` | 200 (ignored) | observed |
+| `PATCH` `If-Match: "abc"` | 412 `MATCH_PRECONDITION_FAILED`, `entity failed If-Match test on update`, `fields []`; the record is not changed | observed (`precondition-failed.json`) |
+| `PATCH` `If-Match: <current etag>` | 204 | observed |
+| `PATCH` `If-None-Match: *` | 412 `MATCH_PRECONDITION_FAILED`, `entity failed If-None-Match test on update` | observed |
+| `PATCH` `If-Unmodified-Since` earlier than `Last-Modified` | 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE`, `entity failed If-Unmodified-Since test on update` | observed |
+| `PATCH` `If-Unmodified-Since` later than the server clock | 400 `[{"errorCode": "BAD_HEADER", "message": "[If-Unmodified-Since]"}]` (key order `errorCode` first) | observed |
+| `PATCH` `If-Unmodified-Since` between `Last-Modified` and now | not tried (G30-06) | gap |
+| `DELETE` `If-Match: "abc"` | 204: the Contact was deleted; the header is ignored on DELETE | observed |
+| `DELETE` `If-Unmodified-Since` | not tried (the probe record was already deleted by the previous call) | gap (G30-06) |
+| `GET /sobjects/Account/describe` | `ETag: "8924025a"` (8 hex digits, quoted) and `Last-Modified` (the org's metadata change time); `If-None-Match` equal gives 304; `If-Modified-Since` at or after gives 304, older gives 200 | observed |
+| `HEAD` on a record | not captured (CLI error) | gap (G30-06) |
+
+### Limits
+
+`GET /services/data/v65.0/limits` answers 200 with 65 keys, in alphabetical
+order, each `{"Max": n, "Remaining": n}` except `PermissionSets`, which also
+has `"CreateCustom": {"Max", "Remaining"}`. The keys:
+
+`AnalyticsExternalDataSizeMB`, `CdpAiInferenceApiMonthlyLimit`,
+`ConcurrentAsyncGetReportInstances`, `ConcurrentEinsteinDataInsightsStoryCreation`,
+`ConcurrentEinsteinDiscoveryStoryCreation`, `ConcurrentSyncReportRuns`,
+`ContentDistBandwidthLimitMB`, `ContentDistViewLimit`, `ContentPublicationLimit`,
+`DailyAnalyticsDataflowJobExecutions`, `DailyAnalyticsUploadedFilesSizeMB`,
+`DailyApexCursorLimit`, `DailyApexCursorRowsLimit`, `DailyApexPCursorLimit`,
+`DailyApiRequests`, `DailyAsyncApexExecutions`, `DailyAsyncApexTests`,
+`DailyBulkApiBatches`, `DailyBulkV2QueryFileStorageMB`, `DailyBulkV2QueryJobs`,
+`DailyDataCloudCursorLimit`, `DailyDataCloudCursorRowsLimit`,
+`DailyDataCloudFlexCredits`, `DailyEinsteinDataInsightsStoryCreation`,
+`DailyEinsteinDiscoveryOptimizationJobRuns`, `DailyEinsteinDiscoveryPredictAPICalls`,
+`DailyEinsteinDiscoveryPredictionsByCDC`, `DailyEinsteinDiscoveryStoryCreation`,
+`DailyFunctionsApiCallLimit`, `DailyMetadataRetrievesWithDependencies`,
+`DailyServiceEmailAgentforceCalls`, `DailyStreamingApiEvents`, `DailyWorkflowEmails`,
+`DataStorageMB`, `ExternalServicesActiveObjects`, `ExternalServicesActiveOperations`,
+`ExternalServicesObjectProperties`, `ExternalServicesObjects`,
+`ExternalServicesOperations`, `ExternalServicesRegistrations`, `FileStorageMB`,
+`HourlyAsyncReportRuns`, `HourlyDashboardRefreshes`, `HourlyDashboardResults`,
+`HourlyDashboardStatuses`, `HourlyElevateAsyncReportRuns`,
+`HourlyElevateSyncReportRuns`, `HourlyLongTermIdMapping`,
+`HourlyManagedContentPublicRequests`, `HourlyODataCallout`,
+`HourlyShortTermIdMapping`, `HourlySyncReportRuns`, `HourlyTimeBasedWorkflow`,
+`MassEmail`, `MaxContentDocumentsLimit`, `MonthlyEinsteinDiscoveryStoryCreation`,
+`Package2VersionCreates`, `Package2VersionCreatesWithoutValidation`,
+`PermissionSets`, `PrivateConnectOutboundCalloutHourlyLimitMB`,
+`PublishCallbackUsageInApex`, `ScheduledFlowRunLimit`, `ScheduledPathRunLimit`,
+`SingleEmail`, `StreamingApiConcurrentClients`.
+
+Observed `Max`: `DailyApiRequests` 15,000, `DailyBulkApiBatches` 15,000,
+`DailyBulkV2QueryJobs` 10,000, `DataStorageMB` 10,640, `FileStorageMB` 1,024.
+`Remaining` for `DailyApiRequests` was `Max` minus the `api-usage` count in the
+header of the same response (12,254 against `api-usage=2746/15000`). Status:
+observed (`limits.json`, with `Remaining` for `DailyApiRequests` replaced by a
+synthetic value).
+
+`Sforce-Limit-Info: api-usage=2744/15000` is on every REST response seen: 200,
+201, 204, 304, 400, 404, 412, with the format `api-usage=<used>/<max>` and no
+per-app part (this call was made by the CLI's own connected app; Salesforce
+documents `;per-app-api-usage=17/250(appName=<name>)` for connected apps). The
+used count moved up and down by a few between consecutive calls (2849 then
+2845 then 2861): it is not strictly monotonic on the wire. Each call counted
+once (the `/limits` call included). Status: observed. The Python client reads
+the header with the pattern `api-usage=(\d+)/(\d+)` and an optional per-app part
+(`api_usage` attribute, documented in its docstring); JSforce exposes it as
+`conn.limitInfo`.
+
+### Bulk hard delete
+
+`POST /jobs/ingest` with `operation hardDelete` answers 400 `FEATURENOTENABLED`,
+`FeatureNotEnabled : hardDelete operation requires special user profile
+permission, please contact your system administrator`. Status: observed.
+
+### SOAP calls (documented, not captured)
+
+The partner SOAP API `undelete`, `emptyRecycleBin`, `getDeleted` and
+`getUpdated` envelopes in the test data are written from the WSDL element names
+(G30-01). The only SOAP response seen is the fault in `soap-undelete-fault.xml`:
+HTTP 500, `soapenv:Fault`, `faultcode sf:INVALID_SESSION_ID`, `faultstring
+INVALID_SESSION_ID: Invalid Session ID found in SessionHeader: Illegal Session`,
+and a `detail` with `sf:UnexpectedErrorFault` (`sf:exceptionCode`,
+`sf:exceptionMessage`). An envelope body that is not valid XML gives 500
+`soapenv:Client` fault `Content is not allowed in prolog.`. Status: observed.
+A SOAP call needs a real session id in `SessionHeader`; Authorization bearer
+is not accepted (observed).
+
+### Client support
+
+| Call | JSforce 3.11 | simple-salesforce | `sf` CLI |
+| --- | --- | --- | --- |
+| queryAll | `conn.query(q).scanAll(true)` (`scanAll` on the query) | `query`, `query_all`, `query_more`, `query_all_iter` with `include_deleted=True`; `query_more` follows `/queryAll/<locator>` | `sf data query --all-rows` |
+| updated | `conn.updated(type, start, end)` | `SFType.updated(start, end)` | none |
+| deleted | `conn.deleted(type, start, end)` | `SFType.deleted(start, end)` | none |
+| undelete | `conn.soap.undelete(ids)` (SOAP) | none | none (`sf data` has query, search, delete, no undelete) |
+| emptyRecycleBin | `conn.soap.emptyRecycleBin(ids)` (SOAP) | none | none |
+| limits | `conn.limits()`, `conn.limitInfo` | `sf.limits()`, `sf.api_usage` | via `sf api request rest /limits` |
+
+Status: documented from the installed typings and docstrings and the CLI's
+`--help`; not exercised against the org.
+
+## Decisions
+
+| ID | Question | Decision |
+| --- | --- | --- |
+| D30-01 | Where deleted rows live | Twin bin tables, `sc_bin.<same name>` per record table (design approach 2, maintainer) |
+| D30-02 | Account delete | Cascades Contacts and Opportunities into the bin, through the existing cascades their roles, line items, histories, campaign members; Tasks and Events whose `WhatId` is the Account too (maintainer; observed) |
+| D30-03 | Retention | 15 days from delete; `getDeleted`, `queryAll` and restore ignore older bin rows |
+| D30-04 | Limits | Counted and reported only; `REQUEST_LIMIT_EXCEEDED` is never returned (Plan 48) |
+| D30-05 | Audit fields on create | The server sets them; a client value is refused (D30-06). "Set audit fields upon create" is Plan 45 |
+| D30-06 | Writing an audit field or `IsDeleted` | HTTP 400, `errorCode INVALID_FIELD_FOR_INSERT_UPDATE`, `fields` the offered audit names in request order, message `Unable to create/update fields: <A, B>. Please check the security settings of this field and verify that it is read/write for your profile or permission set.`; on create and update; nothing is written. Composite and Collections items carry the same error object |
+| D30-07 | Describe flags | `IsDeleted`, `CreatedDate`, `CreatedById`, `LastModifiedDate`, `LastModifiedById`, `SystemModstamp`: createable false, updateable false, filterable true, sortable true, nillable false, defaultedOnCreate true; `CreatedById`, `LastModifiedById` reference User, length 18, `relationshipName` `CreatedBy` / `LastModifiedBy`; order as observed |
+| D30-08 | Timestamp resolution | Output at one-second resolution with `.000+0000`, as Salesforce; stored values may keep microseconds but `updated`, `deleted` and the conditional headers compare on the whole second |
+| D30-09 | Delete moves timestamps | A delete sets `LastModifiedDate` and `SystemModstamp` of the deleted row and of each cascaded row to the delete time; `LastModifiedById` stays. The bin row carries them |
+| D30-10 | SetNull on delete | A live row whose lookup is cleared by a delete gets `LastModifiedDate` and `SystemModstamp` set to the delete time |
+| D30-11 | System writes | Rollups, campaign totals and quote sync move `SystemModstamp` only, never `LastModifiedDate` or `LastModifiedById` (observed on Campaign). Resolves the design's open question |
+| D30-12 | Account delete blockers | (a) any closed-won Opportunity of the Account: 400 `DELETE_FAILED`, message `Your attempt to delete <Name> could not be completed because some opportunities in that account were closed won. The opportunities that could not be deleted are shown below.: <Opportunity Name>\n` (one `, `-joined name list for several); (b) any Case: 400 `DELETE_FAILED`, message `Your attempt to delete <Name> could not be completed because it is associated with the following cases.: <CaseNumber>\n`. Both with `fields []`, nothing deleted. Blockers apply to the objects SalesCompel has (no Contract). Open Opportunities, Contacts, child Accounts (`ParentId` cleared), Tasks and campaign members never block |
+| D30-13 | Reading a deleted row | `GET` by id: 404 `NOT_FOUND` `The requested resource does not exist`. `PATCH`, `DELETE`: 404 `ENTITY_IS_DELETED`, `entity is deleted`, `fields []`. Create or update that points a lookup at a deleted record: 400 `ENTITY_IS_DELETED`, same message |
+| D30-14 | queryAll results | Live rows with `IsDeleted false` and bin rows (15 days) with `IsDeleted true`; bin rows keep their lookup values (`AccountId` stays); `COUNT()` counts both; relationship subqueries and parent paths read live rows only (G30-08); `IsDeleted=true` in plain `query` returns nothing |
+| D30-15 | Paging | `nextRecordsUrl` is `/services/data/v65.0/query/<locator>-<offset>` for both `query` and `queryAll` (observed; this replaces the design's "continues under `/queryAll/`"); the locator remembers the all-rows mode; `/queryAll/<locator>-<offset>` is accepted too and answers the same. Bad locator: 400 `INVALID_QUERY_LOCATOR`, `bad id <locator>`. No `q`: 400 `MALFORMED_QUERY` `A query string has to be specified`. Page size follows the existing `query` rules |
+| D30-16 | updated body | `{"ids": [...], "latestDateCovered": "<ts>"}`; ids ascending; live rows with `SystemModstamp` in `[start, end]` that the user can see; a SetNull-cleared row is included; deleted rows never |
+| D30-17 | deleted body | `{"deletedRecords": [{"deletedDate", "id"}...], "earliestDateAvailable", "latestDateCovered"}`; sorted by id ascending; every bin row of that object (roots and cascaded) with `deletedDate` in range and not older than 15 days that the user could see; `deletedDate` is the delete time |
+| D30-18 | Range rules | Dates `YYYY-MM-DDThh:mm:ss[.fff](Z|±hh:mm)` (URL-encoded `+` as `%2B`). `start` missing or `end` missing: 400 `MISSING_ARGUMENT` (messages in Observation; `start` is checked first). Unparsable: 400 `INVALID_DATE_FORMAT` (message names the first bad argument). `start` earlier than now minus 30 days: 400 `INVALID_REPLICATION_DATE` `startDate cannot be more than 30 days ago`. `start` earlier than `earliestDateAvailable`: 400 `INVALID_REPLICATION_DATE` `startDate before org replication enabled date`. `end` in the future is allowed. `start` >= `end`: 200 with empty list. Unknown object: 404 `NOT_FOUND`. An object that is not replicable: 200, empty list |
+| D30-19 | latestDateCovered and earliestDateAvailable | `latestDateCovered` = the smaller of `end` and now, cut down to the minute (the unexplained 04:55 cap is not reproduced, G30-04). `earliestDateAvailable` = the tenant's creation time cut down to the minute (it never moves with the bin age); the 30-day rule is checked first |
+| D30-20 | Timestamp format in REST | `2026-12-08T22:56:28.000+0000` everywhere (as other datetime values); SOAP uses `2026-12-08T22:56:28.000Z` |
+| D30-21 | ETag on sObject rows | `ETag: "<base64 of sha256(id | SystemModstamp)>"` on every record `GET` (a strong quoted tag; SalesCompel does not append `--gzip`). The tag is opaque; clients may not parse it. `Last-Modified` on every record `GET` is `LastModifiedDate` as RFC 1123 GMT |
+| D30-22 | GET conditions | `If-None-Match` (a list, `*` matches any live row, `W/` prefix does not match): match gives 304 with `ETag` and `Last-Modified`, no body. Else `If-Modified-Since` (valid date not after now): `LastModifiedDate` at or before it gives 304 with `Last-Modified`. A date after now or not a date is ignored. `If-Match` and `If-Unmodified-Since` on `GET` are ignored (200) |
+| D30-23 | PATCH conditions | `If-Match` not equal to the current tag (a list; `*` always matches a live row): 412 `MATCH_PRECONDITION_FAILED` `entity failed If-Match test on update`, `fields []`. `If-None-Match` present with `*` or the current tag: 412 `MATCH_PRECONDITION_FAILED` `entity failed If-None-Match test on update`. `If-Unmodified-Since` earlier than `LastModifiedDate`: 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` `entity failed If-Unmodified-Since test on update`. `If-Unmodified-Since` later than now or not a date: 400 `[{"errorCode": "BAD_HEADER", "message": "[If-Unmodified-Since]"}]`. Checked before any write; nothing written on failure |
+| D30-24 | DELETE conditions | All four headers are ignored on `DELETE` (observed for `If-Match`; the others follow it, G30-06). This replaces the design's 412 on `DELETE` |
+| D30-25 | Describe conditions | `GET /sobjects/{Object}/describe` and `/sobjects` send `ETag` (quoted, from the metadata version) and `Last-Modified` (last metadata change); `If-None-Match` equal gives 304; `If-Modified-Since` at or after gives 304, older 200 |
+| D30-26 | /limits keys | All 65 keys above, each `{"Max", "Remaining"}`, `PermissionSets` with `CreateCustom`. `DailyApiRequests` is the real counter: `Max` is the tenant's `DailyApiRequests` setting (default 15,000 for a Base-reporting tenant, 100,000 for Enterprise and Unlimited-like editions: not enforced, D30-04), `Remaining` = `Max` minus today's count (UTC day), never below 0. Other keys: `Max` the value in `limits.json`, `Remaining` = `Max` except `DataStorageMB` and `FileStorageMB` which report 0 used (G30-07). `/limits` counts as one request |
+| D30-27 | Sforce-Limit-Info | `Sforce-Limit-Info: api-usage=<used>/<max>` on every REST response including 204, 304 and error responses and on SOAP responses; `used` is today's count after this request; no per-app part (G30-09); never decreases within a day |
+| D30-28 | SOAP endpoint | `POST /services/Soap/u/65.0` accepts `SessionHeader` carrying a SalesCompel access token. Any other operation: HTTP 500 fault `soapenv:Client` with `faultstring` `Operation <name> is not supported`. Bad or missing session: the observed `INVALID_SESSION_ID` fault (`soap-undelete-fault.xml`). Invalid XML: 500 `soapenv:Client` fault `Content is not allowed in prolog.` |
+| D30-29 | Undelete result | For each id in request order, a `result` with `errors`(message, statusCode) before `id` and `success`; a restored root gives `success true` with no `errors` (`soap-undelete-response.xml`). Restoring a root restores the rows deleted with it. Error codes (assumed, G30-02): not in the bin (live, purged or unknown) `UNDELETE_FAILED` `entity is not deleted`; a cascaded child alone `UNDELETE_FAILED` `Cannot undelete a record that was deleted with its parent. Undelete the parent first.`; a parent deleted or gone `UNDELETE_FAILED` `Cannot undelete because a parent record is deleted.`; no access `INSUFFICIENT_ACCESS_OR_READONLY` `insufficient access rights on object id`; a unique conflict `DUPLICATE_VALUE` with the existing duplicate-value message |
+| D30-30 | Manual shares | Not restored: delete drops them as today and undelete does not bring them back (assumed, G30-03). This replaces the design's conditional |
+| D30-31 | Hard delete | No hard delete in Plan 30. `POST /jobs/ingest` with `hardDelete` answers 400 `FEATURENOTENABLED` with the observed message until Plan 32 decides |
+| D30-32 | emptyRecycleBin result | A `result` per id in request order with `id` and `success`; for an id not in the bin `errors` with `statusCode INVALID_ID_FIELD`, `message not in recycle bin`; for no access `INSUFFICIENT_ACCESS_OR_READONLY`; at most 200 ids per call (assumed, G30-02) |
+| D30-33 | getDeleted and getUpdated SOAP | Same rules as D30-16 to D30-19 with element names in `soap-getdeleted-response.xml`, `soap-getupdated-response.xml`; SOAP date arguments are `xsd:dateTime` |
+| D30-34 | Hooked objects | Every object with a delete hook declares its undelete behavior (design, binding) |
+| D30-35 | Client surfaces | Acceptance covers JSforce `conn.query(...).scanAll(true)`, `conn.sobject(...).deleted/updated` (or `conn.deleted`, `conn.updated`), `conn.soap.undelete`, `conn.soap.emptyRecycleBin`, `conn.limits()` and `conn.limitInfo`; simple-salesforce `query_all(include_deleted=True)` and `SFType.updated/deleted`; `sf data query --all-rows`. No client but JSforce exposes undelete or empty |
+
+## Gaps
+
+| ID | Gap | What would settle it |
+| --- | --- | --- |
+| G30-01 | SOAP `undelete`, `emptyRecycleBin`, `getDeleted`, `getUpdated` envelopes were not captured (no session id for the agent); the test data follows the WSDL element names | a session id supplied by the maintainer, or a client run against the org with it |
+| G30-02 | No undelete was run: the error codes and messages for a cascaded child alone, a record whose parent is deleted, an id not in the bin, no access, and a duplicate are assumed (D30-29, D30-32); whether children and lookups cleared by SetNull come back on undelete is assumed (they do; the design relies on it) | an undelete in the org (SOAP or the Recycle Bin page) |
+| G30-03 | Manual share survival on undelete: the org's Account sharing default (Public Read/Write) refuses a manual share, so none could be tried | an org or object with a Private default |
+| G30-04 | `latestDateCovered` was capped at `2026-12-08T04:55:00` whatever `end` was later than that; the reason is unknown (replication lag?) | repeating on another day |
+| G30-05 | Salesforce `deleted` and `updated` window size beyond 30 days back was observed; the maximum span between `start` and `end` was not tried beyond 30 days | a 40-day-wide call within a young org |
+| G30-06 | `HEAD` on a record, `DELETE` with `If-Unmodified-Since`, and `PATCH` with `If-Unmodified-Since` between `Last-Modified` and now were not captured | another probe run |
+| G30-07 | `/limits` storage keys report no usage; `DataStorageMB`, `FileStorageMB` are not measured | a later plan |
+| G30-08 | queryAll: whether a parent path or relationship subquery returns a deleted parent, and a deleted child of a deleted parent, was not observed; SalesCompel reads live rows only | an observation with a deleted parent |
+| G30-09 | `Sforce-Limit-Info` per-app part (`per-app-api-usage=...`) never appeared (documented only) | a connected-app request in an org with a per-app limit |
+| G30-10 | Contract and the Salesforce rules that block an Account delete beyond closed-won Opportunities and Cases (for example Contracts, a Portal user, a parent of too many children) were not observed; Contract is not in this org | an org with those objects |
+| G30-11 | Deleting a Contact that has Cases or other blockers was not observed | another probe run |
+| G30-12 | The probe records remain in the org's Recycle Bin until the 15-day purge: `hardDelete` needs a permission the user lacks and `emptyRecycleBin` needs SOAP | the maintainer emptying the bin, or waiting 15 days |
+| G30-13 | The `ETag` is a hash of unknown inputs (the same tag on two records with the same change count); `--gzip` suffix not reproduced | none (opaque) |
+| G30-14 | Salesforce release notes since v65.0 were not reviewed (documentation host refused the fetch tool); no change to these APIs was seen on the wire | a manual read of the release notes |
+| G30-15 | The `IsDeleted` filter, `ALL ROWS`, in a Composite `query` subrequest is out of scope (Plan 31 records it) | Plan 31 |
+
+## Evidence
+
+- Commands: `sf api request rest` against `/limits`, `/sobjects/Account`,
+  `/sobjects/Account/describe`, `/sobjects/{Object}[/id]` (GET, POST, PATCH,
+  DELETE with the headers above), `/query`, `/queryAll`, `/queryAll/<locator>`,
+  `/sobjects/{Object}/updated/`, `/sobjects/{Object}/deleted/`,
+  `/jobs/ingest`, and `/services/Soap/u/65.0` (fault only). The CLI's `-f` file
+  form (`{"method","url","header","body":{"mode":"raw","raw":""}}`) was needed
+  for `DELETE`; a bare `DELETE` makes the CLI fail locally before sending.
+  Raw output kept outside the repository.
+- Test data in [`internal/platform/testdata/lifecycle/`](../../internal/platform/testdata/lifecycle):
+  `updated.json`, `deleted.json`, `updated-range-error.json`, `limits.json`,
+  `precondition-failed.json`, `audit-field-not-writable.json` (observed shapes,
+  synthetic ids; `limits.json` is the observed body with a synthetic
+  `DailyApiRequests.Remaining`), `soap-undelete-fault.xml` (observed
+  verbatim), and `soap-undelete-request.xml`, `soap-undelete-response.xml`,
+  `soap-empty-response.xml`, `soap-getdeleted-response.xml`,
+  `soap-getupdated-response.xml` (documented, G30-01).
+- OpenSpec change: [openspec/changes/plan-30-record-lifecycle](../../openspec/changes/plan-30-record-lifecycle).

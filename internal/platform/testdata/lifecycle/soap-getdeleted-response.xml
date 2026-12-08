@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <getDeletedResponse xmlns="urn:partner.soap.sforce.com">
+      <result>
+        <deletedRecords>
+          <deletedDate>2026-12-08T23:02:08.000Z</deletedDate>
+          <id>001xx000003DGb2AAG</id>
+        </deletedRecords>
+        <earliestDateAvailable>2026-11-27T21:30:00.000Z</earliestDateAvailable>
+        <latestDateCovered>2026-12-08T23:03:00.000Z</latestDateCovered>
+      </result>
+    </getDeletedResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

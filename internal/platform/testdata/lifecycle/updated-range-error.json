@@ -1,0 +1,6 @@
+[
+  {
+    "message": "startDate cannot be more than 30 days ago",
+    "errorCode": "INVALID_REPLICATION_DATE"
+  }
+]

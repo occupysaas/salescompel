@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <getUpdatedResponse xmlns="urn:partner.soap.sforce.com">
+      <result>
+        <ids>001xx000003DGb1AAG</ids>
+        <ids>001xx000003DGb3AAG</ids>
+        <latestDateCovered>2026-12-08T23:03:00.000Z</latestDateCovered>
+      </result>
+    </getUpdatedResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

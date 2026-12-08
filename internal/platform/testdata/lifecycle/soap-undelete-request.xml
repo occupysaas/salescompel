@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:partner.soap.sforce.com">
+  <soapenv:Header>
+    <urn:SessionHeader><urn:sessionId>SESSION_ID</urn:sessionId></urn:SessionHeader>
+  </soapenv:Header>
+  <soapenv:Body>
+    <urn:undelete>
+      <urn:ids>001xx000003DGb2AAG</urn:ids>
+      <urn:ids>003xx000004TmiQAAS</urn:ids>
+    </urn:undelete>
+  </soapenv:Body>
+</soapenv:Envelope>

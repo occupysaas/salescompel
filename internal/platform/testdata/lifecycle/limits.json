@@ -1,0 +1,266 @@
+{
+  "AnalyticsExternalDataSizeMB": {
+    "Max": 40960,
+    "Remaining": 40960
+  },
+  "CdpAiInferenceApiMonthlyLimit": {
+    "Max": 500000000,
+    "Remaining": 500000000
+  },
+  "ConcurrentAsyncGetReportInstances": {
+    "Max": 200,
+    "Remaining": 200
+  },
+  "ConcurrentEinsteinDataInsightsStoryCreation": {
+    "Max": 5,
+    "Remaining": 5
+  },
+  "ConcurrentEinsteinDiscoveryStoryCreation": {
+    "Max": 2,
+    "Remaining": 2
+  },
+  "ConcurrentSyncReportRuns": {
+    "Max": 20,
+    "Remaining": 20
+  },
+  "ContentDistBandwidthLimitMB": {
+    "Max": 51200,
+    "Remaining": 51200
+  },
+  "ContentDistViewLimit": {
+    "Max": 50000,
+    "Remaining": 50000
+  },
+  "ContentPublicationLimit": {
+    "Max": 2500,
+    "Remaining": 2500
+  },
+  "DailyAnalyticsDataflowJobExecutions": {
+    "Max": 60,
+    "Remaining": 60
+  },
+  "DailyAnalyticsUploadedFilesSizeMB": {
+    "Max": 51200,
+    "Remaining": 51200
+  },
+  "DailyApexCursorLimit": {
+    "Max": 10000,
+    "Remaining": 10000
+  },
+  "DailyApexCursorRowsLimit": {
+    "Max": 100000000,
+    "Remaining": 100000000
+  },
+  "DailyApexPCursorLimit": {
+    "Max": 200000,
+    "Remaining": 200000
+  },
+  "DailyApiRequests": {
+    "Max": 15000,
+    "Remaining": 14982
+  },
+  "DailyAsyncApexExecutions": {
+    "Max": 250000,
+    "Remaining": 250000
+  },
+  "DailyAsyncApexTests": {
+    "Max": 500,
+    "Remaining": 500
+  },
+  "DailyBulkApiBatches": {
+    "Max": 15000,
+    "Remaining": 15000
+  },
+  "DailyBulkV2QueryFileStorageMB": {
+    "Max": 976562,
+    "Remaining": 976562
+  },
+  "DailyBulkV2QueryJobs": {
+    "Max": 10000,
+    "Remaining": 10000
+  },
+  "DailyDataCloudCursorLimit": {
+    "Max": 10000,
+    "Remaining": 10000
+  },
+  "DailyDataCloudCursorRowsLimit": {
+    "Max": 100000000,
+    "Remaining": 100000000
+  },
+  "DailyDataCloudFlexCredits": {
+    "Max": 2147483647,
+    "Remaining": 2147483647
+  },
+  "DailyEinsteinDataInsightsStoryCreation": {
+    "Max": 1000,
+    "Remaining": 1000
+  },
+  "DailyEinsteinDiscoveryOptimizationJobRuns": {
+    "Max": 25,
+    "Remaining": 25
+  },
+  "DailyEinsteinDiscoveryPredictAPICalls": {
+    "Max": 50000,
+    "Remaining": 50000
+  },
+  "DailyEinsteinDiscoveryPredictionsByCDC": {
+    "Max": 500000,
+    "Remaining": 500000
+  },
+  "DailyEinsteinDiscoveryStoryCreation": {
+    "Max": 100,
+    "Remaining": 100
+  },
+  "DailyFunctionsApiCallLimit": {
+    "Max": 50000,
+    "Remaining": 50000
+  },
+  "DailyMetadataRetrievesWithDependencies": {
+    "Max": 25,
+    "Remaining": 25
+  },
+  "DailyServiceEmailAgentforceCalls": {
+    "Max": 5000,
+    "Remaining": 5000
+  },
+  "DailyStreamingApiEvents": {
+    "Max": 50000,
+    "Remaining": 50000
+  },
+  "DailyWorkflowEmails": {
+    "Max": 315,
+    "Remaining": 315
+  },
+  "DataStorageMB": {
+    "Max": 10640,
+    "Remaining": 10640
+  },
+  "ExternalServicesActiveObjects": {
+    "Max": 3000,
+    "Remaining": 3000
+  },
+  "ExternalServicesActiveOperations": {
+    "Max": 3000,
+    "Remaining": 3000
+  },
+  "ExternalServicesObjectProperties": {
+    "Max": 400000,
+    "Remaining": 400000
+  },
+  "ExternalServicesObjects": {
+    "Max": 10000,
+    "Remaining": 10000
+  },
+  "ExternalServicesOperations": {
+    "Max": 10000,
+    "Remaining": 10000
+  },
+  "ExternalServicesRegistrations": {
+    "Max": 700,
+    "Remaining": 700
+  },
+  "FileStorageMB": {
+    "Max": 1024,
+    "Remaining": 1024
+  },
+  "HourlyAsyncReportRuns": {
+    "Max": 1200,
+    "Remaining": 1200
+  },
+  "HourlyDashboardRefreshes": {
+    "Max": 200,
+    "Remaining": 200
+  },
+  "HourlyDashboardResults": {
+    "Max": 5000,
+    "Remaining": 5000
+  },
+  "HourlyDashboardStatuses": {
+    "Max": 999999999,
+    "Remaining": 999999999
+  },
+  "HourlyElevateAsyncReportRuns": {
+    "Max": 1200,
+    "Remaining": 1200
+  },
+  "HourlyElevateSyncReportRuns": {
+    "Max": 500,
+    "Remaining": 500
+  },
+  "HourlyLongTermIdMapping": {
+    "Max": 100000,
+    "Remaining": 100000
+  },
+  "HourlyManagedContentPublicRequests": {
+    "Max": 50000,
+    "Remaining": 50000
+  },
+  "HourlyODataCallout": {
+    "Max": 20000,
+    "Remaining": 20000
+  },
+  "HourlyShortTermIdMapping": {
+    "Max": 100000,
+    "Remaining": 100000
+  },
+  "HourlySyncReportRuns": {
+    "Max": 500,
+    "Remaining": 500
+  },
+  "HourlyTimeBasedWorkflow": {
+    "Max": 1000,
+    "Remaining": 1000
+  },
+  "MassEmail": {
+    "Max": 10,
+    "Remaining": 10
+  },
+  "MaxContentDocumentsLimit": {
+    "Max": 30000000,
+    "Remaining": 30000000
+  },
+  "MonthlyEinsteinDiscoveryStoryCreation": {
+    "Max": 500,
+    "Remaining": 500
+  },
+  "Package2VersionCreates": {
+    "Max": 6,
+    "Remaining": 6
+  },
+  "Package2VersionCreatesWithoutValidation": {
+    "Max": 500,
+    "Remaining": 500
+  },
+  "PermissionSets": {
+    "Max": 1500,
+    "Remaining": 1498,
+    "CreateCustom": {
+      "Max": 12,
+      "Remaining": 10
+    }
+  },
+  "PrivateConnectOutboundCalloutHourlyLimitMB": {
+    "Max": 0,
+    "Remaining": 0
+  },
+  "PublishCallbackUsageInApex": {
+    "Max": 5242880,
+    "Remaining": 5242880
+  },
+  "ScheduledFlowRunLimit": {
+    "Max": 250000,
+    "Remaining": 250000
+  },
+  "ScheduledPathRunLimit": {
+    "Max": 250000,
+    "Remaining": 250000
+  },
+  "SingleEmail": {
+    "Max": 15,
+    "Remaining": 15
+  },
+  "StreamingApiConcurrentClients": {
+    "Max": 20,
+    "Remaining": 20
+  }
+}
