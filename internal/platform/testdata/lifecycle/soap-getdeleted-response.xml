@@ -7,7 +7,7 @@
           <deletedDate>2026-12-08T23:02:08.000Z</deletedDate>
           <id>001xx000003DGb2AAG</id>
         </deletedRecords>
-        <earliestDateAvailable>2026-11-27T21:30:00.000Z</earliestDateAvailable>
+        <earliestDateAvailable>2026-11-20T10:15:00.000Z</earliestDateAvailable>
         <latestDateCovered>2026-12-08T23:03:00.000Z</latestDateCovered>
       </result>
     </getDeletedResponse>
