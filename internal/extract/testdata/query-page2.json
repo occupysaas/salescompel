@@ -1,0 +1,22 @@
+{
+  "totalSize": 3,
+  "done": true,
+  "records": [
+    {
+      "attributes": {
+        "type": "Account",
+        "url": "/services/data/v65.0/sobjects/Account/001000000000003AAA"
+      },
+      "Id": "001000000000003AAA",
+      "Name": "Example Three",
+      "Type": "Prospect",
+      "AnnualRevenue": 66.08,
+      "NumberOfEmployees": 0,
+      "IsBuyer": false,
+      "CreatedDate": "2026-03-04T05:06:07.000+0000",
+      "LastActivityDate": "2026-03-31",
+      "Phone": null,
+      "Owner": null
+    }
+  ]
+}

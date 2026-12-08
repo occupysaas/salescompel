@@ -1,0 +1,51 @@
+{
+  "totalSize": 3,
+  "done": false,
+  "nextRecordsUrl": "/services/data/v65.0/query/0r8000000000001AAA-2000",
+  "records": [
+    {
+      "attributes": {
+        "type": "Account",
+        "url": "/services/data/v65.0/sobjects/Account/001000000000001AAA"
+      },
+      "Id": "001000000000001AAA",
+      "Name": "Example One",
+      "Type": "Customer",
+      "AnnualRevenue": 1250000.5,
+      "NumberOfEmployees": 120,
+      "IsBuyer": false,
+      "CreatedDate": "2026-01-02T03:04:05.000+0000",
+      "LastActivityDate": "2026-01-31",
+      "Phone": null,
+      "Owner": {
+        "attributes": {
+          "type": "User",
+          "url": "/services/data/v65.0/sobjects/User/005000000000001AAA"
+        },
+        "Name": "Example Owner"
+      }
+    },
+    {
+      "attributes": {
+        "type": "Account",
+        "url": "/services/data/v65.0/sobjects/Account/001000000000002AAA"
+      },
+      "Id": "001000000000002AAA",
+      "Name": "Example Two",
+      "Type": null,
+      "AnnualRevenue": 0,
+      "NumberOfEmployees": null,
+      "IsBuyer": true,
+      "CreatedDate": "2026-02-03T04:05:06.000+0000",
+      "LastActivityDate": null,
+      "Phone": "555-0100",
+      "Owner": {
+        "attributes": {
+          "type": "User",
+          "url": "/services/data/v65.0/sobjects/User/005000000000001AAA"
+        },
+        "Name": "Example Owner"
+      }
+    }
+  ]
+}
