@@ -53,4 +53,6 @@ var Codes = map[string]string{
 	"field-not-exported":     "The metadata defines a field that the CSV file does not contain.",
 	"extractor-inaccessible": "The extractor could not read this.",
 	"file-orphan":            "A binary file has no row that refers to it.",
+	"value-unlisted":         "Values that are not in the field's picklist but are allowed.",
+	"package-column":         "The column belongs to a package that does not run, which is already reported.",
 }
