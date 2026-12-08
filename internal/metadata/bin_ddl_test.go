@@ -105,21 +105,22 @@ func TestBinTablesMatchLive(t *testing.T) {
 		if got := physicalColumns(t, p, BinTableSQL(o)); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s bin columns\n got %v\nwant %v", o.Name, got, want)
 		}
-		var foreign, unique, checks, indexes int
+		var foreign, tenantKey, unique, checks, indexes int
 		var notNull []string
 		var rls, force bool
 		if e = p.QueryRow(ctx, `SELECT
- (SELECT count(*) FROM pg_constraint WHERE conrelid=c.oid AND contype='f'),
+ (SELECT count(*) FROM pg_constraint WHERE conrelid=c.oid AND contype='f' AND NOT (confrelid='public.tenants'::regclass AND confdeltype='c' AND conkey=ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid=c.oid AND attname='tenant_id')]::smallint[])),
+ (SELECT count(*) FROM pg_constraint WHERE conrelid=c.oid AND contype='f' AND confrelid='public.tenants'::regclass AND confdeltype='c' AND conkey=ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid=c.oid AND attname='tenant_id')]::smallint[]),
  (SELECT count(*) FROM pg_index WHERE indrelid=c.oid AND indisunique AND NOT indisprimary),
  (SELECT count(*) FROM pg_constraint WHERE conrelid=c.oid AND contype IN ('c','u','x')),
  (SELECT count(*) FROM pg_index i WHERE i.indrelid=c.oid AND NOT i.indisunique AND (SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest(i.indkey) WITH ORDINALITY k(attnum,n) JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum=k.attnum) IN (ARRAY['tenant_id','deleted_date'],ARRAY['tenant_id','delete_root'])),
  ARRAY(SELECT attname::text FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped AND attnotnull ORDER BY attname),
  c.relrowsecurity,c.relforcerowsecurity
- FROM pg_class c WHERE c.oid=$1::regclass`, BinTableSQL(o)).Scan(&foreign, &unique, &checks, &indexes, &notNull, &rls, &force); e != nil {
+ FROM pg_class c WHERE c.oid=$1::regclass`, BinTableSQL(o)).Scan(&foreign, &tenantKey, &unique, &checks, &indexes, &notNull, &rls, &force); e != nil {
 			t.Fatal(o.Name, e)
 		}
-		if foreign != 0 || unique != 0 || checks != 0 || indexes != 2 || !rls || !force {
-			t.Fatalf("%s bin constraints: fk=%d unique=%d checks=%d indexes=%d rls=%v/%v", o.Name, foreign, unique, checks, indexes, rls, force)
+		if foreign != 0 || tenantKey != 1 || unique != 0 || checks != 0 || indexes != 2 || !rls || !force {
+			t.Fatalf("%s bin constraints: fk=%d tenant fk=%d unique=%d checks=%d indexes=%d rls=%v/%v", o.Name, foreign, tenantKey, unique, checks, indexes, rls, force)
 		}
 		if !reflect.DeepEqual(notNull, []string{"delete_root", "deleted_by_id", "deleted_date", "id", "tenant_id"}) {
 			t.Fatalf("%s bin NOT NULL columns %v", o.Name, notNull)

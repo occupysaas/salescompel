@@ -54,9 +54,11 @@ func TestMigrationOpportunitiesUpgrade(t *testing.T) {
 	if e = tx.Commit(ctx); e != nil {
 		t.Fatal(e)
 	}
-	objects := metadata.OpportunityObjects()
-	for _, o := range metadata.SetupObjects() {
-		if o.Name == "OpportunityStage" || o.Name == "OpportunityShare" {
+	// The seeded definitions, audit fields included (Plan 30).
+	var objects []metadata.Object
+	for _, o := range metadata.StandardObjects() {
+		switch o.Name {
+		case "Opportunity", "OpportunityContactRole", "OpportunityHistory", "OpportunityStage", "OpportunityShare":
 			objects = append(objects, o)
 		}
 	}

@@ -311,7 +311,10 @@ func TestMigrationProductsFieldsFollowCustomFields(t *testing.T) {
 	if e := p.QueryRow(ctx, order).Scan(&after); e != nil {
 		t.Fatal(e)
 	}
-	if want := append(append([]string{}, before...), "Pricebook2Id", "HasOpportunityLineItem", "CampaignId", "SyncedQuoteId"); !reflect.DeepEqual(after, want) {
+	// Plan 30 puts IsDeleted after Id and the other audit fields last.
+	want := append(append([]string{before[0], "IsDeleted"}, before[1:]...), "Pricebook2Id", "HasOpportunityLineItem", "CampaignId", "SyncedQuoteId",
+		"CreatedDate", "CreatedById", "LastModifiedDate", "LastModifiedById", "SystemModstamp")
+	if !reflect.DeepEqual(after, want) {
 		t.Errorf("order = %v, want %v", after, want)
 	}
 }

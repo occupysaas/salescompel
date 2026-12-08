@@ -33,6 +33,12 @@ func catalogRows(t *testing.T, p *pgxpool.Pool, tenant string) []string {
 	return out
 }
 
+// positionedFields are the catalog fields other than the Plan 30 audit
+// fields, with each field's position among them. Migration 20 inserts
+// IsDeleted after Id and so moves every later field's ordinal by one.
+const positionedFields = `(SELECT *,row_number() OVER(PARTITION BY tenant_id,object_id ORDER BY ordinal)-1 AS position FROM sc_catalog.fields
+ WHERE api_name NOT IN ('IsDeleted','CreatedDate','CreatedById','LastModifiedDate','LastModifiedById','SystemModstamp'))`
+
 func TestCatalogSeedParity(t *testing.T) {
 	p := testPool(t)
 	ctx := context.Background()
@@ -112,7 +118,7 @@ func TestMigrationFieldTypesUpgrade(t *testing.T) {
 		p.QueryRow(ctx, `SELECT (SELECT jsonb_agg(jsonb_build_array(id,name,compat_key,compat_key_canonical) ORDER BY id) FROM accounts)::text||
 			(SELECT jsonb_agg(jsonb_build_array(id,first_name,last_name,account_id) ORDER BY id) FROM contacts)::text||
 			(SELECT jsonb_agg(jsonb_build_array(id,name,f_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) ORDER BY id) FROM sc_records.o_0123456789abcdef0123456789abcdef)::text||
-			(SELECT jsonb_agg(jsonb_build_array(tenant_id,id,api_name,physical_column,ordinal) ORDER BY id) FROM sc_catalog.fields WHERE ordinal<4 AND api_name<>'OwnerId' AND object_id IN (SELECT id FROM sc_catalog.objects WHERE api_name IN ('Account','Contact') OR NOT standard))::text||
+			(SELECT jsonb_agg(jsonb_build_array(tenant_id,id,api_name,physical_column,position) ORDER BY id) FROM `+positionedFields+` f WHERE position<4 AND api_name<>'OwnerId' AND object_id IN (SELECT id FROM sc_catalog.objects WHERE api_name IN ('Account','Contact') OR NOT standard))::text||
 			(SELECT jsonb_agg(jsonb_build_array(tenant_id,revision) ORDER BY tenant_id) FROM sc_catalog.revisions)::text`).Scan(&out)
 		return out
 	}
@@ -142,11 +148,12 @@ func TestMigrationFieldTypesUpgrade(t *testing.T) {
 	if e != nil || f.Options.Kind != "Text" || f.Length != 80 || f.Label != "Notes" {
 		t.Fatalf("custom definition after upgrade: %v %#v", e, f)
 	}
-	if e := p.QueryRow(ctx, "SELECT definition FROM sc_catalog.fields WHERE tenant_id='t1' AND api_name='AccountId'").Scan(&raw); e != nil {
+	if e := p.QueryRow(ctx, "SELECT f.definition FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE f.tenant_id='t1' AND o.api_name='Contact' AND f.api_name='AccountId'").Scan(&raw); e != nil {
 		t.Fatal(e)
 	}
+	// Contact.AccountId cascades since Plan 30.
 	f, e = metadata.DecodeDefinition(raw)
-	if e != nil || f.Options.Kind != "Lookup" || f.Options.DeleteBehavior != "Restrict" || f.RelationshipName == nil || *f.RelationshipName != "Account" {
+	if e != nil || f.Options.Kind != "Lookup" || f.Options.DeleteBehavior != "Cascade" || f.RelationshipName == nil || *f.RelationshipName != "Account" {
 		t.Fatalf("AccountId after upgrade: %v %#v", e, f)
 	}
 	tx, _ := p.Begin(ctx)
@@ -212,7 +219,7 @@ func TestMigrationChildRelationshipBackfill(t *testing.T) {
 		var out string
 		p.QueryRow(ctx, `SELECT (SELECT jsonb_agg(jsonb_build_array(id,name) ORDER BY id) FROM accounts)::text||
 			(SELECT jsonb_agg(jsonb_build_array(id,last_name,account_id) ORDER BY id) FROM contacts)::text||
-			(SELECT jsonb_agg(jsonb_build_array(tenant_id,id,api_name,physical_column,ordinal) ORDER BY id) FROM sc_catalog.fields WHERE api_name IN ('Id','Name','Acct__c','AccountId') AND object_id IN (SELECT id FROM sc_catalog.objects WHERE api_name IN ('Account','Contact') OR NOT standard))::text||
+			(SELECT jsonb_agg(jsonb_build_array(tenant_id,id,api_name,physical_column,position) ORDER BY id) FROM `+positionedFields+` f WHERE api_name IN ('Id','Name','Acct__c','AccountId') AND object_id IN (SELECT id FROM sc_catalog.objects WHERE api_name IN ('Account','Contact') OR NOT standard))::text||
 			(SELECT jsonb_agg(jsonb_build_array(tenant_id,id,api_name,plural_label) ORDER BY api_name) FROM sc_catalog.objects WHERE NOT standard)::text`).Scan(&out)
 		return out
 	}

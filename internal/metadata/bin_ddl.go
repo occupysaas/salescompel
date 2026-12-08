@@ -9,9 +9,11 @@ import (
 
 // Every record table has a twin in schema sc_bin with the same name: the
 // live columns in the same types, without constraints other than NOT NULL on
-// tenant_id and id, plus the bin columns. The functions here own every DDL
-// change to a record table and apply it to both tables in the caller's
-// transaction. Migration 20 builds the same shape for the shared tables.
+// tenant_id and id and a cascading foreign key to the tenant, plus the bin
+// columns. The functions here own every DDL change to a record table and
+// apply it to both tables in the caller's transaction. Migration 20
+// (0020_record_lifecycle.sql) builds the same shape for the tables that
+// existed before it: a change to createBinTable must change it there too.
 
 // BinSchema holds the recycle-bin twins of the record tables.
 const BinSchema = "sc_bin"
@@ -27,7 +29,8 @@ const auditColumnsSQL = "created_date timestamptz NOT NULL DEFAULT now(),created
 
 // binColumnsSQL are the columns only bin rows carry.
 const binColumnsSQL = "ADD COLUMN deleted_date timestamptz NOT NULL,ADD COLUMN deleted_by_id varchar(18) NOT NULL," +
-	"ADD COLUMN delete_root varchar(18) NOT NULL,ADD COLUMN restore_links jsonb,ADD PRIMARY KEY(tenant_id,id)"
+	"ADD COLUMN delete_root varchar(18) NOT NULL,ADD COLUMN restore_links jsonb,ADD PRIMARY KEY(tenant_id,id)," +
+	"ADD FOREIGN KEY(tenant_id) REFERENCES public.tenants(id) ON DELETE CASCADE"
 
 // ColumnOp is one column change. Kind is add, drop, type or notnull. Type is
 // the bare column type. Constraint applies to the live table only and is
