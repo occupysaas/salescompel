@@ -24,9 +24,72 @@ export const dryRunSteps = [
 
 type Fixture = {
   args: { namespace: string; zipInputs: boolean };
-  expected: { verdict: string; codes: string[]; exit: number };
+  expected: {
+    verdict: string;
+    codes: string[];
+    exit: number;
+    rows?: Record<string, number>;
+  };
 };
-type Item = { code?: string; severity?: string; classification?: string };
+type Item = {
+  area?: string;
+  type?: string;
+  name?: string;
+  rows?: number | null;
+  code?: string;
+  severity?: string;
+  classification?: string;
+};
+type Report = { verdict: string; items: Item[] };
+
+// firstLine keeps the first stderr line for a failure note, with anything
+// that looks like a URL or user@host replaced, so no connection detail leaks.
+export function firstLine(stderr: string) {
+  const line = stderr.split("\n").find((l) => l.trim() !== "") ?? "";
+  return line
+    .replace(/\b\w+:\/\/\S+/g, "<redacted>")
+    .replace(/\S+@\S+/g, "<redacted>")
+    .slice(0, 200);
+}
+
+// compareReport names the differences between a report and expected.json by
+// code, object name and count only, never by message or value.
+export function compareReport(
+  name: string,
+  f: Fixture["expected"],
+  report: Report,
+) {
+  const failures: string[] = [];
+  if (report.verdict !== f.verdict) {
+    failures.push(`${name}: verdict ${report.verdict}`);
+  }
+  const got = new Set(report.items.map((i) => i.code).filter(Boolean));
+  for (const code of f.codes) {
+    if (!got.has(code)) failures.push(`${name}: missing code ${code}`);
+  }
+  for (const item of report.items) {
+    if (!item.code) continue;
+    const hard =
+      item.severity === "blocker" || item.classification === "invalid";
+    if (hard && !f.codes.includes(item.code)) {
+      failures.push(
+        `${name}: unexpected ${item.severity} ${item.classification} ${item.code}`,
+      );
+    }
+  }
+  for (const [object, want] of Object.entries(f.rows ?? {})) {
+    const item = report.items.find(
+      (i) =>
+        i.area === "data" &&
+        i.type === "Object" &&
+        i.name === object &&
+        typeof i.rows === "number",
+    );
+    const rows = item?.rows ?? -1;
+    if (rows !== want) failures.push(`${name}: ${object} rows ${rows}`);
+  }
+  return failures;
+}
 
 const FIXTURES = join(ROOT, "compat/fixtures/plan-44");
 
@@ -81,20 +144,22 @@ export async function dryRunFlows(c: GateContext, o: { passed: Passed }) {
   const tenant = c.tenants.first;
   const run = async (args: string[], env: NodeJS.ProcessEnv = {}) => {
     let stdout = "";
+    let stderr = "";
     const r = await runCommand(
       {
         executable: args[0],
         argv: args.slice(1),
         cwd: ROOT,
         env: { ...c.env, MIGRATION_DATABASE_URL: c.database, ...env },
-        privateOutput: (out) => {
+        privateOutput: (out, err) => {
           stdout = out;
+          stderr = err;
         },
       },
       c.processes,
       "oauth",
     );
-    return { exit: r.exitCode, complete: r.complete, stdout };
+    return { exit: r.exitCode, complete: r.complete, stdout, stderr };
   };
   const counts = async () => {
     const r = await run(
@@ -145,32 +210,30 @@ export async function dryRunFlows(c: GateContext, o: { passed: Passed }) {
       if (f.args.namespace) argv.push("--namespace", f.args.namespace);
       argv.push(...(await inputsFor(dir, f, tmp)));
       const r = await run(argv);
+      const reportPath = join(tmp, "report", "report.json");
+      const report = await readFile(reportPath, "utf8")
+        .then((b) => JSON.parse(b) as Report)
+        .catch(() => undefined);
       if (!r.complete || r.exit !== f.expected.exit) {
-        failures.push(`${name}: exit ${r.exit}, want ${f.expected.exit}`);
+        const note = `${name}: exit ${r.exit}, want ${f.expected.exit}`;
+        if (r.complete && [0, 2, 3].includes(r.exit ?? -1) && report) {
+          failures.push(note, ...compareReport(name, f.expected, report));
+        } else {
+          failures.push(`${note}: ${firstLine(r.stderr)}`);
+        }
         continue;
       }
-      const report = JSON.parse(
-        await readFile(join(tmp, "report", "report.json"), "utf8"),
-      ) as { verdict: string; items: Item[] };
-      if (report.verdict !== f.expected.verdict) {
-        failures.push(`${name}: verdict ${report.verdict}`);
+      if (!report) {
+        failures.push(`${name}: no report.json`);
+        continue;
       }
-      const got = new Set(report.items.map((i) => i.code).filter(Boolean));
-      for (const code of f.expected.codes) {
-        if (!got.has(code)) failures.push(`${name}: missing code ${code}`);
-      }
-      for (const item of report.items) {
-        const hard =
-          item.severity === "blocker" || item.classification === "invalid";
-        if (hard && !f.expected.codes.includes(item.code ?? "")) {
-          failures.push(`${name}: unexpected ${item.severity} ${item.code}`);
-        }
-      }
+      failures.push(...compareReport(name, f.expected, report));
     }
   } finally {
     await rm(base, { recursive: true, force: true });
   }
-  // Fixture names only: the failures never carry record values.
+  // Fixture names, codes, object names and counts only: the failures never
+  // carry record values or report messages.
   assert.deepEqual(failures, [], "dry-run fixtures");
   o.passed("dry-run-fixtures", "import");
 

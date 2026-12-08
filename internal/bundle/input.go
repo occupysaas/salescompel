@@ -47,6 +47,9 @@ type Input struct {
 	Problems []Problem
 
 	archives []*zip.ReadCloser
+	// objectKeys maps a lower-cased object name to its key in Objects, so
+	// parts whose names differ only in case merge into one object.
+	objectKeys map[string]string
 }
 
 type ObjectFile struct {
@@ -66,7 +69,7 @@ func Open(paths []string, lim Limits) (*Input, error) {
 	if lim.MaxRatio <= 0 {
 		lim.MaxRatio = DefaultLimits.MaxRatio
 	}
-	in := &Input{Objects: make(map[string]*ObjectFile), Binaries: make(map[string]Entry)}
+	in := &Input{Objects: make(map[string]*ObjectFile), Binaries: make(map[string]Entry), objectKeys: make(map[string]string)}
 	for _, source := range paths {
 		if err := in.addSource(source, lim, len(paths) > 1); err != nil {
 			in.Close()
@@ -74,6 +77,22 @@ func Open(paths []string, lim Limits) (*Input, error) {
 		}
 	}
 	return in, nil
+}
+
+// object returns the object named name, ignoring case, creating it on first
+// sight. The first spelling seen is kept as its name and key.
+func (in *Input) object(name string) *ObjectFile {
+	if in.objectKeys == nil {
+		in.objectKeys = make(map[string]string)
+	}
+	key := strings.ToLower(name)
+	if first, ok := in.objectKeys[key]; ok {
+		return in.Objects[first]
+	}
+	o := &ObjectFile{Name: name}
+	in.objectKeys[key] = name
+	in.Objects[name] = o
+	return o
 }
 
 // Close releases all ZIP archives opened by this Input.
@@ -89,7 +108,8 @@ func (in *Input) Close() error {
 }
 
 func (in *Input) addSource(source string, lim Limits, multiple bool) error {
-	st, err := os.Lstat(source)
+	// The path the user passed may be a symlink; entries inside it may not.
+	st, err := os.Stat(source)
 	if err != nil {
 		return err
 	}
@@ -132,12 +152,7 @@ func (in *Input) addSource(source string, lim Limits, multiple bool) error {
 		switch {
 		case src.Kind == KindBundle && e.Path == "manifest.json":
 		case dir == csvDir && strings.EqualFold(path.Ext(base), ".csv") && len(base) > 4:
-			name := base[:len(base)-4]
-			o := in.Objects[name]
-			if o == nil {
-				o = &ObjectFile{Name: name}
-				in.Objects[name] = o
-			}
+			o := in.object(base[:len(base)-4])
 			o.Parts = append(o.Parts, e)
 			hasCSV = true
 		case src.Kind == KindBundle && strings.HasPrefix(dir, "metadata/"):

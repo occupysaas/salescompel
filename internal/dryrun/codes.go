@@ -4,18 +4,18 @@ package dryrun
 var Codes = map[string]string{
 	// Input validation.
 	"path-unsafe":           "The entry path is not safe to read.",
-	"path-duplicate":        "Two entries differ only by letter case.",
+	"path-duplicate":        "Two entries have the same path, ignoring letter case.",
 	"size-limit":            "The entry is larger or more compressed than the limits allow.",
 	"archive-corrupt":       "The archive or one of its entries is damaged.",
 	"encoding-not-utf8":     "The text is not UTF-8 or contains NUL bytes.",
 	"csv-malformed":         "The CSV file is malformed.",
-	"manifest-invalid":      "The bundle manifest is missing or invalid.",
+	"manifest-invalid":      "The bundle's manifest.json is not valid.",
 	"hash-mismatch":         "A file does not match the hash or size in the manifest.",
 	"file-missing":          "A file is missing.",
 	"file-unlisted":         "A file is not listed in the manifest.",
 	"folder-unknown":        "The entry is outside the folders a bundle may hold.",
 	"input-empty":           "The input contains nothing to read.",
-	"object-split-mismatch": "The file name does not map to one object.",
+	"object-split-mismatch": "Parts of one object have different headers.",
 	"metadata-invalid":      "The metadata failed validation.",
 	"metadata-missing":      "No metadata was given, so code, flows, formulas and validation rules cannot be detected.",
 

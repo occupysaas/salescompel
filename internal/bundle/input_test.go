@@ -204,3 +204,42 @@ func TestSharedZIPEntries(t *testing.T) {
 		t.Fatalf("reading after Close: got %v, want os.ErrClosed", err)
 	}
 }
+
+func TestOpenFollowsSymlinkedInput(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "export.zip")
+	if err := os.Symlink(archive(t, sample{"Account.csv", "Id"}), link); err != nil {
+		t.Fatal(err)
+	}
+	in := opened(t, Limits{}, link)
+	defer in.Close()
+	if len(in.Problems) != 0 || in.Kind != KindExport || in.Objects["Account"] == nil {
+		t.Fatalf("%+v", in)
+	}
+}
+
+func TestMultiPartMergeIgnoresCase(t *testing.T) {
+	paths := []string{archive(t, sample{"Account.csv", "first"}), archive(t, sample{"account.csv", "second"})}
+	in := opened(t, Limits{}, paths...)
+	defer in.Close()
+	o := in.Objects["Account"]
+	if len(in.Problems) != 0 || len(in.Objects) != 1 || o == nil || o.Name != "Account" || len(o.Parts) != 2 {
+		t.Fatalf("%+v", in.Objects)
+	}
+}
+
+func TestOpenFollowsSymlinkedFolder(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "export")
+	if err := os.Symlink(folder(t, sample{"Account.csv", "Id"}), link); err != nil {
+		t.Fatal(err)
+	}
+	in := opened(t, Limits{}, link)
+	defer in.Close()
+	if len(in.Problems) != 0 || in.Kind != KindCSV || in.Objects["Account"] == nil {
+		t.Fatalf("%+v", in)
+	}
+	r, err := in.Objects["Account"].Parts[0].Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Close()
+}

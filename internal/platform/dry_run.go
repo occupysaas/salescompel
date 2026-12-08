@@ -63,38 +63,51 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	}
 	metadataGiven := len(data) > 0 || invalid != ""
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	snap, check, err := s.dryRunRead(ctx, o.Tenant, rest, invalid, len(data) > 0)
 	if err != nil {
 		return dryrun.Report{}, err
 	}
-	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", o.Tenant); err != nil {
-		return dryrun.Report{}, err
-	}
-	var exists bool
-	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM public.tenants WHERE id=$1)", o.Tenant).Scan(&exists); err != nil {
-		return dryrun.Report{}, err
-	}
-	if !exists {
-		return dryrun.Report{}, errors.New("unknown tenant")
-	}
-	snap, err := metadata.LoadSnapshot(ctx, tx, o.Tenant)
-	if err != nil {
-		return dryrun.Report{}, err
-	}
-	check := metadeploy.CheckResult{ErrorMessage: invalid}
-	if invalid == "" && len(data) > 0 {
-		// User "" : the check needs no user.
-		if check, err = (&metadeploy.Engine{Pool: s.pool}).Check(ctx, tx, o.Tenant, "", rest); err != nil {
-			return dryrun.Report{}, err
-		}
-	}
+	// The transaction is closed: everything below reads the inputs and the
+	// in-memory snapshot and check result only.
 	view := dryrun.ClassifyMetadata(check, code, namespace, recordsExist(in))
 	items := append([]dryrun.Item{}, view.Items...)
 	items = append(items, dryrun.ClassifyData(in, dryrun.Target{Catalog: snap, Meta: view}, metadataGiven)...)
 	items = append(items, dryrun.ClassifyFiles(in)...)
 	items = append(items, dryrun.ProblemItems(in.Problems)...)
 	return dryrun.Build(items, dryrun.Meta{Now: o.Now, Version: o.Version, Commit: o.Commit, Tenant: o.Tenant, Inputs: in.Sources, MetadataGiven: metadataGiven}), nil
+}
+
+// dryRunRead loads the tenant's catalog and checks the metadata in one
+// read-only transaction, which it rolls back before returning, so the long
+// data scan that follows holds no snapshot open.
+func (s *Store) dryRunRead(ctx context.Context, tenant string, rest []byte, invalid string, haveData bool) (metadata.Snapshot, metadeploy.CheckResult, error) {
+	check := metadeploy.CheckResult{ErrorMessage: invalid}
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return metadata.Snapshot{}, check, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
+		return metadata.Snapshot{}, check, err
+	}
+	var exists bool
+	if err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM public.tenants WHERE id=$1)", tenant).Scan(&exists); err != nil {
+		return metadata.Snapshot{}, check, err
+	}
+	if !exists {
+		return metadata.Snapshot{}, check, errors.New("unknown tenant")
+	}
+	snap, err := metadata.LoadSnapshot(ctx, tx, tenant)
+	if err != nil {
+		return metadata.Snapshot{}, check, err
+	}
+	if invalid == "" && haveData {
+		// User "" : the check needs no user.
+		if check, err = (&metadeploy.Engine{Pool: s.pool}).Check(ctx, tx, tenant, "", rest); err != nil {
+			return metadata.Snapshot{}, check, err
+		}
+	}
+	return snap, check, nil
 }
 
 // readMetadataFile reads the --metadata ZIP, capped at mdapi's compressed

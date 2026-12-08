@@ -7,12 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"salescompel/internal/bundle"
@@ -73,14 +71,16 @@ func importWith(ctx context.Context, run dryRunFunc, args []string, out io.Write
 }
 
 // importEntry validates the flags, then opens the operator store. It has no
-// timeout: a dry run over a large export takes as long as it takes.
+// timeout: a dry run over a large export takes as long as it takes. It
+// installs no signal handler, so Ctrl-C ends the process at once: the run is
+// read-only and the reports are written by rename, so nothing is left half
+// done.
 func importEntry(args []string, out io.Writer) (int, error) {
 	a, err := parseImport(args)
 	if err != nil {
 		return 1, err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	ctx := context.Background()
 	s, err := platform.OpenOperator(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
 	if err != nil {
 		return 1, err

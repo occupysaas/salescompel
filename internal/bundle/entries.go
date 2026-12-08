@@ -47,11 +47,16 @@ func (w *entryWalk) accept(name string, mode fs.FileMode) bool {
 }
 
 func (w *entryWalk) folder() error {
-	return filepath.WalkDir(w.source, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || p == w.source {
+	// The folder the user passed may be a symlink; entries inside it may not.
+	root, err := filepath.EvalSymlinks(w.source)
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || p == root {
 			return err
 		}
-		rel, err := filepath.Rel(w.source, p)
+		rel, err := filepath.Rel(root, p)
 		if err != nil {
 			return err
 		}
@@ -74,7 +79,7 @@ func (w *entryWalk) folder() error {
 			return nil
 		}
 		w.entries = append(w.entries, Entry{Input: w.source, Path: name, Size: st.Size(), Open: func() (io.ReadCloser, error) {
-			f, err := os.OpenInRoot(w.source, rel)
+			f, err := os.OpenInRoot(root, rel)
 			if err != nil {
 				return nil, err
 			}
