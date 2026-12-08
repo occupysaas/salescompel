@@ -1,0 +1,297 @@
+package dryrun
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadeploy"
+)
+
+// FieldSet holds an object's fields. The key is the lower-case field name.
+type FieldSet map[string]FieldDef
+
+// FieldDef is what a data check needs to know about a field. Values lists
+// every picklist value the metadata names and Inactive the ones among them
+// marked inactive.
+type FieldDef struct {
+	Name                     string // API name as written in the metadata
+	Type                     string
+	Length, Precision, Scale int
+	Values, Inactive         []string
+	Restricted, Stored       bool
+}
+
+// MetadataView is the classified metadata and what it adds to the target schema.
+type MetadataView struct {
+	Items    []Item
+	Objects  map[string]FieldSet // objects the metadata would create or that exist only as stored; key lower-case
+	Computed map[string]bool     // "object.field" lower-case: formula, Summary, other stored types
+	Package  map[string]bool     // namespaces seen
+	// StoredObjects are objects in Objects that the metadata does not create:
+	// stored whole or known only through children. Key lower-case.
+	StoredObjects map[string]bool
+}
+
+const appliedMessage = "Applied by the metadata deploy."
+
+// childElements maps the elements an object file keeps as children to their
+// metadata types.
+var childElements = map[string]string{
+	"validationRules": "ValidationRule", "listViews": "ListView", "compactLayouts": "CompactLayout",
+	"webLinks": "WebLink", "fieldSets": "FieldSet", "businessProcesses": "BusinessProcess",
+	"sharingReasons": "SharingReason",
+}
+
+// ClassifyMetadata classifies the components Check reported and the source
+// code components SplitCode took out of the ZIP.
+func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
+	v := MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}
+	if r.ErrorMessage != "" {
+		v.add(Item{Area: "metadata", Classification: Invalid, Severity: Blocker, Code: "metadata-invalid", Message: r.ErrorMessage})
+		return v
+	}
+	all := slices.Clone(r.Components)
+	for _, c := range code {
+		all = append(all, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+	}
+	seen := map[string]bool{}
+	for _, c := range all {
+		seen[c.Component.Type+"/"+c.Component.FullName] = true
+	}
+	createdObjects := map[string]bool{}
+	packages := map[string]int{}
+	var order []string
+	for _, c := range all {
+		cp := c.Component
+		if c.Outcome == metadeploy.OutcomeFailed {
+			v.failed(c)
+			continue
+		}
+		if ns := namespaceOf(cp); ns != "" && !strings.EqualFold(ns, namespace) {
+			if packages[ns] == 0 {
+				order = append(order, ns)
+			}
+			packages[ns]++
+			v.Package[ns] = true
+			continue
+		}
+		v.collect(c)
+		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
+			createdObjects[strings.ToLower(cp.FullName)] = true
+		}
+		v.classify(c, hasData)
+		if cp.Type == "CustomObject" {
+			v.children(cp, seen, hasData)
+		}
+	}
+	for k := range v.Objects {
+		if !createdObjects[k] {
+			v.StoredObjects[k] = true
+		}
+	}
+	for _, ns := range order {
+		rows := packages[ns]
+		v.add(Item{Area: "metadata", Type: "InstalledPackage", Name: ns, Classification: Unsupported, Severity: Blocker, Code: "package-not-run", Rows: &rows})
+	}
+	return v
+}
+
+func (v *MetadataView) add(it Item) {
+	if it.Message == "" {
+		it.Message = Codes[it.Code]
+	}
+	v.Items = append(v.Items, it)
+}
+
+func (v *MetadataView) failed(c metadeploy.Checked) {
+	cp := c.Component
+	it := Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Invalid, Severity: Blocker, Code: "metadata-invalid"}
+	m := mdapi.DeployMessage{}
+	if len(c.Messages) > 0 {
+		m = c.Messages[0]
+		for _, x := range c.Messages {
+			if !x.Success {
+				m = x
+				break
+			}
+		}
+	}
+	it.Message = m.Problem
+	if m.LineNumber > 0 {
+		it.Line = &m.LineNumber
+	}
+	if m.ColumnNumber > 0 {
+		it.Column = &m.ColumnNumber
+	}
+	v.add(it)
+}
+
+func (v *MetadataView) fromRule(cp mdapi.Component, r rule, hasData func(string) bool) {
+	sev := r.Severity
+	if sev == "" {
+		sev = Warning
+		if hasData != nil && hasData(cp.FullName) {
+			sev = Blocker
+		}
+	}
+	v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: r.Class, Severity: sev, Code: r.Code})
+}
+
+func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool) {
+	cp := c.Component
+	if c.Outcome == metadeploy.OutcomeApplied {
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: appliedMessage})
+		return
+	}
+	if cp.Type == "Profile" && len(c.StoredElements) > 0 {
+		var login, other []*mdapi.Node
+		for _, e := range c.StoredElements {
+			if slices.Contains(loginElements, e) {
+				login = append(login, &mdapi.Node{Name: e})
+			} else {
+				other = append(other, &mdapi.Node{Name: e})
+			}
+		}
+		if len(login) > 0 {
+			v.fromRule(cp, match(cp.Type, cp.FullName, &mdapi.Node{Name: cp.Type, Children: login}), hasData)
+		}
+		if len(other) > 0 || len(login) == 0 {
+			v.fromRule(cp, match(cp.Type, cp.FullName, &mdapi.Node{Name: cp.Type, Children: other}), hasData)
+		}
+		return
+	}
+	v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+}
+
+// children classifies what an object file keeps inside itself, whether the
+// object exists in SalesCompel (Account) or is stored whole (Case).
+func (v *MetadataView) children(obj mdapi.Component, seen map[string]bool, hasData func(string) bool) {
+	if obj.Node == nil {
+		return
+	}
+	overrides := 0
+	for _, n := range obj.Node.Children {
+		if n.Name == "actionOverrides" {
+			overrides++
+			continue
+		}
+		kind := childElements[n.Name]
+		isField := n.Name == "fields"
+		if kind == "" && !isField {
+			continue
+		}
+		if isField {
+			kind = "CustomField"
+		}
+		name := obj.FullName + "." + n.Value("fullName")
+		key := kind + "/" + name
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		cp := mdapi.Component{Type: kind, FullName: name, FileName: obj.FileName, Parent: obj.FullName, Node: n}
+		if isField {
+			v.field(obj.FullName, n.Value("fullName"), n, false)
+			if r := match(kind, name, n); r.Code != "field-type-stored" {
+				v.fromRule(cp, r, hasData)
+			}
+			continue
+		}
+		v.fromRule(cp, match(kind, name, n), hasData)
+	}
+	if key := "ActionOverride/" + obj.FullName; overrides > 0 && !seen[key] {
+		seen[key] = true
+		v.fromRule(mdapi.Component{Type: "ActionOverride", FullName: obj.FullName, FileName: obj.FileName, Parent: obj.FullName}, match("ActionOverride", obj.FullName, nil), hasData)
+	}
+}
+
+// collect records what the component adds to the target schema.
+func (v *MetadataView) collect(c metadeploy.Checked) {
+	cp := c.Component
+	switch cp.Type {
+	case "CustomObject":
+		v.object(cp.FullName)
+	case "CustomField":
+		obj, field, ok := strings.Cut(cp.FullName, ".")
+		if !ok {
+			return
+		}
+		v.field(obj, field, cp.Node, c.Outcome == metadeploy.OutcomeStored)
+	}
+}
+
+func (v *MetadataView) object(name string) FieldSet {
+	k := strings.ToLower(name)
+	if v.Objects[k] == nil {
+		v.Objects[k] = FieldSet{}
+	}
+	return v.Objects[k]
+}
+
+func (v *MetadataView) field(obj, name string, n *mdapi.Node, stored bool) {
+	d := fieldDef(n)
+	d.Stored = stored
+	d.Name = name
+	v.object(obj)[strings.ToLower(name)] = d
+	if stored || (n != nil && (n.Value("formula") != "" || d.Type == "Summary")) {
+		v.Computed[strings.ToLower(obj+"."+name)] = true
+	}
+}
+
+func fieldDef(n *mdapi.Node) FieldDef {
+	var d FieldDef
+	if n == nil {
+		return d
+	}
+	d.Type = n.Value("type")
+	d.Length, _ = strconv.Atoi(n.Value("length"))
+	d.Precision, _ = strconv.Atoi(n.Value("precision"))
+	d.Scale, _ = strconv.Atoi(n.Value("scale"))
+	if vs := n.Child("valueSet"); vs != nil {
+		d.Restricted = vs.Value("restricted") == "true"
+		if def := vs.Child("valueSetDefinition"); def != nil {
+			for _, x := range def.Children {
+				if x.Name != "value" {
+					continue
+				}
+				name := x.Value("fullName")
+				d.Values = append(d.Values, name)
+				if x.Value("isActive") == "false" {
+					d.Inactive = append(d.Inactive, name)
+				}
+			}
+		}
+	}
+	return d
+}
+
+var customSuffixes = []string{"c", "r", "mdt", "e", "x", "b", "s", "kav", "dlm", "dll", "chn", "pc", "ka", "share", "history", "feed", "tag"}
+
+// namespaceOf returns the package namespace of a component, or "".
+func namespaceOf(cp mdapi.Component) string {
+	if cp.Type == "InstalledPackage" {
+		return cp.FullName
+	}
+	for _, seg := range strings.FieldsFunc(cp.FullName, func(r rune) bool { return r == '.' || r == '-' }) {
+		if ns := segmentNamespace(seg); ns != "" {
+			return ns
+		}
+	}
+	return ""
+}
+
+func segmentNamespace(seg string) string {
+	if strings.Contains(seg, " ") {
+		return ""
+	}
+	parts := strings.Split(seg, "__")
+	switch {
+	case len(parts) >= 3 && parts[0] != "":
+		return parts[0]
+	case len(parts) == 2 && parts[0] != "" && !slices.Contains(customSuffixes, strings.ToLower(parts[1])):
+		return parts[0]
+	}
+	return ""
+}

@@ -1,0 +1,25 @@
+{
+  "objects": [
+    {"name": "Account", "fields": [
+      {"name": "Id", "kind": "Id"},
+      {"name": "Name", "kind": "Text", "length": 255},
+      {"name": "Phone", "kind": "Phone"},
+      {"name": "Industry", "kind": "Picklist"},
+      {"name": "AnnualRevenue", "kind": "Currency", "precision": 18, "scale": 2},
+      {"name": "NumberOfEmployees", "kind": "Number", "precision": 8, "scale": 0}
+    ]},
+    {"name": "Contact", "fields": [
+      {"name": "Id", "kind": "Id"},
+      {"name": "FirstName", "kind": "Text", "length": 40},
+      {"name": "LastName", "kind": "Text", "length": 80},
+      {"name": "Email", "kind": "Email"}
+    ]},
+    {"name": "Opportunity", "fields": [
+      {"name": "Id", "kind": "Id"},
+      {"name": "Name", "kind": "Text", "length": 120},
+      {"name": "StageName", "kind": "Picklist"},
+      {"name": "CloseDate", "kind": "Date"},
+      {"name": "Amount", "kind": "Currency", "precision": 18, "scale": 2}
+    ]}
+  ]
+}

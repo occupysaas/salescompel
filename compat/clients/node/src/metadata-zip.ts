@@ -1,13 +1,13 @@
 import { crc32 } from "node:zlib";
 
 /** A zip of stored (uncompressed) entries, which every reader accepts. */
-export function storedZip(files: Record<string, string>): Buffer {
+export function storedZip(files: Record<string, string | Buffer>): Buffer {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const [path, text] of Object.entries(files)) {
     const name = Buffer.from(path);
-    const data = Buffer.from(text);
+    const data = Buffer.isBuffer(text) ? text : Buffer.from(text);
     const sum = crc32(data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);

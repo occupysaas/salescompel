@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
 import { metadataSteps } from "./candidate-metadata-steps.ts";
+import { dryRunSteps } from "./candidate-dry-run.ts";
 export {
   gateIDs,
   type GateID,
@@ -195,6 +196,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "quotes/cli-sync",
     "quotes/python-mirror",
     ...metadataSteps,
+    ...dryRunSteps,
     "search/admin",
     "search/restricted",
     "search/security",

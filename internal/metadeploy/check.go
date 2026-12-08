@@ -1,0 +1,102 @@
+package metadeploy
+
+import (
+	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/mdapi"
+)
+
+// Outcome is what a deploy would do with one component.
+type Outcome string
+
+const (
+	OutcomeApplied Outcome = "applied"
+	OutcomeStored  Outcome = "stored"
+	OutcomeFailed  Outcome = "failed"
+)
+
+// Checked is one component's validation result.
+type Checked struct {
+	Component mdapi.Component
+	Outcome   Outcome
+	Messages  []mdapi.DeployMessage
+	// StoredElements names, for a Profile or PermissionSet, the top-level
+	// elements kept in the remainder instead of applied. Sorted, unique.
+	StoredElements []string
+}
+
+// CheckResult is the result of Check.
+type CheckResult struct {
+	ErrorMessage string    // package-level failure (invalid ZIP, no package.xml)
+	Components   []Checked // every component, children of wholly stored objects included
+}
+
+// Check validates zip against tenant inside tx, which the caller opened
+// (read-only). It writes nothing and creates no job. Package-level failures
+// go to ErrorMessage; the error is only for database failures.
+func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip []byte) (CheckResult, error) {
+	var r CheckResult
+	a, err := mdapi.ReadZip(zip, mdapi.DefaultLimits)
+	if err != nil {
+		r.ErrorMessage = err.Error()
+		return r, nil
+	}
+	cs, failures, invalid := Components(a)
+	if invalid != "" {
+		r.ErrorMessage = invalid
+		return r, nil
+	}
+	r.Components = []Checked{}
+	for _, m := range failures {
+		r.Components = append(r.Components, Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
+	}
+	_, err = e.validateTx(ctx, tx, job{tenant: tenant, user: user}, a, cs, details(), func(c Checked) {
+		r.Components = append(r.Components, c)
+	})
+	if err != nil {
+		return CheckResult{}, err
+	}
+	return r, nil
+}
+
+// outcome is failed if any message failed, stored if any is the stored
+// notice, otherwise applied.
+func outcome(ms []mdapi.DeployMessage) Outcome {
+	stored := false
+	for _, m := range ms {
+		if !m.Success {
+			return OutcomeFailed
+		}
+		stored = stored || m.ProblemType == "Info"
+	}
+	if stored {
+		return OutcomeStored
+	}
+	return OutcomeApplied
+}
+
+func storedKey(c mdapi.Component) string { return c.Type + "/" + c.FullName }
+
+// embedded reports the children a wholly stored object keeps inside its own
+// file (validation rules, list views and so on). Split already made
+// components of its custom fields and record types.
+func embedded(c mdapi.Component, seen func(Checked)) {
+	if c.Node == nil {
+		return
+	}
+	kinds := make([]string, 0, len(childTags))
+	for kind := range childTags {
+		if kind != "CustomField" && kind != "RecordType" {
+			kinds = append(kinds, kind)
+		}
+	}
+	slices.Sort(kinds)
+	for _, kind := range kinds {
+		for _, n := range named(c.Node, childTags[kind]) {
+			child := mdapi.Component{Type: kind, FullName: c.FullName + "." + n.Value("fullName"), FileName: c.FileName, Parent: c.FullName, Node: n}
+			seen(Checked{Component: child, Outcome: OutcomeStored, Messages: info(child)})
+		}
+	}
+}

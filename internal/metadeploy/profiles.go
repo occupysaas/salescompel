@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -75,21 +76,27 @@ func permissionComponent(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		}
 	}
 	var writes []permissionWrite
-	var stored bool
+	var kept []string
 	defaults := map[string]bool{}
 	for _, n := range c.Node.Children {
-		w, kept, err := permissionEntry(ctx, s, n, profile, defaults)
+		w, stored, err := permissionEntry(ctx, s, n, profile, defaults)
 		if err != nil {
 			return failure(c, err.Error())
 		}
-		stored = stored || kept
+		if stored {
+			kept = append(kept, n.Name)
+		}
 		if w != nil {
 			writes = append(writes, w)
 		}
 	}
 	var msgs []mdapi.DeployMessage
-	if stored {
+	if len(kept) > 0 {
 		msgs = info(c)
+		if s.storedElements != nil {
+			slices.Sort(kept)
+			s.storedElements[storedKey(c)] = slices.Compact(kept)
+		}
 	}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		changed := create

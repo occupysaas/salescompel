@@ -1,0 +1,4 @@
+"Id","Name","Industry","AnnualRevenue","CreatedDate","Tier__c","Founded__c"
+"001000000000001AAA","Acme Ltd","Energy","1200000.50","2026-11-27T17:29:09.000Z","Gold","1999-04-01"
+"001000000000002AAA","Globex","Retail","","2026-11-27T17:29:10.000Z","Silver",""
+"001000000000003AAA","Initech","","350000","2026-11-28T08:00:00.000Z","","2005-12-31"

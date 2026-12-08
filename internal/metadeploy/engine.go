@@ -18,6 +18,9 @@ type Snapshot struct {
 	whole       map[string]bool
 	layouts     map[string]bool
 	RecordTypes map[string]string
+	// storedElements holds, per Profile or PermissionSet (storedKey), the
+	// top-level elements kept in the remainder. Only Check reads it.
+	storedElements map[string][]string
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -72,6 +75,31 @@ type operation struct {
 	xml      string
 }
 
+// Components splits a, keeps what the manifest names and orders it for
+// validation. invalid is a package-level failure; failures are the split
+// messages for files the manifest names.
+func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.DeployMessage, invalid string) {
+	cs, msgs := mdapi.Split(a)
+	set := manifestMembers(a.Manifest)
+	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
+	for _, m := range msgs {
+		if strings.HasPrefix(m.Problem, "The deployment package is invalid:") {
+			return nil, nil, m.Problem
+		}
+		if set.includesFile(m) {
+			failures = append(failures, m)
+		}
+	}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
+	rank := func(c mdapi.Component) int {
+		if n := ranks[c.Type]; n != 0 {
+			return n
+		}
+		return 7
+	}
+	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	return cs, failures, ""
+}
 func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {
 	r := mdapi.DeployResult{Done: true, Status: "Failed", Details: details(), NumberComponentsDeployed: new(int), NumberComponentsTotal: new(int), NumberComponentErrors: new(int)}
 	a, err := mdapi.ReadZip(j.zip, mdapi.DefaultLimits)
@@ -85,26 +113,12 @@ func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {
 	r.NumberTestErrors = new(int)
 	r.NumberTestsCompleted = new(int)
 	r.NumberTestsTotal = new(int)
-	cs, failures := mdapi.Split(a)
-	set := manifestMembers(a.Manifest)
-	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
-	for _, m := range failures {
-		if strings.HasPrefix(m.Problem, "The deployment package is invalid:") {
-			r.ErrorMessage = m.Problem
-			return r, false
-		}
-		if set.includesFile(m) {
-			r.Details.ComponentFailures = append(r.Details.ComponentFailures, m)
-		}
+	cs, failures, invalid := Components(a)
+	if invalid != "" {
+		r.ErrorMessage = invalid
+		return r, false
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
-	rank := func(c mdapi.Component) int {
-		if n := ranks[c.Type]; n != 0 {
-			return n
-		}
-		return 7
-	}
-	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	r.Details.ComponentFailures = append(r.Details.ComponentFailures, failures...)
 	ops, err := e.validate(ctx, j, a, cs, r.Details)
 	if err != nil {
 		r.ErrorMessage = err.Error()
