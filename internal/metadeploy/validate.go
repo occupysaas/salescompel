@@ -10,6 +10,19 @@ import (
 func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails) ([]operation, error) {
 	var ops []operation
 	err := pgx.BeginTxFunc(ctx, e.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		ops, err = e.validateTx(ctx, tx, j, a, cs, d, nil)
+		return err
+	})
+	return ops, err
+}
+
+// validateTx validates cs inside tx. When seen is not nil it receives every
+// component with its outcome, the children of wholly stored objects included.
+// A job without an id (Check) records no progress.
+func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails, seen func(Checked)) ([]operation, error) {
+	var ops []operation
+	err := func() error {
 		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", j.tenant); err != nil {
 			return err
 		}
@@ -17,7 +30,7 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}}
+		s := &Snapshot{Snapshot: catalog, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}}
 		rows, err := tx.Query(ctx, "select sobject_type||'.'||developer_name,id from sc_setup.record_types where tenant_id=$1", j.tenant)
 		if err != nil {
 			return err
@@ -37,9 +50,12 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 		last := ""
 		visit := func(c mdapi.Component, del bool) error {
 			if !del && s.whole[c.Parent] {
+				if seen != nil {
+					seen(Checked{Component: c, Outcome: OutcomeStored, Messages: info(c)})
+				}
 				return nil
 			}
-			if last != c.Type {
+			if last != c.Type && j.id != "" {
 				last = c.Type
 				err := e.scoped(ctx, j.tenant, func(t pgx.Tx) error {
 					_, err := t.Exec(ctx, "update sc_setup.metadata_jobs set state_detail=$3 where tenant_id=$1 and id=$2", j.tenant, j.id, "Processing Type: "+c.Type)
@@ -65,6 +81,16 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 					d.ComponentSuccesses = append(d.ComponentSuccesses, m)
 				} else {
 					d.ComponentFailures = append(d.ComponentFailures, m)
+				}
+			}
+			if seen != nil {
+				checked := Checked{Component: c, Outcome: outcome(ms), Messages: ms}
+				if !del {
+					checked.StoredElements = s.storedElements[storedKey(c)]
+				}
+				seen(checked)
+				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {
+					embedded(c, seen)
 				}
 			}
 			if step != nil {
@@ -105,6 +131,6 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 			path = "destructiveChanges.xml"
 		}
 		return deletes(a.Post, path)
-	})
+	}()
 	return ops, err
 }
