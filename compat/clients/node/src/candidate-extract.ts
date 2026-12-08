@@ -34,8 +34,9 @@ export function checkExtract(
   const paths = new Set((manifest.files ?? []).map((f) => f.path));
   const skipped = new Set((manifest.inaccessible ?? []).map((i) => i.object));
   for (const object of tenantObjects) {
-    if (!paths.has(`data/${object}.csv`) && !skipped.has(object)) {
-      notes.push(`${object}: no data file and not inaccessible`);
+    if (skipped.has(object)) notes.push(`${object}: inaccessible`);
+    if (!paths.has(`data/${object}.csv`)) {
+      notes.push(`${object}: no data file`);
     }
   }
   return notes;
@@ -48,7 +49,11 @@ export async function extractFlows(
   const token = o.admin.accessToken;
   assert.ok(token, "admin access token");
   const tenant = c.tenants.first;
-  const run = async (args: string[], env: NodeJS.ProcessEnv = {}) => {
+  const run = async (
+    args: string[],
+    env: NodeJS.ProcessEnv = {},
+    timeout?: number,
+  ) => {
     let stdout = "";
     let stderr = "";
     const r = await runCommand(
@@ -56,7 +61,8 @@ export async function extractFlows(
         executable: args[0],
         argv: args.slice(1),
         cwd: ROOT,
-        env: { ...c.env, MIGRATION_DATABASE_URL: c.database, ...env },
+        env: { ...c.env, ...env },
+        timeout,
         privateOutput: (out, err) => {
           stdout = out;
           stderr = err;
@@ -71,6 +77,7 @@ export async function extractFlows(
     const r = await run(
       ["go", "run", "./compat/schemafixture", "tenant-counts"],
       {
+        MIGRATION_DATABASE_URL: c.database,
         CANDIDATE_DISPOSABLE: "yes",
         CANDIDATE_RUN_ID: c.runId,
         CANDIDATE_TENANT: tenant,
@@ -97,21 +104,25 @@ export async function extractFlows(
         "--no-files",
       ],
       { SALESCOMPEL_SOURCE_TOKEN: token, SSL_CERT_FILE: cert },
+      600000,
     );
     assert.ok(
       got.complete && got.exit === 0,
       `extract exit ${got.exit}: ${firstLine(got.stderr)}`,
     );
-    const dry = await run([
-      c.binary,
-      "import",
-      "dry-run",
-      "--tenant",
-      tenant,
-      "--out",
-      report,
-      bundle,
-    ]);
+    const dry = await run(
+      [
+        c.binary,
+        "import",
+        "dry-run",
+        "--tenant",
+        tenant,
+        "--out",
+        report,
+        bundle,
+      ],
+      { MIGRATION_DATABASE_URL: c.database },
+    );
     assert.ok(
       dry.complete && [0, 2, 3].includes(dry.exit ?? -1),
       `dry run exit ${dry.exit}: ${firstLine(dry.stderr)}`,
@@ -132,6 +143,16 @@ export async function extractFlows(
   }
   o.passed("extract-salescompel", "import");
 
-  assert.deepEqual(await counts(), before, "extract changed tenant rows");
+  // Counts catch inserts and deletes only. The extract queues retrieve jobs, so
+  // metadata_jobs is left out; metadata_jobs_writes still catches a deploy.
+  const drop = (m: Record<string, number>) => {
+    const { "sc_setup.metadata_jobs": _jobs, ...rest } = m;
+    return rest;
+  };
+  assert.deepEqual(
+    drop(await counts()),
+    drop(before),
+    "extract changed tenant rows",
+  );
   o.passed("extract-read-only", "import");
 }
