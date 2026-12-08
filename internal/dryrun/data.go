@@ -83,7 +83,7 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	}
 	header, _ := o.Header()
 	if !inCatalog && !inMeta {
-		rows := countRows(o)
+		rows, problems := countRows(o)
 		it := Item{Area: "data", Type: "Object", Name: name, Path: path, Classification: Absent, Severity: Blocker, Code: "object-absent", Rows: &rows}
 		if ns := packageOf(o.Name); ns != "" && t.Meta.Package[ns] {
 			it.Classification, it.Severity, it.Code = Unsupported, Info, "package-object"
@@ -92,7 +92,7 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 			it.Severity, it.Code = Info, "object-absent-empty"
 		}
 		it.Message = Codes[it.Code]
-		return []Item{it}
+		return append([]Item{it}, ProblemItems(problems)...)
 	}
 
 	var items []Item
@@ -152,7 +152,9 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	items = append([]Item{{Area: "data", Type: "Object", Name: name, Path: path, Classification: Supported, Severity: Info, Rows: &rows,
 		Message: "The object and its columns can be loaded."}}, items...)
 	if len(problems) > 0 {
-		return items
+		// A file that cannot be read in full makes the input invalid; its
+		// values are not judged.
+		return append(items, ProblemItems(problems)...)
 	}
 	for _, c := range cols {
 		if c.stat == nil {
@@ -170,10 +172,10 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	return items
 }
 
-func countRows(o *bundle.ObjectFile) int {
+func countRows(o *bundle.ObjectFile) (int, []bundle.Problem) {
 	rows := 0
-	o.Rows(func(n int, _ []string) error { rows = n; return nil })
-	return rows
+	problems, _ := o.Rows(func(n int, _ []string) error { rows = n; return nil })
+	return rows, problems
 }
 
 func catalogObject(s metadata.Snapshot, name string) (metadata.Object, bool) {

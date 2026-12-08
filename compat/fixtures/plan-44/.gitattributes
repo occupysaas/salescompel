@@ -1,0 +1,2 @@
+# Fixtures keep their bytes (CRLF, hashes, malformed input).
+* -text

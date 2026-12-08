@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -282,14 +283,31 @@ func writeZip(t *testing.T, path string, files map[string]string) {
 // dir/metadata.zip with snap as the catalog, without a database.
 func runFixture(t *testing.T, dir string, snap metadata.Snapshot) Report {
 	t.Helper()
-	in, err := bundle.Open([]string{filepath.Join(dir, "input.zip")}, bundle.DefaultLimits)
+	zipPath := ""
+	if _, err := os.Stat(filepath.Join(dir, "metadata.zip")); err == nil {
+		zipPath = filepath.Join(dir, "metadata.zip")
+	}
+	return runInputs(t, []string{filepath.Join(dir, "input.zip")}, zipPath, "", snap)
+}
+
+// runInputs runs the pipeline on the input paths and an optional metadata
+// ZIP with snap as the catalog, without a database. Its stand-in for
+// metadeploy.Check follows the engine's rules for fields and objects: custom
+// and existing objects and plain fields are applied, formula, stored-only
+// types and fields of objects the catalog lacks are stored, and an unknown
+// field type fails.
+func runInputs(t *testing.T, inputs []string, metadataZip, namespace string, snap metadata.Snapshot) Report {
+	t.Helper()
+	in, err := bundle.Open(inputs, bundle.DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer in.Close()
 	data := in.Metadata
-	if raw, err := os.ReadFile(filepath.Join(dir, "metadata.zip")); err == nil {
-		data = raw
+	if metadataZip != "" {
+		if data, err = os.ReadFile(metadataZip); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var cr metadeploy.CheckResult
 	var code []mdapi.Component
@@ -303,15 +321,24 @@ func runFixture(t *testing.T, dir string, snap metadata.Snapshot) Report {
 			cs, failures, invalid := metadeploy.Components(a)
 			cr.ErrorMessage = invalid
 			for _, c := range cs {
-				cr.Components = append(cr.Components, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+				cr.Components = append(cr.Components, stubCheck(c, snap))
 			}
 			for _, m := range failures {
 				cr.Components = append(cr.Components, metadeploy.Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: metadeploy.OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
 			}
 		}
 	}
-	given := len(data) > 0
-	view := ClassifyMetadata(cr, code, "", nil)
+	given := len(data) > 0 || cr.ErrorMessage != ""
+	hasData := func(object string) bool {
+		found := false
+		for name, f := range in.Objects {
+			if strings.EqualFold(name, object) {
+				f.Rows(func(int, []string) error { found = true; return errors.New("stop") })
+			}
+		}
+		return found
+	}
+	view := ClassifyMetadata(cr, code, namespace, hasData)
 	items := ProblemItems(in.Problems)
 	items = append(items, view.Items...)
 	items = append(items, ClassifyData(in, Target{Catalog: snap, Meta: view}, given)...)
@@ -319,11 +346,40 @@ func runFixture(t *testing.T, dir string, snap metadata.Snapshot) Report {
 	return Build(items, Meta{Now: testMeta.Now, Version: "v0", Tenant: "acme-tenant", Inputs: in.Sources, MetadataGiven: given})
 }
 
+func stubCheck(c mdapi.Component, snap metadata.Snapshot) metadeploy.Checked {
+	out := metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored}
+	inCatalog := func(name string) bool { _, ok := catalogObject(snap, name); return ok }
+	switch c.Type {
+	case "CustomObject":
+		if inCatalog(c.FullName) || strings.HasSuffix(c.FullName, "__c") {
+			out.Outcome = metadeploy.OutcomeApplied
+		}
+	case "CustomField":
+		typ := c.Node.Value("type")
+		kind := map[string]string{"Summary": "RollupSummary", "Location": "Geolocation", "Html": "RichTextArea", "URL": "Url"}[typ]
+		if kind == "" {
+			kind = typ
+		}
+		k, err := fieldtype.ParseKind(kind)
+		switch {
+		case err != nil:
+			out.Outcome = metadeploy.OutcomeFailed
+			out.Messages = []mdapi.DeployMessage{{ComponentType: "CustomObject", FullName: c.Parent, FileName: c.FileName,
+				Problem: "Error parsing file: '" + typ + "' is not a valid value for the enum 'FieldType'"}}
+		case !inCatalog(c.Parent) && !strings.HasSuffix(c.Parent, "__c"):
+			// missing standard objects keep their fields as text
+		case c.Node.Child("formula") == nil && !k.Stored():
+			out.Outcome = metadeploy.OutcomeApplied
+		}
+	}
+	return out
+}
+
 func TestNoValuesLeak(t *testing.T) {
 	const sentinel = "SENTINEL-7f3a"
 	dir := t.TempDir()
 	writeZip(t, filepath.Join(dir, "input.zip"), map[string]string{
-		"Account.csv":                 "Id,Name,Rating\n001000000000001," + sentinel + "," + sentinel + "\n",
+		"Account.csv":                 "Id,Name,AnnualRevenue\n001000000000001," + sentinel + "," + sentinel + "\n",
 		"Attachment.csv":              "Id,Name\n00P000000000001," + sentinel + ".txt\n",
 		"Attachments/00P000000000001": sentinel,
 		"Attachments/00P000000000002": sentinel,

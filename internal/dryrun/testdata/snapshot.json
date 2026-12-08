@@ -3,25 +3,23 @@
     {"name": "Account", "fields": [
       {"name": "Id", "kind": "Id"},
       {"name": "Name", "kind": "Text", "length": 255},
-      {"name": "Rating", "kind": "Picklist", "restricted": true, "values": ["Hot", "Warm", "Cold"]},
-      {"name": "AnnualRevenue", "kind": "Currency", "precision": 18, "scale": 2}
+      {"name": "Phone", "kind": "Phone"},
+      {"name": "Industry", "kind": "Picklist"},
+      {"name": "AnnualRevenue", "kind": "Currency", "precision": 18, "scale": 2},
+      {"name": "NumberOfEmployees", "kind": "Number", "precision": 8, "scale": 0}
     ]},
     {"name": "Contact", "fields": [
       {"name": "Id", "kind": "Id"},
-      {"name": "LastName", "kind": "Text", "length": 80}
+      {"name": "FirstName", "kind": "Text", "length": 40},
+      {"name": "LastName", "kind": "Text", "length": 80},
+      {"name": "Email", "kind": "Email"}
     ]},
     {"name": "Opportunity", "fields": [
       {"name": "Id", "kind": "Id"},
-      {"name": "Name", "kind": "Text", "length": 120}
-    ]},
-    {"name": "Attachment", "fields": [
-      {"name": "Id", "kind": "Id"},
-      {"name": "Name", "kind": "Text", "length": 255}
-    ]},
-    {"name": "ContentVersion", "fields": [
-      {"name": "Id", "kind": "Id"},
-      {"name": "Title", "kind": "Text", "length": 255},
-      {"name": "SalesCompelFileSha256", "kind": "Text", "length": 64}
+      {"name": "Name", "kind": "Text", "length": 120},
+      {"name": "StageName", "kind": "Picklist"},
+      {"name": "CloseDate", "kind": "Date"},
+      {"name": "Amount", "kind": "Currency", "precision": 18, "scale": 2}
     ]}
   ]
 }

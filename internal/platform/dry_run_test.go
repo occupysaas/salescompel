@@ -25,9 +25,10 @@ type dryFixture struct {
 		ZipInputs bool   `json:"zipInputs"`
 	}
 	Expected struct {
-		Verdict string   `json:"verdict"`
-		Codes   []string `json:"codes"`
-		Exit    int      `json:"exit"`
+		Verdict string         `json:"verdict"`
+		Codes   []string       `json:"codes"`
+		Exit    int            `json:"exit"`
+		Rows    map[string]int `json:"rows"`
 	}
 }
 
@@ -71,16 +72,29 @@ func loadDryFixture(t *testing.T, name string) dryFixture {
 		if err == nil {
 			err = json.Unmarshal(data, into)
 		}
-		if err != nil && !(file == "expected.json" && os.IsNotExist(err)) {
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	tmp := t.TempDir()
-	if f.Args.ZipInputs {
-		zipFolder(t, filepath.Join(dir, "inputs"), filepath.Join(tmp, "inputs.zip"))
+	entries, err := os.ReadDir(filepath.Join(dir, "inputs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	switch {
+	case !f.Args.ZipInputs:
+		for _, e := range entries {
+			f.Inputs = append(f.Inputs, filepath.Join(dir, "inputs", e.Name()))
+		}
+	case slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !e.IsDir() }):
 		f.Inputs = []string{filepath.Join(tmp, "inputs.zip")}
-	} else {
-		f.Inputs = []string{filepath.Join(dir, "inputs")}
+		zipFolder(t, filepath.Join(dir, "inputs"), f.Inputs[0])
+	default:
+		for _, e := range entries {
+			dest := filepath.Join(tmp, e.Name()+".zip")
+			zipFolder(t, filepath.Join(dir, "inputs", e.Name()), dest)
+			f.Inputs = append(f.Inputs, dest)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, "metadata")); err == nil {
 		f.Metadata = filepath.Join(tmp, "metadata.zip")
@@ -99,8 +113,6 @@ func dryTenant(t *testing.T, s *Store) Principal {
 	t.Cleanup(func() { s.pool.Exec(context.Background(), "DELETE FROM tenants WHERE id=$1", p.Tenant) })
 	return p
 }
-
-func dryCodes(items []string) []string { slices.Sort(items); return slices.Compact(items) }
 
 func TestDryRunReadOnly(t *testing.T) {
 	s := testStore(t)
@@ -180,16 +192,7 @@ func TestDryRunReadOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		var codes []string
-		for _, it := range r.Items {
-			if it.Code != "" {
-				codes = append(codes, it.Code)
-			}
-		}
-		t.Logf("%s: verdict=%s exit=%d codes=%v", name, r.Verdict, r.ExitCode(), dryCodes(codes))
-		if f.Expected.Verdict == "" || (r.Verdict != f.Expected.Verdict || r.ExitCode() != f.Expected.Exit || !slices.Equal(dryCodes(codes), f.Expected.Codes)) {
-			t.Fatalf("%s: got %s/%d/%v, want %+v", name, r.Verdict, r.ExitCode(), dryCodes(codes), f.Expected)
-		}
+		checkDryFixture(t, name, f, r)
 	}
 	after := sums()
 	for n, v := range before {

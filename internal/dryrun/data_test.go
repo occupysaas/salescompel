@@ -289,3 +289,19 @@ func TestPackageObject(t *testing.T) {
 		t.Fatalf("items = %+v", items)
 	}
 }
+
+// A CSV file that cannot be read in full is reported as invalid input, for an
+// object the target has and for one it lacks.
+func TestUnreadableCSVIsInvalid(t *testing.T) {
+	for _, tc := range []struct{ object, body, code string }{
+		{"Account", "Id,Name,Rating\n001000000000001,A\n", "csv-malformed"},
+		{"Account", "Id,Name\n001000000000001,\"A\n", "csv-malformed"},
+		{"Account", "Id,Name\n001000000000001,Caf\xe9\n", "encoding-not-utf8"},
+		{"Case", "Id,Subject\n500000000000001,\"x\n", "csv-malformed"},
+	} {
+		items := withCode(ClassifyData(csvInput(map[string]string{tc.object: tc.body}), target(), false), tc.code)
+		if len(items) != 1 || items[0].Classification != Invalid || items[0].Severity != Blocker || items[0].Area != "data" || len(items[0].Lines) != 1 {
+			t.Errorf("%s %q: items = %+v", tc.object, tc.body, items)
+		}
+	}
+}

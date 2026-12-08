@@ -1,0 +1,29 @@
+{
+  "format": "salescompel-bundle",
+  "version": 1,
+  "createdAt": "2026-12-07T00:00:00Z",
+  "source": {
+    "kind": "synthetic",
+    "apiVersion": "65.0",
+    "edition": "",
+    "namespace": ""
+  },
+  "files": [
+    {
+      "path": "data/Account.csv",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 96
+    },
+    {
+      "path": "metadata/package.xml",
+      "sha256": "a45c7a9af941d0d497301eb76417f8e34df35137607419a5c64556f027f92628",
+      "size": 224
+    },
+    {
+      "path": "metadata/objects/Account.object",
+      "sha256": "94179d9c507ae16e85c97f11d5bb3c6b9cfef310c09ab27507ca86cb40089e78",
+      "size": 264
+    }
+  ],
+  "inaccessible": []
+}
