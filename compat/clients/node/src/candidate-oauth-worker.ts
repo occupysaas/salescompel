@@ -26,6 +26,7 @@ import { campaignFlows } from "./candidate-campaigns.ts";
 import { quoteFlows } from "./candidate-quotes.ts";
 import { metadataFlows } from "./candidate-metadata.ts";
 import { dryRunFlows } from "./candidate-dry-run.ts";
+import { extractFlows } from "./candidate-extract.ts";
 import { productFlows } from "./candidate-products.ts";
 import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
@@ -404,6 +405,7 @@ async function main(c: GateContext) {
     await quoteFlows(c, { ...flows, sfEnv });
     await metadataFlows(c, { ...flows, sfEnv });
     await dryRunFlows(c, flows);
+    await extractFlows(c, flows);
     await productFlows(c, { ...flows, sfEnv });
     await searchFlows(c, { ...flows, sfEnv });
     await reportsFlows(c, flows);
