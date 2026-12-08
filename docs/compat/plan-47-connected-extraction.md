@@ -288,4 +288,4 @@ this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and use
   tenant as its administrator, dry run not `invalid`, every object with rows
   in the manifest) and `import/extract-read-only` (tenant counts unchanged),
   in `compat/clients/node/src/candidate-extract.ts`.
-- CI run: pending CI.
+- CI run: https://github.com/occupysaas/salescompel/actions/runs/48046943038 (PR #66, merged 2026-12-08).

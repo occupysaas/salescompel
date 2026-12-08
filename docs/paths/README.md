@@ -25,8 +25,8 @@ unblocked once Plan 42 merges and [#32](https://github.com/occupysaas/salescompe
 closes, subject to live claims and track A rules. Full Plan 42 CI verification
 is pending; this record does not declare Plan 43 free before that merge.
 
-Plan 47 (connected extraction, independent in track D) is implemented on
-local `main`, pending CI and maintainer merge: `salescompel extract` writes a
+Plan 47 (connected extraction, independent in track D) has landed (PR #66):
+`salescompel extract` writes a
 SalesCompel bundle from an org for the dry run. Its
 [compatibility record](../compat/plan-47-connected-extraction.md) holds the
 decisions and gaps, and the [extract guide](../migration/extract.md) the usage.
