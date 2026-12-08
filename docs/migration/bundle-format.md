@@ -56,7 +56,7 @@ Unknown keys are ignored, so a later minor revision can add optional keys.
 
 | Problem | Code |
 | --- | --- |
-| `manifest.json` missing, not JSON, wrong `format`, or `version` above 1 | `manifest-invalid` |
+| `manifest.json` not valid: not JSON, wrong `format`, or `version` above 1 | `manifest-invalid` |
 | A listed file is not in the bundle | `file-missing` |
 | A file under `metadata/`, `data/` or `files/` is not listed | `file-unlisted` |
 | A file's size or SHA-256 differs from the manifest | `hash-mismatch` |

@@ -42,8 +42,8 @@ The kind is detected. A bundle can't be mixed with other inputs or with
 `--metadata`. Parts of one object are merged when their headers match.
 
 A dry run has no time limit, because a large export takes as long as it takes.
-Press Ctrl-C to stop it. Nothing is changed either way: the run is one read-only
-transaction that is rolled back.
+Press Ctrl-C to stop it; no report is written then. Nothing in the database is
+changed either way: the run is one read-only transaction that is rolled back.
 
 ## Exit codes
 
@@ -103,3 +103,7 @@ which gaps matter most.
 - Anything the input doesn't contain. Objects in the metadata with no CSV are
   not reported, because an export lets people pick objects.
 - The report is in English only.
+- Attachments and files. SalesCompel has no Attachment or ContentVersion
+  object yet, so an export with binaries gets `object-absent` blockers for
+  them until Plan 45 adds the objects (gap G44-08 in
+  [the Plan 44 compat report](../compat/plan-44-dry-run-report.md#gaps)).

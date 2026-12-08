@@ -32,7 +32,7 @@ The input has an entry whose path could escape its folder: it is absolute, has `
 
 ## path-duplicate
 
-Two entries differ only by letter case, such as `Account.csv` and `account.csv`.
+Two entries in one input have the same path, either exactly or ignoring letter case, such as `Account.csv` and `account.csv`.
 
 **After a load:** Nothing loads. The input is invalid, because the entries would collide on a case-insensitive disk.
 
@@ -40,11 +40,11 @@ Two entries differ only by letter case, such as `Account.csv` and `account.csv`.
 
 ## size-limit
 
-An entry is larger than the limit (10 GB by default) or compressed more than 100 to 1. A metadata ZIP is held to Plan 35's limits: 39 MB compressed, 400 MB uncompressed, 10,000 files.
+An entry is larger than the limit (10 GB by default) or compressed more than 100 to 1. A bundle's `metadata/` folder is held to Plan 35's limits: 39 MB compressed, 400 MB uncompressed, 10,000 files. A `--metadata` ZIP over those limits is `metadata-invalid` instead.
 
 **After a load:** Nothing loads. The input is invalid, because a file like this is often a ZIP bomb.
 
-**To remove it:** If the file is genuine, pass a larger `--max-entry-size` for data entries. Trim a metadata ZIP to the types you need.
+**To remove it:** If the file is genuine, pass a larger `--max-entry-size` for data entries. Trim a bundle's `metadata/` folder to the types you need.
 
 ## archive-corrupt
 
@@ -56,7 +56,7 @@ A ZIP does not open, or one of its entries fails its checksum.
 
 ## encoding-not-utf8
 
-A CSV or XML file is not UTF-8, or it contains NUL bytes. A leading byte order mark is fine.
+A CSV file is not UTF-8, or it contains NUL bytes. A leading byte order mark is fine. A metadata XML file that is not UTF-8 is `metadata-invalid` instead.
 
 **After a load:** Nothing loads. The input is invalid, because the text would be read wrongly.
 
@@ -72,7 +72,7 @@ A CSV file breaks RFC 4180: an unbalanced quote, rows with different column coun
 
 ## manifest-invalid
 
-A bundle's `manifest.json` is missing, is not valid JSON, has the wrong `format`, or has a `version` above 1.
+A bundle's `manifest.json` is not valid: it is not valid JSON, has the wrong `format`, or has a `version` above 1. (An input is a bundle because it has `manifest.json`, so this never means the file is missing.)
 
 **After a load:** Nothing loads. The input is invalid. For a newer version, the message names the highest version this build reads.
 
@@ -120,7 +120,7 @@ The input holds no object CSV and no manifest, so there is nothing to read.
 
 ## object-split-mismatch
 
-An object appears in more than one input, and the headers differ. Parts of one object are merged only when their headers are identical.
+An object appears in more than one input, and the headers differ. Parts of one object, including file names that differ only in letter case, are merged only when their headers are the same, compared ignoring letter case.
 
 **After a load:** Nothing loads. The input is invalid.
 
@@ -384,7 +384,7 @@ A bundle's manifest lists something the extractor could not read, such as a fiel
 
 ## file-orphan
 
-A binary file in the input has no Attachment or ContentVersion row that points at it. It is reported with classification `inaccessible`, as a warning. The count is not reported when a file object could not be read in full.
+A binary file in the input has no Attachment or ContentVersion row that points at it. It is reported with classification `inaccessible`, as a warning. The count is not reported when a file object could not be read in full, or when a file object lacks its key column (`Id`, or `SalesCompelFileSha256` in a bundle).
 
 **After a load:** The file is not loaded.
 
