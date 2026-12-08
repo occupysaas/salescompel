@@ -2,6 +2,7 @@ package dryrun
 
 import (
 	"io"
+	"salescompel/internal/metadeploy"
 	"slices"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func accountSnapshot() metadata.Snapshot {
 }
 
 func target() Target {
-	return Target{Catalog: accountSnapshot(), Meta: MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}}}
+	return Target{Catalog: accountSnapshot(), Meta: MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}}
 }
 
 func withCode(items []Item, code string) []Item {
@@ -131,10 +132,10 @@ func TestComputedColumn(t *testing.T) {
 
 func TestFieldNotExported(t *testing.T) {
 	tg := target()
-	tg.Meta.Objects["account"] = FieldSet{"secret__c": {Type: "Text", Length: 10}}
+	tg.Meta.Objects["account"] = FieldSet{"secret__c": {Name: "Secret__c", Type: "Text", Length: 10}}
 	csv := csvInput(map[string]string{"Account": "Id,Name\n,a\n"})
 	got := withCode(ClassifyData(csv, tg, true), "field-not-exported")
-	if len(got) != 1 || got[0].Severity != Warning || got[0].Classification != Inaccessible || got[0].Name != "Account.secret__c" {
+	if len(got) != 1 || got[0].Severity != Warning || got[0].Classification != Inaccessible || got[0].Name != "Account.Secret__c" {
 		t.Fatalf("items = %+v", got)
 	}
 	if len(withCode(ClassifyData(csv, tg, false), "field-not-exported")) != 0 {
@@ -239,6 +240,52 @@ func TestStructuralProblemSkipsValueChecks(t *testing.T) {
 	// but the object is still classified.
 	items := ClassifyData(csvInput(map[string]string{"Account": "Id,Founded__c\n,bad\n,bad,extra\n"}), target(), false)
 	if len(withCode(items, "value-rejected")) != 0 || len(items) == 0 || items[0].Type != "Object" {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestStoredWholeObjectWithRowsIsOneBlocker(t *testing.T) {
+	obj := stored(t, "CustomObject", "Case", "<CustomObject/>")
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{obj}}, nil, "", func(string) bool { return true })
+	if n := count(v.Items, "CustomObject", "object-absent", Warning); n != 1 || !v.StoredObjects["case"] {
+		t.Fatalf("items = %v stored = %v", codes(v.Items), v.StoredObjects)
+	}
+	tg := Target{Catalog: accountSnapshot(), Meta: v}
+	items := ClassifyData(csvInput(map[string]string{"Case": "Id,Subject\n1,a\n2,b\n"}), tg, true)
+	if len(items) != 1 || items[0].Code != "object-absent" || items[0].Severity != Blocker || *items[0].Rows != 2 {
+		t.Fatalf("items = %+v", items)
+	}
+	items = ClassifyData(csvInput(map[string]string{"Case": "Id\n"}), tg, true)
+	if len(items) != 1 || items[0].Code != "object-absent-empty" || items[0].Severity != Info {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestObjectKnownOnlyThroughChildrenIsAbsent(t *testing.T) {
+	f := stored(t, "CustomField", "Case.Foo__c", "<fields><fullName>Foo__c</fullName><type>Text</type><length>5</length></fields>")
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{f}}, nil, "", nil)
+	tg := Target{Catalog: accountSnapshot(), Meta: v}
+	items := ClassifyData(csvInput(map[string]string{"Case": "Id,Foo__c\n1,a\n"}), tg, true)
+	if len(items) != 1 || items[0].Code != "object-absent" || items[0].Severity != Blocker {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestAppliedObjectIsNotStoredOnly(t *testing.T) {
+	obj := stored(t, "CustomObject", "Thing__c", "<CustomObject/>")
+	obj.Outcome = metadeploy.OutcomeApplied
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{obj}}, nil, "", nil)
+	items := ClassifyData(csvInput(map[string]string{"Thing__c": "Id\n1\n"}), Target{Catalog: accountSnapshot(), Meta: v}, true)
+	if len(items) == 0 || items[0].Classification != Supported {
+		t.Fatalf("items = %+v", items)
+	}
+}
+
+func TestPackageObject(t *testing.T) {
+	tg := target()
+	tg.Meta.Package["acme"] = true
+	items := ClassifyData(csvInput(map[string]string{"acme__Thing__c": "Id,Name\n1,a\n"}), tg, true)
+	if len(items) != 1 || items[0].Code != "package-object" || items[0].Classification != Unsupported || items[0].Severity != Info || *items[0].Rows != 1 {
 		t.Fatalf("items = %+v", items)
 	}
 }

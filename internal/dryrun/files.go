@@ -23,38 +23,33 @@ func ClassifyFiles(in *bundle.Input) []Item {
 			continue
 		}
 		header, _ := o.Header()
-		keyCol, idCol := -1, -1
+		keyName := "Id"
+		if in.Kind == bundle.KindBundle {
+			keyName = fileShaColumn
+		}
+		keyCol, urlCol := -1, -1
 		for i, h := range header {
 			switch {
-			case strings.EqualFold(h, fileShaColumn):
+			case strings.EqualFold(h, keyName):
 				keyCol = i
-			case strings.EqualFold(h, "Id"):
-				idCol = i
+			case strings.EqualFold(h, "ContentUrl"):
+				urlCol = i
 			}
-		}
-		if in.Kind == bundle.KindBundle {
-			idCol = -1
-		} else {
-			keyCol = -1
-		}
-		if keyCol < 0 && idCol < 0 {
-			complete = false
-			continue
 		}
 		var present, missing int
 		var lines []int
 		problems, _ := o.Rows(func(n int, rec []string) error {
-			var key string
-			switch {
-			case keyCol >= 0 && keyCol < len(rec):
+			key := ""
+			if keyCol >= 0 && keyCol < len(rec) && rec[keyCol] != "" {
 				key = rec[keyCol]
-			case idCol >= 0 && idCol < len(rec) && rec[idCol] != "":
-				key = fo.folder + rec[idCol]
+				if in.Kind != bundle.KindBundle {
+					key = fo.folder + key
+				}
 			}
-			if key == "" {
-				return nil
+			if key == "" && fo.object == "ContentVersion" && urlCol >= 0 && urlCol < len(rec) && rec[urlCol] != "" {
+				return nil // a link: no binary is expected
 			}
-			if _, ok := in.Binaries[key]; ok {
+			if _, ok := in.Binaries[key]; ok && key != "" {
 				present++
 				used[key] = true
 				return nil
@@ -65,6 +60,9 @@ func ClassifyFiles(in *bundle.Input) []Item {
 			}
 			return nil
 		})
+		if keyCol < 0 {
+			complete = false
+		}
 		if len(problems) > 0 {
 			complete = false
 			continue

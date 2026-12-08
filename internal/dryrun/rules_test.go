@@ -73,7 +73,7 @@ func TestRuleRows(t *testing.T) {
 		{name: "event object", c: s("CustomObject", "Thing__e", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
 		{name: "custom setting", c: s("CustomObject", "Setting__c", "<CustomObject><customSettingsType>List</customSettingsType></CustomObject>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
 		{name: "case without data", c: s("CustomObject", "Case", "<CustomObject/>"), class: StoredNotEnforced, sev: Warning, code: "object-absent"},
-		{name: "case with data", c: s("CustomObject", "Case", "<CustomObject/>"), data: true, class: StoredNotEnforced, sev: Blocker, code: "object-absent"},
+		{name: "case with data", c: s("CustomObject", "Case", "<CustomObject/>"), data: true, class: StoredNotEnforced, sev: Warning, code: "object-absent"},
 		{name: "list view", c: s("ListView", "Account.V", "<listViews/>"), class: StoredNotEnforced, sev: Warning, code: "presentation-stored"},
 		{name: "layout", c: s("Layout", "Account-L", "<Layout/>"), class: StoredNotEnforced, sev: Warning, code: "presentation-stored"},
 		{name: "static resource", c: s("StaticResource", "S", "<StaticResource/>"), class: StoredNotEnforced, sev: Warning, code: "asset-stored"},

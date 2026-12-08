@@ -36,7 +36,7 @@ var Codes = map[string]string{
 	"permission-stored":              "Some permissions are stored but not enforced, so the user can do less.",
 	"duplicate-rule-inactive":        "An active duplicate or matching rule is stored but does not run.",
 	"object-kind-unsupported":        "This kind of object is not supported.",
-	"object-absent":                  "The object does not exist in SalesCompel and is only stored.",
+	"object-absent":                  "The object does not exist in SalesCompel; its definition is stored but not applied.",
 	"presentation-stored":            "Presentation settings are stored but have no effect.",
 	"asset-stored":                   "Assets are stored but not served.",
 	"config-stored":                  "Configuration is stored but has no effect.",
@@ -53,6 +53,7 @@ var Codes = map[string]string{
 	"field-not-exported":     "The metadata defines a field that the CSV file does not contain.",
 	"extractor-inaccessible": "The extractor could not read this.",
 	"file-orphan":            "A binary file has no row that refers to it.",
+	"package-object":         "The object belongs to a package that does not run, which is already reported.",
 	"value-unlisted":         "Values that are not in the field's picklist but are allowed.",
 	"package-column":         "The column belongs to a package that does not run, which is already reported.",
 }

@@ -16,6 +16,7 @@ type FieldSet map[string]FieldDef
 // every picklist value the metadata names and Inactive the ones among them
 // marked inactive.
 type FieldDef struct {
+	Name                     string // API name as written in the metadata
 	Type                     string
 	Length, Precision, Scale int
 	Values, Inactive         []string
@@ -28,6 +29,9 @@ type MetadataView struct {
 	Objects  map[string]FieldSet // objects the metadata would create or that exist only as stored; key lower-case
 	Computed map[string]bool     // "object.field" lower-case: formula, Summary, other stored types
 	Package  map[string]bool     // namespaces seen
+	// StoredObjects are objects in Objects that the metadata does not create:
+	// stored whole or known only through children. Key lower-case.
+	StoredObjects map[string]bool
 }
 
 const appliedMessage = "Applied by the metadata deploy."
@@ -43,7 +47,7 @@ var childElements = map[string]string{
 // ClassifyMetadata classifies the components Check reported and the source
 // code components SplitCode took out of the ZIP.
 func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
-	v := MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}}
+	v := MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}
 	if r.ErrorMessage != "" {
 		v.add(Item{Area: "metadata", Classification: Invalid, Severity: Blocker, Code: "metadata-invalid", Message: r.ErrorMessage})
 		return v
@@ -56,6 +60,7 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 	for _, c := range all {
 		seen[c.Component.Type+"/"+c.Component.FullName] = true
 	}
+	createdObjects := map[string]bool{}
 	packages := map[string]int{}
 	var order []string
 	for _, c := range all {
@@ -73,9 +78,17 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 			continue
 		}
 		v.collect(c)
+		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
+			createdObjects[strings.ToLower(cp.FullName)] = true
+		}
 		v.classify(c, hasData)
 		if cp.Type == "CustomObject" {
 			v.children(cp, seen, hasData)
+		}
+	}
+	for k := range v.Objects {
+		if !createdObjects[k] {
+			v.StoredObjects[k] = true
 		}
 	}
 	for _, ns := range order {
@@ -220,6 +233,7 @@ func (v *MetadataView) object(name string) FieldSet {
 func (v *MetadataView) field(obj, name string, n *mdapi.Node, stored bool) {
 	d := fieldDef(n)
 	d.Stored = stored
+	d.Name = name
 	v.object(obj)[strings.ToLower(name)] = d
 	if stored || (n != nil && (n.Value("formula") != "" || d.Type == "Summary")) {
 		v.Computed[strings.ToLower(obj+"."+name)] = true

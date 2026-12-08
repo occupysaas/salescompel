@@ -74,7 +74,9 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 		path = o.Parts[0].Path
 	}
 	obj, inCatalog := catalogObject(t.Catalog, o.Name)
-	metaFields, inMeta := t.Meta.Objects[strings.ToLower(o.Name)]
+	key := strings.ToLower(o.Name)
+	metaFields, inMeta := t.Meta.Objects[key]
+	inMeta = inMeta && !t.Meta.StoredObjects[key]
 	name := o.Name
 	if inCatalog {
 		name = obj.Name
@@ -83,7 +85,10 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	if !inCatalog && !inMeta {
 		rows := countRows(o)
 		it := Item{Area: "data", Type: "Object", Name: name, Path: path, Classification: Absent, Severity: Blocker, Code: "object-absent", Rows: &rows}
-		if rows == 0 {
+		if ns := packageOf(o.Name); ns != "" && t.Meta.Package[ns] {
+			it.Classification, it.Severity, it.Code = Unsupported, Info, "package-object"
+		}
+		if rows == 0 && it.Code == "object-absent" {
 			it.Severity, it.Code = Info, "object-absent-empty"
 		}
 		it.Message = Codes[it.Code]
@@ -116,7 +121,7 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 		slices.Sort(keys)
 		for _, k := range keys {
 			if !inHeader[k] {
-				field(k, "field-not-exported", Codes["field-not-exported"], Inaccessible, Warning)
+				field(metaFields[k].displayName(k), "field-not-exported", Codes["field-not-exported"], Inaccessible, Warning)
 			}
 		}
 	}
@@ -232,3 +237,10 @@ func storedInCatalog(s metadata.Snapshot, object, field string) bool {
 
 // packageOf returns the namespace prefix of a custom column name, or "".
 func packageOf(col string) string { return segmentNamespace(col) }
+
+func (d FieldDef) displayName(fallback string) string {
+	if d.Name != "" {
+		return d.Name
+	}
+	return fallback
+}

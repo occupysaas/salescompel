@@ -144,7 +144,7 @@ func TestChildrenOfStoredObjectAreNotDuplicated(t *testing.T) {
 	c := stored(t, "CustomObject", "Case", `<CustomObject><validationRules><fullName>R</fullName><active>true</active></validationRules></CustomObject>`)
 	embedded := stored(t, "ValidationRule", "Case.R", `<validationRules><fullName>R</fullName><active>true</active></validationRules>`)
 	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c, embedded}}, nil, "", func(string) bool { return true })
-	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Blocker) != 1 || len(v.Items) != 2 {
+	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Warning) != 1 || len(v.Items) != 2 {
 		t.Fatalf("items = %v", codes(v.Items))
 	}
 	// Without Check's embedded entry the walk reports the rule itself.

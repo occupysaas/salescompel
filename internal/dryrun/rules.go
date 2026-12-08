@@ -9,7 +9,7 @@ import (
 
 // rule is one row of the metadata table. Rows for one type are tried in
 // order and the first match wins. A nil When always matches. An empty
-// Severity on object-absent is decided by whether the input has data.
+// Severity is decided by whether the input has data for the component.
 type rule struct {
 	Type     string
 	When     func(name string, n *mdapi.Node) bool
@@ -174,7 +174,7 @@ var rules = slices.Concat(
 	many(StoredNotEnforced, Blocker, "login-restriction-not-enforced", "ProfileSessionSetting", "SecuritySettings"),
 	[]rule{
 		{Type: "CustomObject", When: unsupportedObjectKind, Class: Unsupported, Severity: Blocker, Code: "object-kind-unsupported"},
-		{Type: "CustomObject", When: standardObject, Class: StoredNotEnforced, Code: "object-absent"},
+		{Type: "CustomObject", When: standardObject, Class: StoredNotEnforced, Severity: Warning, Code: "object-absent"},
 		{Type: "CustomObject", Class: StoredNotEnforced, Severity: Blocker, Code: "type-not-reviewed"},
 	},
 	many(StoredNotEnforced, Warning, "presentation-stored", "ListView", "CompactLayout", "WebLink", "FieldSet", "ActionOverride", "CustomTab", "CustomApplication", "Report", "Dashboard", "ReportFolder", "DashboardFolder", "EmailFolder", "EmailTemplate", "CustomLabels", "Translations", "CustomObjectTranslation", "Layout", "Letterhead"),
