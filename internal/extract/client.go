@@ -76,8 +76,15 @@ func NewClient(instanceURL, token, apiVersion string, hc *http.Client) (*Client,
 		return nil, errors.New("instance URL must be https (http only for 127.0.0.1 and localhost)")
 	}
 	if hc == nil {
-		hc = &http.Client{}
+		hc = &http.Client{Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			ResponseHeaderTimeout: 10 * time.Minute, // hang protection only
+		}}
 	}
+	// Never follow a redirect: it could replay the token to another host.
+	cp := *hc
+	cp.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	hc = &cp
 	return &Client{base: u.Scheme + "://" + u.Host, token: token, version: apiVersion, hc: hc}, nil
 }
 
@@ -203,6 +210,10 @@ func (c *Client) do(ctx context.Context, op string, mk func() (*http.Request, er
 				return gzipBody{zr, resp.Body}, nil
 			}
 			return resp.Body, nil
+		}
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			resp.Body.Close()
+			return nil, &APIError{Status: resp.StatusCode, Code: "REDIRECT", Op: op}
 		}
 		aerr := classify(resp, op, soap)
 		resp.Body.Close()

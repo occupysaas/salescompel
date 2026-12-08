@@ -30,7 +30,8 @@ func TestNewClientURLRule(t *testing.T) {
 			t.Errorf("%s rejected: %v", u, err)
 		}
 	}
-	for _, u := range []string{"http://example.com", "ftp://x", "", "https://"} {
+	for _, u := range []string{"http://example.com", "ftp://x", "", "https://", "http://localhost.evil.com",
+		"http://127.0.0.1@evil.com", "https://u@x", "http://127.0.0.1.evil.com"} {
 		if _, err := NewClient(u, "t", "65.0", nil); err == nil {
 			t.Errorf("%q accepted", u)
 		}
@@ -222,5 +223,42 @@ func TestGzip(t *testing.T) {
 	var out struct{ N int }
 	if err := mustClient(t, f, "t").GetJSON(context.Background(), "x", &out); err != nil || out.N != 7 {
 		t.Fatalf("err=%v out=%v", err, out)
+	}
+}
+
+func TestRedirectsRefused(t *testing.T) {
+	for _, custom := range []bool{false, true} {
+		other := newFake(t)
+		other.handle("/", func(w http.ResponseWriter, r *http.Request) {})
+		f := newFake(t)
+		f.handle("POST /services/Soap/m/65.0", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, other.URL+"/services/Soap/m/65.0", http.StatusTemporaryRedirect)
+		})
+		f.handle("GET /services/data/v65.0/x", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, other.URL+"/x", http.StatusFound)
+		})
+		var hc *http.Client
+		if custom {
+			hc = &http.Client{}
+		}
+		c, err := NewClient(f.URL, "tok", "65.0", hc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ae *APIError
+		err = c.SOAP(context.Background(), testReq{}, new(struct{}))
+		if !errors.As(err, &ae) || ae.Code != "REDIRECT" {
+			t.Fatalf("soap custom=%v err=%v", custom, err)
+		}
+		err = c.GetJSON(context.Background(), "x", new(any))
+		if !errors.As(err, &ae) || ae.Code != "REDIRECT" {
+			t.Fatalf("get custom=%v err=%v", custom, err)
+		}
+		if n := len(other.calls()); n != 0 {
+			t.Fatalf("custom=%v: other host got %d requests", custom, n)
+		}
+		if n := len(f.calls()); n != 2 {
+			t.Fatalf("custom=%v: redirects retried, calls=%v", custom, f.calls())
+		}
 	}
 }
