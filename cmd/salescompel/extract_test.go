@@ -160,3 +160,15 @@ func TestExtractTokenNeverPrinted(t *testing.T) {
 		t.Fatalf("401: code %d err %v\n%s", code, err, text)
 	}
 }
+
+func TestExtractConnectionErrorHint(t *testing.T) {
+	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", extractToken)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close()
+	code, _, err := runExtract("--out", filepath.Join(t.TempDir(), "b"), "--instance-url", url, "--no-metadata")
+	hint := "could not connect to the source; check the instance URL and, for a private certificate, SSL_CERT_FILE"
+	if code != 1 || err == nil || !strings.HasSuffix(err.Error(), "\n"+hint) {
+		t.Fatalf("code %d err %v", code, err)
+	}
+}

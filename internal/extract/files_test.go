@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -223,19 +224,46 @@ func readDir(p string) ([]string, error) {
 	return out, err
 }
 
+func tempCSVs(t *testing.T, dir string) []string {
+	t.Helper()
+	m, err := filepath.Glob(filepath.Join(dir, "salescompel-extract-*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
 func TestUnauthorizedDownloadRemovesTemp(t *testing.T) {
-	tmp := t.TempDir()
-	old := tempDir
-	tempDir = tmp
-	defer func() { tempDir = old }()
 	f := attFake(t, map[string]int{"00P1AAAAAAAAAAA": 401})
-	c, w, _ := dataEnv(t, f)
+	c, w, dir := dataEnv(t, f)
 	_, _, err := ExtractFileObject(context.Background(), c, w, attObj)
 	if !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("err %v", err)
 	}
-	if ents, err := readDir(tmp); err != nil || len(ents) != 0 {
-		t.Fatalf("temp left: %v %v", ents, err)
+	if left := tempCSVs(t, dir); len(left) != 0 {
+		t.Fatalf("temp left: %v", left)
+	}
+}
+
+func TestPassOneCSVInsideBundleDir(t *testing.T) {
+	f := newFake(t)
+	var during []string
+	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, recordsJSON(`{"Id":"00P1AAAAAAAAAAA","Name":"a"}`))
+	})
+	c, w, dir := dataEnv(t, f)
+	f.handle("GET /services/data/v65.0/sobjects/Attachment/{id}/Body", func(rw http.ResponseWriter, r *http.Request) {
+		during = tempCSVs(t, dir)
+		fmt.Fprint(rw, "x")
+	})
+	if _, _, err := ExtractFileObject(context.Background(), c, w, attObj); err != nil {
+		t.Fatal(err)
+	}
+	if len(during) != 1 {
+		t.Fatalf("pass-1 CSV not in the bundle dir: %v", during)
+	}
+	if left := tempCSVs(t, dir); len(left) != 0 {
+		t.Fatalf("temp left: %v", left)
 	}
 }
 

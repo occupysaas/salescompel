@@ -23,6 +23,10 @@ type orgFake struct {
 	describes atomic.Int32
 	// failDescribeAt makes the nth describe call (1-based) answer 401.
 	failDescribeAt int32
+	// denyDescribe makes this object's describe answer 403.
+	denyDescribe string
+	// emptyObject makes this object's query return no rows.
+	emptyObject string
 }
 
 var fromRE = regexp.MustCompile(`FROM (\w+)`)
@@ -60,6 +64,11 @@ func newOrg(t *testing.T) *orgFake {
 			fmt.Fprint(w, `[{"message":"m","errorCode":"INVALID_SESSION_ID"}]`)
 			return
 		}
+		if r.PathValue("name") == o.denyDescribe {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, `[{"message":"m","errorCode":"INSUFFICIENT_ACCESS"}]`)
+			return
+		}
 		fmt.Fprint(w, `{"fields":[`+fields[r.PathValue("name")]+`]}`)
 	})
 	rows := map[string][]string{
@@ -78,6 +87,10 @@ func newOrg(t *testing.T) *orgFake {
 		}
 		if m[1] == "Organization" {
 			fmt.Fprint(w, recordsJSON(`{"OrganizationType":"Developer Edition"}`))
+			return
+		}
+		if m[1] == o.emptyObject {
+			fmt.Fprint(w, recordsJSON())
 			return
 		}
 		fmt.Fprint(w, recordsJSON(rows[m[1]]...))
@@ -235,7 +248,7 @@ func TestRunNoFlags(t *testing.T) {
 		opts := runOpts(t.TempDir())
 		opts.NoFiles = true
 		sum, err := Run(context.Background(), o.client(t), opts)
-		if err != nil || sum.Objects != 2 || sum.Files != 0 {
+		if err != nil || sum.Objects != 2 || sum.Files != 0 || sum.Inaccessible != 0 {
 			t.Fatalf("%v %+v", err, sum)
 		}
 		for _, n := range []string{"Attachment", "ContentVersion", "ContentDocumentLink"} {

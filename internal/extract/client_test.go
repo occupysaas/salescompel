@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func init() { retryDelay = 0 }
@@ -260,5 +261,19 @@ func TestRedirectsRefused(t *testing.T) {
 		if n := len(f.calls()); n != 2 {
 			t.Fatalf("custom=%v: redirects retried, calls=%v", custom, f.calls())
 		}
+	}
+}
+
+func TestDefaultTransportKeepsDialTimeouts(t *testing.T) {
+	c, err := NewClient("https://x", "t", "65.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, ok := c.hc.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("transport %T", c.hc.Transport)
+	}
+	if tr.ResponseHeaderTimeout != 10*time.Minute || tr.TLSHandshakeTimeout == 0 || tr.DialContext == nil || tr.Proxy == nil {
+		t.Fatalf("transport %+v", tr)
 	}
 }

@@ -33,6 +33,9 @@ var ErrUnauthorized = errors.New("unauthorized")
 // ErrLimit matches a REQUEST_LIMIT_EXCEEDED failure.
 var ErrLimit = errors.New("request limit exceeded")
 
+// ErrConnection matches a call that could not reach the source.
+var ErrConnection = errors.New("connection error")
+
 // APIError is a failed source call. It carries no message text, token or
 // query text: Op is the request path with ids and query removed.
 type APIError struct {
@@ -45,13 +48,15 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("%s: %d %s", e.Op, e.Status, e.Code)
 }
 
-// Is makes errors.Is(err, ErrUnauthorized) and ErrLimit work.
+// Is makes errors.Is(err, ErrUnauthorized), ErrLimit and ErrConnection work.
 func (e *APIError) Is(target error) bool {
 	switch target {
 	case ErrUnauthorized:
 		return e.Status == http.StatusUnauthorized || e.Code == "INVALID_SESSION_ID"
 	case ErrLimit:
 		return e.Code == "REQUEST_LIMIT_EXCEEDED"
+	case ErrConnection:
+		return e.Code == "CONNECTION_ERROR"
 	}
 	return false
 }
@@ -76,10 +81,10 @@ func NewClient(instanceURL, token, apiVersion string, hc *http.Client) (*Client,
 		return nil, errors.New("instance URL must be https (http only for 127.0.0.1 and localhost)")
 	}
 	if hc == nil {
-		hc = &http.Client{Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			ResponseHeaderTimeout: 10 * time.Minute, // hang protection only
-		}}
+		// Keep the default dial, TLS and proxy settings; add hang protection.
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.ResponseHeaderTimeout = 10 * time.Minute
+		hc = &http.Client{Transport: tr}
 	}
 	// Never follow a redirect: it could replay the token to another host.
 	cp := *hc

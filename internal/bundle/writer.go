@@ -52,6 +52,9 @@ func NewWriter(dir string, src ManifestSource, now time.Time) (*Writer, error) {
 	}, nil
 }
 
+// Dir returns the folder the bundle is written to.
+func (w *Writer) Dir() string { return w.dir }
+
 func checkRel(rel string) error {
 	if rel == "" || path.IsAbs(rel) || strings.Contains(rel, `\`) || path.Clean(rel) != rel || !inBundleFolder(rel) {
 		return fmt.Errorf("bundle path %q must be a clean relative path under metadata/, data/ or files/", rel)

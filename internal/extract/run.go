@@ -177,9 +177,12 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 			return err
 		}
 		var plain, files []string
+		wantLinks := false
 		for _, n := range names {
 			switch n {
 			case "ContentDocumentLink":
+				// Listed by default only when files are on; always when selected.
+				wantLinks = !o.NoFiles || len(o.Objects) > 0
 			case "Attachment", "ContentVersion":
 				if !o.NoFiles {
 					files = append(files, n)
@@ -215,7 +218,7 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 					sum.Files += int(res.Files)
 					say("object %s: %d rows", n, res.Rows)
 					say("files %s: %d files", n, res.Files)
-					if n == "ContentVersion" && res.DocIDs != nil {
+					if n == "ContentVersion" {
 						haveVersions = true
 						docIDs = res.DocIDs
 					}
@@ -233,7 +236,10 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 				say("object %s: %d rows", n, res.Rows)
 			}
 		}
-		if haveVersions {
+		if wantLinks && !haveVersions {
+			record(&bundle.InaccessibleEntry{Area: "data", Object: "ContentDocumentLink", Reason: "needs ContentVersion"})
+		}
+		if wantLinks && haveVersions {
 			res, err := ExtractLinks(ctx, c, w, docIDs)
 			if err != nil {
 				return err

@@ -18,14 +18,11 @@ import (
 // body stored under files/, or empty when there is none.
 const fileShaColumn = "SalesCompelFileSha256"
 
-// tempDir is where the pass-1 CSV lives; empty means the system default.
-var tempDir = ""
-
 var idRE = regexp.MustCompile(`^[A-Za-z0-9]{15,18}$`)
 
 // FileResult is a file object's outcome. Files counts the rows whose body
 // was stored; DocIDs holds the distinct ContentDocumentId values
-// (ContentVersion only, nil when the object is inaccessible).
+// (ContentVersion only).
 type FileResult struct {
 	DataResult
 	Files  int64
@@ -68,7 +65,9 @@ func ExtractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Objec
 	if len(soql) > maxSOQL {
 		return inacc("query too long")
 	}
-	tmp, err := os.CreateTemp(tempDir, "salescompel-extract-*.csv")
+	// The pass-1 CSV holds record values: keep it inside the bundle folder
+	// (the run's .partial), never in $TMPDIR. It is removed before return.
+	tmp, err := os.CreateTemp(w.Dir(), "salescompel-extract-*.csv")
 	if err != nil {
 		return FileResult{}, nil, err
 	}

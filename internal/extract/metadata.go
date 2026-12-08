@@ -68,6 +68,10 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 	var res MetadataResult
 	var desc describeMetadataResp
 	if err := c.SOAP(ctx, describeMetadataReq{Version: apiVersion}, &desc); err != nil {
+		if code, ok := retrieveFailCode(err); ok {
+			res.Inaccessible = append(res.Inaccessible, retrieveFailedEntry("", code))
+			return res, nil
+		}
 		return res, fmt.Errorf("metadata describe: %w", err)
 	}
 	res.Namespace = strings.TrimSpace(desc.Namespace)
@@ -102,6 +106,9 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 			for _, n := range names {
 				members.add(o.Name, n)
 			}
+		case o.InFolder && folderTypes[o.Name] == nil:
+			res.Inaccessible = append(res.Inaccessible, bundle.InaccessibleEntry{
+				Area: "metadata", Type: o.Name, Reason: "folder type not supported"})
 		case o.InFolder:
 			seen := map[string]bool{}
 			for _, ft := range folderTypes[o.Name] {
@@ -143,6 +150,10 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 	rt := &retriever{c: c, w: w, seen: map[string]bool{}, ver: apiVersion, poll: poll, deadline: deadline, start: start, dirs: dirs}
 	rr, err := rt.once(ctx, members.types(""))
 	if err != nil {
+		if code, ok := retrieveFailCode(err); ok {
+			res.Inaccessible = append(res.Inaccessible, retrieveFailedEntry("", code))
+			return res, nil
+		}
 		if !errors.Is(err, errRetrieveLimit) {
 			return res, err
 		}
@@ -152,6 +163,10 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 			if errors.Is(err, errRetrieveLimit) {
 				res.Inaccessible = append(res.Inaccessible, bundle.InaccessibleEntry{
 					Area: "metadata", Type: t.Name, Reason: "too many files to retrieve"})
+				continue
+			}
+			if code, ok := retrieveFailCode(err); ok {
+				res.Inaccessible = append(res.Inaccessible, retrieveFailedEntry(t.Name, code))
 				continue
 			}
 			if err != nil {
@@ -166,6 +181,33 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 		return res, err
 	}
 	return res, nil
+}
+
+// retrieveFailedError is a retrieve that finished with a non-limit failure.
+type retrieveFailedError struct{ code string }
+
+func (e retrieveFailedError) Error() string { return "metadata retrieve failed: " + e.code }
+
+// retrieveFailCode returns the code of a describe or retrieve failure that
+// becomes an inaccessible entry. A lost session, a request limit,
+// cancellation and local failures (deadline, zip, bundle write) abort.
+func retrieveFailCode(err error) (string, bool) {
+	if err == nil || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrLimit) {
+		return "", false
+	}
+	var rf retrieveFailedError
+	if errors.As(err, &rf) {
+		return rf.code, true
+	}
+	var ae *APIError
+	if errors.As(err, &ae) {
+		return ae.Code, true
+	}
+	return "", false
+}
+
+func retrieveFailedEntry(typ, code string) bundle.InaccessibleEntry {
+	return bundle.InaccessibleEntry{Area: "metadata", Type: typ, Reason: "retrieve failed: " + code}
 }
 
 func errCode(err error) string {
@@ -265,7 +307,7 @@ func (rt *retriever) once(ctx context.Context, types []packageType) (*retrieved,
 		if st.ErrorCode == "LIMIT_EXCEEDED" || strings.Contains(strings.ToLower(st.ErrorMsg), "limit") {
 			return nil, errRetrieveLimit
 		}
-		return nil, fmt.Errorf("metadata retrieve failed: %s", safeCode(st.ErrorCode))
+		return nil, retrieveFailedError{safeCode(st.ErrorCode)}
 	}
 	r := &retrieved{got: map[string]map[string]bool{}, files: map[string]bool{}}
 	for _, m := range st.Messages {

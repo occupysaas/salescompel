@@ -62,6 +62,10 @@ type soapFake struct {
 	namespace  string
 	// listFault makes listMetadata for this type fail with a SOAP fault.
 	listFault string
+	// describeFault makes describeMetadata fail with this SOAP fault code.
+	describeFault string
+	// descExtra is added to the describeMetadata result.
+	descExtra string
 }
 
 func readFixture(t *testing.T, name string) []byte {
@@ -84,7 +88,13 @@ func newSOAPFake(t *testing.T, f *fake) *soapFake {
 		defer s.mu.Unlock()
 		switch {
 		case strings.Contains(body, "<describeMetadata>"):
-			w.Write(bytes.Replace(desc, []byte("<organizationNamespace></organizationNamespace>"),
+			if s.describeFault != "" {
+				w.WriteHeader(http.StatusInternalServerError)
+				io.WriteString(w, soapEnv(`<soapenv:Fault><faultcode>sf:`+s.describeFault+`</faultcode><faultstring>x</faultstring></soapenv:Fault>`))
+				return
+			}
+			d := bytes.Replace(desc, []byte("<organizationNamespace>"), []byte(s.descExtra+"<organizationNamespace>"), 1)
+			w.Write(bytes.Replace(d, []byte("<organizationNamespace></organizationNamespace>"),
 				[]byte("<organizationNamespace>"+s.namespace+"</organizationNamespace>"), 1))
 		case strings.Contains(body, "<listMetadata>"):
 			switch {
@@ -445,16 +455,5 @@ func TestPackageXMLEscapesAndSkipsCaseVariant(t *testing.T) {
 	pk, _ := os.ReadFile(filepath.Join(dir, "metadata/package.xml"))
 	if !strings.Contains(string(pk), "<members>A&amp;B</members>") || strings.Contains(string(pk), "zip package") {
 		t.Errorf("package.xml = %s", pk)
-	}
-}
-
-func TestNonSucceededStatusFails(t *testing.T) {
-	f := newFake(t)
-	s := newSOAPFake(t, f)
-	s.statuses = []string{statusXML(true, "Canceled", "", "")}
-	w, _ := newMetaWriter(t)
-	_, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
-	if err == nil || !strings.Contains(err.Error(), "failed") {
-		t.Fatalf("err = %v", err)
 	}
 }

@@ -224,3 +224,10 @@ func TestWriterSetSource(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 }
+
+func TestWriterDir(t *testing.T) {
+	w, dir := newTestWriter(t)
+	if w.Dir() != dir {
+		t.Fatalf("Dir() = %q, want %q", w.Dir(), dir)
+	}
+}
