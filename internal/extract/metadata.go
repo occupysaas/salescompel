@@ -74,10 +74,10 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 
 	members := newTypeMembers()
 	listFail := func(typ string, err error) error {
-		if errors.Is(err, ErrUnauthorized) || ctx.Err() != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.Is(err, ErrUnauthorized) {
 			return err
 		}
 		res.Inaccessible = append(res.Inaccessible, bundle.InaccessibleEntry{
@@ -134,15 +134,21 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 	}
 
 	start := time.Now()
-	seen := map[string]bool{}
-	rr, err := retrieveOnce(ctx, c, w, seen, apiVersion, members.types(""), poll, deadline, start)
+	dirs := map[string]string{}
+	for _, o := range desc.Objects {
+		if o.Directory != "" && o.Name != "" {
+			dirs[o.Directory] = o.Name
+		}
+	}
+	rt := &retriever{c: c, w: w, seen: map[string]bool{}, ver: apiVersion, poll: poll, deadline: deadline, start: start, dirs: dirs}
+	rr, err := rt.once(ctx, members.types(""))
 	if err != nil {
 		if !errors.Is(err, errRetrieveLimit) {
 			return res, err
 		}
 		rr = &retrieved{}
 		for _, t := range members.types("") {
-			one, err := retrieveOnce(ctx, c, w, seen, apiVersion, []packageType{t}, poll, deadline, start)
+			one, err := rt.once(ctx, []packageType{t})
 			if errors.Is(err, errRetrieveLimit) {
 				res.Inaccessible = append(res.Inaccessible, bundle.InaccessibleEntry{
 					Area: "metadata", Type: t.Name, Reason: "too many files to retrieve"})
@@ -155,7 +161,7 @@ func ExtractMetadata(ctx context.Context, c *Client, w *bundle.Writer, apiVersio
 		}
 	}
 	res.Inaccessible = append(res.Inaccessible, rr.problems...)
-	res.Components = rr.components
+	res.Components = len(rr.files)
 	if err := writePackageXML(w, apiVersion, rr.got); err != nil {
 		return res, err
 	}
@@ -187,9 +193,9 @@ func listMetadata(ctx context.Context, c *Client, ver, typ, folder string) ([]st
 var errRetrieveLimit = errors.New("metadata retrieve exceeded a limit")
 
 type retrieved struct {
-	got        map[string]map[string]bool
-	components int
-	problems   []bundle.InaccessibleEntry
+	got      map[string]map[string]bool
+	files    map[string]bool
+	problems []bundle.InaccessibleEntry
 }
 
 func (r *retrieved) merge(o *retrieved) {
@@ -204,12 +210,32 @@ func (r *retrieved) merge(o *retrieved) {
 			r.got[t][m] = true
 		}
 	}
-	r.components += o.components
+	if r.files == nil {
+		r.files = map[string]bool{}
+	}
+	for f := range o.files {
+		r.files[f] = true
+	}
 	r.problems = append(r.problems, o.problems...)
 }
 
-// retrieveOnce runs one retrieve, polls it, and writes its files.
-func retrieveOnce(ctx context.Context, c *Client, w *bundle.Writer, seen map[string]bool, ver string, types []packageType, poll, deadline time.Duration, start time.Time) (*retrieved, error) {
+// maxRetrieveBytes caps the declared uncompressed size of one retrieve zip.
+const maxRetrieveBytes = 4 << 30
+
+type retriever struct {
+	c        *Client
+	w        *bundle.Writer
+	seen     map[string]bool // lowercase bundle paths already written
+	ver      string
+	poll     time.Duration
+	deadline time.Duration
+	start    time.Time
+	dirs     map[string]string // describeMetadata directoryName -> type
+}
+
+// once runs one retrieve, polls it, and writes its files.
+func (rt *retriever) once(ctx context.Context, types []packageType) (*retrieved, error) {
+	c, ver, poll, deadline, start := rt.c, rt.ver, rt.poll, rt.deadline, rt.start
 	var started retrieveResp
 	req := retrieveReq{Request: retrieveRequest{APIVersion: ver, SinglePackage: true, Types: types}}
 	if err := c.SOAP(ctx, req, &started); err != nil {
@@ -235,20 +261,20 @@ func retrieveOnce(ctx context.Context, c *Client, w *bundle.Writer, seen map[str
 		case <-t.C:
 		}
 	}
-	if st.Status == "Failed" || (!strings.EqualFold(st.Status, "Succeeded") && st.ErrorCode != "") {
+	if !strings.EqualFold(st.Status, "Succeeded") {
 		if st.ErrorCode == "LIMIT_EXCEEDED" || strings.Contains(strings.ToLower(st.ErrorMsg), "limit") {
 			return nil, errRetrieveLimit
 		}
 		return nil, fmt.Errorf("metadata retrieve failed: %s", safeCode(st.ErrorCode))
 	}
-	r := &retrieved{got: map[string]map[string]bool{}}
+	r := &retrieved{got: map[string]map[string]bool{}, files: map[string]bool{}}
 	for _, m := range st.Messages {
 		e := bundle.InaccessibleEntry{Area: "metadata", Reason: strings.TrimSpace(m.Problem)}
 		if e.Reason == "" {
 			e.Reason = "retrieve reported a problem"
 		}
 		if dir, _, ok := strings.Cut(strings.TrimPrefix(m.FileName, "unpackaged/"), "/"); ok {
-			e.Type = dir
+			e.Type = rt.dirs[dir]
 		}
 		r.problems = append(r.problems, e)
 	}
@@ -260,7 +286,7 @@ func retrieveOnce(ctx context.Context, c *Client, w *bundle.Writer, seen map[str
 			r.got[f.Type] = map[string]bool{}
 		}
 		r.got[f.Type][f.FullName] = true
-		r.components++
+		r.files[strings.ToLower(f.FileName)] = true
 	}
 	zipB64 := st.ZipFile
 	st = retrieveStatus{}
@@ -269,7 +295,7 @@ func retrieveOnce(ctx context.Context, c *Client, w *bundle.Writer, seen map[str
 	if err != nil {
 		return nil, errors.New("metadata retrieve returned an invalid zip")
 	}
-	if err := unzipInto(w, raw, seen); err != nil {
+	if err := unzipInto(rt.w, raw, rt.seen); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -298,7 +324,7 @@ func zipTarget(name string) (string, error) {
 	}
 	rel := strings.TrimPrefix(name, "unpackaged/")
 	rel = path.Clean(rel)
-	if rel == "package.xml" || rel == "." {
+	if strings.EqualFold(rel, "package.xml") || rel == "." {
 		return "", nil
 	}
 	return "metadata/" + rel, nil
@@ -309,6 +335,13 @@ func unzipInto(w *bundle.Writer, raw []byte, seen map[string]bool) error {
 	if err != nil {
 		return errors.New("metadata retrieve returned an invalid zip")
 	}
+	var total uint64
+	for _, f := range zr.File {
+		total += f.UncompressedSize64
+		if total > maxRetrieveBytes {
+			return errors.New("metadata retrieve zip is larger than the size limit")
+		}
+	}
 	targets := make([]string, len(zr.File))
 	for i, f := range zr.File {
 		t, err := zipTarget(f.Name)
@@ -318,10 +351,11 @@ func unzipInto(w *bundle.Writer, raw []byte, seen map[string]bool) error {
 		targets[i] = t
 	}
 	for i, f := range zr.File {
-		if targets[i] == "" || seen[targets[i]] {
+		key := strings.ToLower(targets[i])
+		if targets[i] == "" || seen[key] {
 			continue
 		}
-		seen[targets[i]] = true
+		seen[key] = true
 		if err := copyEntry(w, f, targets[i]); err != nil {
 			return err
 		}
@@ -339,7 +373,11 @@ func copyEntry(w *bundle.Writer, f *zip.File, rel string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, rc); err != nil {
+	n, err := io.Copy(out, io.LimitReader(rc, int64(f.UncompressedSize64)+1))
+	if err == nil && uint64(n) > f.UncompressedSize64 {
+		err = fmt.Errorf("metadata zip entry %q is larger than its declared size", f.Name)
+	}
+	if err != nil {
 		out.Close()
 		return err
 	}

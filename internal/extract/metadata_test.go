@@ -31,9 +31,13 @@ func buildZip(t *testing.T, files map[string]string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		io.WriteString(fw, body)
+		if _, err := io.WriteString(fw, body); err != nil {
+			t.Fatal(err)
+		}
 	}
-	zw.Close()
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
@@ -56,12 +60,23 @@ type soapFake struct {
 	// onRetrieve, when set, picks the statuses for the next retrieve.
 	onRetrieve func(body string) []string
 	namespace  string
+	// listFault makes listMetadata for this type fail with a SOAP fault.
+	listFault string
+}
+
+func readFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func newSOAPFake(t *testing.T, f *fake) *soapFake {
 	s := &soapFake{}
-	desc, _ := os.ReadFile("testdata/describe-metadata.xml")
-	list, _ := os.ReadFile("testdata/list-metadata-customobject.xml")
+	desc := readFixture(t, "describe-metadata.xml")
+	list := readFixture(t, "list-metadata-customobject.xml")
 	f.handle("POST /services/Soap/m/65.0", func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		body := string(b)
@@ -73,6 +88,9 @@ func newSOAPFake(t *testing.T, f *fake) *soapFake {
 				[]byte("<organizationNamespace>"+s.namespace+"</organizationNamespace>"), 1))
 		case strings.Contains(body, "<listMetadata>"):
 			switch {
+			case s.listFault != "" && strings.Contains(body, "<type>"+s.listFault+"</type>"):
+				w.WriteHeader(http.StatusInternalServerError)
+				io.WriteString(w, soapEnv(`<soapenv:Fault><faultcode>sf:INSUFFICIENT_ACCESS</faultcode><faultstring>x</faultstring></soapenv:Fault>`))
 			case strings.Contains(body, "<type>CustomObject</type>"):
 				w.Write(list)
 			case strings.Contains(body, "<type>ReportFolder</type>"):
@@ -219,7 +237,7 @@ func TestUnsafeZipPath(t *testing.T) {
 func TestLimitSplitsByType(t *testing.T) {
 	f := newFake(t)
 	s := newSOAPFake(t, f)
-	limit, _ := os.ReadFile("testdata/retrieve-limit-error.xml")
+	limit := readFixture(t, "retrieve-limit-error.xml")
 	first := true
 	s.onRetrieve = func(body string) []string {
 		if first {
@@ -242,7 +260,7 @@ func TestLimitSplitsByType(t *testing.T) {
 		t.Fatal(err)
 	}
 	// One whole retrieve, then one per type (ten types in describe plus folder types).
-	if len(s.retrieves) < 4 {
+	if len(s.retrieves) != 10 { // one whole, then nine types with members
 		t.Fatalf("retrieves = %d", len(s.retrieves))
 	}
 	for _, p := range []string{"metadata/classes/A.cls", "metadata/layouts/L.layout", "metadata/package.xml"} {
@@ -262,7 +280,7 @@ func TestLimitSplitsByType(t *testing.T) {
 func TestRetrieveMessages(t *testing.T) {
 	f := newFake(t)
 	s := newSOAPFake(t, f)
-	done, _ := os.ReadFile("testdata/check-retrieve-done.xml")
+	done := readFixture(t, "check-retrieve-done.xml")
 	s.statuses = []string{string(done)}
 	w, _ := newMetaWriter(t)
 	res, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
@@ -290,5 +308,153 @@ func TestNamespace(t *testing.T) {
 	}
 	if res.Namespace != "acme" {
 		t.Errorf("namespace = %q", res.Namespace)
+	}
+}
+
+func TestRetrieveMessageTypes(t *testing.T) {
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.statuses = []string{statusXML(true, "Succeeded", buildZip(t, nil),
+		`<messages><fileName>unpackaged/classes/X.cls</fileName><problem>p1</problem></messages>`+
+			`<messages><fileName>unpackaged/nothere/X.y</fileName><problem>p2</problem></messages>`+
+			`<messages><fileName>unpackaged/package.xml</fileName><problem>p3</problem></messages>`)}
+	w, _ := newMetaWriter(t)
+	res, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []bundle.InaccessibleEntry{
+		{Area: "metadata", Type: "ApexClass", Reason: "p1"},
+		{Area: "metadata", Reason: "p2"},
+		{Area: "metadata", Reason: "p3"},
+	}
+	if len(res.Inaccessible) != 3 {
+		t.Fatalf("inaccessible = %+v", res.Inaccessible)
+	}
+	for i := range want {
+		if res.Inaccessible[i] != want[i] {
+			t.Errorf("entry %d = %+v", i, res.Inaccessible[i])
+		}
+	}
+}
+
+func TestZipSizeCap(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	hdr := &zip.FileHeader{Name: "unpackaged/classes/Big.cls", Method: zip.Store, UncompressedSize64: maxRetrieveBytes + 1}
+	fw, err := zw.CreateRaw(hdr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.statuses = []string{statusXML(true, "Succeeded", base64.StdEncoding.EncodeToString(buf.Bytes()), "")}
+	w, dir := newMetaWriter(t)
+	_, err = ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
+	if err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("err = %v", err)
+	}
+	if ents, _ := os.ReadDir(filepath.Join(dir, "metadata")); len(ents) != 0 {
+		t.Errorf("metadata not empty: %d entries", len(ents))
+	}
+}
+
+func TestZipEntryOverDeclaredSize(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	fw, err := zw.CreateRaw(&zip.FileHeader{Name: "unpackaged/classes/A.cls", Method: zip.Store, UncompressedSize64: 1, CompressedSize64: 5, CRC32: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.statuses = []string{statusXML(true, "Succeeded", base64.StdEncoding.EncodeToString(buf.Bytes()), "")}
+	w, _ := newMetaWriter(t)
+	if _, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous); err == nil {
+		t.Fatal("expected an error")
+	}
+}
+
+func TestListFailureContinues(t *testing.T) {
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.listFault = "CustomObject"
+	s.statuses = []string{statusXML(true, "Succeeded", buildZip(t, nil), "")}
+	w, _ := newMetaWriter(t)
+	res, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := bundle.InaccessibleEntry{Area: "metadata", Type: "CustomObject", Reason: "list failed: INSUFFICIENT_ACCESS"}
+	if len(res.Inaccessible) != 1 || res.Inaccessible[0] != want {
+		t.Fatalf("inaccessible = %+v", res.Inaccessible)
+	}
+	if len(s.retrieves) != 1 {
+		t.Errorf("retrieves = %d", len(s.retrieves))
+	}
+}
+
+func TestTypeStillOverLimit(t *testing.T) {
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	limit := string(readFixture(t, "retrieve-limit-error.xml"))
+	s.onRetrieve = func(body string) []string {
+		if strings.Contains(body, "<name>Layout</name>") || strings.Count(body, "<types>") > 1 {
+			return []string{limit}
+		}
+		return []string{statusXML(true, "Succeeded", buildZip(t, nil), "")}
+	}
+	w, _ := newMetaWriter(t)
+	res, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range res.Inaccessible {
+		if e == (bundle.InaccessibleEntry{Area: "metadata", Type: "Layout", Reason: "too many files to retrieve"}) {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("inaccessible = %+v", res.Inaccessible)
+	}
+}
+
+func TestPackageXMLEscapesAndSkipsCaseVariant(t *testing.T) {
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.statuses = []string{statusXML(true, "Succeeded", buildZip(t, map[string]string{
+		"unpackaged/classes/A.cls": "a", "unpackaged/Package.XML": "zip package"}),
+		`<fileProperties><fileName>unpackaged/classes/A.cls</fileName><fullName>A&amp;B</fullName><type>ApexClass</type></fileProperties>`)}
+	w, dir := newMetaWriter(t)
+	if _, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous); err != nil {
+		t.Fatal(err)
+	}
+	pk, _ := os.ReadFile(filepath.Join(dir, "metadata/package.xml"))
+	if !strings.Contains(string(pk), "<members>A&amp;B</members>") || strings.Contains(string(pk), "zip package") {
+		t.Errorf("package.xml = %s", pk)
+	}
+}
+
+func TestNonSucceededStatusFails(t *testing.T) {
+	f := newFake(t)
+	s := newSOAPFake(t, f)
+	s.statuses = []string{statusXML(true, "Canceled", "", "")}
+	w, _ := newMetaWriter(t)
+	_, err := ExtractMetadata(context.Background(), mustClient(t, f, "t"), w, "65.0", 0, generous)
+	if err == nil || !strings.Contains(err.Error(), "failed") {
+		t.Fatalf("err = %v", err)
 	}
 }
