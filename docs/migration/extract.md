@@ -1,0 +1,161 @@
+# Extract from an org
+
+`salescompel extract` signs in to an org you authorize and writes what it can
+read into a SalesCompel bundle: data as CSV, metadata as a Metadata API
+retrieve, and file bodies. You then check the bundle with
+`salescompel import dry-run` (see the [dry-run guide](dry-run.md)). It is the
+third way in, next to a Data Export ZIP and a folder of CSVs.
+
+The command only reads from the org. It needs no database and does not read
+`MIGRATION_DATABASE_URL`.
+
+## Run it
+
+```bash
+export SALESCOMPEL_SOURCE_TOKEN=...      # an access token for the org
+salescompel extract --instance-url https://example.my.salesforce.com \
+  --out ./acme-bundle
+salescompel import dry-run --tenant acme ./acme-bundle
+```
+
+```text
+salescompel extract --out <dir> (--instance-url <url> | --sf-org <alias>)
+    [--api-version 65.0] [--objects A,B] [--no-data] [--no-metadata]
+    [--no-files] [--force]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--out` | The bundle folder. It must not exist or must be empty, unless `--force`. Required. |
+| `--instance-url` | The org's URL. Must be `https://`; `http://127.0.0.1` and `http://localhost` (any port) are allowed for a local SalesCompel. The token comes from `SALESCOMPEL_SOURCE_TOKEN`. |
+| `--sf-org` | A Salesforce CLI org alias. The command runs `sf org display --target-org <alias> --json` and takes the access token and instance URL from it. Give either this or `--instance-url`, not both. |
+| `--api-version` | API version to call. Default `65.0`. |
+| `--objects` | Extract data only for these objects (comma-separated API names). Metadata is still retrieved in full. Attachment, ContentVersion and ContentDocumentLink are extracted only when named here. |
+| `--no-data` | Skip data (and so files). |
+| `--no-metadata` | Skip the metadata retrieve. |
+| `--no-files` | Skip Attachment and ContentVersion, with their bodies, and ContentDocumentLink. |
+| `--force` | Replace a non-empty `--out`. The old folder is removed only after the new bundle is complete. |
+
+The run writes into `<dir>.partial` and renames it to `<dir>` when it is done,
+so a failed or interrupted run never leaves something that looks like a
+finished bundle. If `<dir>.old` is left over from an earlier forced run, remove
+it first.
+
+There is no time limit on the run as a whole; a large org takes as long as it
+takes. The metadata retrieve has a 30-minute budget, shared by all retrieves
+when it has to be split (below). Press Ctrl-C to stop; no bundle is written
+then. The `<dir>.partial` folder an interrupted run leaves holds records, so
+delete it (the next run also removes it before it starts).
+
+## Sign in
+
+The token is read from `SALESCOMPEL_SOURCE_TOKEN` and held in memory only. It
+is never written to the bundle, to the terminal or to an error message. Any
+access token the org accepts works: one from an OAuth flow your org allows,
+or a session id.
+
+`--sf-org` reuses a Salesforce CLI login. Some CLI versions mask the access
+token in `sf org display`; the org then refuses the masked value and the run
+stops at its first call with the "session expired or the access token is
+invalid" message. Use `--instance-url` and the variable instead.
+
+A token that expires during the run stops it with the same message. Sign in
+again and run the command again from the start.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The bundle was written. It may list things that could not be read (`inaccessible`); the summary counts them. |
+| 1 | No bundle: bad flags, `--out` not usable, sign-in failed, the token expired, the org's API request limit was reached, the retrieve ran out of time, or a disk error. |
+
+Progress goes to stderr, one line per object or phase, with counts only. The
+last lines on stdout give the bundle path, the counts of objects, rows, files,
+metadata components and inaccessible entries, and the dry-run command to run
+next.
+
+## What the bundle holds
+
+The [bundle format](bundle-format.md) describes the layout: `manifest.json`,
+`data/<Object>.csv`, `metadata/` and `files/<sha256>`. Folders are created
+readable by you only (0700) and files 0600, because a bundle holds the org's
+records.
+
+- **Data.** Every object the describe lists as queryable, minus the skipped
+  ones below, with every field the describe shows except compound fields
+  (address and location; their parts are separate fields) and base64 fields
+  (bodies are files). Live rows only; the recycle bin is not read. An object
+  with no rows still gets a header-only CSV.
+- **Metadata.** Every type the org's `describeMetadata` lists, retrieved in
+  metadata format into `metadata/`. Standard objects are named one by one,
+  because a wildcard returns only custom ones. Reports, dashboards, documents
+  and email templates are retrieved folder by folder.
+- **Files.** Attachment bodies and the latest version of each ContentVersion
+  document, stored once per content hash. The row's `SalesCompelFileSha256`
+  column names the file.
+- **`inaccessible`.** Everything the run could not read: objects whose query
+  failed (with the API error code), objects whose query would be over the
+  100,000-character SOQL limit (`query too long`), failed downloads (counted
+  per object, no record ids), and problems the retrieve reported. The dry run
+  turns each one into a warning. No reason holds a record value.
+
+**Only what the signed-in user can see.** The describe leaves out fields the
+user can't see, and queries leave out rows the user can't see. Neither can be
+named, so they are not in `inaccessible` either. Sign in as an administrator
+with "View All Data" so the bundle is complete.
+
+### Skipped objects
+
+Some objects are left out without an `inaccessible` entry, because they are
+derived, computed, telemetry or not stored in the org:
+
+- names ending in `Share`, `History`, `Feed`, `ChangeEvent`, `Tag`, `__e`,
+  `__mdt` (custom metadata comes with the metadata), `__x`, `__b`, `__dlm`,
+  `__dll`, `ViewStat` and `VoteStat`;
+- objects the describe marks `retrieveable: false` (views over metadata and
+  per-user state);
+- usage metrics, sessions, sign-in telemetry, the audit trail, the recycle
+  bin and Salesforce-provisioned licenses (`AuthSession`, `LoginIp`,
+  `SetupAuditTrail`, `DeleteEvent`, `UserLicense` and the like).
+
+The full list is in the
+[compatibility record](../compat/plan-47-connected-extraction.md#skip-list-final).
+
+### ContentDocumentLink
+
+Salesforce refuses a query on ContentDocumentLink without a filter, and
+without it every file loses the records it is linked to. The command queries
+it by the document ids of the ContentVersion rows it wrote, in batches, into
+one `data/ContentDocumentLink.csv`. Other objects that need a filter
+(for example ContentFolderItem or Vote) are listed as `inaccessible`.
+
+## Limits
+
+- **REST only.** Data is read 2,000 rows per call at most, so a large org
+  takes many calls and uses part of its daily API allowance. Bulk API support
+  is a later follow-up.
+- **No resume.** A failed run starts again from the beginning.
+- **A folder, not a ZIP.** Zip the folder yourself if you need one file; the
+  dry run reads both.
+- **Metadata size is not capped** at the dry run's limits. A bigger org gets
+  a bundle the dry run marks `size-limit`. The command refuses a retrieve
+  that unpacks to more than 4 GiB.
+- **Split retrieves.** If the org has more metadata than one retrieve allows,
+  the command retrieves type by type. Profiles and permission sets then hold
+  less, because they only list access to components in the same retrieve.
+  A single type still over the limit is listed as `inaccessible`.
+- **Old file versions** of a ContentVersion document, `Document` bodies and
+  Chatter feed files are left out.
+- NUL characters in values are removed, because the database cannot store
+  them.
+
+## Next step
+
+Run the dry run on the bundle:
+
+```bash
+salescompel import dry-run --tenant <tenant> ./acme-bundle
+```
+
+It reports what would and would not come across, including every
+`inaccessible` entry. Loading the bundle comes with Plan 45.

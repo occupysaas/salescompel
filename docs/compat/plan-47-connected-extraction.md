@@ -1,8 +1,10 @@
 # Plan 47 — Connected extraction: observation and decisions
 
-Status: 2026-12-08. Task 1 (observation record) of
+Status: 2026-12-08. Observation (Task 1), decisions, the trial-org run
+(Task 11), gaps and evidence of
 [Plan 47](../superpowers/plans/2026-12-08-plan-47-connected-extraction.md); design in
 the [spec](../superpowers/specs/2026-12-08-plan-47-connected-extraction-design.md).
+User guide: [docs/migration/extract.md](../migration/extract.md).
 Issue [#37](https://github.com/occupysaas/salescompel/issues/37).
 
 ## Summary
@@ -174,24 +176,52 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | D47-07 | Values | Decode with `json.Number`; numbers are written as their JSON text (`0`, `100`, `66.08`); datetimes, dates and times as returned (`+0000`, `YYYY-MM-DD`, `HH:MM:SS.000Z`); `null` is empty; `attributes`, relationship objects and compound address objects are not columns |
 | D47-08 | Bodies | Stream the body as sent; do not decompress unless `content-encoding: gzip` is set. Any non-200 counts as a failed download with reason `download failed: <status or code>` |
 | D47-09 | Folder lists | List folders with ReportFolder, DashboardFolder, DocumentFolder and both EmailFolder and EmailTemplateFolder (union), because EmailFolder alone missed a folder. `unfiled$public` is a folder like any other |
-| D47-10 | Retrieve messages | `fileName` is always `unpackaged/package.xml`, so the type cannot come from the file's folder. An entry gets `area: metadata`, `type` from the `fileName` folder when that is not `package.xml`, otherwise empty, `name` empty, and the problem text as the reason; an empty problem becomes `retrieve message without text` |
+| D47-10 | Retrieve messages | An entry gets `area: metadata`, `name` empty, and the problem text as the reason. `type` comes from the file's folder, mapped through the `describeMetadata` `directoryName`, when `fileName` is not `package.xml`; otherwise it is empty (the trial org named `unpackaged/package.xml` in every message). An empty problem becomes `retrieve reported a problem` |
 | D47-11 | Limit split | A `checkRetrieveStatus` result with `status Failed` and `errorStatusCode LIMIT_EXCEEDED` (or an `errorMessage` containing `limit`) triggers the per-type split; any other `Failed` is an error for the metadata area |
 | D47-12 | Edition | `source.edition` from `SELECT OrganizationType FROM Organization` (observed to work) |
 | D47-13 | Compression | Send `Accept-Encoding: gzip`; JSON came back gzipped |
+| D47-14 | File objects | `ExtractFileObject` returns the row result plus the number of bodies stored (`Files`) and the ContentDocument ids of the ContentVersion rows (`DocIDs`), which feed the ContentDocumentLink batches (D47-04) |
+| D47-15 | Redirects | The client follows no redirect. A `3xx` is an error, so a SOAP body with the session id is never replayed to another host (a `307` keeps the body) |
+| D47-16 | NUL characters | Stripped from values: PostgreSQL text cannot hold them and the bundle reader rejects the file. A NUL in a value is lost silently |
+| D47-17 | Retries | `5xx` and connection errors are retried three times with backoff, SOAP calls included: a retrieve only reads, so a duplicate async job is harmless |
+| D47-18 | Metadata failures | A `listMetadata` failure other than a lost session becomes an `inaccessible` entry `list failed: <code>` and the run continues. A type still over the limit after the per-type split becomes `too many files to retrieve` |
+| D47-19 | Size guard | The extractor stops at 4 GiB uncompressed retrieve output (a hostile-server guard), not at Plan 35's 400 MB: the dry run reports `size-limit` honestly |
+| D47-20 | Acceptance read-only check | Metadata retrieve jobs are the expected trace of a read, so `import/extract-read-only` compares every tenant count except retrieve jobs; the count of non-retrieve metadata jobs still guards against writes |
 
 ## Gaps
 
 | ID | Gap | What would settle it |
 | --- | --- | --- |
-| G47-01 | No Attachment or ContentVersion rows in the org; body downloads rest on the documented endpoints and on the StaticResource blob observation. Fixtures use the documented form | an org with files; Task 11's run if rows exist |
-| G47-02 | Raw SOAP XML not captured: the CLI masks the token and SOAP needs a `SessionHeader`. Fixtures use the WSDL element names with the field sets observed by Plan 35 and in CLI JSON | a run with a usable session id |
+| G47-01 | No Attachment or ContentVersion rows in the org; body downloads rest on the documented endpoints and on the StaticResource blob observation. Fixtures use the documented form | an org with files (Task 11's run did not reach the org, G47-10) |
+| G47-02 | Raw SOAP XML not captured: the CLI masks the token and SOAP needs a `SessionHeader`. The SOAP test fixtures are derived from the WSDL element names with the field sets observed by Plan 35 and in CLI JSON, not captured | a run with a usable session id |
 | G47-03 | The retrieve limit error was not reached (10.1 MB, 1,604 files); its shape is assumed | a larger org |
 | G47-04 | Currency values not observed (no rows with a currency field) | an org with Account or Opportunity rows |
 | G47-05 | The files path cannot run against SalesCompel (no Attachment or ContentVersion, G44-08) | Plan 45 |
 | G47-06 | `INSUFFICIENT_ACCESS` on query not observed (admin user) | a run as a restricted user |
-| G47-07 | 7 types the CLI refused locally were never sent; whether a retrieve with them succeeds is unknown. The extractor sends every type `describeMetadata` lists | Task 11's run |
+| G47-07 | 7 types the CLI refused locally were never sent; whether a retrieve with them succeeds is unknown. The extractor sends every type `describeMetadata` lists | a trial run with a usable token (G47-10) |
 | G47-08 | The REST URL length limit is not documented in what was read; 18,678 bytes worked | a longer query |
-| G47-09 | Query time per object on a large org was not measured | Task 11 |
+| G47-09 | Query time per object on a large org was not measured | a trial run with a usable token (G47-10) |
+| G47-10 | The trial-org run did not reach the org (below): `--sf-org` takes the token from `sf org display`, which masks it, and the session id is not available to the agent. No real-org bundle, counts or dry-run verdict | the maintainer runs `extract --instance-url ... ` with `SALESCOMPEL_SOURCE_TOKEN` set to the session id, and records counts only |
+| G47-11 | The files path is untestable against SalesCompel until Plan 45 adds Attachment, ContentVersion and their body endpoints (with G47-05); it is covered by `httptest` fixtures only | Plan 45 |
+| G47-12 | REST only: Bulk API 2.0 for data is a follow-up once Plan 32 gives SalesCompel a Bulk API that CI can test | Plan 32, then a follow-up plan |
+| G47-13 | Field-level security and sharing are invisible: hidden fields and rows can't be named, so they are not in `inaccessible`. The guide recommends an administrator with View All Data. The run summary does not say it | none possible from the API; docs |
+| G47-14 | No resume: a failed run starts again from the beginning | roadmap §5 (deltas) |
+| G47-15 | The retrieve deadline (30 minutes) is one budget across all split retrieves, not per retrieve | a large org needing a split |
+| G47-16 | When the retrieve is split per type, Profile and PermissionSet files only hold access to components in the same retrieve, so they are thinner than a single retrieve's | a large org needing a split; a second pass for Profile and PermissionSet |
+| G47-17 | An org whose metadata unpacks to over 4 GiB cannot be extracted (D47-19) | a real org that large |
+
+## Trial-org run (Task 11, 2026-12-08)
+
+`salescompel extract --sf-org <reference alias> --out <scratch>` exited 1
+after about 1 second, at sign-in, before any data was read:
+`the source session expired or the access token is invalid; sign in again
+and rerun`. The alias was `Connected`, but `sf org display --json` returns a masked placeholder in
+`accessToken`, not a session id (with `--verbose` it is not a session id
+either).
+A REST `GET` on `sobjects` with that value answered 401 `INVALID_AUTH_HEADER`.
+No bundle was written, so there are no counts, timings, inaccessible entries
+or dry-run verdict to record (G47-10). Nothing was sent to the org besides
+that first refused call and the probe.
 
 ## Evidence
 
@@ -213,3 +243,28 @@ become `inaccessible` with `MALFORMED_QUERY`).
   placeholder), `retrieve-limit-error.xml` (G47-02, G47-03). Account has no
   `base64` field; use `describe-contentversion.json` (`VersionData`) for the
   base64 case.
+- Go tests: `internal/bundle/writer_test.go` (`TestWriterRoundTrip`,
+  `TestWriterRejectsBadPaths`, `TestWriterModes`, `TestWriterCreateCollisions`
+  and the rest), `internal/extract` (`client_test.go`: `TestRetries`,
+  `TestUnauthorized`, `TestLimit`, `TestErrorHidesTokenAndQuery`,
+  `TestSOAPSessionHeader`, `TestRedirectsRefused`, `TestGzip`;
+  `objects_test.go`: `TestListObjectsSkips`, `TestListObjectsRetrieveable`,
+  `TestDescribeFields`; `data_test.go`: `TestExtractPaged`, `TestCellValues`,
+  `TestQueryTooLong`, `TestCellStripsNUL`, `TestBundleReadsBack`;
+  `files_test.go`: `TestAttachmentBodies`, `TestDownloadFailureCounted`,
+  `TestLinksBatched`, `TestFilesBundleValid`; `metadata_test.go`:
+  `TestRetrieveRequest`, `TestPollUntilDone`, `TestDeadline`,
+  `TestLimitSplitsByType`, `TestRetrieveMessages`, `TestRetrieveMessageTypes`,
+  `TestZipSizeCap`, `TestUnsafeZipPath`; `run_test.go`: `TestRunWritesBundle`,
+  `TestRunTokenExpiresMidway`, `TestRunKeepsOldOutOnFailure`,
+  `TestRunForceReplaces`, `TestProgressHasNoValues`),
+  `cmd/salescompel/extract_test.go` (`TestExtractFlagRules`,
+  `TestExtractOutRules`, `TestExtractSFOrg`, `TestExtractTokenNeverPrinted`),
+  `internal/dryrun/data_test.go` (`TestInaccessibleAreas`) and
+  `internal/platform/extract_source_test.go` (`TestExtractFromSalesCompel`:
+  SalesCompel as the source, then the dry run).
+- Acceptance steps: `import/extract-salescompel` (extract from the candidate
+  tenant as its administrator, dry run not `invalid`, every object with rows
+  in the manifest) and `import/extract-read-only` (tenant counts unchanged),
+  in `compat/clients/node/src/candidate-extract.ts`.
+- CI run: pending CI.
