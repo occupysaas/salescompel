@@ -83,6 +83,37 @@ func run(ctx context.Context) error {
 			return e
 		}
 		return json.NewEncoder(os.Stdout).Encode(urls)
+	case "tenant-counts":
+		// Read-only row counts for the dry-run acceptance step.
+		tenant := os.Getenv("CANDIDATE_TENANT")
+		tx, e := p.Begin(ctx)
+		if e != nil {
+			return e
+		}
+		defer tx.Rollback(ctx)
+		if _, e = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
+			return e
+		}
+		tables := map[string]string{
+			"sc_setup.metadata_components": "sc_setup.metadata_components",
+			"sc_setup.metadata_jobs":       "sc_setup.metadata_jobs",
+		}
+		for _, name := range []string{"Account", "Contact"} {
+			var schema, table string
+			if e = tx.QueryRow(ctx, "SELECT physical_schema,physical_table FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name=$2", tenant, name).Scan(&schema, &table); e != nil {
+				return e
+			}
+			tables[name] = pgx.Identifier{schema, table}.Sanitize()
+		}
+		counts := map[string]int{}
+		for key, table := range tables {
+			var n int
+			if e = tx.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE tenant_id=$1", tenant).Scan(&n); e != nil {
+				return e
+			}
+			counts[key] = n
+		}
+		return json.NewEncoder(os.Stdout).Encode(counts)
 	case "metadata-cleanup":
 		var ops []operation
 		if e = json.Unmarshal([]byte(os.Getenv("CANDIDATE_SCHEMA_OPERATIONS")), &ops); e != nil {
