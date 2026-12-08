@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -139,5 +140,72 @@ func TestWriterNonEmptyDir(t *testing.T) {
 	}
 	if _, err := NewWriter(dir, ManifestSource{}, time.Now()); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestWriterCreateCollisions(t *testing.T) {
+	w, _ := newTestWriter(t)
+	writeFile(t, w, "data/a.csv", "x")
+	if _, err := w.Create("data/A.csv"); err == nil {
+		t.Error("case-variant path accepted")
+	}
+	if _, err := w.Create("data/a.csv"); err == nil {
+		t.Error("duplicate path accepted")
+	}
+	if err := w.Remove("data/a.csv"); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, w, "data/A.csv", "y")
+	for _, p := range []string{"files/x", "files/.tmp-1", "files/abc"} {
+		if _, err := w.Create(p); err == nil {
+			t.Errorf("Create(%q) succeeded", p)
+		}
+	}
+}
+
+type failReader struct{ n int }
+
+func (r *failReader) Read(p []byte) (int, error) {
+	if r.n == 0 {
+		return 0, errors.New("boom")
+	}
+	r.n = 0
+	return copy(p, "partial"), nil
+}
+
+func TestWriterAddFileFailureLeavesNothing(t *testing.T) {
+	w, dir := newTestWriter(t)
+	if _, _, err := w.AddFile(&failReader{n: 1}); err == nil {
+		t.Fatal("expected error")
+	}
+	if ents, _ := os.ReadDir(filepath.Join(dir, "files")); len(ents) != 0 {
+		t.Fatalf("files/ has %d entries", len(ents))
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	in, err := Open([]string{dir}, DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if len(in.Problems) != 0 {
+		t.Fatalf("problems %v", in.Problems)
+	}
+}
+
+func TestWriterExistingEmptyDirMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("modes are not meaningful on Windows")
+	}
+	dir := filepath.Join(t.TempDir(), "out")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewWriter(dir, ManifestSource{}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(dir); st.Mode().Perm() != 0o700 {
+		t.Errorf("mode %v", st.Mode().Perm())
 	}
 }

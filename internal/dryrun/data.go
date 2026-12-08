@@ -253,7 +253,7 @@ func inaccessibleItem(e bundle.InaccessibleEntry) Item {
 		if it.Type == "" {
 			it.Type = "Metadata"
 		}
-	case "files", "file":
+	case "files":
 		it.Area, it.Type, it.Name = "files", e.Object, e.Name
 		if it.Type == "" {
 			it.Type = e.Type
@@ -263,9 +263,13 @@ func inaccessibleItem(e bundle.InaccessibleEntry) Item {
 			it.Rows = &n
 		}
 	default:
-		it.Type, it.Name = "Object", e.Object
+		// No area: a legacy entry, always shown as a field.
+		it.Type, it.Name = "Field", e.Object
 		if e.Field != "" {
-			it.Type, it.Name = "Field", e.Object+"."+e.Field
+			it.Name = e.Object + "." + e.Field
+		}
+		if e.Area == "data" && e.Field == "" {
+			it.Type = "Object"
 		}
 	}
 	return it

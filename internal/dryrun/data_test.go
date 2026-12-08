@@ -314,13 +314,14 @@ func TestInaccessibleAreas(t *testing.T) {
 		{Area: "files", Object: "Attachment", Count: 3},
 		{Object: "Account", Field: "F"},
 		{Area: "data", Object: "Case"},
+		{Object: "Lead"},
 	}}
 	got := withCode(ClassifyData(in, target(), false), "extractor-inaccessible")
-	if len(got) != 5 {
+	if len(got) != 6 {
 		t.Fatalf("got %d items", len(got))
 	}
 	type k struct{ a, t, n string }
-	want := []k{{"metadata", "ApexClass", "X"}, {"metadata", "Metadata", ""}, {"files", "Attachment", ""}, {"data", "Field", "Account.F"}, {"data", "Object", "Case"}}
+	want := []k{{"metadata", "ApexClass", "X"}, {"metadata", "Metadata", ""}, {"files", "Attachment", ""}, {"data", "Field", "Account.F"}, {"data", "Object", "Case"}, {"data", "Field", "Lead"}}
 	for i, w := range want {
 		g := got[i]
 		if (k{g.Area, g.Type, g.Name}) != w || g.Severity != Warning || g.Classification != Inaccessible {

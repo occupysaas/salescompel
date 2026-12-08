@@ -22,6 +22,7 @@ type Writer struct {
 	m     Manifest
 	mu    sync.Mutex
 	files map[string]ManifestFile
+	claim map[string]bool
 	tmpN  int
 }
 
@@ -31,6 +32,12 @@ func NewWriter(dir string, src ManifestSource, now time.Time) (*Writer, error) {
 	if ents, err := os.ReadDir(dir); err == nil && len(ents) > 0 {
 		return nil, fmt.Errorf("output directory %s is not empty", dir)
 	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return nil, err
+	}
 	for _, d := range []string{"", "metadata", "data", "files"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
 			return nil, err
@@ -39,6 +46,7 @@ func NewWriter(dir string, src ManifestSource, now time.Time) (*Writer, error) {
 	return &Writer{
 		dir:   dir,
 		files: map[string]ManifestFile{},
+		claim: map[string]bool{},
 		m: Manifest{Format: manifestFormat, Version: ManifestVersion, Source: src,
 			CreatedAt: now.UTC().Format(time.RFC3339), Inaccessible: []InaccessibleEntry{}},
 	}, nil
@@ -91,12 +99,30 @@ func (w *Writer) Create(rel string) (io.WriteCloser, error) {
 	if err := checkRel(rel); err != nil {
 		return nil, err
 	}
+	if strings.HasPrefix(rel, "files/") {
+		return nil, fmt.Errorf("bundle path %q: files/ is written with AddFile", rel)
+	}
+	key := strings.ToLower(rel)
+	w.mu.Lock()
+	if w.claim[key] {
+		w.mu.Unlock()
+		return nil, fmt.Errorf("bundle path %q is already created (paths are compared without case)", rel)
+	}
+	w.claim[key] = true
+	w.mu.Unlock()
 	full := filepath.Join(w.dir, filepath.FromSlash(rel))
+	release := func() {
+		w.mu.Lock()
+		delete(w.claim, key)
+		w.mu.Unlock()
+	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+		release()
 		return nil, err
 	}
 	f, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
+		release()
 		return nil, err
 	}
 	h := sha256.New()
@@ -150,6 +176,7 @@ func (w *Writer) Remove(rel string) error {
 	}
 	w.mu.Lock()
 	delete(w.files, rel)
+	delete(w.claim, strings.ToLower(rel))
 	w.mu.Unlock()
 	return nil
 }
