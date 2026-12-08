@@ -42,15 +42,7 @@ func ClassifyData(in *bundle.Input, t Target, metadataGiven bool) []Item {
 	}
 	if in.Manifest != nil {
 		for _, e := range in.Manifest.Inaccessible {
-			name := e.Object
-			if e.Field != "" {
-				name += "." + e.Field
-			}
-			msg := Codes["extractor-inaccessible"]
-			if e.Reason != "" {
-				msg += " " + e.Reason
-			}
-			items = append(items, Item{Area: "data", Type: "Field", Name: name, Classification: Inaccessible, Severity: Warning, Code: "extractor-inaccessible", Message: msg})
+			items = append(items, inaccessibleItem(e))
 		}
 	}
 	return items
@@ -245,4 +237,36 @@ func (d FieldDef) displayName(fallback string) string {
 		return d.Name
 	}
 	return fallback
+}
+
+// inaccessibleItem maps one manifest entry to a report item. Entries without
+// an area are data fields or objects, as in bundles from older extractors.
+func inaccessibleItem(e bundle.InaccessibleEntry) Item {
+	msg := Codes["extractor-inaccessible"]
+	if e.Reason != "" {
+		msg += " " + e.Reason
+	}
+	it := Item{Area: "data", Classification: Inaccessible, Severity: Warning, Code: "extractor-inaccessible", Message: msg}
+	switch e.Area {
+	case "metadata":
+		it.Area, it.Type, it.Name = "metadata", e.Type, e.Name
+		if it.Type == "" {
+			it.Type = "Metadata"
+		}
+	case "files", "file":
+		it.Area, it.Type, it.Name = "files", e.Object, e.Name
+		if it.Type == "" {
+			it.Type = e.Type
+		}
+		if e.Count > 0 {
+			n := e.Count
+			it.Rows = &n
+		}
+	default:
+		it.Type, it.Name = "Object", e.Object
+		if e.Field != "" {
+			it.Type, it.Name = "Field", e.Object+"."+e.Field
+		}
+	}
+	return it
 }

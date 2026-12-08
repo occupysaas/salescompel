@@ -39,10 +39,16 @@ type ManifestFile struct {
 	Size   int64  `json:"size"`
 }
 
+// InaccessibleEntry is something the extractor could not read. Area, Type,
+// Name and Count are optional; an entry without Area is a data object or field.
 type InaccessibleEntry struct {
+	Area   string `json:"area,omitempty"`
 	Object string `json:"object"`
 	Field  string `json:"field"`
+	Type   string `json:"type,omitempty"`
+	Name   string `json:"name,omitempty"`
 	Reason string `json:"reason"`
+	Count  int    `json:"count,omitempty"`
 }
 
 var bundleFolders = []string{"metadata/", "data/", "files/"}
