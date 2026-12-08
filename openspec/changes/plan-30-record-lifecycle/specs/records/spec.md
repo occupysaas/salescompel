@@ -94,7 +94,7 @@ Every place that accepts a record ID SHALL accept the 15-character and the 18-ch
 
 ### Requirement: Conditional headers
 
-A record `GET` SHALL send `ETag` and `Last-Modified`. `If-None-Match` matching and `If-Modified-Since` not earlier than the record SHALL answer 304 without a body. `PATCH` SHALL answer 412 `MATCH_PRECONDITION_FAILED` for a mismatched `If-Match` or an `If-None-Match` that matches, 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` for an `If-Unmodified-Since` earlier than the record, and 400 `BAD_HEADER` for an `If-Unmodified-Since` in the future, writing nothing. `DELETE` SHALL ignore all four headers. Describe SHALL answer 304 to a matching `If-None-Match` or a not earlier `If-Modified-Since`.
+A record `GET` SHALL send `ETag`, a strong quoted tag that is the base64 of the sha256 of the id, a colon and `SystemModstamp`, and `Last-Modified`. `If-None-Match` matching and `If-Modified-Since` not earlier than the record SHALL answer 304 without a body. `PATCH` SHALL answer 412 `MATCH_PRECONDITION_FAILED` for a mismatched `If-Match` or an `If-None-Match` that matches, 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` for an `If-Unmodified-Since` earlier than the record, and 400 `BAD_HEADER` for an `If-Unmodified-Since` in the future, writing nothing. `DELETE` SHALL ignore all four headers. Describe SHALL answer 304 to a matching `If-None-Match` or a not earlier `If-Modified-Since`.
 
 #### Scenario: Stale PATCH
 
