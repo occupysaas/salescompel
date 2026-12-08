@@ -10,4 +10,4 @@ Add `salescompel import dry-run`, which reads a Salesforce Data Export ZIP, a fo
 
 ## Impact
 
-A new operator command, new packages `internal/bundle` and `internal/dryrun`, and a check entry point on the Plan 35 engine. No schema change. Loading data (Plan 45), writing bundles (Plans 46 and 47), connected extraction and an app page are outside this change. The [compatibility record](../../../docs/compat/plan-44-dry-run-report.md) gives the observation of the CLI exports, the decisions D44-01 to D44-21 and the gaps G44-01 to G44-07.
+A new operator command, new packages `internal/bundle` and `internal/dryrun`, and a check entry point on the Plan 35 engine. No schema change. Loading data (Plan 45), writing bundles (Plans 46 and 47), connected extraction and an app page are outside this change. The [compatibility record](../../../docs/compat/plan-44-dry-run-report.md) gives the observation of the CLI exports, the decisions D44-01 to D44-34 and the gaps G44-01 to G44-11.

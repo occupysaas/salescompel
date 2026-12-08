@@ -384,7 +384,7 @@ contents.
 - `area` is `bundle`, `metadata`, `data` or `file`. `classification` is one
   of the five classes or `invalid`.
 - `rows` is the row count for data items. `lines` holds up to five row
-  numbers for `value-invalid`.
+  numbers for `value-rejected`.
 - Items are sorted by severity, then area, type and name, so two runs on the
   same input give the same file apart from `generatedAt`.
 - `shareable` holds the counts per reason code, with no names, paths or

@@ -1,0 +1,105 @@
+# Import dry run
+
+`salescompel import dry-run` reads a Salesforce backup and says what would and
+would not come across, before anything is loaded. It never writes to the
+database. It writes two report files and exits with a code that says whether the
+import is safe.
+
+Reason codes are explained in [dry-run-codes.md](dry-run-codes.md). The bundle
+layout is in [bundle-format.md](bundle-format.md).
+
+## Run it
+
+```bash
+export MIGRATION_DATABASE_URL=postgres://...   # operator connection
+salescompel import dry-run --tenant acme \
+  --metadata retrieved/unpackaged.zip \
+  --out ./dry-run-report \
+  export-part-1.zip export-part-2.zip
+```
+
+```text
+salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>]
+    [--force] [--namespace <ns>] [--max-entry-size <bytes>] <input>...
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--tenant` | The tenant to compare against. Required. |
+| `--metadata` | A Metadata API ZIP, as `sf project retrieve start --target-metadata-dir` writes it. Without it the report can't see Apex, flows, formulas or validation rules. |
+| `--out` | Report folder. Default `./dry-run-report`. |
+| `--force` | Overwrite an existing `report.json` in `--out`. |
+| `--namespace` | The org's own package namespace. Components in other namespaces are reported as packages. |
+| `--max-entry-size` | Largest data entry in bytes. Default 10 GB. Raise it for a genuine very large file. |
+
+The inputs can be:
+
+- a Salesforce Data Export, as one or more ZIPs (pass every part),
+- a folder of `<Object>.csv` files,
+- a SalesCompel bundle (a folder or ZIP with `manifest.json`).
+
+The kind is detected. A bundle can't be mixed with other inputs or with
+`--metadata`. Parts of one object are merged when their headers match.
+
+A dry run has no time limit, because a large export takes as long as it takes.
+Press Ctrl-C to stop it. Nothing is changed either way: the run is one read-only
+transaction that is rolled back.
+
+## Exit codes
+
+| Code | Verdict | Meaning |
+| --- | --- | --- |
+| 0 | ready, or ready with warnings | Nothing blocks the import. |
+| 2 | blocked | At least one blocker. |
+| 3 | invalid | Part of the input could not be read or trusted. |
+| 1 | none | The command could not run: bad flags, no database, unknown tenant, `--out` already holds a report, or the report can't be written. |
+
+The verdict is invalid if any item is invalid, otherwise blocked if any
+blocker, otherwise ready with warnings if any warning, otherwise ready. Without
+metadata the verdict is at best ready with warnings.
+
+## Read the report
+
+`report.md` is for people. It has a headline, a table of counts, then:
+
+1. **Blockers.** Each says what happens after a load and links to its reason
+   code.
+2. **Invalid input**, only when there is some.
+3. **Warnings.**
+4. **Supported.** What loads cleanly, as counts per area and type.
+5. **Notes**, only when there is something to note. Info items that are not
+   plain supported, such as columns whose values are dropped. Counts only.
+6. **Share this summary.**
+
+A blocker means the org would behave differently, or data would be lost. A
+warning means something visible changes but behavior and data are kept.
+
+`report.json` holds every item. Each has an area (`bundle`, `metadata`, `data`
+or `file`), a type, a name, a classification, a severity, a reason code, a
+message and, where it fits, a row count and up to five row numbers. The
+classifications are supported, storedNotEnforced, absent, inaccessible,
+unsupported and invalid. The format is `salescompel-dry-run-report`, version 1.
+Two runs on the same input differ only in `generatedAt`.
+
+The summary on the terminal gives the verdict, the counts, the five most common
+blockers and the report paths.
+
+## Privacy
+
+Neither report holds a record value, file content or cell. Rows are named by
+number and counted. Names of objects, fields and metadata components do appear in
+the reports, so don't post the full report publicly if those names are private.
+
+The **Share this summary** block, and the `shareable` key of `report.json`,
+hold counts per reason code and the verdict. They hold no names, paths, tenant
+or values, so they are safe to paste into an issue. They help the project see
+which gaps matter most.
+
+## What it does not check
+
+- A lookup that points at a row in no file (Plan 45 checks this).
+- Whether the code or automation, once stored, would have done what you want.
+  The report only says it won't run.
+- Anything the input doesn't contain. Objects in the metadata with no CSV are
+  not reported, because an export lets people pick objects.
+- The report is in English only.

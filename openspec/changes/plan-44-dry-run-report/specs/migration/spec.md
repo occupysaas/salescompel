@@ -4,7 +4,7 @@
 
 ### Requirement: Dry-run command
 
-SalesCompel SHALL provide `salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] <input>...`, taking a SalesCompel bundle (folder or ZIP with `manifest.json`), one or more Salesforce Data Export ZIPs, or a folder of `<Object>.csv` files. The input kind SHALL be detected. A bundle SHALL NOT be mixed with other inputs or with `--metadata`. The command SHALL refuse to overwrite a folder that already holds `report.json` unless `--force` is given.
+SalesCompel SHALL provide `salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] [--namespace <ns>] [--max-entry-size <bytes>] <input>...`, taking a SalesCompel bundle (folder or ZIP with `manifest.json`), one or more Salesforce Data Export ZIPs, or a folder of `<Object>.csv` files. The input kind SHALL be detected. A bundle SHALL NOT be mixed with other inputs or with `--metadata`. The command SHALL refuse to overwrite a folder that already holds `report.json` unless `--force` is given.
 
 #### Scenario: Mixed inputs
 

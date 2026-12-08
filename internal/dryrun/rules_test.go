@@ -194,7 +194,6 @@ func zipDir(t *testing.T, dir string) []byte {
 }
 
 func TestEveryCodeHasMessageAndDoc(t *testing.T) {
-	t.Skip("docs/migration/dry-run-codes.md is written in Task 13; remove this skip then")
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "migration", "dry-run-codes.md"))
 	if err != nil {
 		t.Fatal(err)

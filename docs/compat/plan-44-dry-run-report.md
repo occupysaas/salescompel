@@ -58,7 +58,7 @@ column was available in any row; see G44-05).
 | Value quoting | Every value quoted, including booleans and empty cells | Only when needed (not exercised with commas or newlines) | observed (bulk), assumed (query quoting) |
 | Null | `""` | empty between commas | observed |
 | Boolean | `"true"` / `"false"` | `true` / `false` | observed |
-| Datetime | `2026-11-27T17:29:09.000Z` | `2026-11-27T17:29:09.000+0000` | observed |
+| Datetime | `2026-01-01T00:00:00.000Z` | `2026-01-01T00:00:00.000+0000` | observed |
 | Date-only | not seen | not seen | assumed `YYYY-MM-DD` (G44-05) |
 | Picklist, text | plain text | plain text | observed |
 | Line ending | LF | LF | observed |
@@ -133,6 +133,20 @@ the approach). All are `assumed` as candidate choices.
 | D44-20 | Empty CSV | (from observation) a zero-byte or LF-only CSV is an object with no header and no rows, not `csv-malformed` |
 | D44-21 | CSV leniency | Datetimes accepted as `...000Z` and `...000+0000`; line endings LF or CRLF; all-quoted or minimally quoted fields |
 
+| D44-22 | Metadata inventory | The dry run ignores the user's `package.xml`. `SplitCode` rewrites it to list the root element of every XML file as a type with members `*` (keeping `<version>`). A backup ZIP is an inventory, not a deploy request, so a narrow manifest can't hide a file. A real deploy is unchanged. A non-XML file that is not code becomes a `type-not-reviewed` blocker, and so does a file at the root of the ZIP |
+| D44-23 | Code pairs | `dryrun.SplitCode` takes content and `-meta.xml` pairs (classes, triggers, pages, components, static resources, documents, email) and `lwc/` and `aura/` bundle folders out of the ZIP before `Check`, and classifies them from their folder. See G44-09 for why Plan 35's `mdapi.Split` is not changed |
+| D44-24 | Object-file children | The dry run walks each CustomObject file itself for validation rules, list views and the like. Plan 35's `Split` emits only `__c` fields and record types, so an active validation rule on Account would pass without this walk |
+| D44-25 | Stored-only objects | The data side owns the `object-absent` blocker for a missing or stored-only object that has rows (Rows = the row count, no per-column items). The metadata row for a standard object SalesCompel lacks is always a warning. One cause gives one blocker. Metadata alone no longer blocks on Case; the data decides |
+| D44-26 | File keys | A missing key column (`Id` for an export, `SalesCompelFileSha256` for a bundle) gives one `file-missing` blocker covering the object's rows. An Attachment row with an empty hash cell is `file-missing`. A ContentVersion row with an empty hash and a non-empty `ContentUrl` is a link and expects no binary. Orphan checking is skipped when a file object could not be read in full |
+| D44-27 | Package objects | An object or column in a namespace that the metadata lists as a package is info (`package-object`, `package-column`). The namespace's `package-not-run` blocker already covers it |
+| D44-28 | Org-wide sign-in settings | `SecuritySettings` and `ProfileSessionSetting` are blockers `login-restriction-not-enforced`, like the profile sign-in elements, because unenforced limits let people in more broadly |
+| D44-29 | Rule status | `ruleStatus` `Activating` and `Deactivating` count as active for matching rules: they are still in effect in the source org |
+| D44-30 | Unknown folders | An entry outside `manifest.json`, `metadata/`, `data/` and `files/` in a bundle is `folder-unknown`: unsupported, warning, not invalid |
+| D44-31 | CSV read problems | A CSV that cannot be read in full is invalid (`csv-malformed` or `encoding-not-utf8`). Its values are not judged, and file orphans are not counted |
+| D44-32 | Object kinds | `__kav`, `__dlm`, `__dll` and `__chn` objects are `object-kind-unsupported`, like `__mdt` and `__e` |
+| D44-33 | Long runs | The command runs without a timeout, because a multi-gigabyte export takes as long as it takes. Ctrl-C stops it. The read-only transaction rolls back |
+| D44-34 | Read-only checksum | The test checksums every base table that has a `tenant_id` column outside `pg_catalog` and `information_schema`, and asserts that `sc_catalog.objects` and the Account table are covered |
+
 ## Gaps
 
 | ID | Gap | What would settle it |
@@ -144,10 +158,15 @@ the approach). All are `assumed` as candidate choices.
 | G44-05 | Date-only columns, quoted commas, embedded quotes and newlines, non-ASCII values in CLI CSVs not observed (the org has no such data). `YYYY-MM-DD` and RFC 4180 quoting are assumed | an org with sample records |
 | G44-06 | Multi-part export splitting of one object across ZIPs is assumed from the spec (`object-split-mismatch` rule) | G44-01 |
 | G44-07 | The Plan 35 reader's acceptance of a CLI-written `unpackaged.zip` (top folder `unpackaged/`) is assumed from the Plan 35 layout rules | Task 2 or 3 test |
+| G44-08 | SalesCompel has no Attachment or ContentVersion object. An export with binaries gets `object-absent` blockers for them (next to `file-missing` when a binary is absent) until Plan 45 adds the objects | Plan 45 |
+| G44-09 | A real `sf project deploy` of Apex, LWC or static resources fails in Plan 35's parser: `mdapi.Split` treats every file, including code bodies, as XML. The dry run works around it with `SplitCode` (D44-23). `Split` is not changed here, because a deploy would then drop code bodies without saying so | a Plan 35 follow-up |
+| G44-10 | Orphan reference checking (a lookup that points at a row in no file) is left to Plan 45 (D44-08) | Plan 45 |
+| G44-11 | The report is English only. Reason codes are stable so a later plan can localize them (D44-04) | a localization plan |
 
 ## Classification
 
-Copied from the spec; finalized in Task 13.
+Final table, as built (Task 13). It follows `internal/dryrun/rules.go`,
+`data.go` and `files.go`. Where it differs from the spec, the row says so.
 
 ### Metadata items
 
@@ -161,20 +180,26 @@ Copied from the spec; finalized in Task 13.
 | WorkflowRule, ApprovalProcess, AssignmentRules, AutoResponseRules, EscalationRules with an active entry | stored not enforced | blocker | `automation-inactive` |
 | The same, none active | stored not enforced | warning | `automation-stored` |
 | ValidationRule with `<active>true</active>` | stored not enforced | blocker | `validation-rule-inactive` |
+| ValidationRule not active | stored not enforced | warning | `config-stored` |
 | CustomField with `<formula>` | stored not enforced | blocker | `formula-not-live` |
 | CustomField of type Summary | stored not enforced | blocker | `rollup-not-live` |
 | Other CustomField types Plan 35 stores | stored not enforced | blocker | `field-type-stored` |
 | SharingRules, SharingCriteriaRule, SharingOwnerRule, Role, Group, Territory | stored not enforced | blocker | `security-not-enforced` |
 | Profile entries restricting sign-in (`loginIpRanges`, `loginHours`, `loginFlows`, session settings) | stored not enforced | blocker | `login-restriction-not-enforced` |
 | Other Profile or PermissionSet entries Plan 35 stores | stored not enforced | warning | `permission-stored` |
-| DuplicateRule, MatchingRule active | stored not enforced | blocker | `duplicate-rule-inactive` |
-| CustomObject of kind `__mdt`, `__e`, `__x`, `__b`, custom setting | unsupported | blocker | `object-kind-unsupported` |
-| Standard object SalesCompel lacks | stored not enforced | blocker if the input has data, else warning | `object-absent` |
-| ListView, CompactLayout, WebLink, FieldSet, CustomTab, CustomApplication, Report, Dashboard, EmailTemplate, CustomLabels, Translations, CustomObjectTranslation, layout behavior | stored not enforced | warning | `presentation-stored` |
+| DuplicateRule, MatchingRule, MatchingRules active (`ruleStatus` Active, Activating or Deactivating counts as active) | stored not enforced | blocker | `duplicate-rule-inactive` |
+| The same, not active | stored not enforced | warning | `config-stored` |
+| ProfileSessionSetting, SecuritySettings | stored not enforced | blocker | `login-restriction-not-enforced` |
+| CustomObject of kind `__mdt`, `__e`, `__x`, `__b`, `__kav`, `__dlm`, `__dll`, `__chn`, or a custom setting | unsupported | blocker | `object-kind-unsupported` |
+| Standard object SalesCompel lacks | stored not enforced | warning (the data side owns the blocker, D44-25) | `object-absent` |
+| Any other CustomObject not applied by Plan 35 | stored not enforced | blocker | `type-not-reviewed` |
+| ListView, CompactLayout, WebLink, FieldSet, ActionOverride, CustomTab, CustomApplication, Report, Dashboard, ReportFolder, DashboardFolder, EmailFolder, EmailTemplate, CustomLabels, Translations, CustomObjectTranslation, Layout, Letterhead | stored not enforced | warning | `presentation-stored` |
 | StaticResource, Document, ContentAsset | stored not enforced | warning | `asset-stored` |
-| StandardValueSet, GlobalValueSet, CustomPermission, QuickAction, PathAssistant, FlexiPage without custom components, BusinessProcess, SharingReason, RecordType picklist limits, Queue | stored not enforced | warning | `config-stored` |
+| StandardValueSet, GlobalValueSet, CustomPermission, QuickAction, PathAssistant, FlexiPage without custom components, BusinessProcess, SharingReason, RecordType, Queue | stored not enforced | warning | `config-stored` |
 | CustomMetadata records, RemoteSiteSetting, NamedCredential, ExternalDataSource, ConnectedApp, AuthProvider | unsupported | blocker | `integration-not-run` |
-| `*Settings` types | stored not enforced | warning | `settings-stored` |
+| `*Settings` types (a listed set, and any other type ending in `Settings`) | stored not enforced | warning | `settings-stored` |
+| Workflow file with an active `rules` entry | stored not enforced | blocker | `automation-inactive` |
+| Workflow file, none active | stored not enforced | warning | `automation-stored` |
 | Any other stored type | stored not enforced | blocker | `type-not-reviewed` |
 | No metadata supplied | n/a | warning | `metadata-missing` |
 
@@ -192,6 +217,9 @@ Copied from the spec; finalized in Task 13.
 | Field in the metadata but missing from the CSV | inaccessible | warning | `field-not-exported` |
 | Entry in a bundle's `inaccessible` list | inaccessible | warning | `extractor-inaccessible` |
 | Value SalesCompel can't hold | absent | blocker | `value-rejected` |
+| Value not in a picklist that is unrestricted | supported | info | `value-unlisted` |
+| Object from a package that does not run | unsupported | info | `package-object` |
+| Column from a package that does not run | unsupported | info | `package-column` |
 
 ### File items
 
@@ -199,16 +227,39 @@ Copied from the spec; finalized in Task 13.
 | --- | --- | --- | --- |
 | Row whose binary is present | supported | info | none |
 | Row whose binary is missing | inaccessible | blocker | `file-missing` |
-| Binary with no row | none | warning | `file-orphan` |
+| Binary with no row | inaccessible | warning | `file-orphan` |
 
 ### Invalid-input codes
 
 `path-unsafe`, `path-duplicate`, `size-limit`, `archive-corrupt`,
 `encoding-not-utf8`, `csv-malformed`, `manifest-invalid`, `hash-mismatch`,
 `file-missing` (bundle), `file-unlisted`, `metadata-invalid`,
-`object-split-mismatch`.
+`object-split-mismatch`, `input-empty`. `folder-unknown` is not invalid: it is an
+unsupported warning (D44-30).
 
 ## Acceptance evidence
 
-Placeholder. Task 13 records the fixture run, the read-only checksum test and
-the CI run URL here.
+CI run: pending CI (the URL is filled after the plan branch is pushed).
+
+Two steps in
+[`compat/clients/node/src/candidate-dry-run.ts`](../../compat/clients/node/src/candidate-dry-run.ts)
+run in the candidate acceptance:
+
+| Step | What it proves |
+| --- | --- |
+| `import/dry-run-fixtures` | Every fixture under `compat/fixtures/plan-44` runs through the real `salescompel` binary. The exit code, the verdict and the set of reason codes match `expected.json`, and the reports hold no cell value |
+| `import/dry-run-read-only` | The runs left the tenant's record and object counts unchanged |
+
+The Go tests cover the same ground without a binary:
+
+| Test | What it proves |
+| --- | --- |
+| `TestFixtures` (`internal/dryrun`) | The same fixtures through the library, with row counts |
+| `TestKnownTypesCovered`, `TestRuleRows`, `TestProfileStoredElements` | Every known metadata type has a rule row and a fixture |
+| `TestEveryCodeHasMessageAndDoc` | Every reason code has a message and a section in `docs/migration/dry-run-codes.md` |
+| `TestVerdict`, `TestDeterministic`, `TestShareable`, `TestNoValuesLeak` | Verdict rules, stable output, counts-only share block, no values in reports |
+| `TestDryRunReadOnly` (`internal/platform`) | A checksum of every tenant table is the same before and after a dry run (D44-34) |
+| `cmd/salescompel` import tests | Flags, exit codes 0, 2, 3 and 1, refusal to overwrite, summary |
+
+See [dry-run guide](../migration/dry-run.md), [reason codes](../migration/dry-run-codes.md)
+and [bundle format](../migration/bundle-format.md).
