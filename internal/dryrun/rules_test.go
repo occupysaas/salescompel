@@ -1,0 +1,196 @@
+package dryrun
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadeploy"
+)
+
+func node(t *testing.T, xml string) *mdapi.Node {
+	t.Helper()
+	n, err := mdapi.ParseTree("x", []byte(xml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func stored(t *testing.T, kind, name, xml string) metadeploy.Checked {
+	t.Helper()
+	return metadeploy.Checked{Component: mdapi.Component{Type: kind, FullName: name, FileName: "f/" + name, Node: node(t, xml)}, Outcome: metadeploy.OutcomeStored}
+}
+
+func TestRuleRows(t *testing.T) {
+	tests := []struct {
+		name    string
+		c       func(t *testing.T) metadeploy.Checked
+		data    bool
+		class   Class
+		sev     Severity
+		code    string
+		applied bool
+	}{
+		{name: "apex class", c: s("ApexClass", "A", "<ApexClass/>"), class: Unsupported, sev: Blocker, code: "apex-not-run"},
+		{name: "apex trigger", c: s("ApexTrigger", "A", "<ApexTrigger><status>Active</status></ApexTrigger>"), class: Unsupported, sev: Blocker, code: "apex-not-run"},
+		{name: "lwc", c: s("LightningComponentBundle", "a", "<LightningComponentBundle/>"), class: Unsupported, sev: Blocker, code: "custom-ui-not-run"},
+		{name: "aura", c: s("AuraDefinitionBundle", "a", "<AuraDefinitionBundle/>"), class: Unsupported, sev: Blocker, code: "custom-ui-not-run"},
+		{name: "flexipage custom", c: s("FlexiPage", "P", "<FlexiPage><flexiPageRegions><componentInstances><componentName>c:thing</componentName></componentInstances></flexiPageRegions></FlexiPage>"), class: Unsupported, sev: Blocker, code: "custom-ui-not-run"},
+		{name: "flexipage standard", c: s("FlexiPage", "P", "<FlexiPage><flexiPageRegions><componentInstances><componentName>flexipage:richText</componentName></componentInstances></flexiPageRegions></FlexiPage>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "flow active", c: s("Flow", "F", "<Flow><status>Active</status></Flow>"), class: StoredNotEnforced, sev: Blocker, code: "flow-inactive"},
+		{name: "flow draft", c: s("Flow", "F", "<Flow><status>Draft</status></Flow>"), class: StoredNotEnforced, sev: Warning, code: "flow-stored"},
+		{name: "workflow active", c: s("WorkflowRule", "W", "<WorkflowRule><rules><active>false</active></rules><rules><active>true</active></rules></WorkflowRule>"), class: StoredNotEnforced, sev: Blocker, code: "automation-inactive"},
+		{name: "workflow none active", c: s("WorkflowRule", "W", "<WorkflowRule><rules><active>false</active></rules></WorkflowRule>"), class: StoredNotEnforced, sev: Warning, code: "automation-stored"},
+		{name: "approval active", c: s("ApprovalProcess", "A", "<ApprovalProcess><active>true</active></ApprovalProcess>"), class: StoredNotEnforced, sev: Blocker, code: "automation-inactive"},
+		{name: "assignment rules none active", c: s("AssignmentRules", "Lead", "<AssignmentRules><assignmentRule><active>false</active></assignmentRule></AssignmentRules>"), class: StoredNotEnforced, sev: Warning, code: "automation-stored"},
+		{name: "validation rule active", c: s("ValidationRule", "Account.R", "<validationRules><active>true</active></validationRules>"), class: StoredNotEnforced, sev: Blocker, code: "validation-rule-inactive"},
+		{name: "validation rule off", c: s("ValidationRule", "Account.R", "<validationRules><active>false</active></validationRules>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "formula field", c: s("CustomField", "Account.F__c", "<fields><type>Text</type><formula>1</formula></fields>"), class: StoredNotEnforced, sev: Blocker, code: "formula-not-live"},
+		{name: "summary field", c: s("CustomField", "Account.S__c", "<fields><type>Summary</type></fields>"), class: StoredNotEnforced, sev: Blocker, code: "rollup-not-live"},
+		{name: "location field", c: s("CustomField", "Account.L__c", "<fields><type>Location</type></fields>"), class: StoredNotEnforced, sev: Blocker, code: "field-type-stored"},
+		{name: "sharing rules", c: s("SharingRules", "Account", "<SharingRules/>"), class: StoredNotEnforced, sev: Blocker, code: "security-not-enforced"},
+		{name: "role", c: s("Role", "CEO", "<Role/>"), class: StoredNotEnforced, sev: Blocker, code: "security-not-enforced"},
+		{name: "profile login hours", c: s("Profile", "Admin", "<Profile><loginHours><mondayStart>1</mondayStart></loginHours></Profile>"), class: StoredNotEnforced, sev: Blocker, code: "login-restriction-not-enforced"},
+		{name: "profile tab settings", c: s("Profile", "Admin", "<Profile><tabSettings><tab>x</tab></tabSettings></Profile>"), class: StoredNotEnforced, sev: Warning, code: "permission-stored"},
+		{name: "permission set", c: s("PermissionSet", "P", "<PermissionSet><tabSettings/></PermissionSet>"), class: StoredNotEnforced, sev: Warning, code: "permission-stored"},
+		{name: "duplicate rule active", c: s("DuplicateRule", "D", "<DuplicateRule><isActive>true</isActive></DuplicateRule>"), class: StoredNotEnforced, sev: Blocker, code: "duplicate-rule-inactive"},
+		{name: "matching rule off", c: s("MatchingRule", "M", "<MatchingRule><active>false</active></MatchingRule>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "custom metadata type", c: s("CustomObject", "Thing__mdt", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
+		{name: "event object", c: s("CustomObject", "Thing__e", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
+		{name: "custom setting", c: s("CustomObject", "Setting__c", "<CustomObject><customSettingsType>List</customSettingsType></CustomObject>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
+		{name: "case without data", c: s("CustomObject", "Case", "<CustomObject/>"), class: StoredNotEnforced, sev: Warning, code: "object-absent"},
+		{name: "case with data", c: s("CustomObject", "Case", "<CustomObject/>"), data: true, class: StoredNotEnforced, sev: Blocker, code: "object-absent"},
+		{name: "list view", c: s("ListView", "Account.V", "<listViews/>"), class: StoredNotEnforced, sev: Warning, code: "presentation-stored"},
+		{name: "layout", c: s("Layout", "Account-L", "<Layout/>"), class: StoredNotEnforced, sev: Warning, code: "presentation-stored"},
+		{name: "static resource", c: s("StaticResource", "S", "<StaticResource/>"), class: StoredNotEnforced, sev: Warning, code: "asset-stored"},
+		{name: "standard value set", c: s("StandardValueSet", "Industry", "<StandardValueSet/>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "remote site", c: s("RemoteSiteSetting", "R", "<RemoteSiteSetting/>"), class: Unsupported, sev: Blocker, code: "integration-not-run"},
+		{name: "account settings", c: s("AccountSettings", "Account", "<AccountSettings/>"), class: StoredNotEnforced, sev: Warning, code: "settings-stored"},
+		{name: "unlisted settings", c: s("FooSettings", "Foo", "<FooSettings/>"), class: StoredNotEnforced, sev: Warning, code: "settings-stored"},
+		{name: "unknown type", c: s("FooBar", "X", "<FooBar/>"), class: StoredNotEnforced, sev: Blocker, code: "type-not-reviewed"},
+		{name: "applied", c: func(t *testing.T) metadeploy.Checked {
+			c := stored(t, "CustomField", "Account.Plain__c", "<fields><type>Text</type></fields>")
+			c.Outcome = metadeploy.OutcomeApplied
+			return c
+		}, class: Supported, sev: Info, code: ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := tc.c(t)
+			v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", func(string) bool { return tc.data })
+			if len(v.Items) == 0 {
+				t.Fatal("no items")
+			}
+			it := v.Items[0]
+			if it.Classification != tc.class || it.Severity != tc.sev || it.Code != tc.code || it.Area != "metadata" || it.Type != c.Component.Type || it.Name != c.Component.FullName || it.Message == "" {
+				t.Fatalf("item = %+v", it)
+			}
+		})
+	}
+}
+
+func s(kind, name, xml string) func(*testing.T) metadeploy.Checked {
+	return func(t *testing.T) metadeploy.Checked { return stored(t, kind, name, xml) }
+}
+
+func TestProfileStoredElements(t *testing.T) {
+	c := stored(t, "Profile", "Admin", "<Profile/>")
+	c.StoredElements = []string{"loginHours", "tabSettings"}
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)
+	if len(v.Items) != 2 || v.Items[0].Code != "login-restriction-not-enforced" || v.Items[1].Code != "permission-stored" {
+		t.Fatalf("items = %+v", v.Items)
+	}
+	c.StoredElements = []string{"tabSettings"}
+	v = ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)
+	if len(v.Items) != 1 || v.Items[0].Code != "permission-stored" {
+		t.Fatalf("items = %+v", v.Items)
+	}
+}
+
+func TestKnownTypesCovered(t *testing.T) {
+	root := filepath.Join("..", "..", "compat", "fixtures", "plan-44", "types")
+	for _, kind := range KnownTypes {
+		t.Run(kind, func(t *testing.T) {
+			if !slices.ContainsFunc(rules, func(r rule) bool { return r.Type == kind }) {
+				t.Fatal("no rule")
+			}
+			dir := filepath.Join(root, kind)
+			raw, err := os.ReadFile(filepath.Join(dir, "expected.json"))
+			if err != nil {
+				t.Fatalf("no fixture: %v", err)
+			}
+			var want struct {
+				Code     string   `json:"code"`
+				Severity Severity `json:"severity"`
+			}
+			if err := json.Unmarshal(raw, &want); err != nil {
+				t.Fatal(err)
+			}
+			rest, code, err := SplitCode(zipDir(t, filepath.Join(dir, "metadata")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, err := mdapi.ReadZip(rest, mdapi.DefaultLimits)
+			if err != nil {
+				t.Fatal(err)
+			}
+			comps, msgs := mdapi.Split(a)
+			if len(msgs) > 0 {
+				t.Fatalf("split messages: %+v", msgs)
+			}
+			var checked []metadeploy.Checked
+			for _, c := range comps {
+				checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+			}
+			v := ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", func(string) bool { return false })
+			for _, it := range v.Items {
+				if it.Type == kind {
+					if it.Code != want.Code || it.Severity != want.Severity {
+						t.Fatalf("%+v, want %s %s", it, want.Code, want.Severity)
+					}
+					return
+				}
+			}
+			t.Fatalf("no item of type %s in %+v", kind, v.Items)
+		})
+	}
+}
+
+func zipDir(t *testing.T, dir string) []byte {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		files[filepath.ToSlash(rel)] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return zipOf(t, files)
+}
+
+func TestEveryCodeHasMessageAndDoc(t *testing.T) {
+	t.Skip("docs/migration/dry-run-codes.md is written in Task 13; remove this skip then")
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "migration", "dry-run-codes.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for code, msg := range Codes {
+		if msg == "" {
+			t.Errorf("%s has no message", code)
+		}
+		if !strings.Contains(string(doc), "\n## "+code+"\n") {
+			t.Errorf("%s has no heading in the doc", code)
+		}
+	}
+}

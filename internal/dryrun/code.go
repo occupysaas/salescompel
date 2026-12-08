@@ -1,0 +1,130 @@
+package dryrun
+
+import (
+	"archive/zip"
+	"bytes"
+	"path"
+	"slices"
+	"strings"
+
+	"salescompel/internal/mdapi"
+)
+
+// codeDirs maps the folders that hold source-code pairs to the metadata type
+// used when the -meta.xml file cannot be read.
+var codeDirs = map[string]string{
+	"classes": "ApexClass", "triggers": "ApexTrigger", "pages": "ApexPage", "components": "ApexComponent",
+	"staticresources": "StaticResource", "documents": "Document", "email": "EmailTemplate", "contentassets": "ContentAsset",
+}
+
+var bundleDirs = map[string]string{"lwc": "LightningComponentBundle", "aura": "AuraDefinitionBundle"}
+
+// SplitCode takes the source-code components out of a metadata ZIP, because
+// mdapi.Split parses every file as XML. rest is a ZIP without them that
+// mdapi.ReadZip and mdapi.Split accept; code holds one component per content
+// and -meta.xml pair, and one per lwc or aura bundle folder. The ZIP is read
+// with mdapi.DefaultLimits.
+func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
+	a, err := mdapi.ReadZip(data, mdapi.DefaultLimits)
+	if err != nil {
+		return nil, nil, err
+	}
+	prefix, err := packagePrefix(data)
+	if err != nil {
+		return nil, nil, err
+	}
+	removed := map[string]bool{}
+	names := make([]string, 0, len(a.Files))
+	for name := range a.Files {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	bundles := map[string][]string{}
+	var bundleOrder []string
+	for _, name := range names {
+		dir, rel, ok := strings.Cut(name, "/")
+		if !ok {
+			continue
+		}
+		if kind := bundleDirs[dir]; kind != "" {
+			bundle, _, nested := strings.Cut(rel, "/")
+			if !nested {
+				continue
+			}
+			key := dir + "/" + bundle
+			if bundles[key] == nil {
+				bundleOrder = append(bundleOrder, key)
+			}
+			bundles[key] = append(bundles[key], name)
+			removed[name] = true
+			continue
+		}
+		fallback := codeDirs[dir]
+		if fallback == "" || strings.HasSuffix(name, "-meta.xml") {
+			continue
+		}
+		meta, ok := a.Files[name+"-meta.xml"]
+		if !ok {
+			continue
+		}
+		removed[name], removed[name+"-meta.xml"] = true, true
+		full := strings.TrimSuffix(rel, path.Ext(rel))
+		code = append(code, component(fallback, full, name, meta))
+	}
+	for _, key := range bundleOrder {
+		dir, bundle, _ := strings.Cut(key, "/")
+		var meta []byte
+		for _, f := range bundles[key] {
+			if strings.HasSuffix(f, "-meta.xml") {
+				meta = a.Files[f]
+				break
+			}
+		}
+		code = append(code, component(bundleDirs[dir], bundle, key, meta))
+	}
+	var out bytes.Buffer
+	w := zip.NewWriter(&out)
+	for _, name := range names {
+		if removed[name] {
+			continue
+		}
+		f, err := w.Create(prefix + name)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, err := f.Write(a.Files[name]); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, nil, err
+	}
+	return out.Bytes(), code, nil
+}
+
+// component builds a code component. A meta file that is missing or does not
+// parse leaves Node nil and the type from the folder.
+func component(fallback, full, file string, meta []byte) mdapi.Component {
+	c := mdapi.Component{Type: fallback, FullName: full, FileName: file}
+	if meta != nil {
+		if n, err := mdapi.ParseTree(file, meta); err == nil {
+			c.Node = n
+			c.Type = n.Name
+		}
+	}
+	return c
+}
+
+// packagePrefix returns the folder in front of package.xml, with its slash.
+func packagePrefix(data []byte) (string, error) {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return "", err
+	}
+	for _, f := range z.File {
+		if path.Base(f.Name) == "package.xml" {
+			return strings.TrimSuffix(f.Name, "package.xml"), nil
+		}
+	}
+	return "", nil
+}
