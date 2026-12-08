@@ -287,7 +287,7 @@ func TestLimitSplitsByType(t *testing.T) {
 	}
 }
 
-func TestRetrieveMessages(t *testing.T) {
+func TestExtractRetrieveMessages(t *testing.T) {
 	f := newFake(t)
 	s := newSOAPFake(t, f)
 	done := readFixture(t, "check-retrieve-done.xml")

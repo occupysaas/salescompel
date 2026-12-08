@@ -263,7 +263,7 @@ this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and use
   `files_test.go`: `TestAttachmentBodies`, `TestDownloadFailureCounted`,
   `TestLinksBatched`, `TestFilesBundleValid`; `metadata_test.go`:
   `TestRetrieveRequest`, `TestPollUntilDone`, `TestDeadline`,
-  `TestLimitSplitsByType`, `TestRetrieveMessages`, `TestRetrieveMessageTypes`,
+  `TestLimitSplitsByType`, `TestExtractRetrieveMessages`, `TestRetrieveMessageTypes`,
   `TestZipSizeCap`, `TestUnsafeZipPath`; `metadata_fail_test.go`:
   `TestDescribeMetadataFaultBecomesEntry`,
   `TestDescribeMetadataUnauthorizedAborts`, `TestRetrieveFailedBecomesEntry`,
