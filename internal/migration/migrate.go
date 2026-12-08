@@ -189,13 +189,38 @@ func history(ctx context.Context, db interface {
 	}
 	return out, rows.Err()
 }
+
+// historicalChecksums lists pre-fix checksums for migrations whose SQL later
+// gained a guard skipping tenants without a catalog (#47). Databases that
+// already applied those versions keep passing CheckHead and Up without
+// rewriting sc_control.schema_migrations.
+var historicalChecksums = map[int64][]string{
+	7:  {"bdcc4cb24b54a61b64ce77bc36ed521427ab7300c4a436b3d54c4362d417fa8d"},
+	8:  {"0e3af41845e4f421a789ff34994c9bd44c6a88dfe84a13c12d9efb4302e8f935"},
+	10: {"59f09ce71f373809f37fcd1608feabbe7d2a8bb9e38cdeed13fa7eb3a60b1b21"},
+	11: {"f0dfabbe874322c22cededcb16abe13d62ce02e585141535aeb39408fafd0c1c"},
+	15: {"df2d454fc051b96ead56599eb5676c003362a2a1f49ae8ff415428990d84dc82"},
+}
+
+func checksumMatches(version int64, recorded, current string) bool {
+	if recorded == current {
+		return true
+	}
+	for _, h := range historicalChecksums[version] {
+		if recorded == h {
+			return true
+		}
+	}
+	return false
+}
+
 func checked(h []Entry) ([]change, error) {
 	m := manifest()
 	if len(h) > len(m) {
 		return nil, errors.New("database migration version is newer than binary")
 	}
 	for i, r := range h {
-		if r.Version != m[i].entry.Version || r.Checksum != m[i].entry.Checksum || r.Name != m[i].entry.Name {
+		if r.Version != m[i].entry.Version || !checksumMatches(r.Version, r.Checksum, m[i].entry.Checksum) || r.Name != m[i].entry.Name {
 			return nil, errors.New("database migration history gap or checksum mismatch")
 		}
 	}

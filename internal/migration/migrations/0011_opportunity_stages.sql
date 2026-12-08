@@ -8,6 +8,8 @@ DECLARE tid text;
 BEGIN
  FOR tid IN SELECT id FROM public.tenants ORDER BY id LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
+  -- A tenant without a catalog is seeded in full when it is provisioned.
+  CONTINUE WHEN NOT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=tid);
   UPDATE sc_setup.opportunity_stages
    SET api_name='Id. Decision Makers',master_label='Id. Decision Makers'
    WHERE tenant_id=tid AND api_name='ID Decision Makers';
