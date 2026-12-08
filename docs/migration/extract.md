@@ -45,7 +45,9 @@ There is no time limit on the run as a whole; a large org takes as long as it
 takes. The metadata retrieve has a 30-minute budget, shared by all retrieves
 when it has to be split (below). Press Ctrl-C to stop; no bundle is written
 then. The `<dir>.partial` folder an interrupted run leaves holds records, so
-delete it (the next run also removes it before it starts).
+delete it (the next run also removes it before it starts). Every record value
+the run writes, including its working copy of the Attachment and
+ContentVersion rows, stays inside that folder.
 
 ## Sign in
 
@@ -55,9 +57,19 @@ access token the org accepts works: one from an OAuth flow your org allows,
 or a session id.
 
 `--sf-org` reuses a Salesforce CLI login. Some CLI versions mask the access
-token in `sf org display`; the org then refuses the masked value and the run
-stops at its first call with the "session expired or the access token is
-invalid" message. Use `--instance-url` and the variable instead.
+token in `sf org display`. The command recognizes a masked value and stops
+before it sends anything to the org, with: "the sf CLI did not reveal an
+access token for this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and
+use --instance-url instead". Do that.
+
+If the org cannot be reached at all, the error is followed by: "could not
+connect to the source; check the instance URL and, for a private
+certificate, SSL_CERT_FILE".
+
+A user without access to the Metadata API still gets a bundle: the metadata
+part becomes one `inaccessible` entry, `retrieve failed: <code>` (for example
+`INSUFFICIENT_ACCESS`), and the data is written as usual. Add
+`--no-metadata` to skip the metadata calls altogether.
 
 A token that expires during the run stops it with the same message. Sign in
 again and run the command again from the start.
@@ -96,8 +108,12 @@ records.
 - **`inaccessible`.** Everything the run could not read: objects whose query
   failed (with the API error code), objects whose query would be over the
   100,000-character SOQL limit (`query too long`), failed downloads (counted
-  per object, no record ids), and problems the retrieve reported. The dry run
-  turns each one into a warning. No reason holds a record value.
+  per object, no record ids), problems the retrieve reported, a metadata
+  describe or retrieve that failed (`retrieve failed: <code>`), folder types
+  the command does not know how to list (`folder type not supported`), and
+  ContentDocumentLink when it could not be read because ContentVersion was
+  not extracted (`needs ContentVersion`). The dry run turns each one into a
+  warning. No reason holds a record value.
 
 **Only what the signed-in user can see.** The describe leaves out fields the
 user can't see, and queries leave out rows the user can't see. Neither can be
@@ -126,7 +142,10 @@ The full list is in the
 Salesforce refuses a query on ContentDocumentLink without a filter, and
 without it every file loses the records it is linked to. The command queries
 it by the document ids of the ContentVersion rows it wrote, in batches, into
-one `data/ContentDocumentLink.csv`. Other objects that need a filter
+one `data/ContentDocumentLink.csv`. So ContentDocumentLink needs
+ContentVersion: if `--objects` names ContentDocumentLink without
+ContentVersion, or ContentVersion can't be read, it is listed as
+`inaccessible` with `needs ContentVersion`. Other objects that need a filter
 (for example ContentFolderItem or Vote) are listed as `inaccessible`.
 
 ## Limits

@@ -177,7 +177,7 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | D47-08 | Bodies | Stream the body as sent; do not decompress unless `content-encoding: gzip` is set. Any non-200 counts as a failed download with reason `download failed: <status or code>` |
 | D47-09 | Folder lists | List folders with ReportFolder, DashboardFolder, DocumentFolder and both EmailFolder and EmailTemplateFolder (union), because EmailFolder alone missed a folder. `unfiled$public` is a folder like any other |
 | D47-10 | Retrieve messages | An entry gets `area: metadata`, `name` empty, and the problem text as the reason. `type` comes from the file's folder, mapped through the `describeMetadata` `directoryName`, when `fileName` is not `package.xml`; otherwise it is empty (the trial org named `unpackaged/package.xml` in every message). An empty problem becomes `retrieve reported a problem` |
-| D47-11 | Limit split | A `checkRetrieveStatus` result with `status Failed` and `errorStatusCode LIMIT_EXCEEDED` (or an `errorMessage` containing `limit`) triggers the per-type split; any other `Failed` is an error for the metadata area |
+| D47-11 | Limit split | A `checkRetrieveStatus` result with `status Failed` and `errorStatusCode LIMIT_EXCEEDED` (or an `errorMessage` containing `limit`) triggers the per-type split; any other `Failed` follows D47-21 |
 | D47-12 | Edition | `source.edition` from `SELECT OrganizationType FROM Organization` (observed to work) |
 | D47-13 | Compression | Send `Accept-Encoding: gzip`; JSON came back gzipped |
 | D47-14 | File objects | `ExtractFileObject` returns the row result plus the number of bodies stored (`Files`) and the ContentDocument ids of the ContentVersion rows (`DocIDs`), which feed the ContentDocumentLink batches (D47-04) |
@@ -187,6 +187,9 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | D47-18 | Metadata failures | A `listMetadata` failure other than a lost session becomes an `inaccessible` entry `list failed: <code>` and the run continues. A type still over the limit after the per-type split becomes `too many files to retrieve` |
 | D47-19 | Size guard | The extractor stops at 4 GiB uncompressed retrieve output (a hostile-server guard), not at Plan 35's 400 MB: the dry run reports `size-limit` honestly |
 | D47-20 | Acceptance read-only check | Metadata retrieve jobs are the expected trace of a read, so `import/extract-read-only` compares every tenant count except retrieve jobs; the count of non-retrieve metadata jobs still guards against writes |
+| D47-21 | Metadata describe or retrieve failure | A `describeMetadata`, `retrieve` or `checkRetrieveStatus` failure other than a lost session, `REQUEST_LIMIT_EXCEEDED` or cancellation, and a retrieve that finishes `Failed` for a reason other than a limit, no longer stop the run: the metadata area becomes one `inaccessible` entry `retrieve failed: <code>` (the API error code or `errorStatusCode`, else `UNKNOWN`), no `package.xml` is written, and the data is kept. In a per-type split the entry names the type. The retrieve deadline, an unsafe or oversized zip and disk errors still stop the run. An `inFolder` type that the folder table (D47-09) does not know becomes `folder type not supported` |
+| D47-22 | ContentDocumentLink without ContentVersion | When ContentDocumentLink is selected (`--objects`), or files are on and the org lists it, but its batches can't run because ContentVersion was not selected or could not be read, it becomes `inaccessible` `needs ContentVersion`. A readable ContentVersion with no rows still gives a header-only `ContentDocumentLink.csv` |
+| D47-23 | Pass-1 CSV location | The file objects' first-pass CSV is written inside the run's `.partial` folder, not `$TMPDIR`, and removed on every path before the manifest is written, so an interrupted run leaves record values only inside `.partial`, which the next run removes |
 
 ## Gaps
 
@@ -204,24 +207,30 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | G47-10 | The trial-org run did not reach the org (below): `--sf-org` takes the token from `sf org display`, which masks it, and the session id is not available to the agent. No real-org bundle, counts or dry-run verdict | the maintainer runs `extract --instance-url ... ` with `SALESCOMPEL_SOURCE_TOKEN` set to the session id, and records counts only |
 | G47-11 | The files path is untestable against SalesCompel until Plan 45 adds Attachment, ContentVersion and their body endpoints (with G47-05); it is covered by `httptest` fixtures only | Plan 45 |
 | G47-12 | REST only: Bulk API 2.0 for data is a follow-up once Plan 32 gives SalesCompel a Bulk API that CI can test | Plan 32, then a follow-up plan |
-| G47-13 | Field-level security and sharing are invisible: hidden fields and rows can't be named, so they are not in `inaccessible`. The guide recommends an administrator with View All Data. The run summary does not say it | none possible from the API; docs |
+| G47-13 | Field-level security and sharing are invisible: hidden fields and rows can't be named, so they are not in `inaccessible`. The guide recommends an administrator with View All Data, and the run summary states the visibility scope | none possible from the API; docs and the summary line |
 | G47-14 | No resume: a failed run starts again from the beginning | roadmap §5 (deltas) |
 | G47-15 | The retrieve deadline (30 minutes) is one budget across all split retrieves, not per retrieve | a large org needing a split |
 | G47-16 | When the retrieve is split per type, Profile and PermissionSet files only hold access to components in the same retrieve, so they are thinner than a single retrieve's | a large org needing a split; a second pass for Profile and PermissionSet |
 | G47-17 | An org whose metadata unpacks to over 4 GiB cannot be extracted (D47-19) | a real org that large |
+| G47-18 | Folders are requested in the retrieve as their own folder types (`ReportFolder`, `DashboardFolder`, `DocumentFolder`, `EmailFolder`, `EmailTemplateFolder`), alongside the in-folder items. Whether Salesforce accepts these type names in a retrieve (rather than the folders listed under `Report`, `EmailTemplate`, ...) is unverified | the maintainer's trial run (G47-10): check the retrieve's messages and the folder files |
 
 ## Trial-org run (Task 11, 2026-12-08)
 
 `salescompel extract --sf-org <reference alias> --out <scratch>` exited 1
 after about 1 second, at sign-in, before any data was read:
 `the source session expired or the access token is invalid; sign in again
-and rerun`. The alias was `Connected`, but `sf org display --json` returns a masked placeholder in
-`accessToken`, not a session id (with `--verbose` it is not a session id
-either).
+and rerun`. The alias was `<reference alias>`, but `sf org display --json`
+returns a masked placeholder in `accessToken`, not a session id (with
+`--verbose` it is not a session id either).
 A REST `GET` on `sobjects` with that value answered 401 `INVALID_AUTH_HEADER`.
 No bundle was written, so there are no counts, timings, inaccessible entries
 or dry-run verdict to record (G47-10). Nothing was sent to the org besides
 that first refused call and the probe.
+
+Since c257a2a the command catches a masked token at sign-in, before any
+call: `--sf-org` stops with "the sf CLI did not reveal an access token for
+this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and use
+--instance-url instead".
 
 ## Evidence
 
@@ -255,11 +264,22 @@ that first refused call and the probe.
   `TestLinksBatched`, `TestFilesBundleValid`; `metadata_test.go`:
   `TestRetrieveRequest`, `TestPollUntilDone`, `TestDeadline`,
   `TestLimitSplitsByType`, `TestRetrieveMessages`, `TestRetrieveMessageTypes`,
-  `TestZipSizeCap`, `TestUnsafeZipPath`; `run_test.go`: `TestRunWritesBundle`,
+  `TestZipSizeCap`, `TestUnsafeZipPath`; `metadata_fail_test.go`:
+  `TestDescribeMetadataFaultBecomesEntry`,
+  `TestDescribeMetadataUnauthorizedAborts`, `TestRetrieveFailedBecomesEntry`,
+  `TestUnknownFolderTypeEntry`, `TestRunMetadataFailureKeepsData` (D47-21);
+  `run_test.go`: `TestRunWritesBundle`,
   `TestRunTokenExpiresMidway`, `TestRunKeepsOldOutOnFailure`,
-  `TestRunForceReplaces`, `TestProgressHasNoValues`),
+  `TestRunForceReplaces`, `TestProgressHasNoValues`; `run_links_test.go`:
+  `TestLinksWithoutContentVersionSelected`,
+  `TestLinksWhenContentVersionInaccessible`,
+  `TestLinksWithNoContentVersionRows` (D47-22); `files_test.go`:
+  `TestPassOneCSVInsideBundleDir`, `TestUnauthorizedDownloadRemovesTemp`
+  (D47-23); `client_test.go`: `TestDefaultTransportKeepsDialTimeouts`),
+  `internal/bundle/writer_test.go` (`TestWriterDir`),
   `cmd/salescompel/extract_test.go` (`TestExtractFlagRules`,
-  `TestExtractOutRules`, `TestExtractSFOrg`, `TestExtractTokenNeverPrinted`),
+  `TestExtractOutRules`, `TestExtractSFOrg`, `TestExtractSFMaskedToken`,
+  `TestExtractTokenNeverPrinted`, `TestExtractConnectionErrorHint`),
   `internal/dryrun/data_test.go` (`TestInaccessibleAreas`) and
   `internal/platform/extract_source_test.go` (`TestExtractFromSalesCompel`:
   SalesCompel as the source, then the dry run).

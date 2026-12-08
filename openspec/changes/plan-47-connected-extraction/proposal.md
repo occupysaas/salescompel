@@ -10,4 +10,4 @@ Add `salescompel extract`, which signs in with an access token (`SALESCOMPEL_SOU
 
 ## Impact
 
-A new operator command, a new package `internal/extract`, a bundle writer in `internal/bundle`, and the optional `inaccessible` keys in the bundle reader and dry run. No schema change. Bulk API, resume, deltas, browser sign-in and ZIP output are outside this change. The [compatibility record](../../../docs/compat/plan-47-connected-extraction.md) gives the observation of the trial org, the skip list, decisions D47-01 to D47-13 and gaps G47-01 to G47-09.
+A new operator command, a new package `internal/extract`, a bundle writer in `internal/bundle`, and the optional `inaccessible` keys in the bundle reader and dry run. No schema change. Bulk API, resume, deltas, browser sign-in and ZIP output are outside this change. The [compatibility record](../../../docs/compat/plan-47-connected-extraction.md) gives the observation of the trial org, the skip list, decisions D47-01 to D47-23 and gaps G47-01 to G47-18.
