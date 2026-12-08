@@ -228,3 +228,53 @@ func TestNarrowManifestDoesNotHideFiles(t *testing.T) {
 		t.Fatalf("items = %+v", v.Items)
 	}
 }
+
+// classifyZipAsCheck behaves like Check for failures: Split messages become
+// failed components.
+func classifyZipAsCheck(t *testing.T, files map[string]string) MetadataView {
+	t.Helper()
+	rest, code, err := SplitCode(zipOf(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := mdapi.ReadZip(rest, mdapi.DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comps, msgs := mdapi.Split(a)
+	var checked []metadeploy.Checked
+	for _, m := range msgs {
+		checked = append(checked, metadeploy.Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: metadeploy.OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
+	}
+	for _, c := range comps {
+		checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+	}
+	return ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", nil)
+}
+
+func TestDamagedXMLStaysForPlan35(t *testing.T) {
+	for _, file := range []string{"objects/Account.object", "workflows/Account.workflow"} {
+		v := classifyZipAsCheck(t, map[string]string{
+			"package.xml": narrowManifest("ValidationRule"),
+			file:          "<CustomObject>\n  <label>x</lbl>\n</CustomObject>",
+		})
+		if len(v.Items) != 1 {
+			t.Fatalf("%s: items = %+v", file, v.Items)
+		}
+		it := v.Items[0]
+		if it.Code != "metadata-invalid" || it.Classification != Invalid || it.Path != file || it.Line == nil || it.Column == nil || *it.Line != 2 {
+			t.Fatalf("%s: item = %+v", file, it)
+		}
+	}
+	v := classifyZipAsCheck(t, map[string]string{"package.xml": narrowManifest("X"), "misc/readme.bin": "binary \x00"})
+	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" {
+		t.Fatalf("items = %+v", v.Items)
+	}
+}
+
+func TestRootLevelFileIsReported(t *testing.T) {
+	v := classifyZipAsCheck(t, map[string]string{"package.xml": narrowManifest("X"), "notes.xml": "<Notes/>"})
+	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" || v.Items[0].Name != "notes.xml" || v.Items[0].Severity != Blocker {
+		t.Fatalf("items = %+v", v.Items)
+	}
+}

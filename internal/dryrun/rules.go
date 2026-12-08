@@ -60,7 +60,7 @@ func anyRuleStatusActive(n *mdapi.Node) bool {
 		return false
 	}
 	for _, c := range n.Children {
-		if (c.Name == "ruleStatus" && strings.EqualFold(c.Text, "Active")) || anyRuleStatusActive(c) {
+		if (c.Name == "ruleStatus" && slices.ContainsFunc([]string{"Active", "Activating", "Deactivating"}, func(v string) bool { return strings.EqualFold(c.Text, v) })) || anyRuleStatusActive(c) {
 			return true
 		}
 	}

@@ -97,13 +97,28 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 			files[name] = a.Files[name]
 			continue
 		}
+		if !strings.Contains(name, "/") {
+			// Split skips folderless files, so report them here.
+			code = append(code, mdapi.Component{FullName: name, FileName: name})
+			continue
+		}
 		n, err := mdapi.ParseTree(name, a.Files[name])
-		if err != nil {
+		switch {
+		case err == nil:
+			roots[n.Name] = true
+		case xmlLike(name, a.Files[name]):
+			// Keep it for Plan 35 to report. Split only reaches its parse
+			// error for an unknown folder when the manifest names a type, so
+			// infer one from the suffix.
+			dir, _, _ := strings.Cut(name, "/")
+			if ext := strings.TrimPrefix(path.Ext(name), "."); ext != "" && !knownDirs[dir] {
+				roots[strings.ToUpper(ext[:1])+ext[1:]] = true
+			}
+		default:
 			code = append(code, mdapi.Component{FullName: name, FileName: name})
 			continue
 		}
 		files[name] = a.Files[name]
-		roots[n.Name] = true
 	}
 	p := mdapi.Package{Version: a.Manifest.Version}
 	if p.Version == "" {
@@ -159,4 +174,21 @@ func packagePrefix(data []byte) (string, error) {
 
 func isManifest(name string) bool {
 	return name == "package.xml" || strings.HasPrefix(name, "destructiveChanges") && strings.HasSuffix(name, ".xml")
+}
+
+// knownDirs are the folders mdapi.Split resolves without the manifest.
+var knownDirs = map[string]bool{"objects": true, "labels": true, "layouts": true, "profiles": true, "permissionsets": true, "objectTranslations": true, "translations": true}
+
+// xmlLike reports whether a file that failed to parse was meant to be XML.
+func xmlLike(name string, data []byte) bool {
+	if strings.HasSuffix(name, ".xml") {
+		return true
+	}
+	dir, _, _ := strings.Cut(name, "/")
+	if knownDirs[dir] {
+		return true
+	}
+	b := bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	b = bytes.TrimLeft(b, " \t\r\n")
+	return len(b) > 0 && b[0] == '<'
 }
