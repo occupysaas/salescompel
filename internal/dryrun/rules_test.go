@@ -149,9 +149,9 @@ func TestKnownTypesCovered(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			comps, msgs := mdapi.Split(a)
-			if len(msgs) > 0 {
-				t.Fatalf("split messages: %+v", msgs)
+			comps, failures, invalid := metadeploy.Components(a)
+			if len(failures) > 0 || invalid != "" {
+				t.Fatalf("split messages: %+v %s", failures, invalid)
 			}
 			var checked []metadeploy.Checked
 			for _, c := range comps {

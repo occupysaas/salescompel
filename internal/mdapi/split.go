@@ -97,3 +97,10 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 	}
 	return out, msgs
 }
+
+// DirectoryType returns the metadata type of a folder Split resolves without
+// the manifest.
+func DirectoryType(dir string) (string, bool) {
+	d, ok := directories[dir]
+	return d.kind, ok
+}

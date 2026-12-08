@@ -180,6 +180,8 @@ func TestFieldDefinitions(t *testing.T) {
 	}
 }
 
+// classifyZip runs SplitCode and the engine's manifest filter, then builds a
+// CheckResult the way Check does for failures.
 func classifyZip(t *testing.T, files map[string]string) MetadataView {
 	t.Helper()
 	rest, code, err := SplitCode(zipOf(t, files))
@@ -190,15 +192,15 @@ func classifyZip(t *testing.T, files map[string]string) MetadataView {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comps, msgs := mdapi.Split(a)
-	if len(msgs) > 0 {
-		t.Fatalf("messages: %+v", msgs)
+	comps, failures, invalid := metadeploy.Components(a)
+	r := metadeploy.CheckResult{ErrorMessage: invalid, Components: []metadeploy.Checked{}}
+	for _, m := range failures {
+		r.Components = append(r.Components, metadeploy.Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: metadeploy.OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
 	}
-	var checked []metadeploy.Checked
 	for _, c := range comps {
-		checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+		r.Components = append(r.Components, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
 	}
-	return ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", nil)
+	return ClassifyMetadata(r, code, "", nil)
 }
 
 func narrowManifest(kind string) string {
@@ -229,32 +231,9 @@ func TestNarrowManifestDoesNotHideFiles(t *testing.T) {
 	}
 }
 
-// classifyZipAsCheck behaves like Check for failures: Split messages become
-// failed components.
-func classifyZipAsCheck(t *testing.T, files map[string]string) MetadataView {
-	t.Helper()
-	rest, code, err := SplitCode(zipOf(t, files))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := mdapi.ReadZip(rest, mdapi.DefaultLimits)
-	if err != nil {
-		t.Fatal(err)
-	}
-	comps, msgs := mdapi.Split(a)
-	var checked []metadeploy.Checked
-	for _, m := range msgs {
-		checked = append(checked, metadeploy.Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: metadeploy.OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
-	}
-	for _, c := range comps {
-		checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
-	}
-	return ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", nil)
-}
-
 func TestDamagedXMLStaysForPlan35(t *testing.T) {
-	for _, file := range []string{"objects/Account.object", "workflows/Account.workflow"} {
-		v := classifyZipAsCheck(t, map[string]string{
+	for _, file := range []string{"objects/Account.object", "layouts/Account-Account Layout.layout", "workflows/Account.workflow"} {
+		v := classifyZip(t, map[string]string{
 			"package.xml": narrowManifest("ValidationRule"),
 			file:          "<CustomObject>\n  <label>x</lbl>\n</CustomObject>",
 		})
@@ -266,14 +245,21 @@ func TestDamagedXMLStaysForPlan35(t *testing.T) {
 			t.Fatalf("%s: item = %+v", file, it)
 		}
 	}
-	v := classifyZipAsCheck(t, map[string]string{"package.xml": narrowManifest("X"), "misc/readme.bin": "binary \x00"})
+	v := classifyZip(t, map[string]string{"package.xml": narrowManifest("X"), "misc/readme.bin": "binary \x00"})
 	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" {
 		t.Fatalf("items = %+v", v.Items)
 	}
 }
 
+func TestUntypableXMLIsReported(t *testing.T) {
+	v := classifyZip(t, map[string]string{"package.xml": narrowManifest("X"), "misc/readme": "<Readme><broken"})
+	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" || v.Items[0].Name != "misc/readme" {
+		t.Fatalf("items = %+v", v.Items)
+	}
+}
+
 func TestRootLevelFileIsReported(t *testing.T) {
-	v := classifyZipAsCheck(t, map[string]string{"package.xml": narrowManifest("X"), "notes.xml": "<Notes/>"})
+	v := classifyZip(t, map[string]string{"package.xml": narrowManifest("X"), "notes.xml": "<Notes/>"})
 	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" || v.Items[0].Name != "notes.xml" || v.Items[0].Severity != Blocker {
 		t.Fatalf("items = %+v", v.Items)
 	}

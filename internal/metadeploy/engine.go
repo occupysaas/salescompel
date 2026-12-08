@@ -75,10 +75,10 @@ type operation struct {
 	xml      string
 }
 
-// components splits a, keeps what the manifest names and orders it for
+// Components splits a, keeps what the manifest names and orders it for
 // validation. invalid is a package-level failure; failures are the split
 // messages for files the manifest names.
-func components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.DeployMessage, invalid string) {
+func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.DeployMessage, invalid string) {
 	cs, msgs := mdapi.Split(a)
 	set := manifestMembers(a.Manifest)
 	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
@@ -113,7 +113,7 @@ func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {
 	r.NumberTestErrors = new(int)
 	r.NumberTestsCompleted = new(int)
 	r.NumberTestsTotal = new(int)
-	cs, failures, invalid := components(a)
+	cs, failures, invalid := Components(a)
 	if invalid != "" {
 		r.ErrorMessage = invalid
 		return r, false

@@ -43,7 +43,7 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 		r.ErrorMessage = err.Error()
 		return r, nil
 	}
-	cs, failures, invalid := components(a)
+	cs, failures, invalid := Components(a)
 	if invalid != "" {
 		r.ErrorMessage = invalid
 		return r, nil

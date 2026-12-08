@@ -102,6 +102,11 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 			code = append(code, mdapi.Component{FullName: name, FileName: name})
 			continue
 		}
+		dir, _, _ := strings.Cut(name, "/")
+		dirType, known := mdapi.DirectoryType(dir)
+		if known {
+			roots[dirType] = true
+		}
 		n, err := mdapi.ParseTree(name, a.Files[name])
 		switch {
 		case err == nil:
@@ -110,8 +115,13 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 			// Keep it for Plan 35 to report. Split only reaches its parse
 			// error for an unknown folder when the manifest names a type, so
 			// infer one from the suffix.
-			dir, _, _ := strings.Cut(name, "/")
-			if ext := strings.TrimPrefix(path.Ext(name), "."); ext != "" && !knownDirs[dir] {
+			ext := strings.TrimPrefix(path.Ext(name), ".")
+			if ext == "" && !known {
+				// No suffix and no known folder: it cannot be typed.
+				code = append(code, mdapi.Component{FullName: name, FileName: name})
+				continue
+			}
+			if ext != "" && !known {
 				roots[strings.ToUpper(ext[:1])+ext[1:]] = true
 			}
 		default:
@@ -176,16 +186,13 @@ func isManifest(name string) bool {
 	return name == "package.xml" || strings.HasPrefix(name, "destructiveChanges") && strings.HasSuffix(name, ".xml")
 }
 
-// knownDirs are the folders mdapi.Split resolves without the manifest.
-var knownDirs = map[string]bool{"objects": true, "labels": true, "layouts": true, "profiles": true, "permissionsets": true, "objectTranslations": true, "translations": true}
-
 // xmlLike reports whether a file that failed to parse was meant to be XML.
 func xmlLike(name string, data []byte) bool {
 	if strings.HasSuffix(name, ".xml") {
 		return true
 	}
 	dir, _, _ := strings.Cut(name, "/")
-	if knownDirs[dir] {
+	if _, ok := mdapi.DirectoryType(dir); ok {
 		return true
 	}
 	b := bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
