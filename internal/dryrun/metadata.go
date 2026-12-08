@@ -253,7 +253,7 @@ func fieldDef(n *mdapi.Node) FieldDef {
 	return d
 }
 
-var customSuffixes = []string{"c", "r", "mdt", "e", "x", "b", "s", "kav", "share", "history", "feed", "tag"}
+var customSuffixes = []string{"c", "r", "mdt", "e", "x", "b", "s", "kav", "dlm", "dll", "chn", "pc", "ka", "share", "history", "feed", "tag"}
 
 // namespaceOf returns the package namespace of a component, or "".
 func namespaceOf(cp mdapi.Component) string {

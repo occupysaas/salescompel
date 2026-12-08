@@ -1,0 +1,1 @@
+<SecuritySettings><networkAccess><ipRanges><start>10.0.0.1</start><end>10.0.0.9</end></ipRanges></networkAccess></SecuritySettings>

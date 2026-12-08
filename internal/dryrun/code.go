@@ -3,6 +3,7 @@ package dryrun
 import (
 	"archive/zip"
 	"bytes"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -22,7 +23,9 @@ var bundleDirs = map[string]string{"lwc": "LightningComponentBundle", "aura": "A
 // SplitCode takes the source-code components out of a metadata ZIP, because
 // mdapi.Split parses every file as XML. rest is a ZIP without them that
 // mdapi.ReadZip and mdapi.Split accept; code holds one component per content
-// and -meta.xml pair, and one per lwc or aura bundle folder. The ZIP is read
+// and -meta.xml pair, and one per lwc or aura bundle folder. A remaining file
+// that is not XML becomes a component with an empty Type. package.xml in rest
+// is generated: one types entry per root element name, members *. The ZIP is read
 // with mdapi.DefaultLimits.
 func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 	a, err := mdapi.ReadZip(data, mdapi.DefaultLimits)
@@ -82,17 +85,42 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 		}
 		code = append(code, component(bundleDirs[dir], bundle, key, meta))
 	}
-	var out bytes.Buffer
-	w := zip.NewWriter(&out)
+	// The ZIP is an inventory: the manifest is rebuilt from what the files
+	// are, so a narrow package.xml cannot hide a file from the check.
+	roots := map[string]bool{}
+	files := map[string][]byte{}
 	for _, name := range names {
 		if removed[name] {
 			continue
 		}
+		if isManifest(name) {
+			files[name] = a.Files[name]
+			continue
+		}
+		n, err := mdapi.ParseTree(name, a.Files[name])
+		if err != nil {
+			code = append(code, mdapi.Component{FullName: name, FileName: name})
+			continue
+		}
+		files[name] = a.Files[name]
+		roots[n.Name] = true
+	}
+	p := mdapi.Package{Version: a.Manifest.Version}
+	if p.Version == "" {
+		p.Version = "65.0"
+	}
+	for _, kind := range slices.Sorted(maps.Keys(roots)) {
+		p.Types = append(p.Types, mdapi.PackageType{Name: kind, Members: []string{"*"}})
+	}
+	files["package.xml"] = p.Marshal()
+	var out bytes.Buffer
+	w := zip.NewWriter(&out)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
 		f, err := w.Create(prefix + name)
 		if err != nil {
 			return nil, nil, err
 		}
-		if _, err := f.Write(a.Files[name]); err != nil {
+		if _, err := f.Write(files[name]); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -127,4 +155,8 @@ func packagePrefix(data []byte) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+func isManifest(name string) bool {
+	return name == "package.xml" || strings.HasPrefix(name, "destructiveChanges") && strings.HasSuffix(name, ".xml")
 }

@@ -166,3 +166,40 @@ func sortedKeys(m map[string]bool) []string {
 	slices.Sort(out)
 	return out
 }
+
+func TestSplitCodeRebuildsManifest(t *testing.T) {
+	rest, code, err := SplitCode(zipOf(t, map[string]string{
+		"package.xml":                `<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>*</members><name>ValidationRule</name></types><version>62.0</version></Package>`,
+		"objects/Account.object":     "<CustomObject/>",
+		"workflows/Account.workflow": "<Workflow/>",
+		"destructiveChanges.xml":     pkgXML,
+		"misc/readme.bin":            "\x00\x01 not xml",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := mdapi.ReadZip(rest, mdapi.DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, ty := range a.Manifest.Types {
+		names = append(names, ty.Name)
+		if !slices.Equal(ty.Members, []string{"*"}) {
+			t.Fatalf("members = %v", ty.Members)
+		}
+	}
+	if !slices.Equal(names, []string{"CustomObject", "Workflow"}) || a.Manifest.Version != "62.0" {
+		t.Fatalf("manifest = %+v", a.Manifest)
+	}
+	if string(a.Files["destructiveChanges.xml"]) != pkgXML {
+		t.Fatalf("destructive file changed: %v", a.Files["destructiveChanges.xml"])
+	}
+	if len(code) != 1 || code[0].Type != "" || code[0].FileName != "misc/readme.bin" || code[0].FullName != "misc/readme.bin" {
+		t.Fatalf("code = %+v", code)
+	}
+	_, msgs := mdapi.Split(a)
+	if len(msgs) != 0 {
+		t.Fatalf("messages: %+v", msgs)
+	}
+}

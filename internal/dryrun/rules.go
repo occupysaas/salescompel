@@ -53,7 +53,36 @@ func anyActive(n *mdapi.Node) bool {
 
 func activeEntry(_ string, n *mdapi.Node) bool { return anyActive(n) }
 
-var loginElements = []string{"loginIpRanges", "loginHours", "loginFlows", "sessionSettings"}
+// anyRuleStatusActive reports whether n or a descendant has ruleStatus Active
+// (matching rules).
+func anyRuleStatusActive(n *mdapi.Node) bool {
+	if n == nil {
+		return false
+	}
+	for _, c := range n.Children {
+		if (c.Name == "ruleStatus" && strings.EqualFold(c.Text, "Active")) || anyRuleStatusActive(c) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchingActive(_ string, n *mdapi.Node) bool { return anyActive(n) || anyRuleStatusActive(n) }
+
+// workflowActive reports whether a Workflow file has an active rules entry.
+func workflowActive(_ string, n *mdapi.Node) bool {
+	if n == nil {
+		return false
+	}
+	for _, c := range n.Children {
+		if c.Name == "rules" && c.Value("active") == "true" {
+			return true
+		}
+	}
+	return false
+}
+
+var loginElements = []string{"loginIpRanges", "loginHours", "loginFlows"}
 
 var standardComponentPrefixes = []string{"flexipage", "force", "forcechatter", "forcecommunity", "lightning", "lightningcommunity", "social", "wave", "analytics", "objectsummary", "einstein"}
 
@@ -70,7 +99,7 @@ func customComponent(n *mdapi.Node) bool {
 	return slices.ContainsFunc(n.Children, customComponent)
 }
 
-var objectKindSuffixes = []string{"__mdt", "__e", "__x", "__b"}
+var objectKindSuffixes = []string{"__mdt", "__e", "__x", "__b", "__kav", "__dlm", "__dll", "__chn"}
 
 func unsupportedObjectKind(name string, n *mdapi.Node) bool {
 	for _, s := range objectKindSuffixes {
@@ -100,16 +129,20 @@ func many(class Class, sev Severity, code string, types ...string) []rule {
 }
 
 func activeSplit(blocker, warning string, types ...string) []rule {
+	return activeSplitWhen(activeEntry, blocker, warning, types...)
+}
+
+func activeSplitWhen(when func(string, *mdapi.Node) bool, blocker, warning string, types ...string) []rule {
 	var out []rule
 	for _, t := range types {
 		out = append(out,
-			rule{Type: t, When: activeEntry, Class: StoredNotEnforced, Severity: Blocker, Code: blocker},
+			rule{Type: t, When: when, Class: StoredNotEnforced, Severity: Blocker, Code: blocker},
 			rule{Type: t, Class: StoredNotEnforced, Severity: Warning, Code: warning})
 	}
 	return out
 }
 
-var settingsTypes = []string{"AccountSettings", "ActivitiesSettings", "CaseSettings", "ChatterSettings", "CommunitiesSettings", "ContractSettings", "EmailAdministrationSettings", "LanguageSettings", "LeadConvertSettings", "MobileSettings", "OpportunitySettings", "OrderSettings", "ProductSettings", "QuoteSettings", "SearchSettings", "SecuritySettings"}
+var settingsTypes = []string{"AccountSettings", "ActivitiesSettings", "CaseSettings", "ChatterSettings", "CommunitiesSettings", "ContractSettings", "EmailAdministrationSettings", "LanguageSettings", "LeadConvertSettings", "MobileSettings", "OpportunitySettings", "OrderSettings", "ProductSettings", "QuoteSettings", "SearchSettings"}
 
 // rules is the table from the design's "Metadata items" section.
 var rules = slices.Concat(
@@ -122,6 +155,7 @@ var rules = slices.Concat(
 		{Type: "Flow", Class: StoredNotEnforced, Severity: Warning, Code: "flow-stored"},
 	},
 	activeSplit("automation-inactive", "automation-stored", "WorkflowRule", "ApprovalProcess", "AssignmentRules", "AutoResponseRules", "EscalationRules"),
+	activeSplitWhen(workflowActive, "automation-inactive", "automation-stored", "Workflow"),
 	[]rule{
 		{Type: "ValidationRule", When: valueIs("true", "active"), Class: StoredNotEnforced, Severity: Blocker, Code: "validation-rule-inactive"},
 		{Type: "ValidationRule", Class: StoredNotEnforced, Severity: Warning, Code: "config-stored"},
@@ -135,7 +169,9 @@ var rules = slices.Concat(
 		{Type: "Profile", Class: StoredNotEnforced, Severity: Warning, Code: "permission-stored"},
 		{Type: "PermissionSet", Class: StoredNotEnforced, Severity: Warning, Code: "permission-stored"},
 	},
-	activeSplit("duplicate-rule-inactive", "config-stored", "DuplicateRule", "MatchingRule", "MatchingRules"),
+	activeSplit("duplicate-rule-inactive", "config-stored", "DuplicateRule"),
+	activeSplitWhen(matchingActive, "duplicate-rule-inactive", "config-stored", "MatchingRule", "MatchingRules"),
+	many(StoredNotEnforced, Blocker, "login-restriction-not-enforced", "ProfileSessionSetting", "SecuritySettings"),
 	[]rule{
 		{Type: "CustomObject", When: unsupportedObjectKind, Class: Unsupported, Severity: Blocker, Code: "object-kind-unsupported"},
 		{Type: "CustomObject", When: standardObject, Class: StoredNotEnforced, Code: "object-absent"},

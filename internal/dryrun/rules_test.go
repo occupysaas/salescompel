@@ -59,7 +59,14 @@ func TestRuleRows(t *testing.T) {
 		{name: "profile tab settings", c: s("Profile", "Admin", "<Profile><tabSettings><tab>x</tab></tabSettings></Profile>"), class: StoredNotEnforced, sev: Warning, code: "permission-stored"},
 		{name: "permission set", c: s("PermissionSet", "P", "<PermissionSet><tabSettings/></PermissionSet>"), class: StoredNotEnforced, sev: Warning, code: "permission-stored"},
 		{name: "duplicate rule active", c: s("DuplicateRule", "D", "<DuplicateRule><isActive>true</isActive></DuplicateRule>"), class: StoredNotEnforced, sev: Blocker, code: "duplicate-rule-inactive"},
-		{name: "matching rule off", c: s("MatchingRule", "M", "<MatchingRule><active>false</active></MatchingRule>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "matching rules active", c: s("MatchingRules", "Account", "<MatchingRules><matchingRules><fullName>M</fullName><ruleStatus>Active</ruleStatus></matchingRules></MatchingRules>"), class: StoredNotEnforced, sev: Blocker, code: "duplicate-rule-inactive"},
+		{name: "matching rules inactive", c: s("MatchingRules", "Account", "<MatchingRules><matchingRules><fullName>M</fullName><ruleStatus>Inactive</ruleStatus></matchingRules></MatchingRules>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
+		{name: "workflow one active rule", c: s("Workflow", "Account", "<Workflow><alerts><fullName>A</fullName></alerts><rules><fullName>On</fullName><active>true</active></rules><rules><fullName>Off</fullName><active>false</active></rules></Workflow>"), class: StoredNotEnforced, sev: Blocker, code: "automation-inactive"},
+		{name: "workflow no active rule", c: s("Workflow", "Account", "<Workflow><fieldUpdates><fullName>F</fullName></fieldUpdates><rules><fullName>Off</fullName><active>false</active></rules></Workflow>"), class: StoredNotEnforced, sev: Warning, code: "automation-stored"},
+		{name: "security settings", c: s("SecuritySettings", "Security", "<SecuritySettings/>"), class: StoredNotEnforced, sev: Blocker, code: "login-restriction-not-enforced"},
+		{name: "profile session setting", c: s("ProfileSessionSetting", "S", "<ProfileSessionSetting/>"), class: StoredNotEnforced, sev: Blocker, code: "login-restriction-not-enforced"},
+		{name: "knowledge object", c: s("CustomObject", "Article__kav", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
+		{name: "data cloud object", c: s("CustomObject", "Thing__dlm", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
 		{name: "custom metadata type", c: s("CustomObject", "Thing__mdt", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
 		{name: "event object", c: s("CustomObject", "Thing__e", "<CustomObject/>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
 		{name: "custom setting", c: s("CustomObject", "Setting__c", "<CustomObject><customSettingsType>List</customSettingsType></CustomObject>"), class: Unsupported, sev: Blocker, code: "object-kind-unsupported"},
@@ -127,6 +134,7 @@ func TestKnownTypesCovered(t *testing.T) {
 			var want struct {
 				Code     string   `json:"code"`
 				Severity Severity `json:"severity"`
+				Via      string   `json:"via"`
 			}
 			if err := json.Unmarshal(raw, &want); err != nil {
 				t.Fatal(err)
@@ -148,8 +156,12 @@ func TestKnownTypesCovered(t *testing.T) {
 				checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
 			}
 			v := ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", func(string) bool { return false })
+			item := kind
+			if want.Via != "" {
+				item = want.Via
+			}
 			for _, it := range v.Items {
-				if it.Type == kind {
+				if it.Type == item {
 					if it.Code != want.Code || it.Severity != want.Severity {
 						t.Fatalf("%+v, want %s %s", it, want.Code, want.Severity)
 					}

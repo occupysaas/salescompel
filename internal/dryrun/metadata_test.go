@@ -179,3 +179,52 @@ func TestFieldDefinitions(t *testing.T) {
 		t.Fatalf("computed = %v", v.Computed)
 	}
 }
+
+func classifyZip(t *testing.T, files map[string]string) MetadataView {
+	t.Helper()
+	rest, code, err := SplitCode(zipOf(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := mdapi.ReadZip(rest, mdapi.DefaultLimits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comps, msgs := mdapi.Split(a)
+	if len(msgs) > 0 {
+		t.Fatalf("messages: %+v", msgs)
+	}
+	var checked []metadeploy.Checked
+	for _, c := range comps {
+		checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+	}
+	return ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", nil)
+}
+
+func narrowManifest(kind string) string {
+	return `<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>*</members><name>` + kind + `</name></types><version>65.0</version></Package>`
+}
+
+func TestNarrowManifestDoesNotHideFiles(t *testing.T) {
+	v := classifyZip(t, map[string]string{
+		"package.xml":            narrowManifest("ValidationRule"),
+		"objects/Account.object": accountObject,
+	})
+	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 {
+		t.Fatalf("items = %v", codes(v.Items))
+	}
+	v = classifyZip(t, map[string]string{
+		"package.xml":                narrowManifest("WorkflowRule"),
+		"workflows/Account.workflow": "<Workflow><rules><fullName>On</fullName><active>true</active></rules></Workflow>",
+	})
+	if count(v.Items, "Workflow", "automation-inactive", Blocker) != 1 {
+		t.Fatalf("items = %v", codes(v.Items))
+	}
+	v = classifyZip(t, map[string]string{
+		"package.xml":     narrowManifest("ValidationRule"),
+		"misc/readme.bin": "not xml \x00",
+	})
+	if len(v.Items) != 1 || v.Items[0].Code != "type-not-reviewed" || v.Items[0].Severity != Blocker || v.Items[0].Name != "misc/readme.bin" || v.Items[0].Path != "misc/readme.bin" {
+		t.Fatalf("items = %+v", v.Items)
+	}
+}
