@@ -196,3 +196,76 @@ func TestBundleReadsBack(t *testing.T) {
 		t.Fatalf("rows %q", rows)
 	}
 }
+
+func TestCancelDuringBodyReturnsContextError(t *testing.T) {
+	f := newFake(t)
+	started := make(chan struct{})
+	f.handle("GET /services/data/v65.0/query", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"done":true,"records":[{"Id":"1"`)
+		w.(http.Flusher).Flush()
+		close(started)
+		<-r.Context().Done()
+	})
+	c, w, _ := dataEnv(t, f)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-started
+		cancel()
+	}()
+	res, err := ExtractObject(ctx, c, w, acct, "")
+	if !errors.Is(err, context.Canceled) || res.Inaccessible != nil {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestBadPagingIsInaccessible(t *testing.T) {
+	cases := map[string]func(w http.ResponseWriter, r *http.Request){
+		"empty next": func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, `{"done":false,"records":[]}`)
+		},
+		"repeated next": func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, `{"done":false,"nextRecordsUrl":"/services/data/v65.0/query/loop-1","records":[]}`)
+		},
+	}
+	for name, h := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			f.handle("GET /services/data/v65.0/query", h)
+			f.handle("GET /services/data/v65.0/query/", h)
+			c, w, _ := dataEnv(t, f)
+			res, err := ExtractObject(context.Background(), c, w, acct, "")
+			if err != nil || res.Inaccessible == nil || res.Inaccessible.Reason != "BAD_RESPONSE" {
+				t.Fatalf("%+v %v", res, err)
+			}
+		})
+	}
+}
+
+func TestCellStripsNUL(t *testing.T) {
+	if got := cell("a\x00b\x00"); got != "ab" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestQueryText(t *testing.T) {
+	for _, tc := range []struct{ where, want string }{
+		{"", "SELECT Id,Name FROM Account"},
+		{"IsLatest = true", "SELECT Id,Name FROM Account WHERE IsLatest = true"},
+	} {
+		f := newFake(t)
+		var q string
+		f.handle("GET /services/data/v65.0/query", func(w http.ResponseWriter, r *http.Request) {
+			q = r.URL.Query().Get("q")
+			fmt.Fprint(w, `{"done":true,"records":[]}`)
+		})
+		c, w, _ := dataEnv(t, f)
+		o := Object{Name: "Account", Fields: []string{"Id", "Name"}}
+		if _, err := ExtractObject(context.Background(), c, w, o, tc.where); err != nil {
+			t.Fatal(err)
+		}
+		if q != tc.want {
+			t.Fatalf("q %q want %q", q, tc.want)
+		}
+	}
+}

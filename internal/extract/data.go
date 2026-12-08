@@ -65,20 +65,25 @@ func ExtractObject(ctx context.Context, c *Client, w *bundle.Writer, o Object, w
 }
 
 // WriteRows runs the query, follows nextRecordsUrl, and calls emit with the
-// header first and then one row per record, in header order. It returns the
-// number of records.
+// header first (the first emit call is always the header, even for zero
+// rows) and then one row per record, in header order. It returns the number
+// of records, not counting the header. A cancelled context returns the
+// context error; a malformed or looping paging chain is a BAD_RESPONSE
+// APIError.
 func WriteRows(ctx context.Context, c *Client, soql string, header []string, emit func(row []string) error) (int64, error) {
 	if err := emit(header); err != nil {
 		return 0, err
 	}
 	var n int64
 	path := "query?q=" + url.QueryEscape(soql)
+	followed := map[string]bool{}
 	for path != "" {
 		rc, err := c.GetBody(ctx, path)
 		if err != nil {
 			return n, err
 		}
 		var page struct {
+			Done           *bool            `json:"done"`
 			Records        []map[string]any `json:"records"`
 			NextRecordsURL string           `json:"nextRecordsUrl"`
 		}
@@ -87,6 +92,9 @@ func WriteRows(ctx context.Context, c *Client, soql string, header []string, emi
 		err = dec.Decode(&page)
 		rc.Close()
 		if err != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return n, cerr
+			}
 			return n, &APIError{Status: 200, Code: "BAD_RESPONSE", Op: opName(path)}
 		}
 		for _, rec := range page.Records {
@@ -99,7 +107,12 @@ func WriteRows(ctx context.Context, c *Client, soql string, header []string, emi
 			}
 			n++
 		}
-		path = page.NextRecordsURL
+		next := page.NextRecordsURL
+		if (next == "" && page.Done != nil && !*page.Done) || (next != "" && followed[next]) {
+			return n, &APIError{Status: 200, Code: "BAD_RESPONSE", Op: opName(path)}
+		}
+		followed[next] = true
+		path = next
 	}
 	return n, nil
 }
@@ -117,7 +130,7 @@ func cell(v any) string {
 	case json.Number:
 		return x.String()
 	case string:
-		return x
+		return strings.ReplaceAll(x, "\x00", "")
 	}
 	return ""
 }
