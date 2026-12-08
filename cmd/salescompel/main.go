@@ -22,6 +22,13 @@ func dispatch(args []string, out io.Writer) error {
 	if len(args) < 1 {
 		return errors.New("usage: salescompel serve|provision")
 	}
+	if args[0] == "import" {
+		code, err := importEntry(args, out)
+		if err == nil && code != 0 {
+			return exitError{code}
+		}
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if args[0] == "metadata" {
@@ -128,6 +135,10 @@ func dispatch(args []string, out io.Writer) error {
 }
 func main() {
 	if err := run(); err != nil {
+		var ee exitError
+		if errors.As(err, &ee) {
+			os.Exit(ee.code)
+		}
 		fmt.Fprintln(os.Stderr, "SalesCompel:", err)
 		os.Exit(1)
 	}
