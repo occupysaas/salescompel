@@ -49,6 +49,7 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		if o.Standard && o.Schema == "public" && o.Name == "OpportunityHistory" {
 			o.Createable, o.Updateable, o.Deletable = false, false, false
 		}
+		recordObjectFlags(&o)
 		if o.Table == "" {
 			continue // registered without storage: not served
 		}

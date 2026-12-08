@@ -78,7 +78,7 @@ func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 	const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	id := randomID()
 	o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: "a" + string(alphabet[n/62]) + string(alphabet[n%62]), Createable: true, Updateable: true, Deletable: true, Queryable: true, Searchable: true, Fields: initialFields(name)}
-	if _, e := tx.Exec(ctx, "CREATE TABLE "+o.TableSQL()+"(tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,id varchar(18) NOT NULL,"+nameColumn+","+ownerColumnSQL+",PRIMARY KEY(tenant_id,id))"); e != nil {
+	if e := CreateRecordTable(ctx, tx, o, nameColumn+","+ownerColumnSQL); e != nil {
 		return o, e
 	}
 	if _, e := tx.Exec(ctx, "CREATE INDEX ON "+o.TableSQL()+"(tenant_id,owner_id)"); e != nil {
@@ -101,9 +101,7 @@ func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 			return o, e
 		}
 	}
-	if e := ProtectTable(ctx, tx, o.Schema, o.Table, false); e != nil {
-		return o, e
-	}
+	recordObjectFlags(&o)
 	// New custom objects use the generated layout: Name, Id, OwnerId.
 	if e := listviewseed.Ensure(ctx, tx, tenant, o.ID, o.Name, o.PluralLabel, true, []string{"Name", "Id", "OwnerId"}); e != nil {
 		return o, e
@@ -152,14 +150,17 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 		return f, e
 	}
 	col := pgx.Identifier{f.Column}.Sanitize()
-	sql := "ALTER TABLE " + o.TableSQL() + " ADD COLUMN " + col + " " + ddl.Type
+	// The bin column takes the bare type; NOT NULL, DEFAULT and the
+	// constraints stay on the live column.
+	op := ColumnOp{Kind: "add", Column: f.Column}
+	op.Type, op.Constraint, _ = strings.Cut(ddl.Type, " ")
 	if ddl.Check != "" {
-		sql += " CHECK(" + ddl.Check + ")"
+		op.Constraint += " CHECK(" + ddl.Check + ")"
 	}
 	if ddl.ForeignKey != "" {
-		sql += ", ADD " + ddl.ForeignKey
+		op.Constraint += ", ADD " + ddl.ForeignKey
 	}
-	if _, e = tx.Exec(ctx, sql); e != nil {
+	if e = AlterRecordColumn(ctx, tx, o, op); e != nil {
 		return f, e
 	}
 	if ddl.ForeignKey != "" {
@@ -267,7 +268,7 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	if IsSetupObject(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
-	if _, e = tx.Exec(ctx, "ALTER TABLE "+o.TableSQL()+" DROP COLUMN "+pgx.Identifier{f.Column}.Sanitize()); e != nil {
+	if e = AlterRecordColumn(ctx, tx, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
 		return e
 	}
 	if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
@@ -305,7 +306,7 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	if e = repairReportsObject(ctx, tx, tenant, o); e != nil {
 		return e
 	}
-	if _, e = tx.Exec(ctx, "DROP TABLE "+o.TableSQL()); e != nil {
+	if e = DropRecordTable(ctx, tx, o); e != nil {
 		return e
 	}
 	if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", tenant, o.ID); e != nil {

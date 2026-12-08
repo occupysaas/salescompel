@@ -96,7 +96,7 @@ func startCounter(ctx context.Context, tx pgx.Tx, tenant string, o Object, f Fie
 	if _, e = tx.Exec(ctx, "INSERT INTO sc_catalog.auto_numbers(tenant_id,field_id,next_value) VALUES($1,$2,$3)", tenant, f.ID, next); e != nil {
 		return e
 	}
-	if _, e = tx.Exec(ctx, "ALTER TABLE "+o.TableSQL()+" ALTER COLUMN "+col+" SET NOT NULL"); e != nil {
+	if e = AlterRecordColumn(ctx, tx, o, ColumnOp{Kind: "notnull", Column: f.Column}); e != nil {
 		return e
 	}
 	_, e = tx.Exec(ctx, "CREATE UNIQUE INDEX "+pgx.Identifier{"uq_" + f.ID}.Sanitize()+" ON "+o.TableSQL()+"(tenant_id,"+col+")")

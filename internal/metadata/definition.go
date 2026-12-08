@@ -50,7 +50,9 @@ func Complete(f Field) Field {
 	f.Groupable = k.Filterable() && !k.Numeric() && k != fieldtype.DateTime && k != fieldtype.TextArea
 	f.CascadeDelete = k.Reference() && f.Options.DeleteBehavior == "Cascade"
 	f.RestrictedDelete = k.Reference() && f.Options.DeleteBehavior == "Restrict"
-	f.DefaultedOnCreate = k == fieldtype.Checkbox || k == fieldtype.AutoNumber || f.DefaultValue != nil
+	// AuditFields mark the server-set audit fields defaulted on create
+	// (D30-07); completing them again keeps that.
+	f.DefaultedOnCreate = k == fieldtype.Checkbox || k == fieldtype.AutoNumber || f.DefaultValue != nil || f.DefaultedOnCreate && IsAuditField(f.Name) && !f.Createable
 	return f
 }
 
