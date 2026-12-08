@@ -30,10 +30,10 @@ type Limits struct {
 var DefaultLimits = Limits{MaxEntry: 10 << 30, MaxRatio: 100}
 
 type SourceInfo struct {
-	Path   string
-	Kind   Kind
-	SHA256 string
-	Size   int64
+	Path   string `json:"path"`
+	Kind   Kind   `json:"kind"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
 }
 
 type Input struct {
