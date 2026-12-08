@@ -42,7 +42,23 @@ export function checkExtract(
   return notes;
 }
 
+// extractFlows prints its own failure note before rethrowing. The OAuth worker
+// reports only the error kind, and every note here holds only exit codes,
+// redacted first lines, codes, object names and counts.
 export async function extractFlows(
+  c: GateContext,
+  o: { passed: Passed; admin: { accessToken?: string | null } },
+) {
+  try {
+    await extractSteps_(c, o);
+  } catch (error) {
+    const note = error instanceof Error ? error.message.split("\n")[0] : "";
+    process.stderr.write(`Extract step failed: ${note.slice(0, 300)}\n`);
+    throw error;
+  }
+}
+
+async function extractSteps_(
   c: GateContext,
   o: { passed: Passed; admin: { accessToken?: string | null } },
 ) {
@@ -133,11 +149,8 @@ export async function extractFlows(
     const result = JSON.parse(
       await readFile(join(report, "report.json"), "utf8"),
     ) as Report;
-    assert.deepEqual(
-      checkExtract(manifest, result, ["Account", "Contact"]),
-      [],
-      "extract bundle",
-    );
+    const notes = checkExtract(manifest, result, ["Account", "Contact"]);
+    assert.equal(notes.length, 0, `extract bundle: ${notes.join("; ")}`);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
@@ -149,10 +162,15 @@ export async function extractFlows(
     const { "sc_setup.metadata_jobs": _jobs, ...rest } = m;
     return rest;
   };
-  assert.deepEqual(
-    drop(await counts()),
-    drop(before),
-    "extract changed tenant rows",
+  const after = drop(await counts());
+  const was = drop(before);
+  const changed = Object.keys({ ...after, ...was })
+    .filter((k) => after[k] !== was[k])
+    .map((k) => `${k} ${was[k]}->${after[k]}`);
+  assert.equal(
+    changed.length,
+    0,
+    `extract changed tenant rows: ${changed.join("; ")}`,
   );
   o.passed("extract-read-only", "import");
 }
