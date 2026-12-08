@@ -331,6 +331,8 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "metadata/python-record-type",
     "import/dry-run-fixtures",
     "import/dry-run-read-only",
+    "import/extract-salescompel",
+    "import/extract-read-only",
     "search/admin",
     "search/restricted",
     "search/security",

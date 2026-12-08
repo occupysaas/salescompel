@@ -36,7 +36,9 @@ The inputs can be:
 
 - a Salesforce Data Export, as one or more ZIPs (pass every part),
 - a folder of `<Object>.csv` files,
-- a SalesCompel bundle (a folder or ZIP with `manifest.json`).
+- a SalesCompel bundle (a folder or ZIP with `manifest.json`), such as one
+  `salescompel extract` writes from a connected org (see the
+  [extract guide](extract.md)).
 
 The kind is detected. A bundle can't be mixed with other inputs or with
 `--metadata`. Parts of one object are merged when their headers match.

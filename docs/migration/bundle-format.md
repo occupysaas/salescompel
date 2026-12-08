@@ -48,7 +48,7 @@ gives a `folder-unknown` warning and is ignored.
 | `source.apiVersion`, `edition` | Informational. |
 | `source.namespace` | The org's own package namespace, if it has one. The dry run uses it like `--namespace`. |
 | `files` | Every file under `metadata/`, `data/` and `files/` must be listed with its lowercase hex SHA-256 and its size in bytes. `manifest.json` is not listed. |
-| `inaccessible` | What the extractor could not read. Each entry becomes an `extractor-inaccessible` warning. `field` may be empty for a whole object. `reason` is shown in the report. |
+| `inaccessible` | What the extractor could not read. Each entry becomes an `extractor-inaccessible` warning. `field` may be empty for a whole object. `reason` is shown in the report. Optional keys: `area` (`data`, `metadata` or `files`; absent means `data`), `type` and `name` (a metadata component, e.g. `ApexClass` and its name; both may be empty when the source does not name the component), and `count` (rows or files affected, for `files`). |
 
 Unknown keys are ignored, so a later minor revision can add optional keys.
 

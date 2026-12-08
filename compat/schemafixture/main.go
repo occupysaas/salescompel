@@ -113,6 +113,12 @@ func run(ctx context.Context) error {
 			}
 			counts[key] = n
 		}
+		// Jobs that are not retrieves: a deploy leaves one, a read does not.
+		var writes int
+		if e = tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND kind <> 'retrieve'", tenant).Scan(&writes); e != nil {
+			return e
+		}
+		counts["sc_setup.metadata_jobs_writes"] = writes
 		return json.NewEncoder(os.Stdout).Encode(counts)
 	case "metadata-cleanup":
 		var ops []operation

@@ -17,6 +17,7 @@ import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
 import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
+import { extractSteps } from "./candidate-extract.ts";
 export {
   gateIDs,
   type GateID,
@@ -197,6 +198,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "quotes/python-mirror",
     ...metadataSteps,
     ...dryRunSteps,
+    ...extractSteps,
     "search/admin",
     "search/restricted",
     "search/security",

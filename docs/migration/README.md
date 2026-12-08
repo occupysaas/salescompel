@@ -7,3 +7,7 @@ The first migration rehearsal must export fixture data plus field metadata and u
 ## Import dry run
 
 Plan 44 adds `salescompel import dry-run`, which reports what an import would and would not bring across without changing anything. See the [dry-run guide](dry-run.md), the [reason codes](dry-run-codes.md) and the [bundle format](bundle-format.md).
+
+## Connected extraction
+
+Plan 47 adds `salescompel extract`, the third way in: it signs in to an org you authorize and writes a SalesCompel bundle with its data, metadata and files, ready for the dry run. See the [extract guide](extract.md).

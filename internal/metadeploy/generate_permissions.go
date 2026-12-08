@@ -107,16 +107,25 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 				if liveKeys[src.tag+"|"+key] {
 					return false
 				}
+				// Known references come from the live rows. A reference to a
+				// custom component that no longer exists is dropped too, as
+				// Salesforce does, so the file deploys back; others are kept.
+				obj, rest, _ := strings.Cut(key, ".")
+				if src.kind == "Layout" {
+					obj, rest, _ = splitLayout(key)
+				}
 				switch src.kind {
 				case "CustomObject":
 					_, err := s.Object(key)
-					return err == nil
+					return err == nil || strings.HasSuffix(key, "__c")
 				case "CustomField":
-					obj, f, _ := strings.Cut(key, ".")
-					_, err := s.Field(obj, f)
-					return err == nil
+					if _, err := s.Object(obj); err != nil {
+						return strings.HasSuffix(obj, "__c")
+					}
+					_, err := s.Field(obj, rest)
+					return err == nil || strings.HasSuffix(rest, "__c")
 				default:
-					return known[key]
+					return known[key] || strings.HasSuffix(obj, "__c")
 				}
 			})
 		}

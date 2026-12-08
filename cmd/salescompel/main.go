@@ -29,6 +29,13 @@ func dispatch(args []string, out io.Writer) error {
 		}
 		return err
 	}
+	if args[0] == "extract" {
+		code, err := extractEntry(args, out, os.Stderr)
+		if err == nil && code != 0 {
+			return exitError{code}
+		}
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if args[0] == "metadata" {

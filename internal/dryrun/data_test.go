@@ -305,3 +305,30 @@ func TestUnreadableCSVIsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestInaccessibleAreas(t *testing.T) {
+	in := &bundle.Input{}
+	in.Manifest = &bundle.Manifest{Inaccessible: []bundle.InaccessibleEntry{
+		{Area: "metadata", Type: "ApexClass", Name: "X", Reason: "r"},
+		{Area: "metadata"},
+		{Area: "files", Object: "Attachment", Count: 3},
+		{Object: "Account", Field: "F"},
+		{Area: "data", Object: "Case"},
+		{Object: "Lead"},
+	}}
+	got := withCode(ClassifyData(in, target(), false), "extractor-inaccessible")
+	if len(got) != 6 {
+		t.Fatalf("got %d items", len(got))
+	}
+	type k struct{ a, t, n string }
+	want := []k{{"metadata", "ApexClass", "X"}, {"metadata", "Metadata", ""}, {"files", "Attachment", ""}, {"data", "Field", "Account.F"}, {"data", "Object", "Case"}, {"data", "Field", "Lead"}}
+	for i, w := range want {
+		g := got[i]
+		if (k{g.Area, g.Type, g.Name}) != w || g.Severity != Warning || g.Classification != Inaccessible {
+			t.Errorf("item %d = %+v, want %+v", i, g, w)
+		}
+	}
+	if got[2].Rows == nil || *got[2].Rows != 3 {
+		t.Errorf("files rows = %v", got[2].Rows)
+	}
+}

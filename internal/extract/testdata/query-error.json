@@ -1,0 +1,6 @@
+[
+  {
+    "message": "Implementation restriction: ContentDocumentLink requires a filter by a single Id on ContentDocumentId or LinkedEntityId using the equals operator or multiple Id's using the IN operator.",
+    "errorCode": "MALFORMED_QUERY"
+  }
+]
