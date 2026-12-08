@@ -23,9 +23,10 @@ What the org could not show:
   `getDeleted` or `getUpdated` call was made, and **undelete behavior was not
   observed at all** (G30-01, G30-02).
 - **Documentation.** The Salesforce developer documentation pages answered 403
-  to the fetch tool. Rows marked `documented` below are from the SOAP API
-  reference as recalled, not re-read on 2026-12-08; they are labelled `assumed`
-  where recall is not firm.
+  to the fetch tool. Anything recalled from those pages (the SOAP envelopes,
+  the 15-day retention, error codes of calls not made) is `assumed`. Only text
+  read from installed client typings and docstrings and the CLI's `--help` is
+  `documented`.
 - **Emptying the bin.** Bulk API 2.0 `hardDelete` is refused for this user
   (D30-31), so the probe records stay in the org's Recycle Bin until the 15-day
   purge (about 2026-12-23). They hold only the `P30 Probe` names.
@@ -39,7 +40,7 @@ synthetic with the real shapes. Raw outputs stay outside the repository.
 Every row is one of:
 
 - `observed`: seen on the wire on 2026-12-08.
-- `documented`: a public page states it (see above).
+- `documented`: text I read this session states it: an installed client's typings or docstrings, or the CLI's `--help`. Recall of Salesforce documentation pages is `assumed`, because those pages answered 403.
 - `assumed`: recalled or inferred. A gap says what would settle it.
 
 ## Observation (2026-12-08)
@@ -150,8 +151,8 @@ and listed in `fields`. The record is not written. Status: observed
 | `deleted` lists cascaded rows (Contact, Opportunity, OpportunityContactRole, CampaignMember and Task each listed on their own object) with the delete time of the root | observed |
 | `updated` omits deleted records and includes a live row changed by a SetNull clear | observed |
 | Date forms accepted: `2026-12-08T22:00:00Z`, `...00%2B00:00`, with or without seconds | observed |
-| `latestDateCovered` = `end` cut down to the minute (`04:54:30` gives `04:54:00`, `12:07:31` gives `12:07:00`). With `end` after 2026-12-08T04:55 the answer was always `04:55:00` while rows up to `end` were still returned; the cap is unexplained and an artifact of that org on that day; it is not reproduced and the test data does not copy it | observed (G30-04) |
-| Time format `YYYY-MM-DDThh:mm:ss.000+0000`; the SOAP forms use `Z` (documented only; SOAP not captured) | observed (REST) / documented (SOAP) |
+| `latestDateCovered` = `end` cut down to the minute (`04:54:30` gives `04:54:00`, `12:07:31` gives `12:07:00`). With `end` after 2026-12-08T04:55 the answer was always `04:55:00` while rows up to `end` were still returned; the cap is unexplained (G30-04); it is not reproduced and the test data does not copy it. The `23:03` `latestDateCovered` in the fixtures is synthetic, chosen per D30-19 | observed (G30-04) |
+| Time format `YYYY-MM-DDThh:mm:ss.000+0000`; the SOAP forms use `Z` (recalled only; SOAP not captured) | observed (REST) / assumed (SOAP) |
 | `earliestDateAvailable` was the org's creation time about 11 days before the probe, on the half hour (the value is replaced by a synthetic one in the test data) | observed |
 | `end` in the future: 200 | observed |
 | `start` after `end` or `start` equal `end`: 200 with empty `ids` / `deletedRecords` | observed |
@@ -179,7 +180,7 @@ second); the `Opportunity` row carried `Last-Modified` and no `ETag`.
 | Request | Result | Status |
 | --- | --- | --- |
 | ETag form | `"<44 base64 characters>="`, quoted, strong; when the response is gzip the CLI saw `--gzip` before the closing quote (`"...=--gzip"`); `Accept-Encoding: identity` shows the plain tag | observed |
-| The tag changes with each change of the record; two different records with the same history had the same tag (not a function of the id) | observed |
+| Tag stability | The tag changes with each change of the record; two different records with the same history had the same tag (not a function of the id) | observed |
 | `GET` `If-None-Match: <etag>` | 304, empty body, `ETag` and `Last-Modified` present; also with the tag with the `--gzip` suffix removed | observed |
 | `GET` `If-None-Match: *` | 304 | observed |
 | `GET` `If-None-Match: W/<etag>` or another tag | 200 | observed |
@@ -247,7 +248,7 @@ used count moved up and down by a few between consecutive calls (2849 then
 2845 then 2861): it is not strictly monotonic on the wire. Each call counted
 once (the `/limits` call included). Status: observed. The Python client reads
 the header with the pattern `api-usage=(\d+)/(\d+)` and an optional per-app part
-(`api_usage` attribute, documented in its docstring); JSforce exposes it as
+(`api_usage` attribute, per its docstring, which was read); JSforce exposes it as
 `conn.limitInfo`.
 
 ### Bulk hard delete
@@ -256,7 +257,7 @@ the header with the pattern `api-usage=(\d+)/(\d+)` and an optional per-app part
 `FeatureNotEnabled : hardDelete operation requires special user profile
 permission, please contact your system administrator`. Status: observed.
 
-### SOAP calls (documented, not captured)
+### SOAP calls (assumed, not captured)
 
 The partner SOAP API `undelete`, `emptyRecycleBin`, `getDeleted` and
 `getUpdated` envelopes in the test data are written from the WSDL element names
@@ -289,7 +290,7 @@ Status: documented from the installed typings and docstrings and the CLI's
 | --- | --- | --- | --- |
 | D30-01 | Where deleted rows live | Twin bin tables, `sc_bin.<same name>` per record table (design approach 2, maintainer) | design choice (maintainer) |
 | D30-02 | Account delete | Cascades Contacts and Opportunities into the bin, through the existing cascades their roles, line items, histories, campaign members; Tasks and Events whose `WhatId` is the Account too (maintainer; observed) | observed; design choice for the bin (maintainer) |
-| D30-03 | Retention | 15 days from delete; `getDeleted`, `queryAll` and restore ignore older bin rows | documented (Salesforce 15 days); design choice (maintainer) |
+| D30-03 | Retention | 15 days from delete; `getDeleted`, `queryAll` and restore ignore older bin rows | assumed (recalled from documentation); design choice (maintainer) |
 | D30-04 | Limits | Counted and reported only; `REQUEST_LIMIT_EXCEEDED` is never returned (Plan 48) | design choice (maintainer) |
 | D30-05 | Audit fields on create | The server sets them; a client value is refused (D30-06). "Set audit fields upon create" is Plan 45 | design choice (maintainer); error observed |
 | D30-06 | Writing an audit field or `IsDeleted` | HTTP 400, `errorCode INVALID_FIELD_FOR_INSERT_UPDATE`, `fields` the offered audit names in request order, message `Unable to create/update fields: <A, B>. Please check the security settings of this field and verify that it is read/write for your profile or permission set.`; on create and update; nothing is written. Composite and Collections items carry the same error object | observed |
@@ -304,10 +305,10 @@ Status: documented from the installed typings and docstrings and the CLI's
 | D30-15 | Paging | `nextRecordsUrl` is `/services/data/v65.0/query/<locator>-<offset>` for both `query` and `queryAll` (observed; this replaces the design's "continues under `/queryAll/`"); the locator remembers the all-rows mode; `/queryAll/<locator>-<offset>` is accepted too and answers the same. Bad locator: 400 `INVALID_QUERY_LOCATOR`, `bad id <locator>`. No `q`: 400 `MALFORMED_QUERY` `A query string has to be specified`. Page size follows the existing `query` rules | observed; design choice (accepting both URLs) |
 | D30-16 | updated body | `{"ids": [...], "latestDateCovered": "<ts>"}`; ids ascending; live rows with `SystemModstamp` in `[start, end]` that the user can see; a SetNull-cleared row is included; deleted rows never | observed |
 | D30-17 | deleted body | `{"deletedRecords": [{"deletedDate", "id"}...], "earliestDateAvailable", "latestDateCovered"}`; sorted by id ascending; every bin row of that object (roots and cascaded) with `deletedDate` in range and not older than 15 days that the user could see; `deletedDate` is the delete time | observed; design choice (15-day filter) |
-| D30-18 | Range rules | Dates `YYYY-MM-DDThh:mm:ss[.fff](Z|±hh:mm)` (URL-encoded `+` as `%2B`). `start` missing or `end` missing: 400 `MISSING_ARGUMENT` (messages in Observation; `start` is checked first). Unparsable: 400 `INVALID_DATE_FORMAT` (message names the first bad argument). `start` earlier than now minus 30 days: 400 `INVALID_REPLICATION_DATE` `startDate cannot be more than 30 days ago`. `start` earlier than `earliestDateAvailable`: 400 `INVALID_REPLICATION_DATE` `startDate before org replication enabled date`. `end` in the future is allowed. `start` >= `end`: 200 with empty list. Unknown object: 404 `NOT_FOUND`. An object that is not replicable: 200, empty list | observed; design choice for non-replicable objects (generalised from User alone) |
+| D30-18 | Range rules | Dates `YYYY-MM-DDThh:mm:ss[.fff](`Z` or `±hh:mm`)` (URL-encoded `+` as `%2B`). `start` missing or `end` missing: 400 `MISSING_ARGUMENT` (messages in Observation; `start` is checked first). Unparsable: 400 `INVALID_DATE_FORMAT` (message names the first bad argument). `start` earlier than now minus 30 days: 400 `INVALID_REPLICATION_DATE` `startDate cannot be more than 30 days ago`. `start` earlier than `earliestDateAvailable`: 400 `INVALID_REPLICATION_DATE` `startDate before org replication enabled date`. `end` in the future is allowed. `start` >= `end`: 200 with empty list. Unknown object: 404 `NOT_FOUND`. An object that is not replicable: 200, empty list | observed; design choice for non-replicable objects (generalised from User alone) |
 | D30-19 | latestDateCovered and earliestDateAvailable | `latestDateCovered` = the smaller of `end` and now, cut down to the minute (the unexplained 04:55 cap is not reproduced, G30-04). `earliestDateAvailable` = the tenant's creation time cut down to the minute (it never moves with the bin age); the 30-day rule is checked first | observed for the minute cut; design choice for the rest (the cap is an artifact, G30-04) |
-| D30-20 | Timestamp format in REST | `2026-12-08T22:56:28.000+0000` everywhere (as other datetime values); SOAP uses `2026-12-08T22:56:28.000Z` | observed (REST); documented (SOAP, not captured) |
-| D30-21 | ETag on sObject rows | `ETag: "<base64 of sha256(id | SystemModstamp)>"` on every record `GET` (a strong quoted tag; SalesCompel does not append `--gzip`). The tag is opaque; clients may not parse it. `Last-Modified` on every record `GET` is `LastModifiedDate` as RFC 1123 GMT | design choice (the org tag recipe is unknown, G30-13) |
+| D30-20 | Timestamp format in REST | `2026-12-08T22:56:28.000+0000` everywhere (as other datetime values); SOAP uses `2026-12-08T22:56:28.000Z` | observed (REST); assumed (SOAP, recalled; not captured) |
+| D30-21 | ETag on sObject rows | `ETag: "<base64 of sha256 of the id, a colon and `SystemModstamp`>"` on every record `GET` (a strong quoted tag; SalesCompel does not append `--gzip`). The tag is opaque; clients may not parse it. `Last-Modified` on every record `GET` is `LastModifiedDate` as RFC 1123 GMT | design choice (the org tag recipe is unknown, G30-13) |
 | D30-22 | GET conditions | `If-None-Match` (a list, `*` matches any live row, `W/` prefix does not match): match gives 304 with `ETag` and `Last-Modified`, no body. Else `If-Modified-Since` (valid date not after now): `LastModifiedDate` at or before it gives 304 with `Last-Modified`. A date after now or not a date is ignored. `If-Match` and `If-Unmodified-Since` on `GET` are ignored (200) | observed |
 | D30-23 | PATCH conditions | `If-Match` not equal to the current tag (a list; `*` always matches a live row): 412 `MATCH_PRECONDITION_FAILED` `entity failed If-Match test on update`, `fields []`. `If-None-Match` present with `*` or the current tag: 412 `MATCH_PRECONDITION_FAILED` `entity failed If-None-Match test on update`. `If-Unmodified-Since` earlier than `LastModifiedDate`: 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` `entity failed If-Unmodified-Since test on update`. `If-Unmodified-Since` later than now or not a date: 400 `[{"errorCode": "BAD_HEADER", "message": "[If-Unmodified-Since]"}]`. Checked before any write; nothing written on failure | observed |
 | D30-24 | DELETE conditions | All four headers are ignored on `DELETE` (observed for `If-Match`; the others follow it, G30-06). This replaces the design's 412 on `DELETE` | observed for `If-Match`; assumed for the other three (G30-06) |
@@ -319,7 +320,7 @@ Status: documented from the installed typings and docstrings and the CLI's
 | D30-30 | Manual shares | Not restored: delete drops them as today and undelete does not bring them back (assumed, G30-03). This replaces the design's conditional | assumed (G30-03) |
 | D30-31 | Hard delete | No hard delete in Plan 30. `POST /jobs/ingest` with `hardDelete` answers 400 `FEATURENOTENABLED` with the observed message until Plan 32 decides | observed |
 | D30-32 | emptyRecycleBin result | A `result` per id in request order with `id` and `success`; for an id not in the bin `errors` with `statusCode INVALID_ID_FIELD`, `message not in recycle bin`; for no access `INSUFFICIENT_ACCESS_OR_READONLY`; at most 200 ids per call (assumed, G30-02) | assumed (G30-02) |
-| D30-33 | getDeleted and getUpdated SOAP | Same rules as D30-16 to D30-19 with element names in `soap-getdeleted-response.xml`, `soap-getupdated-response.xml`; SOAP date arguments are `xsd:dateTime` | documented (G30-01) |
+| D30-33 | getDeleted and getUpdated SOAP | Same rules as D30-16 to D30-19 with element names in `soap-getdeleted-response.xml`, `soap-getupdated-response.xml`; SOAP date arguments are `xsd:dateTime` | assumed (G30-01): element names recalled from the partner WSDL, which was not opened; JSforce's installed SOAP schema typings were only searched for the result type names |
 | D30-34 | Hooked objects | Every object with a delete hook declares its undelete behavior (design, binding) | design choice (design spec) |
 | D30-35 | Client surfaces | Acceptance covers JSforce `conn.query(...).scanAll(true)`, `conn.sobject(...).deleted/updated` (or `conn.deleted`, `conn.updated`), `conn.soap.undelete`, `conn.soap.emptyRecycleBin`, `conn.limits()` and `conn.limitInfo`; simple-salesforce `query_all(include_deleted=True)` and `SFType.updated/deleted`; `sf data query --all-rows`. No client but JSforce exposes undelete or empty | design choice |
 
@@ -335,7 +336,7 @@ Status: documented from the installed typings and docstrings and the CLI's
 | G30-06 | `HEAD` on a record, `DELETE` with `If-Unmodified-Since`, and `PATCH` with `If-Unmodified-Since` between `Last-Modified` and now were not captured | another probe run |
 | G30-07 | `/limits` storage keys report no usage; `DataStorageMB`, `FileStorageMB` are not measured | a later plan |
 | G30-08 | queryAll: whether a parent path or relationship subquery returns a deleted parent, and a deleted child of a deleted parent, was not observed; SalesCompel reads live rows only | an observation with a deleted parent |
-| G30-09 | `Sforce-Limit-Info` per-app part (`per-app-api-usage=...`) never appeared (documented only) | a connected-app request in an org with a per-app limit |
+| G30-09 | `Sforce-Limit-Info` per-app part (`per-app-api-usage=...`) never appeared (only in the simple-salesforce docstring, which was read) | a connected-app request in an org with a per-app limit |
 | G30-10 | Contract and the Salesforce rules that block an Account delete beyond closed-won Opportunities and Cases (for example Contracts, a Portal user, a parent of too many children) were not observed; Contract is not in this org | an org with those objects |
 | G30-11 | Deleting a Contact that has Cases or other blockers was not observed | another probe run |
 | G30-12 | The probe records remain in the org's Recycle Bin until the 15-day purge: `hardDelete` needs a permission the user lacks and `emptyRecycleBin` needs SOAP | the maintainer emptying the bin, or waiting 15 days |
@@ -360,5 +361,5 @@ Status: documented from the installed typings and docstrings and the CLI's
   `DailyApiRequests.Remaining`), `soap-undelete-fault.xml` (observed
   verbatim), and `soap-undelete-request.xml`, `soap-undelete-response.xml`,
   `soap-empty-response.xml`, `soap-getdeleted-response.xml`,
-  `soap-getupdated-response.xml` (documented, G30-01).
+  `soap-getupdated-response.xml` (assumed, G30-01).
 - OpenSpec change: [openspec/changes/plan-30-record-lifecycle](../../openspec/changes/plan-30-record-lifecycle).
