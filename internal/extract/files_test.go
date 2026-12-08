@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -34,7 +35,7 @@ func attFake(t *testing.T, bodies map[string]int) *fake {
 		if !strings.Contains(r.URL.Query().Get("q"), "FROM Attachment") {
 			t.Errorf("query %q", r.URL.Query().Get("q"))
 		}
-		fmt.Fprint(w, recordsJSON(`{"Id":"00P1","Name":"a"}`, `{"Id":"00P2","Name":"b"}`))
+		fmt.Fprint(w, recordsJSON(`{"Id":"00P1AAAAAAAAAAA","Name":"a"}`, `{"Id":"00P2AAAAAAAAAAA","Name":"b"}`))
 	})
 	f.handle("GET /services/data/v65.0/sobjects/Attachment/{id}/Body", func(w http.ResponseWriter, r *http.Request) {
 		if code := bodies[r.PathValue("id")]; code != 0 {
@@ -51,7 +52,7 @@ func TestAttachmentBodies(t *testing.T) {
 	f := attFake(t, nil)
 	c, w, dir := dataEnv(t, f)
 	res, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
-	if err != nil || res.Rows != 2 || len(entries) != 0 {
+	if err != nil || res.Rows != 2 || res.Files != 2 || res.DocIDs != nil || len(entries) != 0 {
 		t.Fatalf("%v %+v %v", err, res, entries)
 	}
 	if err := w.Close(); err != nil {
@@ -67,24 +68,29 @@ func TestAttachmentBodies(t *testing.T) {
 			t.Fatal("Body column")
 		}
 	}
-	ents, _ := readDir(dir + "/files")
+	ents, err := readDir(dir + "/files")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(ents) != 1 || ents[0] != want {
 		t.Fatalf("files %v", ents)
 	}
 }
 
 func TestDownloadFailureCounted(t *testing.T) {
-	f := attFake(t, map[string]int{"00P1": 404})
+	f := attFake(t, map[string]int{"00P1AAAAAAAAAAA": 404})
 	c, w, dir := dataEnv(t, f)
 	res, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
-	if err != nil || res.Rows != 2 {
+	if err != nil || res.Rows != 2 || res.Files != 1 {
 		t.Fatalf("%v %+v", err, res)
 	}
 	if len(entries) != 1 || entries[0].Area != "files" || entries[0].Count != 1 || entries[0].Object != "Attachment" ||
 		entries[0].Reason != "download failed: 404" {
 		t.Fatalf("%+v", entries)
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	recs := readCSVFile(t, dir+"/data/Attachment.csv")
 	if recs[1][2] != "" || recs[2][2] != shaOf("x") {
 		t.Fatalf("%q", recs)
@@ -98,22 +104,25 @@ func TestContentUrlRowNoDownload(t *testing.T) {
 		if !strings.Contains(r.URL.Query().Get("q"), "WHERE IsLatest = true") {
 			t.Errorf("query %q", r.URL.Query().Get("q"))
 		}
-		fmt.Fprint(w, recordsJSON(`{"Id":"068A","ContentUrl":"https://example.com/x","ContentDocumentId":"069A"}`,
-			`{"Id":"068B","ContentUrl":null,"ContentDocumentId":"069B"}`))
+		fmt.Fprint(w, recordsJSON(`{"Id":"068AAAAAAAAAAAA","ContentUrl":"https://example.com/x","ContentDocumentId":"069A"}`,
+			`{"Id":"068BBBBBBBBBBBB","ContentUrl":null,"ContentDocumentId":"069B"}`))
 	})
 	f.handle("GET /services/data/v65.0/sobjects/ContentVersion/{id}/VersionData", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "x")
 	})
 	c, w, dir := dataEnv(t, f)
-	if _, _, err := ExtractFileObject(context.Background(), c, w, cv); err != nil {
-		t.Fatal(err)
+	res, _, err := ExtractFileObject(context.Background(), c, w, cv)
+	if err != nil || res.Files != 1 || len(res.DocIDs) != 2 || res.DocIDs[0] != "069A" || res.DocIDs[1] != "069B" {
+		t.Fatalf("%v %+v", err, res)
 	}
 	for _, call := range f.calls() {
-		if strings.Contains(call, "068A") {
+		if strings.Contains(call, "068AAAAAAAAAAAA") {
 			t.Fatalf("download for link row: %s", call)
 		}
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	recs := readCSVFile(t, dir+"/data/ContentVersion.csv")
 	if recs[1][3] != "" || recs[2][3] != shaOf("x") {
 		t.Fatalf("%q", recs)
@@ -156,7 +165,9 @@ func TestLinksBatched(t *testing.T) {
 			t.Fatalf("not quoted: %q", q)
 		}
 	}
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
 	recs := readCSVFile(t, dir+"/data/ContentDocumentLink.csv")
 	if len(recs) != 451 || recs[0][0] != "Id" {
 		t.Fatalf("%d rows", len(recs))
@@ -165,8 +176,20 @@ func TestLinksBatched(t *testing.T) {
 
 func TestFilesBundleValid(t *testing.T) {
 	f := attFake(t, nil)
+	cvObj := Object{Name: "ContentVersion", Fields: []string{"Id", "ContentUrl", "ContentDocumentId"}}
 	c, w, dir := dataEnv(t, f)
 	if _, _, err := ExtractFileObject(context.Background(), c, w, attObj); err != nil {
+		t.Fatal(err)
+	}
+	f.mux = http.NewServeMux()
+	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, recordsJSON(`{"Id":"068AAAAAAAAAAAA","ContentUrl":"https://example.com/x","ContentDocumentId":"069A"}`,
+			`{"Id":"068BBBBBBBBBBBB","ContentUrl":null,"ContentDocumentId":"069B"}`))
+	})
+	f.handle("GET /services/data/v65.0/sobjects/ContentVersion/{id}/VersionData", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "y")
+	})
+	if _, _, err := ExtractFileObject(context.Background(), c, w, cvObj); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Close(); err != nil {
@@ -198,4 +221,107 @@ func readDir(p string) ([]string, error) {
 		out = append(out, e.Name())
 	}
 	return out, err
+}
+
+func TestUnauthorizedDownloadRemovesTemp(t *testing.T) {
+	tmp := t.TempDir()
+	old := tempDir
+	tempDir = tmp
+	defer func() { tempDir = old }()
+	f := attFake(t, map[string]int{"00P1AAAAAAAAAAA": 401})
+	c, w, _ := dataEnv(t, f)
+	_, _, err := ExtractFileObject(context.Background(), c, w, attObj)
+	if !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("err %v", err)
+	}
+	if ents, err := readDir(tmp); err != nil || len(ents) != 0 {
+		t.Fatalf("temp left: %v %v", ents, err)
+	}
+}
+
+func TestBodyReadErrorCounted(t *testing.T) {
+	f := newFake(t)
+	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, recordsJSON(`{"Id":"00P1AAAAAAAAAAA","Name":"a"}`, `{"Id":"00P2AAAAAAAAAAA","Name":"b"}`))
+	})
+	f.handle("GET /services/data/v65.0/sobjects/Attachment/{id}/Body", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") == "00P1AAAAAAAAAAA" {
+			w.Header().Set("Content-Length", "100")
+			w.Write([]byte("par"))
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			conn.Close()
+			return
+		}
+		fmt.Fprint(w, "x")
+	})
+	c, w, dir := dataEnv(t, f)
+	res, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
+	if err != nil || res.Files != 1 {
+		t.Fatalf("%v %+v", err, res)
+	}
+	if len(entries) != 1 || entries[0].Reason != "download failed: read error" || entries[0].Count != 1 {
+		t.Fatalf("%+v", entries)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ents, err := readDir(dir + "/files")
+	if err != nil || len(ents) != 1 || ents[0] != shaOf("x") {
+		t.Fatalf("files %v %v", ents, err)
+	}
+}
+
+func TestBadIDNoRequest(t *testing.T) {
+	f := newFake(t)
+	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, recordsJSON(`{"Id":"../x","Name":"a"}`))
+	})
+	c, w, _ := dataEnv(t, f)
+	res, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
+	if err != nil || res.Files != 0 || len(entries) != 1 || entries[0].Reason != "download failed: BAD_ID" {
+		t.Fatalf("%v %+v %+v", err, res, entries)
+	}
+	for _, call := range f.calls() {
+		if strings.Contains(call, "Body") {
+			t.Fatalf("request %s", call)
+		}
+	}
+}
+
+func linksFake(t *testing.T) (*fake, *[]string) {
+	f := newFake(t)
+	f.handle("GET /services/data/v65.0/sobjects/ContentDocumentLink/describe", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"fields":[{"name":"Id","type":"id"}]}`)
+	})
+	var queries []string
+	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.Query().Get("q"))
+		fmt.Fprint(w, recordsJSON())
+	})
+	return f, &queries
+}
+
+func TestLinksEmptyAndEscaped(t *testing.T) {
+	f, queries := linksFake(t)
+	c, w, _ := dataEnv(t, f)
+	if _, err := ExtractLinks(context.Background(), c, w, nil); err != nil || len(*queries) != 0 {
+		t.Fatalf("%v %v", err, *queries)
+	}
+	f2, q2 := linksFake(t)
+	c2, w2, _ := dataEnv(t, f2)
+	if _, err := ExtractLinks(context.Background(), c2, w2, []string{`a'b\c`}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*q2) != 1 || !strings.Contains((*q2)[0], `IN ('a\'b\\c')`) {
+		t.Fatalf("%q", *q2)
+	}
+}
+
+func TestLinksIDTooLong(t *testing.T) {
+	f, queries := linksFake(t)
+	c, w, _ := dataEnv(t, f)
+	res, err := ExtractLinks(context.Background(), c, w, []string{strings.Repeat("a", maxSOQL)})
+	if err != nil || res.Inaccessible == nil || res.Inaccessible.Reason != "query too long" || len(*queries) != 0 {
+		t.Fatalf("%v %+v %v", err, res, *queries)
+	}
 }
