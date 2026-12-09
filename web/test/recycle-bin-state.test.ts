@@ -74,3 +74,28 @@ test('a list error clears the rows and a request error keeps them', async () => 
   assert.equal(await state.run('empty'), false);
   assert.equal(state.error, 'SERVER_UNAVAILABLE'); assert.equal(state.rows.length, 1);
 });
+test('more than 200 selected rows go in chunks of 200 and all succeed', async () => {
+  const all = Array.from({ length: 201 }, (_, i) => entry(`r${i}`));
+  const calls = await setup((url, init) => url.endsWith('/undelete')
+    ? Response.json({ results: (JSON.parse(String(init?.body)).ids as string[]).map(id => ({ id, success: true, errors: [] })) })
+    : Response.json({ records: all, next: null }));
+  const state = new RecycleBinState();
+  await state.load();
+  all.forEach(r => state.toggle(r.id, true));
+  assert.equal(await state.run('undelete'), true);
+  assert.equal(calls.filter(c => c.startsWith('POST')).length, 2);
+  assert.equal(state.rows.length, 0); assert.deepEqual(state.outcome, { done: 201, failed: 0 });
+});
+test('a request error stops the chunks and keeps the rest selected', async () => {
+  const all = Array.from({ length: 201 }, (_, i) => entry(`r${i}`));
+  let n = 0;
+  await setup((url, init) => url.endsWith('/empty')
+    ? (n++ === 0 ? Response.json({ results: (JSON.parse(String(init?.body)).ids as string[]).map(id => ({ id, success: true, errors: [] })) })
+      : Response.json([{ errorCode: 'SERVER_UNAVAILABLE' }], { status: 500 }))
+    : Response.json({ records: all, next: null }));
+  const state = new RecycleBinState();
+  await state.load();
+  all.forEach(r => state.toggle(r.id, true));
+  assert.equal(await state.run('empty'), false);
+  assert.equal(state.rows.length, 1); assert.deepEqual(state.selected, ['r200']); assert.equal(state.error, 'SERVER_UNAVAILABLE');
+});

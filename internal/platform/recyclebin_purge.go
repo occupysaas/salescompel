@@ -42,7 +42,7 @@ func (s *Store) PurgeRecycleBins(ctx context.Context, batch int) (PurgeCounts, e
 		if e != nil {
 			return out, e
 		}
-		out.Tenants++
+		ran := false
 		for {
 			var roots int
 			var removed int64
@@ -68,11 +68,20 @@ func (s *Store) PurgeRecycleBins(ctx context.Context, batch int) (PurgeCounts, e
 			out.Roots += roots
 			out.Rows += removed
 			if locked {
-				out.SkippedTenants++
-			}
-			if locked || roots < batch {
+				// Skipped only when no batch ran; a tenant interrupted by a
+				// later lock is processed, never both.
+				if !ran {
+					out.SkippedTenants++
+				}
 				break
 			}
+			ran = true
+			if roots < batch {
+				break
+			}
+		}
+		if ran {
+			out.Tenants++
 		}
 	}
 	return out, nil

@@ -48,26 +48,30 @@ export class RecycleBinState {
   toggle(id: string, on: boolean): void {
     this.selected = on ? (this.isSelected(id) ? this.selected : [...this.selected, id]) : this.selected.filter(s => s !== id);
   }
-  /** Restores or permanently empties the selected rows; successes leave the list. */
+  /** Restores or permanently empties the selected rows, 200 ids per request; successes leave the list. */
   async run(action: 'undelete' | 'empty'): Promise<boolean> {
-    const ids = this.rows.map(r => r.id).filter(id => this.isSelected(id)).slice(0, 200);
+    const ids = this.rows.map(r => r.id).filter(id => this.isSelected(id));
     if (!ids.length || this.busy) return false;
     const version = this.version;
     this.busy = true; this.error = ''; this.failures = {}; this.outcome = null;
+    const done = new Set<string>(), failures: Record<string, string> = {};
+    let failed = 0, ok = true;
     try {
-      const { results } = await api<BinResults>(`${path}/${action}`, 'POST', { ids });
+      for (let at = 0; at < ids.length; at += 200) {
+        const chunk = ids.slice(at, at + 200);
+        let results: BinResults['results'];
+        try { ({ results } = await api<BinResults>(`${path}/${action}`, 'POST', { ids: chunk })); }
+        catch (e) { if (version === this.version) this.error = errorCode(e); ok = false; break; }
+        if (version !== this.version) return false;
+        // Results come back in request order.
+        results.forEach((r, i) => { if (r.success) done.add(chunk[i]); else { failures[chunk[i]] = r.errors[0]?.statusCode ?? ''; failed++; } });
+      }
       if (version !== this.version) return false;
-      const done = new Set<string>(), failures: Record<string, string> = {};
-      // Results come back in request order; their ids are the 18-character forms.
-      results.forEach((r, i) => { if (r.success) done.add(ids[i]); else failures[ids[i]] = r.errors[0]?.statusCode ?? ''; });
       this.rows = this.rows.filter(r => !done.has(r.id));
       this.selected = this.selected.filter(id => !done.has(id));
       this.failures = failures;
-      this.outcome = { done: done.size, failed: results.length - done.size };
-      return true;
-    } catch (e) {
-      if (version === this.version) this.error = errorCode(e);
-      return false;
+      if (done.size || failed) this.outcome = { done: done.size, failed };
+      return ok;
     } finally { this.busy = false; }
   }
 }
