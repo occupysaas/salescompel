@@ -8,8 +8,8 @@ import (
 	"salescompel/internal/policy"
 )
 
-// OpenBulkWorker opens the records login alone, as serve does for its
-// records pool, for a standalone pool of n Bulk API workers. The pool is
+// OpenBulkWorker opens the records login alone, with serve's checks, as the
+// pool of n Bulk API workers: serve's workers and bulk worker both use it. The pool is
 // raised to bulk.PoolConns(n) connections when the URL allows fewer.
 func OpenBulkWorker(ctx context.Context, recordsURL string, n int) (*Store, error) {
 	if recordsURL == "" {

@@ -3,6 +3,7 @@ package bulk
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -100,7 +101,7 @@ func TestClaimSkipsLocked(t *testing.T) {
 	for _, c := range []struct {
 		id, by string
 	}{{oldest, "w1"}, {second.ID, "w2"}} {
-		if got := f.raw(c.id); got.ClaimedBy != c.by || got.LeaseUntil == nil || got.Reclaims != 0 {
+		if got := f.raw(c.id); !strings.HasPrefix(got.ClaimedBy, c.by+":") || got.LeaseUntil == nil || got.Reclaims != 0 {
 			t.Fatalf("job %s claimed by %q lease %v reclaims %d", c.id, got.ClaimedBy, got.LeaseUntil, got.Reclaims)
 		}
 	}
@@ -174,7 +175,7 @@ func TestReclaimExpiredLease(t *testing.T) {
 		t.Fatalf("reclaim: %v, %v", ran, e)
 	}
 	got := f.raw(dead.ID)
-	if got.State != StateJobComplete || got.Reclaims != 1 || got.ClaimedBy != "live:1:0" || got.RecordsProcessed != 8 {
+	if got.State != StateJobComplete || got.Reclaims != 1 || !strings.HasPrefix(got.ClaimedBy, "live:1:0:") || got.RecordsProcessed != 8 {
 		t.Fatalf("job %s reclaims %d by %q processed %d", got.State, got.Reclaims, got.ClaimedBy, got.RecordsProcessed)
 	}
 	if n := len(f.rec.calls("create")); n != 8 {

@@ -22,10 +22,9 @@ type serveFlags struct {
 	bulkWorkers                        int
 }
 
-// bulkWorkersHelp documents the connection budget bulk.RunPool enforces.
-const bulkWorkersHelp = "Bulk API workers run inside serve; 0 disables them. Each running job holds 2 records database connections, " +
-	"and 2 more stay free for requests, so the count is clamped (with a warning) to (pool_max_conns-2)/2; " +
-	"raise pool_max_conns in DATABASE_URL for more"
+// bulkWorkersHelp documents the workers' connection budget.
+const bulkWorkersHelp = "Bulk API workers run inside serve; 0 disables them. They use their own records database pool " +
+	"(DATABASE_URL) of 2 connections per worker plus 2, separate from the pool requests use"
 
 func parseServeFlags(args []string) (serveFlags, error) {
 	var f serveFlags
@@ -46,6 +45,8 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	return f, nil
 }
 
+// serve runs the HTTP server on s and, unless --bulk-workers=0, a Bulk API
+// worker pool on a second records pool opened from the same DATABASE_URL.
 func serve(s *platform.Store, args []string, out io.Writer) error {
 	f, err := parseServeFlags(args)
 	if err != nil {
@@ -84,7 +85,15 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 	defer stopWorkers()
 	pool := make(chan error, 1)
 	if f.bulkWorkers > 0 {
-		go func() { pool <- s.RunBulkWorkers(workers, f.bulkWorkers) }()
+		// The workers get their own pool, so jobs never starve requests.
+		ws, err := platform.OpenBulkWorker(done, os.Getenv("DATABASE_URL"), f.bulkWorkers)
+		if err != nil {
+			return err
+		}
+		go func() {
+			defer ws.Close() // after every worker has returned
+			pool <- ws.RunBulkWorkers(workers, f.bulkWorkers)
+		}()
 	} else {
 		pool <- nil
 	}

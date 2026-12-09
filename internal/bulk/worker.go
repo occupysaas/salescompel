@@ -2,6 +2,8 @@ package bulk
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -23,8 +25,8 @@ const (
 	// the ingest read (or query snapshot) transaction and a write
 	// transaction.
 	ConnsPerWorker = 2
-	// PoolReserve is the connections RunPool leaves to everything else in
-	// the process (the HTTP server).
+	// PoolReserve is the connections a worker pool keeps beyond its jobs'
+	// (housekeeping's lock, slack).
 	PoolReserve = 2
 	// housekeepEvery is the most often one worker runs Housekeep.
 	housekeepEvery = time.Hour
@@ -74,6 +76,18 @@ func (w *Worker) name() string {
 		w.Name = workerName(0)
 	}
 	return w.Name
+}
+
+// claimToken is what one claim writes to claimed_by: the worker's name and
+// 8 random hex digits. Run writes are fenced on the whole token, so two
+// workers with the same name (containers that share a hostname and pid 1)
+// never pass each other's fence.
+func claimToken(name string) (string, error) {
+	var b [4]byte
+	if _, e := rand.Read(b[:]); e != nil {
+		return "", e
+	}
+	return name + ":" + hex.EncodeToString(b[:]), nil
 }
 
 func workerName(n int) string {
@@ -174,8 +188,12 @@ func (w *Worker) claimIn(ctx context.Context, tenant string, idleOnly bool) (*Jo
 		} else if e != nil {
 			return e
 		}
+		token, e := claimToken(w.name())
+		if e != nil {
+			return e
+		}
 		if _, e = tx.Exec(ctx, `UPDATE sc_bulk.jobs SET reclaims=reclaims+(claimed_by IS NOT NULL)::int,claimed_by=$3,lease_until=$4
- WHERE tenant_id=$1 AND id=$2`, tenant, id, w.name(), now.Add(w.lease())); e != nil {
+ WHERE tenant_id=$1 AND id=$2`, tenant, id, token, now.Add(w.lease())); e != nil {
 			return e
 		}
 		j, e := loadJob(ctx, tx, tenant, id, false)
@@ -250,12 +268,13 @@ func (w *Worker) process(stop context.Context, j *Job) error {
 	return nil
 }
 
-// renew extends the lease, fenced like every write of the run.
+// renew extends the lease, fenced on the claim's token like every write of
+// the run.
 func (w *Worker) renew(ctx context.Context, j *Job) error {
 	s := w.Service
 	return s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
 		tag, e := tx.Exec(ctx, "UPDATE sc_bulk.jobs SET lease_until=$4 WHERE tenant_id=$1 AND id=$2 AND claimed_by=$3",
-			j.Tenant, j.ID, w.name(), s.now().Add(w.lease()))
+			j.Tenant, j.ID, j.ClaimedBy, s.now().Add(w.lease()))
 		if e != nil {
 			return e
 		}
@@ -266,11 +285,11 @@ func (w *Worker) renew(ctx context.Context, j *Job) error {
 	})
 }
 
-// giveBack drops this worker's claim on a job that is still running.
+// giveBack drops this claim on a job that is still running.
 func (w *Worker) giveBack(ctx context.Context, j *Job) error {
 	return w.Service.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
 		_, e := tx.Exec(ctx, `UPDATE sc_bulk.jobs SET claimed_by=NULL,lease_until=NULL
- WHERE tenant_id=$1 AND id=$2 AND claimed_by=$3 AND state IN ('UploadComplete','InProgress')`, j.Tenant, j.ID, w.name())
+ WHERE tenant_id=$1 AND id=$2 AND claimed_by=$3 AND state IN ('UploadComplete','InProgress')`, j.Tenant, j.ID, j.ClaimedBy)
 		return e
 	})
 }
@@ -309,20 +328,17 @@ func (w *Worker) Run(ctx context.Context) error {
 func PoolConns(n int) int32 { return int32(n*ConnsPerWorker + PoolReserve) }
 
 // RunPool runs n workers on s until ctx ends, then waits for them. Each
-// running job holds ConnsPerWorker pooled connections, so n is clamped,
-// with a warning, to what s.Pool's maximum allows after PoolReserve; at
-// least one worker always runs.
+// running job holds ConnsPerWorker pooled connections, so s.Pool should
+// allow PoolConns(n); a smaller pool is used anyway, with a warning, and
+// workers then wait for connections. serve and bulk worker give the
+// workers their own pool of that size (platform.OpenBulkWorker).
 func RunPool(ctx context.Context, s *Service, n int) error {
 	if n < 1 {
 		return errors.New("bulk: at least one worker is needed")
 	}
-	if limit := (int(s.Pool.Config().MaxConns) - PoolReserve) / ConnsPerWorker; n > limit {
-		if limit < 1 {
-			limit = 1
-		}
-		log.Printf("bulk workers: %d workers need %d database connections but the pool allows %d; running %d (raise pool_max_conns in the database URL)",
-			n, PoolConns(n), s.Pool.Config().MaxConns, limit)
-		n = limit
+	if have := s.Pool.Config().MaxConns; have < PoolConns(n) {
+		log.Printf("bulk workers: %d workers want %d database connections but the pool allows %d; raise pool_max_conns in the database URL",
+			n, PoolConns(n), have)
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < n; i++ {

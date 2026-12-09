@@ -41,7 +41,7 @@ func TestLeaseFencingIngest(t *testing.T) {
 		t.Fatalf("A's run: %v, want errLeaseLost", e)
 	}
 	got := f.raw(ja.ID)
-	if got.State != StateInProgress || got.ClaimedBy != "B" || got.Reclaims != 1 || got.RecordsProcessed != 2 || f.rowCount(ja.ID) != 2 {
+	if got.State != StateInProgress || got.ClaimedBy != jb.ClaimedBy || got.Reclaims != 1 || got.RecordsProcessed != 2 || f.rowCount(ja.ID) != 2 {
 		t.Fatalf("after A: %s by %q reclaims %d processed %d (%d outcomes)", got.State, got.ClaimedBy, got.Reclaims, got.RecordsProcessed, f.rowCount(ja.ID))
 	}
 	if n := len(f.rec.calls("create")); n != 2 {
@@ -81,7 +81,7 @@ func TestLeaseFencingQuery(t *testing.T) {
 		t.Fatal(e)
 	}
 	got := f.raw(j.ID)
-	if got.State != StateInProgress || got.ClaimedBy != "B" || got.RecordsProcessed != 3 || chunks != 1 {
+	if got.State != StateInProgress || got.ClaimedBy != jb.ClaimedBy || got.RecordsProcessed != 3 || chunks != 1 {
 		t.Fatalf("after A: %s by %q processed %d, %d chunks", got.State, got.ClaimedBy, got.RecordsProcessed, chunks)
 	}
 	if e = b.process(f.ctx, jb); e != nil {
@@ -89,5 +89,39 @@ func TestLeaseFencingQuery(t *testing.T) {
 	}
 	if got = f.raw(j.ID); got.State != StateJobComplete || got.RecordsProcessed != 10 {
 		t.Fatalf("after B: %s processed %d", got.State, got.RecordsProcessed)
+	}
+}
+
+// Two workers with the same name (containers sharing a hostname and pid):
+// the claim token, not the name, fences the run.
+func TestLeaseFencingSameName(t *testing.T) {
+	f := setupIngest(t)
+	clock := useClock(f.fixture)
+	f.svc.ChunkSize = 2
+	f.job(JobSpec{Operation: "insert"}, "Name\nK1\nK2\nK3\nK4\n")
+	a, b := f.worker("host:1:0"), f.worker("host:1:0")
+	ja, e := a.claim(f.ctx)
+	if e != nil || ja == nil {
+		t.Fatalf("A's claim: %+v %v", ja, e)
+	}
+	var jb *Job
+	if e = f.svc.ProcessIngest(f.ctx, ja, takeover(t, f.fixture, clock, b, &jb)); !errors.Is(e, errLeaseLost) {
+		t.Fatalf("A's run: %v, want errLeaseLost", e)
+	}
+	if jb.ClaimedBy == ja.ClaimedBy {
+		t.Fatalf("both claims wrote %q", ja.ClaimedBy)
+	}
+	got := f.raw(ja.ID)
+	if got.ClaimedBy != jb.ClaimedBy || got.RecordsProcessed != 2 || f.rowCount(ja.ID) != 2 || len(f.rec.calls("create")) != 2 {
+		t.Fatalf("after A: by %q processed %d (%d outcomes), %d creates", got.ClaimedBy, got.RecordsProcessed, f.rowCount(ja.ID), len(f.rec.calls("create")))
+	}
+	if e = a.renew(f.ctx, ja); !errors.Is(e, errLeaseLost) {
+		t.Fatalf("A's renew: %v", e)
+	}
+	if e = a.giveBack(f.ctx, ja); e != nil {
+		t.Fatal(e)
+	}
+	if got = f.raw(ja.ID); got.ClaimedBy != jb.ClaimedBy {
+		t.Fatalf("A's give-back dropped B's claim: %q", got.ClaimedBy)
 	}
 }
