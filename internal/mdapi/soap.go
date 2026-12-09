@@ -15,6 +15,19 @@ func ParseEnvelope(body []byte) (op, session string, payload *Node, err error) {
 }
 
 func parseEnvelope(body []byte, maxBytes int64, maxElements int) (op, session string, payload *Node, err error) {
+	return parseEnvelopeIn(metadataNS, body, maxBytes, maxElements)
+}
+
+// PartnerNS is the namespace of the partner SOAP API.
+const PartnerNS = "urn:partner.soap.sforce.com"
+
+// ParsePartnerEnvelope reads a partner SOAP request of at most maxBytes: the
+// operation name, the SessionHeader sessionId and the operation element.
+func ParsePartnerEnvelope(body []byte, maxBytes int64) (op, session string, payload *Node, err error) {
+	return parseEnvelopeIn(PartnerNS, body, maxBytes, 10000)
+}
+
+func parseEnvelopeIn(ns string, body []byte, maxBytes int64, maxElements int) (op, session string, payload *Node, err error) {
 	malformed := errors.New("Malformed request")
 	parent := ""
 	check := func(depth int, name xml.Name) error {
@@ -29,11 +42,11 @@ func parseEnvelope(body []byte, maxBytes int64, maxElements int) (op, session st
 			}
 			parent = name.Local
 		case 2:
-			if (parent == "Body" || name.Local == "SessionHeader") && name.Space != metadataNS {
+			if (parent == "Body" || name.Local == "SessionHeader") && name.Space != ns {
 				return malformed
 			}
 		case 3:
-			if parent == "Header" && name.Local == "sessionId" && name.Space != metadataNS {
+			if parent == "Header" && name.Local == "sessionId" && name.Space != ns {
 				return malformed
 			}
 		}

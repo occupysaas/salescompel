@@ -164,6 +164,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		ctx, cancel := timeBound(r)
 		defer cancel()
 		r = r.WithContext(ctx)
+		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
+			servePartnerSOAP(s, o, w, r)
+			return
+		}
 		if strings.HasPrefix(requestPath, soapPrefix) {
 			// The session is in the SOAP header, not a bearer token.
 			serveSOAP(s, o, w, r)
@@ -392,6 +396,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) >= 4 && parts[2] == "describe" && parts[3] == "layouts" {
 			handleDescribeLayouts(s, p, w, r, object, parts)
+			return
+		}
+		if len(parts) == 3 && (parts[2] == "updated" || parts[2] == "deleted") {
+			serveChanges(s, ctx, p, w, r, object, parts[2])
 			return
 		}
 		if len(parts) == 3 && parts[2] == "describe" {
