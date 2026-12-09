@@ -19,11 +19,7 @@ import (
 func (w *Worker) run(ctx context.Context, j *Job, renew func() error) (e error) {
 	defer func() {
 		if r := recover(); r != nil {
-			what := fmt.Sprintf("%T", r)
-			if re, ok := r.(runtime.Error); ok {
-				what = re.Error()
-			}
-			log.Printf("bulk worker %s: job %s panicked: %s\n%s", w.name(), j.ID, what, debug.Stack())
+			log.Printf("bulk worker %s: job %s panicked: %s\n%s", w.name(), j.ID, panicText(r), debug.Stack())
 			e = errPanicked
 		}
 	}()
@@ -60,8 +56,17 @@ func (w *Worker) heartbeat(ctx context.Context, cancel context.CancelFunc, j *Jo
 	}
 	var lost atomic.Bool
 	quit, finished := make(chan struct{}), make(chan struct{})
+	// The run rewrites *j as it goes; the heartbeat keeps its own copy of
+	// what it needs.
+	claim := claimRef{tenant: j.Tenant, id: j.ID, token: j.ClaimedBy}
 	go func() {
 		defer close(finished)
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("bulk worker %s: job %s: heartbeat panicked: %s\n%s", w.name(), claim.id, panicText(r), debug.Stack())
+				cancel()
+			}
+		}()
 		for {
 			select {
 			case <-quit:
@@ -70,12 +75,15 @@ func (w *Worker) heartbeat(ctx context.Context, cancel context.CancelFunc, j *Jo
 				return
 			case <-ticks:
 			}
-			e := w.beat(ctx, j)
+			if w.beforeBeat != nil {
+				w.beforeBeat()
+			}
+			e := w.beat(ctx, claim)
 			if errors.Is(e, errLeaseLost) {
 				lost.Store(true)
 				cancel()
 			} else if e != nil && ctx.Err() == nil {
-				log.Printf("bulk worker %s: job %s: lease renewal: %v", w.name(), j.ID, e)
+				log.Printf("bulk worker %s: job %s: lease renewal: %v", w.name(), claim.id, e)
 			}
 			if w.onBeat != nil {
 				w.onBeat(e)
@@ -90,22 +98,34 @@ func (w *Worker) heartbeat(ctx context.Context, cancel context.CancelFunc, j *Jo
 	}
 }
 
+// claimRef is one claim as the heartbeat sees it.
+type claimRef struct{ tenant, id, token string }
+
+// panicText describes a recovered panic for the log: a runtime error's text,
+// which holds no record values, else only the value's type.
+func panicText(r any) string {
+	if re, ok := r.(runtime.Error); ok {
+		return re.Error()
+	}
+	return fmt.Sprintf("%T", r)
+}
+
 // beat is the heartbeat's renewal. It never waits for the job row: while a
 // chunk holds it (the chunk renews when it ends) the beat does nothing.
-func (w *Worker) beat(ctx context.Context, j *Job) error {
+func (w *Worker) beat(ctx context.Context, j claimRef) error {
 	s := w.Service
-	return s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
+	return s.tenantTx(ctx, j.tenant, func(tx pgx.Tx) error {
 		var owner string
-		e := tx.QueryRow(ctx, "SELECT coalesce(claimed_by,'') FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE SKIP LOCKED", j.Tenant, j.ID).Scan(&owner)
+		e := tx.QueryRow(ctx, "SELECT coalesce(claimed_by,'') FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE SKIP LOCKED", j.tenant, j.id).Scan(&owner)
 		switch {
 		case errors.Is(e, pgx.ErrNoRows):
 			return nil // the row is held (a chunk, an abort): try again next beat
 		case e != nil:
 			return e
-		case owner != j.ClaimedBy:
+		case owner != j.token:
 			return errLeaseLost
 		}
-		_, e = tx.Exec(ctx, "UPDATE sc_bulk.jobs SET lease_until=$3 WHERE tenant_id=$1 AND id=$2", j.Tenant, j.ID, s.now().Add(w.lease()))
+		_, e = tx.Exec(ctx, "UPDATE sc_bulk.jobs SET lease_until=$3 WHERE tenant_id=$1 AND id=$2", j.tenant, j.id, s.now().Add(w.lease()))
 		return e
 	})
 }

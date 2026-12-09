@@ -66,6 +66,8 @@ type Worker struct {
 	// result (tests).
 	beats  <-chan time.Time
 	onBeat func(error)
+	// beforeBeat runs in the heartbeat before each renewal (tests).
+	beforeBeat func()
 }
 
 func (w *Worker) lease() time.Duration {

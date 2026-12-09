@@ -152,3 +152,60 @@ func waitFor(ctx context.Context, resume <-chan struct{}) error {
 		return ctx.Err()
 	}
 }
+
+// The run rewrites *j while a beat runs; the beat reads only its own copy
+// (run under -race). beforeBeat lets the run go on as the beat starts, with
+// nothing ordering the two.
+func TestWorkerHeartbeatOverlapsJobWrites(t *testing.T) {
+	resume := make(chan struct{})
+	f := setupIngest(t)
+	useClock(f.fixture)
+	j := f.job(JobSpec{Operation: "insert"}, "Name\nH1\n")
+	entered := make(chan struct{})
+	first := true
+	f.rec.describe = func(ctx context.Context) error {
+		if !first {
+			return nil
+		}
+		first = false
+		close(entered)
+		return waitFor(ctx, resume)
+	}
+	w := f.worker("hb")
+	beats, results := make(chan time.Time), make(chan error, 4)
+	w.beats, w.onBeat = beats, func(e error) { results <- e }
+	w.beforeBeat = func() { close(resume) }
+	stop, cancel := context.WithCancel(f.ctx)
+	t.Cleanup(cancel)
+	done := make(chan error, 1)
+	go func() { _, e := w.RunOnce(stop); done <- e }()
+	r := beatRig{f: f, w: w, beats: beats, results: results, entered: entered, done: done}
+	r.wait(t, entered, "the job to start")
+	if e := r.beat(t); e != nil {
+		t.Fatal(e)
+	}
+	if e := r.finish(t); e != nil {
+		t.Fatal(e)
+	}
+	if got := f.raw(j.ID); got.State != StateJobComplete {
+		t.Fatalf("job %s %q", got.State, got.ErrorMessage)
+	}
+}
+
+// A panic in the heartbeat is recovered: the run is cancelled and the
+// worker returns an error instead of crashing.
+func TestWorkerHeartbeatPanicCancelsRun(t *testing.T) {
+	r, _, j := startBeatRig(t, false, func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() })
+	r.w.beforeBeat = func() { panic("heartbeat fault") }
+	select {
+	case r.beats <- time.Time{}:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the heartbeat is not listening")
+	}
+	if e := r.finish(t); e == nil {
+		t.Fatal("a cancelled run reported no error")
+	}
+	if got := r.f.raw(j.ID); got.State != StateInProgress || r.f.rowCount(j.ID) != 0 {
+		t.Fatalf("job %s, %d rows", got.State, r.f.rowCount(j.ID))
+	}
+}
