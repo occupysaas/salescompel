@@ -165,12 +165,6 @@ func manifest() []change {
 	}
 	sum20 := sha256.Sum256(sql20)
 	m = append(m, change{Entry{20, "record lifecycle", hex.EncodeToString(sum20[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql20)); return e }})
-	sql21, err := sources.ReadFile("migrations/0021_tenant_created.sql")
-	if err != nil {
-		panic("migration: embedded 0021_tenant_created.sql unreadable")
-	}
-	sum21 := sha256.Sum256(sql21)
-	m = append(m, change{Entry{21, "tenant created", hex.EncodeToString(sum21[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql21)); return e }})
 	return m
 
 }

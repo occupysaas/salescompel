@@ -132,7 +132,7 @@ func servePartnerSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 	var api *APIError
 	switch {
 	case errors.As(err, &api):
-		writePartnerFault(w, partnerFaultCode(api), api.Message)
+		writePartnerFault(w, api.Code, api.Message)
 	case err != nil:
 		writePartnerFault(w, "UNKNOWN_EXCEPTION", "Request failed")
 	default:
@@ -141,13 +141,14 @@ func servePartnerSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// partnerFaultCode maps a REST error code to the SOAP fault code. An unknown
-// object is INVALID_TYPE.
-func partnerFaultCode(e *APIError) string {
-	if e.Code == "NOT_FOUND" {
-		return "INVALID_TYPE"
+// unknownType maps the NOT_FOUND of an unknown object to INVALID_TYPE. It is
+// applied only to getUpdated and getDeleted, the one place NOT_FOUND means that.
+func unknownType(err error) error {
+	var api *APIError
+	if errors.As(err, &api) && api.Code == "NOT_FOUND" {
+		return invalid("INVALID_TYPE", "sObject type is not supported")
 	}
-	return e.Code
+	return err
 }
 
 func childValues(n *mdapi.Node, name string) []string {
@@ -236,7 +237,7 @@ func partnerGetUpdated(ctx context.Context, s *Store, p Principal, n *mdapi.Node
 	var ids []string
 	var latest time.Time
 	if err = s.changes(ctx, p, func(t *records.Tx) (e error) { ids, latest, e = t.Updated(ctx, object, start, end); return }); err != nil {
-		return "", err
+		return "", unknownType(err)
 	}
 	var b strings.Builder
 	b.WriteString("<result>")
@@ -255,7 +256,7 @@ func partnerGetDeleted(ctx context.Context, s *Store, p Principal, n *mdapi.Node
 	var list []records.DeletedRecord
 	var earliest, latest time.Time
 	if err = s.changes(ctx, p, func(t *records.Tx) (e error) { list, earliest, latest, e = t.Deleted(ctx, object, start, end); return }); err != nil {
-		return "", err
+		return "", unknownType(err)
 	}
 	var b strings.Builder
 	b.WriteString("<result>")

@@ -54,7 +54,7 @@ func soapFixture(t *testing.T, name string, replace ...string) string {
 	return canonical(strings.NewReplacer(replace...).Replace(string(b)))
 }
 
-func ids(_ string, list ...string) string {
+func ids(list ...string) string {
 	var b strings.Builder
 	for _, id := range list {
 		b.WriteString("<urn:ids>" + id + "</urn:ids>")
@@ -100,7 +100,7 @@ func TestSoapPartnerUndelete(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	code, text := f.partner(f.token, "undelete", ids(f.token, bin, contact))
+	code, text := f.partner(f.token, "undelete", ids(bin, contact))
 	if code != 200 {
 		t.Fatal(code, text)
 	}
@@ -113,7 +113,7 @@ func TestSoapPartnerUndelete(t *testing.T) {
 	}
 	// The same call with the 15-character form answers with 18 characters.
 	again := deletedAccount(t, f, "Again")
-	_, text = f.partner(f.token, "undelete", ids(f.token, again[:15]))
+	_, text = f.partner(f.token, "undelete", ids(again[:15]))
 	if !strings.Contains(text, "<id>"+again+"</id><success>true</success>") {
 		t.Fatal(text)
 	}
@@ -134,14 +134,14 @@ func TestSoapPartnerUndeleteChildAndReadOnlyDefaults(t *testing.T) {
 	if e = f.s.Delete(ctx, p, "Account", account); e != nil {
 		t.Fatal(e)
 	}
-	_, text := f.partner(f.token, "undelete", ids(f.token, contact))
+	_, text := f.partner(f.token, "undelete", ids(contact))
 	for _, part := range []string{"<message>Cannot undelete a record that was deleted with its parent. Undelete the parent first.</message><statusCode>UNDELETE_FAILED</statusCode></errors><id>" + contact + "</id><success>false</success>"} {
 		if !strings.Contains(text, part) {
 			t.Fatalf("%s\nwant %s", text, part)
 		}
 	}
 	// The root restores the child with it.
-	if _, text = f.partner(f.token, "undelete", ids(f.token, account)); !strings.Contains(text, "<success>true</success>") {
+	if _, text = f.partner(f.token, "undelete", ids(account)); !strings.Contains(text, "<success>true</success>") {
 		t.Fatal(text)
 	}
 	if _, e = f.s.Read(ctx, p, "Contact", contact); e != nil {
@@ -156,16 +156,16 @@ func TestSoapPartnerUndeleteChildAndReadOnlyDefaults(t *testing.T) {
 func TestSoapPartnerEmptyRecycleBin(t *testing.T) {
 	f := newWriteFixture(t)
 	bin := deletedAccount(t, f, "Empty")
-	code, text := f.partner(f.token, "emptyRecycleBin", ids(f.token, bin))
+	code, text := f.partner(f.token, "emptyRecycleBin", ids(bin))
 	if want := soapFixture(t, "soap-empty-response.xml", "001xx000003DGb2AAG", bin); code != 200 || canonical(text) != want {
 		t.Fatalf("%d response\n%s\nwant\n%s", code, canonical(text), want)
 	}
 	// Gone for good: emptying it again and undeleting it both fail.
-	_, text = f.partner(f.token, "emptyRecycleBin", ids(f.token, bin))
+	_, text = f.partner(f.token, "emptyRecycleBin", ids(bin))
 	if !strings.Contains(text, "<errors><message>not in recycle bin</message><statusCode>INVALID_ID_FIELD</statusCode></errors><id>"+bin+"</id><success>false</success>") {
 		t.Fatal(text)
 	}
-	if _, text = f.partner(f.token, "undelete", ids(f.token, bin)); !strings.Contains(text, "entity is not deleted") {
+	if _, text = f.partner(f.token, "undelete", ids(bin)); !strings.Contains(text, "entity is not deleted") {
 		t.Fatal(text)
 	}
 }
@@ -284,11 +284,11 @@ func TestSoapPartnerIDLimit(t *testing.T) {
 		many[i] = "001000000000000AAA"
 	}
 	for _, op := range []string{"undelete", "emptyRecycleBin"} {
-		_, text := f.partner(f.token, op, ids(f.token, many...))
+		_, text := f.partner(f.token, op, ids(many...))
 		if d := parseFault(t, text); d.Detail != "LIMIT_EXCEEDED" {
 			t.Fatal(op, text)
 		}
-		if _, text = f.partner(f.token, op, ids(f.token, many[:200]...)); strings.Contains(text, "Fault") || strings.Count(text, "<result>") != 200 {
+		if _, text = f.partner(f.token, op, ids(many[:200]...)); strings.Contains(text, "Fault") || strings.Count(text, "<result>") != 200 {
 			t.Fatalf("%s with 200 ids: %.300s", op, text)
 		}
 	}
@@ -297,7 +297,7 @@ func TestSoapPartnerIDLimit(t *testing.T) {
 func TestSoapPartnerAPIDisabled(t *testing.T) {
 	f := newReadFixture(t)
 	f.profile("Minimum Access")
-	code, text := f.partner(f.token, "undelete", ids(f.token, "001000000000000AAA"))
+	code, text := f.partner(f.token, "undelete", ids("001000000000000AAA"))
 	if d := parseFault(t, text); code != 500 || d.Detail != "API_CURRENTLY_DISABLED" {
 		t.Fatal(code, text)
 	}
@@ -327,5 +327,28 @@ func TestSoapPartnerNoSessionBeforeBody(t *testing.T) {
 	}
 	if body.n > soapPrefixLimit+1<<16 {
 		t.Fatalf("read %d bytes of the body", body.n)
+	}
+}
+
+// A token without the api scope is not a session for the partner API.
+func TestSoapPartnerScopeWithoutAPI(t *testing.T) {
+	s, g, n := tokenFixture(t)
+	g.Scope = "id"
+	v := issueTest(t, s, g, n)
+	f := readFixture{t: t, s: s, h: NewHandler(s, ""), token: v.Access}
+	code, text := f.partner(f.token, "undelete", ids("001000000000000AAA"))
+	if d := parseFault(t, text); code != 500 || d.Code != "sf:INVALID_SESSION_ID" {
+		t.Fatal(code, text)
+	}
+}
+
+// A body over 1 MiB is a fault, not a result.
+func TestSoapPartnerBodyTooLarge(t *testing.T) {
+	f := newWriteFixture(t)
+	header := `<?xml version="1.0"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="` + partnerNS + `"><soapenv:Header><urn:SessionHeader><urn:sessionId>` + f.token + `</urn:sessionId></urn:SessionHeader></soapenv:Header>`
+	body := header + `<soapenv:Body><urn:undelete><urn:ids>` + strings.Repeat("0", 1<<20) + `</urn:ids></urn:undelete></soapenv:Body></soapenv:Envelope>`
+	code, text := f.partnerRaw("65.0", body)
+	if d := parseFault(t, text); code != 500 || d.Code != "soapenv:Client" || d.String != "Content is not allowed in prolog." {
+		t.Fatal(code, text)
 	}
 }

@@ -128,3 +128,8 @@ ALTER TABLE sc_setup.api_usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sc_setup.api_usage FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON sc_setup.api_usage USING(tenant_id=nullif(current_setting('salescompel.tenant_id',true),'')) WITH CHECK(tenant_id=nullif(current_setting('salescompel.tenant_id',true),''));
 GRANT SELECT,INSERT,UPDATE,DELETE ON sc_setup.api_usage TO salescompel_records;
+
+-- The tenant's creation time, the earliestDateAvailable of getUpdated and
+-- getDeleted (D30-19). Tenants that exist now get the time of this upgrade,
+-- which is when replication of changes became available to them.
+ALTER TABLE sc_catalog.settings ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();

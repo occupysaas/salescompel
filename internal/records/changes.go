@@ -44,13 +44,13 @@ func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Tim
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return o, earliest, latest, false, dbError(err)
 	}
-	earliest = now.Add(-replicationWindow)
+	earliest = now.Add(-replicationWindow).UTC().Truncate(time.Minute)
 	if created != nil {
 		earliest = created.UTC().Truncate(time.Minute)
 	}
 	start, end = start.Truncate(time.Second), end.Truncate(time.Second)
 	switch {
-	case start.Before(now.Add(-replicationWindow)):
+	case start.Before(now.Truncate(time.Second).Add(-replicationWindow)):
 		return o, earliest, latest, false, replicationDate("startDate cannot be more than 30 days ago")
 	case start.Before(earliest):
 		return o, earliest, latest, false, replicationDate("startDate before org replication enabled date")
