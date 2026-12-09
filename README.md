@@ -92,7 +92,7 @@ rows, enforcing request limits (they are counted and reported only), a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
 on describe, conditional headers in Composite and Collections, and `hardDelete`.
 See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
-Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It is pending CI and merge. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages`, limit enforcement. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
+Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It is pending CI and merge. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)), limit enforcement. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
 [Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
 now define the bounded REST, query and external-ID defaults and remaining gaps. See the
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)

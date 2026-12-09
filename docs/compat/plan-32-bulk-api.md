@@ -414,7 +414,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-28 | Locators | The locator is opaque base64; with `maxRecords` the next call must pass it back. A bad one `400 INVALID_QUERY_VALUE`. `maxRecords` below 1 `400` | observed |
 | D32-29 | `isPkChunkingSupported` | Always `false` (Salesforce varies it without a visible rule; clients ignore it) | observed (variable); choice |
 | D32-30 | Result row order | Rows in upload order. Salesforce's failed-row order was not stable; tests must not depend on it | observed |
-| D32-31 | Version coverage | The Bulk routes answer at every served API version, including v68.0 which `sf` uses by default | observed |
+| D32-31 | Version coverage | Salesforce answers the Bulk routes at every served API version, including v68.0 which `sf` uses by default (observed). SalesCompel serves them under v65.0 only, like every other route (ruling R3), so `sf` must pin `--api-version 65.0` (G32-28) | observed (Salesforce); SalesCompel choice (R3) |
 | D32-32 | Delete | `204` with no body for a finished or aborted job; `400 API_ERROR` for an `Open`, `UploadComplete` or `InProgress` job (assumed for the last two) | observed (`Open`) |
 | D32-33 | Abort | Allowed on `Open`, `UploadComplete`, `InProgress`; a completed job `400 INVALIDJOBSTATE`. Rows already committed stay (documented behavior, not observed) | observed (`Open`, completed) |
 | D32-34 | Retention | Jobs and files removed 7 days after they finish (the spec; the documented figure) | documented (search summary) |
@@ -425,11 +425,11 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-39 | Unknown `Id` upsert key | A well-formed `Id` that matches no record answers `404 NOT_FOUND` | not observed |
 | D32-40 | Upsert allOrNone and duplicates | A multiple-match `300` in Composite does not halt `allOrNone`; Collections answer `DUPLICATE_EXTERNAL_ID` for a repeated key | not observed |
 | D32-41 | Role-token creator | A job created with a role token shows `createdById: null`. Go-level job submitters (a future Plan 45) must check API Enabled themselves; the service does not | SalesCompel choice |
-| D32-42 | SalesCompel's own texts | The inactive-creator failure message, `UNABLE_TO_LOCK_ROW` for a row that stays locked after retries, the blank-`Id` delete message, and the retry-limit text `InternalServerError : Retried more than 10 times` | SalesCompel choice; not observed |
+| D32-42 | SalesCompel's own texts | The inactive-creator failure message, `UNABLE_TO_LOCK_ROW` for a row that stays locked after retries, the blank-`Id` delete message, the retry-limit text `InternalServerError : Retried more than 10 times`, and `InternalServerError : The job failed because of an internal error` for a job whose run hit an internal fault (a panic; the job fails at once instead of being retried) | SalesCompel choice; not observed |
 | D32-43 | Query job result errors | Results of an unfinished query job answer `400 INVALIDJOBSTATE`; a non-numeric `maxRecords` answers `400 INVALID_QUERY_VALUE`. A `Failed` query job with no pages answers `200` with an empty body | not observed |
 | D32-44 | Compound fields in query jobs | Written as a JSON cell. Salesforce refuses compound fields in Bulk query (G32-23) | SalesCompel choice |
 | D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Limits are counted, not enforced (Plan 48) | SalesCompel choice |
-| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
+| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
 | D32-47 | Housekeeping | Aborts `Open` jobs after 24 hours and deletes finished jobs after 7 days, with no Deleted event | SalesCompel choice |
 
 ## Gaps
@@ -460,6 +460,11 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-22 | Indexed standard `idLookup` fields (for example `Contact.Email`) are not upsert keys; a client upserting on them gets `INVALIDJOB` (R8) | an `idLookup` flag in the catalog |
 | G32-23 | Compound fields (address, geolocation) in query jobs are a JSON cell; Salesforce refuses them | a decision to refuse |
 | G32-24 | Relationship columns by external ID in ingest (`Account.Ext__c`) are not supported | a later plan |
+| G32-25 | Every idle worker polls each tenant once a second (a claim query per tenant), so idle load grows with the number of tenants | a wake-up signal (for example `LISTEN`/`NOTIFY`) or a queue table across tenants |
+| G32-26 | The duplicate-key first pass of an upsert keeps a count per distinct key (R16): a 100 MB upload of distinct keys can hold millions of entries | a spill to disk or a database-side duplicate check |
+| G32-27 | A job failed at the reclaim limit still serves the result pages (query) or result rows (ingest) its attempts committed | a decision to drop partial results of failed jobs |
+| G32-28 | The Bulk routes, like every route, are served under v65.0 only (R3); `sf` defaults to v68.0, so it must pin `--api-version 65.0` | platform-wide version routing |
+| G32-29 | Collections upsert by `Id` (`PATCH .../composite/sobjects/{object}/Id`) is refused as an invalid request | a client that needs it |
 
 ## Evidence
 
@@ -497,6 +502,16 @@ deleted and sits in the deleted-fields list for 15 days.
   the app clock, so keep host clocks in sync. A job is reclaimed at most 10
   times. Housekeeping aborts `Open` jobs after 24 hours and deletes finished
   jobs after 7 days (D32-47).
+- A running job renews its lease on a timer (every 40 seconds) as well as
+  between chunks, so long stretches with no chunk (the upload's first pass, a
+  query's first fetch) keep the lease. A worker that finds its job reclaimed
+  stops that run.
+- Uploads and result downloads hold no database connection while the client
+  is slow: each ~1 MB chunk is its own short transaction. An upload is stored
+  under a staging name and becomes the job's upload only when it is complete;
+  a failed upload leaves nothing. A query job holds the catalog lock only
+  until its query is planned, so metadata changes are not blocked by long
+  exports.
 - The upgrade runs migration 0021 (provisional; the number is assigned at
   merge). It is forward-only.
 
