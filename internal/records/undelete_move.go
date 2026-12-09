@@ -38,7 +38,7 @@ func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error 
 		return err
 	}
 	for _, name := range order {
-		if err = restoreObject(ctx, db, p, name, roots, deferred[name]); err != nil {
+		if err = restoreObject(ctx, db, p, name, roots, set.ids(), deferred[name]); err != nil {
 			return err
 		}
 	}
@@ -106,6 +106,23 @@ func dropBinRows(ctx context.Context, db database, p Principal, roots []string, 
 	return nil
 }
 
+// clearable reports a lookup that a delete of its target clears (SetNull,
+// nillable): on restore it is cleared when its target is neither live nor
+// restored, rather than refusing the restore.
+func clearable(f Field) bool {
+	return f.Options.DeleteBehavior == "SetNull" && f.Nillable
+}
+
+// liveTarget is the SQL condition that value expression col names a live row
+// of one of targets, or one of the restored ids ($3).
+func liveTarget(col string, targets []Object) string {
+	parts := []string{col + "=ANY($3)"}
+	for _, t := range targets {
+		parts = append(parts, "EXISTS(SELECT FROM "+t.TableSQL()+" t WHERE t.tenant_id=$1 AND t.id="+col+")")
+	}
+	return "(" + strings.Join(parts, " OR ") + ")"
+}
+
 // softLink reports a system pointer rather than a parent: a quote line's
 // opportunity line is its sync mirror. It comes back only when its target is
 // restored too, and is left null otherwise.
@@ -127,9 +144,10 @@ func restoreTargets(p Principal, f Field) []Object {
 	return out
 }
 
-// checkParents refuses the restore when a lookup on a restored row names a
-// row outside the restored set that is not live: its parent is in the bin
-// or gone (D30-29).
+// checkParents refuses the restore when a parent lookup (Cascade, Restrict
+// or not nillable) on a restored row names a row outside the restored set
+// that is not live: its parent is in the bin or gone (D30-29). Clearable
+// lookups are cleared instead (restoreObject).
 func checkParents(ctx context.Context, db database, p Principal, roots []string, set binSet) error {
 	all := set.ids()
 	for _, name := range set.objects() {
@@ -139,7 +157,7 @@ func checkParents(ctx context.Context, db database, p Principal, roots []string,
 		}
 		for _, f := range o.Fields {
 			targets := restoreTargets(p, f)
-			if !f.Options.Kind.Reference() || len(targets) == 0 || softLink(name, f) {
+			if !f.Options.Kind.Reference() || len(targets) == 0 || softLink(name, f) || clearable(f) {
 				continue
 			}
 			col := "r." + pgx.Identifier{f.Column}.Sanitize()
@@ -224,8 +242,9 @@ func restoreOrder(p Principal, set binSet) ([]string, map[string][]Field, error)
 // restoreObject inserts the object's bin rows of roots into the live table,
 // by column name, skipping generated columns. The rows come back live, with
 // last-modified date and modstamp moved to now; CreatedDate and the
-// last-modified user stay.
-func restoreObject(ctx context.Context, db database, p Principal, name string, roots []string, deferred []Field) error {
+// last-modified user stay. A clearable lookup whose target is neither live
+// nor restored comes back null.
+func restoreObject(ctx context.Context, db database, p Principal, name string, roots, restored []string, deferred []Field) error {
 	o, err := p.Catalog.Object(name)
 	if err != nil {
 		return err
@@ -238,6 +257,13 @@ func restoreObject(ctx context.Context, db database, p Principal, name string, r
 	for _, f := range deferred {
 		later[f.Column] = true
 	}
+	cleared := map[string]string{}
+	for _, f := range o.Fields {
+		if targets := restoreTargets(p, f); f.Options.Kind.Reference() && clearable(f) && len(targets) > 0 && !softLink(name, f) {
+			col := "r." + pgx.Identifier{f.Column}.Sanitize()
+			cleared[f.Column] = "CASE WHEN " + liveTarget(col, targets) + " THEN " + col + " END"
+		}
+	}
 	values := make([]string, len(cols))
 	for i, c := range cols {
 		switch {
@@ -247,13 +273,15 @@ func restoreObject(ctx context.Context, db database, p Principal, name string, r
 			values[i] = "now()"
 		case later[c]:
 			values[i] = "NULL"
+		case cleared[c] != "":
+			values[i] = cleared[c]
 		default:
 			values[i] = "r." + pgx.Identifier{c}.Sanitize()
 		}
 		cols[i] = pgx.Identifier{c}.Sanitize()
 	}
 	_, err = db.Exec(ctx, "INSERT INTO "+o.TableSQL()+" ("+strings.Join(cols, ",")+") SELECT "+strings.Join(values, ",")+
-		" FROM "+metadata.BinTableSQL(o)+" r WHERE r.tenant_id=$1 AND r.delete_root=ANY($2)", p.Tenant, roots)
+		" FROM "+metadata.BinTableSQL(o)+" r WHERE r.tenant_id=$1 AND r.delete_root=ANY($2) AND $3::text[] IS NOT NULL", p.Tenant, roots, restored)
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23503" {
 		return errParentDeleted // a parent left after checkParents
@@ -262,7 +290,8 @@ func restoreObject(ctx context.Context, db database, p Principal, name string, r
 }
 
 // restoreDeferred sets the deferred lookups from the bin rows. A soft link
-// comes back only when its target was restored with it.
+// comes back only when its target was restored with it, a clearable lookup
+// only when its target is live or restored.
 func restoreDeferred(ctx context.Context, db database, p Principal, name string, roots, restored []string, deferred []Field) error {
 	if len(deferred) == 0 {
 		return nil
@@ -273,9 +302,13 @@ func restoreDeferred(ctx context.Context, db database, p Principal, name string,
 	}
 	for _, f := range deferred {
 		col := pgx.Identifier{f.Column}.Sanitize()
-		_, err = db.Exec(ctx, "UPDATE "+o.TableSQL()+" t SET "+col+"=r."+col+" FROM "+metadata.BinTableSQL(o)+
-			" r WHERE t.tenant_id=$1 AND r.tenant_id=$1 AND r.delete_root=ANY($2) AND t.id=r.id AND r."+col+" IS NOT NULL AND (NOT $4 OR r."+col+"=ANY($3))",
-			p.Tenant, roots, restored, softLink(name, f))
+		keep := "r." + col + "=ANY($3)"
+		if !softLink(name, f) {
+			keep = liveTarget("r."+col, restoreTargets(p, f))
+		}
+		_, err = db.Exec(ctx, "UPDATE "+o.TableSQL()+" x SET "+col+"=r."+col+" FROM "+metadata.BinTableSQL(o)+
+			" r WHERE x.tenant_id=$1 AND r.tenant_id=$1 AND r.delete_root=ANY($2) AND x.id=r.id AND r."+col+" IS NOT NULL AND "+keep,
+			p.Tenant, roots, restored)
 		if err != nil {
 			return dbError(err)
 		}

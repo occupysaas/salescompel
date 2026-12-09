@@ -40,6 +40,10 @@ func TestUndeleteRoundTrip(t *testing.T) {
 	f := newAccountFamily(b, "Round")
 	outsideOpp := b.create("Opportunity", map[string]any{"Name": "Outside", "StageName": "Qualify", "CloseDate": "2030-12-31"})
 	outsideQuote := b.create("Quote", map[string]any{"Name": "Outside", "OpportunityId": outsideOpp, "ContactId": f.contacts[1]})
+	// A link whose field is set again while the record is in the bin keeps
+	// the new value.
+	moved := b.create("Quote", map[string]any{"Name": "Moved", "OpportunityId": outsideOpp, "ContactId": f.contacts[1]})
+	elsewhere := b.create("Contact", map[string]any{"LastName": "Elsewhere"})
 	contact := b.object("Contact")
 	if _, err := b.pool.Exec(b.ctx, `INSERT INTO sc_sharing.shares(tenant_id,id,object_id,record_id,user_or_group_id,access_level)
  VALUES($1,$2,$3,$4,$5,'Read')`, b.p.Tenant, "02c"+f.contacts[0][3:], contact.ID, f.contacts[0], "005000000000002AAA"); err != nil {
@@ -55,7 +59,11 @@ func TestUndeleteRoundTrip(t *testing.T) {
 	if b.text("SELECT coalesce(contact_id,'null') FROM public.quotes WHERE tenant_id=$1 AND id=$2", outsideQuote) != "null" {
 		t.Fatal("the delete did not clear the outside quote's contact")
 	}
+	b.update("Quote", moved, map[string]any{"ContactId": elsewhere})
 	succeeded(b, b.undelete(f.account[:15])[0], f.account)
+	if got := b.text("SELECT coalesce(contact_id,'null') FROM public.quotes WHERE tenant_id=$1 AND id=$2", moved); got != elsewhere {
+		t.Error("a link overwrote a value set while in the bin", got)
+	}
 
 	var objects []string
 	for _, r := range f.rows() {

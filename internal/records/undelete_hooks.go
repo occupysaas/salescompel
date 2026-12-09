@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sort"
 
@@ -63,6 +64,9 @@ var undeletes = map[string]undeleteFunc{
 	"Product2":             restoredInside,
 	"Pricebook2":           restoredInside,
 	"PricebookEntry":       entriesRestored,
+	// Invariants of the live write path (undelete_invariants.go).
+	"Campaign":               campaignsRestored,
+	"OpportunityContactRole": contactRolesRestored,
 }
 
 func restoredInside(context.Context, database, Principal, *restoreState) error { return nil }
@@ -240,14 +244,14 @@ func pairedRoot(ctx context.Context, db database, p Principal, object, root stri
  JOIN sc_bin.quote_line_items q ON q.tenant_id=l.tenant_id AND q.id=$2 AND q.opportunity_line_item_id=l.id
  JOIN public.quotes s ON s.tenant_id=q.tenant_id AND s.id=q.quote_id AND s.is_syncing
  WHERE l.tenant_id=$1 AND l.id=l.delete_root AND l.deleted_date>=now()-interval '` + binRetention + `'
- LIMIT 1 FOR UPDATE OF l`
+ ORDER BY l.id LIMIT 1 FOR UPDATE OF l`
 	default:
 		return "", nil, nil
 	}
 	var pair string
 	var raw *string
 	err := db.QueryRow(ctx, sql, p.Tenant, root).Scan(&pair, &raw)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, nil
 	}
 	if err != nil {
