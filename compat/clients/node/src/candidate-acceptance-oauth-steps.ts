@@ -2,6 +2,7 @@ import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
 import { extractSteps } from "./candidate-extract.ts";
 import { lifecycleSteps } from "./candidate-lifecycle.ts";
+import { bulkSteps } from "./candidate-bulk.ts";
 
 /** Steps the OAuth worker records after the quote steps, in run order. */
 export const laterOauthSteps = [
@@ -9,4 +10,5 @@ export const laterOauthSteps = [
   ...dryRunSteps,
   ...extractSteps,
   ...lifecycleSteps,
+  ...bulkSteps,
 ];

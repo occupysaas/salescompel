@@ -94,7 +94,15 @@ function startMetadataWorker(c: GateContext): OwnedService {
   metadataWorkers.set(c, worker);
   return worker;
 }
-export async function startCandidate(c: GateContext): Promise<OwnedService> {
+// A step can replace the running candidate (see withoutBulkWorkers). The run
+// keeps the handle it first got, so a replaced handle points to its successor
+// and stopCandidate always stops the one that is running.
+const successors = new WeakMap<OwnedService, OwnedService>();
+const running = new WeakMap<GateContext, OwnedService>();
+export async function startCandidate(
+  c: GateContext,
+  bulkWorkers?: number,
+): Promise<OwnedService> {
   await availablePort(c.port);
   const worker = startMetadataWorker(c);
   const owned = spawnOwned(
@@ -102,6 +110,7 @@ export async function startCandidate(c: GateContext): Promise<OwnedService> {
       executable: c.binary,
       argv: [
         "serve",
+        ...(bulkWorkers === undefined ? [] : [`--bulk-workers=${bulkWorkers}`]),
         "--public-url",
         c.url,
         "-addr",
@@ -136,13 +145,16 @@ export async function startCandidate(c: GateContext): Promise<OwnedService> {
     if (ready) {
       if (worker.child.exitCode !== null || worker.child.signalCode)
         throw new Error("PROCESS");
+      running.set(c, owned);
       return owned;
     }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error("PROCESS");
 }
-export async function stopCandidate(s: OwnedService) {
+export async function stopCandidate(handle: OwnedService) {
+  let s = handle;
+  for (let next = successors.get(s); next; next = successors.get(s)) s = next;
   s.child.kill("SIGTERM");
   const force = setTimeout(() => s.terminate(), 10000);
   try {
@@ -158,4 +170,47 @@ export async function restartCandidate(c: GateContext, s: OwnedService) {
   const next = await startCandidate(c);
   if (next.child.pid === pid) throw new Error("ASSERTION");
   return next;
+}
+/**
+ * Runs `work` with the candidate restarted as `serve --bulk-workers=0`, then
+ * restores the default candidate, so later steps are unaffected.
+ */
+export async function withoutBulkWorkers<T>(
+  c: GateContext,
+  work: () => Promise<T>,
+): Promise<T> {
+  const before = running.get(c);
+  if (!before) throw new Error("PREREQUISITE");
+  await stopCandidate(before);
+  const bare = await startCandidate(c, 0);
+  successors.set(before, bare);
+  try {
+    return await work();
+  } finally {
+    await stopCandidate(bare);
+    successors.set(bare, await startCandidate(c));
+  }
+}
+/** `salescompel bulk worker`, started as an owned process. Stop it with stopBulkWorker. */
+export function startBulkWorker(c: GateContext, workers = 1): OwnedService {
+  return spawnOwned(
+    {
+      executable: c.binary,
+      argv: ["bulk", "worker", "--workers", String(workers)],
+      cwd: ROOT,
+      env: recordRuntimeEnvironment(c),
+      timeout: Math.max(1, c.processes.deadline - Date.now()),
+    },
+    c.processes,
+    "bindings",
+  );
+}
+export async function stopBulkWorker(s: OwnedService) {
+  s.child.kill("SIGTERM");
+  const force = setTimeout(() => s.terminate(), 10000);
+  try {
+    await s.done;
+  } finally {
+    clearTimeout(force);
+  }
 }
