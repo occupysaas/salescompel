@@ -9,8 +9,6 @@ import (
 // SalesforcePrefixes pins each seeded standard object to the key prefix
 // Salesforce gives it, so migrated record IDs keep their meaning. It is keyed
 // by object, not by prefix: Salesforce shares some prefixes between objects.
-// The file objects (Attachment, ContentDocument, ContentVersion,
-// ContentDocumentLink) join it when they are seeded.
 var SalesforcePrefixes = map[string]string{
 	"Account": "001", "Contact": "003", "Lead": "00Q", "Opportunity": "006",
 	"OpportunityLineItem": "00k", "OpportunityContactRole": "00K", "OpportunityHistory": "008",
@@ -22,6 +20,7 @@ var SalesforcePrefixes = map[string]string{
 	"ObjectPermissions": "110", "FieldPermissions": "01k",
 	"AccountShare": "00r", "OpportunityShare": "00t", "ContactShare": "03s",
 	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012",
+	"Attachment": "00P", "ContentDocument": "069", "ContentVersion": "068", "ContentDocumentLink": "06A",
 }
 
 func validPrefixShape(p string) bool {

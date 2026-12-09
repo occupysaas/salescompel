@@ -227,7 +227,8 @@ func MintChildRelationshipName(child Object, fieldAPIName string) string {
 
 func childRelationshipName(o Object, f Field) string {
 	// Sync pointers can be described as lookups but have no named reverse traversal.
-	if o.Name == "Opportunity" && f.Name == "SyncedQuoteId" || o.Name == "QuoteLineItem" && f.Name == "OpportunityLineItemId" {
+	if o.Name == "Opportunity" && f.Name == "SyncedQuoteId" || o.Name == "QuoteLineItem" && f.Name == "OpportunityLineItemId" ||
+		o.Name == "ContentDocument" && f.Name == "LatestPublishedVersionId" || o.Name == "ContentVersion" && f.Name == "FirstPublishLocationId" {
 		return ""
 	}
 	if f.Options.ChildRelationshipName != "" {

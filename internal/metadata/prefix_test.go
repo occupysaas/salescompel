@@ -6,7 +6,7 @@ import (
 )
 
 func TestSeededPrefixesMatchSalesforce(t *testing.T) {
-	all := [][]Object{StandardObjects(), SetupObjects(), CampaignObjects(), OpportunityObjects(), ProductObjects(), LeadObjects(), QuoteObjects()}
+	all := [][]Object{StandardObjects(), SetupObjects(), CampaignObjects(), OpportunityObjects(), ProductObjects(), LeadObjects(), QuoteObjects(), FileObjects()}
 	seen := map[string]bool{}
 	for _, list := range all {
 		for _, o := range list {

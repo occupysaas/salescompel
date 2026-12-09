@@ -110,10 +110,13 @@ func StandardObjects() []Object {
 	objects = append(objects, ProductObjects()...)
 	objects = append(objects, CampaignObjects()...)
 	objects = append(objects, QuoteObjects()...)
+	objects = append(objects, FileObjects()...)
 	for i := range objects {
 		objects[i].Fields = withAuditFields(objects[i].Fields)
 	}
-	return append(objects, SetupObjects()...)
+	objects = append(objects, SetupObjects()...)
+	resolvePolymorphic(objects)
+	return objects
 }
 
 func insertField(ctx context.Context, tx pgx.Tx, tenant, obj string, f Field, ordinal int) error {

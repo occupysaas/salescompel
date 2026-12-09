@@ -68,6 +68,10 @@ func Describe(p Principal, object string) (Object, error) {
 				f.ReferenceTo = []string{}
 			}
 			d.Fields = append(d.Fields, f)
+			if blob, ok := metadata.BlobField(d.Name); ok && (f.Name == "BodyLength" || f.Name == "ContentSize") {
+				blob.Createable, blob.Updateable = blob.Createable && access.Create, blob.Updateable && access.Edit
+				d.Fields = append(d.Fields, blob) // described, never a column
+			}
 		}
 	}
 	// spec: child-01
@@ -176,6 +180,9 @@ func readColumns(p Principal, d Object, requested []string) ([]string, error) {
 		return names, nil
 	}
 	for _, f := range d.Fields {
+		if _, blob := metadata.BlobField(d.Name); blob && f.Type == "base64" {
+			continue // a body is served by its own URL
+		}
 		names = append(names, f.Name)
 	}
 	return names, nil

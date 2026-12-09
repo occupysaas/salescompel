@@ -49,6 +49,7 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		if o.Standard && o.Schema == "public" && o.Name == "OpportunityHistory" {
 			o.Createable, o.Updateable, o.Deletable = false, false, false
 		}
+		fileObjectFlags(&o)
 		recordObjectFlags(&o)
 		if o.Table == "" {
 			continue // registered without storage: not served
@@ -60,6 +61,7 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		return out, e
 	}
 	rows.Close()
+	resolvePolymorphic(out.Objects)
 	for i := range out.Objects {
 		o := &out.Objects[i]
 		r, e := tx.Query(ctx, "SELECT id,api_name,physical_column FROM sc_catalog.fields WHERE tenant_id=$1 AND object_id=$2", tenant, o.ID)

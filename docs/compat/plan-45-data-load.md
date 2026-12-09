@@ -178,6 +178,8 @@ is left out, else **keep**. The Effects column lists each effect.
 | OpportunityContactRole | keep | Access checks and the one-primary invariant: keep. |
 | Product2, Pricebook2, PricebookEntry | keep | Standard price rules, name/code copies, delete locks: keep. |
 | Account | keep | Delete-only hook (cascade locks); a load never deletes. |
+| Attachment | keep | Body stored in the blob store, `BodyLength` and the hash set: keep. |
+| ContentVersion | skip | Body stored, `ContentSize`, `Checksum` (MD5), `FileType`/`FileExtension`, `VersionNumber`, `IsLatest` and the document's `LatestPublishedVersionId`/`Title`: keep. Document created when the version names none, or (load mode) with the named source ID when it isn't loaded yet: keep. Owner and `FirstPublishLocationId` links on a new document: **skip** (source `ContentDocumentLink` rows load as data). |
 
 `Tx.DeferredTouches()` lists the parents a chunk deferred (`Campaign`,
 `Opportunity`, `Quote`), each once; `Tx.RecomputeDerived` runs their work and

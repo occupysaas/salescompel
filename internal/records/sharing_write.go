@@ -75,7 +75,7 @@ func ownerChange(ctx context.Context, db database, p Principal, o Object, id str
 // checkUpdate guards an update: Edit access, and owner-level access for a
 // transfer (owner, above the owner, Modify All; D34-09).
 func checkUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (transfer func() error, err error) {
-	if policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" {
+	if policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" || o.Name == "ContentDocumentLink" {
 		nid, e := normalizeID(p, o.Name, id)
 		if e != nil {
 			return nil, dbError(pgx.ErrNoRows)
@@ -135,7 +135,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 // checkDelete requires owner-level access (shr-11).
 func checkDelete(ctx context.Context, db database, p Principal, o Object, id string) (string, error) {
 	nid, err := normalizeID(p, o.Name, id)
-	if err == nil && (policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem") {
+	if err == nil && (policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" || o.Name == "ContentDocumentLink") {
 		return nid, requireAccess(ctx, db, p, o, nid, soql.LevelEdit)
 	}
 	if err != nil || !hasOwner(o) {
@@ -158,11 +158,20 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			continue
 		}
 		f, err := field(p, object, k)
-		if err != nil || f.Type != "reference" || len(f.ReferenceTo) != 1 || metadata.IsSetupObject(f.ReferenceTo[0]) {
+		if err != nil || f.Type != "reference" || len(f.ReferenceTo) == 0 {
 			continue
 		}
-		target, err := p.Catalog.Object(f.ReferenceTo[0])
-		if err != nil {
+		target, found := p.Catalog.ReferenceTarget(f, s)
+		if len(f.ReferenceTo) > 1 {
+			// A polymorphic lookup (Plan 45): its ID's prefix names the
+			// object; the row must exist and be readable.
+			if err = checkPolymorphic(ctx, db, p, target, found, s); err != nil {
+				return err
+			}
+			if !found || metadata.IsSetupObject(target.Name) {
+				continue
+			}
+		} else if !found || metadata.IsSetupObject(target.Name) {
 			continue
 		}
 		// Owned targets keep their existing rule: record sharing only.

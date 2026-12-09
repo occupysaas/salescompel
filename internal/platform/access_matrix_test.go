@@ -87,6 +87,10 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					want = [4]bool{true, true, true, true}
 				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || obj.Name == "RecordType" || obj.Name == "LeadStatus" || metadata.IsSharingSetupObject(obj.Name)) {
 					want = [4]bool{true}
+				} else if sub.api && metadata.IsFileObject(obj.Name) {
+					// Plan 45: files take no grants; record access follows
+					// their parent or linked records.
+					want = [4]bool{true, true, true, true}
 				} else if sub.api && metadata.IsShareObject(obj.Name) {
 					// Plan 34: share rows are filtered by the share rules.
 					want = [4]bool{true, true, true, true}
@@ -101,7 +105,7 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				}
 				cells++
 				for _, fl := range obj.Fields {
-					perm, setup := policy.Permissionable(fl), metadata.IsSetupObject(obj.Name)
+					perm, setup := policy.Permissionable(fl) && !metadata.IsFileObject(obj.Name), metadata.IsSetupObject(obj.Name)
 					readObject, readField := obj.Name, fl.Name
 					if obj.Name == "OpportunityHistory" {
 						readObject = "Opportunity"

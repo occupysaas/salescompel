@@ -423,7 +423,8 @@ func (b *binder) idParam(owner metadata.Object, f metadata.Field, input string) 
 	// spec: soql-03
 	prefix := owner.Prefix
 	if f.Kind().Reference() && len(f.ReferenceTo) > 0 {
-		if o, err := b.snap.Object(f.ReferenceTo[0]); err == nil {
+		// A polymorphic lookup takes the target its ID's prefix names.
+		if o, ok := b.snap.ReferenceTarget(f, input); ok {
 			prefix = o.Prefix
 		}
 	}

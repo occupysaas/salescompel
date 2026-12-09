@@ -86,6 +86,7 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 	}
 	caller := data
 	data = maps.Clone(data)
+	ctx = takeBlob(ctx, o, data)
 	given, err := takeLoadID(p, o, data)
 	if err != nil {
 		return "", err
@@ -193,6 +194,10 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 	if metadata.IsSetupObject(o.Name) {
 		_, err = setupWrite(ctx, db, p, "update", o.Name, id, data)
 		return err
+	}
+	if _, ok := metadata.BlobField(o.Name); ok {
+		data = maps.Clone(data)
+		ctx = takeBlob(ctx, o, data)
 	}
 	transfer, err := checkUpdate(ctx, db, p, o, id, data)
 	if err == nil {

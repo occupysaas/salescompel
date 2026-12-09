@@ -1307,10 +1307,26 @@
   "childRelationships": [
    {
     "cascadeDelete": true,
+    "childSObject": "Attachment",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Attachments",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
     "childSObject": "Contact",
     "deprecatedAndHidden": false,
     "field": "AccountId",
     "relationshipName": "Contacts",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "ContentDocumentLink",
+    "deprecatedAndHidden": false,
+    "field": "LinkedEntityId",
+    "relationshipName": "ContentDocumentLinks",
     "restrictedDelete": false
    },
    {
@@ -1679,6 +1695,22 @@
    "updateable": false
   },
   "childRelationships": [
+   {
+    "cascadeDelete": true,
+    "childSObject": "Attachment",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Attachments",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "ContentDocumentLink",
+    "deprecatedAndHidden": false,
+    "field": "LinkedEntityId",
+    "relationshipName": "ContentDocumentLinks",
+    "restrictedDelete": false
+   },
    {
     "cascadeDelete": true,
     "childSObject": "Grandchild__c",
@@ -2602,10 +2634,26 @@
   "childRelationships": [
    {
     "cascadeDelete": true,
+    "childSObject": "Attachment",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Attachments",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
     "childSObject": "CampaignMember",
     "deprecatedAndHidden": false,
     "field": "ContactId",
     "relationshipName": "CampaignMembers",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "ContentDocumentLink",
+    "deprecatedAndHidden": false,
+    "field": "LinkedEntityId",
+    "relationshipName": "ContentDocumentLinks",
     "restrictedDelete": false
    },
    {
@@ -3614,6 +3662,23 @@
    "unique": false,
    "updateable": true
   },
-  "childRelationships": []
+  "childRelationships": [
+   {
+    "cascadeDelete": true,
+    "childSObject": "Attachment",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Attachments",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "ContentDocumentLink",
+    "deprecatedAndHidden": false,
+    "field": "LinkedEntityId",
+    "relationshipName": "ContentDocumentLinks",
+    "restrictedDelete": false
+   }
+  ]
  }
 }
