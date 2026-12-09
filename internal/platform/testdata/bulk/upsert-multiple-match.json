@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/services/data/v65.0/sobjects/Contact/Email/p32obs-1@example.invalid",
+    "headers": {
+      "content-type": "application/json",
+      "sforce-duplicate-rule-header": "allowSave=true"
+    },
+    "body": {
+      "LastName": "P32 Obs Upsert"
+    }
+  },
+  "response": {
+    "status": 300,
+    "headers": {
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": [
+      "/services/data/v65.0/sobjects/Contact/0035g00000Ab001EAA",
+      "/services/data/v65.0/sobjects/Contact/0035g00000Ab002EAA"
+    ]
+  },
+  "note": "the 300 body is an array of record URLs, not ids; the duplicate rule header was only needed to create the second record"
+}

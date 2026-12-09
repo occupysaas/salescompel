@@ -26,6 +26,7 @@ type collectionsItem struct {
 	object string
 	id     string // update, delete
 	key    string // upsert
+	field  string // upsert key field
 	data   map[string]any
 	err    *APIError // decided before execution
 }
@@ -57,13 +58,13 @@ func (s *Store) collections(ctx context.Context, p Principal, route subRoute, pa
 		}
 		return s.collectionsWrite(ctx, p, routeCollDelete, items, params.Get("allOrNone") == "true" || force, force)
 	}
-	if err := validateCollectionsWrite(route.kind, data); err != nil {
+	if err := validateCollectionsWrite(route, data); err != nil {
 		return 0, nil, err
 	}
 	allOrNone, _ := data["allOrNone"].(bool)
 	var items []collectionsItem
 	for _, raw := range data["records"].([]any) {
-		items = append(items, writeItem(route.kind, raw.(map[string]any)))
+		items = append(items, writeItem(route, raw.(map[string]any)))
 	}
 	if route.kind == routeCollUpsert {
 		var keys []string
@@ -72,7 +73,7 @@ func (s *Store) collections(ctx context.Context, p Principal, route subRoute, pa
 				keys = append(keys, it.key)
 			}
 		}
-		if err := s.recordTx(p).LockAccountKeys(ctx, keys); err != nil {
+		if err := s.recordTx(p).LockExternalKeys(ctx, route.object, route.field, keys); err != nil {
 			return 0, nil, err
 		}
 	}
@@ -94,9 +95,12 @@ func stringList(v any) []string {
 
 // writeItem turns one record into an operation, stripping attributes and
 // taking the ID (update) or external key (upsert) out of the field data.
-func writeItem(kind routeKind, record map[string]any) collectionsItem {
+func writeItem(route subRoute, record map[string]any) collectionsItem {
+	kind := route.kind
 	typ, _ := recordType(record)
-	it := collectionsItem{object: typ, data: map[string]any{}}
+	it := collectionsItem{object: typ, field: route.field, data: map[string]any{}}
+	// Upsert by Id is refused before this (G32-29), so the key must be given.
+	missing := &APIError{Status: 400, Code: "REQUIRED_FIELD_MISSING", Message: "External ID value is required", Fields: []string{route.field}}
 	for k, v := range record {
 		switch {
 		case k == "attributes":
@@ -106,10 +110,10 @@ func writeItem(kind routeKind, record map[string]any) collectionsItem {
 				it.err = &APIError{Status: 400, Code: "MALFORMED_ID", Message: "Malformed record ID", Fields: []string{"Id"}}
 			}
 			it.id = id
-		case kind == routeCollUpsert && strings.EqualFold(k, "Compat_Key__c"):
+		case kind == routeCollUpsert && strings.EqualFold(k, route.field):
 			key, ok := v.(string)
 			if !ok || strings.TrimSpace(key) == "" {
-				it.err = &APIError{Status: 400, Code: "REQUIRED_FIELD_MISSING", Message: "External ID value is required", Fields: []string{"Compat_Key__c"}}
+				it.err = missing
 			}
 			it.key = key
 		default:
@@ -117,7 +121,7 @@ func writeItem(kind routeKind, record map[string]any) collectionsItem {
 		}
 	}
 	if kind == routeCollUpsert && it.key == "" && it.err == nil {
-		it.err = &APIError{Status: 400, Code: "REQUIRED_FIELD_MISSING", Message: "External ID value is required", Fields: []string{"Compat_Key__c"}}
+		it.err = missing
 	}
 	return it
 }
@@ -157,7 +161,11 @@ func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it col
 		id, _ := records.NormalizeID(p, it.object, it.id)
 		return map[string]any{"id": id, "success": true, "errors": []any{}}, nil
 	case routeCollUpsert:
-		id, created, err := s.Upsert(ctx, p, it.key, it.data)
+		id, created, err := s.UpsertBy(ctx, p, it.object, it.field, it.key, it.data, nil)
+		var multi *records.MultipleMatchError
+		if errors.As(err, &multi) {
+			return nil, &APIError{Status: 400, Code: "DUPLICATE_EXTERNAL_ID", Message: "More than one record found for external ID field: " + it.field, Fields: []string{it.field}}
+		}
 		if err != nil {
 			return nil, err
 		}

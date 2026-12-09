@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/metadata"
@@ -16,10 +17,23 @@ import (
 type StoreConfig struct{ RecordsURL, IdentityURL string }
 
 func checkedPool(ctx context.Context, url, group string) (*pgxpool.Pool, error) {
+	return checkedPoolSized(ctx, url, group, 0)
+}
+
+// checkedPoolSized is checkedPool with the pool raised to at least minConns
+// connections.
+func checkedPoolSized(ctx context.Context, url, group string, minConns int32) (*pgxpool.Pool, error) {
 	if url == "" {
 		return nil, errors.New("separate DATABASE_URL and AUTH_DATABASE_URL required")
 	}
-	p, e := pgxpool.New(ctx, url)
+	cfg, e := pgxpool.ParseConfig(url)
+	if e != nil {
+		return nil, errors.New("invalid runtime database configuration")
+	}
+	if cfg.MaxConns < minConns {
+		cfg.MaxConns = minConns
+	}
+	p, e := pgxpool.NewWithConfig(ctx, cfg)
 	if e != nil {
 		return nil, errors.New("invalid runtime database configuration")
 	}
@@ -92,6 +106,11 @@ func (s *Store) begin(ctx context.Context) (pgx.Tx, error) {
 	return s.pool.Begin(ctx)
 }
 func (s *Store) within(ctx context.Context, p Principal, fn func(*Store, Principal) error) error {
+	return s.withinTx(ctx, p, pgx.TxOptions{}, fn)
+}
+
+// withinTx is within with the request transaction begun as opts.
+func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, fn func(*Store, Principal) error) error {
 	if s.tx != nil {
 		return fn(s, p)
 	}
@@ -99,27 +118,47 @@ func (s *Store) within(ctx context.Context, p Principal, fn func(*Store, Princip
 	if e != nil {
 		return e
 	}
-	return records.WithTenantTx(ctx, s.pool, execution, func(tx pgx.Tx) error {
-		// Principals built without a token check (operator code, tests) are
-		// resolved here, in the request's tenant transaction.
-		if p.Location == nil {
-			if e := s.resolveAccess(ctx, tx, &p); e != nil {
-				return e
-			}
-		}
-		catalog, e := metadata.Load(ctx, tx, p.Tenant)
-		if e != nil {
-			return e
-		}
-		p.Catalog = &catalog
-		if p.Sharing, e = policy.LoadSharing(ctx, tx, p.Tenant); e != nil {
-			return e
-		}
-		catalog = p.Sharing.WithShareObjects(catalog)
-		clone := *s
-		clone.tx = tx
-		return fn(&clone, p)
+	return records.WithTenantTx(ctx, s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+}
+
+// withinSnapshot is withinTx for a long read: the catalog lock is held only
+// until fn calls release (records.WithTenantSnapshot).
+func (s *Store) withinSnapshot(ctx context.Context, p Principal, opts pgx.TxOptions, fn func(*Store, Principal, func() error) error) error {
+	if s.tx != nil {
+		return fn(s, p, func() error { return nil })
+	}
+	execution, e := policy.ForAPI(p, "65.0")
+	if e != nil {
+		return e
+	}
+	return records.WithTenantSnapshot(ctx, s.pool, execution, opts, func(tx pgx.Tx, release func() error) error {
+		// The catalog is read under the session-level lock already held.
+		return s.scoped(ctx, tx, p, metadata.LoadSnapshot, func(s *Store, p Principal) error { return fn(s, p, release) })
 	})
+}
+
+// scoped loads p's access, catalog (through load) and sharing in the request
+// transaction tx and runs fn on a Store bound to it.
+func (s *Store) scoped(ctx context.Context, tx pgx.Tx, p Principal, load func(context.Context, pgx.Tx, string) (metadata.Snapshot, error), fn func(*Store, Principal) error) error {
+	// Principals built without a token check (operator code, tests) are
+	// resolved here, in the request's tenant transaction.
+	if p.Location == nil {
+		if e := s.resolveAccess(ctx, tx, &p); e != nil {
+			return e
+		}
+	}
+	catalog, e := load(ctx, tx, p.Tenant)
+	if e != nil {
+		return e
+	}
+	p.Catalog = &catalog
+	if p.Sharing, e = policy.LoadSharing(ctx, tx, p.Tenant); e != nil {
+		return e
+	}
+	catalog = p.Sharing.WithShareObjects(catalog)
+	clone := *s
+	clone.tx = tx
+	return fn(&clone, p)
 }
 func (s *Store) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object
@@ -165,6 +204,11 @@ func (s *Store) authorize(ctx context.Context, p *Principal) error {
 	return tx.Commit(ctx)
 }
 
+// errInactiveUser is resolveAccess's answer for a deactivated user. It is
+// pgx.ErrNoRows to the token check (INVALID_SESSION_ID) and lets the bulk
+// runtime tell a deactivated job creator from any other missing row.
+var errInactiveUser = fmt.Errorf("platform: the user is inactive: %w", pgx.ErrNoRows)
+
 // resolveAccess fills p.Perms, p.ProfileID and p.Location from the setup
 // tables, consulting the cache at the tenant's current permission revision.
 // A provisioned token (Role set) gets its role's seeded profile and the org
@@ -186,7 +230,7 @@ func (s *Store) resolveAccess(ctx context.Context, q policy.Querier, p *Principa
 		if e == nil && !active {
 			// A user deactivated over REST loses every token at once (D33-20);
 			// the token check maps this to INVALID_SESSION_ID.
-			e = pgx.ErrNoRows
+			e = errInactiveUser
 		}
 	}
 	if e != nil {

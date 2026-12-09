@@ -176,6 +176,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		limit := int64(1 << 20)
 		if strings.HasPrefix(requestPath, deployRequestPath) {
 			limit = restBodyLimit()
+		} else if bulkUploadRoute(r, requestPath) {
+			limit = bulkBodyLimit
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		auth := r.Header.Get("Authorization")
@@ -282,7 +284,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if parts[0] == "limits" && len(parts) == 1 {
-			serveLimits(w, r, used, maxCalls, counted)
+			serveLimits(s, w, r, p.Tenant, used, maxCalls, counted)
 			return
 		}
 		catalog, e := s.Catalog(ctx, p)
@@ -318,6 +320,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if parts[0] == "query" || parts[0] == "queryAll" {
 			serveQuery(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "jobs" {
+			serveJobs(s, ctx, p, w, r, parts)
 			return
 		}
 		if parts[0] == "composite" && len(parts) >= 2 && parts[1] == "sobjects" {
@@ -451,27 +457,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeJSON(w, 201, map[string]any{"id": id, "success": true, "errors": []any{}})
 			return
 		}
-		if len(parts) == 4 && object == "Account" && strings.EqualFold(parts[2], "Compat_Key__c") {
-			if !method(w, r, "PATCH") {
-				return
-			}
-			data, e := body(r)
-			if e != nil {
-				writeError(w, e)
-				return
-			}
-			id, created, e := s.UpsertIf(ctx, p, parts[3], data, patchPrecondition(r))
-			if e != nil {
-				if !writePrecondition(w, e) {
-					writeError(w, e)
-				}
-				return
-			}
-			status := 200
-			if created {
-				status = 201
-			}
-			writeJSON(w, status, map[string]any{"id": id, "created": created, "success": true, "errors": []any{}})
+		if len(parts) == 4 && (r.Method == "PATCH" || records.IsExternalKey(definition, parts[2])) {
+			serveUpsert(s, ctx, p, w, r, object, parts)
 			return
 		}
 		if len(parts) != 3 {

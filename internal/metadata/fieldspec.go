@@ -18,6 +18,7 @@ type FieldInput struct {
 	Values                    []PicklistValue
 	Restricted, Required      bool
 	Reparentable              bool
+	ExternalID, Unique        bool // Text, Number, Email (and AutoNumber for ExternalID)
 	Default                   *string
 	ReferenceTo               string
 	DeleteBehavior            string
@@ -77,6 +78,13 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		"required":                in.Required && (k == fieldtype.Checkbox || k == fieldtype.AutoNumber || k == fieldtype.MasterDetail || k == fieldtype.TextArea || k == fieldtype.LongTextArea || k == fieldtype.MultiselectPicklist),
 		"negative starting":       in.StartingNumber < 0,
 	}
+	keyable := k == fieldtype.Text || k == fieldtype.Number || k == fieldtype.Email
+	if in.Unique && !keyable {
+		return Field{}, ddl, fail("unique applies only to Text, Number and Email fields, not %s", k)
+	}
+	if in.ExternalID && !keyable && k != fieldtype.AutoNumber {
+		return Field{}, ddl, fail("external ID applies only to Text, Number, Email and Auto Number fields, not %s", k)
+	}
 	for name, bad := range irrelevant {
 		if bad {
 			return Field{}, ddl, fail("%s does not apply to %s", name, k)
@@ -92,6 +100,7 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 	}
 	f := Field{ID: randomID(), Name: in.Name, Label: in.Label, Nillable: !in.Required, Createable: true, Updateable: true, Options: Options{Kind: k}}
 	f.Column = "f_" + f.ID
+	f.ExternalID, f.Unique = in.ExternalID, in.Unique
 	notNull := ""
 	if in.Required {
 		notNull = " NOT NULL"

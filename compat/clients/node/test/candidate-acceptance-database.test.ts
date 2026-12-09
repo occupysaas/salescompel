@@ -53,7 +53,7 @@ test("database gate runs only the race suite, with no timing opt-in", async () =
         "-race",
         "-count=1",
         "-timeout",
-        "30m",
+        "45m",
         "-json",
         "./...",
       ],
@@ -113,11 +113,11 @@ test("wall-clock performance tests are optional: never required, skips allowed",
 test("database timeouts fit inside the runner and database matrix job budgets", async () => {
   const { acceptanceBudgetMS, databaseCommandTimeout } =
     await import("../src/candidate-acceptance-database.ts");
-  assert.equal(acceptanceBudgetMS("group", "database"), 45 * 60_000);
-  assert.equal(acceptanceBudgetMS("full"), 45 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "database"), 65 * 60_000);
+  assert.equal(acceptanceBudgetMS("full"), 65 * 60_000);
   assert.equal(acceptanceBudgetMS("group", "api"), 20 * 60_000);
   assert.equal(acceptanceBudgetMS("candidate-only"), 20 * 60_000);
-  assert.equal(databaseCommandTimeout("database"), 35 * 60_000);
+  assert.equal(databaseCommandTimeout("database"), 55 * 60_000);
   assert.equal(databaseCommandTimeout("oauth"), undefined);
   const { readFile } = await import("node:fs/promises");
   const { parse } = await import("yaml");
@@ -127,6 +127,31 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   );
   assert.equal(
     workflow.jobs.acceptance["timeout-minutes"],
-    "${{ matrix.group == 'database' && 45 || 20 }}",
+    "${{ matrix.group == 'database' && 75 || 20 }}",
   );
+});
+
+// The database gate names a top-level Go test without its package, and a
+// repeated name voids the gate: every top-level test name must be unique.
+test("top-level Go test names are unique across packages", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { execFileSync } = await import("node:child_process");
+  const { ROOT } = await import("../src/versions.ts");
+  const files = execFileSync("git", ["ls-files", "*_test.go"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean);
+  const where = new Map<string, string>();
+  const repeats: string[] = [];
+  for (const file of files) {
+    const text = await readFile(ROOT + "/" + file, "utf8");
+    for (const m of text.matchAll(/^func (Test\w+)\(t \*testing\.T\)/gm)) {
+      const first = where.get(m[1]);
+      if (first) repeats.push(`${m[1]}: ${first}, ${file}`);
+      else where.set(m[1], file);
+    }
+  }
+  assert.deepEqual(repeats, []);
 });

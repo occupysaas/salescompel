@@ -52,6 +52,39 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
+    if sys.argv[1:] == ['--bulk']:
+        # Bulk API 2.0 through simple-salesforce's bulk2: an insert, two
+        # upserts and a paged query. Only counts, job ids and names are printed.
+        try:
+            import csv
+            import io
+            plan = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            accounts = sf.bulk2.Account
+
+            def summary(parts):
+                parts = parts if isinstance(parts, list) else [parts]
+                return {
+                    'job_id': parts[0].get('job_id'),
+                    'processed': sum(int(p.get('numberRecordsProcessed') or 0) for p in parts),
+                    'failed': sum(int(p.get('numberRecordsFailed') or 0) for p in parts),
+                }
+
+            inserted = summary(accounts.insert(csv_file=plan['insert']))
+            first = summary(accounts.upsert(csv_file=plan['upsert1'], external_id_field=plan['key']))
+            second = summary(accounts.upsert(csv_file=plan['upsert2'], external_id_field=plan['key']))
+            chunks = accounts.query(plan['soql'], max_records=plan['page'])
+            if isinstance(chunks, (str, bytes)):
+                chunks = [chunks]
+            names, pages = [], 0
+            for chunk in chunks:
+                text = chunk.decode('utf-8') if isinstance(chunk, bytes) else chunk
+                pages += 1
+                names.extend(row['Name'] for row in csv.DictReader(io.StringIO(text)))
+            print(json.dumps({'insert': inserted, 'upsert1': first, 'upsert2': second, 'names': names, 'pages': pages}))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] in [['--search'], ['--quick-search'], ['--parameterized']]:
         try:
             command = sys.argv[1]

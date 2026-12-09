@@ -1,0 +1,7 @@
+"Id","LastName","Email","Birthdate","HasOptedOutOfEmail","Account.Name","ReportsTo.Email"
+"0035g00000Ab095EAA","P32 Obs Upsert","p32obs-1@example.invalid","","false","",""
+"0035g00000Ab096EAA","P32 Obs Upsert Dup","p32obs-1@example.invalid","","false","",""
+"0035g00000Ab097EAA","P32 Obs C1 upd","p32obs-c1@example.invalid","","false","",""
+"0035g00000Ab098EAA","P32 Obs C5","p32obs-c5@example.invalid","","false","",""
+"0035g00000Ab099EAA","P32 Obs C8 upd","p32obs-c8@example.invalid","1990-02-03","true","P32 Obs V1",""
+"0035g00000Ab100EAA","P32 Obs C14","","","false","",""

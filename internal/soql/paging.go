@@ -14,8 +14,78 @@ import (
 )
 
 // maxLocatorIDs bounds one stored membership; larger results fail rather
-// than page. spec: page-01
-const maxLocatorIDs = 50_000
+// than page. A variable only so tests can lower it. spec: page-01
+var maxLocatorIDs = 50_000
+
+// eachCursor names the server-side cursor a streamed query reads through.
+const eachCursor = "soql_each"
+
+// executeEach streams the whole result through one server-side cursor in the
+// caller's transaction, so every batch comes from the same snapshot and no
+// membership is held in memory or stored. Bulk query jobs use it; it has no
+// locator cap.
+func executeEach(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, opt Options) error {
+	if bound.Aggregate || bound.CountOnly || bound.Offset != nil || len(bound.Children) > 0 {
+		return tooComplicated("aggregates, OFFSET and child relationships cannot be streamed")
+	}
+	batch := opt.EachBatch
+	if batch <= 0 {
+		batch = 2000
+	}
+	if bound.Limit == nil {
+		plan.Stmt.Args[plan.LimitArg] = nil // LIMIT NULL: no implicit page cap
+	}
+	// Neither statement may come from the statement cache: the FETCH text is
+	// the same for every query, whatever columns its cursor returns.
+	args := append([]any{pgx.QueryExecModeDescribeExec}, plan.Stmt.Args...)
+	if _, err := tx.Exec(ctx, "DECLARE "+eachCursor+" NO SCROLL CURSOR FOR "+plan.Stmt.SQL, args...); err != nil {
+		return dbErr(err)
+	}
+	closed := false
+	defer func() {
+		if !closed { // a failed callback: free the name for a later query in tx
+			_, _ = tx.Exec(ctx, "CLOSE "+eachCursor)
+		}
+	}()
+	if opt.Declared != nil {
+		if err := opt.Declared(); err != nil {
+			return err
+		}
+	}
+	fetch := "FETCH FORWARD " + strconv.Itoa(batch) + " FROM " + eachCursor
+	for {
+		rows, err := tx.Query(ctx, fetch, pgx.QueryExecModeDescribeExec)
+		if err != nil {
+			return dbErr(err)
+		}
+		records := make([]map[string]any, 0, batch)
+		for rows.Next() {
+			vals, e := rows.Values()
+			if e != nil {
+				rows.Close()
+				return dbErr(e)
+			}
+			records = append(records, shapeRow(bound, plan, vals))
+		}
+		rows.Close()
+		if err = rows.Err(); err != nil {
+			return dbErr(err)
+		}
+		if len(records) > 0 {
+			if err = opt.Each(records); err != nil {
+				return err
+			}
+		}
+		if len(records) < batch {
+			break
+		}
+	}
+	closed = true
+	if _, err := tx.Exec(ctx, "CLOSE "+eachCursor); err != nil {
+		return dbErr(err)
+	}
+	return nil
+}
 
 // pageArg reserves the stored-ID array parameter for a locator page.
 func (c *compiler) pageArg(b *Bound) int {

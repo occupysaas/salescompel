@@ -1,0 +1,114 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/services/data/v65.0/jobs/ingest",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    },
+    "body": {
+      "object": "Account",
+      "operation": "insert",
+      "lineEnding": "LF"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "id": "7505g00000Ab001EAA",
+      "operation": "insert",
+      "object": "Account",
+      "createdById": "0055g00000Ab002EAA",
+      "createdDate": "2026-12-09T08:24:13.000+0000",
+      "systemModstamp": "2026-12-09T08:24:13.000+0000",
+      "state": "Open",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 65.0,
+      "contentUrl": "services/data/v65.0/jobs/ingest/7505g00000Ab001EAA/batches",
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA"
+    }
+  },
+  "variants": [
+    {
+      "case": "sf-cli-upsert-v68",
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd",
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:"
+        },
+        "body": {
+          "object": "Contact",
+          "operation": "upsert",
+          "lineEnding": "LF",
+          "externalIdFieldName": "Email",
+          "columnDelimiter": "COMMA"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab003EAA",
+          "operation": "upsert",
+          "object": "Contact",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:43:16.000+0000",
+          "systemModstamp": "2026-12-09T08:43:16.000+0000",
+          "state": "Open",
+          "externalIdFieldName": "Email",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "contentUrl": "services/data/v68.0/jobs/ingest/7505g00000Ab003EAA/batches",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      }
+    },
+    {
+      "case": "multipart",
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "multipart/form-data; boundary=----P32Boundary"
+        },
+        "body": "------P32Boundary\r\nContent-Disposition: form-data; name=\"job\"\r\nContent-Type: application/json\r\n\r\n{\"object\":\"Account\",\"operation\":\"insert\",\"lineEnding\":\"LF\"}\r\n------P32Boundary\r\nContent-Disposition: form-data; name=\"content\"; filename=\"content\"\r\nContent-Type: text/csv\r\n\r\nName\nP32 Obs MP1\n\r\n------P32Boundary--\r\n"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab004EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:46:28.000+0000",
+          "systemModstamp": "2026-12-09T08:46:28.000+0000",
+          "state": "UploadComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      }
+    }
+  ]
+}

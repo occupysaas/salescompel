@@ -200,3 +200,61 @@ func TestDeployPartial(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func keyedObject(fields string) string {
+	return `<CustomObject><label>Keyed</label><pluralLabel>Keyeds</pluralLabel><nameField><label>Title</label><type>Text</type></nameField><sharingModel>Private</sharingModel>` + fields + `</CustomObject>`
+}
+
+func TestDeployExternalIDAndUniqueFields(t *testing.T) {
+	f := setup(t)
+	r := f.files(map[string]string{"objects/Keyed__c.object": keyedObject(
+		`<fields><fullName>Key__c</fullName><label>Key</label><type>Text</type><length>40</length><externalId>true</externalId><unique>true</unique></fields>` +
+			`<fields><fullName>Num__c</fullName><label>Num</label><type>Number</type><precision>10</precision><scale>0</scale><externalId>true</externalId></fields>` +
+			`<fields><fullName>Plain__c</fullName><label>Plain</label><type>Text</type><length>40</length></fields>`)})
+	if !r.Success {
+		t.Fatal(r.ErrorMessage, r.Details)
+	}
+	s := f.catalog()
+	o, err := records.Describe(records.Principal{Catalog: &s, Perms: policytest.Admin()}, "Keyed__c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]bool{"Key__c": {true, true}, "Num__c": {true, false}, "Plain__c": {false, false}}
+	for _, field := range o.Fields {
+		if w, ok := want[field.Name]; ok {
+			if field.ExternalID != w[0] || field.Unique != w[1] {
+				t.Fatalf("%s: externalId=%v unique=%v", field.Name, field.ExternalID, field.Unique)
+			}
+			delete(want, field.Name)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatal("missing from describe", want)
+	}
+	// The unique index is on the live table only, never the bin table.
+	var live, bin int
+	if err := f.Pool.QueryRow(f.ctx, `select
+		(select count(*) from pg_index where indrelid=$1::regclass and indisunique and not indisprimary),
+		(select count(*) from pg_index where indrelid=$2::regclass and indisunique and not indisprimary)`,
+		o.TableSQL(), metadata.BinTableSQL(o)).Scan(&live, &bin); err != nil || live != 1 || bin != 0 {
+		t.Fatal(live, bin, err)
+	}
+}
+
+func TestDeployExternalIDDisallowedType(t *testing.T) {
+	f := setup(t)
+	for _, tc := range []struct{ typ, flag string }{
+		{"Phone", "externalId"}, {"Date", "externalId"}, {"Phone", "unique"}, {"Checkbox", "unique"},
+	} {
+		r := f.files(map[string]string{"objects/Keyed__c.object": keyedObject(
+			`<fields><fullName>Bad__c</fullName><label>Bad</label><type>` + tc.typ + `</type><` + tc.flag + `>true</` + tc.flag + `></fields>`)})
+		if r.Success || !strings.Contains(fmt.Sprint(r.Details.ComponentFailures), "applies only to") {
+			t.Fatal(tc, r.Success, r.ErrorMessage, r.Details.ComponentFailures)
+		}
+	}
+	r := f.files(map[string]string{"objects/Keyed__c.object": keyedObject(
+		`<fields><fullName>Mail__c</fullName><label>Mail</label><type>Email</type><unique>true</unique></fields>`)})
+	if !r.Success {
+		t.Fatal(r.ErrorMessage, r.Details)
+	}
+}

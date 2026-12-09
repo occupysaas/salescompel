@@ -26,7 +26,7 @@ type Media = { name: string; check: ValidateFunction };
 type Operation = {
   id: string;
   parameters: Parameter[];
-  request?: Media;
+  requests: Media[];
   requestRequired: boolean;
   responses: Map<number, Media[] | undefined>;
 };
@@ -192,7 +192,7 @@ export async function createCandidateTrafficValidator(
       if (c === undefined) return undefined;
       const map = c as Record<string, Record<string, any>>;
       const names = Object.keys(map);
-      if (!names.length || (request && names.length !== 1)) return fail();
+      if (!names.length || (request && names.length > 2)) return fail();
       return names.map((name) => {
         if (!(request ? requestMedia : responseMedia).includes(name))
           return fail();
@@ -226,7 +226,8 @@ export async function createCandidateTrafficValidator(
       };
       for (const [method, rawValue] of Object.entries(item)) {
         const raw = rawValue as Record<string, any>;
-        if (!["get", "post", "patch", "delete"].includes(method)) return fail();
+        if (!["get", "post", "put", "patch", "delete"].includes(method))
+          return fail();
         if (
           Object.keys(raw).some(
             (k) =>
@@ -294,7 +295,7 @@ export async function createCandidateTrafficValidator(
           ) !== JSON.stringify(pathNames)
         )
           return fail();
-        let request: Media | undefined;
+        let requests: Media[] = [];
         let requestRequired = false;
         if (raw.requestBody) {
           const rb = resolve(raw.requestBody) as Record<string, any>;
@@ -304,8 +305,8 @@ export async function createCandidateTrafficValidator(
             )
           )
             return fail();
-          request = content(rb.content, true)?.[0];
-          if (!request) return fail();
+          requests = content(rb.content, true) ?? [];
+          if (!requests.length) return fail();
           requestRequired = rb.required === true;
         }
         const responses = new Map<number, Media[] | undefined>();
@@ -334,7 +335,7 @@ export async function createCandidateTrafficValidator(
         route.operations.set(method.toUpperCase(), {
           id: raw.operationId,
           parameters,
-          request,
+          requests,
           requestRequired,
           responses,
         });
@@ -415,23 +416,26 @@ export async function createCandidateTrafficValidator(
           req.add("parameters");
         }
         const requestBody = exchange.request.body;
+        const request = operation.requests.find(
+          (m) => m.name === mediaType(exchange.request.contentType),
+        )!;
         if ((requestBody?.byteLength ?? 0) > 1048576) req.add("budget");
         else if (!requestBody?.byteLength) {
           if (operation.requestRequired) req.add("request-schema");
-        } else if (!operation.request) req.add("request-schema");
+        } else if (!operation.requests.length) req.add("request-schema");
         else if (
-          mediaType(exchange.request.contentType) !== operation.request.name
+          !operation.requests.some(
+            (m) => m.name === mediaType(exchange.request.contentType),
+          )
         )
           req.add("request-media");
-        else if (!opaqueUpload(operation.request.name, operation.id)) {
+        else if (!opaqueUpload(request.name, operation.id)) {
           try {
             const text = new TextDecoder("utf-8", { fatal: true }).decode(
               requestBody,
             );
             let value: unknown;
-            if (
-              operation.request.name === "application/x-www-form-urlencoded"
-            ) {
+            if (request.name === "application/x-www-form-urlencoded") {
               for (const piece of text.split(/[&=]/))
                 decodeURIComponent(piece.replaceAll("+", " "));
               if (text.includes(";")) throw 0;
@@ -442,9 +446,13 @@ export async function createCandidateTrafficValidator(
                 fields[key] = entry;
               }
               value = fields;
-            } else if (operation.request.name === "text/xml") value = text;
+            } else if (
+              request.name === "text/xml" ||
+              request.name === "text/csv"
+            )
+              value = text;
             else value = JSON.parse(text);
-            if (!operation.request.check(value)) req.add("request-schema");
+            if (!request.check(value)) req.add("request-schema");
           } catch {
             req.add("request-json");
           }

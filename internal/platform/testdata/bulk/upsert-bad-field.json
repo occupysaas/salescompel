@@ -1,0 +1,164 @@
+{
+  "case": "nonexistent-field",
+  "request": {
+    "method": "PATCH",
+    "path": "/services/data/v65.0/sobjects/Contact/Nope__c/x",
+    "body": {
+      "LastName": "zz"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": [
+      {
+        "errorCode": "NOT_FOUND",
+        "message": "Provided external ID field does not exist or is not accessible: Nope__c"
+      }
+    ]
+  },
+  "variants": [
+    {
+      "case": "field-not-external-id",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/Phone/zzz",
+        "body": {
+          "LastName": "zz"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": [
+          {
+            "errorCode": "NOT_FOUND",
+            "message": "Provided external ID field does not exist or is not accessible: Phone"
+          }
+        ]
+      }
+    },
+    {
+      "case": "field-not-external-id-lastname",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/LastName/zz",
+        "body": {
+          "LastName": "P32 Obs Upsert"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": [
+          {
+            "errorCode": "NOT_FOUND",
+            "message": "Provided external ID field does not exist or is not accessible: LastName"
+          }
+        ]
+      }
+    },
+    {
+      "case": "key-field-in-body",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/Email/p32obs-1@example.invalid",
+        "body": {
+          "LastName": "P32 Obs Upsert",
+          "Email": "p32obs-1@example.invalid"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": [
+          {
+            "errorCode": "INVALID_FIELD",
+            "message": "The Email field should not be specified in the sobject data."
+          }
+        ]
+      }
+    },
+    {
+      "case": "malformed-id-key",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/Id/zzz",
+        "body": {
+          "LastName": "zz"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": [
+          {
+            "errorCode": "MALFORMED_ID",
+            "message": "Id in upsert is not valid",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "no-match-creates",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/Email/p32obs-1@example.invalid",
+        "body": {
+          "LastName": "P32 Obs Upsert"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "id": "0035g00000AbUp1EAA",
+          "success": true,
+          "errors": [],
+          "created": true
+        }
+      },
+      "responseHeaders": {
+        "location": "/services/data/v65.0/sobjects/Contact/0035g00000AbUp1EAA"
+      }
+    },
+    {
+      "case": "one-match-updates",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/Email/p32obs-1@example.invalid",
+        "body": {
+          "LastName": "P32 Obs Upsert"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "0035g00000AbUp1EAA",
+          "success": true,
+          "errors": [],
+          "created": false
+        }
+      },
+      "responseHeaders": {
+        "location": "/services/data/v65.0/sobjects/Contact/0035g00000AbUp1EAA"
+      },
+      "note": "update answers 200 with a body, not 204, at v65.0"
+    },
+    {
+      "case": "standard-external-id-field-missing",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Account/P32Key__c/P32-K1",
+        "body": {
+          "Name": "x"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": [
+          {
+            "errorCode": "NOT_FOUND",
+            "message": "Provided external ID field does not exist or is not accessible: P32Key__c"
+          }
+        ]
+      },
+      "note": "a custom External ID field created through the Tooling API is invisible to the creating admin until field-level security is granted; no org setting was changed, so custom External ID upsert was not observed"
+    }
+  ]
+}

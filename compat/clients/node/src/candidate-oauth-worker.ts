@@ -28,6 +28,7 @@ import { metadataFlows } from "./candidate-metadata.ts";
 import { dryRunFlows } from "./candidate-dry-run.ts";
 import { extractFlows } from "./candidate-extract.ts";
 import { lifecycleFlows } from "./candidate-lifecycle.ts";
+import { bulkFlows } from "./candidate-bulk.ts";
 import { productFlows } from "./candidate-products.ts";
 import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
@@ -408,6 +409,7 @@ async function main(c: GateContext) {
     await dryRunFlows(c, flows);
     await extractFlows(c, flows);
     await lifecycleFlows(c, { ...flows, sfEnv });
+    await bulkFlows(c, { ...flows, sfEnv });
     await productFlows(c, { ...flows, sfEnv });
     await searchFlows(c, { ...flows, sfEnv });
     await reportsFlows(c, flows);

@@ -43,7 +43,7 @@ func dbErrorFor(err error, op string) error {
 			return invalid("NUMBER_OUTSIDE_VALID_RANGE", "Number is outside the field's valid range")
 		}
 	}
-	return problem(500, "SERVER_UNAVAILABLE", "Storage operation failed")
+	return &APIError{Status: 500, Code: "SERVER_UNAVAILABLE", Message: "Storage operation failed", Cause: err}
 }
 
 // dbErrorPreserve keeps an APIError and maps any other storage failure.

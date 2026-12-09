@@ -1,0 +1,6 @@
+"Id","Name","Description","AnnualRevenue","NumberOfEmployees","Type","IsDeleted","CreatedDate","LastModifiedDate","Owner.Name","Parent.Name"
+"0015g00000Ab081EAA","P32 Obs V1","multi
+line, ""quoted""","","42","Customer","false","2026-12-09T08:37:55.000Z","2026-12-09T08:39:40.000Z","Admin User",""
+"0015g00000Ab082EAA","P32 Obs V2","changed","","","Other","false","2026-12-09T08:37:55.000Z","2026-12-09T08:39:40.000Z","Admin User",""
+"0015g00000Ab083EAA","P32 Obs V3","","1000.0","7","Prospect","false","2026-12-09T08:37:55.000Z","2026-12-09T08:39:40.000Z","Admin User",""
+"0015g00000Ab084EAA","P32 Obs V4","é ü 日本","-5.25","0","Other","false","2026-12-09T08:37:55.000Z","2026-12-09T08:37:55.000Z","Admin User",""

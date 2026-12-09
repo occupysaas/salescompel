@@ -200,3 +200,27 @@ func TestSoapRequestsCountAndCarryLimitInfo(t *testing.T) {
 		t.Fatalf("remaining %v then %v", before, after)
 	}
 }
+
+// The three Bulk keys report real usage (D32-27): a query job and one closed
+// ingest job (one batch) lower Remaining; Max stays.
+func TestLimitsBulkUsage(t *testing.T) {
+	f := newWriteFixture(t).readFixture
+	remaining := func(key string) float64 {
+		t.Helper()
+		_, _, body := f.getWithHeader("limits")
+		return body.(map[string]any)[key].(map[string]any)["Remaining"].(float64)
+	}
+	beforeBatches, beforeJobs := remaining("DailyBulkApiBatches"), remaining("DailyBulkV2QueryJobs")
+	f.bulkMap(f.bulkJSON("POST", "jobs/query", `{"operation":"query","query":"SELECT Id FROM Account"}`), 200)
+	f.closedIngest("", "Name\nLimits one\n")
+	if got := beforeBatches - remaining("DailyBulkApiBatches"); got != 1 {
+		t.Fatalf("batches used %v", got)
+	}
+	if got := beforeJobs - remaining("DailyBulkV2QueryJobs"); got != 1 {
+		t.Fatalf("query jobs used %v", got)
+	}
+	_, _, body := f.getWithHeader("limits")
+	if m := body.(map[string]any)["DailyBulkApiBatches"].(map[string]any)["Max"].(float64); m != 15000 {
+		t.Fatal(m)
+	}
+}

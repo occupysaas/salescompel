@@ -2,7 +2,6 @@ package records
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -329,69 +328,7 @@ func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any)
 // check runs after the row is locked and readable, before any write. A new
 // row is created without it (D30-23).
 func (s *Tx) UpsertAccountIf(ctx context.Context, key string, data map[string]any, check Precondition) (string, bool, error) {
-	p := s.principal
-	if _, err := writeAccess(p, "Account", "upsert", data); err != nil {
-		return "", false, err
-	}
-	var err error
-	data, err = canonicalFields(p, "Account", data)
-	if err != nil {
-		return "", false, err
-	}
-	if supplied := data["Compat_Key__c"]; supplied != nil {
-		switch supplied.(type) {
-		case map[string]any, []any:
-			return "", false, invalid("JSON_PARSER_ERROR", "External ID requires a scalar value or null")
-		default:
-			return "", false, invalid("INVALID_FIELD", "External ID value must be supplied in the upsert URL")
-		}
-	}
-	copyData := map[string]any{}
-	maps.Copy(copyData, data)
-	copyData["Compat_Key__c"] = key
-	if err := Validate(p, "Account", copyData, false); err != nil {
-		return "", false, err
-	}
-	canonical, err := canonicalExternalID(key)
-	if err != nil || canonical == "" {
-		return "", false, fieldProblem("INVALID_FIELD", "External ID must not be blank", "Compat_Key__c")
-	}
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return "", false, dbError(err)
-	}
-	defer tx.Rollback(ctx)
-	// Serialize the read/create decision for this tenant/key, across all server processes.
-	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", p.Tenant+"\x1f"+canonical); err != nil {
-		return "", false, dbError(err)
-	}
-	var id string
-	err = tx.QueryRow(ctx, "SELECT id FROM accounts WHERE tenant_id=$1 AND compat_key_canonical=$2 FOR UPDATE", p.Tenant, canonical).Scan(&id)
-	created := errors.Is(err, pgx.ErrNoRows)
-	if err == nil {
-		// A match the caller can't read is a duplicate, never an update
-		// (D34-29).
-		account, _ := p.Catalog.Object("Account")
-		if read, _, aerr := recordAccess(ctx, tx, p, account, id, soql.LevelRead); aerr != nil {
-			return "", false, aerr
-		} else if !read {
-			return "", false, fieldProblem("DUPLICATE_VALUE", "External ID already exists", "Compat_Key__c")
-		}
-	}
-	if created {
-		id, err = create(ctx, tx, p, "Account", copyData)
-	} else if err == nil {
-		delete(copyData, "Compat_Key__c")
-		pc := &pendingCheck{object: "Account", id: id, check: check}
-		err = update(context.WithValue(ctx, preconditionKey{}, pc), tx, p, "Account", id, copyData)
-		if pc.refused != nil {
-			return "", false, pc.refused // the precondition's own answer
-		}
-	}
-	if err != nil {
-		return "", false, dbErrorPreserve(err)
-	}
-	return id, created, dbError(tx.Commit(ctx))
+	return s.UpsertBy(ctx, "Account", legacyKeyField, key, data, check)
 }
 
 // errNoResource is REST's answer for a GET of an unknown or deleted record.

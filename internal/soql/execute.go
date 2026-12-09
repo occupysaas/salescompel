@@ -31,6 +31,16 @@ type Options struct {
 	User string
 	// IncludeDeleted reads live and recycle-bin rows (queryAll).
 	IncludeDeleted bool
+	// Each streams the result instead of paging it: the engine calls it once
+	// per batch of up to EachBatch rows (default 2,000), in the query's order,
+	// stores no locator, applies no locator cap, and returns the callback's
+	// error. The returned Result is empty. Aggregates, COUNT(), OFFSET and
+	// child subqueries are refused.
+	Each      func(rows []map[string]any) error
+	EachBatch int
+	// Declared, when set with Each, is called once the streaming cursor is
+	// declared: the query is planned and needs the catalog no more.
+	Declared func() error
 }
 
 // Run parses, binds, compiles and executes a SOQL query.
@@ -75,6 +85,9 @@ func RunBound(ctx context.Context, tx pgx.Tx, bound *Bound, opt Options) (Result
 }
 
 func executePlan(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, opt Options) (Result, error) {
+	if opt.Each != nil {
+		return Result{}, executeEach(ctx, tx, bound, plan, opt)
+	}
 	batch := clampBatch(opt.BatchSize)
 	if bound.CountOnly {
 		rows, err := tx.Query(ctx, plan.Stmt.SQL, plan.Stmt.Args...)

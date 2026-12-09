@@ -1,0 +1,966 @@
+{
+  "note": "request sequences recorded through a local logging proxy; ids synthetic; polling repeats collapsed by keeping every observed request",
+  "sf-2.156.0": {
+    "apiVersionUsed": "v68.0 (the org latest, no override); discovery GET /services/data/v68.0 precedes result downloads",
+    "data-import-bulk": [
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\",\"lineEnding\":\"LF\",\"columnDelimiter\":\"COMMA\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab003EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name,Description\nP32 Obs B1,first\nP32 Obs B2,second\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab003EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab003EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab003EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      }
+    ],
+    "other-commands": [
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Contact\",\"operation\":\"upsert\",\"lineEnding\":\"LF\",\"externalIdFieldName\":\"Email\",\"columnDelimiter\":\"COMMA\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Email,LastName\np32obs-c8@example.invalid,P32 Obs C8 sfupd\np32obs-c20@example.invalid,P32 Obs C20\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA/failedResults",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA/unprocessedrecords",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab004EAA/successfulResults",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/query",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"query\":\"SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs V%' ORDER BY Name\",\"operation\":\"query\",\"lineEnding\":\"LF\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab005EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab005EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab005EAA/results",
+        "headers": {
+          "content-type": "text/csv",
+          "accept-encoding": "br, gzip, deflate"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/query",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"query\":\"SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs V%'\",\"operation\":\"query\",\"lineEnding\":\"LF\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab006EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab006EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab006EAA/results",
+        "headers": {
+          "content-type": "text/csv",
+          "accept-encoding": "br, gzip, deflate"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"delete\",\"lineEnding\":\"LF\",\"columnDelimiter\":\"COMMA\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Id\n0015g00000Ab008EAA\n0015g00000AAAAAAAA\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\",\"lineEnding\":\"LF\",\"columnDelimiter\":\"COMMA\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab009EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name,Bogus__c\nx,y\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab009EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab009EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab009EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab009EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\",\"lineEnding\":\"LF\",\"columnDelimiter\":\"COMMA\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab010EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name\nP32 Obs sf1\n,\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab010EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab010EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab010EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab010EAA",
+        "headers": {
+          "sforce-call-options": "client=sfdx toolbelt:",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      }
+    ]
+  },
+  "jsforce-3.11.0": {
+    "apiVersionUsed": "v65.0 (set by the test)",
+    "sequence": [
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name,Description\nP32 Obs JS1,a\n,bad\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA/successfulResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA/failedResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab011EAA/unprocessedrecords",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/query",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"query\":\"SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs JS%'\",\"operation\":\"query\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab012EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab012EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab012EAA/results",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/query",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"query\":\"SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs JS%'\",\"operation\":\"query\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab013EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab013EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab013EAA/results",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name\nP32 Obs JS2\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA/successfulResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA/failedResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA/unprocessedrecords",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "DELETE",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab014EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 204
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"object\":\"Account\",\"operation\":\"insert\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA/batches",
+        "headers": {
+          "content-type": "text/csv",
+          "transfer-encoding": "chunked",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Name\nP32 Obs JS3\nP32 Obs JS4\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "content-type": "application/json; charset=utf-8",
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\":\"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA/successfulResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA/unprocessedrecords",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab015EAA/failedResults",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/limits",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, br"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/limits",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, br"
+        },
+        "status": 200
+      }
+    ]
+  },
+  "simple-salesforce-1.12.9": {
+    "apiVersionUsed": "v65.0 (set by the test)",
+    "sequence": [
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"operation\": \"insert\", \"columnDelimiter\": \"COMMA\", \"lineEnding\": \"LF\", \"object\": \"Account\", \"contentType\": \"CSV\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab016EAA/batches",
+        "headers": {
+          "content-type": "text/csv; charset=UTF-8",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Description,Name\na,P32 Obs SS1\nb,P32 Obs SS2\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab016EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\": \"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab016EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab016EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"operation\": \"upsert\", \"columnDelimiter\": \"COMMA\", \"lineEnding\": \"LF\", \"externalIdFieldName\": \"Email\", \"object\": \"Contact\", \"contentType\": \"CSV\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA/batches",
+        "headers": {
+          "content-type": "text/csv; charset=UTF-8",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "LastName,Email\nP32 Obs C8 ss,p32obs-c8@example.invalid\nP32 Obs C21,p32obs-c21@example.invalid\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\": \"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab017EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/query",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"operation\": \"query\", \"columnDelimiter\": \"COMMA\", \"lineEnding\": \"LF\", \"query\": \"SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs SS%'\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab018EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab018EAA/results?maxRecords=1",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab018EAA/results?maxRecords=1&locator=MTowR2E1ZzAwMDAwQWJDZEVBQVM",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"operation\": \"insert\", \"columnDelimiter\": \"COMMA\", \"lineEnding\": \"LF\", \"object\": \"Account\", \"contentType\": \"CSV\"}"
+      },
+      {
+        "method": "PUT",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab019EAA/batches",
+        "headers": {
+          "content-type": "text/csv; charset=UTF-8",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 201,
+        "body": "Description,Name\n,P32 Obs SS3\nnoname,\n"
+      },
+      {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab019EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200,
+        "body": "{\"state\": \"UploadComplete\"}"
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab019EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab019EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      },
+      {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab019EAA",
+        "headers": {
+          "content-type": "application/json",
+          "accept-encoding": "gzip, deflate, zstd"
+        },
+        "status": 200
+      }
+    ]
+  }
+}

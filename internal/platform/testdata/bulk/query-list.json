@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/services/data/v65.0/jobs/query",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "done": true,
+      "nextRecordsUrl": null,
+      "records": [
+        {
+          "id": "7505g00000Ab053EAA",
+          "operation": "query",
+          "object": "User",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-08T01:35:18.000+0000",
+          "systemModstamp": "2026-12-08T01:35:19.000+0000",
+          "state": "JobComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "jobType": "V2Query",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        },
+        {
+          "id": "7505g00000Ab054EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-08T01:34:56.000+0000",
+          "systemModstamp": "2026-12-08T01:34:57.000+0000",
+          "state": "JobComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "jobType": "V2Query",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      ]
+    },
+    "note": "records trimmed to 2"
+  }
+}

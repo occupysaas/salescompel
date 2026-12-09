@@ -46,6 +46,7 @@ import type { ParsedResult } from "./candidate-acceptance-contract.ts";
 import { runCommand } from "./candidate-acceptance-process.ts";
 import { ROOT } from "./versions.ts";
 import { stepResult } from "./candidate-acceptance-clients.ts";
+import { standaloneWorkerStep } from "./candidate-bulk-standalone.ts";
 const evidenceSecrets = new WeakMap<GateContext, string[]>();
 const restartState = new WeakMap<
   GateContext,
@@ -93,7 +94,12 @@ export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
     }
     restartState.set(c, data.restart);
     evidenceSecrets.set(c, data.secrets);
-    return data.result;
+    // Restarts the candidate, which only this process owns.
+    const standalone = await standaloneWorkerStep(c);
+    return {
+      ...data.result,
+      tests: [...data.result.tests, { id: standalone, outcome: "passed" }],
+    };
   } finally {
     await rm(input, { force: true });
   }

@@ -30,21 +30,30 @@ export const requestMedia = [
   "application/json",
   "application/x-www-form-urlencoded",
   "multipart/form-data",
+  "text/csv",
   "text/xml",
 ];
 export const responseMedia = [
   "application/json",
   "application/yaml",
+  "text/csv",
   "text/html",
   "text/xml",
 ];
 // Text media whose schema must be a plain string.
-export const stringMedia = ["text/html", "text/xml", "multipart/form-data"];
+export const stringMedia = [
+  "text/csv",
+  "text/html",
+  "text/xml",
+  "multipart/form-data",
+];
 
-// Only the deploy upload carries an opaque zip part that is not validated.
+// Opaque uploads are not validated: the deploy zip part, the Bulk multipart
+// create (job and content parts).
 export const opaqueUpload = (media: string, operationId?: string) =>
   media === "multipart/form-data" &&
-  operationId === "candidateDeployRequestCreate";
+  (operationId === "candidateDeployRequestCreate" ||
+    operationId === "candidateBulkIngestCreate");
 
 const mediaToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
 const mediaQuoted =
@@ -71,4 +80,6 @@ export const responseHeaders = [
   "ETag",
   "Last-Modified",
   "Sforce-Limit-Info",
+  "Sforce-Locator",
+  "Sforce-NumberOfRecords",
 ];

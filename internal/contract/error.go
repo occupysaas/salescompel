@@ -7,9 +7,13 @@ type APIError struct {
 	Code    string   `json:"errorCode"`
 	Message string   `json:"message"`
 	Fields  []string `json:"fields,omitempty"`
+	// Cause is the storage failure behind a 5xx answer, kept for callers
+	// that retry on it (Bulk API lock conflicts). It is never written out.
+	Cause error `json:"-"`
 }
 
 func (e *APIError) Error() string { return e.Code + ": " + e.Message }
+func (e *APIError) Unwrap() error { return e.Cause }
 func Problem(status int, code, message string) error {
 	return &APIError{Status: status, Code: code, Message: message}
 }
