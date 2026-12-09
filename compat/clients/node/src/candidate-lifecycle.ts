@@ -126,6 +126,9 @@ export async function lifecycleFlows(c: GateContext, o: LifecycleOptions) {
     );
 
   await step("records/lifecycle-jsforce", async () => {
+    // The window comes first, so the rows made next are stamped inside it.
+    check("range");
+    const w = await range(o.admin);
     check("create");
     const account = await make("js-account", "Account", { Name: name("js") });
     const contact = await make("js-contact", "Contact", {
@@ -134,8 +137,6 @@ export async function lifecycleFlows(c: GateContext, o: LifecycleOptions) {
     });
     const other = await make("js-live", "Account", { Name: name("js-live") });
     try {
-      check("range");
-      const w = await range(o.admin);
       check("updated-lists-live-rows");
       const updated = await o.admin.sobject("Account").updated(w.start, w.end);
       assert.ok(updated.ids.includes(other));
@@ -190,12 +191,14 @@ export async function lifecycleFlows(c: GateContext, o: LifecycleOptions) {
   });
 
   await step("records/lifecycle-simple-salesforce", async () => {
+    // The window comes first: a bin purge just before this step can put its
+    // start up to a second ahead, and kept must be stamped inside it.
+    check("range");
+    const w = await range(o.admin);
     check("create");
     const gone = await make("py-gone", "Account", { Name: name("py") });
     const kept = await make("py-live", "Account", { Name: name("py-live") });
     try {
-      check("range");
-      const w = await range(o.admin);
       check("delete");
       assert.ok((await o.admin.sobject("Account").destroy(gone)).success);
       check("probe");
