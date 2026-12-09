@@ -376,7 +376,7 @@ func purgeExpired(ctx context.Context, db database, p Principal, limit int) (int
 }
 
 // removeBinRows physically deletes the bin rows of roots from o's bin table
-// and raises the object's purged-through mark (D30-19) to the latest
+// and records the object's purged-through mark (D30-19), the latest
 // deleted_date among them, in the same transaction. It returns the number of
 // rows removed.
 func removeBinRows(ctx context.Context, db database, p Principal, o Object, roots []string) (int64, error) {
@@ -387,7 +387,10 @@ func removeBinRows(ctx context.Context, db database, p Principal, o Object, root
 	if err != nil || through == nil {
 		return n, dbError(err)
 	}
-	_, err = db.Exec(ctx, `INSERT INTO sc_setup.bin_purged(tenant_id,object_name,purged_through) VALUES($1,$2,$3)
- ON CONFLICT (tenant_id,object_name) DO UPDATE SET purged_through=GREATEST(sc_setup.bin_purged.purged_through,EXCLUDED.purged_through)`, p.Tenant, o.Name, *through)
+	// An insert, never an upsert: no row is locked, so callers that reach
+	// objects in different orders cannot deadlock. Superseded rows are not
+	// compacted (a delete would have to wait on concurrent inserters' tenant
+	// scan; the table grows by one row per object per purge batch).
+	_, err = db.Exec(ctx, "INSERT INTO sc_setup.bin_purged(tenant_id,object_name,purged_through) VALUES($1,$2,$3)", p.Tenant, o.Name, *through)
 	return n, dbError(err)
 }

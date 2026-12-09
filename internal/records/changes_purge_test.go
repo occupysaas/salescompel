@@ -1,6 +1,7 @@
 package records
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -106,5 +107,72 @@ func TestLatestDateCoveredLagsOpenTransactions(t *testing.T) {
 	r, err := f.deleted(f.b.p, "Account", stamp.Add(-time.Hour), time.Now().Add(time.Hour))
 	if err != nil || r.last.After(time.Now().Add(-maxTransactionLag)) {
 		t.Fatalf("deleted latestDateCovered %v: %v", r.last, err)
+	}
+}
+
+// Two Empty Recycle Bin calls on different records that reach the same
+// objects in opposite order must not deadlock on the purge marks: the calls
+// interleave by channels, so each holds its first object's mark while the
+// other asks for it.
+func TestEmptyInOppositeObjectOrder(t *testing.T) {
+	f := newChangeFixture(t)
+	b := f.b
+	var accounts, opportunities []string
+	for _, n := range []string{"A1", "A2"} {
+		id := b.create("Account", map[string]any{"Name": "Order " + n})
+		b.mustRemove("Account", id)
+		accounts = append(accounts, id)
+	}
+	for _, n := range []string{"O1", "O2"} {
+		id := b.create("Opportunity", map[string]any{"Name": "Order " + n, "StageName": "Qualify", "CloseDate": "2030-12-31"})
+		b.mustRemove("Opportunity", id)
+		opportunities = append(opportunities, id)
+	}
+	first, second := make(chan struct{}), make(chan struct{})
+	deadline := time.After(30 * time.Second)
+	wait := func(c chan struct{}) error {
+		select {
+		case <-c:
+			return nil
+		case <-deadline:
+			return context.DeadlineExceeded
+		}
+	}
+	empty := func(t *Tx, id string) error {
+		out, err := t.EmptyRecycleBin(b.ctx, []string{id})
+		if err == nil && !out[0].Success {
+			err = out[0].Err
+		}
+		return err
+	}
+	errs := make(chan error, 2)
+	go func() { // Account, then Opportunity
+		errs <- b.binTx(b.p, func(t *Tx) error {
+			if err := empty(t, accounts[0]); err != nil {
+				return err
+			}
+			close(first)
+			if err := wait(second); err != nil {
+				return err
+			}
+			return empty(t, opportunities[0])
+		})
+	}()
+	go func() { // Opportunity, then Account
+		errs <- b.binTx(b.p, func(t *Tx) error {
+			if err := wait(first); err != nil {
+				return err
+			}
+			if err := empty(t, opportunities[1]); err != nil {
+				return err
+			}
+			close(second)
+			return empty(t, accounts[1])
+		})
+	}()
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
 	}
 }

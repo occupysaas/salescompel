@@ -16,10 +16,7 @@ BEGIN
  FOR r IN SELECT c.conrelid::regclass AS rel,c.conname FROM pg_constraint c
   WHERE c.contype='f' AND c.confrelid='public.accounts'::regclass AND c.conrelid IN ('public.contacts'::regclass,'public.opportunities'::regclass)
    AND (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey))=ARRAY['account_id','tenant_id'] LOOP
-  EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE CASCADE NOT VALID',r.rel,r.conname,r.conname);
-  -- Validated apart: the scan holds only a SHARE UPDATE EXCLUSIVE lock, not the
-  -- exclusive lock the constraint switch takes.
-  EXECUTE format('ALTER TABLE %s VALIDATE CONSTRAINT %I',r.rel,r.conname);
+  EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE CASCADE',r.rel,r.conname,r.conname);
  END LOOP;
 END $$;
 
@@ -138,15 +135,18 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON sc_setup.api_usage TO salescompel_records;
 ALTER TABLE sc_catalog.settings ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
 
 -- What the recycle bin has physically removed (D30-19): per tenant and
--- object, the latest deleted_date among rows a purge or Empty Recycle Bin
--- took out of the bin. getDeleted refuses a start before it, as
--- earliestDateAvailable, because the removed rows can no longer be listed.
+-- object, the deleted_date of the newest rows a purge or Empty Recycle Bin took
+-- out of the bin; getDeleted reads max(purged_through) and refuses an earlier
+-- start. Insert-only with a surrogate key, so writers never wait on each other
+-- (an upsert on (tenant, object) would lock a row until commit and deadlock
+-- two Empty calls that reach objects in opposite orders).
 CREATE TABLE sc_setup.bin_purged(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
  object_name text NOT NULL,
- purged_through timestamptz NOT NULL,
- PRIMARY KEY(tenant_id,object_name)
+ purged_through timestamptz NOT NULL
 );
+CREATE INDEX ON sc_setup.bin_purged(tenant_id,object_name,purged_through DESC);
 ALTER TABLE sc_setup.bin_purged OWNER TO salescompel_owner;
 ALTER TABLE sc_setup.bin_purged ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sc_setup.bin_purged FORCE ROW LEVEL SECURITY;

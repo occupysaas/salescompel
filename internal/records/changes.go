@@ -62,7 +62,7 @@ func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Tim
 		// is above the mark itself, so a start at the reported value misses
 		// no removed row.
 		var through *time.Time
-		err = t.db.QueryRow(ctx, "SELECT purged_through FROM sc_setup.bin_purged WHERE tenant_id=$1 AND object_name=$2", p.Tenant, o.Name).Scan(&through)
+		err = t.db.QueryRow(ctx, "SELECT max(purged_through) FROM sc_setup.bin_purged WHERE tenant_id=$1 AND object_name=$2", p.Tenant, o.Name).Scan(&through)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return o, earliest, latest, false, dbError(err)
 		}

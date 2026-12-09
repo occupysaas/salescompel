@@ -211,9 +211,6 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return dbError(pgx.ErrNoRows)
 	}
-	if err = runPrecondition(ctx, db, p, object, id); err != nil {
-		return err
-	}
 	data, err = canonicalFields(p, object, data)
 	if err != nil {
 		return err
@@ -250,6 +247,11 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	}
 	cols, values, casts, err := columns(p, object, data)
 	if err != nil {
+		return err
+	}
+	// After access and validation, before the write: the same order for every
+	// object (D30-23). The row lock is the UPDATE's own.
+	if err = runPrecondition(ctx, db, p, object, id); err != nil {
 		return err
 	}
 	cols, values, casts = appendExtra(cols, values, casts, extra)

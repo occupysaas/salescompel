@@ -270,3 +270,28 @@ func TestConditionalStampBeforeBody(t *testing.T) {
 		t.Fatal("tag did not move with the write")
 	}
 }
+
+// A hooked object answers the same order as the others: access, validation,
+// then the precondition; a failed precondition writes nothing.
+func TestConditionalPatchOfHookedObject(t *testing.T) {
+	f := newWriteFixture(t)
+	shop := newLineShop(t, f)
+	line := newLineItem(t, f, shop.opportunity, shop.entry, "Quantity", "1", "UnitPrice", "10")
+	path := "sobjects/OpportunityLineItem/" + line
+	etag := f.send("GET", path, "", nil).Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("no ETag")
+	}
+	if w := f.send("PATCH", path, `{"UnitPrice":7}`, map[string]string{"If-Match": `"stale"`}); w.Code != 412 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if n := f.setupCount("SELECT count(*) FROM public.opportunity_line_items WHERE tenant_id=$1 AND id=$2 AND unit_price=10", line); n != 1 {
+		t.Fatal("the line changed")
+	}
+	if w := f.send("PATCH", path, `{"UnitPrice":7}`, map[string]string{"If-Match": etag}); w.Code != 204 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if n := f.setupCount("SELECT count(*) FROM public.opportunity_line_items WHERE tenant_id=$1 AND id=$2 AND unit_price=7", line); n != 1 {
+		t.Fatal("the matching tag did not update")
+	}
+}
