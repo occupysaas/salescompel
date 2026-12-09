@@ -391,7 +391,12 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				}
 				objects = append(objects, d)
 			}
-			writeJSON(w, 200, map[string]any{"sobjects": objects, "encoding": "UTF-8", "maxBatchSize": 1})
+			changed, cErr := s.CatalogEpoch(ctx, p)
+			if cErr != nil {
+				writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
+				return
+			}
+			writeDescribe(w, r, map[string]any{"sobjects": objects, "encoding": "UTF-8", "maxBatchSize": 1}, changed)
 			return
 		}
 		definition, lookupErr := catalog.Object(parts[1])
@@ -416,7 +421,12 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 					writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
 					return
 				}
-				writeJSON(w, 200, d)
+				changed, cErr := s.CatalogEpoch(ctx, p)
+				if cErr != nil {
+					writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
+					return
+				}
+				writeDescribe(w, r, d, changed)
 			}
 			return
 		}
@@ -446,9 +456,11 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				writeError(w, e)
 				return
 			}
-			id, created, e := s.Upsert(ctx, p, parts[3], data)
+			id, created, e := s.UpsertIf(ctx, p, parts[3], data, patchPrecondition(r))
 			if e != nil {
-				writeError(w, e)
+				if !writePrecondition(w, e) {
+					writeError(w, e)
+				}
 				return
 			}
 			status := 200

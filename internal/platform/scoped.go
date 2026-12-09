@@ -3,7 +3,9 @@ package platform
 import (
 	"context"
 	"strings"
+	"time"
 
+	"salescompel/internal/records"
 	soqleng "salescompel/internal/soql"
 )
 
@@ -30,6 +32,39 @@ func (s *Store) Read(ctx context.Context, p Principal, object, id string, fields
 		return e
 	})
 	return out, e
+}
+
+// ReadStamped is Read plus the row's stamps, read in the same transaction.
+// ok is false for an object without audit columns.
+func (s *Store) ReadStamped(ctx context.Context, p Principal, object, id string, fields ...string) (map[string]any, records.Stamps, bool, error) {
+	var out map[string]any
+	var st records.Stamps
+	var ok bool
+	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		var e error
+		tx := s.recordTx(p)
+		if out, e = tx.Read(ctx, object, id, fields...); e != nil {
+			return e
+		}
+		st, ok, e = tx.Stamps(ctx, object, id)
+		return e
+	})
+	return out, st, ok, e
+}
+
+// UpdateIf is Update under a precondition checked after the row lock.
+func (s *Store) UpdateIf(ctx context.Context, p Principal, object, id string, data map[string]any, check records.Precondition) error {
+	return s.within(ctx, p, func(s *Store, p Principal) error { return s.recordTx(p).UpdateIf(ctx, object, id, data, check) })
+}
+
+// CatalogEpoch is the tenant catalog's creation time, the Last-Modified of
+// describe answers (G30-14).
+func (s *Store) CatalogEpoch(ctx context.Context, p Principal) (time.Time, error) {
+	var t time.Time
+	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		return s.tx.QueryRow(ctx, "SELECT created_at FROM sc_catalog.settings WHERE tenant_id=$1", p.Tenant).Scan(&t)
+	})
+	return t, e
 }
 
 // Query executes SOQL text through the engine and returns the REST result shape.
@@ -76,6 +111,11 @@ func (s *Store) QueryMore(ctx context.Context, p Principal, locatorPath string, 
 	return out, e
 }
 func (s *Store) Upsert(ctx context.Context, p Principal, key string, data map[string]any) (string, bool, error) {
+	return s.UpsertIf(ctx, p, key, data, nil)
+}
+
+// UpsertIf is Upsert with a precondition on an existing record only.
+func (s *Store) UpsertIf(ctx context.Context, p Principal, key string, data map[string]any, check records.Precondition) (string, bool, error) {
 	for name, v := range data {
 		if strings.EqualFold(name, "Compat_Key__c") && v != nil {
 			switch v.(type) {
@@ -91,7 +131,7 @@ func (s *Store) Upsert(ctx context.Context, p Principal, key string, data map[st
 	var created bool
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		var e error
-		id, created, e = s.recordTx(p).UpsertAccount(ctx, key, data)
+		id, created, e = s.recordTx(p).UpsertAccountIf(ctx, key, data, check)
 		return e
 	})
 	return id, created, e

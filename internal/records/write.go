@@ -317,6 +317,13 @@ func SelectFields(p Principal, object string, fields []string) ([]string, error)
 	return append(names, "Id"), nil
 }
 func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any) (string, bool, error) {
+	return s.UpsertAccountIf(ctx, key, data, nil)
+}
+
+// UpsertAccountIf is UpsertAccount with a precondition on an existing row:
+// check runs after the row is locked and readable, before any write. A new
+// row is created without it (D30-23).
+func (s *Tx) UpsertAccountIf(ctx context.Context, key string, data map[string]any, check Precondition) (string, bool, error) {
 	p := s.principal
 	if _, err := writeAccess(p, "Account", "upsert", data); err != nil {
 		return "", false, err
@@ -370,6 +377,17 @@ func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any)
 		id, err = create(ctx, tx, p, "Account", copyData)
 	} else if err == nil {
 		delete(copyData, "Compat_Key__c")
+		if check != nil {
+			if st, ok, serr := rowStamps(ctx, tx, p, "Account", id, false); serr != nil {
+				return "", false, serr
+			} else if _, edit, aerr := recordAccess(ctx, tx, p, accountObject(p), id, soql.LevelEdit); ok && aerr == nil && edit {
+				if err = check(st); err != nil {
+					return "", false, err
+				}
+			} else if aerr != nil {
+				return "", false, aerr
+			}
+		}
 		err = update(ctx, tx, p, "Account", id, copyData)
 	}
 	if err != nil {
@@ -439,4 +457,9 @@ func fieldWriteAccess(p Principal, o Object, data map[string]any) error {
 		}
 	}
 	return nil
+}
+
+func accountObject(p Principal) Object {
+	o, _ := p.Catalog.Object("Account")
+	return o
 }

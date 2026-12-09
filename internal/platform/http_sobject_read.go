@@ -30,10 +30,17 @@ func serveRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWrit
 	}
 	switch r.Method {
 	case "GET":
-		row, e := s.Read(ctx, p, object, id, restFields(r.URL.Query().Get("fields"))...)
+		row, st, stamped, e := s.ReadStamped(ctx, p, object, id, restFields(r.URL.Query().Get("fields"))...)
 		if e != nil {
 			writeError(w, e)
 			return
+		}
+		if stamped { // the tag is the record's, not the projection's
+			if answer, withETag := notModified(r, recordETag(st.ID, st.System), st.Modified); answer {
+				serveNotModified(w, st, withETag)
+				return
+			}
+			recordHeaders(w, st)
 		}
 		writeJSON(w, 200, row)
 	case "PATCH":
@@ -42,8 +49,10 @@ func serveRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWrit
 			writeError(w, e)
 			return
 		}
-		if e = s.Update(ctx, p, object, id, data); e != nil {
-			writeError(w, e)
+		if e = s.UpdateIf(ctx, p, object, id, data, patchPrecondition(r)); e != nil {
+			if !writePrecondition(w, e) {
+				writeError(w, e)
+			}
 			return
 		}
 		writeJSON(w, 204, nil)
