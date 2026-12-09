@@ -31,7 +31,7 @@ async function run(action: 'undelete' | 'empty') {
     <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
       <button :disabled="state.loading" @click="state.load()">{{ t('app.retry') }}</button>
     </p>
-    <p v-if="state.outcome" role="status">{{ t('recycleBin.result', { done: state.outcome.done, failed: state.outcome.failed }) }}</p>
+    <p v-if="state.outcome" :role="state.outcome.failed ? 'alert' : 'status'">{{ t('recycleBin.result', { done: state.outcome.done, failed: state.outcome.failed }) }}</p>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <div v-if="state.rows.length" class="p-table-wrap">
       <table>
@@ -47,7 +47,7 @@ async function run(action: 'undelete' | 'empty') {
           <td><bdi>{{ label(row.object) }}</bdi></td>
           <td>
             <bdi>{{ row.name || row.id }}</bdi>
-            <p v-if="state.failures[row.id] !== undefined" class="p-error" role="alert">{{ t(failureKey(state.failures[row.id])) }}</p>
+            <p v-if="state.failures[row.id] !== undefined" class="p-error">{{ t(failureKey(state.failures[row.id])) }}</p>
           </td>
           <td>{{ when(row.deletedDate) }}</td>
         </tr></tbody>
