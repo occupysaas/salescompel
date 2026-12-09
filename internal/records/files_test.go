@@ -230,9 +230,37 @@ func TestAttachmentReadFollowsParent(t *testing.T) {
 	if rows := b.query(public, "SELECT Id FROM ContentVersion WHERE Id = '"+own+"'"); len(rows) != 0 {
 		t.Fatal("another user's private file", rows)
 	}
-	// A hidden parent can't take an attachment.
-	if _, err := b.createAs(user, "Attachment", map[string]any{"Name": "x", "ParentId": hidden, "Body": b64("x")}); err == nil {
-		t.Fatal("attachment on a hidden account")
+	// A hidden parent can't take an attachment, and answers exactly as a
+	// missing one (shr-11).
+	_, hiddenErr := b.createAs(user, "Attachment", map[string]any{"Name": "x", "ParentId": hidden, "Body": b64("x")})
+	_, missingErr := b.createAs(user, "Attachment", map[string]any{"Name": "x", "ParentId": testUserID("001000000000FL9"), "Body": b64("x")})
+	if hiddenErr == nil || missingErr == nil || hiddenErr.Error() != missingErr.Error() {
+		t.Fatalf("hidden %v, missing %v", hiddenErr, missingErr)
+	}
+	// Reading a document through a link doesn't let a user add a version.
+	doc := b.version(v)["ContentDocumentId"].(string)
+	if _, err := b.createAs(public, "ContentVersion", map[string]any{"PathOnClient": "n.txt", "VersionData": b64("n"), "ContentDocumentId": doc}); err == nil || !strings.Contains(err.Error(), "INSUFFICIENT_ACCESS") {
+		t.Fatal("reader added a version", err)
+	}
+}
+
+// A user may give a new file to another owner: the links the version makes
+// are the system's, not checked against the writer's access.
+func TestVersionForAnotherOwner(t *testing.T) {
+	b := newFileDB(t)
+	owner := b.standardUser(testUserID("005000000000FL4"), nil).User
+	b.do(func(db database) { // the owner holds their profile's permissions
+		if _, err := db.Exec(b.ctx, `INSERT INTO sc_setup.permission_set_assignments(id,tenant_id,assignee_id,permission_set_id)
+ SELECT $3,u.tenant_id,u.id,p.permission_set_id FROM sc_setup.users u JOIN sc_setup.profiles p ON p.tenant_id=u.tenant_id AND p.id=u.profile_id WHERE u.tenant_id=$1 AND u.id=$2`,
+			b.p.Tenant, owner, testUserID("0Pa000000000FL4")); err != nil {
+			b.t.Fatal(err)
+		}
+	})
+	user := b.standardUser(testUserID("005000000000FL3"), map[string]string{"Account": metadata.AccessNone})
+	v := b.mustCreateAs(user, "ContentVersion", map[string]any{"PathOnClient": "g.txt", "VersionData": b64("g"), "OwnerId": owner})
+	doc := b.version(v)["ContentDocumentId"].(string)
+	if n := b.count("SELECT count(*) FROM public.content_document_links WHERE tenant_id=$1 AND content_document_id=$2 AND linked_entity_id=$3", doc, owner); n != 1 {
+		t.Fatal("owner link", n)
 	}
 }
 

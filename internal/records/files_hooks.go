@@ -149,6 +149,9 @@ func versionAfter(ctx context.Context, db database, p Principal, op, id string, 
 	}
 	owner, _ := row["OwnerId"].(string)
 	fpl, _ := row["FirstPublishLocationId"].(string)
+	// The links are the system's: the version's own lookups were checked,
+	// and the writer may not read a document given to another owner yet.
+	ctx = context.WithValue(ctx, systemWriteKey{}, true)
 	if owner != "" {
 		if _, err := create(ctx, db, p, "ContentDocumentLink", map[string]any{"ContentDocumentId": doc, "LinkedEntityId": owner, "ShareType": "I", "Visibility": "AllUsers"}); err != nil {
 			return err
@@ -160,4 +163,13 @@ func versionAfter(ctx context.Context, db database, p Principal, op, id string, 
 		}
 	}
 	return nil
+}
+
+// systemWriteKey marks the writes a hook makes on the system's behalf, which
+// skip the writer's lookup access checks.
+type systemWriteKey struct{}
+
+func systemWrite(ctx context.Context) bool {
+	v, _ := ctx.Value(systemWriteKey{}).(bool)
+	return v
 }

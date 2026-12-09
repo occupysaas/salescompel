@@ -172,7 +172,7 @@ func removeLooseChildren(ctx context.Context, db database, p Principal, set binS
 // can point at, or no live row. It has no foreign key to do that.
 func checkPolymorphic(ctx context.Context, db database, p Principal, target Object, found bool, id string) error {
 	if !found {
-		return invalid("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id")
+		return errUnavailableReference()
 	}
 	var exists bool
 	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+target.TableSQL()+" WHERE tenant_id=$1 AND id=$2)", p.Tenant, id).Scan(&exists); err != nil {
@@ -188,5 +188,12 @@ func checkPolymorphic(ctx context.Context, db database, p Principal, target Obje
 			return entityIsDeleted(400)
 		}
 	}
-	return invalid("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id")
+	return errUnavailableReference()
+}
+
+// errUnavailableReference is checkLookups' answer for a hidden record; a
+// missing polymorphic target answers the same, so the two can't be told
+// apart (shr-11).
+func errUnavailableReference() error {
+	return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 }
