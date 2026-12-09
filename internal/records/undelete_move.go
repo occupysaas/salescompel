@@ -47,7 +47,7 @@ func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error 
 			return err
 		}
 	}
-	if err = dropBinRows(ctx, db, p, roots, set); err != nil {
+	if err = dropBinRows(ctx, db, p, roots, set, false); err != nil {
 		return err
 	}
 	applied, err := applyLinks(ctx, db, p, set, links)
@@ -92,15 +92,23 @@ func binRows(ctx context.Context, db database, p Principal, roots []string) (bin
 	return set, dbError(err)
 }
 
-// dropBinRows deletes the bin rows of roots.
-func dropBinRows(ctx context.Context, db database, p Principal, roots []string, set binSet) error {
+// dropBinRows deletes the bin rows of roots. With purge they are physically
+// removed (Empty Recycle Bin): getDeleted's earliestDateAvailable moves past
+// them. Without, they were restored and exist again.
+func dropBinRows(ctx context.Context, db database, p Principal, roots []string, set binSet, purge bool) error {
 	for _, name := range set.objects() {
 		o, err := p.Catalog.Object(name)
 		if err != nil {
 			return err
 		}
-		if _, err = db.Exec(ctx, "DELETE FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots); err != nil {
-			return dbError(err)
+		if purge {
+			_, err = removeBinRows(ctx, db, p, o, roots)
+		} else {
+			_, err = db.Exec(ctx, "DELETE FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots)
+			err = dbError(err)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil

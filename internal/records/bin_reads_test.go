@@ -164,6 +164,11 @@ func TestDeletedInvisible(t *testing.T) {
 			return map[string]any{"QuoteId": quote, "PricebookEntryId": entry, "Quantity": num("1"), "UnitPrice": num("10")}
 		}, parent: "Quote", parentID: quote, through: "QuoteId"},
 	}
+	// A custom object has the bin twin that the upgrade or createBinTable gave it.
+	if _, err := metadata.CreateObject(r.ctx, r.pool, r.p.Tenant, metadata.ObjectInput{Name: "Probe__c", Label: "Probe", PluralLabel: "Probes"}); err != nil {
+		t.Fatal(err)
+	}
+	targets["Probe__c"] = target{data: func(s string) map[string]any { return map[string]any{"Name": s} }}
 	var snap metadata.Snapshot
 	r.within(func(_ pgx.Tx, _ *records.Tx, _ policy.ExecutionContext, s metadata.Snapshot) { snap = s })
 	for _, o := range snap.Objects {

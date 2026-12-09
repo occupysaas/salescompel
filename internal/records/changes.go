@@ -21,6 +21,14 @@ type DeletedRecord struct {
 // replicationWindow is how far back start may reach (D30-18).
 const replicationWindow = 30 * 24 * time.Hour
 
+// maxTransactionLag bounds how long a write can be in flight: every request
+// runs under a 15-second context (platform.timeBound) and its rollback under
+// 5 more, so a transaction that began at t is visible by t+20s or never.
+// Audit stamps are the transaction's start time, but a row is visible only at
+// commit, so latestDateCovered stays this far behind now: a change committed
+// later cannot carry a stamp before it (D30-19). A design choice.
+const maxTransactionLag = 30 * time.Second
+
 func replicationDate(msg string) error {
 	return invalid("INVALID_REPLICATION_DATE", msg)
 }
@@ -29,7 +37,7 @@ func replicationDate(msg string) error {
 // D30-19) and returns the object, the earliestDateAvailable, the
 // latestDateCovered, and whether the range can hold rows. Comparisons run on
 // whole seconds (D30-08).
-func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Time) (o Object, earliest, latest time.Time, rows bool, err error) {
+func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Time, deleted bool) (o Object, earliest, latest time.Time, rows bool, err error) {
 	p := t.principal
 	o, err = p.Catalog.Object(object)
 	if err != nil || !Readable(p, o.Name) {
@@ -48,6 +56,22 @@ func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Tim
 	if created != nil {
 		earliest = created.UTC().Truncate(time.Minute)
 	}
+	if deleted {
+		// Rows the bin has physically removed cannot be listed: start must
+		// lie after the latest of them. One minute past the floor of the mark
+		// is above the mark itself, so a start at the reported value misses
+		// no removed row.
+		var through *time.Time
+		err = t.db.QueryRow(ctx, "SELECT purged_through FROM sc_setup.bin_purged WHERE tenant_id=$1 AND object_name=$2", p.Tenant, o.Name).Scan(&through)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return o, earliest, latest, false, dbError(err)
+		}
+		if through != nil {
+			if after := through.UTC().Truncate(time.Minute).Add(time.Minute); after.After(earliest) {
+				earliest = after
+			}
+		}
+	}
 	start, end = start.Truncate(time.Second), end.Truncate(time.Second)
 	switch {
 	case start.Before(now.Truncate(time.Second).Add(-replicationWindow)):
@@ -56,8 +80,8 @@ func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Tim
 		return o, earliest, latest, false, replicationDate("startDate before org replication enabled date")
 	}
 	latest = end
-	if now.Before(end) {
-		latest = now
+	if settled := now.Add(-maxTransactionLag); settled.Before(end) {
+		latest = settled
 	}
 	latest = latest.UTC().Truncate(time.Minute)
 	return o, earliest.UTC(), latest, o.Replicateable && start.Before(end), nil
@@ -82,7 +106,7 @@ func rangeSQL(column string, start, end time.Time, add func(any) int) string {
 // [start, end] and that the caller can read, ascending (D30-16), with the
 // latestDateCovered.
 func (t *Tx) Updated(ctx context.Context, object string, start, end time.Time) ([]string, time.Time, error) {
-	o, _, latest, rows, err := t.changeRange(ctx, object, start, end)
+	o, _, latest, rows, err := t.changeRange(ctx, object, start, end, false)
 	if err != nil || !rows {
 		return []string{}, latest, err
 	}
@@ -106,7 +130,7 @@ func (t *Tx) Updated(ctx context.Context, object string, start, end time.Time) (
 // retention (D30-17), ascending by id, with the earliestDateAvailable and the
 // latestDateCovered.
 func (t *Tx) Deleted(ctx context.Context, object string, start, end time.Time) ([]DeletedRecord, time.Time, time.Time, error) {
-	o, earliest, latest, rows, err := t.changeRange(ctx, object, start, end)
+	o, earliest, latest, rows, err := t.changeRange(ctx, object, start, end, true)
 	if err != nil || !rows {
 		return []DeletedRecord{}, earliest, latest, err
 	}

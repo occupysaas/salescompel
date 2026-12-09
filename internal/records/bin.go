@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
@@ -341,18 +342,19 @@ func PurgeBinBatch(ctx context.Context, tx pgx.Tx, p Principal, limit int) (root
 
 // purgeExpired does the purge; the caller holds the tenant's purge lock.
 func purgeExpired(ctx context.Context, db database, p Principal, limit int) (int, int64, error) {
-	var tables []string
+	var objects []Object
 	for _, o := range p.Catalog.Objects {
 		if metadata.Recyclable(o) {
-			tables = append(tables, metadata.BinTableSQL(o))
+			objects = append(objects, o)
 		}
 	}
-	if len(tables) == 0 || limit <= 0 {
+	sort.Slice(objects, func(i, j int) bool { return objects[i].Name < objects[j].Name })
+	if len(objects) == 0 || limit <= 0 {
 		return 0, 0, nil
 	}
-	parts := make([]string, len(tables))
-	for i, t := range tables {
-		parts[i] = "SELECT delete_root,deleted_date FROM " + t + " WHERE tenant_id=$1 AND id=delete_root AND deleted_date<now()-interval '" + binRetention + "'"
+	parts := make([]string, len(objects))
+	for i, o := range objects {
+		parts[i] = "SELECT delete_root,deleted_date FROM " + metadata.BinTableSQL(o) + " WHERE tenant_id=$1 AND id=delete_root AND deleted_date<now()-interval '" + binRetention + "'"
 	}
 	rows, err := db.Query(ctx, "SELECT delete_root FROM ("+strings.Join(parts, " UNION ALL ")+") b ORDER BY deleted_date,delete_root LIMIT $2", p.Tenant, limit)
 	if err != nil {
@@ -363,12 +365,29 @@ func purgeExpired(ctx context.Context, db database, p Principal, limit int) (int
 		return 0, 0, dbError(err)
 	}
 	var removed int64
-	for _, t := range tables {
-		tag, err := db.Exec(ctx, "DELETE FROM "+t+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots)
+	for _, o := range objects {
+		n, err := removeBinRows(ctx, db, p, o, roots)
 		if err != nil {
-			return 0, 0, dbError(err)
+			return 0, 0, err
 		}
-		removed += tag.RowsAffected()
+		removed += n
 	}
 	return len(roots), removed, nil
+}
+
+// removeBinRows physically deletes the bin rows of roots from o's bin table
+// and raises the object's purged-through mark (D30-19) to the latest
+// deleted_date among them, in the same transaction. It returns the number of
+// rows removed.
+func removeBinRows(ctx context.Context, db database, p Principal, o Object, roots []string) (int64, error) {
+	var n int64
+	var through *time.Time
+	err := db.QueryRow(ctx, "WITH d AS (DELETE FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND delete_root=ANY($2) RETURNING deleted_date) SELECT count(*),max(deleted_date) FROM d",
+		p.Tenant, roots).Scan(&n, &through)
+	if err != nil || through == nil {
+		return n, dbError(err)
+	}
+	_, err = db.Exec(ctx, `INSERT INTO sc_setup.bin_purged(tenant_id,object_name,purged_through) VALUES($1,$2,$3)
+ ON CONFLICT (tenant_id,object_name) DO UPDATE SET purged_through=GREATEST(sc_setup.bin_purged.purged_through,EXCLUDED.purged_through)`, p.Tenant, o.Name, *through)
+	return n, dbError(err)
 }

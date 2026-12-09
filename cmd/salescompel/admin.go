@@ -33,11 +33,11 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		}
 		daily := 0
 		if v := os.Getenv("SALESCOMPEL_DAILY_API_REQUESTS"); v != "" {
-			n, e := strconv.Atoi(v)
+			n, e := strconv.ParseInt(v, 10, 32)
 			if e != nil || n <= 0 {
-				return errors.New("SALESCOMPEL_DAILY_API_REQUESTS must be a positive integer")
+				return errors.New("SALESCOMPEL_DAILY_API_REQUESTS must be a positive integer below 2147483648")
 			}
-			daily = n
+			daily = int(n)
 		}
 		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), metadata.OrgDefaults{
 			TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE"), DailyAPIRequests: daily})

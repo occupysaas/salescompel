@@ -1,9 +1,9 @@
 -- Plan 30. Record lifecycle storage for the record tables that exist now:
 -- the shared standard tables and every custom object's table. Each gains the
 -- audit columns and is_deleted, and a twin in sc_bin with the same columns
--- (no constraints except NOT NULL on tenant_id and id and a cascading foreign
--- key to the tenant, no unique indexes) plus the bin columns. The bin shape
--- lives in two places: here and createBinTable in internal/metadata/bin_ddl.go,
+-- (no constraints except NOT NULL on tenant_id and id, the primary key
+-- (tenant_id, id), and a cascading foreign key to the tenant, no other unique
+-- indexes) plus the bin columns. The bin shape lives in two places: here and createBinTable in internal/metadata/bin_ddl.go,
 -- which builds new custom objects' bin tables. A change to one must change the
 -- other (TestBinTablesMatchLive, TestRecordLifecycleUpgrade).
 CREATE SCHEMA sc_bin AUTHORIZATION salescompel_owner;
@@ -16,7 +16,10 @@ BEGIN
  FOR r IN SELECT c.conrelid::regclass AS rel,c.conname FROM pg_constraint c
   WHERE c.contype='f' AND c.confrelid='public.accounts'::regclass AND c.conrelid IN ('public.contacts'::regclass,'public.opportunities'::regclass)
    AND (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey))=ARRAY['account_id','tenant_id'] LOOP
-  EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE CASCADE',r.rel,r.conname,r.conname);
+  EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I FOREIGN KEY(tenant_id,account_id) REFERENCES public.accounts(tenant_id,id) ON DELETE CASCADE NOT VALID',r.rel,r.conname,r.conname);
+  -- Validated apart: the scan holds only a SHARE UPDATE EXCLUSIVE lock, not the
+  -- exclusive lock the constraint switch takes.
+  EXECUTE format('ALTER TABLE %s VALIDATE CONSTRAINT %I',r.rel,r.conname);
  END LOOP;
 END $$;
 
@@ -133,3 +136,19 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON sc_setup.api_usage TO salescompel_records;
 -- getDeleted (D30-19). Tenants that exist now get the time of this upgrade,
 -- which is when replication of changes became available to them.
 ALTER TABLE sc_catalog.settings ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+
+-- What the recycle bin has physically removed (D30-19): per tenant and
+-- object, the latest deleted_date among rows a purge or Empty Recycle Bin
+-- took out of the bin. getDeleted refuses a start before it, as
+-- earliestDateAvailable, because the removed rows can no longer be listed.
+CREATE TABLE sc_setup.bin_purged(
+ tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ object_name text NOT NULL,
+ purged_through timestamptz NOT NULL,
+ PRIMARY KEY(tenant_id,object_name)
+);
+ALTER TABLE sc_setup.bin_purged OWNER TO salescompel_owner;
+ALTER TABLE sc_setup.bin_purged ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sc_setup.bin_purged FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON sc_setup.bin_purged USING(tenant_id=nullif(current_setting('salescompel.tenant_id',true),'')) WITH CHECK(tenant_id=nullif(current_setting('salescompel.tenant_id',true),''));
+GRANT SELECT,INSERT,UPDATE,DELETE ON sc_setup.bin_purged TO salescompel_records;

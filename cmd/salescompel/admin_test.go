@@ -170,7 +170,7 @@ func TestOrgSetDailyApiRequests(t *testing.T) {
 	if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != 100000 {
 		t.Fatal(e, read())
 	}
-	for _, bad := range []string{"0", "-5", "abc", "1.5"} {
+	for _, bad := range []string{"0", "-5", "abc", "1.5", "2147483648"} {
 		t.Setenv("SALESCOMPEL_DAILY_API_REQUESTS", bad)
 		if e := dispatch([]string{"org", "set"}, &out); e == nil || read() != 100000 {
 			t.Fatalf("%q accepted: %v %d", bad, e, read())

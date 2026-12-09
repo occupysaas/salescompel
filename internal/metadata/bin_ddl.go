@@ -9,8 +9,8 @@ import (
 
 // Every record table has a twin in schema sc_bin with the same name: the
 // live columns in the same types, without constraints other than NOT NULL on
-// tenant_id and id and a cascading foreign key to the tenant, plus the bin
-// columns. The functions here own every DDL change to a record table and
+// tenant_id and id, the primary key (tenant_id, id) and a cascading foreign
+// key to the tenant, plus the bin columns. The functions here own every DDL change to a record table and
 // apply it to both tables in the caller's transaction. Migration 20
 // (0020_record_lifecycle.sql) builds the same shape for the tables that
 // existed before it: a change to createBinTable must change it there too.

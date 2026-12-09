@@ -77,7 +77,7 @@ func (t *Tx) EmptyRecycleBin(ctx context.Context, ids []string) ([]BinResult, er
 		if err != nil {
 			return err
 		}
-		return dropBinRows(ctx, db, t.principal, []string{r.id}, set)
+		return dropBinRows(ctx, db, t.principal, []string{r.id}, set, true)
 	})
 }
 
