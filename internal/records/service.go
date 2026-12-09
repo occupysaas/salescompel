@@ -2,10 +2,12 @@ package records
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/contract"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/recentviews"
@@ -87,10 +89,20 @@ func (t *Tx) QueryColumns(ctx context.Context, text string, opt soql.Options) (s
 func (t *Tx) QueryMore(ctx context.Context, locatorPath string, batch int) (soql.Result, error) {
 	locator, offset, err := soql.ParseLocatorPath(locatorPath)
 	if err != nil {
-		return soql.Result{}, err
+		return soql.Result{}, badLocator(err, locatorPath)
 	}
 	res, err := soql.NextPage(ctx, t.db, t.execution, t.catalog, locator, offset, batch)
-	return t.recordViews(ctx, res, err)
+	return t.recordViews(ctx, res, badLocator(err, locatorPath))
+}
+
+// badLocator names the rejected locator path in the message, as Salesforce
+// does: "bad id <locator>". Other errors pass through. D30-15
+func badLocator(err error, path string) error {
+	var api *contract.APIError
+	if errors.As(err, &api) && api.Code == "INVALID_QUERY_LOCATOR" {
+		return contract.Invalid("INVALID_QUERY_LOCATOR", "bad id "+path)
+	}
+	return err
 }
 func DBError(err error) error { return dbError(err) }
 func CanonicalFields(p Principal, object string, data map[string]any) (map[string]any, error) {

@@ -34,10 +34,15 @@ func (s *Store) Read(ctx context.Context, p Principal, object, id string, fields
 
 // Query executes SOQL text through the engine and returns the REST result shape.
 func (s *Store) Query(ctx context.Context, p Principal, text string, batch int) (soqleng.Result, error) {
+	return s.queryOpt(ctx, p, text, batch, false)
+}
+
+// queryOpt is Query, reading live and recycle-bin rows when all is set.
+func (s *Store) queryOpt(ctx context.Context, p Principal, text string, batch int, all bool) (soqleng.Result, error) {
 	var out soqleng.Result
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		var e error
-		out, e = s.recordTx(p).Query(ctx, text, soqleng.Options{BatchSize: batch})
+		out, e = s.recordTx(p).Query(ctx, text, soqleng.Options{BatchSize: batch, IncludeDeleted: all})
 		return e
 	})
 	return out, e
@@ -46,11 +51,15 @@ func (s *Store) Query(ctx context.Context, p Principal, text string, batch int) 
 // QueryColumns executes SOQL text and returns REST column metadata alongside
 // the result. Single engine path for columns=true requests.
 func (s *Store) QueryColumns(ctx context.Context, p Principal, text string, batch int) (soqleng.Result, []map[string]any, error) {
+	return s.queryColumnsOpt(ctx, p, text, batch, false)
+}
+
+func (s *Store) queryColumnsOpt(ctx context.Context, p Principal, text string, batch int, all bool) (soqleng.Result, []map[string]any, error) {
 	var out soqleng.Result
 	var md []map[string]any
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		var e error
-		out, md, e = s.recordTx(p).QueryColumns(ctx, text, soqleng.Options{BatchSize: batch})
+		out, md, e = s.recordTx(p).QueryColumns(ctx, text, soqleng.Options{BatchSize: batch, IncludeDeleted: all})
 		return e
 	})
 	return out, md, e

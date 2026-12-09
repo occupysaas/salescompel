@@ -84,6 +84,7 @@ func NextPage(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap
 	if err != nil {
 		return Result{}, invalidLocator()
 	}
+	bound.IncludeDeleted = stored.IncludeDeleted
 	if bound.Aggregate || bound.CountOnly || bound.Offset != nil {
 		return Result{}, invalidLocator()
 	}

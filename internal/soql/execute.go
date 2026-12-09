@@ -29,6 +29,8 @@ type Options struct {
 	Now         Clock
 	// User owns any locator the first page stores.
 	User string
+	// IncludeDeleted reads live and recycle-bin rows (queryAll).
+	IncludeDeleted bool
 }
 
 // Run parses, binds, compiles and executes a SOQL query.
@@ -63,6 +65,7 @@ func RunBound(ctx context.Context, tx pgx.Tx, bound *Bound, opt Options) (Result
 	copy := *bound
 	copy.RestrictIDs = opt.RestrictIDs
 	copy.RestrictSQL = opt.RestrictSQL
+	copy.IncludeDeleted = opt.IncludeDeleted
 	bound = &copy
 	plan, err := Compile(bound)
 	if err != nil {

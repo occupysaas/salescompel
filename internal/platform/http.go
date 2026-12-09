@@ -305,7 +305,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveRecent(s, ctx, p, w, r, parts)
 			return
 		}
-		if parts[0] == "query" {
+		if parts[0] == "query" || parts[0] == "queryAll" {
 			serveQuery(s, ctx, p, w, r, parts)
 			return
 		}

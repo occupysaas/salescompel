@@ -136,6 +136,8 @@ func executeAggregate(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan) 
 type locatorPlan struct {
 	Query    string `json:"query"`
 	Revision int64  `json:"revision"`
+	// IncludeDeleted keeps the all-rows mode of a queryAll across pages.
+	IncludeDeleted bool `json:"includeDeleted,omitempty"`
 }
 
 // storeLocator inserts a locator and cleans up expired and over-limit rows in
@@ -148,7 +150,7 @@ func storeLocator(ctx context.Context, tx pgx.Tx, bound *Bound, ids []string, us
 	if err != nil {
 		return "", dbErr(err)
 	}
-	payload, err := json.Marshal(locatorPlan{Query: bound.Source, Revision: bound.Revision})
+	payload, err := json.Marshal(locatorPlan{Query: bound.Source, Revision: bound.Revision, IncludeDeleted: bound.IncludeDeleted})
 	if err != nil {
 		return "", dbErr(err)
 	}

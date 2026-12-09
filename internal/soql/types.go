@@ -102,6 +102,9 @@ type Bound struct {
 	// PageIDs restricts execution to one stored locator page, in stored order.
 	// It is a server-side constraint, never derived from user text.
 	PageIDs []string
+	// IncludeDeleted makes the base object read live and recycle-bin rows
+	// (queryAll). It is set by the caller, never by SOQL text.
+	IncludeDeleted bool
 	// Access is the running principal; the compiler adds its sharing
 	// predicate to every table the query reads (Plan 34, shr-10).
 	Access *policy.Principal
