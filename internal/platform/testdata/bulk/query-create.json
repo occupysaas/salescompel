@@ -1,0 +1,149 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/services/data/v65.0/jobs/query",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    },
+    "body": {
+      "operation": "query",
+      "query": "SELECT Id, Name, Description, AnnualRevenue, NumberOfEmployees, Type, IsDeleted, CreatedDate, LastModifiedDate, Owner.Name, Parent.Name FROM Account WHERE Name LIKE 'P32 Obs V%' ORDER BY Name"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "id": "7505g00000Ab046EAA",
+      "operation": "query",
+      "object": "Account",
+      "createdById": "0055g00000Ab002EAA",
+      "createdDate": "2026-12-09T08:41:46.000+0000",
+      "systemModstamp": "2026-12-09T08:41:46.000+0000",
+      "state": "UploadComplete",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 65.0,
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA"
+    }
+  },
+  "variants": [
+    {
+      "case": "queryAll",
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/query",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        },
+        "body": {
+          "operation": "queryAll",
+          "query": "SELECT Id, Name, IsDeleted FROM Account WHERE Name LIKE 'P32 Obs D%'"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab047EAA",
+          "operation": "queryAll",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:42:12.000+0000",
+          "systemModstamp": "2026-12-09T08:42:12.000+0000",
+          "state": "UploadComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      }
+    },
+    {
+      "case": "crlf-pipe",
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/jobs/query",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        },
+        "body": {
+          "operation": "query",
+          "query": "SELECT Id FROM Account LIMIT 1",
+          "lineEnding": "CRLF",
+          "columnDelimiter": "PIPE"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab048EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:42:10.000+0000",
+          "systemModstamp": "2026-12-09T08:42:10.000+0000",
+          "state": "UploadComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "lineEnding": "CRLF",
+          "columnDelimiter": "PIPE"
+        }
+      }
+    },
+    {
+      "case": "sf-cli-v68",
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v68.0/jobs/query",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd",
+          "content-type": "application/json; charset=utf-8",
+          "sforce-call-options": "client=sfdx toolbelt:"
+        },
+        "body": {
+          "query": "SELECT Id, Name FROM Account WHERE Name LIKE 'P32 Obs V%' ORDER BY Name",
+          "operation": "query",
+          "lineEnding": "LF"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab049EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:43:26.000+0000",
+          "systemModstamp": "2026-12-09T08:43:26.000+0000",
+          "state": "UploadComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,485 @@
+{
+  "unknown-header": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : Field name not found : Bogus__c",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Bogus__c\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Bogus__c\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Bogus__c\nP32 Obs M1,x\n"
+    }
+  },
+  "duplicate-header": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : Duplicate field 'Name' found at col: 1",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Name\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Name\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Name\nP32 Obs M2,P32 Obs M2b\n"
+    }
+  },
+  "missing-id-column": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name\n\"\",\"MISSING_ARGUMENT:Id not specified in an update call:--\",\"P32 Obs M3\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name\n"
+    }
+  },
+  "missing-id-column-delete": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : The 'delete' batch must contain only ids",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name\nP32 Obs M3\n"
+    }
+  },
+  "wrong-line-ending-crlf-in-lf": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "ClientInputError : LineEnding is invalid on user data. Current LineEnding setting is LF",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": ""
+    },
+    "failed": {
+      "status": 200,
+      "body": ""
+    },
+    "unprocessed": {
+      "status": 500,
+      "body": "[{\"message\":\"An unexpected error occurred. Please include this ErrorId if you contact support: 000000000-0000 (0)\",\"errorCode\":\"UNKNOWN_EXCEPTION\"}]"
+    }
+  },
+  "wrong-line-ending-lf-in-crlf": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "ClientInputError : LineEnding is invalid on user data. Current LineEnding setting is CRLF",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": ""
+    },
+    "failed": {
+      "status": 200,
+      "body": ""
+    },
+    "unprocessed": {
+      "status": 500,
+      "body": "[{\"message\":\"An unexpected error occurred. Please include this ErrorId if you contact support: 000000000-0000 (0)\",\"errorCode\":\"UNKNOWN_EXCEPTION\"}]"
+    }
+  },
+  "crlf-ok": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\r\n\"0015g00000Ab101EAA\",\"true\",\"P32 Obs M5b\",\"x\"\r\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\r\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\r\n"
+    }
+  },
+  "short-row": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 2,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n\"0015g00000Ab102EAA\",\"true\",\"P32 Obs M6b\",\"x\"\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n\"\",\"INVALID_FIELD:Number of fields in header is different from the row. header = 2 row = 1:--\",\"\",\"\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n"
+    }
+  },
+  "long-row": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 2,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n\"0015g00000Ab103EAA\",\"true\",\"P32 Obs M7b\",\"y\"\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n\"\",\"INVALID_FIELD:Number of fields in header is different from the row. header = 2 row = 3:--\",\"\",\"\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n"
+    }
+  },
+  "unclosed-quote": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : Failed to parse CSV. EOF reached before closing an opened quote",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n\"P32 Obs M8,x\nP32 Obs M8b,y\n"
+    }
+  },
+  "bom": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : Field name not found : ﻿Name",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",﻿Name,Description\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",﻿Name,Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "﻿Name,Description\nn\nP32 Obs M9,x\n"
+    }
+  },
+  "header-only": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n"
+    }
+  },
+  "empty-body": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": ""
+    },
+    "failed": {
+      "status": 200,
+      "body": ""
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "\n"
+    }
+  },
+  "delimiter-mismatch": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "InvalidBatch : Field name not found : Name|Description",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name|Description\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name|Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name|Description\nP32 Obs M10|x\n"
+    }
+  },
+  "pipe-ok": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\"|\"sf__Created\"|Name|Description\n\"0015g00000Ab104EAA\"|\"true\"|\"P32 Obs M10b\"|\"x\"\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\"|\"sf__Error\"|Name|Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name|Description\n"
+    }
+  },
+  "no-trailing-newline": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n\"0015g00000Ab105EAA\",\"true\",\"P32 Obs M11\",\"x\"\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n"
+    }
+  },
+  "blank-line": {
+    "stage": "none",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 2,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description\n\"0015g00000Ab106EAA\",\"true\",\"P32 Obs M12\",\"x\"\n\"0015g00000Ab107EAA\",\"true\",\"P32 Obs M12b\",\"y\"\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description\n"
+    }
+  },
+  "readonly-field": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,CreatedDate\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,CreatedDate\n\"\",\"INVALID_FIELD_FOR_INSERT_UPDATE:Unable to create/update fields: CreatedDate. Please check the security settings of this field and verify that it is read/write for your profile or permission set.:CreatedDate --\",\"P32 Obs M13\",\"2020-01-01T00:00:00.000Z\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,CreatedDate\n"
+    }
+  },
+  "formula-field": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Name,Description,PhotoUrl\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Name,Description,PhotoUrl\n\"\",\"INVALID_FIELD_FOR_INSERT_UPDATE:Unable to create/update fields: PhotoUrl. Please check the security settings of this field and verify that it is read/write for your profile or permission set.:PhotoUrl --\",\"P32 Obs M14\",\"x\",\"y\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Name,Description,PhotoUrl\n"
+    }
+  },
+  "relationship-bad": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",LastName,Account.Name\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",LastName,Account.Name\n\"\",\"INVALID_FIELD:Field name provided, Name is not an External ID or indexed field for Account:--\",\"P32 Obs M15\",\"Nope\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "LastName,Account.Name\n"
+    }
+  },
+  "missing-extid-column": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 1,
+    "numberRecordsFailed": 1,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",LastName\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",LastName\n\"\",\"MISSING_ARGUMENT:Email not specified:--\",\"P32 Obs M16\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "LastName\n"
+    }
+  },
+  "duplicate-external-id": {
+    "stage": "row",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "JobComplete",
+    "errorMessage": null,
+    "numberRecordsProcessed": 2,
+    "numberRecordsFailed": 2,
+    "successful": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Created\",Email,LastName\n"
+    },
+    "failed": {
+      "status": 200,
+      "body": "\"sf__Id\",\"sf__Error\",Email,LastName\n\"\",\"DUPLICATE_VALUE:Duplicate external id specified: p32obs-dx@example.invalid:Email --\",\"p32obs-dx@example.invalid\",\"P32 Obs M17\"\n\"\",\"DUPLICATE_VALUE:Duplicate external id specified: p32obs-dx@example.invalid:Email --\",\"p32obs-dx@example.invalid\",\"P32 Obs M17b\"\n"
+    },
+    "unprocessed": {
+      "status": 200,
+      "body": "Email,LastName\n"
+    }
+  },
+  "wrong-line-ending": {
+    "stage": "job",
+    "putStatus": 201,
+    "patchStatus": 200,
+    "jobState": "Failed",
+    "errorMessage": "ClientInputError : LineEnding is invalid on user data. Current LineEnding setting is LF",
+    "numberRecordsProcessed": 0,
+    "numberRecordsFailed": 0,
+    "successful": {
+      "status": 200,
+      "body": ""
+    },
+    "failed": {
+      "status": 200,
+      "body": ""
+    },
+    "unprocessed": {
+      "status": 500,
+      "body": "[{\"message\":\"An unexpected error occurred. Please include this ErrorId if you contact support: 000000000-0000 (0)\",\"errorCode\":\"UNKNOWN_EXCEPTION\"}]"
+    }
+  }
+}

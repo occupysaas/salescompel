@@ -1,0 +1,154 @@
+{
+  "page1": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results?maxRecords=10",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-encoding": "gzip",
+        "content-type": "text/csv",
+        "sforce-numberofrecords": "10",
+        "sforce-locator": "MTA6MEdhNWcwMDAwMEFiQ2RFQUFT"
+      },
+      "body": "\"Id\",\"Name\"\n\"0015g00000Ab057EAA\",\"P32 Obs AB0\"\n\"0015g00000Ab058EAA\",\"P32 Obs AB1\"\n\"0015g00000Ab059EAA\",\"P32 Obs AB10\"\n\"0015g00000Ab060EAA\",\"P32 Obs AB11\"\n\"0015g00000Ab061EAA\",\"P32 Obs AB12\"\n\"0015g00000Ab062EAA\",\"P32 Obs AB13\"\n\"0015g00000Ab063EAA\",\"P32 Obs AB14\"\n\"0015g00000Ab064EAA\",\"P32 Obs AB15\"\n\"0015g00000Ab065EAA\",\"P32 Obs AB16\"\n\"0015g00000Ab066EAA\",\"P32 Obs AB17\"\n"
+    }
+  },
+  "page2": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results?maxRecords=10&locator=MTA6MEdhNWcwMDAwMEFiQ2RFQUFT",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-encoding": "gzip",
+        "content-type": "text/csv",
+        "sforce-numberofrecords": "10",
+        "sforce-locator": "MjA6MEdhNWcwMDAwMEFiQ2RFQUFT"
+      },
+      "body": "\"Id\",\"Name\"\n\"0015g00000Ab067EAA\",\"P32 Obs AB18\"\n\"0015g00000Ab068EAA\",\"P32 Obs AB19\"\n\"0015g00000Ab069EAA\",\"P32 Obs AB2\"\n\"0015g00000Ab070EAA\",\"P32 Obs AB20\"\n\"0015g00000Ab071EAA\",\"P32 Obs AB21\"\n\"0015g00000Ab072EAA\",\"P32 Obs AB22\"\n\"0015g00000Ab073EAA\",\"P32 Obs AB23\"\n\"0015g00000Ab074EAA\",\"P32 Obs AB24\"\n\"0015g00000Ab075EAA\",\"P32 Obs AB25\"\n\"0015g00000Ab076EAA\",\"P32 Obs AB26\"\n"
+    }
+  },
+  "bad-locator": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results?locator=bG9jYXRvcg",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "body": [
+        {
+          "errorCode": "INVALID_QUERY_VALUE",
+          "message": "Query parameter 'locator' has invalid value: zzzz"
+        }
+      ]
+    }
+  },
+  "max-records-zero": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results?maxRecords=0",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "body": [
+        {
+          "errorCode": "INVALID_QUERY_VALUE",
+          "message": "'maxRecords' needs to be greater than 0 but was <0>"
+        }
+      ]
+    }
+  },
+  "result-pages": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/resultPages",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-encoding": "gzip",
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "body": {
+        "done": true,
+        "nextRecordsUrl": null,
+        "resultPages": [
+          {
+            "resultUrl": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results?locator=MDowR2FpODAwMDAwMk1wa0hDQVM"
+          }
+        ]
+      }
+    }
+  },
+  "simple-salesforce-page1": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab077EAA/results?maxRecords=1",
+      "headers": {
+        "accept-encoding": "gzip, deflate, zstd",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-encoding": "gzip",
+        "content-type": "text/csv",
+        "sforce-numberofrecords": "1",
+        "sforce-locator": "MTowR2E1ZzAwMDAwQWJDZEVBQVM"
+      },
+      "body": "\"Id\",\"Name\"\n\"0015g00000Ab078EAA\",\"P32 Obs SS1\"\n"
+    }
+  },
+  "results-after-delete": {
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA/results",
+      "headers": {
+        "accept-encoding": "gzip, deflate, br",
+        "content-type": "application/json"
+      }
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "body": [
+        {
+          "errorCode": "NOT_FOUND",
+          "message": "The requested resource does not exist"
+        }
+      ]
+    }
+  }
+}

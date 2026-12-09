@@ -1,0 +1,158 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/services/data/v65.0/jobs/ingest",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "done": true,
+      "records": [
+        {
+          "id": "7505g00000Ab011EAA",
+          "operation": "upsert",
+          "object": "Contact",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:38:39.000+0000",
+          "systemModstamp": "2026-12-09T08:38:51.000+0000",
+          "state": "JobComplete",
+          "externalIdFieldName": "Email",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        },
+        {
+          "id": "7505g00000Ab012EAA",
+          "operation": "insert",
+          "object": "Contact",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:38:29.000+0000",
+          "systemModstamp": "2026-12-09T08:38:33.000+0000",
+          "state": "Failed",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        },
+        {
+          "id": "7505g00000Ab013EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:21:51.000+0000",
+          "systemModstamp": "2026-12-09T08:21:58.000+0000",
+          "state": "JobComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        }
+      ],
+      "nextRecordsUrl": null
+    },
+    "note": "records trimmed to 3; the org returned every job"
+  },
+  "variants": [
+    {
+      "case": "filtered-v2ingest-trimmed",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest?jobType=V2Ingest&isPkChunkingEnabled=false",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "done": true,
+          "records": [
+            {
+              "id": "7505g00000Ab011EAA",
+              "operation": "upsert",
+              "object": "Contact",
+              "createdById": "0055g00000Ab002EAA",
+              "createdDate": "2026-12-09T08:38:39.000+0000",
+              "systemModstamp": "2026-12-09T08:38:51.000+0000",
+              "state": "JobComplete",
+              "externalIdFieldName": "Email",
+              "concurrencyMode": "Parallel",
+              "contentType": "CSV",
+              "apiVersion": 65.0,
+              "jobType": "V2Ingest",
+              "lineEnding": "LF",
+              "columnDelimiter": "COMMA"
+            }
+          ],
+          "nextRecordsUrl": null
+        }
+      }
+    },
+    {
+      "case": "filtered-empty",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest?isPkChunkingEnabled=true",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "done": true,
+          "nextRecordsUrl": null,
+          "records": []
+        }
+      }
+    },
+    {
+      "case": "bad-query-locator",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest?queryLocator=zzz",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": [
+          {
+            "errorCode": "INVALID_QUERY_VALUE",
+            "message": "Query locator value invalid"
+          }
+        ]
+      }
+    }
+  ]
+}

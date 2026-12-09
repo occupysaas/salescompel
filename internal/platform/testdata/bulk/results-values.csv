@@ -1,0 +1,6 @@
+"sf__Id","sf__Created",Name,Description,AnnualRevenue,NumberOfEmployees,Type,Phone,Website
+"0015g00000Ab081EAA","true","P32 Obs V1","multi
+line, ""quoted""","1234567.5","42","Customer","555-0100","https://example.invalid"
+"0015g00000Ab082EAA","true","P32 Obs V2","","","","","",""
+"0015g00000Ab083EAA","true","P32 Obs V3","","1000.0","7","Prospect","",""
+"0015g00000Ab084EAA","true","P32 Obs V4","é ü 日本","-5.25","0","Other","",""

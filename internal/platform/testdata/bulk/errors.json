@@ -1,0 +1,823 @@
+[
+  {
+    "case": "unknown-job",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab001EAA",
+      "body": null
+    }
+  },
+  {
+    "case": "unknown-job-malformed-id",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest/abc",
+      "body": null
+    }
+  },
+  {
+    "case": "unknown-job-query",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab001EAA",
+      "body": null
+    }
+  },
+  {
+    "case": "unknown-job-results",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab001EAA/successfulResults/",
+      "body": null
+    }
+  },
+  {
+    "case": "unknown-job-upload",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "PUT",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab001EAA/batches",
+      "body": "Name\nx\n"
+    }
+  },
+  {
+    "case": "unknown-job-patch",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab001EAA",
+      "body": {
+        "state": "UploadComplete"
+      }
+    }
+  },
+  {
+    "case": "unknown-job-delete",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "DELETE",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab001EAA",
+      "body": {}
+    }
+  },
+  {
+    "case": "bad-state-change",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Job State cannot be update to 'JobComplete",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "JobComplete"
+      }
+    },
+    "note": "the message lacks its closing quote, as observed"
+  },
+  {
+    "case": "bad-state-change-inprogress",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Job State cannot be update to 'InProgress",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "InProgress"
+      }
+    }
+  },
+  {
+    "case": "bad-state-change-failed",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Job State cannot be update to 'Failed",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "Failed"
+      }
+    }
+  },
+  {
+    "case": "bad-state-change-open",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Job State cannot be update to 'Open",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "Open"
+      }
+    }
+  },
+  {
+    "case": "bad-state-value",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Value does not match expected type at [line:1, column:2]",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "Foo"
+      }
+    }
+  },
+  {
+    "case": "close-twice",
+    "observed": true,
+    "status": 400,
+    "errorCode": "CLIENTINPUTERROR",
+    "message": "You can only update 'Open' jobs to have 'UploadComplete' status.",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab003EAA",
+      "body": {
+        "state": "UploadComplete"
+      }
+    }
+  },
+  {
+    "case": "close-without-upload",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "Could not find content for job: <7505g00000Ab002>, try doing 'PUT' on 'contentUrl' corresponding to this job and once upload finished use 'PATCH' to mark Job as 'UploadComplete'",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab002EAA",
+      "body": {
+        "state": "UploadComplete"
+      }
+    }
+  },
+  {
+    "case": "abort-completed-ingest",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Aborting already Completed Job not allowed",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab003EAA",
+      "body": {
+        "state": "Aborted"
+      }
+    }
+  },
+  {
+    "case": "abort-completed-query",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Aborting already Completed Job not allowed",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab004EAA",
+      "body": {
+        "state": "Aborted"
+      }
+    }
+  },
+  {
+    "case": "patch-empty-body",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "Job state not specified",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab005EAA",
+      "body": {}
+    }
+  },
+  {
+    "case": "patch-unknown-property",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Unrecognized field \"foo\" at [line:1, column:30]",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab005EAA",
+      "body": {
+        "state": "Aborted",
+        "foo": 1
+      }
+    }
+  },
+  {
+    "case": "upload-when-closed",
+    "observed": true,
+    "status": 400,
+    "errorCode": "BULK_API_ERROR",
+    "message": "Failed to create batch, since the Job is not Open. Current job state is 'InProgress'",
+    "request": {
+      "method": "PUT",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab003EAA/batches",
+      "body": "Name\nP32 Obs D3\n"
+    }
+  },
+  {
+    "case": "upload-when-complete",
+    "observed": true,
+    "status": 400,
+    "errorCode": "BULK_API_ERROR",
+    "message": "Failed to create batch, since the Job is not Open. Current job state is 'JobComplete'",
+    "request": {
+      "method": "PUT",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab003EAA/batches",
+      "body": "Name\nP32 Obs D3\n"
+    }
+  },
+  {
+    "case": "second-upload",
+    "observed": true,
+    "status": 400,
+    "errorCode": "BULK_API_ERROR",
+    "message": "Found multiple contents for job: <7505g00000Ab003>, please 'Close' / 'Abort' / 'Delete' the current Job then create a new Job and make sure you only do 'PUT' once on a given Job.",
+    "request": {
+      "method": "PUT",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab003EAA/batches",
+      "body": "Name\nP32 Obs D2\n"
+    }
+  },
+  {
+    "case": "upload-wrong-content-type",
+    "observed": true,
+    "status": 409,
+    "errorCode": "BULK_API_ERROR",
+    "message": "Wrong content-type for batch (application/json), job is of type: text/csv",
+    "request": {
+      "method": "PUT",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab006EAA/batches",
+      "body": "Name\nP32 Obs X\n"
+    }
+  },
+  {
+    "case": "bad-delimiter",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Value does not match expected type at [line:1, column:44]",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert",
+        "columnDelimiter": "COLON"
+      }
+    }
+  },
+  {
+    "case": "bad-line-ending",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Value does not match expected type at [line:1, column:44]",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert",
+        "lineEnding": "CR"
+      }
+    }
+  },
+  {
+    "case": "bad-operation",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Invalid value: 'merge' supplied for property: 'operation'",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "merge"
+      }
+    }
+  },
+  {
+    "case": "bad-operation-case",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Invalid value: 'INSERT' supplied for property: 'operation'",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "INSERT"
+      }
+    }
+  },
+  {
+    "case": "no-operation",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Operation not specified",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account"
+      }
+    }
+  },
+  {
+    "case": "no-object",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Object not specified",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "operation": "insert"
+      }
+    }
+  },
+  {
+    "case": "bad-object",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Unable to find object: Nope__c",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Nope__c",
+        "operation": "insert"
+      }
+    }
+  },
+  {
+    "case": "non-writable-object",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : No create access for object:AccountHistory",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "AccountHistory",
+        "operation": "insert"
+      }
+    }
+  },
+  {
+    "case": "bad-content-type",
+    "observed": true,
+    "status": 400,
+    "errorCode": "UNSUPPORTEDCONTENTTYPE",
+    "message": "UnsupportedContentType : JSON is not a valid Content-Type",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert",
+        "contentType": "JSON"
+      }
+    }
+  },
+  {
+    "case": "bad-external-id-field",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Field name provided, Nope__c does not match an External ID for Contact",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Contact",
+        "operation": "upsert",
+        "externalIdFieldName": "Nope__c"
+      }
+    },
+    "note": "upsert on a field that does not exist"
+  },
+  {
+    "case": "external-id-not-indexed",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Field name provided, LastName does not match an External ID, Salesforce Id, or indexed field for Contact",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Contact",
+        "operation": "upsert",
+        "externalIdFieldName": "LastName"
+      }
+    }
+  },
+  {
+    "case": "upsert-without-external-id",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : External ID was blank for Contact. An External ID must be specified for upsert.",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Contact",
+        "operation": "upsert"
+      }
+    }
+  },
+  {
+    "case": "unknown-job-property",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Unrecognized field \"foo\" at [line:1, column:54]",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert",
+        "foo": "bar"
+      }
+    }
+  },
+  {
+    "case": "bad-assignment-rule",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "InvalidJob : Invalid assignment rule id: 01Q5g00000AAAAAAAA",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert",
+        "assignmentRuleId": "01Q5g00000AAAAAAAA"
+      }
+    }
+  },
+  {
+    "case": "hard-delete-not-permitted",
+    "observed": true,
+    "status": 400,
+    "errorCode": "FEATURENOTENABLED",
+    "message": "FeatureNotEnabled : hardDelete operation requires special user profile permission, please contact your system administrator",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "hardDelete"
+      }
+    },
+    "note": "this user lacks the Bulk API Hard Delete permission"
+  },
+  {
+    "case": "invalid-json",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Unrecognized token 'not': was expecting 'null', 'true', 'false' or NaN at [line:1, column:5]",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": "not json"
+    }
+  },
+  {
+    "case": "wrong-request-content-type",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "MediaType of 'text/plain' is not supported by this resource",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/ingest",
+      "body": {
+        "object": "Account",
+        "operation": "insert"
+      }
+    }
+  },
+  {
+    "case": "delete-open-job",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Error encountered when deleting the job because the job is not terminated",
+    "request": {
+      "method": "DELETE",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab007EAA",
+      "body": {}
+    }
+  },
+  {
+    "case": "bad-soql",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "Query parsing error: unexpected token: 'SELEC'",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELEC Id FROM Account"
+      }
+    }
+  },
+  {
+    "case": "bad-soql-field",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "\nSELECT Nope__c FROM Account\n       ^\nERROR at Row:1:Column:8\nNo such column 'Nope__c' on entity 'Account'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name. Please reference your WSDL or the describe call for the appropriate names.",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Nope__c FROM Account"
+      }
+    }
+  },
+  {
+    "case": "bad-soql-object",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "\nSELECT Id FROM Nope__c\n               ^\nERROR at Row:1:Column:16\nsObject type 'Nope__c' is not supported. If you are attempting to use a custom object, be sure to append the '__c' after the entity name. Please reference your WSDL or the describe call for the appropriate names.",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Id FROM Nope__c"
+      }
+    }
+  },
+  {
+    "case": "child-subquery",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Aggregate Relationships not supported in Bulk V2 Query with CSV content type",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Id, (SELECT Id FROM Contacts) FROM Account WHERE Name LIKE 'P32 Obs V%'"
+      }
+    },
+    "note": "refused at job creation"
+  },
+  {
+    "case": "aggregate-count",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "COUNT not supported in Bulk Query",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT COUNT() FROM Account WHERE Name LIKE 'P32 Obs%'"
+      }
+    }
+  },
+  {
+    "case": "aggregate-group-by",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Aggregate Relationships not supported in Bulk Query",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Type, COUNT(Id) c, SUM(AnnualRevenue) s FROM Account WHERE Name LIKE 'P32 Obs%' GROUP BY Type"
+      }
+    }
+  },
+  {
+    "case": "soql-offset",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "SOQL OFFSET clause is not supported in Bulk Query",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Id FROM Account WHERE Name LIKE 'P32 Obs%' ORDER BY Id LIMIT 3 OFFSET 1"
+      }
+    }
+  },
+  {
+    "case": "query-bad-operation",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDOPERATION",
+    "message": "insert is not a supported operation",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "insert",
+        "query": "SELECT Id FROM Account"
+      }
+    }
+  },
+  {
+    "case": "query-no-query",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOB",
+    "message": "'query' not specified",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query"
+      }
+    }
+  },
+  {
+    "case": "query-bad-delimiter",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Value does not match expected type at [line:1, column:57]",
+    "request": {
+      "method": "POST",
+      "path": "/services/data/v65.0/jobs/query",
+      "body": {
+        "operation": "query",
+        "query": "SELECT Id FROM Account",
+        "columnDelimiter": "COLON"
+      }
+    }
+  },
+  {
+    "case": "query-bad-locator",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALID_QUERY_VALUE",
+    "message": "Query parameter 'locator' has invalid value: zzzz",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab004EAA/results?locator=zzzz",
+      "body": null
+    }
+  },
+  {
+    "case": "query-max-records-zero",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALID_QUERY_VALUE",
+    "message": "'maxRecords' needs to be greater than 0 but was <0>",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab004EAA/results?maxRecords=0",
+      "body": null
+    }
+  },
+  {
+    "case": "query-state-bad",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALIDJOBSTATE",
+    "message": "Job State cannot be update to 'JobComplete",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab008EAA",
+      "body": {
+        "state": "JobComplete"
+      }
+    }
+  },
+  {
+    "case": "query-state-value",
+    "observed": true,
+    "status": 400,
+    "errorCode": "API_ERROR",
+    "message": "Value does not match expected type at [line:1, column:2]",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab008EAA",
+      "body": {
+        "state": "Foo"
+      }
+    }
+  },
+  {
+    "case": "query-set-uploadcomplete",
+    "observed": true,
+    "status": 400,
+    "errorCode": "CLIENTINPUTERROR",
+    "message": "You can only update 'Open' jobs to have 'UploadComplete' status.",
+    "request": {
+      "method": "PATCH",
+      "path": "/services/data/v65.0/jobs/query/7505g00000Ab009EAA",
+      "body": {
+        "state": "UploadComplete"
+      }
+    }
+  },
+  {
+    "case": "list-bad-locator",
+    "observed": true,
+    "status": 400,
+    "errorCode": "INVALID_QUERY_VALUE",
+    "message": "Query locator value invalid",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest?queryLocator=zzz",
+      "body": null
+    }
+  },
+  {
+    "case": "deleted-job-get",
+    "observed": true,
+    "status": 404,
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab007EAA",
+      "body": null
+    }
+  },
+  {
+    "case": "upload-too-large",
+    "observed": false,
+    "status": 413,
+    "errorCode": null,
+    "message": null,
+    "source": "assumed from the documented limit (150 MB of base64 content per upload; about 100 MB of raw CSV); the org was not sent such a file",
+    "note": "Salesforce documentation was not reachable for the exact status and text; decision D32-13 picks them"
+  },
+  {
+    "case": "unprocessed-after-line-ending-failure",
+    "observed": true,
+    "status": 500,
+    "errorCode": "UNKNOWN_EXCEPTION",
+    "message": "An unexpected error occurred. Please include this ErrorId if you contact support: 000000000-0000 (0)",
+    "request": {
+      "method": "GET",
+      "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab010EAA/unprocessedrecords/",
+      "body": null
+    }
+  }
+]

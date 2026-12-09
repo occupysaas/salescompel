@@ -1,0 +1,175 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/services/data/v65.0/jobs/query/7505g00000Ab046EAA",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "id": "7505g00000Ab046EAA",
+      "operation": "query",
+      "object": "Account",
+      "createdById": "0055g00000Ab002EAA",
+      "createdDate": "2026-12-09T08:41:46.000+0000",
+      "systemModstamp": "2026-12-09T08:41:47.000+0000",
+      "state": "JobComplete",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 65.0,
+      "jobType": "V2Query",
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA",
+      "numberRecordsProcessed": 4,
+      "retries": 0,
+      "totalProcessingTime": 106,
+      "isPkChunkingSupported": false
+    }
+  },
+  "variants": [
+    {
+      "case": "in-progress-sf-v68",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/query/7505g00000Ab050EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd",
+          "sforce-call-options": "client=sfdx toolbelt:"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab050EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:43:34.000+0000",
+          "systemModstamp": "2026-12-09T08:43:34.000+0000",
+          "state": "InProgress",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "jobType": "V2Query",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 0,
+          "retries": 0,
+          "totalProcessingTime": 0,
+          "isPkChunkingSupported": true
+        }
+      }
+    },
+    {
+      "case": "zero-records",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab051EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab051EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:42:21.000+0000",
+          "systemModstamp": "2026-12-09T08:42:28.000+0000",
+          "state": "JobComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Query",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 0,
+          "retries": 0,
+          "totalProcessingTime": 37,
+          "isPkChunkingSupported": true
+        }
+      }
+    },
+    {
+      "case": "paging-job",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab052EAA",
+          "operation": "query",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:42:35.000+0000",
+          "systemModstamp": "2026-12-09T08:42:36.000+0000",
+          "state": "JobComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Query",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 48,
+          "retries": 0,
+          "totalProcessingTime": 113,
+          "isPkChunkingSupported": false
+        }
+      }
+    },
+    {
+      "case": "abort-complete-refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/query/7505g00000Ab052EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        },
+        "body": {
+          "state": "Aborted"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": [
+          {
+            "errorCode": "INVALIDJOBSTATE",
+            "message": "Aborting already Completed Job not allowed"
+          }
+        ]
+      }
+    }
+  ]
+}

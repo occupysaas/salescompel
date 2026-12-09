@@ -1,0 +1,38 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab005EAA",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "id": "7505g00000Ab005EAA",
+      "operation": "insert",
+      "object": "Account",
+      "createdById": "0055g00000Ab002EAA",
+      "createdDate": "2026-12-09T08:25:02.000+0000",
+      "systemModstamp": "2026-12-09T08:25:02.000+0000",
+      "state": "Open",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 65.0,
+      "jobType": "V2Ingest",
+      "contentUrl": "services/data/v65.0/jobs/ingest/7505g00000Ab005EAA/batches",
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA",
+      "retries": 0,
+      "totalProcessingTime": 0,
+      "apiActiveProcessingTime": 0,
+      "apexProcessingTime": 0,
+      "isPkChunkingSupported": false
+    }
+  }
+}

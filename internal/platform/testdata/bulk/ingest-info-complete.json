@@ -1,0 +1,233 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab006EAA",
+    "headers": {
+      "accept-encoding": "gzip, deflate, br",
+      "content-type": "application/json"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-encoding": "gzip",
+      "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+      "id": "7505g00000Ab006EAA",
+      "operation": "insert",
+      "object": "Account",
+      "createdById": "0055g00000Ab002EAA",
+      "createdDate": "2026-12-09T08:24:30.000+0000",
+      "systemModstamp": "2026-12-09T08:24:37.000+0000",
+      "state": "JobComplete",
+      "concurrencyMode": "Parallel",
+      "contentType": "CSV",
+      "apiVersion": 65.0,
+      "jobType": "V2Ingest",
+      "lineEnding": "LF",
+      "columnDelimiter": "COMMA",
+      "numberRecordsProcessed": 3,
+      "numberRecordsFailed": 1,
+      "retries": 0,
+      "totalProcessingTime": 229,
+      "apiActiveProcessingTime": 132,
+      "apexProcessingTime": 53,
+      "isPkChunkingSupported": false
+    }
+  },
+  "variants": [
+    {
+      "case": "upload-complete-patch-response",
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab006EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        },
+        "body": {
+          "state": "UploadComplete"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab006EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:24:30.000+0000",
+          "systemModstamp": "2026-12-09T08:24:30.000+0000",
+          "state": "UploadComplete",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0
+        }
+      }
+    },
+    {
+      "case": "in-progress-sf-v68",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v68.0/jobs/ingest/7505g00000Ab007EAA",
+        "headers": {
+          "accept-encoding": "br, gzip, deflate, zstd",
+          "sforce-call-options": "client=sfdx toolbelt:"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab007EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:23:37.000+0000",
+          "systemModstamp": "2026-12-09T08:23:38.000+0000",
+          "state": "InProgress",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 68.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 0,
+          "numberRecordsFailed": 0,
+          "retries": 0,
+          "totalProcessingTime": 0,
+          "apiActiveProcessingTime": 0,
+          "apexProcessingTime": 0,
+          "isPkChunkingSupported": false
+        }
+      }
+    },
+    {
+      "case": "job-failed",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab008EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab008EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:27:06.000+0000",
+          "systemModstamp": "2026-12-09T08:27:18.000+0000",
+          "state": "Failed",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 0,
+          "numberRecordsFailed": 0,
+          "retries": 0,
+          "totalProcessingTime": 0,
+          "apiActiveProcessingTime": 0,
+          "apexProcessingTime": 0,
+          "errorMessage": "InvalidBatch : Field name not found : Bogus__c",
+          "isPkChunkingSupported": false
+        }
+      }
+    },
+    {
+      "case": "aborted",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab009EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab009EAA",
+          "operation": "insert",
+          "object": "Account",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:25:43.000+0000",
+          "systemModstamp": "2026-12-09T08:25:47.000+0000",
+          "state": "Aborted",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "retries": 0,
+          "totalProcessingTime": 0,
+          "apiActiveProcessingTime": 0,
+          "apexProcessingTime": 0,
+          "isPkChunkingSupported": false
+        }
+      }
+    },
+    {
+      "case": "upsert-with-external-id",
+      "request": {
+        "method": "GET",
+        "path": "/services/data/v65.0/jobs/ingest/7505g00000Ab010EAA",
+        "headers": {
+          "accept-encoding": "gzip, deflate, br",
+          "content-type": "application/json"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "id": "7505g00000Ab010EAA",
+          "operation": "upsert",
+          "object": "Contact",
+          "createdById": "0055g00000Ab002EAA",
+          "createdDate": "2026-12-09T08:33:16.000+0000",
+          "systemModstamp": "2026-12-09T08:33:22.000+0000",
+          "state": "JobComplete",
+          "externalIdFieldName": "Email",
+          "concurrencyMode": "Parallel",
+          "contentType": "CSV",
+          "apiVersion": 65.0,
+          "jobType": "V2Ingest",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA",
+          "numberRecordsProcessed": 2,
+          "numberRecordsFailed": 2,
+          "retries": 0,
+          "totalProcessingTime": 42,
+          "apiActiveProcessingTime": 8,
+          "apexProcessingTime": 0,
+          "isPkChunkingSupported": false
+        }
+      }
+    }
+  ]
+}
