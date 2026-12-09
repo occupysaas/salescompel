@@ -32,10 +32,17 @@ type fakeRecords struct {
 	committed []recCall
 	within    int
 	fail      func(ctx context.Context, key string) error
-	ids       int
+	// describe, when set, runs at each Describe and may refuse it.
+	describe func(ctx context.Context) error
+	ids      int
 }
 
-func (f *fakeRecords) Describe(_ context.Context, _ policy.Principal, object string) (metadata.Object, error) {
+func (f *fakeRecords) Describe(ctx context.Context, _ policy.Principal, object string) (metadata.Object, error) {
+	if f.describe != nil {
+		if e := f.describe(ctx); e != nil {
+			return metadata.Object{}, e
+		}
+	}
 	fld := func(name string, kind fieldtype.Kind, typ string, ext bool) metadata.Field {
 		return metadata.Field{Name: name, Type: typ, ExternalID: ext, Createable: true, Updateable: true, Nillable: true,
 			Precision: 18, Scale: 2, Options: metadata.Options{Kind: kind}}

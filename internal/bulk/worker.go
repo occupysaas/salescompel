@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"runtime"
-	"runtime/debug"
 	"sync"
 	"time"
 
@@ -24,8 +22,8 @@ const (
 	// expired; the next reclaim fails it.
 	MaxReclaims = 10
 	// ConnsPerWorker is the most pooled connections one running job holds:
-	// the ingest read (or query snapshot) transaction and a write
-	// transaction.
+	// an ingest chunk's (or the query snapshot's) transaction and a short
+	// write, read or lease transaction beside it.
 	ConnsPerWorker = 2
 	// PoolReserve is the connections a worker pool keeps beyond its jobs'
 	// (housekeeping's lock, slack).
@@ -64,6 +62,10 @@ type Worker struct {
 	// after it, so a tenant that always has work cannot starve the others.
 	last          string
 	nextHousekeep time.Time
+	// beats replaces the heartbeat ticker and onBeat sees each renewal's
+	// result (tests).
+	beats  <-chan time.Time
+	onBeat func(error)
 }
 
 func (w *Worker) lease() time.Duration {
@@ -259,7 +261,11 @@ func (w *Worker) process(stop context.Context, j *Job) error {
 		}
 		return w.renew(work, j)
 	}
+	stopBeat := w.heartbeat(work, cancel, j)
 	e := w.run(work, j, renew)
+	if stopBeat() {
+		e = errLeaseLost
+	}
 	switch {
 	case errors.Is(e, errPanicked):
 		if fe := w.failPanicked(work, j); fe != nil {
@@ -281,41 +287,6 @@ func (w *Worker) process(stop context.Context, j *Job) error {
 		return fmt.Errorf("bulk job %s: %w", j.ID, e)
 	}
 	return nil
-}
-
-// run processes j, turning a panic into errPanicked. The log names the job
-// and carries the stack; the panic value is logged only when it is a
-// runtime error, whose text holds no record values.
-func (w *Worker) run(ctx context.Context, j *Job, renew func() error) (e error) {
-	defer func() {
-		if r := recover(); r != nil {
-			what := fmt.Sprintf("%T", r)
-			if re, ok := r.(runtime.Error); ok {
-				what = re.Error()
-			}
-			log.Printf("bulk worker %s: job %s panicked: %s\n%s", w.name(), j.ID, what, debug.Stack())
-			e = errPanicked
-		}
-	}()
-	if j.Kind == KindQuery {
-		return w.Service.ProcessQuery(ctx, j, renew)
-	}
-	return w.Service.ProcessIngest(ctx, j, renew)
-}
-
-// failPanicked fails a job whose run panicked, fenced on the claim.
-func (w *Worker) failPanicked(ctx context.Context, j *Job) error {
-	s := w.Service
-	return s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
-		cur, e := loadJob(ctx, tx, j.Tenant, j.ID, true)
-		if e != nil {
-			return e
-		}
-		if cur.ClaimedBy != j.ClaimedBy || terminal(cur.State) {
-			return nil
-		}
-		return failWith(ctx, tx, &cur, msgInternal, s.now())
-	})
 }
 
 // renew extends the lease, fenced on the claim's token like every write of
@@ -372,24 +343,6 @@ func (w *Worker) Run(ctx context.Context) error {
 		}
 	}
 	return ctx.Err()
-}
-
-// runGuarded runs w until ctx ends. A panic outside a job's run (which
-// process recovers itself) is logged, and after a poll interval it reports
-// false so the pool starts the worker again.
-func (w *Worker) runGuarded(ctx context.Context) (done bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("bulk worker %s: panic: %T\n%s", w.name(), r, debug.Stack())
-			select {
-			case <-ctx.Done():
-				done = true
-			case <-time.After(w.poll()):
-			}
-		}
-	}()
-	w.Run(ctx)
-	return true
 }
 
 // PoolConns is the pool size n workers need with PoolReserve left over.
