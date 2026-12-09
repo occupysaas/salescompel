@@ -23,14 +23,18 @@ func bulkUploadRoute(r *http.Request, path string) bool {
 // bulkBodyLimit leaves room for multipart framing over the upload limit.
 const bulkBodyLimit = bulk.MaxUploadBytes + 1<<20
 
+// streamLimit bounds an upload or a result download.
+const streamLimit = 10 * time.Minute
+
 // uploadContext lets an upload run past the server-wide 15 s request bound
 // and the 20 s and 30 s connection limits, which stay for every other route.
+// It still ends when the client goes away.
 func uploadContext(ctx context.Context, w http.ResponseWriter) (context.Context, context.CancelFunc) {
 	rc := http.NewResponseController(w)
-	deadline := time.Now().Add(10 * time.Minute)
+	deadline := time.Now().Add(streamLimit)
 	_ = rc.SetReadDeadline(deadline)
 	_ = rc.SetWriteDeadline(deadline)
-	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Minute)
+	return longContext(ctx, streamLimit)
 }
 
 // uploadFault turns a failed read of the body into the answer the client gets.

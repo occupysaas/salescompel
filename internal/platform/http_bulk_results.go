@@ -33,6 +33,8 @@ func ingestResultRoute(kind bulk.Kind, parts []string) (bulk.ResultKind, bool) {
 // serveIngestResults streams one result file: 200 text/csv (gzip when
 // asked), 204 for an Open job (D32-10), or the job error.
 func serveIngestResults(svc *bulk.Service, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, id string, which bulk.ResultKind, fail func(error)) {
+	ctx, cancel := downloadContext(ctx)
+	defer cancel()
 	out := newCSVBody(w, r)
 	e := svc.IngestResults(ctx, p, id, which, out)
 	switch {
@@ -63,6 +65,8 @@ func serveQueryResults(svc *bulk.Service, ctx context.Context, p Principal, w ht
 		fail(e)
 		return
 	}
+	ctx, cancel := downloadContext(ctx)
+	defer cancel()
 	out := newCSVBody(w, r)
 	_, _, e = svc.QueryResults(ctx, p, id, q.Get("locator"), max, out)
 	switch {
@@ -99,9 +103,24 @@ func (c *csvBody) ResultPage(next string, n int) {
 	c.w.Header().Set("Sforce-NumberOfRecords", strconv.Itoa(n))
 }
 
+// testHookDownload, when set, runs as a result download starts (tests end
+// the request's 15 s bound there).
+var testHookDownload func()
+
+// downloadContext lets a result download run past the request's 15 s bound,
+// up to streamLimit, as uploadContext does; it ends when the client goes
+// away.
+func downloadContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	out, cancel := longContext(ctx, streamLimit)
+	if testHookDownload != nil {
+		testHookDownload()
+	}
+	return out, cancel
+}
+
 func newCSVBody(w http.ResponseWriter, r *http.Request) *csvBody {
 	// Downloads may outlast the server-wide write timeout.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(streamLimit))
 	return &csvBody{w: w, r: r}
 }
 
