@@ -46,7 +46,7 @@ func TestDeleteMovesToBin(t *testing.T) {
 			t.Fatal("bin timestamps", e)
 		}
 	}
-	if want := []Link{{Object: "Ref__c", ID: ref, Field: "Pointer__c"}}; !reflect.DeepEqual(root.links, want) {
+	if want := []Link{{Object: "Ref__c", ID: ref, Field: "Pointer__c", Value: parent}}; !reflect.DeepEqual(root.links, want) {
 		t.Fatalf("restore_links %+v, want %+v", root.links, want)
 	}
 	if kid.rawLinks != nil {

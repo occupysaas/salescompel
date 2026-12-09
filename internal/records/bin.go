@@ -52,13 +52,19 @@ func (s binSet) of(object string) []string {
 	return []string{}
 }
 
-// Link is a lookup that a delete cleared by SetNull: the live row's object,
-// id and field API name. The bin root keeps them in restore_links.
+// Link is a lookup that a delete cleared: the live row's object, id and
+// field API name, and the deleted id it held. The bin root keeps them in
+// restore_links; undelete sets the field back to Value while it is still
+// null.
 type Link struct {
 	Object string `json:"object"`
 	ID     string `json:"id"`
 	Field  string `json:"field"`
+	Value  string `json:"value"`
 }
+
+// idValue is a row id and one of its values.
+type idValue struct{ ID, Value string }
 
 // cascadeSet collects, from object/id, the rows that its Cascade lookups
 // remove, recursively: one query per child object and field per level, never
@@ -158,17 +164,18 @@ func restoreLinks(ctx context.Context, db database, p Principal, set binSet) ([]
 				if len(set[parent]) == 0 {
 					continue
 				}
-				rows, err := db.Query(ctx, "SELECT id FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{f.Column}.Sanitize()+"=ANY($2) AND id<>ALL($3) ORDER BY id FOR NO KEY UPDATE",
+				col := pgx.Identifier{f.Column}.Sanitize()
+				rows, err := db.Query(ctx, "SELECT id,"+col+"::text FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+col+"=ANY($2) AND id<>ALL($3) ORDER BY id FOR NO KEY UPDATE",
 					p.Tenant, set[parent], set.of(child.Name))
 				if err != nil {
 					return nil, dbError(err)
 				}
-				found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[idValue])
 				if err != nil {
 					return nil, dbError(err)
 				}
-				for _, id := range found {
-					links = append(links, Link{Object: child.Name, ID: id, Field: f.Name})
+				for _, r := range found {
+					links = append(links, Link{Object: child.Name, ID: r.ID, Field: f.Name, Value: r.Value})
 				}
 			}
 		}

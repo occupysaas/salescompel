@@ -50,8 +50,10 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 		return err
 	}
 	// checkDelete only reads. The delete hook takes the first locks, before
-	// the cascade set below, so the lock order holds (Plan 39).
-	after, err := hookDelete(ctx, db, p, o, id)
+	// the cascade set below, so the lock order holds (Plan 39). Lookups the
+	// hook clears itself are kept for undelete like SetNull ones.
+	cleared := &hookLinks{}
+	after, err := hookDelete(context.WithValue(ctx, hookLinksKey{}, cleared), db, p, o, id)
 	if err != nil {
 		return err
 	}
@@ -71,6 +73,7 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 	if err != nil {
 		return err
 	}
+	links = append(links, cleared.links...)
 	if err = moveToBin(ctx, db, p, nid, set, links); err != nil {
 		return err
 	}
@@ -111,4 +114,19 @@ func removeRecord(ctx context.Context, db database, p Principal, object, id stri
 		return dbError(pgx.ErrNoRows)
 	}
 	return nil
+}
+
+// hookLinks collects the lookups that the deleted record's own delete hook
+// clears outside the bin set (Lead: LeadId on memberships that keep their
+// contact). They join the root's restore_links.
+type hookLinks struct{ links []Link }
+
+type hookLinksKey struct{}
+
+// clearedByHook records links cleared by a delete hook, when the hook runs
+// for the record being deleted.
+func clearedByHook(ctx context.Context, links ...Link) {
+	if c, ok := ctx.Value(hookLinksKey{}).(*hookLinks); ok {
+		c.links = append(c.links, links...)
+	}
 }

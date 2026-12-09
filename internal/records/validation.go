@@ -51,6 +51,7 @@ func Describe(p Principal, object string) (Object, error) {
 	d.Createable = d.Createable && access.Create
 	d.Updateable = d.Updateable && access.Edit
 	d.Deletable = d.Deletable && access.Delete
+	d.Undeletable = d.Undeletable && access.Delete
 	d.Fields = []Field{}
 	for _, f := range fields {
 		if policy.Allowed(p, d.Name, f) {

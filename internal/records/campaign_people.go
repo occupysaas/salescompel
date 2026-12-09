@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/jackc/pgx/v5"
+	"sort"
 	"strings"
 )
 
@@ -98,8 +99,18 @@ func campaignPersonHook(person string) Hook {
 		}
 		if person == "Lead" {
 			// Both-id memberships already carry the contact's type, owner and copies.
-			if _, err := db.Exec(ctx, "UPDATE public.campaign_members SET lead_id=NULL,system_modstamp=now() WHERE tenant_id=$1 AND lead_id=$2 AND contact_id IS NOT NULL", p.Tenant, id); err != nil {
+			rows, err := db.Query(ctx, "UPDATE public.campaign_members SET lead_id=NULL,system_modstamp=now() WHERE tenant_id=$1 AND lead_id=$2 AND contact_id IS NOT NULL RETURNING id", p.Tenant, id)
+			if err != nil {
 				return nil, dbError(err)
+			}
+			members, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return nil, dbError(err)
+			}
+			sort.Strings(members)
+			for _, m := range members {
+				// Undelete puts LeadId back (restore_links).
+				clearedByHook(ctx, Link{Object: "CampaignMember", ID: m, Field: "LeadId", Value: id})
 			}
 		}
 		return func() error { return recountCampaigns(ctx, db, p, campaigns...) }, nil
