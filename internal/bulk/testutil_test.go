@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/bulk/bulkstore"
 	"salescompel/internal/metadata"
@@ -90,6 +91,11 @@ func (stubRecords) Describe(_ context.Context, _ policy.Principal, object string
 		}
 	}
 	return metadata.Object{}, fmt.Errorf("describe %s: %w", object, ErrUnknownObject)
+}
+
+// Within: job management tests write no records.
+func (stubRecords) Within(context.Context, policy.Principal, func(pgx.Tx, func(pgx.Tx) RecordOps) error) error {
+	return fmt.Errorf("stubRecords: no record writes")
 }
 
 // observedError is one errors.json case.

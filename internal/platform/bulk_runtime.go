@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk"
 	"salescompel/internal/bulk/bulkstore"
+	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
 	"salescompel/internal/records"
 )
 
@@ -28,17 +31,47 @@ func (s *Store) Bulk() *bulk.Service {
 	return v.(*bulk.Service)
 }
 
-// bulkRecords is the part of the record service the bulk code uses (R1). Task
-// 6 extends it with the write and query methods.
+// bulkRecords is the record service as the bulk code uses it: the same
+// access resolution, record operations and hooks as REST.
 type bulkRecords struct{ store *Store }
 
 var _ bulk.Records = bulkRecords{}
+
+// within is Store.within for a job's creator. A creator whose access cannot
+// be resolved because the user was deactivated (resolveAccess answers no
+// rows) is bulk.ErrInactiveCreator.
+func (r bulkRecords) within(ctx context.Context, p Principal, fn func(*Store, Principal) error) error {
+	started := false
+	e := r.store.within(ctx, p, func(s *Store, p Principal) error {
+		started = true
+		return fn(s, p)
+	})
+	if !started && p.Role == "" && errors.Is(e, pgx.ErrNoRows) {
+		return bulk.ErrInactiveCreator
+	}
+	return e
+}
+
+// Within runs fn in one request transaction acting as p. bind wraps a
+// transaction (a savepoint, per row) in the record service.
+func (r bulkRecords) Within(ctx context.Context, p Principal, fn func(pgx.Tx, func(pgx.Tx) bulk.RecordOps) error) error {
+	return r.within(ctx, p, func(s *Store, p Principal) error {
+		execution, e := policy.ForAPI(p, "65.0")
+		if e != nil {
+			return e
+		}
+		catalog := *p.Catalog
+		return fn(s.tx, func(tx pgx.Tx) bulk.RecordOps {
+			return bulkOps{tx: records.Bind(tx, execution, catalog), catalog: catalog}
+		})
+	})
+}
 
 // Describe returns the object as p sees it, or an error wrapping
 // bulk.ErrUnknownObject when it does not exist or p may not read it.
 func (r bulkRecords) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object
-	e := r.store.within(ctx, p, func(_ *Store, p Principal) error {
+	e := r.within(ctx, p, func(_ *Store, p Principal) error {
 		def, e := p.Catalog.Object(object)
 		if e != nil || !records.Readable(p, def.Name) {
 			return fmt.Errorf("%w: %s", bulk.ErrUnknownObject, object)
@@ -51,4 +84,51 @@ func (r bulkRecords) Describe(ctx context.Context, p Principal, object string) (
 		return Object{}, fmt.Errorf("%w: %s", bulk.ErrUnknownObject, object)
 	}
 	return out, e
+}
+
+// bulkOps is one job row's view of the record service.
+type bulkOps struct {
+	tx      *records.Tx
+	catalog metadata.Snapshot
+}
+
+func (o bulkOps) Create(ctx context.Context, object string, data map[string]any) (string, error) {
+	return o.tx.Create(ctx, object, data)
+}
+
+func (o bulkOps) Update(ctx context.Context, object, id string, data map[string]any) error {
+	return o.tx.Update(ctx, object, id, data)
+}
+
+func (o bulkOps) Delete(ctx context.Context, object, id string) error {
+	return o.tx.Delete(ctx, object, id)
+}
+
+func (o bulkOps) UpsertBy(ctx context.Context, object, field, value string, data map[string]any) (string, bool, error) {
+	return o.tx.UpsertBy(ctx, object, field, value, data, nil)
+}
+
+// HardDelete deletes the record and purges it from the recycle bin in the
+// same transaction (Plan 30's purge path). An object without a bin is gone
+// after the delete already.
+func (o bulkOps) HardDelete(ctx context.Context, object, id string) error {
+	if e := o.tx.Delete(ctx, object, id); e != nil {
+		return e
+	}
+	if def, e := o.catalog.Object(object); e != nil || !metadata.Recyclable(def) {
+		return nil
+	}
+	res, e := o.tx.EmptyRecycleBin(ctx, []string{id})
+	if e != nil {
+		return e
+	}
+	if len(res) == 1 && res[0].Err != nil {
+		return res[0].Err
+	}
+	return nil
+}
+
+// QueryEach is the query job read path (Task 7).
+func (o bulkOps) QueryEach(context.Context, string, bool, int, func([]string, [][]string) error) error {
+	return errors.New("bulk: query jobs are not served yet")
 }

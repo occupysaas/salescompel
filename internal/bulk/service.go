@@ -28,6 +28,9 @@ type Service struct {
 	UploadLimit int64
 	// ListPageSize overrides the job list page size when set (tests).
 	ListPageSize int
+	// ChunkSize overrides DefaultChunk, the rows per ingest transaction, when
+	// set (tests).
+	ChunkSize int
 }
 
 func (s *Service) now() time.Time {

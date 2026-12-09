@@ -23,6 +23,7 @@ func serveJobs(s *Store, ctx context.Context, p Principal, w http.ResponseWriter
 	}
 	kind := bulk.Kind(parts[1])
 	svc := s.Bulk()
+	which, isResult := ingestResultRoute(kind, parts)
 	fail := func(e error) {
 		var be *bulk.Error
 		if errors.As(e, &be) {
@@ -57,6 +58,10 @@ func serveJobs(s *Store, ctx context.Context, p Principal, w http.ResponseWriter
 				return
 			}
 			w.WriteHeader(204)
+		}
+	case isResult:
+		if method(w, r, "GET") {
+			serveIngestResults(svc, ctx, p, w, r, parts[2], which, fail)
 		}
 	case len(parts) == 4 && kind == bulk.KindIngest && parts[3] == "batches":
 		if method(w, r, "PUT") {

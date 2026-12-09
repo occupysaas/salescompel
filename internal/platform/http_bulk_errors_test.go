@@ -36,8 +36,12 @@ func TestBulkHTTPObservedErrors(t *testing.T) {
 		if c.Request.Path == "" {
 			continue
 		}
-		if c.Status >= 500 || strings.Contains(c.Request.Path, "ecords/") || strings.Contains(c.Request.Path, "/results") && !strings.Contains(c.Case, "unknown-job") {
-			t.Logf("skipped %s: results routes belong to Task 6", c.Case)
+		if c.Status >= 500 {
+			t.Logf("skipped %s: D32-17, SalesCompel answers 200 with the upload (TestBulkIngestHTTPResults)", c.Case)
+			continue
+		}
+		if strings.Contains(c.Request.Path, "/jobs/query/") && strings.Contains(c.Request.Path, "/results") {
+			t.Logf("skipped %s: query results belong to Task 7", c.Case)
 			continue
 		}
 		if why, ok := skip[c.Case]; ok {
