@@ -293,7 +293,7 @@ func TestStandardEntryDelete(t *testing.T) {
 		t.Fatal(e)
 	}
 	kept("standard entry", 0)
-	wantCode(t, "deleted with the standard entry", deleteAs(t, f, f.user, "PricebookEntry", used), "NOT_FOUND")
+	wantCode(t, "deleted with the standard entry", deleteAs(t, f, f.user, "PricebookEntry", used), "ENTITY_IS_DELETED") // D30-13
 	wantCode(t, "malformed id", deleteAs(t, f, f.user, "PricebookEntry", "bad"), "NOT_FOUND")
 }
 

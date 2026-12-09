@@ -197,13 +197,24 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			if exists {
 				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 			}
+			// Before the insert's foreign key check fails and aborts the
+			// transaction (D30-13).
+			if deleted, err := inBin(ctx, db, p, target, s); err != nil {
+				return dbError(err)
+			} else if deleted {
+				return entityIsDeleted(400)
+			}
 		}
 	}
 	return nil
 }
 
-// dropShares removes a deleted record's manual shares.
-func dropShares(ctx context.Context, db database, p Principal, id string) error {
-	_, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=$2", p.Tenant, id)
+// dropShares removes the manual shares of deleted records. Undelete does not
+// bring them back (D30-30).
+func dropShares(ctx context.Context, db database, p Principal, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=ANY($2)", p.Tenant, ids)
 	return dbError(err)
 }

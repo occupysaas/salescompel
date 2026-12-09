@@ -1,0 +1,329 @@
+package records
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
+)
+
+// The recycle bin (Plan 30). A delete copies the record and every row its
+// Cascade lookups remove into the sc_bin twins of their tables, then deletes
+// the record; the database's own cascades and SET NULL actions change the
+// live tables as before.
+
+// binRetention is how long a deleted row stays restorable (D30-03).
+const binRetention = "15 days"
+
+// binSet lists the rows one delete moves to the bin: object name → ids, the
+// root included.
+type binSet map[string][]string
+
+// objects returns the set's object names in a fixed order.
+func (s binSet) objects() []string {
+	out := make([]string, 0, len(s))
+	for name, ids := range s {
+		if len(ids) > 0 {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ids returns every id of the set.
+func (s binSet) ids() []string {
+	var out []string
+	for _, name := range s.objects() {
+		out = append(out, s[name]...)
+	}
+	return out
+}
+
+// of returns the ids of one object, never nil, for "<> ALL($n)" arguments.
+func (s binSet) of(object string) []string {
+	if ids := s[object]; ids != nil {
+		return ids
+	}
+	return []string{}
+}
+
+// Link is a lookup that a delete cleared by SetNull: the live row's object,
+// id and field API name. The bin root keeps them in restore_links.
+type Link struct {
+	Object string `json:"object"`
+	ID     string `json:"id"`
+	Field  string `json:"field"`
+}
+
+// cascadeSet collects, from object/id, the rows that its Cascade lookups
+// remove, recursively: one query per child object and field per level, never
+// per row. Each row is locked FOR UPDATE before its children are read, so no
+// new child can arrive (a child insert takes KEY SHARE on its parent). Rows
+// reached by several paths, and self-references, are kept once.
+func cascadeSet(ctx context.Context, db database, p Principal, object, id string) (binSet, error) {
+	root, err := p.Catalog.Object(object)
+	if err != nil {
+		return nil, err
+	}
+	var locked string
+	if err = db.QueryRow(ctx, "SELECT id FROM "+root.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked); err != nil {
+		return nil, dbError(err)
+	}
+	return cascadeFrom(ctx, db, p, binSet{root.Name: {id}})
+}
+
+// cascadeFrom extends the locked rows of start with their cascade children.
+func cascadeFrom(ctx context.Context, db database, p Principal, start binSet) (binSet, error) {
+	set, seen := binSet{}, map[string]bool{}
+	for name, ids := range start {
+		for _, id := range ids {
+			seen[id] = true
+		}
+		set[name] = append(set[name], ids...)
+	}
+	frontier := start
+	for len(frontier) > 0 {
+		next := binSet{}
+		for _, child := range p.Catalog.Objects {
+			if !metadata.Recyclable(child) {
+				continue
+			}
+			for _, f := range child.Fields {
+				if !f.Options.Kind.Reference() || f.Options.DeleteBehavior != "Cascade" {
+					continue
+				}
+				for _, parent := range referencedObjects(p, f) {
+					ids := frontier[parent]
+					if len(ids) == 0 {
+						continue
+					}
+					// Append-only rows (OpportunityHistory) are never
+					// updated, and the runtime role may not lock them.
+					lock := " FOR UPDATE"
+					if policy.SystemWrittenObject(child.Name) {
+						lock = ""
+					}
+					rows, err := db.Query(ctx, "SELECT id FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{f.Column}.Sanitize()+"=ANY($2) ORDER BY id"+lock, p.Tenant, ids)
+					if err != nil {
+						return nil, dbError(err)
+					}
+					found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+					if err != nil {
+						return nil, dbError(err)
+					}
+					for _, id := range found {
+						if !seen[id] {
+							seen[id] = true
+							next[child.Name] = append(next[child.Name], id)
+							set[child.Name] = append(set[child.Name], id)
+						}
+					}
+				}
+			}
+		}
+		frontier = next
+	}
+	return set, nil
+}
+
+// referencedObjects returns the catalog names a reference field points at.
+func referencedObjects(p Principal, f Field) []string {
+	var out []string
+	for _, ref := range f.ReferenceTo {
+		if o, err := p.Catalog.Object(ref); err == nil {
+			out = append(out, o.Name)
+		}
+	}
+	return out
+}
+
+// restoreLinks finds the live rows outside the set whose SetNull lookups point
+// into it, and locks them as the delete's SET NULL will.
+func restoreLinks(ctx context.Context, db database, p Principal, set binSet) ([]Link, error) {
+	links := []Link{}
+	for _, child := range p.Catalog.Objects {
+		if !metadata.Recyclable(child) {
+			continue
+		}
+		for _, f := range child.Fields {
+			if !f.Options.Kind.Reference() || f.Options.DeleteBehavior != "SetNull" {
+				continue
+			}
+			for _, parent := range referencedObjects(p, f) {
+				if len(set[parent]) == 0 {
+					continue
+				}
+				rows, err := db.Query(ctx, "SELECT id FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{f.Column}.Sanitize()+"=ANY($2) AND id<>ALL($3) ORDER BY id FOR NO KEY UPDATE",
+					p.Tenant, set[parent], set.of(child.Name))
+				if err != nil {
+					return nil, dbError(err)
+				}
+				found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				if err != nil {
+					return nil, dbError(err)
+				}
+				for _, id := range found {
+					links = append(links, Link{Object: child.Name, ID: id, Field: f.Name})
+				}
+			}
+		}
+	}
+	return links, nil
+}
+
+// touchLinks moves the rows whose lookups the delete cleared to the delete
+// time (D30-10); their last-modified user stays.
+func touchLinks(ctx context.Context, db database, p Principal, links []Link) error {
+	byObject := binSet{}
+	for _, l := range links {
+		byObject[l.Object] = append(byObject[l.Object], l.ID)
+	}
+	for _, name := range byObject.objects() {
+		o, err := p.Catalog.Object(name)
+		if err != nil {
+			return err
+		}
+		if _, err = db.Exec(ctx, "UPDATE "+o.TableSQL()+" SET last_modified_date=now(),system_modstamp=now() WHERE tenant_id=$1 AND id=ANY($2)", p.Tenant, byObject[name]); err != nil {
+			return dbError(err)
+		}
+	}
+	return nil
+}
+
+// moveToBin copies the set's live rows into their bin tables with
+// is_deleted true, the delete time as last-modified date and modstamp
+// (D30-09), the deleting user, and root as delete_root. Only the root's row
+// keeps links. The bin tables have no foreign keys, so the order of objects
+// does not matter.
+func moveToBin(ctx context.Context, db database, p Principal, root string, set binSet, links []Link) error {
+	user, err := auditUser(ctx, db, p)
+	if err != nil {
+		return err
+	}
+	if user == "" {
+		user = p.User
+	}
+	if links == nil {
+		links = []Link{}
+	}
+	raw, err := json.Marshal(links)
+	if err != nil {
+		return err
+	}
+	for _, name := range set.objects() {
+		o, err := p.Catalog.Object(name)
+		if err != nil {
+			return err
+		}
+		cols, err := liveColumns(ctx, db, o)
+		if err != nil {
+			return err
+		}
+		values := make([]string, len(cols))
+		for i, c := range cols {
+			switch c {
+			case "is_deleted":
+				values[i] = "true"
+			case "last_modified_date", "system_modstamp":
+				values[i] = "now()"
+			default:
+				values[i] = "r." + pgx.Identifier{c}.Sanitize()
+			}
+			cols[i] = pgx.Identifier{c}.Sanitize()
+		}
+		_, err = db.Exec(ctx, "INSERT INTO "+metadata.BinTableSQL(o)+" ("+strings.Join(cols, ",")+",deleted_date,deleted_by_id,delete_root,restore_links) SELECT "+
+			strings.Join(values, ",")+",now(),$3,$4::varchar,CASE WHEN r.id=$4::varchar THEN $5::jsonb END FROM "+o.TableSQL()+" r WHERE r.tenant_id=$1 AND r.id=ANY($2)",
+			p.Tenant, set[name], user, root, string(raw))
+		if err != nil {
+			return dbError(err)
+		}
+	}
+	return nil
+}
+
+// liveColumns lists the physical columns of o's live table, as
+// metadata.LiveColumns does, through the request's connection. A generated
+// live column is a plain column in the bin.
+func liveColumns(ctx context.Context, db database, o Object) ([]string, error) {
+	rows, err := db.Query(ctx, "SELECT attname::text FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum", o.TableSQL())
+	if err != nil {
+		return nil, dbError(err)
+	}
+	cols, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	return cols, dbError(err)
+}
+
+// binAlong moves rows that a delete hook removes besides the deleted record
+// (and their cascade sets) into the bin under root, then deletes them. No
+// SetNull lookup may point at them: restore_links live on the root only.
+func binAlong(ctx context.Context, db database, p Principal, root, object string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	o, err := p.Catalog.Object(object)
+	if err != nil {
+		return err
+	}
+	if _, err = db.Exec(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id FOR UPDATE", p.Tenant, ids); err != nil {
+		return dbError(err)
+	}
+	set, err := cascadeFrom(ctx, db, p, binSet{o.Name: ids})
+	if err != nil {
+		return err
+	}
+	links, err := restoreLinks(ctx, db, p, set)
+	if err != nil {
+		return err
+	}
+	if len(links) > 0 {
+		return problem(500, "SERVER_UNAVAILABLE", "Storage operation failed")
+	}
+	if err = moveToBin(ctx, db, p, root, set, nil); err != nil {
+		return err
+	}
+	if _, err = db.Exec(ctx, "DELETE FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=ANY($2)", p.Tenant, ids); err != nil {
+		return dbErrorFor(err, "delete")
+	}
+	all := set.ids()
+	if err = removeSearch(ctx, db, p, all); err != nil {
+		return err
+	}
+	return dropShares(ctx, db, p, all)
+}
+
+// purgeBin removes at most limit bin roots of the tenant deleted more than
+// the retention ago, oldest first, with every row deleted with them.
+func purgeBin(ctx context.Context, db database, p Principal, limit int) error {
+	var tables []string
+	for _, o := range p.Catalog.Objects {
+		if metadata.Recyclable(o) {
+			tables = append(tables, metadata.BinTableSQL(o))
+		}
+	}
+	if len(tables) == 0 || limit <= 0 {
+		return nil
+	}
+	parts := make([]string, len(tables))
+	for i, t := range tables {
+		parts[i] = "SELECT delete_root,deleted_date FROM " + t + " WHERE tenant_id=$1 AND id=delete_root AND deleted_date<now()-interval '" + binRetention + "'"
+	}
+	rows, err := db.Query(ctx, "SELECT delete_root FROM ("+strings.Join(parts, " UNION ALL ")+") b ORDER BY deleted_date,delete_root LIMIT $2", p.Tenant, limit)
+	if err != nil {
+		return dbError(err)
+	}
+	roots, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(roots) == 0 {
+		return dbError(err)
+	}
+	for _, t := range tables {
+		if _, err = db.Exec(ctx, "DELETE FROM "+t+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots); err != nil {
+			return dbError(err)
+		}
+	}
+	return nil
+}

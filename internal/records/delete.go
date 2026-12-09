@@ -1,0 +1,104 @@
+package records
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
+)
+
+// binPurgeBatch bounds the expired bin roots each delete purges, so a tenant
+// that never runs the purge command still converges (design, "Leaving the bin").
+const binPurgeBatch = 100
+
+// deleteRecord deletes one record into the recycle bin. Every delete path
+// (REST, Composite, Collections, the web app and the hooks' own deletes)
+// comes through here.
+func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
+	return deletedTarget(ctx, db, p, object, id, deleteLive(ctx, db, p, object, id))
+}
+
+func deleteLive(ctx context.Context, db database, p Principal, object, id string) error {
+	o, err := writeAccess(p, object, "delete", nil)
+	if err != nil {
+		return err
+	}
+	if metadata.IsSetupObject(o.Name) {
+		_, err = setupWrite(ctx, db, p, "delete", o.Name, id, nil)
+		return err
+	}
+	if o.Name == "OpportunityContactRole" {
+		nid, e := normalizeID(p, o.Name, id)
+		if e != nil {
+			return dbError(pgx.ErrNoRows)
+		}
+		if e = contactRoleBefore(ctx, db, p, "delete", nid, nil); e != nil {
+			return e
+		}
+	}
+	nid, err := checkDelete(ctx, db, p, o, id)
+	if err != nil {
+		return err
+	}
+	// checkDelete only reads. The delete hook takes the first locks, before
+	// the cascade set below, so the lock order holds (Plan 39).
+	after, err := hookDelete(ctx, db, p, o, id)
+	if err != nil {
+		return err
+	}
+	if nid, err = normalizeID(p, o.Name, id); err != nil {
+		return dbError(pgx.ErrNoRows)
+	}
+	set, err := cascadeSet(ctx, db, p, o.Name, nid)
+	if err != nil {
+		return err
+	}
+	fx, err := prepareCascade(ctx, db, p, o.Name, nid, set)
+	if err != nil {
+		return err
+	}
+	links, err := restoreLinks(ctx, db, p, set)
+	if err != nil {
+		return err
+	}
+	if err = moveToBin(ctx, db, p, nid, set, links); err != nil {
+		return err
+	}
+	if err = removeRecord(ctx, db, p, o.Name, nid); err != nil {
+		return err
+	}
+	if err = touchLinks(ctx, db, p, links); err != nil {
+		return err
+	}
+	ids := set.ids()
+	if err = removeSearch(ctx, db, p, ids); err != nil {
+		return err
+	}
+	if err = dropShares(ctx, db, p, ids); err != nil {
+		return err
+	}
+	if after != nil {
+		if err = after(); err != nil {
+			return err
+		}
+	}
+	if err = fx.run(ctx, db, p); err != nil {
+		return err
+	}
+	return purgeBin(ctx, db, p, binPurgeBatch)
+}
+
+func removeRecord(ctx context.Context, db database, p Principal, object, id string) error {
+	id, err := normalizeID(p, object, id)
+	if err != nil {
+		return dbError(pgx.ErrNoRows)
+	}
+	tag, err := db.Exec(ctx, "DELETE FROM "+table(p, object)+" WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
+	if err != nil {
+		return dbErrorFor(err, "delete")
+	}
+	if tag.RowsAffected() == 0 {
+		return dbError(pgx.ErrNoRows)
+	}
+	return nil
+}

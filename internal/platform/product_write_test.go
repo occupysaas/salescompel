@@ -129,7 +129,7 @@ func TestProductDelete(t *testing.T) {
 	if n := entryCount(f, storedProductID); n != 1 {
 		t.Fatalf("another product has %d entries", n)
 	}
-	wantCode(t, "deleted twice", deleteAs(t, f, f.user, "Product2", unused), "NOT_FOUND")
+	wantCode(t, "deleted twice", deleteAs(t, f, f.user, "Product2", unused), "ENTITY_IS_DELETED") // D30-13
 	wantCode(t, "malformed id", deleteAs(t, f, f.user, "Product2", "bad"), "NOT_FOUND")
 }
 
@@ -192,5 +192,5 @@ func TestPricebookDelete(t *testing.T) {
 	if n := f.setupCount("SELECT count(*) FROM public.pricebook_entries WHERE tenant_id=$1 AND pricebook2_id=$2", unused); n != 0 || entryCount(f, product) != 2 {
 		t.Fatalf("%d entries of the deleted price book, %d of the product", n, entryCount(f, product))
 	}
-	wantCode(t, "deleted twice", deleteAs(t, f, f.user, "Pricebook2", unused), "NOT_FOUND")
+	wantCode(t, "deleted twice", deleteAs(t, f, f.user, "Pricebook2", unused), "ENTITY_IS_DELETED") // D30-13
 }

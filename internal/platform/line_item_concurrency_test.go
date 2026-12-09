@@ -60,7 +60,7 @@ func TestConcurrentLineWrites(t *testing.T) {
 		}, "", "60.00 " + shop.standard + " true", 2},
 		{"delete, then update of the same line", true, func(_, ten, _ string) (productWrite, productWrite) {
 			return raceDelete("OpportunityLineItem", ten), raceUpdate("OpportunityLineItem", ten, numberData("UnitPrice", "7"))
-		}, "NOT_FOUND", "20.00 " + shop.standard + " true", 1},
+		}, "ENTITY_IS_DELETED", "20.00 " + shop.standard + " true", 1}, // D30-13
 		{"first line, then amount", false, func(o, _, _ string) (productWrite, productWrite) {
 			return line(o, shop.entry, "10"), amount(o)
 		}, "", "10.00 " + shop.standard + " true", 1},
@@ -75,7 +75,7 @@ func TestConcurrentLineWrites(t *testing.T) {
 		}, integrityError, "null " + shop.custom + " false", 0},
 		{"opportunity delete, then line", false, func(o, _, _ string) (productWrite, productWrite) {
 			return raceDelete("Opportunity", o), line(o, shop.entry, "10")
-		}, "INVALID_CROSS_REFERENCE_KEY", "", 0},
+		}, "ENTITY_IS_DELETED", "", 0}, // D30-13
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opportunity, ten, twenty := mustCreate(t, f, f.user, "Opportunity", opportunityData()), "", ""
@@ -107,7 +107,8 @@ func TestConcurrentPricebookDeleteAndFirstLine(t *testing.T) {
 		const books = "SELECT count(*) FROM public.pricebooks b JOIN public.pricebook_entries e ON e.tenant_id=b.tenant_id AND e.pricebook2_id=b.id WHERE b.tenant_id=$1 AND b.id=$2"
 		if deleteFirst {
 			firstErr, secondErr := raceOnRow(t, f, bookTable, s.custom, f.user, remove, add)
-			wantRace(t, firstErr, secondErr, "INVALID_CROSS_REFERENCE_KEY")
+			// The price is in the recycle bin with its price book (D30-13).
+			wantRace(t, firstErr, secondErr, "ENTITY_IS_DELETED")
 			wantStored(t, f, "delete first", opportunityStateSQL, s.opportunity, "null none false")
 			if n, m := f.setupCount(books, s.custom), lineCount(f, s.opportunity); n != 0 || m != 0 {
 				t.Fatalf("delete first: %d price books, %d lines", n, m)

@@ -214,6 +214,15 @@ func entryBeforeDelete(ctx context.Context, db database, p Principal, id string)
 	if err := lockProductEntries(ctx, db, p, product); err != nil {
 		return err
 	}
-	_, err := db.Exec(ctx, "DELETE FROM public.pricebook_entries WHERE tenant_id=$1 AND product2_id=$2 AND id<>$3", p.Tenant, product, id)
-	return dbErrorFor(err, "delete")
+	// The product's other prices go with its standard price, into the bin
+	// under the deleted entry.
+	rows, err := db.Query(ctx, "SELECT id FROM public.pricebook_entries WHERE tenant_id=$1 AND product2_id=$2 AND id<>$3 ORDER BY id", p.Tenant, product, id)
+	if err != nil {
+		return dbError(err)
+	}
+	others, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return dbError(err)
+	}
+	return binAlong(ctx, db, p, id, "PricebookEntry", others)
 }

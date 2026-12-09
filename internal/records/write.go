@@ -85,11 +85,13 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 	if metadata.IsSetupObject(o.Name) {
 		return setupWrite(ctx, db, p, "create", o.Name, "", data)
 	}
+	caller := data
 	data = maps.Clone(data)
 	if err := ownerOnCreate(ctx, db, p, o, data); err != nil {
 		return "", err
 	}
-	return hookCreate(ctx, db, p, o.Name, data)
+	id, err := hookCreate(ctx, db, p, o.Name, data)
+	return id, deletedLookup(ctx, db, p, o.Name, caller, err)
 }
 
 // insertRecord writes a new row. id is generated when empty; extra holds
@@ -190,11 +192,14 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 		return err
 	}
 	transfer, err := checkUpdate(ctx, db, p, o, id, data)
-	if err != nil {
-		return err
+	if err == nil {
+		err = hookUpdate(ctx, db, p, o.Name, id, data)
 	}
-	if err = hookUpdate(ctx, db, p, o.Name, id, data); err != nil || transfer == nil {
-		return err
+	if err != nil {
+		return deletedLookup(ctx, db, p, o.Name, data, deletedTarget(ctx, db, p, o.Name, id, err))
+	}
+	if transfer == nil {
+		return nil
 	}
 	return transfer()
 }
@@ -263,63 +268,6 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }
-func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
-	o, err := writeAccess(p, object, "delete", nil)
-	if err != nil {
-		return err
-	}
-	if metadata.IsSetupObject(o.Name) {
-		_, err = setupWrite(ctx, db, p, "delete", o.Name, id, nil)
-		return err
-	}
-	if o.Name == "OpportunityContactRole" {
-		nid, e := normalizeID(p, o.Name, id)
-		if e != nil {
-			return dbError(pgx.ErrNoRows)
-		}
-		if e = contactRoleBefore(ctx, db, p, "delete", nid, nil); e != nil {
-			return e
-		}
-	}
-	nid, err := checkDelete(ctx, db, p, o, id)
-	if err != nil {
-		return err
-	}
-	// checkDelete only reads. The delete hook takes the first locks, before
-	// the descendants below, so the lock order holds (Plan 39).
-	after, err := hookDelete(ctx, db, p, o, id)
-	if err != nil {
-		return err
-	}
-	ids, err := searchDescendants(ctx, db, p, o.Name, nid)
-	if err != nil {
-		return err
-	}
-	if err = removeRecord(ctx, db, p, o.Name, id); err != nil {
-		return err
-	}
-	if err = removeSearch(ctx, db, p, ids); err != nil {
-		return err
-	}
-	if err = dropShares(ctx, db, p, nid); err != nil || after == nil {
-		return err
-	}
-	return after()
-}
-func removeRecord(ctx context.Context, db database, p Principal, object, id string) error {
-	id, err := normalizeID(p, object, id)
-	if err != nil {
-		return dbError(pgx.ErrNoRows)
-	}
-	tag, err := db.Exec(ctx, "DELETE FROM "+table(p, object)+" WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
-	if err != nil {
-		return dbErrorFor(err, "delete")
-	}
-	if tag.RowsAffected() == 0 {
-		return dbError(pgx.ErrNoRows)
-	}
-	return nil
-}
 
 // Read returns one record. fields, from REST ?fields=, limits the columns;
 // a hidden or unknown name is INVALID_FIELD (D33-03). Without fields every
@@ -336,7 +284,7 @@ func (s *Tx) Read(ctx context.Context, object, id string, fields ...string) (map
 	}
 	id, err = normalizeID(p, object, id)
 	if err != nil {
-		return nil, dbError(pgx.ErrNoRows)
+		return nil, errNoResource
 	}
 	text := "SELECT " + strings.Join(names, ",") + " FROM " + object + " WHERE Id = '" + id + "' LIMIT 1"
 	res, err := s.Query(ctx, text, soql.Options{BatchSize: 1})
@@ -344,7 +292,7 @@ func (s *Tx) Read(ctx context.Context, object, id string, fields ...string) (map
 		return nil, err
 	}
 	if res.TotalSize == 0 {
-		return nil, dbError(pgx.ErrNoRows)
+		return nil, errNoResource // also for a record in the bin (D30-13)
 	}
 	return res.Records[0], nil
 }
@@ -429,6 +377,9 @@ func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any)
 	}
 	return id, created, dbError(tx.Commit(ctx))
 }
+
+// errNoResource is REST's answer for a GET of an unknown or deleted record.
+var errNoResource = problem(404, "NOT_FOUND", "The requested resource does not exist")
 
 // errObjectNotFound is REST's answer for an unknown object, also given for
 // a hidden one (D33-02) so the two can't be told apart on any write path.
