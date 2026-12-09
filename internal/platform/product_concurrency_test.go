@@ -22,6 +22,13 @@ func raceUpdate(object, id string, data map[string]any) productWrite {
 	return func(ctx context.Context, r *records.Tx) error { return r.Update(ctx, object, id, data) }
 }
 
+// raceUpdateIf is a conditional update whose precondition always holds.
+func raceUpdateIf(object, id string, data map[string]any) productWrite {
+	return func(ctx context.Context, r *records.Tx) error {
+		return r.UpdateIf(ctx, object, id, data, func(records.Stamps) error { return nil })
+	}
+}
+
 func raceDelete(object, id string) productWrite {
 	return func(ctx context.Context, r *records.Tx) error { return r.Delete(ctx, object, id) }
 }

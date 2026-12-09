@@ -73,6 +73,11 @@ func TestConcurrentLineWrites(t *testing.T) {
 		{"price book, then first line", false, func(o, _, _ string) (productWrite, productWrite) {
 			return book(o), line(o, shop.entry, "10")
 		}, integrityError, "null " + shop.custom + " false", 0},
+		// The precondition is checked in the update's own lock order: a lock on
+		// the line before the opportunity would deadlock with the cascade.
+		{"opportunity delete, then conditional PATCH of a line", true, func(o, ten, _ string) (productWrite, productWrite) {
+			return raceDelete("Opportunity", o), raceUpdateIf("OpportunityLineItem", ten, numberData("UnitPrice", "7"))
+		}, "ENTITY_IS_DELETED", "", 0},
 		{"opportunity delete, then line", false, func(o, _, _ string) (productWrite, productWrite) {
 			return raceDelete("Opportunity", o), line(o, shop.entry, "10")
 		}, "ENTITY_IS_DELETED", "", 0}, // D30-13

@@ -211,6 +211,9 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return dbError(pgx.ErrNoRows)
 	}
+	if err = runPrecondition(ctx, db, p, object, id); err != nil {
+		return err
+	}
 	data, err = canonicalFields(p, object, data)
 	if err != nil {
 		return err
@@ -377,18 +380,11 @@ func (s *Tx) UpsertAccountIf(ctx context.Context, key string, data map[string]an
 		id, err = create(ctx, tx, p, "Account", copyData)
 	} else if err == nil {
 		delete(copyData, "Compat_Key__c")
-		if check != nil {
-			if st, ok, serr := rowStamps(ctx, tx, p, "Account", id, false); serr != nil {
-				return "", false, serr
-			} else if _, edit, aerr := recordAccess(ctx, tx, p, accountObject(p), id, soql.LevelEdit); ok && aerr == nil && edit {
-				if err = check(st); err != nil {
-					return "", false, err
-				}
-			} else if aerr != nil {
-				return "", false, aerr
-			}
+		pc := &pendingCheck{object: "Account", id: id, check: check}
+		err = update(context.WithValue(ctx, preconditionKey{}, pc), tx, p, "Account", id, copyData)
+		if pc.refused != nil {
+			return "", false, pc.refused // the precondition's own answer
 		}
-		err = update(ctx, tx, p, "Account", id, copyData)
 	}
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
