@@ -86,8 +86,8 @@ Plan 30 adds audit fields and `IsDeleted` on every record object, a 15-day
 Recycle Bin (delete, `undelete` and `emptyRecycleBin` through a partner SOAP
 endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
 `queryAll`, `updated` and `deleted`, 15- and 18-character IDs, `/limits` and
-`Sforce-Limit-Info`, and conditional headers with `ETag`. It is pending CI and
-merge. Not yet supported: parent paths and subqueries in `queryAll` over deleted
+`Sforce-Limit-Info`, and conditional headers with `ETag`. It passed CI acceptance
+and is merged. Not yet supported: parent paths and subqueries in `queryAll` over deleted
 rows, enforcing request limits (they are counted and reported only), a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
 on describe, conditional headers in Composite and Collections, and `hardDelete`.

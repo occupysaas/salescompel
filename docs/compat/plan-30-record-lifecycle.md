@@ -1,7 +1,7 @@
 # Plan 30 — Record lifecycle: observation and decisions
 
-Status: 2026-12-08. Implemented on branch `plan-30-record-lifecycle`, pending CI and
-maintainer merge. Observation (Task 1), decisions, gaps and operator guide of
+Status: 2026-12-09. Merged to `main` in [#67](https://github.com/occupysaas/salescompel/pull/67)
+after green CI ([run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)). Observation (Task 1), decisions, gaps and operator guide of
 [Plan 30](../superpowers/plans/2026-12-08-plan-30-record-lifecycle.md); design in
 the [spec](../superpowers/specs/2026-12-08-plan-30-record-lifecycle-design.md).
 Issue [#20](https://github.com/occupysaas/salescompel/issues/20).
@@ -407,13 +407,13 @@ never runs locally). Results are filled in after the run on the plan branch.
 
 | Step | Client | Result |
 | --- | --- | --- |
-| `records/lifecycle-jsforce` | JSforce: `scanAll`, `updated`, `deleted`, SOAP `undelete` and `emptyRecycleBin`, `limits`, `limitInfo` | CI run: pending |
-| `records/lifecycle-simple-salesforce` | simple-salesforce: `query_all(include_deleted=True)`, `updated`, `deleted`, `limits`, `api_usage` | CI run: pending |
-| `records/lifecycle-sf-cli` | `sf data query --all-rows`, `sf api request rest` | CI run: pending |
-| `records/limits-and-conditional` | raw HTTP: `ETag`, 304, 412, `BAD_HEADER`, `/limits`, `Sforce-Limit-Info` | CI run: pending |
-| browser `recycle-bin journey <locale>` (one per locale) | Playwright: delete, Recycle Bin page, restore, empty | CI run: pending |
+| `records/lifecycle-jsforce` | JSforce: `scanAll`, `updated`, `deleted`, SOAP `undelete` and `emptyRecycleBin`, `limits`, `limitInfo` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)) |
+| `records/lifecycle-simple-salesforce` | simple-salesforce: `query_all(include_deleted=True)`, `updated`, `deleted`, `limits`, `api_usage` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)) |
+| `records/lifecycle-sf-cli` | `sf data query --all-rows`, `sf api request rest` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)) |
+| `records/limits-and-conditional` | raw HTTP: `ETag`, 304, 412, `BAD_HEADER`, `/limits`, `Sforce-Limit-Info` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)) |
+| browser `recycle-bin journey <locale>` (one per locale) | Playwright: delete, Recycle Bin page, restore, empty | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)) |
 
-CI run URL: pending. Merge: pending maintainer approval.
+CI run: https://github.com/occupysaas/salescompel/actions/runs/48238801341 (all acceptance groups passed). Merged: [#67](https://github.com/occupysaas/salescompel/pull/67), 2026-12-09.
 
 ## Evidence
 
