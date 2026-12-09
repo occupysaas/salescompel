@@ -29,6 +29,54 @@ func malformed(t *testing.T) map[string]observedMalformed {
 	return all
 }
 
+// Row is one parsed row, for tests.
+type Row struct {
+	Cells []string
+	Raw   []byte
+	Err   *RowError
+}
+
+// ReadAll parses a whole upload, for tests.
+func ReadAll(r io.Reader, delimiter rune, lineEnding string) ([]string, []Row, error) {
+	rd := NewReader(r, delimiter, lineEnding)
+	header, err := rd.Header()
+	if err == io.EOF {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	var rows []Row
+	for {
+		cells, raw, err := rd.Next()
+		if err == io.EOF {
+			return header, rows, nil
+		}
+		if re, ok := err.(*RowError); ok {
+			rows = append(rows, Row{Cells: cells, Raw: raw, Err: re})
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		rows = append(rows, Row{Cells: cells, Raw: raw})
+	}
+}
+
+func TestValidate(t *testing.T) {
+	if err := Validate(strings.NewReader("A,B\n1\n2,3\n"), ',', "LF"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(strings.NewReader(""), ',', "LF"); err != nil {
+		t.Fatal(err)
+	}
+	for in, le := range map[string]string{"A\n\"x\n": "LF", "A\r\n1\r\n": "LF", "A\n1\n": "CRLF", "A\n1\n\"y": "LF"} {
+		if _, ok := Validate(strings.NewReader(in), ',', le).(*FileError); !ok {
+			t.Errorf("%q/%s accepted", in, le)
+		}
+	}
+}
+
 func parse(t *testing.T, in string, delim rune, le string) ([]string, []Row, error) {
 	t.Helper()
 	return ReadAll(strings.NewReader(in), delim, le)

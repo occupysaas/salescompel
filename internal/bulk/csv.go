@@ -101,38 +101,30 @@ func (r *Reader) Next() ([]string, []byte, error) {
 	return cells, raw, nil
 }
 
-// Row is one parsed upload row; Err is its *RowError, if any.
-type Row struct {
-	Cells []string
-	Raw   []byte
-	Err   *RowError
-}
-
-// ReadAll parses the whole upload, so that an unclosed quote or a wrong line
-// ending anywhere fails the job before any row is attempted (D32-16).
-func ReadAll(r io.Reader, delimiter rune, lineEnding string) ([]string, []Row, error) {
+// Validate reads the whole upload and keeps nothing, so memory is bounded by
+// the largest single row. It returns the *FileError for an unclosed quote or a
+// wrong line ending anywhere in the file (D32-16, D32-17), which fails the job
+// before any row runs. Workers run Validate first and then stream the upload
+// again with NewReader. Row faults and an empty upload are not errors here.
+func Validate(r io.Reader, delimiter rune, lineEnding string) error {
 	rd := NewReader(r, delimiter, lineEnding)
-	header, err := rd.Header()
-	if err == io.EOF {
-		return nil, nil, nil
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	var rows []Row
-	for {
-		cells, raw, err := rd.Next()
+	if _, err := rd.Header(); err != nil {
 		if err == io.EOF {
-			return header, rows, nil
+			return nil
 		}
-		if re, ok := err.(*RowError); ok {
-			rows = append(rows, Row{Cells: cells, Raw: raw, Err: re})
+		return err
+	}
+	for {
+		_, _, err := rd.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if _, ok := err.(*RowError); ok {
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return err
 		}
-		rows = append(rows, Row{Cells: cells, Raw: raw})
 	}
 }
 
