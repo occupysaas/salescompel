@@ -201,6 +201,7 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 	case len(readable) == 0:
 		return "", false, fieldProblem("DUPLICATE_VALUE", "External ID already exists", fieldName)
 	case len(ids) > 1:
+		sort.Strings(readable) // byte order; the database's ORDER BY follows its collation
 		return "", false, &MultipleMatchError{IDs: readable}
 	default:
 		id = ids[0]
