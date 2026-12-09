@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
 	"salescompel/internal/soql"
 )
@@ -62,14 +63,25 @@ func UpsertBodyError(field string, data map[string]any) error {
 	return nil
 }
 
-// keyLockName is the text the key lock hashes. The value is folded as Account
-// external IDs always were, so keys that match each other share a lock.
-func keyLockName(tenant, object, field, value string) (string, bool) {
+// keyLockName is the text the key lock hashes, so keys that match each other
+// share a lock. A number key locks on its coerced decimal ("10" and "10.0"
+// match the same row); any other key on the value folded as Account
+// external IDs always were.
+func keyLockName(tenant, object string, key Field, value string) (string, bool) {
 	c, err := canonicalExternalID(value)
+	switch key.Kind() {
+	case fieldtype.Number, fieldtype.Currency, fieldtype.Percent:
+		if v, _, cerr := coerce(key, value); cerr == nil {
+			c, err = "", nil
+			if d, ok := v.(string); ok {
+				c = d
+			}
+		}
+	}
 	if err != nil || c == "" {
 		return "", false
 	}
-	return tenant + "\x1f" + object + "\x1f" + field + "\x1f" + c, true
+	return tenant + "\x1f" + object + "\x1f" + key.Name + "\x1f" + c, true
 }
 
 // LockExternalKeys takes the per-key upsert locks for every valid value in
@@ -82,18 +94,18 @@ func (t *Tx) LockExternalKeys(ctx context.Context, object, field string, values 
 	if err != nil {
 		return nil
 	}
-	name := "Id"
+	key := Field{Name: "Id"}
 	if !strings.EqualFold(field, "Id") {
 		f, ferr := t.principal.Catalog.Field(o.Name, field)
 		if ferr != nil {
 			return nil
 		}
-		name = f.Name
+		key = f
 	}
 	var names []string
 	seen := map[string]bool{}
 	for _, v := range values {
-		if n, ok := keyLockName(t.principal.Tenant, o.Name, name, v); ok && !seen[n] {
+		if n, ok := keyLockName(t.principal.Tenant, o.Name, key, v); ok && !seen[n] {
 			seen[n] = true
 			names = append(names, n)
 		}
@@ -160,7 +172,7 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 		return "", false, dbError(err)
 	}
 	defer tx.Rollback(ctx)
-	if lock, ok := keyLockName(p.Tenant, o.Name, fieldName, value); ok && !byID {
+	if lock, ok := keyLockName(p.Tenant, o.Name, key, value); ok && !byID {
 		if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", lock); err != nil {
 			return "", false, dbError(err)
 		}

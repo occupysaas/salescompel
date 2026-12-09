@@ -99,8 +99,7 @@ func writeItem(route subRoute, record map[string]any) collectionsItem {
 	kind := route.kind
 	typ, _ := recordType(record)
 	it := collectionsItem{object: typ, field: route.field, data: map[string]any{}}
-	// A blank Id key creates (D32-22); any other key must be given.
-	blankOK := strings.EqualFold(route.field, "Id")
+	// Upsert by Id is refused before this (G32-29), so the key must be given.
 	missing := &APIError{Status: 400, Code: "REQUIRED_FIELD_MISSING", Message: "External ID value is required", Fields: []string{route.field}}
 	for k, v := range record {
 		switch {
@@ -113,7 +112,7 @@ func writeItem(route subRoute, record map[string]any) collectionsItem {
 			it.id = id
 		case kind == routeCollUpsert && strings.EqualFold(k, route.field):
 			key, ok := v.(string)
-			if !ok || (strings.TrimSpace(key) == "" && !blankOK) {
+			if !ok || strings.TrimSpace(key) == "" {
 				it.err = missing
 			}
 			it.key = key
@@ -121,7 +120,7 @@ func writeItem(route subRoute, record map[string]any) collectionsItem {
 			it.data[k] = v
 		}
 	}
-	if kind == routeCollUpsert && it.key == "" && it.err == nil && !blankOK {
+	if kind == routeCollUpsert && it.key == "" && it.err == nil {
 		it.err = missing
 	}
 	return it

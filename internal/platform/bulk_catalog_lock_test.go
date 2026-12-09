@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bulk"
 	"salescompel/internal/records"
 )
 
@@ -98,5 +99,19 @@ func TestQuerySnapshotUnlocksOnError(t *testing.T) {
 		if !catalogLockFree(t) {
 			t.Fatalf("%s: the catalog lock is still held", name)
 		}
+	}
+}
+
+// M6-5: only resolveAccess's inactive-user answer is an inactive creator;
+// any other missing row stays what it is.
+func TestBulkRuntimeInactiveCreatorSentinel(t *testing.T) {
+	if e := inactiveCreator(errInactiveUser); e != bulk.ErrInactiveCreator {
+		t.Fatalf("inactive user: %v", e)
+	}
+	if e := inactiveCreator(pgx.ErrNoRows); e != pgx.ErrNoRows {
+		t.Fatalf("other missing row: %v", e)
+	}
+	if !errors.Is(errInactiveUser, pgx.ErrNoRows) {
+		t.Fatal("the token check no longer sees an inactive user as no rows")
 	}
 }

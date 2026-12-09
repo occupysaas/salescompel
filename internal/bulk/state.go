@@ -75,10 +75,14 @@ var errLeaseLost = errors.New("bulk: the job was reclaimed by another worker")
 
 // lockRunning locks a running job's row in tx before a write of the run.
 // It fences the run: a job claimed by someone other than j.ClaimedBy is
-// errLeaseLost, and one that is no longer InProgress errStopped.
+// errLeaseLost, and one that is no longer InProgress (or no longer exists)
+// errStopped.
 func lockRunning(ctx context.Context, tx pgx.Tx, j *Job) error {
 	var state, owner string
-	if e := tx.QueryRow(ctx, "SELECT state,coalesce(claimed_by,'') FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE", j.Tenant, j.ID).Scan(&state, &owner); e != nil {
+	e := tx.QueryRow(ctx, "SELECT state,coalesce(claimed_by,'') FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE", j.Tenant, j.ID).Scan(&state, &owner)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return errStopped
+	} else if e != nil {
 		return e
 	}
 	if owner != j.ClaimedBy {

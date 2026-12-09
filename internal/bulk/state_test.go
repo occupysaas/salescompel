@@ -214,3 +214,13 @@ func listItemKeys(t *testing.T, file string) []string {
 	t.Fatalf("%s has no plain record", file)
 	return nil
 }
+
+// A job deleted while it runs stops the run like an abort.
+func TestLockRunningDeletedJob(t *testing.T) {
+	f := setup(t)
+	j := Job{Tenant: f.tenant, ID: "750000000000099AAA"}
+	e := f.svc.tenantTx(f.ctx, f.tenant, func(tx pgx.Tx) error { return lockRunning(f.ctx, tx, &j) })
+	if !errors.Is(e, errStopped) {
+		t.Fatalf("lockRunning of a missing job: %v", e)
+	}
+}

@@ -182,7 +182,6 @@ func TestBulkIngestFieldAccess(t *testing.T) {
 	}
 	j = bulkRun(t, f, p, bulk.JobSpec{Object: "Account", Operation: "insert"}, "Name,Website\nReadOnly,https://example.invalid\n")
 	s := bulkFile(t, f, p, j.ID, bulk.ResultFailed)
-	t.Logf("read-only field: %s", s)
 	if j.State != bulk.StateJobComplete || j.RecordsFailed != 1 || !strings.Contains(s, `"","`+code+`:`) {
 		t.Fatalf("read-only field: %s %d failed\n%s", j.State, j.RecordsFailed, s)
 	}
@@ -201,7 +200,6 @@ func TestBulkIngestSharing(t *testing.T) {
 	p := bulkAs(t, f, user)
 	j := bulkRun(t, f, p, bulk.JobSpec{Object: "Account", Operation: "update"}, "Id,Description\n"+hidden+",x\n")
 	s := bulkFile(t, f, p, j.ID, bulk.ResultFailed)
-	t.Logf("hidden record: %s", s)
 	if j.RecordsFailed != 1 || !strings.Contains(s, `"","`+code+`:`) {
 		t.Fatalf("hidden record: %d failed\n%s", j.RecordsFailed, s)
 	}
