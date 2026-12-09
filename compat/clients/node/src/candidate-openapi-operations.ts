@@ -1,4 +1,5 @@
 import { analyticsOperations } from "./candidate-openapi-reports.ts";
+import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import {
   layoutOperations,
@@ -17,6 +18,9 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   ...layoutOperations,
+  ...lifecycleOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
   ...metadataOperations,
   leadConvertOperation,
   leadPermissionsOperation,

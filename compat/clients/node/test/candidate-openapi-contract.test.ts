@@ -9,7 +9,13 @@ import {
 } from "../src/candidate-openapi-contract.ts";
 import { ROOT } from "../src/versions.ts";
 
-import { expected } from "./candidate-openapi-inventory.ts";
+import { expected as earlier } from "./candidate-openapi-inventory.ts";
+import {
+  plan30Expected,
+  plan30Sources,
+} from "./candidate-openapi-inventory-plan30.ts";
+
+const expected = [...earlier, ...plan30Expected];
 
 const doc = async (): Promise<Record<string, any>> =>
   loadCandidateOpenAPI() as Promise<Record<string, any>>;
@@ -83,6 +89,10 @@ test("candidateContractProvenance", async () => {
       )
     ) {
       assert.equal(d.paths[path][method]["x-source"], "observed");
+      continue;
+    }
+    if (plan30Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan30Sources[path]);
       continue;
     }
     if (path === "/services/Soap/m/65.0") {
