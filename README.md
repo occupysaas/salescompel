@@ -92,6 +92,7 @@ rows, enforcing request limits (they are counted and reported only), a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
 on describe, conditional headers in Composite and Collections, and `hardDelete`.
 See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
+Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It is pending CI and merge. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages`, limit enforcement. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
 [Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
 now define the bounded REST, query and external-ID defaults and remaining gaps. See the
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
@@ -158,3 +159,12 @@ the `sc_metadata_jobs` channel, polls every second as a fallback, applies jobs
 per tenant in arrival order, and marks a job it finds left in progress as
 Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
 The acceptance harness starts the worker beside the candidate server.
+
+## Bulk API worker
+
+`salescompel serve` runs Bulk API 2.0 workers itself: `--bulk-workers=N` sets
+how many (default 2, `0` turns them off). They use their own database pool of
+2N+2 connections. To run them in a separate process, start
+`salescompel bulk worker [--workers N]` with the same `DATABASE_URL`. Leases
+last 2 minutes on the app clock, so keep host clocks in sync. See the
+[operator guide](docs/compat/plan-32-bulk-api.md#operator-guide).

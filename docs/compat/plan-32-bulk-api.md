@@ -1,6 +1,7 @@
 # Plan 32 — Bulk API 2.0: observation and decisions
 
-Status: 2026-12-09. Observation (Task 1), decisions and gaps of
+Status: 2026-12-09. Implemented on branch `plan-32-bulk-api`, pending CI and
+maintainer merge. Observation (Task 1), decisions, gaps and operator guide of
 [Plan 32](../superpowers/plans/2026-12-09-plan-32-bulk-api.md); design in the
 [spec](../superpowers/specs/2026-12-09-plan-32-bulk-api-design.md). Issue
 [#22](https://github.com/occupysaas/salescompel/issues/22).
@@ -419,6 +420,17 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-34 | Retention | Jobs and files removed 7 days after they finish (the spec; the documented figure) | documented (search summary) |
 | D32-35 | Open-job expiry | An `Open` job untouched for 24 hours is aborted (the spec's choice; documented as the maximum open time) | documented (search summary) |
 | D32-36 | Error ids | `UNKNOWN_EXCEPTION` bodies carry an ErrorId in Salesforce; SalesCompel does not produce them for these cases | observed |
+| D32-37 | Upsert keys | `Id`, an External ID field or a Unique field only. SalesCompel has no `idLookup` flag, so indexed standard fields such as `Contact.Email` are not keys (G32-22). A request that names another field is refused `INVALIDJOB` | SalesCompel choice |
+| D32-38 | Marking fields External ID or Unique | A custom field can be External ID or Unique through a deploy (`<externalId>`, `<unique>`) or `salescompel schema field --external-id` / `--unique`. Unique is allowed on Text, Number and Email; External ID on those and Auto Number. Neither flag can change on an existing field | SalesCompel choice |
+| D32-39 | Unknown `Id` upsert key | A well-formed `Id` that matches no record answers `404 NOT_FOUND` | not observed |
+| D32-40 | Upsert allOrNone and duplicates | A multiple-match `300` in Composite does not halt `allOrNone`; Collections answer `DUPLICATE_EXTERNAL_ID` for a repeated key | not observed |
+| D32-41 | Role-token creator | A job created with a role token shows `createdById: null`. Go-level job submitters (a future Plan 45) must check API Enabled themselves; the service does not | SalesCompel choice |
+| D32-42 | SalesCompel's own texts | The inactive-creator failure message, `UNABLE_TO_LOCK_ROW` for a row that stays locked after retries, the blank-`Id` delete message, and the retry-limit text `InternalServerError : Retried more than 10 times` | SalesCompel choice; not observed |
+| D32-43 | Query job result errors | Results of an unfinished query job answer `400 INVALIDJOBSTATE`; a non-numeric `maxRecords` answers `400 INVALID_QUERY_VALUE`. A `Failed` query job with no pages answers `200` with an empty body | not observed |
+| D32-44 | Compound fields in query jobs | Written as a JSON cell. Salesforce refuses compound fields in Bulk query (G32-23) | SalesCompel choice |
+| D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Limits are counted, not enforced (Plan 48) | SalesCompel choice |
+| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
+| D32-47 | Housekeeping | Aborts `Open` jobs after 24 hours and deletes finished jobs after 7 days, with no Deleted event | SalesCompel choice |
 
 ## Gaps
 
@@ -445,6 +457,9 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-19 | Compressed uploads (`Content-Encoding: gzip` on the `PUT`) were not tried | a client that sends them |
 | G32-20 | The release notes since v65.0 were not readable (403) | the maintainer reading the Bulk API 2.0 release notes |
 | G32-21 | Query jobs aborted while running, and `queryAll` over very large sets, were not observed | a large export |
+| G32-22 | Indexed standard `idLookup` fields (for example `Contact.Email`) are not upsert keys; a client upserting on them gets `INVALIDJOB` (R8) | an `idLookup` flag in the catalog |
+| G32-23 | Compound fields (address, geolocation) in query jobs are a JSON cell; Salesforce refuses them | a decision to refuse |
+| G32-24 | Relationship columns by external ID in ingest (`Account.Ext__c`) are not supported | a later plan |
 
 ## Evidence
 
@@ -471,3 +486,66 @@ deleted and sits in the deleted-fields list for 15 days.
   10,000 records; 150,000,000 records per 24 hours; results kept 7 days after
   completion; an ingest job open at most 24 hours).
 - OpenSpec change: [openspec/changes/plan-32-bulk-api](../../openspec/changes/plan-32-bulk-api).
+
+## Operator guide
+
+- **`serve --bulk-workers=N`** runs N Bulk API workers inside `salescompel
+  serve` (default 2, `0` turns them off) on their own database pool of 2N+2
+  connections (D32-46).
+- **`salescompel bulk worker [--workers N]`** runs the same workers as a
+  separate process, using the same `DATABASE_URL`. Leases last 2 minutes on
+  the app clock, so keep host clocks in sync. A job is reclaimed at most 10
+  times. Housekeeping aborts `Open` jobs after 24 hours and deletes finished
+  jobs after 7 days (D32-47).
+- The upgrade runs migration 0021 (provisional; the number is assigned at
+  merge). It is forward-only.
+
+## Follow-ups
+
+S3-compatible storage behind `bulkstore.Files` (G32-01), a bulk jobs setup page
+(G32-02), assignment rules (G32-03), limit enforcement (Plan 48), and an events
+publisher reading `sc_bulk.job_events` (G32-05).
+
+## Test evidence
+
+Main Go tests (`func Test` in each file):
+
+- `internal/bulk`: `TestValidate`, `TestReaderDialects`, `TestReaderFaults`,
+  `TestWrongLineEnding`, `TestWriterResultFiles`, `TestCellToValue`,
+  `TestValueToCell`, `TestTransitions`, `TestEventsWrittenWithTransition`,
+  `TestInfoShapes`, `TestHeaderFaultFailsJob`, `TestRowOutcomes`,
+  `TestDuplicateExternalIDInFile`, `TestLockRetry`, `TestResumeAfterCrash`,
+  `TestQueryJobPages`, `TestMaxRecordsSplitsPage`, `TestQueryResultErrors`,
+  `TestClaimSkipsLocked`, `TestReclaimExpiredLease`, `TestReclaimLimit`,
+  `TestLeaseFencingIngest`, `TestLeaseFencingQuery`, `TestHousekeep`,
+  `TestUsageFor`, `TestRoleCreator`, `TestInactiveCreatorFails`.
+- `internal/platform` (`bulk_*_test.go`, `http_bulk*_test.go`):
+  `TestBulkIngestOperations`, `TestBulkIngestFieldAccess`,
+  `TestBulkIngestSharing`, `TestBulkIngestInactiveCreator`,
+  `TestBulkIngestHTTPResults`, `TestQueryJobFormats`,
+  `TestQueryAllJobIncludesDeleted`, `TestQuerySnapshot`, `TestGzip`,
+  `TestBulkHTTPCreate`, `TestBulkHTTPUploadChunked`,
+  `TestBulkHTTPMultipartCreate`, `TestBulkHTTPListPaging`,
+  `TestBulkHTTPLimitInfoAndUsage`, `TestBulkHTTPVisibility`,
+  `TestBulkHTTPObservedErrors`, `TestBulkOpenAPI`.
+- Upsert: `internal/records/upsert_test.go` (`TestUpsertByMultipleMatches`,
+  `TestUpsertBySameKeyConcurrent`) and `internal/platform/upsert_generic_test.go`
+  (`TestRESTUpsertCustomObject`, `TestCompositeUpsertCustomObject`,
+  `TestCollectionsUpsertCustomObject`, `TestDeployedExternalIDUpsertEndToEnd`).
+- `internal/soql/each_test.go`: `TestEachPastLocatorCap`,
+  `TestEachRefusesAggregates`.
+
+## Acceptance evidence (CI)
+
+Candidate acceptance runs once per finished plan in GitHub Actions only.
+
+| Step (`bulkSteps`) | Client | Result |
+| --- | --- | --- |
+| `bulk/ingest-sf-cli` | `sf data import bulk`, `sf data upsert bulk`, `sf data delete bulk` | CI run: pending |
+| `bulk/export-sf-cli` | `sf data export bulk` | CI run: pending |
+| `bulk/jsforce` | JSforce Bulk API 2.0 | CI run: pending |
+| `bulk/simple-salesforce` | simple-salesforce bulk | CI run: pending |
+| `bulk/failures-and-abort` | failed rows, abort, BOM upload | CI run: pending |
+| `bulk/standalone-worker` | `salescompel bulk worker` beside serve | CI run: pending |
+
+CI run URL: pending. Merge: pending.
