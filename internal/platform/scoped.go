@@ -34,8 +34,15 @@ func (s *Store) Read(ctx context.Context, p Principal, object, id string, fields
 	return out, e
 }
 
-// ReadStamped is Read plus the row's stamps, read in the same transaction.
-// ok is false for an object without audit columns.
+// betweenStampAndRead is a test seam: it runs after the stamps are read and
+// before the body is.
+var betweenStampAndRead func()
+
+// ReadStamped is Read plus the row's stamps. The stamps are read BEFORE the
+// body (READ COMMITTED): a write landing between the two gives an old tag
+// with a newer body, which only costs the client a later 200, never a 304
+// on stale data. The stamps are dropped if Read fails. ok is false for an
+// object without audit columns.
 func (s *Store) ReadStamped(ctx context.Context, p Principal, object, id string, fields ...string) (map[string]any, records.Stamps, bool, error) {
 	var out map[string]any
 	var st records.Stamps
@@ -43,10 +50,15 @@ func (s *Store) ReadStamped(ctx context.Context, p Principal, object, id string,
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		var e error
 		tx := s.recordTx(p)
-		if out, e = tx.Read(ctx, object, id, fields...); e != nil {
+		if st, ok, e = tx.Stamps(ctx, object, id); e != nil {
 			return e
 		}
-		st, ok, e = tx.Stamps(ctx, object, id)
+		if betweenStampAndRead != nil {
+			betweenStampAndRead()
+		}
+		if out, e = tx.Read(ctx, object, id, fields...); e != nil {
+			st, ok = records.Stamps{}, false
+		}
 		return e
 	})
 	return out, st, ok, e

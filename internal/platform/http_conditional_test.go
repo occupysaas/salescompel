@@ -250,3 +250,23 @@ func jsonEqual(t *testing.T, raw []byte, want any) bool {
 	t.Helper()
 	return reflect.DeepEqual(decodeAny(t, raw), want)
 }
+
+// The tag is read before the body, so a write between the two never yields
+// a tag newer than the body.
+func TestConditionalStampBeforeBody(t *testing.T) {
+	f := newWriteFixture(t)
+	id := f.created("Account", `{"Name":"Before"}`)
+	old := f.stamped(id)
+	betweenStampAndRead = func() {
+		f.sqlAs("UPDATE public.accounts SET name='After',last_modified_date=$3,system_modstamp=$3 WHERE tenant_id=$1 AND id=$2", f.tenant, id, condThen.Add(time.Hour))
+	}
+	defer func() { betweenStampAndRead = nil }()
+	w := f.send("GET", "sobjects/Account/"+id, "", nil)
+	betweenStampAndRead = nil
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"After"`) || w.Header().Get("ETag") != old {
+		t.Fatal(w.Code, w.Header(), w.Body.String())
+	}
+	if w = f.send("GET", "sobjects/Account/"+id, "", nil); w.Header().Get("ETag") == old {
+		t.Fatal("tag did not move with the write")
+	}
+}
