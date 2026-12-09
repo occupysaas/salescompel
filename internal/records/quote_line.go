@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	registerHook("QuoteLineItem", Hook{Before: quoteLineBefore, After: quoteLineAfter, BeforeDelete: quoteLineBeforeDelete, AfterDelete: quoteLineAfterDelete, ValidationError: lineValidationError})
+	registerHook("QuoteLineItem", Hook{Before: quoteLineBefore, After: quoteLineAfter, BeforeDelete: quoteLineBeforeDelete, AfterDelete: quoteLineAfterDelete, ValidationError: lineValidationError, Load: LoadDefer})
 }
 
 func quoteLinePrice(stored *lineValues, sent map[string]any) (*linePrice, error) {
@@ -158,8 +158,13 @@ func quoteLineAfter(ctx context.Context, db database, p Principal, _, id string,
 	if ctx.Value(mirroringKey{}) != nil {
 		return nil
 	}
-	if err := mirrorQuoteLine(ctx, db, p, id, data, false); err != nil {
-		return err
+	if !p.Load { // a load brings the opportunity's lines as data
+		if err := mirrorQuoteLine(ctx, db, p, id, data, false); err != nil {
+			return err
+		}
+	}
+	if deferDerived(ctx, p, "Quote", data["QuoteId"].(string)) {
+		return nil
 	}
 	return recomputeQuote(ctx, db, p, data["QuoteId"].(string))
 }

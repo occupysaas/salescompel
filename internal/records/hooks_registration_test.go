@@ -4,8 +4,8 @@ import "testing"
 
 func TestRegisterConflictingDeleteHooks(t *testing.T) {
 	for name, h := range map[string]Hook{
-		"before": {BeforeDelete: campaignStatusDelete},
-		"after":  {AfterDelete: recountCampaignDelete},
+		"before": {BeforeDelete: campaignStatusDelete, Load: LoadKeep},
+		"after":  {AfterDelete: recountCampaignDelete, Load: LoadKeep},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h.PrepareDelete = campaignPersonHook("Lead").PrepareDelete
@@ -18,4 +18,16 @@ func TestRegisterConflictingDeleteHooks(t *testing.T) {
 			registerHook("conflict", h)
 		})
 	}
+}
+
+// A hook must say what it does on a data load (Plan 45), so a new hook can't
+// slip into load mode unclassified.
+func TestRegisterHookNeedsLoadBehavior(t *testing.T) {
+	defer delete(hooks, "unclassified")
+	defer func() {
+		if recover() == nil {
+			t.Error("registered a hook without a load behavior")
+		}
+	}()
+	registerHook("unclassified", Hook{BeforeDelete: campaignStatusDelete})
 }

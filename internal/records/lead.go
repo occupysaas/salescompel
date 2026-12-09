@@ -8,11 +8,14 @@ import (
 func init() {
 	h := campaignPersonHook("Lead")
 	h.Before = withoutExtra(leadBefore)
+	h.Load = LoadKeep
 	registerHook("Lead", h)
 }
 
+// leadBefore refuses an update of a converted lead. A load's update (its
+// references phase) may set lookups on a converted lead it loaded as data.
 func leadBefore(ctx context.Context, db database, p Principal, op, id string, _ map[string]any) error {
-	if op != "update" {
+	if op != "update" || p.Load {
 		return nil
 	}
 	return lockUnconvertedLead(ctx, db, p, id, "cannot reference converted lead")

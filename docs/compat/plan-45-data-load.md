@@ -157,19 +157,43 @@ Notes from the observation that bear on these calls:
 
 ## Hook load table
 
-Initial classification from the spec. The builder confirms each against the
-code in Task 3 and finalizes the table there.
+Final behaviors, confirmed against the code in Task 3 (2026-12-09).
+`HookLoadBehaviors()` in `internal/records` returns the declared value of
+each hook; a test fails if a registered hook declares none. A hook that does
+several things is declared by its most consequential effect: **defer** when
+any of its work waits for the `derived` phase, else **skip** when any effect
+is left out, else **keep**. The Effects column lists each effect.
 
-| Hook | Effect | Load |
+| Hook | Declared | Effects on load |
 | --- | --- | --- |
-| Opportunity | writes an `OpportunityHistory` row on create and on stage/amount changes | **skip** the history row (source `OpportunityHistory` loads as data); keep stage-derived values (probability, forecast category, `IsClosed`, `IsWon`) only when the source row leaves them blank |
-| Campaign | creates default `CampaignMemberStatus` rows "Sent" and "Responded" | **skip** (source statuses load as data); hierarchy checks keep |
-| CampaignMember, Contact, Lead campaign totals | recount campaign totals | **defer** to one recount per campaign |
-| OpportunityLineItem, QuoteLineItem totals | roll amounts up to the parent | **defer** to one recompute per parent |
-| Quote / QuoteLineItem sync | mirrors lines between a synced quote and its opportunity | **skip** (both sides load as data); keep the `SyncedQuoteId` link |
-| Product2, PricebookEntry | standard price entry rules | keep |
-| Lead | conversion and status rules | keep validation, skip conversion side effects |
-| OpportunityContactRole | primary-role invariant | keep |
+| Opportunity | defer | `OpportunityHistory` row on create and on stage/amount change: **skip** (source rows load as data). Stage-derived `Probability`, `ForecastCategoryName`, `IsClosed`, `IsWon`: **keep**, filled from the stage only when the source left them blank (the three read-only ones are accepted as data in load mode). Campaign totals on `CampaignId`/`Amount`/`IsWon` change: **defer** to one recount per campaign. `SyncedQuoteId` change: **skip** the line mirroring and price book copy; the link is kept (`Quote.IsSyncing` set on the named quote only). Quote `AccountId` follow and line renames: keep. Price book and probability checks: keep. `CloseDate` is never moved (SalesCompel doesn't move it on close in any path). |
+| OpportunityLineItem | defer | Pricing, references and the active-entry check: keep. Mirror to the synced quote: **skip**. Roll-up onto `Opportunity.Amount`/`HasOpportunityLineItem`: **defer** to one recompute per opportunity. |
+| Quote | defer | `AccountId`/price book defaults and checks: keep. Price book copy to a syncing opportunity: **skip**. Quote totals on create and on `Tax`/`ShippingHandling` change: **defer** to one recompute per quote. |
+| QuoteLineItem | defer | Pricing, references and checks: keep. Mirror to the opportunity: **skip**. Quote totals: **defer** to one recompute per quote. |
+| CampaignMember | defer | Lookups, status resolution, person copies, `HasResponded`/`FirstRespondedDate`: keep. Campaign totals: **defer** to one recount per campaign. |
+| Campaign | skip | Default `Sent`/`Responded` statuses: **skip** (source `CampaignMemberStatus` rows load as data). Hierarchy checks (cycle, five levels): keep. |
+| Contact | keep | Refreshes campaign member copies on update (derived): keep. Campaign recount runs only on delete, which a load never does. |
+| Lead | keep | Member copy refresh: keep. Converted-lead update refusal: not applied in load mode, so the references phase can set lookups on a converted lead loaded as data. No conversion runs; `IsConverted`, `ConvertedDate` and `Converted*Id` are accepted as data. |
+| CampaignMemberStatus | keep | Unique label, one default, sort order, responded refresh: keep. |
+| OpportunityContactRole | keep | Access checks and the one-primary invariant: keep. |
+| Product2, Pricebook2, PricebookEntry | keep | Standard price rules, name/code copies, delete locks: keep. |
+| Account | keep | Delete-only hook (cascade locks); a load never deletes. |
+
+`Tx.DeferredTouches()` lists the parents a chunk deferred (`Campaign`,
+`Opportunity`, `Quote`), each once; `Tx.RecomputeDerived` runs their work and
+any work it defers in turn (campaign totals after a recomputed `Amount`)
+before it returns. Recompute writes no `OpportunityHistory` row in load mode.
+
+Differences from the spec's initial table:
+
+- Opportunity is declared **defer**, not skip: its campaign recount is
+  deferred like the member counts, since `Amount` and `IsWon` feed the
+  campaign totals. The history row is skipped as the spec says.
+- Contact and Lead are **keep**: their hooks recount campaign totals only on
+  delete, which a load never does; their update effect (member copies) is a
+  cheap derived value.
+- Quote is **defer**: its totals are deferred; its sync effect (price book
+  copy) is skipped.
 
 ## Gaps
 
@@ -188,6 +212,8 @@ code in Task 3 and finalizes the table there.
 | G45-11 | Load page in the app | Recorded follow-up |
 | G45-12 | `OpportunityHistory` probability and forecast values in the observed row look like a trial default stage set; stage-derived values on load follow SalesCompel's own stage table | Compare with an org using default stages |
 | G45-13 | Quote (`0Q0`) and QuoteLineItem (`0QL`) prefixes are not enabled in the reference org | Org with Quotes enabled |
+| G45-14 | A load keeps the `SyncedQuoteId` link but doesn't pair quote lines with opportunity lines (`QuoteLineItem.OpportunityLineItemId` is not loaded), so a later edit of a loaded synced line mirrors as a new line | Load the pairing from the source, or re-pair by product and position in the derived phase |
+| G45-15 | `CampaignMember.FirstRespondedDate` takes the load date for responded members, not the source date (the field is read-only and not relaxed in load mode) | Accept it as data in load mode |
 
 ## Evidence
 

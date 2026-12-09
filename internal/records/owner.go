@@ -60,18 +60,23 @@ func ownerOnCreate(ctx context.Context, db database, p Principal, o Object, data
 
 // checkOwner requires a named owner to be an active user in the tenant who
 // can read the object (D34-09). Anything else is
-// INVALID_CROSS_REFERENCE_KEY, as for a lookup naming no record.
+// INVALID_CROSS_REFERENCE_KEY, as for a lookup naming no record. Load mode
+// accepts an inactive owner and one who can't read the object ("Update
+// Records with Inactive Owners"); the user must still exist.
 func checkOwner(ctx context.Context, db database, p Principal, object, owner string) error {
 	if owner == p.User && p.Role == "" {
 		return nil
 	}
 	var active bool
 	err := db.QueryRow(ctx, "SELECT is_active FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", p.Tenant, owner).Scan(&active)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && !active {
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !active && !p.Load {
 		return crossReference("OwnerId")
 	}
 	if err != nil {
 		return dbError(err)
+	}
+	if p.Load {
+		return nil
 	}
 	perms, _, err := policy.LoadPermissions(ctx, db, p.Tenant, owner)
 	if err != nil {

@@ -88,7 +88,7 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if err := refuseAuditFields(data); err != nil {
+	if err := refuseAuditFields(p, data, create); err != nil {
 		return err
 	}
 	for _, k := range keys {
@@ -100,7 +100,7 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 		if f.Name == "Id" {
 			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Id is read only", "Id")
 		}
-		if (create && !f.Createable) || (!create && !f.Updateable) {
+		if ((create && !f.Createable) || (!create && !f.Updateable)) && !loadWritable(p, object, f.Name, create) {
 			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+f.Name+". Please check the security settings of this field and verify that it is read/write for your profile or permission set.", f.Name)
 		}
 		if v == nil {

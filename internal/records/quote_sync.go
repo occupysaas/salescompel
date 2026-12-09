@@ -108,3 +108,12 @@ func startQuoteSync(ctx context.Context, db database, p Principal, opportunityID
 	}
 	return rollUpOpportunity(ctx, db, p, opportunityID)
 }
+
+// loadQuoteSyncLink records a load's SyncedQuoteId on the quotes: the named
+// quote is syncing and no other quote of the opportunity is. Lines are not
+// touched; both sides load as data.
+func loadQuoteSyncLink(ctx context.Context, db database, p Principal, opportunityID string, quote any) error {
+	_, err := db.Exec(ctx, `UPDATE public.quotes SET is_syncing=coalesce(id=$3::varchar,false),system_modstamp=now()
+ WHERE tenant_id=$1 AND opportunity_id=$2 AND (is_syncing OR id=$3::varchar)`, p.Tenant, opportunityID, quote)
+	return dbError(err)
+}

@@ -11,8 +11,8 @@ import (
 // price book, product, entries by id, line items by id.
 
 func init() {
-	registerHook("Product2", Hook{After: productAfter, BeforeDelete: productBeforeDelete})
-	registerHook("Pricebook2", Hook{BeforeDelete: pricebookBeforeDelete})
+	registerHook("Product2", Hook{After: productAfter, BeforeDelete: productBeforeDelete, Load: LoadKeep})
+	registerHook("Pricebook2", Hook{BeforeDelete: pricebookBeforeDelete, Load: LoadKeep})
 }
 
 // unavailableTarget answers alike for a lookup target that does not exist and

@@ -8,7 +8,11 @@ import (
 	"strings"
 )
 
-func init() { registerHook("Contact", campaignPersonHook("Contact")) }
+func init() {
+	h := campaignPersonHook("Contact")
+	h.Load = LoadKeep
+	registerHook("Contact", h)
+}
 
 // The select and target columns are shared by the initial insert and person updates.
 const copyColumns = "name,first_name,last_name,salutation,title,email,phone,description,lead_or_contact_id,lead_or_contact_owner_id,type,street,city,state,postal_code,country,company_or_account,lead_source,mobile_phone"

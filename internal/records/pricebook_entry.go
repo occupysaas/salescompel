@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	registerHook("PricebookEntry", Hook{Before: entryBefore, After: entryAfter, BeforeDelete: entryBeforeDelete})
+	registerHook("PricebookEntry", Hook{Before: entryBefore, After: entryAfter, BeforeDelete: entryBeforeDelete, Load: LoadKeep})
 }
 
 // entryParents holds what an entry takes from its locked price book and product.

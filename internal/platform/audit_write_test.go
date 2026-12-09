@@ -1,7 +1,10 @@
 package platform
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -59,5 +62,33 @@ func TestAuditFieldRefusalOnEveryWritePath(t *testing.T) {
 		if n := c.named(c.a, name); n != 0 {
 			t.Fatal(name, n)
 		}
+	}
+}
+
+// Load mode (Plan 45) is set only by internal/load: no header and no body
+// field of a REST request turns it on, so CreatedDate stays refused.
+func TestLoadModeUnreachableFromREST(t *testing.T) {
+	c := newColl(t)
+	body := `{"Name":"P45 load","CreatedDate":"2019-03-04T05:06:07.000Z"}`
+	for _, header := range []string{"Load", "X-SalesCompel-Load", "Sforce-Load"} {
+		r := httptest.NewRequest("POST", apiBase+"sobjects/Account", strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+c.token)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set(header, "true")
+		w := httptest.NewRecorder()
+		c.h.ServeHTTP(w, r)
+		var out any
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 400 || errorCode(out) != "INVALID_FIELD_FOR_INSERT_UPDATE" {
+			t.Fatal(header, w.Code, w.Body.String())
+		}
+	}
+	for _, field := range []string{"Load", "load"} {
+		code, out := c.call("POST", "sobjects/Account", `{"Name":"P45 load","`+field+`":true,"CreatedDate":"2019-03-04T05:06:07.000Z"}`)
+		if code != 400 || errorCode(out) == "" {
+			t.Fatal(field, code, out)
+		}
+	}
+	if n := c.named(c.a, "P45 load"); n != 0 {
+		t.Fatal("created", n)
 	}
 }
