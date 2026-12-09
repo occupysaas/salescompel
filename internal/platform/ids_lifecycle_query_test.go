@@ -2,6 +2,8 @@ package platform
 
 import (
 	"net/url"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -38,7 +40,7 @@ func TestIDFormsEverywhereQuery(t *testing.T) {
 		// List-view filter values.
 		lv := lvRequest(t, f.readFixture, "POST", "candidate/sobjects/Contact/listviews", map[string]any{"developerName": "IdForms", "label": "IdForms", "columns": []string{"LastName"}, "sortField": "LastName", "sortDirection": "ASC", "visibility": "Private", "filterScope": "Everything", "filters": []map[string]string{{"field": "AccountId", "operation": "equals", "value": form(acct)}}}, 201).(map[string]any)["id"].(string)
 		res := lvRequest(t, f.readFixture, "GET", "sobjects/Contact/listviews/"+lv+"/results", nil, 200).(map[string]any)
-		if recs, _ := res["records"].([]any); len(recs) != 1 {
+		if recs, _ := res["records"].([]any); len(recs) != 1 || listViewRecordID(recs[0]) != contact {
 			t.Fatal("list view", res)
 		}
 	})
@@ -51,8 +53,14 @@ func TestIDFormsEverywhereLifecycle(t *testing.T) {
 		b := deletedAccount(t, f, "BinB")
 		// getDeleted reports canonical ids; queryAll finds the bin row by either form.
 		code, body := f.do("GET", "sobjects/Account/deleted?start="+url.QueryEscape(time.Now().UTC().Add(-time.Hour).Format("2006-01-02T15:04:05.000Z"))+"&end="+url.QueryEscape(time.Now().UTC().Add(time.Hour).Format("2006-01-02T15:04:05.000Z")), "", false)
-		if code != 200 || !strings.Contains(jsonString(body), a) || !strings.Contains(jsonString(body), b) {
-			t.Fatal("getDeleted", code, body)
+		var del []string
+		recs, _ := asMap(t, body)["deletedRecords"].([]any)
+		for _, r := range recs {
+			del = append(del, r.(map[string]any)["id"].(string))
+		}
+		sort.Strings(del)
+		if want := sorted([]string{a, b}); code != 200 || !reflect.DeepEqual(del, want) {
+			t.Fatal("getDeleted", code, del, want)
 		}
 		code, body = f.do("GET", "queryAll?q="+url.QueryEscape("SELECT Id,IsDeleted FROM Account WHERE Id='"+form(a)+"'"), "", false)
 		if got := idsOf(t, body); code != 200 || len(got) != 1 || got[0] != a {
@@ -67,4 +75,22 @@ func TestIDFormsEverywhereLifecycle(t *testing.T) {
 			t.Fatal("emptyRecycleBin", code, text)
 		}
 	})
+}
+
+// listViewRecordID reads the Id of a list-view result row, whose fields are
+// either flat or {"columns": [...]}.
+func listViewRecordID(row any) string {
+	m, _ := row.(map[string]any)
+	if id, ok := m["Id"].(string); ok {
+		return id
+	}
+	if cols, ok := m["columns"].([]any); ok {
+		for _, c := range cols {
+			if cm, _ := c.(map[string]any); cm["fieldNameOrPath"] == "Id" {
+				id, _ := cm["value"].(string)
+				return id
+			}
+		}
+	}
+	return ""
 }
