@@ -176,6 +176,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		limit := int64(1 << 20)
 		if strings.HasPrefix(requestPath, deployRequestPath) {
 			limit = restBodyLimit()
+		} else if bulkUploadRoute(r, requestPath) {
+			limit = bulkBodyLimit
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		auth := r.Header.Get("Authorization")
@@ -318,6 +320,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if parts[0] == "query" || parts[0] == "queryAll" {
 			serveQuery(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "jobs" {
+			serveJobs(s, ctx, p, w, r, parts)
 			return
 		}
 		if parts[0] == "composite" && len(parts) >= 2 && parts[1] == "sobjects" {
