@@ -121,7 +121,7 @@ func (c *compiler) compile(b *Bound) (*Plan, error) {
 		selParts = append(selParts, root+".id")
 	}
 
-	from := source(b.Object) + " " + root
+	from := sourceFor(b.Object, b.IncludeDeleted) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}
@@ -269,7 +269,7 @@ func compileChildPlan(child BoundChild, parentIDs []string) (*childPlan, error) 
 	baseParts := append([]string{ref + " AS __parent_id"}, parts...)
 	baseParts = append(baseParts, "ROW_NUMBER() OVER (PARTITION BY "+ref+" ORDER BY "+order+") AS __child_rank")
 
-	from := source(b.Object) + " " + root
+	from := sourceFor(b.Object, b.IncludeDeleted) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}

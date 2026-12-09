@@ -57,9 +57,18 @@ func TestListViewREST(t *testing.T) {
 		t.Fatal(desc)
 	}
 	cols := desc["columns"].([]any)
-	last := cols[len(cols)-1].(map[string]any)
-	if last["fieldNameOrPath"] != "Id" || last["hidden"] != true {
+	if len(cols) < 4 {
 		t.Fatal(cols)
+	}
+	tail := cols[len(cols)-4:]
+	for i, name := range []string{"Id", "CreatedDate", "LastModifiedDate", "SystemModstamp"} {
+		c := tail[i].(map[string]any)
+		if c["fieldNameOrPath"] != name || c["hidden"] != true {
+			t.Fatal(cols)
+		}
+		if name != "Id" && (c["type"] != "datetime" || c["ascendingLabel"] != "Newest to Oldest" || c["descendingLabel"] != "Oldest to Newest") {
+			t.Fatal(c)
+		}
 	}
 	mustCreate(t, f, f.user, "Account", map[string]any{"Name": "List view test"})
 	for _, tc := range []struct {

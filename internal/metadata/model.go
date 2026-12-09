@@ -127,6 +127,8 @@ type Object struct {
 	Deletable                         bool                `json:"deletable"`
 	Searchable                        bool                `json:"searchable"`
 	Queryable                         bool                `json:"queryable"`
+	Undeletable                       bool                `json:"undeletable"`
+	Replicateable                     bool                `json:"replicateable"`
 }
 
 type Snapshot struct {

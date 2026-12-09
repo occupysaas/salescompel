@@ -52,7 +52,8 @@ var (
 
 // StandardObjects returns Account, Contact, Opportunity and product
 // definitions, then the Plan 33 setup objects. Plan 27 fields keep their
-// order, labels and columns; Plan 28 fields follow.
+// order, labels and columns; Plan 28 fields follow. Record objects carry the
+// audit fields (Plan 30).
 func StandardObjects() []Object {
 	id := Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}
 	accountName := Field{Name: "Name", Column: "name", Length: 255, Createable: true, Updateable: true, NameField: true, Options: Options{Kind: fieldtype.Text}}
@@ -78,7 +79,7 @@ func StandardObjects() []Object {
 
 	first := Field{Name: "FirstName", Column: "first_name", Nillable: true, Length: 255, Createable: true, Updateable: true, CompoundFieldName: ptr("Name"), Options: Options{Kind: fieldtype.Text}}
 	last := Field{Name: "LastName", Column: "last_name", Length: 255, Createable: true, Updateable: true, CompoundFieldName: ptr("Name"), Options: Options{Kind: fieldtype.Text}}
-	accountID := Field{Name: "AccountId", Column: "account_id", Nillable: true, Length: 18, Createable: true, Updateable: true, ReferenceTo: []string{"Account"}, RelationshipName: ptr("Account"), Options: Options{Kind: fieldtype.Lookup, DeleteBehavior: "Restrict", ChildRelationshipName: "Contacts"}}
+	accountID := Field{Name: "AccountId", Column: "account_id", Nillable: true, Length: 18, Createable: true, Updateable: true, ReferenceTo: []string{"Account"}, RelationshipName: ptr("Account"), Options: Options{Kind: fieldtype.Lookup, DeleteBehavior: "Cascade", ChildRelationshipName: "Contacts"}}
 	salutation := std("Salutation", "Salutation", "salutation", fieldtype.Picklist, 255)
 	salutation.PicklistValues = salutations
 	salutation.CompoundFieldName = ptr("Name")
@@ -109,6 +110,9 @@ func StandardObjects() []Object {
 	objects = append(objects, ProductObjects()...)
 	objects = append(objects, CampaignObjects()...)
 	objects = append(objects, QuoteObjects()...)
+	for i := range objects {
+		objects[i].Fields = withAuditFields(objects[i].Fields)
+	}
 	return append(objects, SetupObjects()...)
 }
 

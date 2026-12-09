@@ -31,7 +31,7 @@ func OpportunityObjects() []Object {
 	category.Createable, category.Updateable = false, false
 	category.PicklistValues = picklist("Pipeline", "Best Case", "Commit", "Closed", "Omitted")
 	opportunity := []Field{id, name,
-		setupLookup("AccountId", "Account ID", "account_id", "Account", "Account", "Opportunities", "Restrict", true, true, true),
+		setupLookup("AccountId", "Account ID", "account_id", "Account", "Account", "Opportunities", "Cascade", true, true, true),
 		OwnerField(), closeDate, amount, stage, probability, typ, source,
 		std("NextStep", "Next Step", "next_step", fieldtype.Text, 255),
 		std("Description", "Description", "description", fieldtype.LongTextArea, 32000),

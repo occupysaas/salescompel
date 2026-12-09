@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <soapenv:Body>
+    <undeleteResponse xmlns="urn:partner.soap.sforce.com">
+      <result>
+        <id>001xx000003DGb2AAG</id>
+        <success>true</success>
+      </result>
+      <result>
+        <errors>
+          <message>entity is not deleted</message>
+          <statusCode>UNDELETE_FAILED</statusCode>
+        </errors>
+        <id>003xx000004TmiQAAS</id>
+        <success>false</success>
+      </result>
+    </undeleteResponse>
+  </soapenv:Body>
+</soapenv:Envelope>

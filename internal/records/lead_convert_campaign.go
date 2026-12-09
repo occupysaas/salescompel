@@ -49,7 +49,7 @@ func (t *Tx) moveConversionMembers(ctx context.Context, lead, contact string) er
 	if err != nil {
 		return dbError(err)
 	}
-	_, err = t.db.Exec(ctx, `UPDATE public.campaign_members m SET contact_id=$2,(`+copyColumns+`)= (`+personCopyQuery("Contact")+`)
+	_, err = t.db.Exec(ctx, `UPDATE public.campaign_members m SET contact_id=$2,system_modstamp=now(),(`+copyColumns+`)= (`+personCopyQuery("Contact")+`)
  WHERE m.tenant_id=$1 AND m.lead_id=$3 AND NOT EXISTS (
  SELECT FROM public.campaign_members c WHERE c.tenant_id=m.tenant_id AND c.campaign_id=m.campaign_id AND c.contact_id=$2)`, t.principal.Tenant, contact, lead)
 	return dbError(err)

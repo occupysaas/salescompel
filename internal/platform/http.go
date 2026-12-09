@@ -164,6 +164,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		ctx, cancel := timeBound(r)
 		defer cancel()
 		r = r.WithContext(ctx)
+		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
+			servePartnerSOAP(s, o, w, r)
+			return
+		}
 		if strings.HasPrefix(requestPath, soapPrefix) {
 			// The session is in the SOAP header, not a bearer token.
 			serveSOAP(s, o, w, r)
@@ -197,7 +201,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			handleIdentity(p, o, w, r)
 			return
 		}
+		var used, maxCalls int64
+		counted := false
 		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") {
+			used, maxCalls, counted = countAndAnnounce(ctx, s, p.Tenant, w)
 			if e := requireAPIEnabled(p, r); e != nil {
 				writeError(w, e)
 				return
@@ -274,6 +281,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveDeployRequest(s, p, w, r, id)
 			return
 		}
+		if parts[0] == "limits" && len(parts) == 1 {
+			serveLimits(w, r, used, maxCalls, counted)
+			return
+		}
 		catalog, e := s.Catalog(ctx, p)
 		if e != nil {
 			writeError(w, e)
@@ -305,7 +316,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveRecent(s, ctx, p, w, r, parts)
 			return
 		}
-		if parts[0] == "query" {
+		if parts[0] == "query" || parts[0] == "queryAll" {
 			serveQuery(s, ctx, p, w, r, parts)
 			return
 		}
@@ -323,6 +334,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
+			return
+		}
+		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {
+			serveRecycleBin(s, ctx, p, w, r, parts)
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && (parts[1] == "reports" || parts[1] == "analytics") {
@@ -380,7 +395,12 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				}
 				objects = append(objects, d)
 			}
-			writeJSON(w, 200, map[string]any{"sobjects": objects, "encoding": "UTF-8", "maxBatchSize": 1})
+			changed, cErr := s.CatalogEpoch(ctx, p)
+			if cErr != nil {
+				writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
+				return
+			}
+			writeDescribe(w, r, map[string]any{"sobjects": objects, "encoding": "UTF-8", "maxBatchSize": 1}, changed)
 			return
 		}
 		definition, lookupErr := catalog.Object(parts[1])
@@ -394,6 +414,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			handleDescribeLayouts(s, p, w, r, object, parts)
 			return
 		}
+		if len(parts) == 3 && (parts[2] == "updated" || parts[2] == "deleted") {
+			serveChanges(s, ctx, p, w, r, object, parts[2])
+			return
+		}
 		if len(parts) == 3 && parts[2] == "describe" {
 			if method(w, r, "GET") {
 				d, dErr := s.Describe(ctx, p, object)
@@ -401,7 +425,12 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 					writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
 					return
 				}
-				writeJSON(w, 200, d)
+				changed, cErr := s.CatalogEpoch(ctx, p)
+				if cErr != nil {
+					writeError(w, problem(500, "INTERNAL_ERROR", "Describe failed"))
+					return
+				}
+				writeDescribe(w, r, d, changed)
 			}
 			return
 		}
@@ -431,9 +460,11 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				writeError(w, e)
 				return
 			}
-			id, created, e := s.Upsert(ctx, p, parts[3], data)
+			id, created, e := s.UpsertIf(ctx, p, parts[3], data, patchPrecondition(r))
 			if e != nil {
-				writeError(w, e)
+				if !writePrecondition(w, e) {
+					writeError(w, e)
+				}
 				return
 			}
 			status := 200

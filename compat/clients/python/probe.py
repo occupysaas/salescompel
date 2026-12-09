@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -26,6 +27,27 @@ def main():
         try:
             rows = getattr(sf, os.environ['COMPAT_PROBE_OBJECT'])
             print(json.dumps(rows.create(json.loads(os.environ['COMPAT_PROBE_BODY']))))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
+    if sys.argv[1:] == ['--lifecycle']:
+        # Deleted rows in a query, then the updated and deleted lists, through
+        # simple-salesforce's public calls. Only ids and flags are printed.
+        try:
+            ids = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            start, end = datetime.fromisoformat(ids['start']), datetime.fromisoformat(ids['end'])
+            soql = "SELECT Id, IsDeleted FROM Account WHERE Id = '%s'" % ids['gone']
+            every = sf.query_all(soql, include_deleted=True)
+            plain = sf.query_all(soql)
+            deleted = sf.Account.deleted(start, end)
+            updated = sf.Account.updated(start, end)
+            print(json.dumps({
+                'all': [{'Id': r['Id'], 'IsDeleted': r['IsDeleted']} for r in every['records']],
+                'plain': len(plain['records']),
+                'deleted': [d['id'] for d in deleted['deletedRecords']],
+                'updated': updated['ids'],
+            }))
             return 0
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))

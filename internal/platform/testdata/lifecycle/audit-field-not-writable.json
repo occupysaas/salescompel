@@ -1,0 +1,10 @@
+[
+  {
+    "message": "Unable to create/update fields: CreatedDate, LastModifiedDate. Please check the security settings of this field and verify that it is read/write for your profile or permission set.",
+    "errorCode": "INVALID_FIELD_FOR_INSERT_UPDATE",
+    "fields": [
+      "CreatedDate",
+      "LastModifiedDate"
+    ]
+  }
+]

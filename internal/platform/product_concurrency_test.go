@@ -22,6 +22,13 @@ func raceUpdate(object, id string, data map[string]any) productWrite {
 	return func(ctx context.Context, r *records.Tx) error { return r.Update(ctx, object, id, data) }
 }
 
+// raceUpdateIf is a conditional update whose precondition always holds.
+func raceUpdateIf(object, id string, data map[string]any) productWrite {
+	return func(ctx context.Context, r *records.Tx) error {
+		return r.UpdateIf(ctx, object, id, data, func(records.Stamps) error { return nil })
+	}
+}
+
 func raceDelete(object, id string) productWrite {
 	return func(ctx context.Context, r *records.Tx) error { return r.Delete(ctx, object, id) }
 }
@@ -162,7 +169,7 @@ func TestConcurrentProductWrites(t *testing.T) {
 		}, "", "Gadget 100.00,Gadget 90.00"},
 		{"product delete, then create", true, func(product, _ string) (productWrite, productWrite) {
 			return func(ctx context.Context, r *records.Tx) error { return r.Delete(ctx, "Product2", product) }, create(entryData(custom, product, "90", false))
-		}, "INVALID_CROSS_REFERENCE_KEY", ""},
+		}, "ENTITY_IS_DELETED", ""}, // D30-13
 		{"create, then product delete", true, func(product, _ string) (productWrite, productWrite) {
 			return create(entryData(custom, product, "90", false)), func(ctx context.Context, r *records.Tx) error { return r.Delete(ctx, "Product2", product) }
 		}, "", ""},

@@ -45,3 +45,30 @@ export const stringMedia = ["text/html", "text/xml", "multipart/form-data"];
 export const opaqueUpload = (media: string, operationId?: string) =>
   media === "multipart/form-data" &&
   operationId === "candidateDeployRequestCreate";
+
+const mediaToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+const mediaQuoted =
+  '"(?:[\\t\\x20\\x21\\x23-\\x5b\\x5d-\\x7e\\x80-\\xff]|\\\\[\\t\\x20-\\x7e\\x80-\\xff])*"';
+const mediaSyntax = new RegExp(
+  "^[ \\t]*(" +
+    mediaToken +
+    "/" +
+    mediaToken +
+    ")[ \\t]*(?:;[ \\t]*" +
+    mediaToken +
+    "=(?:" +
+    mediaToken +
+    "|" +
+    mediaQuoted +
+    ")[ \\t]*)*(?![\\s\\S])",
+);
+export const mediaType = (value: string | null): string | undefined =>
+  value === null ? undefined : mediaSyntax.exec(value)?.[1].toLowerCase();
+
+// Response headers a contract may declare; they are documented, not validated.
+export const responseHeaders = [
+  "Allow",
+  "ETag",
+  "Last-Modified",
+  "Sforce-Limit-Info",
+];

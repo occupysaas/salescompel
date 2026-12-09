@@ -14,6 +14,7 @@ import Home from "./app/Home.vue";
 import SignedOut from "./app/SignedOut.vue";
 import AppNotFound from "./app/NotFound.vue";
 import Unavailable from "./app/Unavailable.vue";
+import RecycleBin from "./records/RecycleBin.vue";
 import ObjectList from "./records/ObjectList.vue";
 import RecordPage from "./records/RecordPage.vue";
 import RelatedListPage from "./records/RelatedListPage.vue";
@@ -30,7 +31,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, notFound: AppNotFound, unavailable: Unavailable }),
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
   scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },

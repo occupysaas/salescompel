@@ -174,7 +174,7 @@ func entryAfter(ctx context.Context, db database, p Principal, op, id string, be
 		if err := lockProductEntries(ctx, db, p, product); err != nil {
 			return err
 		}
-		rows, err := db.Query(ctx, `UPDATE public.pricebook_entries e SET unit_price=s.unit_price FROM public.pricebook_entries s
+		rows, err := db.Query(ctx, `UPDATE public.pricebook_entries e SET unit_price=s.unit_price,system_modstamp=now() FROM public.pricebook_entries s
 			WHERE e.tenant_id=$1 AND e.product2_id=$2 AND e.use_standard_price AND e.id<>$3 AND s.tenant_id=e.tenant_id AND s.id=$3
 			RETURNING e.id`, p.Tenant, product, id)
 		if err != nil {
@@ -189,7 +189,7 @@ func entryAfter(ctx context.Context, db database, p Principal, op, id string, be
 	if _, err := db.Exec(ctx, "SELECT id FROM public.opportunity_line_items WHERE tenant_id=$1 AND pricebook_entry_id=ANY($2::text[]) ORDER BY id FOR UPDATE", p.Tenant, changed); err != nil {
 		return dbError(err)
 	}
-	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET list_price=e.unit_price FROM public.pricebook_entries e
+	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET list_price=e.unit_price,system_modstamp=now() FROM public.pricebook_entries e
 		WHERE l.tenant_id=$1 AND l.pricebook_entry_id=ANY($2::text[]) AND e.tenant_id=l.tenant_id AND e.id=l.pricebook_entry_id`, p.Tenant, changed)
 	return dbError(err)
 }
@@ -214,6 +214,15 @@ func entryBeforeDelete(ctx context.Context, db database, p Principal, id string)
 	if err := lockProductEntries(ctx, db, p, product); err != nil {
 		return err
 	}
-	_, err := db.Exec(ctx, "DELETE FROM public.pricebook_entries WHERE tenant_id=$1 AND product2_id=$2 AND id<>$3", p.Tenant, product, id)
-	return dbErrorFor(err, "delete")
+	// The product's other prices go with its standard price, into the bin
+	// under the deleted entry.
+	rows, err := db.Query(ctx, "SELECT id FROM public.pricebook_entries WHERE tenant_id=$1 AND product2_id=$2 AND id<>$3 ORDER BY id", p.Tenant, product, id)
+	if err != nil {
+		return dbError(err)
+	}
+	others, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return dbError(err)
+	}
+	return binAlong(ctx, db, p, id, "PricebookEntry", others)
 }

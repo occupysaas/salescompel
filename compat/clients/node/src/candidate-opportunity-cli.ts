@@ -35,8 +35,15 @@ export async function recordCli(run: Run, alias: string, url: string) {
         "--values",
         values,
       ])) as { id: string; success: boolean },
-    query: async (soql: string) =>
-      (await execute(["data", "query", ...target, "--query", soql])) as {
+    query: async (soql: string, extra: string[] = []) =>
+      (await execute([
+        "data",
+        "query",
+        ...target,
+        "--query",
+        soql,
+        ...extra,
+      ])) as {
         records: Record<string, any>[];
         totalSize: number;
       },

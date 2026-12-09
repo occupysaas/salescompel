@@ -81,6 +81,9 @@ export async function validateCandidateOpenAPI(
                 "404",
                 "405",
                 "500",
+                // Conditional requests (D30-22, D30-23).
+                "304",
+                "412",
               ].includes(s),
           ) ||
           expected[3].some((s) => !statuses.includes(s))

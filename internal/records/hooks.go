@@ -16,7 +16,8 @@ import (
 // After receives the stored row, and the locked pre-update row or nil on create.
 // BeforeDelete runs after the access check; AfterDelete receives the deleted row.
 // PrepareDelete is mutually exclusive with BeforeDelete and AfterDelete.
-// Neither delete callback runs for rows that a foreign key removes.
+// Neither delete callback runs for rows that a foreign key removes; those
+// rows use cascadeDeletes (bin_cascade.go).
 type Hook struct {
 	// PrepareDelete captures related row ids before a cascade and returns its post-delete action.
 	PrepareDelete   func(context.Context, database, Principal, string) (func() error, error)
@@ -48,7 +49,8 @@ func hookUpdate(ctx context.Context, db database, p Principal, object, id string
 
 func hookedWrite(ctx context.Context, db database, p Principal, op, object, id string, data map[string]any) (string, error) {
 	h, registered := hooks[object]
-	if !registered {
+	if !registered || h.Before == nil && h.After == nil && h.ValidationError == nil {
+		// Delete-only hooks leave writes on the plain path.
 		if op == "create" {
 			return insertRecord(ctx, db, p, object, data, id, nil)
 		}

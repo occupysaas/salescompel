@@ -85,11 +85,13 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 	if metadata.IsSetupObject(o.Name) {
 		return setupWrite(ctx, db, p, "create", o.Name, "", data)
 	}
+	caller := data
 	data = maps.Clone(data)
 	if err := ownerOnCreate(ctx, db, p, o, data); err != nil {
 		return "", err
 	}
-	return hookCreate(ctx, db, p, o.Name, data)
+	id, err := hookCreate(ctx, db, p, o.Name, data)
+	return id, deletedLookup(ctx, db, p, o.Name, caller, err)
 }
 
 // insertRecord writes a new row. id is generated when empty; extra holds
@@ -125,6 +127,17 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	}
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return "", err
+	}
+	if metadata.Recyclable(o) {
+		user, err := auditUser(ctx, db, p)
+		if err != nil {
+			return "", err
+		}
+		extra = maps.Clone(extra)
+		if extra == nil {
+			extra = map[string]any{}
+		}
+		stampCreate(user, extra)
 	}
 	if id == "" {
 		if id, err = recordid.New(o.Prefix); err != nil {
@@ -179,11 +192,14 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 		return err
 	}
 	transfer, err := checkUpdate(ctx, db, p, o, id, data)
-	if err != nil {
-		return err
+	if err == nil {
+		err = hookUpdate(ctx, db, p, o.Name, id, data)
 	}
-	if err = hookUpdate(ctx, db, p, o.Name, id, data); err != nil || transfer == nil {
-		return err
+	if err != nil {
+		return deletedLookup(ctx, db, p, o.Name, data, deletedTarget(ctx, db, p, o.Name, id, err))
+	}
+	if transfer == nil {
+		return nil
 	}
 	return transfer()
 }
@@ -217,8 +233,25 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return err
 	}
+	var stamps []string
+	if o, e := p.Catalog.Object(object); e == nil && metadata.Recyclable(o) {
+		user, e := auditUser(ctx, db, p)
+		if e != nil {
+			return e
+		}
+		extra = maps.Clone(extra)
+		if extra == nil {
+			extra = map[string]any{}
+		}
+		stamps = stampUpdate(user, extra)
+	}
 	cols, values, casts, err := columns(p, object, data)
 	if err != nil {
+		return err
+	}
+	// After access and validation, before the write: the same order for every
+	// object (D30-23). The row lock is the UPDATE's own.
+	if err = runPrecondition(ctx, db, p, object, id); err != nil {
 		return err
 	}
 	cols, values, casts = appendExtra(cols, values, casts, extra)
@@ -226,6 +259,7 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	for i, c := range cols {
 		sets = append(sets, fmt.Sprintf("%s=$%d%s", c, i+3, casts[i]))
 	}
+	sets = append(sets, stamps...)
 	if len(sets) == 0 {
 		sets = append(sets, "id=id")
 	}
@@ -238,63 +272,6 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 		return dbError(pgx.ErrNoRows)
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
-}
-func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
-	o, err := writeAccess(p, object, "delete", nil)
-	if err != nil {
-		return err
-	}
-	if metadata.IsSetupObject(o.Name) {
-		_, err = setupWrite(ctx, db, p, "delete", o.Name, id, nil)
-		return err
-	}
-	if o.Name == "OpportunityContactRole" {
-		nid, e := normalizeID(p, o.Name, id)
-		if e != nil {
-			return dbError(pgx.ErrNoRows)
-		}
-		if e = contactRoleBefore(ctx, db, p, "delete", nid, nil); e != nil {
-			return e
-		}
-	}
-	nid, err := checkDelete(ctx, db, p, o, id)
-	if err != nil {
-		return err
-	}
-	// checkDelete only reads. The delete hook takes the first locks, before
-	// the descendants below, so the lock order holds (Plan 39).
-	after, err := hookDelete(ctx, db, p, o, id)
-	if err != nil {
-		return err
-	}
-	ids, err := searchDescendants(ctx, db, p, o.Name, nid)
-	if err != nil {
-		return err
-	}
-	if err = removeRecord(ctx, db, p, o.Name, id); err != nil {
-		return err
-	}
-	if err = removeSearch(ctx, db, p, ids); err != nil {
-		return err
-	}
-	if err = dropShares(ctx, db, p, nid); err != nil || after == nil {
-		return err
-	}
-	return after()
-}
-func removeRecord(ctx context.Context, db database, p Principal, object, id string) error {
-	id, err := normalizeID(p, object, id)
-	if err != nil {
-		return dbError(pgx.ErrNoRows)
-	}
-	tag, err := db.Exec(ctx, "DELETE FROM "+table(p, object)+" WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
-	if err != nil {
-		return dbErrorFor(err, "delete")
-	}
-	if tag.RowsAffected() == 0 {
-		return dbError(pgx.ErrNoRows)
-	}
-	return nil
 }
 
 // Read returns one record. fields, from REST ?fields=, limits the columns;
@@ -312,7 +289,7 @@ func (s *Tx) Read(ctx context.Context, object, id string, fields ...string) (map
 	}
 	id, err = normalizeID(p, object, id)
 	if err != nil {
-		return nil, dbError(pgx.ErrNoRows)
+		return nil, errNoResource
 	}
 	text := "SELECT " + strings.Join(names, ",") + " FROM " + object + " WHERE Id = '" + id + "' LIMIT 1"
 	res, err := s.Query(ctx, text, soql.Options{BatchSize: 1})
@@ -320,7 +297,7 @@ func (s *Tx) Read(ctx context.Context, object, id string, fields ...string) (map
 		return nil, err
 	}
 	if res.TotalSize == 0 {
-		return nil, dbError(pgx.ErrNoRows)
+		return nil, errNoResource // also for a record in the bin (D30-13)
 	}
 	return res.Records[0], nil
 }
@@ -345,6 +322,13 @@ func SelectFields(p Principal, object string, fields []string) ([]string, error)
 	return append(names, "Id"), nil
 }
 func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any) (string, bool, error) {
+	return s.UpsertAccountIf(ctx, key, data, nil)
+}
+
+// UpsertAccountIf is UpsertAccount with a precondition on an existing row:
+// check runs after the row is locked and readable, before any write. A new
+// row is created without it (D30-23).
+func (s *Tx) UpsertAccountIf(ctx context.Context, key string, data map[string]any, check Precondition) (string, bool, error) {
 	p := s.principal
 	if _, err := writeAccess(p, "Account", "upsert", data); err != nil {
 		return "", false, err
@@ -398,13 +382,20 @@ func (s *Tx) UpsertAccount(ctx context.Context, key string, data map[string]any)
 		id, err = create(ctx, tx, p, "Account", copyData)
 	} else if err == nil {
 		delete(copyData, "Compat_Key__c")
-		err = update(ctx, tx, p, "Account", id, copyData)
+		pc := &pendingCheck{object: "Account", id: id, check: check}
+		err = update(context.WithValue(ctx, preconditionKey{}, pc), tx, p, "Account", id, copyData)
+		if pc.refused != nil {
+			return "", false, pc.refused // the precondition's own answer
+		}
 	}
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
 	}
 	return id, created, dbError(tx.Commit(ctx))
 }
+
+// errNoResource is REST's answer for a GET of an unknown or deleted record.
+var errNoResource = problem(404, "NOT_FOUND", "The requested resource does not exist")
 
 // errObjectNotFound is REST's answer for an unknown object, also given for
 // a hidden one (D33-02) so the two can't be told apart on any write path.
@@ -464,4 +455,9 @@ func fieldWriteAccess(p Principal, o Object, data map[string]any) error {
 		}
 	}
 	return nil
+}
+
+func accountObject(p Principal) Object {
+	o, _ := p.Catalog.Object("Account")
+	return o
 }

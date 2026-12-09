@@ -157,7 +157,7 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 	if err := lockOpportunityLines(ctx, db, p, id); err != nil {
 		return err
 	}
-	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET name=o.name||' '||pr.name
+	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET name=o.name||' '||pr.name,system_modstamp=now()
 		FROM public.products pr,public.opportunities o WHERE l.tenant_id=$1 AND l.opportunity_id=$2
 		AND pr.tenant_id=l.tenant_id AND pr.id=l.product2_id AND o.tenant_id=l.tenant_id AND o.id=l.opportunity_id`, p.Tenant, id)
 	return dbError(err)
@@ -165,7 +165,7 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["AccountId"] != data["AccountId"] {
-		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3 WHERE tenant_id=$1 AND opportunity_id=$2", p.Tenant, id, data["AccountId"]); err != nil {
+		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND opportunity_id=$2", p.Tenant, id, data["AccountId"]); err != nil {
 			return dbError(err)
 		}
 	}
@@ -222,8 +222,8 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 		return dbError(err)
 	}
 	_, err = db.Exec(ctx, `INSERT INTO public.opportunity_history
- (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,created_date)
- SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,$5,now()
+ (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,last_modified_by_id,created_date)
+ SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,coalesce($5,last_modified_by_id),coalesce($5,last_modified_by_id),now()
  FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, code, actor)
 	return dbError(err)
 }
@@ -329,6 +329,6 @@ func contactRoleAfter(ctx context.Context, db database, p Principal, op, id stri
 	if data["IsPrimary"] != true {
 		return nil
 	}
-	_, err := db.Exec(ctx, "UPDATE public.opportunity_contact_roles SET is_primary=false WHERE tenant_id=$1 AND opportunity_id=$2 AND id<>$3 AND is_primary", p.Tenant, data["OpportunityId"], id)
+	_, err := db.Exec(ctx, "UPDATE public.opportunity_contact_roles SET is_primary=false,system_modstamp=now() WHERE tenant_id=$1 AND opportunity_id=$2 AND id<>$3 AND is_primary", p.Tenant, data["OpportunityId"], id)
 	return dbError(err)
 }

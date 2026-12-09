@@ -40,7 +40,7 @@ func TestOpportunityCatalogShape(t *testing.T) {
 					t.Fatal(o.Name, f.Name, "writable")
 				}
 			}
-			if o.Name == "Opportunity" && f.Name == "AccountId" && f.Options.DeleteBehavior != "Restrict" {
+			if o.Name == "Opportunity" && f.Name == "AccountId" && f.Options.DeleteBehavior != "Cascade" {
 				t.Fatal(f)
 			}
 			if (o.Name == "Opportunity" || o.Name == "OpportunityHistory") && f.Name == "StageName" {

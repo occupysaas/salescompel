@@ -338,8 +338,9 @@ func TestToLabelAndFields(t *testing.T) {
 		}
 		for _, rec := range res.Records {
 			keys := aggKeys(rec)
-			// OwnerId is a standard field on custom objects (Plan 34).
-			if len(keys) != 3 || !keys["Id"] || !keys["Name"] || !keys["OwnerId"] {
+			// OwnerId is a standard field on custom objects (Plan 34), and so
+			// are the audit fields (Plan 30).
+			if len(keys) != 9 || !keys["Id"] || !keys["Name"] || !keys["OwnerId"] || !keys["IsDeleted"] || !keys["CreatedDate"] || !keys["SystemModstamp"] {
 				t.Fatalf("FIELDS(STANDARD) keys = %#v", keys)
 			}
 		}

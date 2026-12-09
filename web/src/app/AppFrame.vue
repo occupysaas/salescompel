@@ -141,7 +141,7 @@ async function logout() {
             />
           </ul>
         </nav>
-        <div class="p-sidebar-bottom"><button @click="logout">{{ t("app.signOut") }}</button></div>
+        <div class="p-sidebar-bottom"><RouterLink to="/recycle-bin">{{ t("nav.recycleBin") }}</RouterLink><button @click="logout">{{ t("app.signOut") }}</button></div>
       </aside>
       <main id="main" ref="main" class="p-main" tabindex="-1">
         <p v-if="loadError" role="alert" class="p-error">{{ t(loadError) }}</p>

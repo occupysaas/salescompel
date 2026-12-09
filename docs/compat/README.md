@@ -351,3 +351,11 @@ The implementation has landed; JSforce layout acceptance (Task 12a) and live
 Playwright journeys/security (Task 12b) land in parallel. Their results await
 integration verification. Plan 13's interactive visual acceptance remains
 pending maintainer review. SSO is a separate follow-up plan.
+
+## Record lifecycle (Plan 30)
+
+[Plan 30](plan-30-record-lifecycle.md) records the observation of the trial
+org, decisions D30-01 to D30-38, gaps G30-01 to G30-37, the operator guide
+(`salescompel recyclebin purge`, `SALESCOMPEL_DAILY_API_REQUESTS`) and the CI
+acceptance steps. SOAP calls could not be captured, so undelete behaviour is
+assumed. Limits are counted and never enforced. CI results are pending.

@@ -9,8 +9,10 @@ import type {
   CandidateTrafficIssueCode,
 } from "./candidate-openapi-model.ts";
 import {
+  mediaType,
   opaqueUpload,
   requestMedia,
+  responseHeaders,
   responseMedia,
   stringMedia,
 } from "./candidate-openapi-model.ts";
@@ -47,24 +49,6 @@ const issueOrder: CandidateTrafficIssueCode[] = [
   "response-body",
   "budget",
 ];
-const mediaToken = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
-const mediaQuoted =
-  '"(?:[\\t\\x20\\x21\\x23-\\x5b\\x5d-\\x7e\\x80-\\xff]|\\\\[\\t\\x20-\\x7e\\x80-\\xff])*"';
-const mediaSyntax = new RegExp(
-  "^[ \\t]*(" +
-    mediaToken +
-    "/" +
-    mediaToken +
-    ")[ \\t]*(?:;[ \\t]*" +
-    mediaToken +
-    "=(?:" +
-    mediaToken +
-    "|" +
-    mediaQuoted +
-    ")[ \\t]*)*(?![\\s\\S])",
-);
-const mediaType = (value: string | null): string | undefined =>
-  value === null ? undefined : mediaSyntax.exec(value)?.[1].toLowerCase();
 const fail = (): never => {
   throw new Error("candidate-openapi-spec");
 };
@@ -277,10 +261,12 @@ export async function createCandidateTrafficValidator(
                   "description",
                 ].includes(k),
             ) ||
-            !["path", "query"].includes(p.in as string) ||
+            !["path", "query", "header"].includes(p.in as string) ||
             (p.schema as { type?: unknown } | undefined)?.type !== "string"
           )
             return fail();
+          // Header parameters are documented only; exchanges carry no headers.
+          if (p.in === "header") continue;
           const style = p.style ?? (p.in === "path" ? "simple" : "form");
           const explode = p.explode ?? p.in === "query";
           if (
@@ -336,8 +322,10 @@ export async function createCandidateTrafficValidator(
             return fail();
           if (r.headers) {
             const headers = r.headers as Record<string, Record<string, any>>;
-            if (Object.keys(headers).some((k) => k !== "Allow")) return fail();
-            compile(headers.Allow.schema);
+            for (const [name, h] of Object.entries(headers)) {
+              if (!responseHeaders.includes(name)) return fail();
+              compile(h.schema);
+            }
           }
           const m = content(r.content);
           if (status === "204" && m) return fail();

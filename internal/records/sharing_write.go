@@ -117,7 +117,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 		return nil
 	}
 	var moved []string
-	err = db.QueryRow(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3 WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id),
+	err = db.QueryRow(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id),
  removed_shares AS (DELETE FROM sc_sharing.shares s USING moved WHERE s.tenant_id=$1 AND s.record_id=moved.id)
  SELECT array_agg(id) FROM moved`, p.Tenant, id, newOwner, oldOwner).Scan(&moved)
 	if err != nil || len(moved) == 0 {
@@ -127,7 +127,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 	// committed while the transfer waited for its contact.
 	_, err = db.Exec(ctx, `WITH locked AS MATERIALIZED (
  SELECT id FROM public.campaign_members WHERE tenant_id=$1 AND contact_id=ANY($2) ORDER BY id FOR NO KEY UPDATE)
- UPDATE public.campaign_members m SET lead_or_contact_owner_id=$3 FROM locked
+ UPDATE public.campaign_members m SET lead_or_contact_owner_id=$3,system_modstamp=now() FROM locked
  WHERE m.tenant_id=$1 AND m.id=locked.id`, p.Tenant, moved, newOwner)
 	return dbError(err)
 }
@@ -197,13 +197,24 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			if exists {
 				return invalid("INVALID_CROSS_REFERENCE_KEY", "Relationship is unavailable or still referenced")
 			}
+			// Before the insert's foreign key check fails and aborts the
+			// transaction (D30-13).
+			if deleted, err := inBin(ctx, db, p, target, s); err != nil {
+				return dbError(err)
+			} else if deleted {
+				return entityIsDeleted(400)
+			}
 		}
 	}
 	return nil
 }
 
-// dropShares removes a deleted record's manual shares.
-func dropShares(ctx context.Context, db database, p Principal, id string) error {
-	_, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=$2", p.Tenant, id)
+// dropShares removes the manual shares of deleted records. Undelete does not
+// bring them back (D30-30).
+func dropShares(ctx context.Context, db database, p Principal, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=ANY($2)", p.Tenant, ids)
 	return dbError(err)
 }

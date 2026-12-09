@@ -307,13 +307,393 @@ paths:
       operationId: candidateDescribeGlobal
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlobalDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/queryAll:
+    get:
+      operationId: candidateQueryAll
+      x-source: observed
+      description: "Like query, over live rows and recycle bin rows of the last 15 days; deleted rows carry IsDeleted true (D30-14). Relationship subqueries and parent paths read live rows only (G30-08, design choice)."
+      responses:
+        "200":
+          description: Current candidate response
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "api-usage=<used>/<max> (D30-27)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: q
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Full candidate SOQL subset over live and recycle bin rows. Repeated q uses its first value. Missing q returns 400 MALFORMED_QUERY (D30-15).
+  /services/data/v65.0/queryAll/{locator}:
+    get:
+      operationId: candidateQueryAllMore
+      x-source: observed
+      description: "Continuation of a queryAll or query result (D30-15). Bad locators return 400 INVALID_QUERY_LOCATOR."
+      responses:
+        "200":
+          description: Current candidate response
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "api-usage=<used>/<max> (D30-27)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: locator
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            pattern: ^01g[A-Za-z0-9]{15}-[0-9]{1,9}$
+          description: The <locator>-<offset> path from nextRecordsUrl; /query/<locator>-<offset> answers the same (D30-15).
+  /services/data/v65.0/sobjects/{object}/updated:
+    get:
+      operationId: candidateUpdated
+      x-source: observed
+      description: "Ids of live rows the user can see whose SystemModstamp is in [start, end], ascending; a row cleared by SetNull is included, deleted rows never (D30-16 to D30-19). Errors: MISSING_ARGUMENT, INVALID_DATE_FORMAT, INVALID_REPLICATION_DATE (400), unknown object 404 NOT_FOUND."
+      responses:
+        "200":
+          description: Current candidate response
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "api-usage=<used>/<max> (D30-27)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdatedResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+        - name: start
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Start of the range, YYYY-MM-DDThh:mm:ss[.fff] with Z or an offset (a + is sent as %2B). Not more than 30 days ago and not before the earliest available date (D30-18).
+        - name: end
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: End of the range, same format; a future end is allowed. start at or after end gives an empty list (D30-18).
+  /services/data/v65.0/sobjects/{object}/deleted:
+    get:
+      operationId: candidateDeleted
+      x-source: observed
+      description: "Recycle bin rows of the object (roots and cascaded children) deleted in [start, end] and not older than 15 days, ascending by id (D30-17 to D30-19). The 15-day filter is a design choice."
+      responses:
+        "200":
+          description: Current candidate response
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "api-usage=<used>/<max> (D30-27)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+        - name: start
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Start of the range, YYYY-MM-DDThh:mm:ss[.fff] with Z or an offset (a + is sent as %2B). Not more than 30 days ago and not before the earliest available date (D30-18).
+        - name: end
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: End of the range, same format; a future end is allowed. start at or after end gives an empty list (D30-18).
+  /services/data/v65.0/limits:
+    get:
+      operationId: candidateLimits
+      x-source: observed
+      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, not enforced (D30-26). Storage keys report 0 used (G30-07, design choice)."
+      responses:
+        "200":
+          description: Current candidate response
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "api-usage=<used>/<max> (D30-27)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Limits"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/Soap/u/65.0:
+    post:
+      operationId: candidatePartnerSoap
+      x-source: assumed
+      security: []
+      description: >-
+        Partner SOAP endpoint with undelete, emptyRecycleBin, getDeleted and
+        getUpdated (D30-28 to D30-33). The session is the sessionId of the
+        SessionHeader, not an Authorization header. The observed
+        INVALID_SESSION_ID fault and invalid XML fault are HTTP 500
+        soapenv:Client faults; the element names and the other faults are
+        assumed (G30-01, G30-02) because the org refused the SOAP session.
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              $ref: "#/components/schemas/PartnerSoapDocument"
+      responses:
+        "200":
+          description: SOAP response envelope
+          headers:
+            Sforce-Limit-Info:
+              schema:
+                type: string
+                minLength: 1
+                x-source: assumed
+              description: "api-usage=<used>/<max> on SOAP responses (D30-27, assumed)."
+          content:
+            text/xml:
+              schema:
+                $ref: "#/components/schemas/PartnerSoapDocument"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          description: SOAP fault envelope
+          content:
+            text/xml:
+              schema:
+                $ref: "#/components/schemas/PartnerSoapDocument"
+  /services/data/v65.0/candidate/recyclebin:
+    get:
+      operationId: candidateRecycleBinList
+      x-source: candidate
+      description: "Recycle bin roots, newest first, 200 per page; cascaded children are not listed. Candidate-only: the Recycle Bin page uses it."
       responses:
         "200":
           description: Current candidate response
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GlobalDescribe"
+                $ref: "#/components/schemas/RecycleBinList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: after
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: The next value of the previous page.
+  /services/data/v65.0/candidate/recyclebin/undelete:
+    post:
+      operationId: candidateRecycleBinUndelete
+      x-source: candidate
+      description: "Restores up to 200 roots with the rows deleted with them; one result per id with the SOAP undelete answers (D30-29). Candidate-only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecycleBinIds"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecycleBinResults"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/candidate/recyclebin/empty:
+    post:
+      operationId: candidateRecycleBinEmpty
+      x-source: candidate
+      description: "Purges up to 200 roots from the bin; one result per id with the SOAP emptyRecycleBin answers (D30-32). Candidate-only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecycleBinIds"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecycleBinResults"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -332,8 +712,25 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
         - https://github.com/occupysaas/salescompel/blob/339b9296e2531b19f8e131ad0bccb5c08b8879cd/docs/superpowers/specs/2026-11-11-plan-29-soql-engine-design.md
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -387,7 +784,22 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -408,6 +820,8 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
       parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfModifiedSince"
         - name: fields
           in: query
           required: false
@@ -431,6 +845,8 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
       responses:
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "204":
           description: No content
         "400":
@@ -452,6 +868,9 @@ paths:
             schema:
               $ref: "#/components/schemas/AccountPatch"
       parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfUnmodifiedSince"
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
           in: path
@@ -496,8 +915,25 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
         - https://github.com/occupysaas/salescompel/blob/339b9296e2531b19f8e131ad0bccb5c08b8879cd/docs/superpowers/specs/2026-11-11-plan-29-soql-engine-design.md
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -551,7 +987,22 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -572,6 +1023,8 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
       parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfModifiedSince"
         - name: fields
           in: query
           required: false
@@ -595,6 +1048,8 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
       responses:
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "204":
           description: No content
         "400":
@@ -616,6 +1071,9 @@ paths:
             schema:
               $ref: "#/components/schemas/ContactPatch"
       parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfUnmodifiedSince"
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
           in: path
@@ -659,8 +1117,25 @@ paths:
       operationId: candidateDescribeOrganization
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -716,8 +1191,25 @@ paths:
       operationId: candidateDescribeUser
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -771,8 +1263,25 @@ paths:
       operationId: candidateDescribeProfile
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -828,8 +1337,25 @@ paths:
       operationId: candidateDescribeRecordType
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/da36f469367351f10b3d9dd3ce4206dc49243d05/docs/superpowers/specs/2026-12-07-plan-35-metadata-subset-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -885,8 +1411,25 @@ paths:
       operationId: candidateDescribePermissionSet
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -1035,8 +1578,25 @@ paths:
       operationId: candidateDescribeObjectPermissions
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -1185,8 +1745,25 @@ paths:
       operationId: candidateDescribeFieldPermissions
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -1335,8 +1912,25 @@ paths:
       operationId: candidateDescribePermissionSetAssignment
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/eaa64c23626d32ee34170d4f3baf803aee3608b7/docs/superpowers/specs/2026-11-14-plan-33-users-profiles-permissions-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -1452,6 +2046,8 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/272883beffc37b7597e02ef6e7ff54d3d55688d4/internal/platform/http.go
       responses:
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "200":
           description: Current candidate response
           content:
@@ -1492,6 +2088,9 @@ paths:
           schema:
             type: string
             minLength: 1
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfUnmodifiedSince"
   /services/data/v65.0/recent:
     get:
       operationId: candidateRecent
@@ -2358,8 +2957,25 @@ paths:
       operationId: candidateDescribeUserRole
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/ace43b2/docs/superpowers/specs/2026-11-17-plan-34-sharing-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -2508,8 +3124,25 @@ paths:
       operationId: candidateDescribeGroup
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/ace43b2/docs/superpowers/specs/2026-11-17-plan-34-sharing-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -2658,8 +3291,25 @@ paths:
       operationId: candidateDescribeGroupMember
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/ace43b2/docs/superpowers/specs/2026-11-17-plan-34-sharing-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -2774,8 +3424,25 @@ paths:
       operationId: candidateDescribeAccountShare
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/ace43b2/docs/superpowers/specs/2026-11-17-plan-34-sharing-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -2924,8 +3591,25 @@ paths:
       operationId: candidateDescribeContactShare
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/ace43b2/docs/superpowers/specs/2026-11-17-plan-34-sharing-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -3074,8 +3758,25 @@ paths:
       operationId: candidateDescribeOpportunityShare
       x-source:
         - "https://github.com/occupysaas/salescompel/blob/85814c62f824b06879002551e9c5f9392e4f220c/docs/superpowers/specs/2026-12-02-plan-38-opportunities-design.md"
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: "Current candidate response"
           content:
             application/json:
@@ -3424,7 +4125,22 @@ paths:
         - https://github.com/occupysaas/salescompel/blob/2f5be2a6059e0a285cb167731a292e466ffdb668/docs/superpowers/specs/2026-11-05-plan-27-dynamic-schema-design.md
         - https://github.com/occupysaas/salescompel/blob/339b9296e2531b19f8e131ad0bccb5c08b8879cd/docs/superpowers/specs/2026-11-11-plan-29-soql-engine-design.md
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -3444,6 +4160,7 @@ paths:
           $ref: "#/components/responses/Error"
       description: "Candidate default: tenant-defined objects and typed fields. Describe and server-side validation enforce the tenant catalog; schema writes are operator-only."
       parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
         - name: object
           in: path
           required: true
@@ -3498,7 +4215,22 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/2f5be2a6059e0a285cb167731a292e466ffdb668/docs/superpowers/specs/2026-11-05-plan-27-dynamic-schema-design.md
       responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
         "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -3519,6 +4251,8 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
       parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfModifiedSince"
         - name: fields
           in: query
           required: false
@@ -3551,6 +4285,8 @@ paths:
       x-source:
         - https://github.com/occupysaas/salescompel/blob/2f5be2a6059e0a285cb167731a292e466ffdb668/docs/superpowers/specs/2026-11-05-plan-27-dynamic-schema-design.md
       responses:
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
         "204":
           description: No content
         "400":
@@ -3572,6 +4308,9 @@ paths:
             schema:
               $ref: "#/components/schemas/DynamicPatch"
       parameters:
+        - $ref: "#/components/parameters/IfMatch"
+        - $ref: "#/components/parameters/IfNoneMatch"
+        - $ref: "#/components/parameters/IfUnmodifiedSince"
         - name: object
           in: path
           required: true
@@ -3634,8 +4373,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
       - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -3660,7 +4416,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
       - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -3681,6 +4452,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -3707,6 +4480,8 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html
       - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -3728,6 +4503,9 @@ paths:
             schema:
               $ref: '#/components/schemas/LeadPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -3806,8 +4584,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-leadstatus.html
       - https://github.com/occupysaas/salescompel/blob/26524dae40e7661a4306862ce4c8b91c41f95bd1/docs/compat/plan-37-leads-conversion.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -3879,8 +4674,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -3905,7 +4717,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -3926,6 +4753,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -3952,6 +4781,8 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunity.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -3973,6 +4804,9 @@ paths:
             schema:
               $ref: '#/components/schemas/OpportunityPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4051,8 +4885,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4077,7 +4928,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4098,6 +4964,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4124,6 +4992,8 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4145,6 +5015,9 @@ paths:
             schema:
               $ref: '#/components/schemas/OpportunityContactRolePatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4222,8 +5095,25 @@ paths:
       operationId: candidateDescribeProduct2
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4247,7 +5137,22 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4268,6 +5173,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4293,6 +5200,8 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4314,6 +5223,9 @@ paths:
             schema:
               $ref: '#/components/schemas/Product2Patch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4390,8 +5302,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
       - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4416,7 +5345,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
       - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4437,6 +5381,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4463,6 +5409,8 @@ paths:
       - https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-pricebook2.html
       - https://help.salesforce.com/s/articleView?id=000268015&language=en_US&type=1
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4484,6 +5432,9 @@ paths:
             schema:
               $ref: '#/components/schemas/Pricebook2Patch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4562,8 +5513,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
       - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4588,7 +5556,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
       - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4609,6 +5592,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4635,6 +5620,8 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-product2.html
       - https://help.salesforce.com/s/articleView?id=000383989&language=en_US&type=1
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4656,6 +5643,9 @@ paths:
             schema:
               $ref: '#/components/schemas/PricebookEntryPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4732,8 +5722,25 @@ paths:
     get:
       operationId: candidateDescribeQuote
       x-source: documented
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4756,7 +5763,22 @@ paths:
       operationId: candidateReadQuote
       x-source: documented
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4777,6 +5799,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4801,6 +5825,8 @@ paths:
       operationId: candidateUpdateQuote
       x-source: documented
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4822,6 +5848,9 @@ paths:
             schema:
               $ref: '#/components/schemas/QuotePatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -4895,8 +5924,25 @@ paths:
     get:
       operationId: candidateDescribeQuoteLineItem
       x-source: documented
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -4919,7 +5965,22 @@ paths:
       operationId: candidateReadQuoteLineItem
       x-source: documented
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -4940,6 +6001,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -4964,6 +6027,8 @@ paths:
       operationId: candidateUpdateQuoteLineItem
       x-source: documented
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -4985,6 +6050,9 @@ paths:
             schema:
               $ref: '#/components/schemas/QuoteLineItemPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -5057,8 +6125,25 @@ paths:
     get:
       operationId: candidateDescribeCampaign
       x-source: observed
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -5081,7 +6166,22 @@ paths:
       operationId: candidateReadCampaign
       x-source: observed
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -5102,6 +6202,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -5126,6 +6228,8 @@ paths:
       operationId: candidateUpdateCampaign
       x-source: observed
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -5147,6 +6251,9 @@ paths:
             schema:
               $ref: '#/components/schemas/CampaignPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -5219,8 +6326,25 @@ paths:
     get:
       operationId: candidateDescribeCampaignMemberStatus
       x-source: observed
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -5243,7 +6367,22 @@ paths:
       operationId: candidateReadCampaignMemberStatus
       x-source: observed
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -5264,6 +6403,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -5288,6 +6429,8 @@ paths:
       operationId: candidateUpdateCampaignMemberStatus
       x-source: observed
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -5309,6 +6452,9 @@ paths:
             schema:
               $ref: '#/components/schemas/CampaignMemberStatusPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -5381,8 +6527,25 @@ paths:
     get:
       operationId: candidateDescribeCampaignMember
       x-source: observed
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -5405,7 +6568,22 @@ paths:
       operationId: candidateReadCampaignMember
       x-source: observed
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -5426,6 +6604,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -5450,6 +6630,8 @@ paths:
       operationId: candidateUpdateCampaignMember
       x-source: observed
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -5471,6 +6653,9 @@ paths:
             schema:
               $ref: '#/components/schemas/CampaignMemberPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -5544,8 +6729,25 @@ paths:
       operationId: candidateDescribeOpportunityLineItem
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -5569,7 +6771,22 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -5590,6 +6807,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -5615,6 +6834,8 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitylineitem.html
       responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '204':
           description: No content
         '400':
@@ -5636,6 +6857,9 @@ paths:
             schema:
               $ref: '#/components/schemas/OpportunityLineItemPatch'
       parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
           Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -5712,8 +6936,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -5738,7 +6979,22 @@ paths:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunityhistory.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
           description: Current candidate response
           content:
             application/json:
@@ -5759,6 +7015,8 @@ paths:
         '500':
           $ref: '#/components/responses/Error'
       parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
       - name: fields
         in: query
         required: false
@@ -5785,8 +7043,25 @@ paths:
       x-source:
       - https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitystage.html
       - https://github.com/occupysaas/salescompel/blob/24f5fc459a077ab165c752c287238524071f02d2/docs/compat/plan-38-opportunities.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
       responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
         '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
           description: Current candidate response
           content:
             application/json:
@@ -6674,6 +7949,38 @@ paths:
           $ref: '#/components/responses/Error'
 components:
   parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: "GET: a matching tag (a list; * matches any live row) answers 304 (D30-22). PATCH: * or the current tag answers 412 (D30-23). Provenance: observed."
+      schema:
+        type: string
+        minLength: 1
+    IfModifiedSince:
+      name: If-Modified-Since
+      in: header
+      required: false
+      description: "GET only: a valid date not after now; a LastModifiedDate at or before it answers 304. Ignored when If-None-Match is present (D30-22). Provenance: observed."
+      schema:
+        type: string
+        minLength: 1
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: "PATCH only: a tag that differs from the current one answers 412 MATCH_PRECONDITION_FAILED (D30-23). Ignored on GET and DELETE. Provenance: observed."
+      schema:
+        type: string
+        minLength: 1
+    IfUnmodifiedSince:
+      name: If-Unmodified-Since
+      in: header
+      required: false
+      description: "PATCH only: older than LastModifiedDate answers 412 ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE; later than now or not a date answers 400 BAD_HEADER (D30-23). Provenance: observed."
+      schema:
+        type: string
+        minLength: 1
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -9804,6 +11111,12 @@ components:
           description: Eligible for search, list views and recent items; independent of queryability.
         queryable:
           const: true
+        replicateable:
+          type: boolean
+          description: "Listed by getUpdated and getDeleted: the object keeps audit fields and, when recyclable, a recycle bin (D30-07)."
+        undeletable:
+          type: boolean
+          description: "Deleted rows can be restored from the recycle bin by the current user (D30-07)."
         labelPlural:
           type: string
     GlobalDescribe:
@@ -16426,6 +17739,175 @@ components:
           type: boolean
       required:
       - attributes
+    UpdatedResult:
+      type: object
+      additionalProperties: false
+      required:
+        - ids
+        - latestDateCovered
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9]{18}$
+        latestDateCovered:
+          type: string
+          minLength: 1
+    DeletedRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - deletedDate
+        - id
+      properties:
+        deletedDate:
+          type: string
+          minLength: 1
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9]{18}$
+    DeletedResult:
+      type: object
+      additionalProperties: false
+      required:
+        - deletedRecords
+        - earliestDateAvailable
+        - latestDateCovered
+      properties:
+        deletedRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedRecord"
+        earliestDateAvailable:
+          type: string
+          minLength: 1
+        latestDateCovered:
+          type: string
+          minLength: 1
+    LimitCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - Max
+        - Remaining
+      properties:
+        Max:
+          type: number
+        Remaining:
+          type: number
+    LimitEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - Max
+        - Remaining
+      properties:
+        Max:
+          type: number
+        Remaining:
+          type: number
+        CreateCustom:
+          $ref: "#/components/schemas/LimitCounts"
+    Limits:
+      type: object
+      additionalProperties: false
+      properties: {}
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9]*$:
+          $ref: "#/components/schemas/LimitEntry"
+    PartnerSoapDocument:
+      type: string
+      description: SOAP 1.1 envelope in the partner API namespace (urn:partner.soap.sforce.com).
+    RecycleBinEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - object
+        - name
+        - deletedDate
+        - deletedById
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9]{18}$
+        object:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        deletedDate:
+          type: string
+          minLength: 1
+        deletedById:
+          type: string
+    RecycleBinList:
+      type: object
+      additionalProperties: false
+      required:
+        - records
+        - next
+      properties:
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecycleBinEntry"
+        next:
+          type:
+            - string
+            - "null"
+    RecycleBinIds:
+      type: object
+      additionalProperties: false
+      required:
+        - ids
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            minLength: 1
+    RecycleBinError:
+      type: object
+      additionalProperties: false
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: string
+          minLength: 1
+        message:
+          type: string
+    RecycleBinResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - success
+        - errors
+      properties:
+        id:
+          type: string
+        success:
+          type: boolean
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecycleBinError"
+    RecycleBinResults:
+      type: object
+      additionalProperties: false
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecycleBinResult"
   responses:
     Error:
       description: |
@@ -16458,3 +17940,25 @@ components:
             type: string
             minLength: 1
           description: Supported method(s)
+    NotModified:
+      description: Not modified (D30-22, D30-25). No body. An If-None-Match match carries ETag; an If-Modified-Since match carries only Last-Modified.
+      headers:
+        ETag:
+          schema:
+            type: string
+            minLength: 1
+            x-source: candidate
+          description: The matched tag.
+        Last-Modified:
+          schema:
+            type: string
+            minLength: 1
+            x-source: observed
+          description: LastModifiedDate as an RFC 1123 GMT date.
+    PreconditionFailed:
+      description: |
+        A PATCH condition failed and nothing was written (D30-23). If-Match or If-None-Match: MATCH_PRECONDITION_FAILED, message "entity failed If-Match test on update" or "entity failed If-None-Match test on update", fields []. If-Unmodified-Since older than LastModifiedDate: ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE, message "entity failed If-Unmodified-Since test on update". An If-Unmodified-Since that is in the future or not a date returns 400 BAD_HEADER instead. DELETE ignores all four headers (D30-24).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Errors"

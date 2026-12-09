@@ -54,17 +54,17 @@ func stopQuoteSync(ctx context.Context, db database, p Principal, opportunityID 
 		return err
 	}
 	var old string
-	err := db.QueryRow(ctx, `UPDATE public.quotes SET is_syncing=false WHERE tenant_id=$1 AND opportunity_id=$2 AND is_syncing RETURNING id`, p.Tenant, opportunityID).Scan(&old)
+	err := db.QueryRow(ctx, `UPDATE public.quotes SET is_syncing=false,system_modstamp=now() WHERE tenant_id=$1 AND opportunity_id=$2 AND is_syncing RETURNING id`, p.Tenant, opportunityID).Scan(&old)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return dbError(err)
 	}
-	if _, err = db.Exec(ctx, "UPDATE public.quote_line_items SET opportunity_line_item_id=NULL WHERE tenant_id=$1 AND quote_id=$2", p.Tenant, old); err != nil {
+	if _, err = db.Exec(ctx, "UPDATE public.quote_line_items SET opportunity_line_item_id=NULL,system_modstamp=now() WHERE tenant_id=$1 AND quote_id=$2", p.Tenant, old); err != nil {
 		return dbError(err)
 	}
-	_, err = db.Exec(ctx, "UPDATE public.opportunities SET synced_quote_id=NULL WHERE tenant_id=$1 AND id=$2 AND synced_quote_id=$3", p.Tenant, opportunityID, old)
+	_, err = db.Exec(ctx, "UPDATE public.opportunities SET synced_quote_id=NULL,system_modstamp=now() WHERE tenant_id=$1 AND id=$2 AND synced_quote_id=$3", p.Tenant, opportunityID, old)
 	return dbError(err)
 }
 
@@ -85,12 +85,12 @@ func startQuoteSync(ctx context.Context, db database, p Principal, opportunityID
 			return err
 		}
 	}
-	_, err = db.Exec(ctx, `UPDATE public.opportunities o SET pricebook2_id=q.pricebook2_id FROM public.quotes q
+	_, err = db.Exec(ctx, `UPDATE public.opportunities o SET pricebook2_id=q.pricebook2_id,system_modstamp=now() FROM public.quotes q
  WHERE o.tenant_id=$1 AND o.id=$2 AND q.tenant_id=o.tenant_id AND q.id=$3`, p.Tenant, opportunityID, quoteID)
 	if err != nil {
 		return dbError(err)
 	}
-	if _, err = db.Exec(ctx, "UPDATE public.quotes SET is_syncing=true WHERE tenant_id=$1 AND id=$2", p.Tenant, quoteID); err != nil {
+	if _, err = db.Exec(ctx, "UPDATE public.quotes SET is_syncing=true,system_modstamp=now() WHERE tenant_id=$1 AND id=$2", p.Tenant, quoteID); err != nil {
 		return dbError(err)
 	}
 	obj, err := p.Catalog.Object("QuoteLineItem")

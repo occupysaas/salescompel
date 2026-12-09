@@ -1,5 +1,6 @@
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
+import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -109,6 +110,7 @@ export function operationPolicy(
 ) {
   if (sessionOperations.some(([p]) => p === path)) return;
   const id = operation.operationId as string;
+  if (lifecyclePolicy(path, id, operation)) return;
   const metadata = metadataOperations.find(
     ([p, , i]) => p === path && i === id,
   );

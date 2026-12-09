@@ -110,21 +110,22 @@ func TestOpportunityUnknownStage(t *testing.T) {
 		}
 	}
 }
-func TestOpportunityAccountRestrictDelete(t *testing.T) {
+
+// Contact.AccountId and Opportunity.AccountId cascade (Plan 30): deleting
+// the Account deletes its open opportunities and contacts with it.
+func TestOpportunityAccountCascadeDelete(t *testing.T) {
 	f := newWriteFixture(t)
 	data := opportunityData()
 	data["AccountId"] = f.account
-	id := mustCreate(t, f, f.user, "Opportunity", data)
-	code, out := f.do("DELETE", "sobjects/Account/"+f.account, "", false)
-	wantFailure(t, "account restrict", code, out, 400, "DELETE_FAILED")
-	if got := out.([]any)[0].(map[string]any)["message"]; got != "Record is referenced by another record" {
-		t.Fatal(got)
-	}
-	if e := deleteAs(t, f, f.user, "Opportunity", id); e != nil {
-		t.Fatal(e)
-	}
+	mustCreate(t, f, f.user, "Opportunity", data)
+	mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Cascaded", "AccountId": f.account})
 	if e := deleteAs(t, f, f.user, "Account", f.account); e != nil {
 		t.Fatal(e)
+	}
+	for _, q := range []string{"SELECT Id FROM Opportunity WHERE AccountId = '" + f.account + "'", "SELECT Id FROM Contact WHERE AccountId = '" + f.account + "'"} {
+		if rows := queryAs(t, f, f.user, q).Records; len(rows) != 0 {
+			t.Fatal(q, rows)
+		}
 	}
 }
 func TestOpportunityContactRolePrimary(t *testing.T) {

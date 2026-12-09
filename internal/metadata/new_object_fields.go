@@ -2,9 +2,10 @@ package metadata
 
 import "salescompel/internal/fieldtype"
 
-// initialFields are the fields every new custom object starts with.
+// initialFields are the fields every new custom object starts with,
+// including the audit fields.
 func initialFields(name Field) []Field {
-	return []Field{Complete(Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}), name, OwnerField()}
+	return withAuditFields([]Field{Complete(Field{Name: "Id", Column: "id", Options: Options{Kind: fieldtype.Id}}), name, OwnerField()})
 }
 
 // NewObjectFields gives the fields CreateObjectTx will create for in, so a

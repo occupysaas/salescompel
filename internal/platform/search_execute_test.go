@@ -106,13 +106,33 @@ func TestSearchRankOrder(t *testing.T) {
 	other := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Other", "Compat_Text__c": "Rankmarker"})
 	a := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Rankmarker"})
 	b := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Rankmarker"})
-	if b < a {
-		a, b = b, a
+	setModified := func(id, when string) {
+		t.Helper()
+		if _, e := f.s.pool.Exec(context.Background(), `UPDATE accounts SET last_modified_date=$3::timestamptz WHERE tenant_id=$1 AND id=$2`, f.tenant, id, when); e != nil {
+			t.Fatal(e)
+		}
 	}
-	for i := 0; i < 5; i++ {
-		got := searchIDs(searchAs(t, f, f.user, "RANKMARKER", ""))
-		if !reflect.DeepEqual(got, []string{a, b, other}) {
-			t.Fatal(got)
+	lo, hi := a, b
+	if hi < lo {
+		lo, hi = hi, lo
+	}
+	const older, newer = "2020-01-01T00:00:00Z", "2021-01-01T00:00:00Z"
+	for _, tc := range []struct {
+		name         string
+		aWhen, bWhen string
+		want         []string
+	}{
+		{"b newer", older, newer, []string{b, a, other}},
+		{"a newer", newer, older, []string{a, b, other}},
+		{"equal falls back to id", newer, newer, []string{lo, hi, other}},
+	} {
+		setModified(a, tc.aWhen)
+		setModified(b, tc.bWhen)
+		for i := 0; i < 5; i++ {
+			got := searchIDs(searchAs(t, f, f.user, "RANKMARKER", ""))
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("%s: got %v want %v", tc.name, got, tc.want)
+			}
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"strings"
 	"time"
@@ -154,7 +155,8 @@ func run(ctx context.Context) error {
 				if !regexp.MustCompile(`^f_[a-f0-9]{32}$`).MatchString(col) {
 					return errors.New("invalid owned column")
 				}
-				if _, e = tx.Exec(ctx, "ALTER TABLE "+pgx.Identifier{schema, table}.Sanitize()+" DROP COLUMN "+pgx.Identifier{col}.Sanitize()); e != nil {
+				// The helper drops the bin twin's column too.
+				if e = metadata.AlterRecordColumn(ctx, tx, metadata.Object{Schema: schema, Table: table}, metadata.ColumnOp{Kind: "drop", Column: col}); e != nil {
 					return e
 				}
 				if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND object_id=$2 AND api_name=$3", op.Tenant, obj, op.Name); e != nil {
@@ -176,7 +178,7 @@ func run(ctx context.Context) error {
 				if schema != "sc_records" || !regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table) {
 					return errors.New("invalid owned table")
 				}
-				if _, e = tx.Exec(ctx, "DROP TABLE "+pgx.Identifier{schema, table}.Sanitize()); e != nil {
+				if e = metadata.DropRecordTable(ctx, tx, metadata.Object{Schema: schema, Table: table}); e != nil {
 					return e
 				}
 				if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.objects WHERE tenant_id=$1 AND id=$2", op.Tenant, object); e != nil {

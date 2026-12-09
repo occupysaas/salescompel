@@ -206,8 +206,8 @@ func TestMasterDetailRequiresEmpty(t *testing.T) {
 		t.Fatal("master-detail on non-empty object accepted")
 	}
 	var n int
-	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_name=$1", o.Table).Scan(&n)
-	if n != 4 || revision(t, p, "md") != before {
+	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
+	if n != 4+len(AuditFields()) || revision(t, p, "md") != before {
 		t.Fatalf("partial change: %d columns, revision %d→%d", n, before, revision(t, p, "md"))
 	}
 }
@@ -265,8 +265,8 @@ func TestAutoNumberObject(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	name := o.Fields[1]
-	if name.Name != "Name" || !name.AutoNumber || name.Createable || !name.NameField || name.Length != 30 {
+	name, e := Snapshot{Objects: []Object{o}}.Field("Ticket__c", "Name")
+	if e != nil || name.Name != "Name" || !name.AutoNumber || name.Createable || !name.NameField || name.Length != 30 {
 		t.Fatalf("auto-number name %#v", name)
 	}
 	var unique bool
@@ -311,8 +311,8 @@ func TestStoredFieldReservesName(t *testing.T) {
 		t.Fatal("stored definition is described")
 	}
 	var n int
-	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_name=$1", o.Table).Scan(&n)
-	if n != 4 {
+	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
+	if n != 4+len(AuditFields()) {
 		t.Fatalf("stored definition created a column: %d", n)
 	}
 	var source []byte
@@ -503,7 +503,7 @@ func TestDescribeChildRelationships(t *testing.T) {
 	for _, cr := range d.ChildRelationships {
 		if cr.ChildSObject == "Contact" && cr.Field == "AccountId" {
 			found = true
-			if cr.RelationshipName != "Contacts" || !cr.RestrictedDelete || cr.CascadeDelete || cr.DeprecatedAndHidden {
+			if cr.RelationshipName != "Contacts" || cr.RestrictedDelete || !cr.CascadeDelete || cr.DeprecatedAndHidden {
 				t.Fatalf("Contacts %#v", cr)
 			}
 		}

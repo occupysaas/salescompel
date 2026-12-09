@@ -45,10 +45,22 @@ func TestMigrationOpportunityForeignKeys(t *testing.T) {
 		}
 	}
 	var pe *pgconn.PgError
-	_, e := p.Exec(ctx, "DELETE FROM accounts WHERE tenant_id='opp-old'")
-	if !errors.As(e, &pe) || pe.Code != "23503" || pe.ConstraintName != "fk_opportunities_account_id" {
-		t.Fatalf("account restriction: %v", e)
-	}
+	// Contact.AccountId and Opportunity.AccountId cascade since Plan 30.
+	func() {
+		tx, e := p.Begin(ctx)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer tx.Rollback(ctx)
+		if _, e = tx.Exec(ctx, "DELETE FROM accounts WHERE tenant_id='opp-old'"); e != nil {
+			t.Fatalf("account cascade: %v", e)
+		}
+		var left int
+		if e = tx.QueryRow(ctx, "SELECT (SELECT count(*) FROM opportunities WHERE tenant_id='opp-old')+(SELECT count(*) FROM opportunity_contact_roles WHERE tenant_id='opp-old')+(SELECT count(*) FROM opportunity_history WHERE tenant_id='opp-old')").Scan(&left); e != nil || left != 0 {
+			t.Fatalf("account cascade left %d rows: %v", left, e)
+		}
+	}()
+	var e error
 	_, e = p.Exec(ctx, "INSERT INTO opportunities(tenant_id,id,name,account_id,close_date,stage_name) VALUES('opp-other','006000000000002AAA','Other deal','001000000000001AAA','2027-01-01','Qualify')")
 	if !errors.As(e, &pe) || pe.Code != "23503" {
 		t.Fatalf("cross-tenant FK: %v", e)

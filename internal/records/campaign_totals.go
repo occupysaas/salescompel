@@ -25,7 +25,8 @@ func recountCampaigns(ctx context.Context, db database, p Principal, ids ...stri
  WHERE m.tenant_id=c.tenant_id AND m.campaign_id=c.id),
  (number_of_opportunities, number_of_won_opportunities, amount_all_opportunities, amount_won_opportunities)=
  (SELECT count(*),count(*) FILTER (WHERE is_won),coalesce(sum(amount),0),coalesce(sum(amount) FILTER (WHERE is_won),0)
- FROM public.opportunities WHERE tenant_id=c.tenant_id AND campaign_id=c.id)
+ FROM public.opportunities WHERE tenant_id=c.tenant_id AND campaign_id=c.id),
+ system_modstamp=now()
  WHERE c.tenant_id=$1 AND c.id=ANY($2)`, p.Tenant, campaigns)
 	return dbError(err)
 }

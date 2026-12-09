@@ -261,9 +261,13 @@ func TestDeleteBehaviors(t *testing.T) {
 		}
 	}
 	account, _ := f.s.Create(ctx, f.p, "Account", map[string]any{"Name": "A"})
-	f.s.Create(ctx, f.p, "Contact", map[string]any{"LastName": "L", "AccountId": account})
-	if code, _ := apiCode(f.s.Delete(ctx, f.p, "Account", account)); code != "INVALID_CROSS_REFERENCE_KEY" {
-		t.Errorf("Contact.AccountId delete behavior changed: %q", code)
+	contact, _ := f.s.Create(ctx, f.p, "Contact", map[string]any{"LastName": "L", "AccountId": account})
+	// Contact.AccountId cascades (Plan 30).
+	if e = f.s.Delete(ctx, f.p, "Account", account); e != nil {
+		t.Errorf("Contact.AccountId delete behavior changed: %v", e)
+	}
+	if _, e := f.s.Read(ctx, f.p, "Contact", contact); e == nil {
+		t.Error("Contact survived its Account's delete")
 	}
 }
 

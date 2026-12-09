@@ -86,6 +86,7 @@ func serveSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		invalidSession()
 		return
 	}
+	countAndAnnounce(r.Context(), s, p.Tenant, w)
 	if !metadataAccess(p) {
 		writeFault(w, "sf:INSUFFICIENT_ACCESS", "Insufficient access to the Metadata API")
 		return
