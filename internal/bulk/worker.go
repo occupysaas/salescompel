@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -39,6 +41,13 @@ const (
 // Salesforce's text was neither observed nor found in its documentation;
 // this one is SalesCompel's, in the "Code : text" form of its job errors.
 const msgRetryLimit = "InternalServerError : Retried more than 10 times"
+
+// msgInternal fails a job whose run panicked (SalesCompel's text, D32-42).
+const msgInternal = "InternalServerError : The job failed because of an internal error"
+
+// errPanicked reports a run that panicked; the job fails at once rather than
+// panicking again on each reclaim.
+var errPanicked = errors.New("bulk: the job's run panicked")
 
 // errShutdown stops a run between chunks when the worker is stopping.
 var errShutdown = errors.New("bulk: worker stopping")
@@ -215,13 +224,19 @@ func (w *Worker) claimIn(ctx context.Context, tenant string, idleOnly bool) (*Jo
 }
 
 // failReclaimed ends a job past the reclaim limit, in the claim's
-// transaction. An UploadComplete job passes through InProgress, as every
-// job that fails does. transition runs last (C3-1).
+// transaction.
 func failReclaimed(ctx context.Context, tx pgx.Tx, j *Job, now time.Time) error {
-	if _, e := tx.Exec(ctx, "UPDATE sc_bulk.jobs SET error_message=$3 WHERE tenant_id=$1 AND id=$2", j.Tenant, j.ID, msgRetryLimit); e != nil {
+	return failWith(ctx, tx, j, msgRetryLimit, now)
+}
+
+// failWith fails a job that has not finished with msg, in tx. An
+// UploadComplete job passes through InProgress, as every job that fails
+// does. transition runs last (C3-1).
+func failWith(ctx context.Context, tx pgx.Tx, j *Job, msg string, now time.Time) error {
+	if _, e := tx.Exec(ctx, "UPDATE sc_bulk.jobs SET error_message=$3 WHERE tenant_id=$1 AND id=$2", j.Tenant, j.ID, msg); e != nil {
 		return e
 	}
-	j.ErrorMessage = msgRetryLimit
+	j.ErrorMessage = msg
 	if j.State == StateUploadComplete {
 		if e := transition(ctx, tx, j, StateInProgress, now); e != nil {
 			return e
@@ -244,13 +259,13 @@ func (w *Worker) process(stop context.Context, j *Job) error {
 		}
 		return w.renew(work, j)
 	}
-	var e error
-	if j.Kind == KindQuery {
-		e = w.Service.ProcessQuery(work, j, renew)
-	} else {
-		e = w.Service.ProcessIngest(work, j, renew)
-	}
+	e := w.run(work, j, renew)
 	switch {
+	case errors.Is(e, errPanicked):
+		if fe := w.failPanicked(work, j); fe != nil {
+			return fmt.Errorf("bulk job %s: %w", j.ID, fe)
+		}
+		return nil
 	case errors.Is(e, errLeaseLost):
 		log.Printf("bulk worker %s: job %s was reclaimed by another worker", w.name(), j.ID)
 		return nil
@@ -266,6 +281,41 @@ func (w *Worker) process(stop context.Context, j *Job) error {
 		return fmt.Errorf("bulk job %s: %w", j.ID, e)
 	}
 	return nil
+}
+
+// run processes j, turning a panic into errPanicked. The log names the job
+// and carries the stack; the panic value is logged only when it is a
+// runtime error, whose text holds no record values.
+func (w *Worker) run(ctx context.Context, j *Job, renew func() error) (e error) {
+	defer func() {
+		if r := recover(); r != nil {
+			what := fmt.Sprintf("%T", r)
+			if re, ok := r.(runtime.Error); ok {
+				what = re.Error()
+			}
+			log.Printf("bulk worker %s: job %s panicked: %s\n%s", w.name(), j.ID, what, debug.Stack())
+			e = errPanicked
+		}
+	}()
+	if j.Kind == KindQuery {
+		return w.Service.ProcessQuery(ctx, j, renew)
+	}
+	return w.Service.ProcessIngest(ctx, j, renew)
+}
+
+// failPanicked fails a job whose run panicked, fenced on the claim.
+func (w *Worker) failPanicked(ctx context.Context, j *Job) error {
+	s := w.Service
+	return s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
+		cur, e := loadJob(ctx, tx, j.Tenant, j.ID, true)
+		if e != nil {
+			return e
+		}
+		if cur.ClaimedBy != j.ClaimedBy || terminal(cur.State) {
+			return nil
+		}
+		return failWith(ctx, tx, &cur, msgInternal, s.now())
+	})
 }
 
 // renew extends the lease, fenced on the claim's token like every write of
@@ -324,6 +374,24 @@ func (w *Worker) Run(ctx context.Context) error {
 	return ctx.Err()
 }
 
+// runGuarded runs w until ctx ends. A panic outside a job's run (which
+// process recovers itself) is logged, and after a poll interval it reports
+// false so the pool starts the worker again.
+func (w *Worker) runGuarded(ctx context.Context) (done bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("bulk worker %s: panic: %T\n%s", w.name(), r, debug.Stack())
+			select {
+			case <-ctx.Done():
+				done = true
+			case <-time.After(w.poll()):
+			}
+		}
+	}()
+	w.Run(ctx)
+	return true
+}
+
 // PoolConns is the pool size n workers need with PoolReserve left over.
 func PoolConns(n int) int32 { return int32(n*ConnsPerWorker + PoolReserve) }
 
@@ -346,7 +414,8 @@ func RunPool(ctx context.Context, s *Service, n int) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			w.Run(ctx)
+			for !w.runGuarded(ctx) {
+			}
 		}()
 	}
 	wg.Wait()
