@@ -225,3 +225,45 @@ func TestLoadAcceptsConvertedLead(t *testing.T) {
 	})
 	wantCode(t, err, "CANNOT_UPDATE_CONVERTED_LEAD")
 }
+
+// A touch from a row whose savepoint rolled back stays listed; recomputing
+// it skips the missing parent instead of failing the derived phase.
+func TestLoadRecomputeSkipsRolledBackParents(t *testing.T) {
+	b := newBinDB(t)
+	opp, entry := pricedOpportunity(b, "0")
+	err := b.binTx(b.loader(), func(tx *Tx) error {
+		outer := tx.db
+		sp, err := outer.Begin(b.ctx)
+		if err != nil {
+			return err
+		}
+		tx.db = sp
+		gone, err := tx.Create(b.ctx, "Opportunity", map[string]any{"Name": "Gone", "StageName": "Qualify", "CloseDate": "2030-12-31"})
+		if err == nil {
+			_, err = tx.Create(b.ctx, "OpportunityLineItem", with(numbers("Quantity", "1", "UnitPrice", "10"), "OpportunityId", gone, "PricebookEntryId", entry))
+		}
+		if err == nil {
+			_, err = tx.Create(b.ctx, "Quote", map[string]any{"Name": "Gone", "OpportunityId": opp, "Pricebook2Id": b.standardBook()})
+		}
+		tx.db = outer
+		if err != nil {
+			return err
+		}
+		if err = sp.Rollback(b.ctx); err != nil {
+			return err
+		}
+		touches := tx.DeferredTouches()
+		if len(touches) != 2 {
+			t.Fatal(touches)
+		}
+		for _, touch := range touches {
+			if err = tx.RecomputeDerived(b.ctx, touch.Object, []string{touch.ID}); err != nil {
+				t.Fatal(touch, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

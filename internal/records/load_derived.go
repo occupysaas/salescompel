@@ -2,7 +2,10 @@ package records
 
 import (
 	"context"
+	"errors"
 	"slices"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // DerivedTouch names a parent whose derived values a load-mode write left
@@ -12,7 +15,8 @@ type DerivedTouch struct{ Object, ID string }
 
 // DeferredTouches lists the parents this Tx's load-mode writes deferred
 // derived work for, each once, in the order first seen. A touch from a write
-// that later failed stays listed; recomputing it is harmless.
+// whose savepoint rolled back stays listed; RecomputeDerived skips a parent
+// that no longer exists.
 func (t *Tx) DeferredTouches() []DerivedTouch {
 	if t.touches == nil {
 		return nil
@@ -23,7 +27,8 @@ func (t *Tx) DeferredTouches() []DerivedTouch {
 // RecomputeDerived runs the deferred derived work once per id: campaign
 // totals for Campaign ids, line totals for Opportunity and Quote ids. Work
 // that it defers in turn (campaign totals after an opportunity's Amount
-// moves) runs before it returns, once per parent. In load mode it writes no
+// moves) runs before it returns, once per parent. An id with no row (its
+// write rolled back) is skipped. In load mode it writes no
 // OpportunityHistory row.
 func (t *Tx) RecomputeDerived(ctx context.Context, object string, ids []string) error {
 	pending := []DerivedTouch{}
@@ -78,8 +83,14 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 		return recountCampaigns(ctx, db, p, ids...)
 	case "Opportunity":
 		for _, id := range ids {
-			if err := lockOpportunity(ctx, db, p, id, false); err != nil {
-				return err
+			// The lock lockOpportunity takes, keeping a missing row apart.
+			var locked string
+			err := db.QueryRow(ctx, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id).Scan(&locked)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return dbError(err)
 			}
 			if err := rollUpOpportunity(ctx, db, p, id); err != nil {
 				return err
@@ -88,6 +99,14 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 		return nil
 	case "Quote":
 		for _, id := range ids {
+			var opportunity string
+			err := db.QueryRow(ctx, "SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&opportunity)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return dbError(err)
+			}
 			if _, err := lockQuote(ctx, db, p, id); err != nil {
 				return err
 			}
