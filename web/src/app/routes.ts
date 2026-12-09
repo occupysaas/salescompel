@@ -30,6 +30,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'r/Lead/:id/convert', component: components.leadConvert ?? {}, props: true, meta: fullForm },
       { path: 'r/:object/:id/edit', component: components.recordForm ?? {}, props: true, meta: form },
       { path: 'r/:object/:id/related/:relationship', component: components.relatedListPage ?? {}, props: true },
+      { path: 'recycle-bin', component: components.recycleBin ?? {} },
       { path: 'unavailable', component: components.unavailable ?? {} },
       { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },
     ] },
