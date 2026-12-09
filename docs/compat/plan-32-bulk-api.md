@@ -75,6 +75,11 @@ Recorded in `clients.json`. In every case:
   `.../unprocessedrecords`, with no trailing slash and no query string.
   `sf data import bulk` downloads them only when the job failed or had failed
   rows; `sf data upsert bulk` downloaded all three.
+- `sf ... --json` output (observed against the candidate, 2026-12-09):
+  `data import bulk` prints only `jobId`, `processedRecords`,
+  `successfulRecords` and `failedRecords`; `data upsert bulk` and
+  `data delete bulk` print `jobInfo` (the job info) and `records`;
+  `data export bulk` prints `totalSize` and `filePath`.
 - Query: `POST .../jobs/query` with `{"query":..., "operation":"query"}` plus
   `lineEnding` (`sf`) or `columnDelimiter` and `lineEnding` (simple-salesforce),
   poll `GET .../jobs/query/{id}`, then `GET .../jobs/query/{id}/results`.
@@ -525,7 +530,7 @@ publisher reading `sc_bulk.job_events` (G32-05).
 
 Main Go tests (`func Test` in each file):
 
-- `internal/bulk`: `TestValidate`, `TestReaderDialects`, `TestReaderFaults`,
+- `internal/bulk`: `TestCSVValidate`, `TestReaderDialects`, `TestReaderFaults`,
   `TestWrongLineEnding`, `TestWriterResultFiles`, `TestCellToValue`,
   `TestValueToCell`, `TestTransitions`, `TestEventsWrittenWithTransition`,
   `TestInfoShapes`, `TestHeaderFaultFailsJob`, `TestRowOutcomes`,
@@ -538,7 +543,7 @@ Main Go tests (`func Test` in each file):
   `TestBulkIngestOperations`, `TestBulkIngestFieldAccess`,
   `TestBulkIngestSharing`, `TestBulkIngestInactiveCreator`,
   `TestBulkIngestHTTPResults`, `TestQueryJobFormats`,
-  `TestQueryAllJobIncludesDeleted`, `TestQuerySnapshot`, `TestGzip`,
+  `TestQueryAllJobIncludesDeleted`, `TestQuerySnapshot`, `TestBulkQueryGzip`,
   `TestBulkHTTPCreate`, `TestBulkHTTPUploadChunked`,
   `TestBulkHTTPMultipartCreate`, `TestBulkHTTPListPaging`,
   `TestBulkHTTPLimitInfoAndUsage`, `TestBulkHTTPVisibility`,

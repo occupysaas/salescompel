@@ -63,7 +63,7 @@ func ReadAll(r io.Reader, delimiter rune, lineEnding string) ([]string, []Row, e
 	}
 }
 
-func TestValidate(t *testing.T) {
+func TestCSVValidate(t *testing.T) {
 	if err := Validate(strings.NewReader("A,B\n1\n2,3\n"), ',', "LF"); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestWrongLineEnding(t *testing.T) {
 	}
 }
 
-func TestWriterRoundTrip(t *testing.T) {
+func TestCSVWriterRoundTrip(t *testing.T) {
 	for name, f := range readerFixtures {
 		for _, d := range []rune{',', '\t', '|'} {
 			in := f.in

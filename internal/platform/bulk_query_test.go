@@ -153,7 +153,7 @@ func TestQuerySnapshot(t *testing.T) {
 
 // The results route: gzip when asked, the paging headers, maxRecords and
 // locators, and a trailing slash.
-func TestGzip(t *testing.T) {
+func TestBulkQueryGzip(t *testing.T) {
 	w := newWriteFixture(t)
 	f := w.readFixture
 	for i := 0; i < 3; i++ {

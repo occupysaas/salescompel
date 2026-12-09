@@ -104,8 +104,12 @@ export async function cliFlows(
       "--wait",
       "5",
     ]);
-    assert.equal(Number(r.jobInfo?.numberRecordsProcessed), imported.length);
-    assert.equal(Number(r.jobInfo?.numberRecordsFailed ?? 0), 0);
+    // `data import bulk` prints counts only; the delete and upsert commands
+    // print the job info.
+    assert.match(String(r.jobId), /^750[A-Za-z0-9]{12,15}$/);
+    assert.equal(r.processedRecords, imported.length);
+    assert.equal(r.successfulRecords, imported.length);
+    assert.equal(r.failedRecords, 0);
     assert.equal(await count(b.tag("cli-in")), imported.length);
 
     // Upsert on the external ID field, twice: creates, then updates.
