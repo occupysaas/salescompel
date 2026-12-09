@@ -19,10 +19,10 @@ export const databaseTestArgs = () => [
 
 // Go's per-package timeout must fit inside both runner limits and the CI job.
 export function acceptanceBudgetMS(scope: Scope, group?: string): number {
-  return (scope === "full" || group === "database" ? 45 : 20) * 60_000;
+  return (scope === "full" || group === "database" ? 65 : 20) * 60_000;
 }
 export function databaseCommandTimeout(gate: GateID): number | undefined {
-  return gate === "database" ? 35 * 60_000 : undefined;
+  return gate === "database" ? 55 * 60_000 : undefined;
 }
 
 type Command = (

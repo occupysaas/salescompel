@@ -113,11 +113,11 @@ test("wall-clock performance tests are optional: never required, skips allowed",
 test("database timeouts fit inside the runner and database matrix job budgets", async () => {
   const { acceptanceBudgetMS, databaseCommandTimeout } =
     await import("../src/candidate-acceptance-database.ts");
-  assert.equal(acceptanceBudgetMS("group", "database"), 45 * 60_000);
-  assert.equal(acceptanceBudgetMS("full"), 45 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "database"), 65 * 60_000);
+  assert.equal(acceptanceBudgetMS("full"), 65 * 60_000);
   assert.equal(acceptanceBudgetMS("group", "api"), 20 * 60_000);
   assert.equal(acceptanceBudgetMS("candidate-only"), 20 * 60_000);
-  assert.equal(databaseCommandTimeout("database"), 35 * 60_000);
+  assert.equal(databaseCommandTimeout("database"), 55 * 60_000);
   assert.equal(databaseCommandTimeout("oauth"), undefined);
   const { readFile } = await import("node:fs/promises");
   const { parse } = await import("yaml");
@@ -127,6 +127,6 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   );
   assert.equal(
     workflow.jobs.acceptance["timeout-minutes"],
-    "${{ matrix.group == 'database' && 45 || 20 }}",
+    "${{ matrix.group == 'database' && 75 || 20 }}",
   );
 });
