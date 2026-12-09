@@ -67,13 +67,7 @@ func (s *Service) ProcessIngest(ctx context.Context, j *Job, renew func() error)
 	if e != nil || !run {
 		return e
 	}
-	var end ingestEnd
-	var msg string
-	e = s.tenantTx(ctx, j.Tenant, func(rtx pgx.Tx) error {
-		var e error
-		end, msg, e = s.ingestUpload(ctx, rtx, j, renew)
-		return e
-	})
+	end, msg, e := s.ingestUpload(ctx, j, renew)
 	switch {
 	case e != nil:
 		return e
@@ -142,13 +136,16 @@ func (s *Service) finishJob(ctx context.Context, j *Job, to State, msg string) e
 	})
 }
 
-// ingestUpload reads the upload twice in rtx, a read-only transaction kept
-// open for the job: a first pass finds file faults (D32-16, D32-17) and
-// repeated upsert keys (D32-24) before any row runs, and the second applies
-// the rows. Neither pass holds more than one row and the key counts.
-func (s *Service) ingestUpload(ctx context.Context, rtx pgx.Tx, j *Job, renew func() error) (ingestEnd, string, error) {
+// ingestUpload reads the upload twice, one short transaction per stored
+// chunk (the upload no longer changes): a first pass finds file faults
+// (D32-16, D32-17) and repeated upsert keys (D32-24) before any row runs,
+// and the second applies the rows. Neither pass holds more than one row and
+// the key counts.
+func (s *Service) ingestUpload(ctx context.Context, j *Job, renew func() error) (ingestEnd, string, error) {
 	var resume int
-	if e := rtx.QueryRow(ctx, "SELECT coalesce(max(row_no),0) FROM sc_bulk.ingest_rows WHERE tenant_id=$1 AND job_id=$2", j.Tenant, j.ID).Scan(&resume); e != nil {
+	if e := s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SELECT coalesce(max(row_no),0) FROM sc_bulk.ingest_rows WHERE tenant_id=$1 AND job_id=$2", j.Tenant, j.ID).Scan(&resume)
+	}); e != nil {
 		return 0, "", e
 	}
 	delim, e := Delimiter(j.ColumnDelimiter)
@@ -156,14 +153,14 @@ func (s *Service) ingestUpload(ctx context.Context, rtx pgx.Tx, j *Job, renew fu
 		return 0, "", e
 	}
 	k := uploadKey(j.Tenant, j.ID)
-	dups, e := scanUpload(s.Files.Open(ctx, rtx, k), delim, j.LineEnding, j.ExternalIDField)
+	dups, e := scanUpload(s.readFile(ctx, k), delim, j.LineEnding, j.ExternalIDField)
 	var fe *FileError
 	if errors.As(e, &fe) {
 		return endFailed, fe.Message, nil
 	} else if e != nil {
 		return 0, "", e
 	}
-	rd := NewReader(s.Files.Open(ctx, rtx, k), delim, j.LineEnding)
+	rd := NewReader(s.readFile(ctx, k), delim, j.LineEnding)
 	header, e := rd.Header()
 	if e == io.EOF {
 		return endComplete, "", nil // an empty upload completes with nothing processed (D32-19)

@@ -163,3 +163,59 @@ func TestFilesOpenStreamsChunks(t *testing.T) {
 		t.Fatalf("read %d bytes, want %d", got.Len(), want.Len())
 	}
 }
+
+// Chunk, Rename and Delete: what reading in short transactions and staged
+// uploads use.
+func TestFilesChunkRenameDelete(t *testing.T) {
+	ctx := context.Background()
+	owner, e := pgxpool.New(ctx, os.Getenv("TEST_DATABASE_URL"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close()
+	if e = migration.Up(ctx, owner); e != nil {
+		t.Fatal(e)
+	}
+	tenant := fmt.Sprintf("files%d_d", time.Now().UnixNano())
+	if _, e = owner.Exec(ctx, "INSERT INTO tenants(id) VALUES($1)", tenant); e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Exec(context.Background(), "DELETE FROM tenants WHERE id=$1", tenant)
+	tx, e := owner.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer tx.Rollback(ctx)
+	if _, e = tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
+		t.Fatal(e)
+	}
+	var s Files = Postgres{}
+	staging := Key{Tenant: tenant, Job: "750000000000003AAA", Name: "upload-staging-x"}
+	for i, c := range []string{"ab", "cd", "e"} {
+		if e = s.Put(ctx, tx, staging, i, []byte(c)); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if seq, last, data, e := s.Chunk(ctx, tx, staging, 1); e != nil || seq != 1 || last != 2 || string(data) != "cd" {
+		t.Fatalf("Chunk = %d %d %q %v", seq, last, data, e)
+	}
+	if _, _, _, e := s.Chunk(ctx, tx, staging, 3); e != io.EOF {
+		t.Fatalf("Chunk past the end: %v", e)
+	}
+	if e = s.Rename(ctx, tx, staging, "upload"); e != nil {
+		t.Fatal(e)
+	}
+	upload := Key{Tenant: tenant, Job: staging.Job, Name: "upload"}
+	if got, _ := io.ReadAll(s.Open(ctx, tx, upload)); string(got) != "abcde" {
+		t.Fatalf("renamed file %q", got)
+	}
+	if n, _ := s.NextSeq(ctx, tx, staging); n != 0 {
+		t.Fatalf("staging still has %d chunks", n)
+	}
+	if e = s.Delete(ctx, tx, upload); e != nil {
+		t.Fatal(e)
+	}
+	if n, _ := s.NextSeq(ctx, tx, upload); n != 0 {
+		t.Fatalf("deleted file has %d chunks", n)
+	}
+}

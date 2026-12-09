@@ -39,6 +39,26 @@ func (Postgres) NextSeq(ctx context.Context, tx pgx.Tx, k Key) (int, error) {
 	return n, e
 }
 
+func (Postgres) Chunk(ctx context.Context, tx pgx.Tx, k Key, from int) (seq, last int, data []byte, err error) {
+	err = tx.QueryRow(ctx, `SELECT seq,data,(SELECT max(seq) FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2 AND name=$3)
+ FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2 AND name=$3 AND seq>=$4 ORDER BY seq LIMIT 1`,
+		k.Tenant, k.Job, k.Name, from).Scan(&seq, &data, &last)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = io.EOF
+	}
+	return seq, last, data, err
+}
+
+func (Postgres) Rename(ctx context.Context, tx pgx.Tx, from Key, to string) error {
+	_, e := tx.Exec(ctx, "UPDATE sc_bulk.files SET name=$4 WHERE tenant_id=$1 AND job_id=$2 AND name=$3", from.Tenant, from.Job, from.Name, to)
+	return e
+}
+
+func (Postgres) Delete(ctx context.Context, tx pgx.Tx, k Key) error {
+	_, e := tx.Exec(ctx, "DELETE FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2 AND name=$3", k.Tenant, k.Job, k.Name)
+	return e
+}
+
 func (Postgres) DeleteJob(ctx context.Context, tx pgx.Tx, tenant, job string) error {
 	_, e := tx.Exec(ctx, "DELETE FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2", tenant, job)
 	return e
@@ -60,13 +80,8 @@ func (r *chunkReader) Read(p []byte) (int, error) {
 		if r.err != nil {
 			return 0, r.err
 		}
-		var seq int
-		var data []byte
-		e := r.tx.QueryRow(r.ctx, "SELECT seq,data FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2 AND name=$3 AND seq>=$4 ORDER BY seq LIMIT 1",
-			r.k.Tenant, r.k.Job, r.k.Name, r.next).Scan(&seq, &data)
+		seq, _, data, e := Postgres{}.Chunk(r.ctx, r.tx, r.k, r.next)
 		switch {
-		case errors.Is(e, pgx.ErrNoRows):
-			r.err = io.EOF
 		case e != nil:
 			r.err = e
 		default:

@@ -73,14 +73,18 @@ func decodeLocator(s string) (page, row int, ok bool) {
 // maxRecords rows when maxRecords is above 0. Every header name and cell is
 // quoted (D32-26). next is the locator of the rest, "" when there is none.
 // A finished, failed or aborted job serves the pages it has; an aborted job
-// with none gives an empty body.
+// with none gives an empty body. Pages no longer change once the job has
+// finished, so each read is its own short transaction and a slow client
+// holds no pooled connection.
 func (s *Service) QueryResults(ctx context.Context, p policy.Principal, id, locator string, maxRecords int, w io.Writer) (next string, n int, err error) {
+	page, row := 1, 0
+	var j Job
+	var chunks, after int
 	err = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
-		j, e := s.load(ctx, tx, p, KindQuery, id, false)
-		if e != nil {
+		var e error
+		if j, e = s.load(ctx, tx, p, KindQuery, id, false); e != nil {
 			return e
 		}
-		page, row := 1, 0
 		if locator != "" {
 			var ok bool
 			if page, row, ok = decodeLocator(locator); !ok {
@@ -90,68 +94,73 @@ func (s *Service) QueryResults(ctx context.Context, p policy.Principal, id, loca
 		if !terminal(j.State) {
 			return errResultsNotReady()
 		}
-		key := pageKey(j.Tenant, j.ID, page)
-		chunks, e := s.Files.NextSeq(ctx, tx, key)
-		if e != nil {
+		if chunks, e = s.Files.NextSeq(ctx, tx, pageKey(j.Tenant, j.ID, page)); e != nil {
 			return e
 		}
-		if chunks == 0 && locator != "" {
-			return errBadResultLocator(locator)
-		}
-		// First pass: count the rows to serve and find the next locator, so
-		// both are known before the first byte.
-		rd, header, e := s.openPage(ctx, tx, key, row)
-		if e == io.EOF {
-			return nil // no page stored: aborted before the first chunk
-		} else if e == errSkippedPast {
-			return errBadResultLocator(locator)
-		} else if e != nil {
-			return e
-		}
-		more := false
-		for {
-			if _, _, e = rd.Next(); e == io.EOF {
-				break
-			} else if e != nil {
-				return e
-			}
-			if maxRecords > 0 && n == maxRecords {
-				more = true
-				break
-			}
-			n++
-		}
-		if more {
-			next = encodeLocator(page, row+n)
-		} else if after, e := s.Files.NextSeq(ctx, tx, pageKey(j.Tenant, j.ID, page+1)); e != nil {
-			return e
-		} else if after > 0 {
-			next = encodeLocator(page+1, 0)
-		}
-		if ph, ok := w.(PageHeader); ok {
-			ph.ResultPage(next, n)
-		}
-		// Second pass: write them.
-		if rd, _, e = s.openPage(ctx, tx, key, row); e != nil {
-			return e
-		}
-		cw := NewWriter(w, ',', "LF")
-		if e = cw.WriteQuoted(header); e != nil {
-			return e
-		}
-		for i := 0; i < n; i++ {
-			cells, _, e := rd.Next()
-			if e != nil {
-				return e
-			}
-			if e = cw.WriteQuoted(cells); e != nil {
-				return e
-			}
-		}
-		return nil
+		after, e = s.Files.NextSeq(ctx, tx, pageKey(j.Tenant, j.ID, page+1))
+		return e
 	})
+	if err == nil {
+		next, n, err = s.writePage(ctx, j, page, row, chunks, after > 0, locator, maxRecords, w)
+	}
 	if err != nil {
 		return "", 0, err
+	}
+	return next, n, nil
+}
+
+// writePage serves rows of one stored page from row on: a first pass counts
+// them and finds the next locator, so both are known before the first byte,
+// and a second writes them.
+func (s *Service) writePage(ctx context.Context, j Job, page, row, chunks int, hasNext bool, locator string, maxRecords int, w io.Writer) (next string, n int, err error) {
+	if chunks == 0 && locator != "" {
+		return "", 0, errBadResultLocator(locator)
+	}
+	key := pageKey(j.Tenant, j.ID, page)
+	rd, header, e := s.openPage(ctx, key, row)
+	if e == io.EOF {
+		return "", 0, nil // no page stored: aborted before the first chunk
+	} else if e == errSkippedPast {
+		return "", 0, errBadResultLocator(locator)
+	} else if e != nil {
+		return "", 0, e
+	}
+	more := false
+	for {
+		if _, _, e = rd.Next(); e == io.EOF {
+			break
+		} else if e != nil {
+			return "", 0, e
+		}
+		if maxRecords > 0 && n == maxRecords {
+			more = true
+			break
+		}
+		n++
+	}
+	if more {
+		next = encodeLocator(page, row+n)
+	} else if hasNext {
+		next = encodeLocator(page+1, 0)
+	}
+	if ph, ok := w.(PageHeader); ok {
+		ph.ResultPage(next, n)
+	}
+	if rd, _, e = s.openPage(ctx, key, row); e != nil {
+		return "", 0, e
+	}
+	cw := NewWriter(w, ',', "LF")
+	if e = cw.WriteQuoted(header); e != nil {
+		return "", 0, e
+	}
+	for i := 0; i < n; i++ {
+		cells, _, e := rd.Next()
+		if e != nil {
+			return "", 0, e
+		}
+		if e = cw.WriteQuoted(cells); e != nil {
+			return "", 0, e
+		}
 	}
 	return next, n, nil
 }
@@ -160,8 +169,8 @@ var errSkippedPast = &Error{Status: http.StatusBadRequest, Code: "INVALID_QUERY_
 
 // openPage reads a page's header and skips its first skip rows. io.EOF means
 // the page is empty (not stored).
-func (s *Service) openPage(ctx context.Context, tx pgx.Tx, key bulkstore.Key, skip int) (*Reader, []string, error) {
-	rd := NewReader(s.Files.Open(ctx, tx, key), ',', "LF")
+func (s *Service) openPage(ctx context.Context, key bulkstore.Key, skip int) (*Reader, []string, error) {
+	rd := NewReader(s.readFile(ctx, key), ',', "LF")
 	header, e := rd.Header()
 	if e != nil {
 		return nil, nil, e

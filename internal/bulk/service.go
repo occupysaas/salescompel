@@ -3,7 +3,6 @@ package bulk
 import (
 	"context"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -86,46 +85,6 @@ func (s *Service) Create(ctx context.Context, p policy.Principal, spec JobSpec) 
 	}
 	e = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error { return transition(ctx, tx, &j, initial, s.now()) })
 	return j, e
-}
-
-// Upload stores an ingest job's one upload (D32-02), streamed in
-// bulkstore.ChunkBytes chunks in one transaction: a failed or oversized
-// upload keeps nothing. An empty body is an upload too (D32-19).
-func (s *Service) Upload(ctx context.Context, p policy.Principal, id string, body io.Reader) error {
-	return s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
-		j, e := s.load(ctx, tx, p, KindIngest, id, true)
-		if e != nil {
-			return e
-		}
-		if j.State != StateOpen {
-			return errUploadNotOpen(j.State)
-		}
-		if j.Uploaded {
-			return errSecondUpload(j.ID)
-		}
-		k, limit := uploadKey(j.Tenant, j.ID), s.uploadLimit()
-		buf := make([]byte, bulkstore.ChunkBytes)
-		var total int64
-		for seq := 0; ; seq++ {
-			n, e := io.ReadFull(body, buf)
-			if e != nil && e != io.EOF && e != io.ErrUnexpectedEOF {
-				return e
-			}
-			if total += int64(n); total > limit {
-				return errUploadTooLarge(limit)
-			}
-			if n > 0 || seq == 0 {
-				if pe := s.Files.Put(ctx, tx, k, seq, buf[:n]); pe != nil {
-					return pe
-				}
-			}
-			if e != nil {
-				break
-			}
-		}
-		_, e = tx.Exec(ctx, "UPDATE sc_bulk.jobs SET system_modstamp=$3 WHERE tenant_id=$1 AND id=$2", j.Tenant, j.ID, s.now())
-		return e
-	})
 }
 
 // SetState is a submitter's state change: UploadComplete closes an Open
