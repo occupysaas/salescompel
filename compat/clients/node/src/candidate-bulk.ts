@@ -27,6 +27,7 @@ import {
   finished,
   idsByPrefix,
   ingest,
+  bomCsv,
   results,
   sleep,
   toCsv,
@@ -350,6 +351,22 @@ async function failureFlows(b: BulkContext) {
     assert.match(failedJob.errorMessage, /^InvalidBatch : /);
     assert.equal(failedJob.numberRecordsProcessed, 0);
     assert.equal((await idsByPrefix(b, `${tag}-bad`)).length, 0);
+
+    b.check("bom");
+    // D32-18: a leading BOM is not stripped; the first header is BOM + Name.
+    const bom = await ingest(
+      http,
+      { object: "Account", operation: "insert" },
+      bomCsv([[`${tag}-bom`, "x"]]),
+    );
+    const bomJob = await finished(http, bom);
+    assert.equal(bomJob.state, "Failed");
+    assert.equal(
+      bomJob.errorMessage,
+      "InvalidBatch : Field name not found : \ufeffName",
+    );
+    assert.equal(bomJob.numberRecordsProcessed, 0);
+    assert.equal((await idsByPrefix(b, `${tag}-bom`)).length, 0);
 
     b.check("other-users-job");
     const mine = await ingest(

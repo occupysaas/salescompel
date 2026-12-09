@@ -29,6 +29,10 @@ export const cell = (value: string) =>
 export const toCsv = (header: string[], rows: string[][]) =>
   [header, ...rows].map((r) => r.map(cell).join(",")).join("\n") + "\n";
 
+/** A Name,Description CSV that starts with a UTF-8 byte order mark. */
+export const bomCsv = (rows: string[][]) =>
+  "\ufeff" + toCsv(["Name", "Description"], rows);
+
 /** A small RFC 4180 reader: quoted cells hold commas, quotes and newlines. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];

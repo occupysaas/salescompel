@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bulkSteps, failureNote } from "../src/candidate-bulk.ts";
 import { cliRows } from "../src/candidate-bulk-cli.ts";
-import { csvObjects, parseCsv, toCsv } from "../src/candidate-bulk-support.ts";
+import {
+  bomCsv,
+  csvObjects,
+  parseCsv,
+  toCsv,
+} from "../src/candidate-bulk-support.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 test("bulk steps are required coverage", () => {
@@ -31,4 +36,11 @@ test("CSV cells with delimiters, quotes, newlines and multibyte text round-trip"
   const objects = csvObjects(text);
   assert.equal(objects.length, rows.length);
   assert.equal(objects[2]!["Description"], rows[2]![1]);
+});
+
+test("the BOM CSV starts with the byte order mark and nothing else is changed", () => {
+  const text = bomCsv([["a", "b"]]);
+  assert.equal(text.charCodeAt(0), 0xfeff);
+  assert.equal(text.slice(1), toCsv(["Name", "Description"], [["a", "b"]]));
+  assert.equal(Buffer.from(text).subarray(0, 3).toString("hex"), "efbbbf");
 });
