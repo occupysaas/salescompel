@@ -139,8 +139,14 @@ func TestStoreQueryPolicyAndRelationships(t *testing.T) {
 			t.Fatal("query accepted", text)
 		}
 	}
-	if err = s.Delete(ctx, a, "Account", id); err == nil {
-		t.Fatal("referenced parent deleted")
+	// Contact.AccountId is Cascade (Plan 30): deleting the parent succeeds
+	// and the child leaves live queries with it.
+	if err = s.Delete(ctx, a, "Account", id); err != nil {
+		t.Fatal("cascade parent delete failed", err)
+	}
+	res, err = s.Query(ctx, a, "SELECT Id FROM Contact WHERE LastName = 'O\\'Brien'", 2000)
+	if err != nil || len(res.Records) != 0 {
+		t.Fatal("cascaded child still live", res.Records, err)
 	}
 }
 func TestStoreConcurrentUpdatesAndUpsert(t *testing.T) {
