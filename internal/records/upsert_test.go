@@ -14,30 +14,15 @@ import (
 	"salescompel/internal/recordid"
 )
 
-// externalKeyFixture creates Keyed__c with a text field Key__c that is
-// marked External ID, and an External ID field Ext__c on Opportunity.
-// SalesCompel's field admin has no External ID switch yet, so the test
-// sets the flag in the stored definition and reloads the catalog.
+// externalKeyFixture creates Keyed__c with an External ID text field Key__c
+// and an External ID field Ext__c on Opportunity.
 func externalKeyFixture(t *testing.T) *binDB {
 	t.Helper()
 	b := newBinDB(t)
 	b.customObjects([]string{"Keyed__c"}, []metadata.FieldInput{
-		{Object: "Keyed__c", Name: "Key__c", Label: "Key", Type: "Text", Length: 40},
+		{Object: "Keyed__c", Name: "Key__c", Label: "Key", Type: "Text", Length: 40, ExternalID: true},
 		{Object: "Keyed__c", Name: "Note__c", Label: "Note", Type: "Text", Length: 40},
-		{Object: "Opportunity", Name: "Ext__c", Label: "Ext", Type: "Text", Length: 40},
-	})
-	for _, f := range [][2]string{{"Keyed__c", "Key__c"}, {"Opportunity", "Ext__c"}} {
-		if _, err := b.pool.Exec(b.ctx, `UPDATE sc_catalog.fields f SET definition=jsonb_set(f.definition::jsonb,'{field,externalId}','true') FROM sc_catalog.objects o
-			WHERE f.tenant_id=$1 AND o.id=f.object_id AND o.tenant_id=$1 AND o.api_name=$2 AND f.api_name=$3`, b.p.Tenant, f[0], f[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b.do(func(db database) {
-		catalog, err := metadata.Load(b.ctx, db.(pgx.Tx), b.p.Tenant)
-		if err != nil {
-			t.Fatal(err)
-		}
-		b.p.Catalog = &catalog
+		{Object: "Opportunity", Name: "Ext__c", Label: "Ext", Type: "Text", Length: 40, ExternalID: true},
 	})
 	return b
 }

@@ -35,6 +35,8 @@ type definitionFile struct {
 		Default      bool
 	}
 	Restricted, Required, Reparentable bool
+	ExternalID                         bool `json:"externalId"`
+	Unique                             bool `json:"unique"`
 	Default                            *string
 	ReferenceTo                        string `json:"referenceTo"`
 	DeleteBehavior                     string `json:"deleteBehavior"`
@@ -46,7 +48,7 @@ type definitionFile struct {
 
 var schemaFlags = map[string][]string{
 	"object":   {"tenant", "name", "label", "plural-label", "name-type", "display-format", "starting-number"},
-	"field":    {"tenant", "object", "name", "label", "type", "length", "precision", "scale", "visible-lines", "values", "restricted", "default", "required", "reference-to", "delete-behavior", "reparentable", "display-format", "starting-number", "relationship-name", "child-relationship-name", "definition"},
+	"field":    {"tenant", "object", "name", "label", "type", "length", "precision", "scale", "visible-lines", "values", "restricted", "default", "required", "reference-to", "delete-behavior", "reparentable", "external-id", "unique", "display-format", "starting-number", "relationship-name", "child-relationship-name", "definition"},
 	"inspect":  {"tenant"},
 	"currency": {"tenant", "code"},
 }
@@ -76,7 +78,7 @@ func parseSchemaArgs(kind string, args []string) (schemaRequest, error) {
 		switch name {
 		case "length", "precision", "scale", "visible-lines":
 			ints[name] = fs.Int(name, 0, name)
-		case "restricted", "required", "reparentable":
+		case "restricted", "required", "reparentable", "external-id", "unique":
 			bools[name] = fs.Bool(name, false, name)
 		case "starting-number":
 			fs.Int64Var(&start, name, 1, name)
@@ -119,7 +121,7 @@ func parseSchemaArgs(kind string, args []string) (schemaRequest, error) {
 		}
 		f := metadata.FieldInput{Object: *str["object"], Name: *str["name"], Label: *str["label"], Type: *str["type"],
 			Length: *ints["length"], Precision: *ints["precision"], Scale: *ints["scale"], VisibleLines: *ints["visible-lines"],
-			Restricted: *bools["restricted"], Required: *bools["required"], Reparentable: *bools["reparentable"],
+			Restricted: *bools["restricted"], Required: *bools["required"], Reparentable: *bools["reparentable"], ExternalID: *bools["external-id"], Unique: *bools["unique"],
 			ReferenceTo: *str["reference-to"], DeleteBehavior: *str["delete-behavior"], DisplayFormat: *str["display-format"], RelationshipName: *str["relationship-name"],
 			ChildRelationshipName: *str["child-relationship-name"]}
 		if seen["values"] {
@@ -159,7 +161,7 @@ func parseDefinition(r schemaRequest, object, path string) (schemaRequest, error
 		return r, errors.New("invalid definition: " + e.Error())
 	}
 	f := metadata.FieldInput{Object: object, Name: d.Name, Label: d.Label, Type: d.Type, Length: d.Length, Precision: d.Precision, Scale: d.Scale,
-		VisibleLines: d.VisibleLines, Restricted: d.Restricted, Required: d.Required, Reparentable: d.Reparentable, Default: d.Default,
+		VisibleLines: d.VisibleLines, Restricted: d.Restricted, Required: d.Required, Reparentable: d.Reparentable, ExternalID: d.ExternalID, Unique: d.Unique, Default: d.Default,
 		ReferenceTo: d.ReferenceTo, DeleteBehavior: d.DeleteBehavior, DisplayFormat: d.DisplayFormat, RelationshipName: d.RelationshipName,
 		ChildRelationshipName: d.ChildRelationshipName}
 	for _, v := range d.Values {

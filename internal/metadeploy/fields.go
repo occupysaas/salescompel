@@ -54,7 +54,7 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if err != nil {
 		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
 	}
-	in := metadata.FieldInput{Object: o.Name, Name: name, Label: n.Value("label"), Type: kind, Length: integer(n, "length"), Precision: integer(n, "precision"), Scale: integer(n, "scale"), VisibleLines: integer(n, "visibleLines"), Required: n.Value("required") == "true", ReferenceTo: n.Value("referenceTo"), ChildRelationshipName: n.Value("relationshipName"), DisplayFormat: n.Value("displayFormat"), StartingNumber: int64(integer(n, "startingNumber")), DeleteBehavior: n.Value("deleteConstraint"), Reparentable: n.Value("reparentableMasterDetail") == "true"}
+	in := metadata.FieldInput{Object: o.Name, Name: name, Label: n.Value("label"), Type: kind, Length: integer(n, "length"), Precision: integer(n, "precision"), Scale: integer(n, "scale"), VisibleLines: integer(n, "visibleLines"), Required: n.Value("required") == "true", ReferenceTo: n.Value("referenceTo"), ChildRelationshipName: n.Value("relationshipName"), DisplayFormat: n.Value("displayFormat"), StartingNumber: int64(integer(n, "startingNumber")), DeleteBehavior: n.Value("deleteConstraint"), Reparentable: n.Value("reparentableMasterDetail") == "true", ExternalID: n.Value("externalId") == "true", Unique: n.Value("unique") == "true"}
 	if d := n.Child("defaultValue"); d != nil {
 		in.Default = &d.Text
 	}
@@ -124,6 +124,8 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 		bad = "required"
 	case n.Child("unique") != nil && (n.Value("unique") == "true") != f.Unique:
 		bad = "unique"
+	case n.Child("externalId") != nil && (n.Value("externalId") == "true") != f.ExternalID:
+		bad = "externalId"
 	case in.ReferenceTo != "" && !slices.Contains(f.ReferenceTo, in.ReferenceTo):
 		bad = "referenceTo"
 	}

@@ -168,6 +168,20 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 			return f, e
 		}
 	}
+	if f.Unique || f.ExternalID {
+		// Live table only: the bin table never gets a unique index.
+		expr := col
+		if k := f.Options.Kind; k == fieldtype.Text || k == fieldtype.Email || k == fieldtype.AutoNumber {
+			expr = "lower(" + col + ")" // as UpsertBy matches; Salesforce's default is case-insensitive
+		}
+		unique := ""
+		if f.Unique {
+			unique = "UNIQUE "
+		}
+		if _, e = tx.Exec(ctx, "CREATE "+unique+"INDEX "+pgx.Identifier{"ux_" + f.ID}.Sanitize()+" ON "+o.TableSQL()+"(tenant_id,"+expr+")"); e != nil {
+			return f, e
+		}
+	}
 	if e = insertField(ctx, tx, tenant, o.ID, f, len(o.Fields)); e != nil {
 		return f, e
 	}

@@ -1,18 +1,22 @@
 package platform
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"reflect"
 	"testing"
 
+	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 )
 
-// genericUpsertFixture creates Keyed__c with Key__c marked External ID (the
-// field admin has no switch for it yet, so the stored definition is set).
+// genericUpsertFixture creates Keyed__c with Key__c marked External ID.
 func genericUpsertFixture(t *testing.T) (*Store, Principal, func(method, path, body string) *httptest.ResponseRecorder) {
 	t.Helper()
 	s := testStore(t)
@@ -23,14 +27,13 @@ func genericUpsertFixture(t *testing.T) (*Store, Principal, func(method, path, b
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, "DROP TABLE "+o.TableSQL()) })
-	for _, name := range []string{"Key__c", "Plain__c"} {
-		if _, e = metadata.CreateField(ctx, s.pool, p.Tenant, metadata.FieldInput{Object: "Keyed__c", Name: name, Label: name, Type: "Text", Length: 40}); e != nil {
+	for _, in := range []metadata.FieldInput{
+		{Object: "Keyed__c", Name: "Key__c", Label: "Key", Type: "Text", Length: 40, ExternalID: true},
+		{Object: "Keyed__c", Name: "Plain__c", Label: "Plain", Type: "Text", Length: 40},
+	} {
+		if _, e = metadata.CreateField(ctx, s.pool, p.Tenant, in); e != nil {
 			t.Fatal(e)
 		}
-	}
-	if _, e = s.pool.Exec(ctx, `UPDATE sc_catalog.fields f SET definition=jsonb_set(f.definition::jsonb,'{field,externalId}','true')
-		WHERE f.tenant_id=$1 AND f.api_name='Key__c' AND f.object_id=(SELECT id FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Keyed__c')`, p.Tenant); e != nil {
-		t.Fatal(e)
 	}
 	h := NewHandler(s, "")
 	return s, p, func(method, path, body string) *httptest.ResponseRecorder {
@@ -161,4 +164,79 @@ func TestCollectionsUpsertCustomObject(t *testing.T) {
 	if w.Code != 400 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+}
+
+// End to end with no catalog edits: a CustomField with externalId and unique
+// is deployed, then REST upserts on it and the unique index refuses a copy.
+func TestDeployedExternalIDUpsertEndToEnd(t *testing.T) {
+	s := testStore(t)
+	p, _ := principals(t, s)
+	ctx := context.Background()
+	obj := `<CustomObject><label>Deployed</label><pluralLabel>Deployeds</pluralLabel><nameField><label>Title</label><type>Text</type></nameField><sharingModel>Private</sharingModel>` +
+		`<fields><fullName>Key__c</fullName><label>Key</label><type>Text</type><length>40</length><externalId>true</externalId><unique>true</unique></fields></CustomObject>`
+	manifest := mdapi.Package{Version: "65.0", Types: []mdapi.PackageType{{Name: "CustomObject", Members: []string{"*"}}}}
+	var zipped bytes.Buffer
+	zw := zip.NewWriter(&zipped)
+	for name, data := range map[string]string{"package.xml": string(manifest.Marshal()), "objects/Deployed__c.object": obj} {
+		f, e := zw.Create(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		_, _ = f.Write([]byte(data))
+	}
+	if e := zw.Close(); e != nil {
+		t.Fatal(e)
+	}
+	id, e := metadeploy.StartDeploy(ctx, s.pool, p.Tenant, "test", zipped.Bytes(), mdapi.DeployOptions{RollbackOnError: true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ran, e := (&metadeploy.Engine{Pool: s.pool}).RunOnce(ctx); !ran || e != nil {
+		t.Fatal(ran, e)
+	}
+	r, e := metadeploy.DeployStatus(ctx, s.pool, p.Tenant, id, true)
+	if e != nil || !r.Success {
+		t.Fatal(r.ErrorMessage, r.Details, e)
+	}
+	h := NewHandler(s, "")
+	call := func(method, path, body string) *httptest.ResponseRecorder {
+		return bodyValidationRequest(t, h, method, apiBase+path, body, "token-"+p.Tenant)
+	}
+	if w := call("PATCH", "sobjects/Deployed__c/Key__c/D-1", `{"Name":"One"}`); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w := call("PATCH", "sobjects/Deployed__c/Key__c/d-1", `{"Name":"Two"}`); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	// Unique, case-insensitively: a second record with the same key fails.
+	if _, e := s.Create(ctx, p, "Deployed__c", map[string]any{"Name": "Dup", "Key__c": "D-1"}); !isAPICode(e, "DUPLICATE_VALUE") {
+		t.Fatal(e)
+	}
+	if _, e := s.Create(ctx, p, "Deployed__c", map[string]any{"Name": "Dup", "Key__c": "d-1"}); !isAPICode(e, "DUPLICATE_VALUE") {
+		t.Fatal(e)
+	}
+	w := call("GET", "sobjects/Deployed__c/describe", "")
+	var d struct {
+		Fields []struct {
+			Name               string
+			ExternalID, Unique bool
+		}
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &d) != nil {
+		t.Fatal(w.Code)
+	}
+	found := false
+	for _, f := range d.Fields {
+		if f.Name == "Key__c" {
+			found = f.ExternalID && f.Unique
+		}
+	}
+	if !found {
+		t.Fatal("describe does not report externalId and unique")
+	}
+}
+
+func isAPICode(err error, code string) bool {
+	var api *APIError
+	return errors.As(err, &api) && api.Code == code
 }
