@@ -1,7 +1,7 @@
 # Plan 32 — Bulk API 2.0: observation and decisions
 
-Status: 2026-12-09. Implemented on branch `plan-32-bulk-api`, pending CI and
-maintainer merge. Observation (Task 1), decisions, gaps and operator guide of
+Status: 2026-12-09. Merged to `main` in [#68](https://github.com/occupysaas/salescompel/pull/68)
+after CI acceptance passed. Observation (Task 1), decisions, gaps and operator guide of
 [Plan 32](../superpowers/plans/2026-12-09-plan-32-bulk-api.md); design in the
 [spec](../superpowers/specs/2026-12-09-plan-32-bulk-api-design.md). Issue
 [#22](https://github.com/occupysaas/salescompel/issues/22).
@@ -518,8 +518,7 @@ deleted and sits in the deleted-fields list for 15 days.
   a failed upload leaves nothing. A query job holds the catalog lock only
   until its query is planned, so metadata changes are not blocked by long
   exports.
-- The upgrade runs migration 0021 (provisional; the number is assigned at
-  merge). It is forward-only.
+- The upgrade runs migration 0021 (`0021_bulk_api.sql`). It is forward-only.
 
 ## Follow-ups
 
@@ -562,11 +561,11 @@ Candidate acceptance runs once per finished plan in GitHub Actions only.
 
 | Step (`bulkSteps`) | Client | Result |
 | --- | --- | --- |
-| `bulk/ingest-sf-cli` | `sf data import bulk`, `sf data upsert bulk`, `sf data delete bulk` | CI run: pending |
-| `bulk/export-sf-cli` | `sf data export bulk` | CI run: pending |
-| `bulk/jsforce` | JSforce Bulk API 2.0 | CI run: pending |
-| `bulk/simple-salesforce` | simple-salesforce bulk | CI run: pending |
-| `bulk/failures-and-abort` | failed rows, abort, BOM upload | CI run: pending |
-| `bulk/standalone-worker` | `salescompel bulk worker` beside serve | CI run: pending |
+| `bulk/ingest-sf-cli` | `sf data import bulk`, `sf data upsert bulk`, `sf data delete bulk` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
+| `bulk/export-sf-cli` | `sf data export bulk` | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
+| `bulk/jsforce` | JSforce Bulk API 2.0 | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
+| `bulk/simple-salesforce` | simple-salesforce bulk | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
+| `bulk/failures-and-abort` | failed rows, abort, BOM upload | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
+| `bulk/standalone-worker` | `salescompel bulk worker` beside serve | passed ([CI run](https://github.com/occupysaas/salescompel/actions/runs/48377639148)) |
 
-CI run URL: pending. Merge: pending.
+CI run: https://github.com/occupysaas/salescompel/actions/runs/48377639148 (all acceptance groups passed). Merged: [#68](https://github.com/occupysaas/salescompel/pull/68), 2026-12-09.
