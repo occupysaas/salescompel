@@ -216,3 +216,48 @@ func (b *binDB) tx(db database) *Tx {
 	}
 	return &Tx{db: db.(pgx.Tx), principal: b.p, catalog: *b.p.Catalog, execution: exec}
 }
+
+// A delete never waits on another transaction's purge: tx1 purges an
+// expired root and stays open while tx2 deletes in the same tenant. The lock
+// timeout only ends a hang; nothing here measures time.
+func TestPurgeDoesNotBlockDeletes(t *testing.T) {
+	b := newBinDB(t)
+	expired := b.create("Account", map[string]any{"Name": "Expired"})
+	b.create("Contact", map[string]any{"LastName": "Expired", "AccountId": expired})
+	b.mustRemove("Account", expired)
+	b.age(expired, 16, "Account", "Contact")
+	first := b.create("Account", map[string]any{"Name": "First"})
+	second := b.create("Account", map[string]any{"Name": "Second"})
+	begin := func() pgx.Tx {
+		tx, err := b.pool.Begin(b.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = tx.Exec(b.ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", b.p.Tenant); err != nil {
+			t.Fatal(err)
+		}
+		return tx
+	}
+	tx1 := begin()
+	defer tx1.Rollback(b.ctx)
+	if err := deleteRecord(b.ctx, tx1, b.p, "Account", first); err != nil {
+		t.Fatal(err)
+	}
+	tx2 := begin()
+	defer tx2.Rollback(b.ctx)
+	if _, err := tx2.Exec(b.ctx, "SET LOCAL lock_timeout = '30s'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := deleteRecord(b.ctx, tx2, b.p, "Account", second); err != nil {
+		t.Fatal("the second delete waited on the first one's purge:", err)
+	}
+	if err := tx2.Commit(b.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx1.Commit(b.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if b.binCount(expired, "Account", "Contact") != 0 || b.binCount(first, "Account") != 1 || b.binCount(second, "Account") != 1 {
+		t.Fatal("bin after both deletes")
+	}
+}

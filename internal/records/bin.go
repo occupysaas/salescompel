@@ -298,7 +298,24 @@ func binAlong(ctx context.Context, db database, p Principal, root, object string
 
 // purgeBin removes at most limit bin roots of the tenant deleted more than
 // the retention ago, oldest first, with every row deleted with them.
+//
+// It never waits. Purging holds the purged rows' locks until commit, so a
+// second purger would block on them and could deadlock with the first. Only
+// the transaction that wins a tenant-keyed advisory lock purges; the others
+// skip, and so does every later delete of a transaction that already tried
+// (a transaction-local setting remembers it).
 func purgeBin(ctx context.Context, db database, p Principal, limit int) error {
+	var purge bool
+	err := db.QueryRow(ctx, `SELECT CASE WHEN coalesce(current_setting('salescompel.bin_purge',true),'')=$1 THEN false
+ ELSE set_config('salescompel.bin_purge',$1,true) IS NOT NULL AND pg_try_advisory_xact_lock(hashtextextended('sc_bin.purge:'||$1,0)) END`, p.Tenant).Scan(&purge)
+	if err != nil || !purge {
+		return dbError(err)
+	}
+	return purgeExpired(ctx, db, p, limit)
+}
+
+// purgeExpired does the purge; the caller holds the tenant's purge lock.
+func purgeExpired(ctx context.Context, db database, p Principal, limit int) error {
 	var tables []string
 	for _, o := range p.Catalog.Objects {
 		if metadata.Recyclable(o) {

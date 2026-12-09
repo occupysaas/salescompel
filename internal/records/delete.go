@@ -15,10 +15,19 @@ const binPurgeBatch = 100
 // (REST, Composite, Collections, the web app and the hooks' own deletes)
 // comes through here.
 func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
-	return deletedTarget(ctx, db, p, object, id, deleteLive(ctx, db, p, object, id))
+	// Only a refusal raised before anything is written may mean that the
+	// record is in the bin (D30-13); a later NOT_FOUND keeps its meaning.
+	var checked bool
+	err := deleteLive(ctx, db, p, object, id, &checked)
+	if checked {
+		return err
+	}
+	return deletedTarget(ctx, db, p, object, id, err)
 }
 
-func deleteLive(ctx context.Context, db database, p Principal, object, id string) error {
+// deleteLive sets checked once the record and its cascade set are locked and
+// writes begin.
+func deleteLive(ctx context.Context, db database, p Principal, object, id string, checked *bool) error {
 	o, err := writeAccess(p, object, "delete", nil)
 	if err != nil {
 		return err
@@ -53,6 +62,7 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 	if err != nil {
 		return err
 	}
+	*checked = true
 	fx, err := prepareCascade(ctx, db, p, o.Name, nid, set)
 	if err != nil {
 		return err
