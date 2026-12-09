@@ -11111,6 +11111,12 @@ components:
           description: Eligible for search, list views and recent items; independent of queryability.
         queryable:
           const: true
+        replicateable:
+          type: boolean
+          description: "Listed by getUpdated and getDeleted: the object keeps audit fields and, when recyclable, a recycle bin (D30-07)."
+        undeletable:
+          type: boolean
+          description: "Deleted rows can be restored from the recycle bin by the current user (D30-07)."
         labelPlural:
           type: string
     GlobalDescribe:
