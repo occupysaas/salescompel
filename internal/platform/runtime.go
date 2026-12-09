@@ -16,10 +16,23 @@ import (
 type StoreConfig struct{ RecordsURL, IdentityURL string }
 
 func checkedPool(ctx context.Context, url, group string) (*pgxpool.Pool, error) {
+	return checkedPoolSized(ctx, url, group, 0)
+}
+
+// checkedPoolSized is checkedPool with the pool raised to at least minConns
+// connections.
+func checkedPoolSized(ctx context.Context, url, group string, minConns int32) (*pgxpool.Pool, error) {
 	if url == "" {
 		return nil, errors.New("separate DATABASE_URL and AUTH_DATABASE_URL required")
 	}
-	p, e := pgxpool.New(ctx, url)
+	cfg, e := pgxpool.ParseConfig(url)
+	if e != nil {
+		return nil, errors.New("invalid runtime database configuration")
+	}
+	if cfg.MaxConns < minConns {
+		cfg.MaxConns = minConns
+	}
+	p, e := pgxpool.NewWithConfig(ctx, cfg)
 	if e != nil {
 		return nil, errors.New("invalid runtime database configuration")
 	}

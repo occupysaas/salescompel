@@ -97,6 +97,9 @@ func (s *Service) startIngest(ctx context.Context, j *Job) (bool, error) {
 		if cur.Kind != KindIngest {
 			return fmt.Errorf("bulk: job %s is not an ingest job", j.ID)
 		}
+		if cur.ClaimedBy != j.ClaimedBy {
+			return errLeaseLost
+		}
 		switch cur.State {
 		case StateUploadComplete:
 			if e = transition(ctx, tx, &cur, StateInProgress, s.now()); e != nil {
@@ -119,6 +122,9 @@ func (s *Service) finishJob(ctx context.Context, j *Job, to State, msg string) e
 		cur, e := loadJob(ctx, tx, j.Tenant, j.ID, true)
 		if e != nil {
 			return e
+		}
+		if cur.ClaimedBy != j.ClaimedBy {
+			return errLeaseLost
 		}
 		if cur.State == StateInProgress {
 			if msg != "" {
@@ -269,13 +275,10 @@ func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *
 		start := s.now()
 		var outs []outcome
 		e := s.Records.Within(ctx, p, func(tx pgx.Tx, bind func(pgx.Tx) RecordOps) error {
-			var state string
-			// The job row lock makes an abort wait for this chunk, then win.
-			if e := tx.QueryRow(ctx, "SELECT state FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE", j.Tenant, j.ID).Scan(&state); e != nil {
+			// The job row lock makes an abort wait for this chunk, then win,
+			// and fences a worker whose lease passed to another.
+			if e := lockRunning(ctx, tx, j); e != nil {
 				return e
-			}
-			if State(state) != StateInProgress {
-				return errStopped
 			}
 			outs = outs[:0]
 			for _, r := range rows {

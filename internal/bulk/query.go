@@ -88,6 +88,9 @@ func (s *Service) startQuery(ctx context.Context, j *Job) (bool, error) {
 		if cur.Kind != KindQuery {
 			return fmt.Errorf("bulk: job %s is not a query job", j.ID)
 		}
+		if cur.ClaimedBy != j.ClaimedBy {
+			return errLeaseLost
+		}
 		switch cur.State {
 		case StateUploadComplete, StateInProgress:
 			if e = s.Files.DeleteJob(ctx, tx, cur.Tenant, cur.ID); e != nil {
@@ -172,7 +175,8 @@ func (w *pageWriter) close() error {
 
 // flush stores the buffer as the current page's next chunk and counts its
 // rows, in one short transaction that holds the job row: an abort waits for
-// it, and a job no longer InProgress stops the run (errStopped).
+// it, a job no longer InProgress stops the run (errStopped), and a job
+// another worker reclaimed stops it without writing (errLeaseLost).
 func (w *pageWriter) flush() error {
 	if w.buf.Len() == 0 {
 		return nil
@@ -181,12 +185,8 @@ func (w *pageWriter) flush() error {
 	ms := now.Sub(w.last).Milliseconds()
 	j := w.j
 	e := w.s.tenantTx(w.ctx, j.Tenant, func(tx pgx.Tx) error {
-		var state string
-		if e := tx.QueryRow(w.ctx, "SELECT state FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE", j.Tenant, j.ID).Scan(&state); e != nil {
+		if e := lockRunning(w.ctx, tx, j); e != nil {
 			return e
-		}
-		if State(state) != StateInProgress {
-			return errStopped
 		}
 		if e := w.s.Files.Put(w.ctx, tx, pageKey(j.Tenant, j.ID, w.page), w.seq, w.buf.Bytes()); e != nil {
 			return e

@@ -2,6 +2,7 @@ package bulk
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -66,4 +67,25 @@ func transition(ctx context.Context, tx pgx.Tx, j *Job, to State, now time.Time)
 		j.FinishedDate = finished
 	}
 	return appendEvent(ctx, tx, j.Tenant, j.ID, to, now)
+}
+
+// errLeaseLost stops a run whose job was reclaimed by another worker after
+// this worker's lease expired. The run writes nothing more to the job.
+var errLeaseLost = errors.New("bulk: the job was reclaimed by another worker")
+
+// lockRunning locks a running job's row in tx before a write of the run.
+// It fences the run: a job claimed by someone other than j.ClaimedBy is
+// errLeaseLost, and one that is no longer InProgress errStopped.
+func lockRunning(ctx context.Context, tx pgx.Tx, j *Job) error {
+	var state, owner string
+	if e := tx.QueryRow(ctx, "SELECT state,coalesce(claimed_by,'') FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2 FOR UPDATE", j.Tenant, j.ID).Scan(&state, &owner); e != nil {
+		return e
+	}
+	if owner != j.ClaimedBy {
+		return errLeaseLost
+	}
+	if State(state) != StateInProgress {
+		return errStopped
+	}
+	return nil
 }

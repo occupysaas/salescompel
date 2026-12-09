@@ -34,6 +34,9 @@ type Service struct {
 	// QueryPageRows overrides PageRows, the rows per stored query result
 	// page, when set (tests).
 	QueryPageRows int
+	// tenantScope, when set, is the only tenants workers and housekeeping
+	// visit (tests).
+	tenantScope []string
 }
 
 func (s *Service) now() time.Time {
