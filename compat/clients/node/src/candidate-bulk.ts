@@ -171,14 +171,11 @@ async function jsforceFlows(b: BulkContext) {
     assert.equal(seeded.length, SEED_ROWS);
     assert.equal(big.failedResults.length, 0);
 
+    // JSforce 3.11 joins result pages into one CSV stream, so a later page's
+    // header becomes a record and toArray can fail (G32-30): the pages are
+    // followed over HTTP. simple-salesforce pages through its own client.
     b.check("query-pages");
     const soql = `SELECT Id, Name FROM Account WHERE Name LIKE '${seedTag}-%'`;
-    const all = (await (await bulk2.query(soql, poll)).toArray()) as Row[];
-    assert.equal(all.length, SEED_ROWS);
-    assert.equal(new Set(all.map((r) => r.Id)).size, SEED_ROWS);
-    assert.equal(new Set(all.map((r) => r.Name)).size, SEED_ROWS);
-
-    b.check("raw-first-page");
     const created = await b.http("POST", `${bulkBase}/query`, {
       operation: "query",
       query: soql,
@@ -191,14 +188,30 @@ async function jsforceFlows(b: BulkContext) {
       assert.ok(info.json.state !== "Failed" && Date.now() < end);
       await sleep(250);
     }
-    const first = await b.http(
-      "GET",
-      `${bulkBase}/query/${created.json.id}/results`,
-    );
-    assert.equal(first.status, 200);
-    const count = Number(first.headers.get("Sforce-NumberOfRecords"));
-    assert.ok(count > 0 && count < SEED_ROWS);
-    assert.notEqual(first.headers.get("Sforce-Locator"), "null");
+    const all: Row[] = [];
+    const sizes: number[] = [];
+    for (let locator = ""; ;) {
+      const page = await b.http(
+        "GET",
+        `${bulkBase}/query/${created.json.id}/results` +
+          (locator ? `?locator=${encodeURIComponent(locator)}` : ""),
+      );
+      assert.equal(page.status, 200);
+      const rows = csvObjects(page.text);
+      assert.equal(
+        Number(page.headers.get("Sforce-NumberOfRecords")),
+        rows.length,
+      );
+      sizes.push(rows.length);
+      all.push(...rows);
+      locator = page.headers.get("Sforce-Locator") ?? "null";
+      if (locator === "null") break;
+      assert.ok(sizes.length < 10, "the locator chain ends");
+    }
+    assert.ok(sizes.length > 1 && sizes[0]! < SEED_ROWS);
+    assert.equal(all.length, SEED_ROWS);
+    assert.equal(new Set(all.map((r) => r.Id)).size, SEED_ROWS);
+    assert.equal(new Set(all.map((r) => r.Name)).size, SEED_ROWS);
   } finally {
     await purge(b, [...ids, ...seeded]);
   }

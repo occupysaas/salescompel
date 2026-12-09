@@ -470,6 +470,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-27 | A job failed at the reclaim limit still serves the result pages (query) or result rows (ingest) its attempts committed | a decision to drop partial results of failed jobs |
 | G32-28 | The Bulk routes, like every route, are served under v65.0 only (R3); `sf` defaults to v68.0, so it must pin `--api-version 65.0` | platform-wide version routing |
 | G32-29 | Collections upsert by `Id` (`PATCH .../composite/sobjects/{object}/Id`) is refused as an invalid request | a client that needs it |
+| G32-30 | JSforce 3.11 `bulk2.query` over more than one result page joins the pages into one CSV stream: each later page's header row becomes a record, and `toArray` can fail (`CSV_INVALID_CLOSING_QUOTE`, write after end). Reproduced with a stub serving valid pages that each carry the header, as Salesforce's do (query-paging fixture), so the candidate does not imitate it; acceptance follows the locators over HTTP | a JSforce release that pages correctly |
 
 ## Evidence
 

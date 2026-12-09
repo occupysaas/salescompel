@@ -53,7 +53,7 @@ test("database gate runs only the race suite, with no timing opt-in", async () =
         "-race",
         "-count=1",
         "-timeout",
-        "30m",
+        "45m",
         "-json",
         "./...",
       ],

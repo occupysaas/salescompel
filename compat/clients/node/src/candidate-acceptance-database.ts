@@ -12,12 +12,13 @@ export const databaseTestArgs = () => [
   "-race",
   "-count=1",
   "-timeout",
-  "30m",
+  "45m",
   "-json",
   "./...",
 ];
 
-// Go's per-package timeout must fit inside both runner limits and the CI job.
+// Go's per-package timeout (internal/platform alone nears 30 minutes under
+// -race on CI) must fit inside both runner limits and the CI job.
 export function acceptanceBudgetMS(scope: Scope, group?: string): number {
   return (scope === "full" || group === "database" ? 65 : 20) * 60_000;
 }
