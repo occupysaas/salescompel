@@ -71,12 +71,26 @@ func (p *postgres) Put(ctx context.Context, tx pgx.Tx, tenant string, r io.Reade
 		}
 		return "", 0, ErrHashMismatch
 	}
-	tag, e := tx.Exec(ctx, "INSERT INTO sc_files.blobs(tenant_id,sha256,size) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", tenant, sha, size)
-	if e != nil {
-		return "", 0, e
-	}
-	if tag.RowsAffected() == 1 {
-		if _, e = tx.Exec(ctx, "UPDATE sc_files.blob_chunks SET sha256=$3 WHERE tenant_id=$1 AND sha256=$2", tenant, staging, sha); e != nil {
+	// Pin the blob until the caller commits: a new row is invisible to Sweep,
+	// an existing one is locked so Sweep skips it. If Sweep removed it before
+	// the lock, insert it again and move the chunks.
+	for {
+		tag, e := tx.Exec(ctx, "INSERT INTO sc_files.blobs(tenant_id,sha256,size) VALUES($1,$2,$3) ON CONFLICT DO NOTHING", tenant, sha, size)
+		if e != nil {
+			return "", 0, e
+		}
+		if tag.RowsAffected() == 1 {
+			if _, e = tx.Exec(ctx, "UPDATE sc_files.blob_chunks SET sha256=$3 WHERE tenant_id=$1 AND sha256=$2", tenant, staging, sha); e != nil {
+				return "", 0, e
+			}
+			break
+		}
+		var one int
+		e = tx.QueryRow(ctx, "SELECT 1 FROM sc_files.blobs WHERE tenant_id=$1 AND sha256=$2 FOR KEY SHARE", tenant, sha).Scan(&one)
+		if e == nil {
+			break
+		}
+		if !errors.Is(e, pgx.ErrNoRows) {
 			return "", 0, e
 		}
 	}

@@ -14,11 +14,14 @@ import (
 func Sweep(ctx context.Context, pool *pgxpool.Pool, tenant string) (int, error) {
 	var n int
 	e := tenantTx(ctx, pool, tenant, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, `DELETE FROM sc_files.blobs b WHERE b.tenant_id=$1
+		// Rows locked by a Put that has not committed are skipped.
+		tag, e := tx.Exec(ctx, `DELETE FROM sc_files.blobs WHERE (tenant_id,sha256) IN (
+ SELECT tenant_id,sha256 FROM sc_files.blobs b WHERE b.tenant_id=$1
  AND NOT EXISTS(SELECT 1 FROM public.attachments x WHERE x.tenant_id=b.tenant_id AND x.blob_sha256=b.sha256)
  AND NOT EXISTS(SELECT 1 FROM public.content_versions x WHERE x.tenant_id=b.tenant_id AND x.blob_sha256=b.sha256)
  AND NOT EXISTS(SELECT 1 FROM sc_bin.attachments x WHERE x.tenant_id=b.tenant_id AND x.blob_sha256=b.sha256)
- AND NOT EXISTS(SELECT 1 FROM sc_bin.content_versions x WHERE x.tenant_id=b.tenant_id AND x.blob_sha256=b.sha256)`, tenant)
+ AND NOT EXISTS(SELECT 1 FROM sc_bin.content_versions x WHERE x.tenant_id=b.tenant_id AND x.blob_sha256=b.sha256)
+ FOR UPDATE SKIP LOCKED)`, tenant)
 		n = int(tag.RowsAffected())
 		return e
 	})

@@ -230,3 +230,33 @@ func TestTenantIsolation(t *testing.T) {
 		t.Fatalf("A lost its blob: %v", e)
 	}
 }
+
+func TestSweepSkipsBlobPinnedByOpenPut(t *testing.T) {
+	v := setup(t)
+	data := []byte("pinned body")
+	sha, _, e := v.put(v.a, data, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	// A dedupe hit in a transaction that stays open pins the blob.
+	e = v.tx(v.a, func(tx pgx.Tx) error {
+		if _, _, e := v.store.Put(v.ctx, tx, v.a, bytes.NewReader(data), ""); e != nil {
+			return e
+		}
+		n, e := Sweep(v.ctx, v.pool, v.a)
+		if e != nil || n != 0 {
+			t.Fatalf("Sweep during open Put = %d %v", n, e)
+		}
+		return nil
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if got, _, e := v.read(v.a, sha); e != nil || !bytes.Equal(got, data) {
+		t.Fatalf("blob lost: %v", e)
+	}
+	// Once committed and unreferenced it is swept.
+	if n, e := Sweep(v.ctx, v.pool, v.a); e != nil || n != 1 {
+		t.Fatalf("Sweep after commit = %d %v", n, e)
+	}
+}
