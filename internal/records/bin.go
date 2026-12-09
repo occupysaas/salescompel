@@ -318,11 +318,29 @@ func purgeBin(ctx context.Context, db database, p Principal, limit int) error {
 	if err != nil || !purge {
 		return dbError(err)
 	}
-	return purgeExpired(ctx, db, p, limit)
+	_, _, err = purgeExpired(ctx, db, p, limit)
+	return err
+}
+
+// PurgeBinBatch is the purge command's step: it purges at most limit expired
+// bin roots of p's tenant in tx, under the same tenant advisory lock as a
+// delete's own purge. It never waits: locked is true, and nothing is purged,
+// when another transaction holds the lock. roots and rows count what it
+// removed, rows including the rows deleted with each root.
+func PurgeBinBatch(ctx context.Context, tx pgx.Tx, p Principal, limit int) (roots int, rows int64, locked bool, err error) {
+	var got bool
+	if err = tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock(hashtextextended('sc_bin.purge:'||$1,0))", p.Tenant).Scan(&got); err != nil {
+		return 0, 0, false, dbError(err)
+	}
+	if !got {
+		return 0, 0, true, nil
+	}
+	roots, rows, err = purgeExpired(ctx, tx, p, limit)
+	return roots, rows, false, err
 }
 
 // purgeExpired does the purge; the caller holds the tenant's purge lock.
-func purgeExpired(ctx context.Context, db database, p Principal, limit int) error {
+func purgeExpired(ctx context.Context, db database, p Principal, limit int) (int, int64, error) {
 	var tables []string
 	for _, o := range p.Catalog.Objects {
 		if metadata.Recyclable(o) {
@@ -330,7 +348,7 @@ func purgeExpired(ctx context.Context, db database, p Principal, limit int) erro
 		}
 	}
 	if len(tables) == 0 || limit <= 0 {
-		return nil
+		return 0, 0, nil
 	}
 	parts := make([]string, len(tables))
 	for i, t := range tables {
@@ -338,16 +356,19 @@ func purgeExpired(ctx context.Context, db database, p Principal, limit int) erro
 	}
 	rows, err := db.Query(ctx, "SELECT delete_root FROM ("+strings.Join(parts, " UNION ALL ")+") b ORDER BY deleted_date,delete_root LIMIT $2", p.Tenant, limit)
 	if err != nil {
-		return dbError(err)
+		return 0, 0, dbError(err)
 	}
 	roots, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil || len(roots) == 0 {
-		return dbError(err)
+		return 0, 0, dbError(err)
 	}
+	var removed int64
 	for _, t := range tables {
-		if _, err = db.Exec(ctx, "DELETE FROM "+t+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots); err != nil {
-			return dbError(err)
+		tag, err := db.Exec(ctx, "DELETE FROM "+t+" WHERE tenant_id=$1 AND delete_root=ANY($2)", p.Tenant, roots)
+		if err != nil {
+			return 0, 0, dbError(err)
 		}
+		removed += tag.RowsAffected()
 	}
-	return nil
+	return len(roots), removed, nil
 }
