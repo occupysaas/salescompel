@@ -29,7 +29,7 @@ func TestBulkHTTPObservedErrors(t *testing.T) {
 		"upsert-without-external-id": "Contact upsert in the reference org", "non-writable-object": "AccountHistory", "bad-assignment-rule": "G32-03: accepted and ignored",
 		"hard-delete-not-permitted": "the fixture user has Modify All Data", "bad-soql": "Task 6 query validation messages",
 		"bad-soql-field": "Task 6", "bad-soql-object": "Task 6", "child-subquery": "Task 6", "aggregate-count": "Task 6", "aggregate-group-by": "Task 6",
-		"soql-offset": "Task 6", "query-bad-locator": "Task 6 results route", "query-max-records-zero": "Task 6 results route", "deleted-job-get": "covered below",
+		"soql-offset": "Task 6", "deleted-job-get": "covered below",
 	}
 	f := newReadFixture(t)
 	for _, c := range cases {
@@ -38,10 +38,6 @@ func TestBulkHTTPObservedErrors(t *testing.T) {
 		}
 		if c.Status >= 500 {
 			t.Logf("skipped %s: D32-17, SalesCompel answers 200 with the upload (TestBulkIngestHTTPResults)", c.Case)
-			continue
-		}
-		if strings.Contains(c.Request.Path, "/jobs/query/") && strings.Contains(c.Request.Path, "/results") {
-			t.Logf("skipped %s: query results belong to Task 7", c.Case)
 			continue
 		}
 		if why, ok := skip[c.Case]; ok {

@@ -12,6 +12,7 @@ import (
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
+	soqleng "salescompel/internal/soql"
 )
 
 // bulkServices holds one bulk.Service per record pool, so every Store copy
@@ -41,8 +42,12 @@ var _ bulk.Records = bulkRecords{}
 // be resolved because the user was deactivated (resolveAccess answers no
 // rows) is bulk.ErrInactiveCreator.
 func (r bulkRecords) within(ctx context.Context, p Principal, fn func(*Store, Principal) error) error {
+	return r.withinTx(ctx, p, pgx.TxOptions{}, fn)
+}
+
+func (r bulkRecords) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, fn func(*Store, Principal) error) error {
 	started := false
-	e := r.store.within(ctx, p, func(s *Store, p Principal) error {
+	e := r.store.withinTx(ctx, p, opts, func(s *Store, p Principal) error {
 		started = true
 		return fn(s, p)
 	})
@@ -64,6 +69,23 @@ func (r bulkRecords) Within(ctx context.Context, p Principal, fn func(pgx.Tx, fu
 		return fn(s.tx, func(tx pgx.Tx) bulk.RecordOps {
 			return bulkOps{tx: records.Bind(tx, execution, catalog), catalog: catalog}
 		})
+	})
+}
+
+// snapshotTx is the query job read: one snapshot, no writes.
+var snapshotTx = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
+// Snapshot runs fn in one REPEATABLE READ READ ONLY request transaction
+// acting as p. The isolation is set as the transaction begins, before the
+// tenant setting and the access reads.
+func (r bulkRecords) Snapshot(ctx context.Context, p Principal, fn func(bulk.RecordOps) error) error {
+	return r.withinTx(ctx, p, snapshotTx, func(s *Store, p Principal) error {
+		execution, e := policy.ForAPI(p, "65.0")
+		if e != nil {
+			return e
+		}
+		catalog := *p.Catalog
+		return fn(bulkOps{tx: records.Bind(s.tx, execution, catalog), catalog: catalog})
 	})
 }
 
@@ -128,7 +150,14 @@ func (o bulkOps) HardDelete(ctx context.Context, object, id string) error {
 	return nil
 }
 
-// QueryEach is the query job read path (Task 7).
-func (o bulkOps) QueryEach(context.Context, string, bool, int, func([]string, [][]string) error) error {
-	return errors.New("bulk: query jobs are not served yet")
+// QueryEach streams soql through the REST engine (as the job's creator, with
+// REST's field access and sharing) as export cells.
+func (o bulkOps) QueryEach(ctx context.Context, soql string, all bool, batch int, fn func([]string, [][]string) error) error {
+	return o.tx.QueryEach(ctx, soql, all, batch, func(cols []soqleng.BoundColumn, rows []map[string]any) error {
+		cells := make([][]string, len(rows))
+		for i, r := range rows {
+			cells[i] = bulk.QueryCells(cols, r)
+		}
+		return fn(bulk.QueryHeader(cols), cells)
+	})
 }

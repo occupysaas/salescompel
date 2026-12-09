@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,6 +47,37 @@ func serveIngestResults(svc *bulk.Service, ctx context.Context, p Principal, w h
 	}
 }
 
+// queryResultsRoute reports whether parts name a query job's results, with
+// or without a trailing slash. resultPages is not served (D32-03).
+func queryResultsRoute(kind bulk.Kind, parts []string) bool {
+	return kind == bulk.KindQuery && (len(parts) == 4 || len(parts) == 5 && parts[4] == "") && parts[3] == "results"
+}
+
+// serveQueryResults streams one stretch of a query job's results (D32-26,
+// D32-28) with Sforce-Locator ("null" on the last) and
+// Sforce-NumberOfRecords.
+func serveQueryResults(svc *bulk.Service, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, id string, fail func(error)) {
+	q := r.URL.Query()
+	max, e := bulk.ParseMaxRecords(q.Get("maxRecords"))
+	if e != nil {
+		fail(e)
+		return
+	}
+	out := newCSVBody(w, r)
+	_, _, e = svc.QueryResults(ctx, p, id, q.Get("locator"), max, out)
+	switch {
+	case e != nil && !out.started:
+		fail(e)
+	case e != nil:
+		panic(http.ErrAbortHandler) // headers are out: cut the response short
+	default:
+		if !out.paged {
+			out.ResultPage("", 0) // nothing stored (aborted before any row)
+		}
+		out.finish()
+	}
+}
+
 // csvBody writes a CSV download. Headers go out with the first byte, so a
 // fault before any byte can still answer with an error.
 type csvBody struct {
@@ -54,6 +86,17 @@ type csvBody struct {
 	out     io.Writer
 	gz      *gzip.Writer
 	started bool
+	paged   bool
+}
+
+// ResultPage sets the query results headers; it comes before the first byte.
+func (c *csvBody) ResultPage(next string, n int) {
+	c.paged = true
+	if next == "" {
+		next = "null"
+	}
+	c.w.Header().Set("Sforce-Locator", next)
+	c.w.Header().Set("Sforce-NumberOfRecords", strconv.Itoa(n))
 }
 
 func newCSVBody(w http.ResponseWriter, r *http.Request) *csvBody {

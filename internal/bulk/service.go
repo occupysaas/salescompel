@@ -31,6 +31,9 @@ type Service struct {
 	// ChunkSize overrides DefaultChunk, the rows per ingest transaction, when
 	// set (tests).
 	ChunkSize int
+	// QueryPageRows overrides PageRows, the rows per stored query result
+	// page, when set (tests).
+	QueryPageRows int
 }
 
 func (s *Service) now() time.Time {

@@ -77,6 +77,10 @@ func (f *fakeRecords) Within(ctx context.Context, p policy.Principal, fn func(pg
 	return e
 }
 
+func (f *fakeRecords) Snapshot(context.Context, policy.Principal, func(RecordOps) error) error {
+	return fmt.Errorf("fakeRecords: no queries")
+}
+
 func (f *fakeRecords) calls(op string) []recCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()

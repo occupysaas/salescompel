@@ -8,11 +8,18 @@ import (
 	"time"
 )
 
-func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, execution policy.ExecutionContext, fn func(pgx.Tx) error) error {
+// WithTenantTx runs fn in one transaction scoped to the execution's tenant.
+// opts, when given, sets how the transaction begins (isolation, read-only),
+// so it is in force before the tenant setting and any read run.
+func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, execution policy.ExecutionContext, fn func(pgx.Tx) error, opts ...pgx.TxOptions) error {
 	if e := execution.Validate(); e != nil {
 		return e
 	}
-	tx, e := pool.Begin(ctx)
+	var o pgx.TxOptions
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	tx, e := pool.BeginTx(ctx, o)
 	if e != nil {
 		return e
 	}

@@ -78,9 +78,9 @@ func (s *Service) ProcessIngest(ctx context.Context, j *Job, renew func() error)
 	case e != nil:
 		return e
 	case end == endFailed:
-		return s.finishIngest(ctx, j, StateFailed, msg)
+		return s.finishJob(ctx, j, StateFailed, msg)
 	case end == endComplete:
-		return s.finishIngest(ctx, j, StateJobComplete, "")
+		return s.finishJob(ctx, j, StateJobComplete, "")
 	}
 	return nil
 }
@@ -112,8 +112,9 @@ func (s *Service) startIngest(ctx context.Context, j *Job) (bool, error) {
 	return run, e
 }
 
-// finishIngest ends a running job. A job aborted meanwhile stays Aborted.
-func (s *Service) finishIngest(ctx context.Context, j *Job, to State, msg string) error {
+// finishJob ends a running job of either kind. A job aborted meanwhile
+// stays Aborted.
+func (s *Service) finishJob(ctx context.Context, j *Job, to State, msg string) error {
 	return s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
 		cur, e := loadJob(ctx, tx, j.Tenant, j.ID, true)
 		if e != nil {

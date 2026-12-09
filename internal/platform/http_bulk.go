@@ -63,6 +63,10 @@ func serveJobs(s *Store, ctx context.Context, p Principal, w http.ResponseWriter
 		if method(w, r, "GET") {
 			serveIngestResults(svc, ctx, p, w, r, parts[2], which, fail)
 		}
+	case queryResultsRoute(kind, parts):
+		if method(w, r, "GET") {
+			serveQueryResults(svc, ctx, p, w, r, parts[2], fail)
+		}
 	case len(parts) == 4 && kind == bulk.KindIngest && parts[3] == "batches":
 		if method(w, r, "PUT") {
 			uploadBatch(svc, ctx, p, w, r, parts[2], fail)

@@ -16,6 +16,10 @@ type Records interface {
 	// transaction, including a savepoint, in record operations. A creator
 	// who has been deactivated returns ErrInactiveCreator.
 	Within(ctx context.Context, p policy.Principal, fn func(tx pgx.Tx, bind func(pgx.Tx) RecordOps) error) error
+	// Snapshot is Within for reads: one transaction begun REPEATABLE READ
+	// READ ONLY, so everything fn reads comes from one snapshot. Writes go
+	// in separate transactions.
+	Snapshot(ctx context.Context, p policy.Principal, fn func(ops RecordOps) error) error
 	// Describe returns object as p may see it: the record service's describe,
 	// with p's object and field access folded into the Createable,
 	// Updateable and Deletable flags and the field list. An object that does
@@ -32,6 +36,10 @@ type RecordOps interface {
 	Delete(ctx context.Context, object, id string) error
 	UpsertBy(ctx context.Context, object, field, value string, data map[string]any) (string, bool, error)
 	HardDelete(ctx context.Context, object, id string) error // Delete then EmptyRecycleBin([id])
+	// QueryEach runs soql as a Bulk query job does: the REST engine with no
+	// locator cap, rows streamed to fn in batches of up to batch rows, in the
+	// query's order, as export cells (QueryHeader, QueryCells). fn is called
+	// once first with the header and no rows. all is queryAll.
 	QueryEach(ctx context.Context, soql string, all bool, batch int, fn func(header []string, rows [][]string) error) error
 }
 

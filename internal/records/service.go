@@ -85,6 +85,29 @@ func (t *Tx) QueryColumns(ctx context.Context, text string, opt soql.Options) (s
 	return res, md, err
 }
 
+// QueryEach binds text as the transaction's principal and streams its rows
+// to fn in batches of up to batch rows, in the query's order, with no locator
+// and no locator cap (Bulk query jobs). fn is called once first with the
+// bound columns and no rows, so an empty result still has its columns. all
+// reads recycle-bin rows too (queryAll). Streamed rows are not recorded as
+// viewed.
+func (t *Tx) QueryEach(ctx context.Context, text string, all bool, batch int, fn func(cols []soql.BoundColumn, rows []map[string]any) error) error {
+	q, err := soql.Parse(text)
+	if err != nil {
+		return err
+	}
+	bound, err := soql.Bind(q, t.catalog, t.execution.Principal, time.Now)
+	if err != nil {
+		return err
+	}
+	if err = fn(bound.Columns, nil); err != nil {
+		return err
+	}
+	_, err = soql.RunBound(ctx, t.db, bound, soql.Options{IncludeDeleted: all, EachBatch: batch,
+		Each: func(rows []map[string]any) error { return fn(bound.Columns, rows) }})
+	return err
+}
+
 // QueryMore serves one page of a stored query locator.
 func (t *Tx) QueryMore(ctx context.Context, locatorPath string, batch int) (soql.Result, error) {
 	locator, offset, err := soql.ParseLocatorPath(locatorPath)

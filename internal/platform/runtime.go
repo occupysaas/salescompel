@@ -92,6 +92,11 @@ func (s *Store) begin(ctx context.Context) (pgx.Tx, error) {
 	return s.pool.Begin(ctx)
 }
 func (s *Store) within(ctx context.Context, p Principal, fn func(*Store, Principal) error) error {
+	return s.withinTx(ctx, p, pgx.TxOptions{}, fn)
+}
+
+// withinTx is within with the request transaction begun as opts.
+func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, fn func(*Store, Principal) error) error {
 	if s.tx != nil {
 		return fn(s, p)
 	}
@@ -119,7 +124,7 @@ func (s *Store) within(ctx context.Context, p Principal, fn func(*Store, Princip
 		clone := *s
 		clone.tx = tx
 		return fn(&clone, p)
-	})
+	}, opts)
 }
 func (s *Store) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object

@@ -98,6 +98,11 @@ func (stubRecords) Within(context.Context, policy.Principal, func(pgx.Tx, func(p
 	return fmt.Errorf("stubRecords: no record writes")
 }
 
+// Snapshot: job management tests read no records.
+func (stubRecords) Snapshot(context.Context, policy.Principal, func(RecordOps) error) error {
+	return fmt.Errorf("stubRecords: no record reads")
+}
+
 // observedError is one errors.json case.
 type observedError struct {
 	Case      string `json:"case"`
