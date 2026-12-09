@@ -92,6 +92,12 @@ func (t *Tx) QueryColumns(ctx context.Context, text string, opt soql.Options) (s
 // reads recycle-bin rows too (queryAll). Streamed rows are not recorded as
 // viewed.
 func (t *Tx) QueryEach(ctx context.Context, text string, all bool, batch int, fn func(cols []soql.BoundColumn, rows []map[string]any) error) error {
+	return t.QueryEachDeclared(ctx, text, all, batch, nil, fn)
+}
+
+// QueryEachDeclared is QueryEach that calls declared (when set) once the
+// query is bound and its cursor declared.
+func (t *Tx) QueryEachDeclared(ctx context.Context, text string, all bool, batch int, declared func() error, fn func(cols []soql.BoundColumn, rows []map[string]any) error) error {
 	q, err := soql.Parse(text)
 	if err != nil {
 		return err
@@ -103,7 +109,7 @@ func (t *Tx) QueryEach(ctx context.Context, text string, all bool, batch int, fn
 	if err = fn(bound.Columns, nil); err != nil {
 		return err
 	}
-	_, err = soql.RunBound(ctx, t.db, bound, soql.Options{IncludeDeleted: all, EachBatch: batch,
+	_, err = soql.RunBound(ctx, t.db, bound, soql.Options{IncludeDeleted: all, EachBatch: batch, Declared: declared,
 		Each: func(rows []map[string]any) error { return fn(bound.Columns, rows) }})
 	return err
 }

@@ -38,6 +38,9 @@ type Options struct {
 	// child subqueries are refused.
 	Each      func(rows []map[string]any) error
 	EachBatch int
+	// Declared, when set with Each, is called once the streaming cursor is
+	// declared: the query is planned and needs the catalog no more.
+	Declared func() error
 }
 
 // Run parses, binds, compiles and executes a SOQL query.

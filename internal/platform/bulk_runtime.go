@@ -39,19 +39,14 @@ type bulkRecords struct{ store *Store }
 var _ bulk.Records = bulkRecords{}
 
 // within is Store.within for a job's creator. A creator whose access cannot
-// be resolved because the user was deactivated (resolveAccess answers no
-// rows) is bulk.ErrInactiveCreator.
+// be resolved because the user was deactivated is bulk.ErrInactiveCreator.
 func (r bulkRecords) within(ctx context.Context, p Principal, fn func(*Store, Principal) error) error {
-	return r.withinTx(ctx, p, pgx.TxOptions{}, fn)
+	return inactiveCreator(r.store.within(ctx, p, fn))
 }
 
-func (r bulkRecords) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, fn func(*Store, Principal) error) error {
-	started := false
-	e := r.store.withinTx(ctx, p, opts, func(s *Store, p Principal) error {
-		started = true
-		return fn(s, p)
-	})
-	if !started && p.Role == "" && errors.Is(e, pgx.ErrNoRows) {
+// inactiveCreator maps resolveAccess's inactive-user answer to the bulk one.
+func inactiveCreator(e error) error {
+	if errors.Is(e, errInactiveUser) {
 		return bulk.ErrInactiveCreator
 	}
 	return e
@@ -77,16 +72,18 @@ var snapshotTx = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.Rea
 
 // Snapshot runs fn in one REPEATABLE READ READ ONLY request transaction
 // acting as p. The isolation is set as the transaction begins, before the
-// tenant setting and the access reads.
+// tenant setting and the access reads. The catalog lock is let go once the
+// query is bound and its cursor declared, so a long export does not hold up
+// metadata changes; the snapshot keeps its rows consistent (I3).
 func (r bulkRecords) Snapshot(ctx context.Context, p Principal, fn func(bulk.RecordOps) error) error {
-	return r.withinTx(ctx, p, snapshotTx, func(s *Store, p Principal) error {
+	return inactiveCreator(r.store.withinSnapshot(ctx, p, snapshotTx, func(s *Store, p Principal, release func() error) error {
 		execution, e := policy.ForAPI(p, "65.0")
 		if e != nil {
 			return e
 		}
 		catalog := *p.Catalog
-		return fn(bulkOps{tx: records.Bind(s.tx, execution, catalog), catalog: catalog})
-	})
+		return fn(bulkOps{tx: records.Bind(s.tx, execution, catalog), catalog: catalog, release: release})
+	}))
 }
 
 // Describe returns the object as p sees it, or an error wrapping
@@ -112,6 +109,7 @@ func (r bulkRecords) Describe(ctx context.Context, p Principal, object string) (
 type bulkOps struct {
 	tx      *records.Tx
 	catalog metadata.Snapshot
+	release func() error // the catalog lock of a Snapshot, nil otherwise
 }
 
 func (o bulkOps) Create(ctx context.Context, object string, data map[string]any) (string, error) {
@@ -153,7 +151,7 @@ func (o bulkOps) HardDelete(ctx context.Context, object, id string) error {
 // QueryEach streams soql through the REST engine (as the job's creator, with
 // REST's field access and sharing) as export cells.
 func (o bulkOps) QueryEach(ctx context.Context, soql string, all bool, batch int, fn func([]string, [][]string) error) error {
-	return o.tx.QueryEach(ctx, soql, all, batch, func(cols []soqleng.BoundColumn, rows []map[string]any) error {
+	return o.tx.QueryEachDeclared(ctx, soql, all, batch, o.release, func(cols []soqleng.BoundColumn, rows []map[string]any) error {
 		cells := make([][]string, len(rows))
 		for i, r := range rows {
 			cells[i] = bulk.QueryCells(cols, r)

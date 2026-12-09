@@ -47,6 +47,11 @@ func executeEach(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, opt O
 			_, _ = tx.Exec(ctx, "CLOSE "+eachCursor)
 		}
 	}()
+	if opt.Declared != nil {
+		if err := opt.Declared(); err != nil {
+			return err
+		}
+	}
 	fetch := "FETCH FORWARD " + strconv.Itoa(batch) + " FROM " + eachCursor
 	for {
 		rows, err := tx.Query(ctx, fetch, pgx.QueryExecModeDescribeExec)
