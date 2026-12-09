@@ -54,8 +54,13 @@ async function range(conn: Connection) {
   const now = Date.now();
   const probe = await conn
     .sobject("Account")
-    .deleted(new Date(now), new Date(now + 60_000));
-  return changeRange(probe.earliestDateAvailable, now);
+    .deleted(new Date(now + 5_000), new Date(now + 60_000));
+  const w = changeRange(probe.earliestDateAvailable, now);
+  // A purge a moment ago can put the date up to a second ahead: let it pass,
+  // so rows deleted next carry a stamp at or after the start.
+  const wait = w.start.getTime() - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait + 100));
+  return w;
 }
 
 export async function lifecycleFlows(c: GateContext, o: LifecycleOptions) {

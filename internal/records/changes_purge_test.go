@@ -41,11 +41,24 @@ func TestDeletedEarliestMovesPastEmptiedRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.earliest.After(stamp) || r.earliest.Second() != 0 || r.earliest.Sub(stamp) > 2*time.Minute {
-		t.Fatalf("earliestDateAvailable %v, want the minute after %v", r.earliest, stamp)
+	if want := stamp.Add(time.Second); !r.earliest.Equal(want) {
+		t.Fatalf("earliestDateAvailable %v, want the second after %v", r.earliest, stamp)
 	}
 	if _, err = f.deleted(b.p, "Account", r.earliest, end); err != nil {
 		t.Fatal("a start equal to earliestDateAvailable is accepted:", err)
+	}
+	// A record deleted and emptied just now pushes the date at most a second ahead.
+	fresh := b.create("Account", map[string]any{"Name": "Fresh"})
+	b.mustRemove("Account", fresh)
+	if got := b.empty(fresh); !got[0].Success {
+		t.Fatalf("empty: %+v", got)
+	}
+	r, err = f.deleted(b.p, "Account", time.Now().Add(time.Minute), end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.earliest.After(time.Now().Add(time.Second)) {
+		t.Fatalf("earliestDateAvailable %v is more than a second ahead", r.earliest)
 	}
 	// Other objects are unaffected, and so is getUpdated.
 	if _, err = f.deleted(b.p, "Contact", before, end); err != nil {

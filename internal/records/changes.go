@@ -58,16 +58,17 @@ func (t *Tx) changeRange(ctx context.Context, object string, start, end time.Tim
 	}
 	if deleted {
 		// Rows the bin has physically removed cannot be listed: start must
-		// lie after the latest of them. One minute past the floor of the mark
-		// is above the mark itself, so a start at the reported value misses
-		// no removed row.
+		// lie after the latest of them. One second past the mark cut to the
+		// second is above the mark itself (comparisons are whole seconds), so
+		// a start at the reported value misses no removed row; the value
+		// lies at most a second ahead of now.
 		var through *time.Time
 		err = t.db.QueryRow(ctx, "SELECT max(purged_through) FROM sc_setup.bin_purged WHERE tenant_id=$1 AND object_name=$2", p.Tenant, o.Name).Scan(&through)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return o, earliest, latest, false, dbError(err)
 		}
 		if through != nil {
-			if after := through.UTC().Truncate(time.Minute).Add(time.Minute); after.After(earliest) {
+			if after := through.UTC().Truncate(time.Second).Add(time.Second); after.After(earliest) {
 				earliest = after
 			}
 		}
