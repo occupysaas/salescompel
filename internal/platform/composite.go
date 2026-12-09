@@ -284,7 +284,10 @@ func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSub
 		}
 		return 204, nil, nil, nil
 	case routeUpsert:
-		id, created, err := st.Upsert(ctx, p, value, data)
+		id, created, err := st.UpsertBy(ctx, p, object, route.field, value, data, nil)
+		if urls, multiple := multipleMatchURLs(object, err); multiple {
+			return 300, urls, nil, nil
+		}
 		if err != nil {
 			return fail(err)
 		}

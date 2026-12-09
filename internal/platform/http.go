@@ -451,27 +451,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeJSON(w, 201, map[string]any{"id": id, "success": true, "errors": []any{}})
 			return
 		}
-		if len(parts) == 4 && object == "Account" && strings.EqualFold(parts[2], "Compat_Key__c") {
-			if !method(w, r, "PATCH") {
-				return
-			}
-			data, e := body(r)
-			if e != nil {
-				writeError(w, e)
-				return
-			}
-			id, created, e := s.UpsertIf(ctx, p, parts[3], data, patchPrecondition(r))
-			if e != nil {
-				if !writePrecondition(w, e) {
-					writeError(w, e)
-				}
-				return
-			}
-			status := 200
-			if created {
-				status = 201
-			}
-			writeJSON(w, status, map[string]any{"id": id, "created": created, "success": true, "errors": []any{}})
+		if len(parts) == 4 && (r.Method == "PATCH" || records.IsExternalKey(definition, parts[2])) {
+			serveUpsert(s, ctx, p, w, r, object, parts)
 			return
 		}
 		if len(parts) != 3 {

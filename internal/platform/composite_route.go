@@ -38,6 +38,7 @@ const compositeVersionPrefix = "/services/data/"
 type subRoute struct {
 	kind   routeKind
 	object string                 // object API name from the URL
+	field  string                 // upsert key field from the URL
 	value  refTemplate            // record ID, external ID value or locator
 	query  map[string]refTemplate // decoded query parameter values
 }
@@ -134,6 +135,12 @@ func parseSubrequestURL(method, raw string) (subRoute, bool) {
 	if len(segs) >= 3 && segs[0] == "composite" && segs[1] == "sobjects" {
 		route.object = segs[2]
 	}
+	switch {
+	case len(segs) == 4 && segs[0] == "sobjects":
+		route.field = segs[2]
+	case len(segs) == 4 && segs[0] == "composite":
+		route.field = segs[3]
+	}
 	return route, true
 }
 
@@ -179,7 +186,9 @@ func classify(method string, segs []string, query map[string]refTemplate) routeK
 			return pick(map[string]routeKind{"GET": routeRead}, "fields")
 		}
 		return pick(map[string]routeKind{"PATCH": routeUpdate, "DELETE": routeDelete})
-	case len(segs) == 4 && segs[0] == "sobjects" && strings.EqualFold(segs[1], "Account") && strings.EqualFold(segs[2], "Compat_Key__c"):
+	case len(segs) == 4 && segs[0] == "sobjects" && method != "PATCH":
+		return routeUnsupported // other methods on a deeper path are not routes
+	case len(segs) == 4 && segs[0] == "sobjects":
 		return pick(map[string]routeKind{"PATCH": routeUpsert})
 	case len(segs) == 1 && segs[0] == "query":
 		if _, ok := query["q"]; !ok && method == "GET" {
@@ -198,7 +207,9 @@ func classify(method string, segs []string, query map[string]refTemplate) routeK
 			return pick(map[string]routeKind{"GET": routeCollRetrieveGet}, "ids", "fields")
 		}
 		return pick(map[string]routeKind{"POST": routeCollRetrievePost})
-	case len(segs) == 4 && segs[0] == "composite" && segs[1] == "sobjects" && strings.EqualFold(segs[2], "Account") && strings.EqualFold(segs[3], "Compat_Key__c"):
+	case len(segs) == 4 && segs[0] == "composite" && segs[1] == "sobjects" && method != "PATCH":
+		return routeUnsupported
+	case len(segs) == 4 && segs[0] == "composite" && segs[1] == "sobjects":
 		return pick(map[string]routeKind{"PATCH": routeCollUpsert})
 	}
 	return routeUnsupported

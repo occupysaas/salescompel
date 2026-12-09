@@ -2,7 +2,6 @@ package platform
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"salescompel/internal/records"
@@ -128,22 +127,21 @@ func (s *Store) Upsert(ctx context.Context, p Principal, key string, data map[st
 
 // UpsertIf is Upsert with a precondition on an existing record only.
 func (s *Store) UpsertIf(ctx context.Context, p Principal, key string, data map[string]any, check records.Precondition) (string, bool, error) {
-	for name, v := range data {
-		if strings.EqualFold(name, "Compat_Key__c") && v != nil {
-			switch v.(type) {
-			case map[string]any, []any:
-				return "", false, invalid("JSON_PARSER_ERROR", "External ID requires a scalar value or null")
-			default:
-				return "", false, invalid("INVALID_FIELD", "External ID value must be supplied in the upsert URL")
-			}
-		}
-	}
+	return s.UpsertBy(ctx, p, "Account", "Compat_Key__c", key, data, check)
+}
 
+// UpsertBy creates or updates the record of object whose field (Id, or an
+// External ID or unique field) equals value. Several matches return
+// *records.MultipleMatchError.
+func (s *Store) UpsertBy(ctx context.Context, p Principal, object, field, value string, data map[string]any, check records.Precondition) (string, bool, error) {
+	if err := records.UpsertBodyError(field, data); err != nil {
+		return "", false, err
+	}
 	var id string
 	var created bool
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
 		var e error
-		id, created, e = s.recordTx(p).UpsertAccountIf(ctx, key, data, check)
+		id, created, e = s.recordTx(p).UpsertBy(ctx, object, field, value, data, check)
 		return e
 	})
 	return id, created, e

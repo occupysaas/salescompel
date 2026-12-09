@@ -30,8 +30,8 @@ func collectionsRoute(method string, parts []string) (subRoute, []string) {
 		route.object = parts[2]
 		route.kind = map[string]routeKind{"GET": routeCollRetrieveGet, "POST": routeCollRetrievePost}[method]
 		return route, []string{"GET", "POST"}
-	case len(parts) == 4 && strings.EqualFold(parts[2], "Account") && strings.EqualFold(parts[3], "Compat_Key__c"):
-		route.object = "Account"
+	case len(parts) == 4 && method == "PATCH":
+		route.object, route.field = parts[2], parts[3]
 		route.kind = map[string]routeKind{"PATCH": routeCollUpsert}[method]
 		return route, []string{"PATCH"}
 	}
@@ -192,7 +192,7 @@ func prevalidateRetrieveFields(p Principal, req CompositeRequest, plans []subPla
 func validateCollectionsRequest(route subRoute, data map[string]any, params url.Values) error {
 	switch route.kind {
 	case routeCollCreate, routeCollUpdate, routeCollUpsert:
-		return validateCollectionsWrite(route.kind, data)
+		return validateCollectionsWrite(route, data)
 	case routeCollRetrievePost:
 		for k := range data {
 			if k != "ids" && k != "fields" {
@@ -250,7 +250,8 @@ func splitIDs(raw string) []string {
 	return out
 }
 
-func validateCollectionsWrite(kind routeKind, data map[string]any) error {
+func validateCollectionsWrite(route subRoute, data map[string]any) error {
+	kind := route.kind
 	for k := range data {
 		if k != "allOrNone" && k != "records" {
 			return compositeInvalid()
@@ -295,7 +296,7 @@ func validateCollectionsWrite(kind routeKind, data map[string]any) error {
 				return compositeInvalid()
 			}
 		case routeCollUpsert:
-			if idKeys != 0 || !strings.EqualFold(typ, "Account") {
+			if idKeys != 0 || !strings.EqualFold(typ, route.object) {
 				return compositeInvalid()
 			}
 		}
