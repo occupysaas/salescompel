@@ -152,6 +152,32 @@ func TestOrgSetChangesDefaultsNotUsers(t *testing.T) {
 	}
 }
 
+// org set changes the daily API request maximum shown by /limits; only a
+// positive integer is accepted and a bad value changes nothing.
+func TestOrgSetDailyApiRequests(t *testing.T) {
+	pool := adminFixture(t)
+	var out bytes.Buffer
+	if e := dispatch([]string{"user", "create"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	read := func() (n int) {
+		if e := pool.QueryRow(context.Background(), "SELECT daily_api_requests FROM sc_catalog.settings WHERE tenant_id=$1", os.Getenv("SALESCOMPEL_TENANT")).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	t.Setenv("SALESCOMPEL_DAILY_API_REQUESTS", "100000")
+	if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != 100000 {
+		t.Fatal(e, read())
+	}
+	for _, bad := range []string{"0", "-5", "abc", "1.5"} {
+		t.Setenv("SALESCOMPEL_DAILY_API_REQUESTS", bad)
+		if e := dispatch([]string{"org", "set"}, &out); e == nil || read() != 100000 {
+			t.Fatalf("%q accepted: %v %d", bad, e, read())
+		}
+	}
+}
+
 // SALESCOMPEL_ROLE still works when SALESCOMPEL_PROFILE is unset, with a
 // deprecation notice on stderr.
 func TestUserCreateRoleAlias(t *testing.T) {

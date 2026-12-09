@@ -10,6 +10,7 @@ import (
 	"os"
 	"salescompel/internal/metadata"
 	"salescompel/internal/platform"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -30,8 +31,16 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		if len(args) != 2 || args[1] != "set" {
 			return errors.New("org set accepts environment variables only")
 		}
+		daily := 0
+		if v := os.Getenv("SALESCOMPEL_DAILY_API_REQUESTS"); v != "" {
+			n, e := strconv.Atoi(v)
+			if e != nil || n <= 0 {
+				return errors.New("SALESCOMPEL_DAILY_API_REQUESTS must be a positive integer")
+			}
+			daily = n
+		}
 		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), metadata.OrgDefaults{
-			TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE")})
+			TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE"), DailyAPIRequests: daily})
 	}
 	if args[0] == "user" {
 		if len(args) != 2 {

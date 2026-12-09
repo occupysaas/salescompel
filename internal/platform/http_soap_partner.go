@@ -109,6 +109,7 @@ func servePartnerSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 		invalidSession()
 		return
 	}
+	countAndAnnounce(r.Context(), s, p.Tenant, w)
 	if e := requireAPIEnabled(p, r); e != nil {
 		writePartnerFault(w, "API_CURRENTLY_DISABLED", "API is not enabled for this User")
 		return

@@ -201,7 +201,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			handleIdentity(p, o, w, r)
 			return
 		}
+		var used, maxCalls int64
+		counted := false
 		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") {
+			used, maxCalls, counted = countAndAnnounce(ctx, s, p.Tenant, w)
 			if e := requireAPIEnabled(p, r); e != nil {
 				writeError(w, e)
 				return
@@ -276,6 +279,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				id = parts[2]
 			}
 			serveDeployRequest(s, p, w, r, id)
+			return
+		}
+		if parts[0] == "limits" && len(parts) == 1 {
+			serveLimits(w, r, used, maxCalls, counted)
 			return
 		}
 		catalog, e := s.Catalog(ctx, p)
