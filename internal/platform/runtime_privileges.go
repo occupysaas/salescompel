@@ -17,7 +17,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
  ARRAY[has_any_column_privilege(current_user,c.oid,'SELECT'),has_any_column_privilege(current_user,c.oid,'INSERT'),has_any_column_privilege(current_user,c.oid,'UPDATE'),has_any_column_privilege(current_user,c.oid,'REFERENCES')],
  ARRAY[has_table_privilege(current_user,c.oid,'SELECT'),has_table_privilege(current_user,c.oid,'INSERT'),has_table_privilege(current_user,c.oid,'UPDATE'),has_table_privilege(current_user,c.oid,'DELETE'),has_table_privilege(current_user,c.oid,'TRUNCATE'),has_table_privilege(current_user,c.oid,'REFERENCES'),has_table_privilege(current_user,c.oid,'TRIGGER'),has_table_privilege(current_user,c.oid,'MAINTAIN')],
  c.relkind='v' AND coalesce('security_invoker=true'=ANY(c.reloptions),false)
- FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_search','sc_ui','sc_bin','sc_bulk') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
+ FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_search','sc_ui','sc_bin','sc_bulk','sc_load','sc_files') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
 	if e != nil {
 		return false, e
 	}
@@ -25,7 +25,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	recordTables := map[string]bool{"accounts": true, "contacts": true, "opportunities": true, "opportunity_contact_roles": true, "leads": true,
 		"quotes": true, "quote_line_items": true,
 		"campaigns": true, "campaign_members": true, "campaign_member_statuses": true,
-		"products": true, "pricebooks": true, "pricebook_entries": true, "opportunity_line_items": true}
+		"products": true, "pricebooks": true, "pricebook_entries": true, "opportunity_line_items": true,
+		"attachments": true, "content_documents": true, "content_versions": true, "content_document_links": true}
 	catalog := map[string]bool{"objects": true, "fields": true, "revisions": true, "artifacts": true, "settings": true, "auto_numbers": true}
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
@@ -47,8 +48,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		custom := regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table)
 		// Bin twins (Plan 30) take the record tables' rules, history included.
 		bin := schema == "sc_bin" && (recordTables[table] || table == "opportunity_history" || custom)
-		// Bulk API tables (Plan 32) take the record tables' rules too.
-		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk"
+		// Bulk API and data-load tables (Plans 32, 45) take the record tables' rules too.
+		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_load" || schema == "sc_files"
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
