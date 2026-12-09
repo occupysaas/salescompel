@@ -82,7 +82,17 @@ own `nextRecordsUrl`), or results above 50,000 IDs in one locator. SOSL is
 Plan 42; Bulk query is Plan 32; Composite query
 subrequests are Plan 31. See the
 [SOQL engine record, operator limits and verification](docs/compat/plan-29-soql-engine.md).
-The next priority is Plan 30: record lifecycle. [Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
+Plan 30 adds audit fields and `IsDeleted` on every record object, a 15-day
+Recycle Bin (delete, `undelete` and `emptyRecycleBin` through a partner SOAP
+endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
+`queryAll`, `updated` and `deleted`, 15- and 18-character IDs, `/limits` and
+`Sforce-Limit-Info`, and conditional headers with `ETag`. It is pending CI and
+merge. Not yet supported: parent paths and subqueries in `queryAll` over deleted
+rows, enforcing request limits (they are counted and reported only), a
+storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
+on describe, conditional headers in Composite and Collections, and `hardDelete`.
+See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
+[Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
 now define the bounded REST, query and external-ID defaults and remaining gaps. See the
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
 and the [full architecture and milestone gates](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md).

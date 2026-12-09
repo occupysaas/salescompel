@@ -31,7 +31,7 @@ Deleting a record SHALL move it and the rows its delete cascades to into the bin
 
 ### Requirement: Undelete
 
-`undelete` of a bin root SHALL restore the root and the rows deleted with it, set cleared lookups back where the field is still empty, reindex search, run the restore hooks, move `SystemModstamp` and `LastModifiedDate` to now and keep `CreatedDate`. It SHALL fail per id, restoring nothing for that id, for an id not in the bin, a cascaded child alone, a deleted parent, missing access and a unique conflict, with the status codes in the compatibility record. Manual shares SHALL NOT be restored.
+`undelete` of a bin root SHALL restore the root and the rows deleted with it, set cleared lookups back where the field is still empty, reindex search, run the restore hooks, move `SystemModstamp` and `LastModifiedDate` to now and keep `CreatedDate`. It SHALL fail per id, restoring nothing for that id, for an id not in the bin, a cascaded child alone, a deleted parent, missing access and a unique conflict, with the status codes in the compatibility record. A lookup cleared on delete whose target is no longer live SHALL come back empty and not refuse the restore. Manual shares SHALL NOT be restored.
 
 #### Scenario: Child alone
 
@@ -85,7 +85,7 @@ Every place that accepts a record ID SHALL accept the 15-character and the 18-ch
 
 ### Requirement: Limits and usage header
 
-`GET /limits` SHALL answer the 65 keys in the compatibility record, each `{"Max", "Remaining"}` (`PermissionSets` with `CreateCustom`), with `DailyApiRequests` counted per tenant per UTC day. Every REST and SOAP response SHALL carry `Sforce-Limit-Info: api-usage=<used>/<max>`. No request SHALL be refused for exceeding the allowance.
+`GET /limits` SHALL answer the 65 keys in the compatibility record, each `{"Max", "Remaining"}` (`PermissionSets` with `CreateCustom`), with `DailyApiRequests` counted per tenant per UTC day, its `Max` set by `SALESCOMPEL_DAILY_API_REQUESTS` through `salescompel org set`. Every REST and SOAP response SHALL carry `Sforce-Limit-Info: api-usage=<used>/<max>`. No request SHALL be refused for exceeding the allowance. When counting fails, `/limits` SHALL answer 503 `SERVER_UNAVAILABLE` and other requests SHALL go on without the header.
 
 #### Scenario: Usage counted
 
@@ -94,7 +94,7 @@ Every place that accepts a record ID SHALL accept the 15-character and the 18-ch
 
 ### Requirement: Conditional headers
 
-A record `GET` SHALL send `ETag`, a strong quoted tag that is the base64 of the sha256 of the id, a colon and `SystemModstamp`, and `Last-Modified`. `If-None-Match` matching and `If-Modified-Since` not earlier than the record SHALL answer 304 without a body. `PATCH` SHALL answer 412 `MATCH_PRECONDITION_FAILED` for a mismatched `If-Match` or an `If-None-Match` that matches, 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` for an `If-Unmodified-Since` earlier than the record, and 400 `BAD_HEADER` for an `If-Unmodified-Since` in the future, writing nothing. `DELETE` SHALL ignore all four headers. Describe SHALL answer 304 to a matching `If-None-Match` or a not earlier `If-Modified-Since`.
+A record `GET` SHALL send `ETag`, a strong quoted tag that is the base64 of the sha256 of the id, a colon and `SystemModstamp`, and `Last-Modified`. `If-None-Match` matching and `If-Modified-Since` not earlier than the record SHALL answer 304 without a body. `PATCH` SHALL answer 412 `MATCH_PRECONDITION_FAILED` for a mismatched `If-Match` or an `If-None-Match` that matches, 412 `ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE` for an `If-Unmodified-Since` earlier than the record, and 400 `BAD_HEADER` for an `If-Unmodified-Since` in the future, writing nothing. `DELETE` SHALL ignore all four headers. Describe SHALL answer 304 to a matching `If-None-Match`; `If-Modified-Since` on describe SHALL be ignored because no metadata change time is stored. A present `If-None-Match` SHALL decide alone on `GET`.
 
 #### Scenario: Stale PATCH
 
