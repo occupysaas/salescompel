@@ -126,6 +126,17 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return "", err
 	}
+	if metadata.Recyclable(o) {
+		user, err := auditUser(ctx, db, p)
+		if err != nil {
+			return "", err
+		}
+		extra = maps.Clone(extra)
+		if extra == nil {
+			extra = map[string]any{}
+		}
+		stampCreate(user, extra)
+	}
 	if id == "" {
 		if id, err = recordid.New(o.Prefix); err != nil {
 			return "", dbError(err)
@@ -217,6 +228,18 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return err
 	}
+	var stamps []string
+	if o, e := p.Catalog.Object(object); e == nil && metadata.Recyclable(o) {
+		user, e := auditUser(ctx, db, p)
+		if e != nil {
+			return e
+		}
+		extra = maps.Clone(extra)
+		if extra == nil {
+			extra = map[string]any{}
+		}
+		stamps = stampUpdate(user, extra)
+	}
 	cols, values, casts, err := columns(p, object, data)
 	if err != nil {
 		return err
@@ -226,6 +249,7 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	for i, c := range cols {
 		sets = append(sets, fmt.Sprintf("%s=$%d%s", c, i+3, casts[i]))
 	}
+	sets = append(sets, stamps...)
 	if len(sets) == 0 {
 		sets = append(sets, "id=id")
 	}

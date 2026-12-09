@@ -50,7 +50,7 @@ func refreshCampaignCopies(ctx context.Context, db database, p Principal, person
 	if err != nil {
 		return dbError(err)
 	}
-	_, err = db.Exec(ctx, "UPDATE public.campaign_members SET ("+copyColumns+")=("+personCopyQuery(person)+")"+where, p.Tenant, id)
+	_, err = db.Exec(ctx, "UPDATE public.campaign_members SET ("+copyColumns+")=("+personCopyQuery(person)+"),system_modstamp=now()"+where, p.Tenant, id)
 	return dbError(err)
 }
 
@@ -98,7 +98,7 @@ func campaignPersonHook(person string) Hook {
 		}
 		if person == "Lead" {
 			// Both-id memberships already carry the contact's type, owner and copies.
-			if _, err := db.Exec(ctx, "UPDATE public.campaign_members SET lead_id=NULL WHERE tenant_id=$1 AND lead_id=$2 AND contact_id IS NOT NULL", p.Tenant, id); err != nil {
+			if _, err := db.Exec(ctx, "UPDATE public.campaign_members SET lead_id=NULL,system_modstamp=now() WHERE tenant_id=$1 AND lead_id=$2 AND contact_id IS NOT NULL", p.Tenant, id); err != nil {
 				return nil, dbError(err)
 			}
 		}

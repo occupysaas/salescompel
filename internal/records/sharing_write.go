@@ -117,7 +117,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 		return nil
 	}
 	var moved []string
-	err = db.QueryRow(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3 WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id),
+	err = db.QueryRow(ctx, `WITH moved AS (UPDATE `+contact.TableSQL()+` SET owner_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND account_id=$2 AND owner_id=$4 RETURNING id),
  removed_shares AS (DELETE FROM sc_sharing.shares s USING moved WHERE s.tenant_id=$1 AND s.record_id=moved.id)
  SELECT array_agg(id) FROM moved`, p.Tenant, id, newOwner, oldOwner).Scan(&moved)
 	if err != nil || len(moved) == 0 {
@@ -127,7 +127,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 	// committed while the transfer waited for its contact.
 	_, err = db.Exec(ctx, `WITH locked AS MATERIALIZED (
  SELECT id FROM public.campaign_members WHERE tenant_id=$1 AND contact_id=ANY($2) ORDER BY id FOR NO KEY UPDATE)
- UPDATE public.campaign_members m SET lead_or_contact_owner_id=$3 FROM locked
+ UPDATE public.campaign_members m SET lead_or_contact_owner_id=$3,system_modstamp=now() FROM locked
  WHERE m.tenant_id=$1 AND m.id=locked.id`, p.Tenant, moved, newOwner)
 	return dbError(err)
 }

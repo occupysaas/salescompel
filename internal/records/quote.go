@@ -106,7 +106,7 @@ func quoteBookMatchesOpportunity(book any, parentBook *string, lines bool) error
 
 func quoteAfter(ctx context.Context, db database, p Principal, op, id string, before, after map[string]any) error {
 	if after["IsSyncing"] == true && before["Pricebook2Id"] != after["Pricebook2Id"] {
-		if _, err := db.Exec(ctx, "UPDATE public.opportunities SET pricebook2_id=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, after["OpportunityId"], after["Pricebook2Id"]); err != nil {
+		if _, err := db.Exec(ctx, "UPDATE public.opportunities SET pricebook2_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id=$2", p.Tenant, after["OpportunityId"], after["Pricebook2Id"]); err != nil {
 			return dbError(err)
 		}
 	}

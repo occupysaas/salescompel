@@ -95,7 +95,11 @@ func campaignAfter(ctx context.Context, db database, p Principal, op, id string,
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(ctx, `INSERT INTO public.campaign_member_statuses(tenant_id,campaign_id,id,label,sort_order,is_default,has_responded)
- VALUES ($1,$2,$3,'Sent',1,true,false),($1,$2,$4,'Responded',2,false,true)`, p.Tenant, id, sent, responded)
+	user, err := auditUser(ctx, db, p)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, `INSERT INTO public.campaign_member_statuses(tenant_id,campaign_id,id,label,sort_order,is_default,has_responded,created_by_id,last_modified_by_id)
+ VALUES ($1,$2,$3,'Sent',1,true,false,$5,$5),($1,$2,$4,'Responded',2,false,true,$5,$5)`, p.Tenant, id, sent, responded, user)
 	return dbError(err)
 }

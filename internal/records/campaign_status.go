@@ -105,7 +105,7 @@ func campaignStatusBefore(ctx context.Context, db database, p Principal, op, id 
 	}
 	if value, given := data["IsDefault"]; given {
 		if value == true {
-			_, err := db.Exec(ctx, "UPDATE public.campaign_member_statuses SET is_default=false WHERE tenant_id=$1 AND campaign_id=$2 AND id<>$3 AND is_default", p.Tenant, s.campaign, id)
+			_, err := db.Exec(ctx, "UPDATE public.campaign_member_statuses SET is_default=false,system_modstamp=now() WHERE tenant_id=$1 AND campaign_id=$2 AND id<>$3 AND is_default", p.Tenant, s.campaign, id)
 			if err != nil {
 				return dbError(err)
 			}
@@ -148,7 +148,7 @@ func campaignStatusAfter(ctx context.Context, db database, p Principal, op, id s
 		return nil
 	}
 	campaign := data["CampaignId"].(string)
-	_, err := db.Exec(ctx, `UPDATE public.campaign_members SET has_responded=$4,first_responded_date=
+	_, err := db.Exec(ctx, `UPDATE public.campaign_members SET has_responded=$4,system_modstamp=now(),first_responded_date=
  CASE WHEN $4 THEN coalesce(first_responded_date,(now() AT TIME ZONE 'UTC')::date) END
  WHERE tenant_id=$1 AND campaign_id=$2 AND status=$3`, p.Tenant, campaign, data["Label"], data["HasResponded"])
 	if err != nil {

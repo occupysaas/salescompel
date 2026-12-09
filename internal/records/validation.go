@@ -87,6 +87,9 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	if err := refuseAuditFields(data); err != nil {
+		return err
+	}
 	for _, k := range keys {
 		v := data[k]
 		f, err := field(p, object, k)

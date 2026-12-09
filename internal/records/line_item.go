@@ -232,9 +232,9 @@ func rollUpOpportunity(ctx context.Context, db database, p Principal, id string)
 		return dbError(err)
 	}
 	if lines == 0 {
-		_, err = db.Exec(ctx, "UPDATE public.opportunities SET has_opportunity_line_item=false WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
+		_, err = db.Exec(ctx, "UPDATE public.opportunities SET has_opportunity_line_item=false,system_modstamp=now() WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
 	} else {
-		_, err = db.Exec(ctx, `UPDATE public.opportunities SET has_opportunity_line_item=true,amount=$3::numeric,
+		_, err = db.Exec(ctx, `UPDATE public.opportunities SET has_opportunity_line_item=true,amount=$3::numeric,system_modstamp=now(),
 			pricebook2_id=coalesce(pricebook2_id,(SELECT e.pricebook2_id FROM public.opportunity_line_items l
 				JOIN public.pricebook_entries e ON e.tenant_id=l.tenant_id AND e.id=l.pricebook_entry_id
 				WHERE l.tenant_id=$1 AND l.opportunity_id=$2 ORDER BY l.id LIMIT 1))

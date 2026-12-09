@@ -58,7 +58,7 @@ func writeLineMirror(ctx context.Context, db database, p Principal, target, pare
 	if target == "QuoteLineItem" {
 		q, o = id, source
 	}
-	_, err = db.Exec(ctx, "UPDATE public.quote_line_items SET opportunity_line_item_id=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, q, o)
+	_, err = db.Exec(ctx, "UPDATE public.quote_line_items SET opportunity_line_item_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id=$2", p.Tenant, q, o)
 	return dbError(err)
 }
 

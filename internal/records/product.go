@@ -70,7 +70,7 @@ func productAfter(ctx context.Context, db database, p Principal, op, id string, 
 	if err := lockProductEntries(ctx, db, p, id); err != nil {
 		return err
 	}
-	if _, err := db.Exec(ctx, `UPDATE public.pricebook_entries e SET name=pr.name,product_code=pr.product_code
+	if _, err := db.Exec(ctx, `UPDATE public.pricebook_entries e SET name=pr.name,product_code=pr.product_code,system_modstamp=now()
 		FROM public.products pr WHERE e.tenant_id=$1 AND e.product2_id=$2 AND pr.tenant_id=e.tenant_id AND pr.id=e.product2_id`, p.Tenant, id); err != nil {
 		return dbError(err)
 	}
@@ -79,7 +79,7 @@ func productAfter(ctx context.Context, db database, p Principal, op, id string, 
 	}
 	// A statement of its own: one that also waits for the locks would use an
 	// opportunity name it read before waiting.
-	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET product_code=pr.product_code,name=o.name||' '||pr.name
+	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET product_code=pr.product_code,name=o.name||' '||pr.name,system_modstamp=now()
 		FROM public.products pr,public.opportunities o WHERE l.tenant_id=$1 AND l.product2_id=$2
 		AND pr.tenant_id=l.tenant_id AND pr.id=l.product2_id AND o.tenant_id=l.tenant_id AND o.id=l.opportunity_id`, p.Tenant, id)
 	return dbError(err)
