@@ -3,7 +3,7 @@ jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: SalesCompel implemented candidate API
   version: 0.1.0
-  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. No Bulk API is provided; Metadata API deploy and retrieve cover a documented subset (see the Metadata API operations). Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands or the Metadata API subset, which queues jobs that a separate worker process applies. Search adds a SOSL subset and GET parameterizedSearch over readable fields of searchable objects, saved list view reads and candidate definition APIs, and FOR VIEW with recent records. Sharing and field security apply before visible search limits. Ranking is SalesCompel's own order, not Salesforce parity; explicit ORDER BY uses the requested order instead of relevance.
+  description: Object and field API names are case-insensitive; responses use canonical names. REST body duplicates use the last value; case-differing Composite fields reject. Text equality uses simple Unicode case mapping without normalization. ORDER BY defaults to nulls first in both directions and honors NULLS FIRST or NULLS LAST. Independent candidate contract, not Salesforce parity certification. Only the listed canonical paths are implemented. Provisioned bearer credentials and OAuth login/refresh are supported. Field policy, Unicode/nonblank validation, SOQL execution, own-user identity and tenant isolation remain server checks. Null/omission and the columns extension reflect existing candidate behavior. Query pagination uses nextRecordsUrl and the query locator route. The locked query error vocabulary is MALFORMED_QUERY, INVALID_FIELD, INVALID_TYPE, INVALID_QUERY_FILTER_OPERATOR, QUERY_TOO_COMPLICATED and INVALID_QUERY_LOCATOR; messages never echo query values. Bulk API 2.0 provides ingest and query jobs under /jobs; Metadata API deploy and retrieve cover a documented subset (see the Metadata API operations). Tenant-defined custom objects and typed fields (text, numbers, currency, percent, dates, checkboxes, picklists, email, phone, URL, lookup, master-detail and auto-number) are resolved from persistent metadata; values are exact decimals, never binary floating point. Compound Name and Address fields are read-only. Formula, roll-up summary, encrypted, geolocation and rich text definitions are stored, not enforced, and never described. Schema changes use operator CLI commands or the Metadata API subset, which queues jobs that a separate worker process applies. Search adds a SOSL subset and GET parameterizedSearch over readable fields of searchable objects, saved list view reads and candidate definition APIs, and FOR VIEW with recent records. Sharing and field security apply before visible search limits. Ranking is SalesCompel's own order, not Salesforce parity; explicit ORDER BY uses the requested order instead of relevance.
 servers:
   - url: /
 security:
@@ -545,7 +545,7 @@ paths:
     get:
       operationId: candidateLimits
       x-source: observed
-      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, not enforced (D30-26). Storage keys report 0 used (G30-07, design choice)."
+      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, not enforced (D30-26). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27)."
       responses:
         "200":
           description: Current candidate response
@@ -560,6 +560,575 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Limits"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest:
+    post:
+      operationId: candidateBulkIngestCreate
+      x-source: observed
+      description: "Creates an ingest job, Open. A multipart body (parts job as application/json, then content as text/csv) creates it with its upload and returns UploadComplete (D32-01)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobCreateRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/BulkMultipartCreate"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    get:
+      operationId: candidateBulkIngestList
+      x-source: observed
+      description: "Lists ingest jobs, 1,000 a page (D32-08). Follow nextRecordsUrl."
+      parameters:
+        - name: isPkChunkingEnabled
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: jobType
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: concurrencyMode
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: queryLocator
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Page of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest/{jobId}:
+    get:
+      operationId: candidateBulkIngestInfo
+      x-source: observed
+      description: "Job information with counts and timings (D32-05)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: candidateBulkIngestSetState
+      x-source: observed
+      description: "Closes (UploadComplete) or aborts (Aborted) the job (D32-06, D32-33)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobStateRequest"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: candidateBulkIngestDelete
+      x-source: observed
+      description: "Deletes a finished or aborted job (D32-32)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "204":
+          description: Deleted; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest/{jobId}/batches:
+    put:
+      operationId: candidateBulkIngestUpload
+      x-source: observed
+      description: "Uploads the job's CSV, once, while the job is Open (D32-09). Larger than 100 MB answers 413; another content type 409."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              $ref: "#/components/schemas/CsvDocument"
+      responses:
+        "201":
+          description: Accepted; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest/{jobId}/successfulResults:
+    get:
+      operationId: candidateBulkIngestSuccessful
+      x-source: observed
+      description: "Rows that were created or updated, with sf__Id and sf__Created ahead of the uploaded columns (D32-14). An Open job answers 204 with no body (D32-10)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: CSV; every header name and cell quoted for the two results files
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/CsvDocument"
+        "204":
+          description: The job has no upload yet; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest/{jobId}/failedResults:
+    get:
+      operationId: candidateBulkIngestFailed
+      x-source: observed
+      description: "Rows that failed, with sf__Id and sf__Error ahead of the uploaded columns (D32-15). An Open job answers 204 with no body (D32-10)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: CSV; every header name and cell quoted for the two results files
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/CsvDocument"
+        "204":
+          description: The job has no upload yet; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/ingest/{jobId}/unprocessedrecords:
+    get:
+      operationId: candidateBulkIngestUnprocessed
+      x-source: observed
+      description: "Rows not processed, in the upload format (D32-16). An Open job answers 204 with no body (D32-10)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: CSV; every header name and cell quoted for the two results files
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/CsvDocument"
+        "204":
+          description: The job has no upload yet; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/query:
+    post:
+      operationId: candidateBulkQueryCreate
+      x-source: observed
+      description: "Creates a query job; it is UploadComplete at once (D32-07)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryJobCreateRequest"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryJobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    get:
+      operationId: candidateBulkQueryList
+      x-source: observed
+      description: "Lists query jobs, 1,000 a page (D32-08). Follow nextRecordsUrl."
+      parameters:
+        - name: isPkChunkingEnabled
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: jobType
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: concurrencyMode
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: queryLocator
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Page of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryJobList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/query/{jobId}:
+    get:
+      operationId: candidateBulkQueryInfo
+      x-source: observed
+      description: "Query job information (D32-05)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryJobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: candidateBulkQuerySetState
+      x-source: observed
+      description: "Aborts the job (D32-33)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobStateRequest"
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryJobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: candidateBulkQueryDelete
+      x-source: observed
+      description: "Deletes a finished or aborted job (D32-32)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "204":
+          description: Deleted; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/jobs/query/{jobId}/results:
+    get:
+      operationId: candidateBulkQueryResults
+      x-source: observed
+      description: "Result rows as CSV, every header name and cell quoted (D32-26). maxRecords and locator page through them (D32-28)."
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+        - name: maxRecords
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+        - name: locator
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CSV page
+          headers:
+            Sforce-Locator:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: Locator of the next stretch, the text null after the last (D32-28).
+            Sforce-NumberOfRecords:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: Rows in this response.
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/CsvDocument"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -17816,6 +18385,116 @@ components:
       patternProperties:
         ^[A-Za-z][A-Za-z0-9]*$:
           $ref: "#/components/schemas/LimitEntry"
+    JobInfo:
+      description: Ingest job (D32-05). Shape observed 2026-12-09; contentUrl only while Open; the counts once the job has an upload.
+      type: object
+      additionalProperties: false
+      required: [id, operation, object, createdById, createdDate, systemModstamp, state, concurrencyMode, contentType, apiVersion]
+      properties:
+        id: {type: string, minLength: 1}
+        operation: {type: string, minLength: 1}
+        object: {type: string, minLength: 1}
+        createdById: {type: [string, "null"]}
+        createdDate: {type: string, minLength: 1}
+        systemModstamp: {type: string, minLength: 1}
+        state: {type: string, enum: [Open, UploadComplete, InProgress, JobComplete, Failed, Aborted]}
+        concurrencyMode: {type: string, const: Parallel}
+        contentType: {type: string, const: CSV}
+        apiVersion: {type: number}
+        jobType: {type: string, enum: [V2Ingest, V2Query]}
+        lineEnding: {type: string, enum: [LF, CRLF]}
+        columnDelimiter: {type: string, enum: [BACKQUOTE, CARET, COMMA, PIPE, SEMICOLON, TAB]}
+        numberRecordsProcessed: {type: integer}
+        retries: {type: integer}
+        totalProcessingTime: {type: integer}
+        errorMessage: {type: string}
+        isPkChunkingSupported: {type: boolean}
+        externalIdFieldName: {type: string, minLength: 1}
+        contentUrl: {type: string, minLength: 1}
+        numberRecordsFailed: {type: integer}
+        apiActiveProcessingTime: {type: integer}
+        apexProcessingTime: {type: integer}
+        assignmentRuleId: {type: string}
+    QueryJobInfo:
+      description: Query job (D32-05). Shape observed 2026-12-09.
+      type: object
+      additionalProperties: false
+      required: [id, operation, object, createdById, createdDate, systemModstamp, state, concurrencyMode, contentType, apiVersion]
+      properties:
+        id: {type: string, minLength: 1}
+        operation: {type: string, minLength: 1}
+        object: {type: string, minLength: 1}
+        createdById: {type: [string, "null"]}
+        createdDate: {type: string, minLength: 1}
+        systemModstamp: {type: string, minLength: 1}
+        state: {type: string, enum: [Open, UploadComplete, InProgress, JobComplete, Failed, Aborted]}
+        concurrencyMode: {type: string, const: Parallel}
+        contentType: {type: string, const: CSV}
+        apiVersion: {type: number}
+        jobType: {type: string, enum: [V2Ingest, V2Query]}
+        lineEnding: {type: string, enum: [LF, CRLF]}
+        columnDelimiter: {type: string, enum: [BACKQUOTE, CARET, COMMA, PIPE, SEMICOLON, TAB]}
+        numberRecordsProcessed: {type: integer}
+        retries: {type: integer}
+        totalProcessingTime: {type: integer}
+        errorMessage: {type: string}
+        isPkChunkingSupported: {type: boolean}
+    JobList:
+      type: object
+      additionalProperties: false
+      required: [done, records]
+      properties:
+        done: {type: boolean}
+        nextRecordsUrl: {type: [string, "null"]}
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobInfo"
+    QueryJobList:
+      type: object
+      additionalProperties: false
+      required: [done, records]
+      properties:
+        done: {type: boolean}
+        nextRecordsUrl: {type: [string, "null"]}
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueryJobInfo"
+    JobCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [object, operation]
+      properties:
+        object: {type: string, minLength: 1}
+        operation: {type: string, enum: [insert, update, upsert, delete, hardDelete]}
+        externalIdFieldName: {type: string, minLength: 1}
+        contentType: {type: string}
+        columnDelimiter: {type: string, enum: [BACKQUOTE, CARET, COMMA, PIPE, SEMICOLON, TAB]}
+        lineEnding: {type: string, enum: [LF, CRLF]}
+        assignmentRuleId: {type: string}
+    QueryJobCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [operation, query]
+      properties:
+        operation: {type: string, enum: [query, queryAll]}
+        query: {type: string, minLength: 1}
+        contentType: {type: string}
+        columnDelimiter: {type: string, enum: [BACKQUOTE, CARET, COMMA, PIPE, SEMICOLON, TAB]}
+        lineEnding: {type: string, enum: [LF, CRLF]}
+    JobStateRequest:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state: {type: string, enum: [UploadComplete, Aborted]}
+    CsvDocument:
+      type: string
+      description: CSV text, UTF-8, with the job's delimiter and line ending.
+    BulkMultipartCreate:
+      type: string
+      description: multipart/form-data with the part job (application/json, a JobCreateRequest) followed by the part content (text/csv) (D32-01).
     PartnerSoapDocument:
       type: string
       description: SOAP 1.1 envelope in the partner API namespace (urn:partner.soap.sforce.com).

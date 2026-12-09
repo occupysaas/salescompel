@@ -15,7 +15,12 @@ import {
   plan30Sources,
 } from "./candidate-openapi-inventory-plan30.ts";
 
-const expected = [...earlier, ...plan30Expected];
+import {
+  plan32Expected,
+  plan32Sources,
+} from "./candidate-openapi-inventory-plan32.ts";
+
+const expected = [...earlier, ...plan30Expected, ...plan32Expected];
 
 const doc = async (): Promise<Record<string, any>> =>
   loadCandidateOpenAPI() as Promise<Record<string, any>>;
@@ -32,7 +37,9 @@ test("candidateContractInventory", async () => {
   assert.deepEqual(d.servers, [{ url: "/" }]);
   const actual = Object.entries(d.paths).flatMap(([path, p]) =>
     Object.entries(p as Record<string, Record<string, unknown>>)
-      .filter(([method]) => ["get", "post", "patch", "delete"].includes(method))
+      .filter(([method]) =>
+        ["get", "post", "put", "patch", "delete"].includes(method),
+      )
       .map(([method, op]) => [path, method, op.operationId]),
   );
   assert.deepEqual(actual.sort(), structuredClone(expected).sort());
@@ -89,6 +96,10 @@ test("candidateContractProvenance", async () => {
       )
     ) {
       assert.equal(d.paths[path][method]["x-source"], "observed");
+      continue;
+    }
+    if (plan32Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan32Sources[path]);
       continue;
     }
     if (plan30Sources[path]) {
