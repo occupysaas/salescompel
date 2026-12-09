@@ -104,3 +104,47 @@ func TestAdoptPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateObjectSkipsAdoptedPrefix(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "skip"
+	seed(t, p, tenant)
+	a, e := CreateObject(ctx, p, tenant, ObjectInput{Name: "A__c", Label: "A", PluralLabel: "As"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	b, e := CreateObject(ctx, p, tenant, ObjectInput{Name: "B__c", Label: "B", PluralLabel: "Bs"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if a.Prefix != "a00" || b.Prefix != "a01" {
+		t.Fatalf("%s %s", a.Prefix, b.Prefix)
+	}
+	// Adopt the prefix the next allocation would have produced (a02), then
+	// leave a gap by adopting a far prefix on A.
+	tx, e := p.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ok, why, e := AdoptPrefix(ctx, tx, tenant, "B__c", "a02"); e != nil || !ok {
+		t.Fatalf("%v %q %v", ok, why, e)
+	}
+	if ok, why, e := AdoptPrefix(ctx, tx, tenant, "A__c", "a0X"); e != nil || !ok {
+		t.Fatalf("%v %q %v", ok, why, e)
+	}
+	if e = tx.Commit(ctx); e != nil {
+		t.Fatal(e)
+	}
+	seen := map[string]bool{"a02": true, "a0X": true}
+	for _, n := range []string{"C__c", "D__c"} {
+		o, e := CreateObject(ctx, p, tenant, ObjectInput{Name: n, Label: n, PluralLabel: n + "s"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if seen[o.Prefix] {
+			t.Fatalf("%s reused %s", n, o.Prefix)
+		}
+		seen[o.Prefix] = true
+	}
+}

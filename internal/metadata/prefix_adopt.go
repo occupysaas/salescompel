@@ -21,7 +21,7 @@ var SalesforcePrefixes = map[string]string{
 	"GroupMember": "011", "PermissionSet": "0PS", "PermissionSetAssignment": "0Pa",
 	"ObjectPermissions": "110", "FieldPermissions": "01k",
 	"AccountShare": "00r", "OpportunityShare": "00t", "ContactShare": "03s",
-	"OpportunityStage": "01J", "LeadStatus": "01g", "RecordType": "012",
+	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012",
 }
 
 func validPrefixShape(p string) bool {
@@ -39,7 +39,8 @@ func validPrefixShape(p string) bool {
 // AdoptPrefix gives an empty custom object the source org's key prefix. It
 // returns (true, "", nil) when the prefix changed, or (false, reason, nil)
 // with reason object-not-custom, object-has-records, prefix-taken or
-// prefix-invalid. The caller holds pg_advisory_xact_lock(CatalogLock).
+// prefix-invalid. The caller holds pg_advisory_xact_lock(CatalogLock) and
+// must bump the catalog revision (BumpRevisionTx) after a change.
 func AdoptPrefix(ctx context.Context, tx pgx.Tx, tenant, object, prefix string) (bool, string, error) {
 	var id, schema, table, current string
 	var standard bool
