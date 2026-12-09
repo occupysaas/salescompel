@@ -15,9 +15,7 @@ import { resolve, dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
-import { metadataSteps } from "./candidate-metadata-steps.ts";
-import { dryRunSteps } from "./candidate-dry-run.ts";
-import { extractSteps } from "./candidate-extract.ts";
+import { laterOauthSteps } from "./candidate-acceptance-oauth-steps.ts";
 export {
   gateIDs,
   type GateID,
@@ -196,9 +194,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "quotes/jsforce-lines",
     "quotes/cli-sync",
     "quotes/python-mirror",
-    ...metadataSteps,
-    ...dryRunSteps,
-    ...extractSteps,
+    ...laterOauthSteps,
     "search/admin",
     "search/restricted",
     "search/security",

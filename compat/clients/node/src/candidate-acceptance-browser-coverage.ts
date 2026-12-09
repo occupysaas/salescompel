@@ -14,6 +14,9 @@ export const connectedBrowserCoverage = [
   "quote journey iw",
   "record type journey en_US",
   "record type journey iw",
+  ...["en_US", "fr", "de", "pt_BR", "iw"].map(
+    (locale) => `recycle-bin journey ${locale}`,
+  ),
   "application starts light when the browser prefers dark",
   "application Save hover contrast light",
   "application Save hover contrast dark",

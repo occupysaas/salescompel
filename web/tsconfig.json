@@ -24,6 +24,7 @@
     "test/search.spec.ts",
     "test/reports.spec.ts",
     "test/leads.spec.ts",
+    "test/recycle-bin.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }
