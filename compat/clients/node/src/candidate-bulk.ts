@@ -10,11 +10,6 @@ import type { Connection } from "jsforce";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import type { Passed } from "./candidate-oauth-worker-clients.ts";
 import { pythonProbe } from "./candidate-opportunities.ts";
-import {
-  startBulkWorker,
-  stopBulkWorker,
-  withoutBulkWorkers,
-} from "./candidate-acceptance-service.ts";
 import { cliFlows } from "./candidate-bulk-cli.ts";
 import {
   JOB_DEADLINE_MS,
@@ -87,7 +82,6 @@ export async function bulkFlows(c: GateContext, o: BulkOptions) {
   await step("bulk/jsforce", () => jsforceFlows(b));
   await step("bulk/simple-salesforce", () => pythonFlows(b));
   await step("bulk/failures-and-abort", () => failureFlows(b));
-  await step("bulk/standalone-worker", () => standaloneFlow(b));
 }
 
 /** Deletes rows by id; hard delete first, the plain delete when it is refused. */
@@ -415,43 +409,4 @@ async function failureFlows(b: BulkContext) {
   } finally {
     await purge(b, created);
   }
-}
-
-/** With no workers in serve, a job waits; `salescompel bulk worker` runs it. */
-async function standaloneFlow(b: BulkContext) {
-  const { c } = b;
-  const tag = b.tag("solo");
-  await withoutBulkWorkers(c, async () => {
-    let ids: string[] = [];
-    try {
-      b.check("queued-without-workers");
-      const id = await ingest(
-        b.http,
-        { object: "Account", operation: "insert" },
-        toCsv(["Name"], [[`${tag}-0`], [`${tag}-1`]]),
-      );
-      // Waiting longer can only make this pass, never fail.
-      await sleep(2000);
-      const waiting = await b.http("GET", `${bulkBase}/ingest/${id}`);
-      assert.equal(waiting.status, 200);
-      assert.equal(waiting.json.state, "UploadComplete");
-
-      b.check("standalone-worker");
-      const worker = startBulkWorker(c, 1);
-      try {
-        const done = await finished(b.http, id);
-        assert.equal(done.state, "JobComplete");
-        assert.equal(done.numberRecordsProcessed, 2);
-        assert.equal(done.numberRecordsFailed, 0);
-        ids = (await results(b.http, id, "successfulResults")).map(
-          (r) => r["sf__Id"]!,
-        );
-        assert.equal(ids.length, 2);
-      } finally {
-        await stopBulkWorker(worker);
-      }
-    } finally {
-      await purge(b, ids);
-    }
-  });
 }

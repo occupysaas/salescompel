@@ -17,7 +17,13 @@ export function failureNote(step: string, check: string, error: unknown) {
     (typeof v === "string" && /^[A-Za-z0-9_]{1,64}$/.test(v))
       ? String(v)
       : "";
-  const codes = [e.errorCode, e.statusCode, e.code, e.exit]
+  // A bare Error("PROCESS") carries its code word as the message; any other
+  // message may hold a value and stays out.
+  const word =
+    typeof e.message === "string" && /^[A-Z_]{2,32}$/.test(e.message)
+      ? e.message
+      : "";
+  const codes = [e.errorCode, e.statusCode, e.code, e.exit, word]
     .map(safe)
     .filter(Boolean);
   return `Bulk ${step} check ${check}: ${codes.join(" ") || "failed"}`;

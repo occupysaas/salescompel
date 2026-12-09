@@ -27,6 +27,14 @@ test("failure notes hold only the step, the check and a code", () => {
     failureNote("s", "c", new Error("a value")),
     "Bulk s check c: failed",
   );
+  assert.equal(
+    failureNote("s", "c", new Error("Acme")),
+    "Bulk s check c: failed",
+  );
+  assert.equal(
+    failureNote("s", "c", new Error("PREREQUISITE")),
+    "Bulk s check c: PREREQUISITE",
+  );
 });
 
 test("CSV cells with delimiters, quotes, newlines and multibyte text round-trip", () => {
