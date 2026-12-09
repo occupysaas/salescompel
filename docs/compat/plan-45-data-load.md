@@ -1,0 +1,195 @@
+# Plan 45 — Data load: observation and decisions
+
+Status: 2026-12-09. Task 1 (observation record) of Plan 45; design in the
+[spec](../superpowers/specs/2026-12-09-plan-45-data-load-design.md). Roadmap
+issue [#35](https://github.com/occupysaas/salescompel/issues/35).
+
+## Summary
+
+Raw REST requests were sent to a disposable Base Edition trial org (API 68.0,
+no Apex) with the Salesforce CLI used only as an HTTP client (`sf api request
+rest`); no CLI, plugin, Data Loader or source-deploy-retrieve source was read
+([CLEAN_ROOM.md](../../CLEAN_ROOM.md)). The org had no Account, Opportunity,
+Campaign, Attachment or ContentDocument records before the run, and holds none
+after it: every record created for these probes (attachment, content
+documents with their versions and links, opportunity, campaign, accounts) was
+deleted at the end and the counts were checked to be zero. Deleted records may
+still sit in the org's recycle bin.
+
+The running user is a System Administrator. Two of the settings under test were
+not available:
+
+- "Set Audit Fields upon Record Creation" is not enabled. The "without the
+  permission" case is observed; the "with" case is `documented` (G45-02).
+- The org has no inactive user and no spare user license to create one, and
+  deactivating a user is a change to the org that this step does not make. The
+  inactive-owner case is `documented` for both settings (G45-03).
+
+Public release notes could not be read from this session; the release-note
+review is therefore not done (G45-01).
+
+No org id, instance host, username, user id, record id or token appears here.
+IDs are written `<id>`; raw outputs stay outside the repository.
+
+Every row is one of:
+
+- `observed`: seen in a response from the reference org.
+- `documented`: a public page or recollection of one states it.
+- `assumed`: inferred. A gap says what would settle it.
+
+## Observation (2026-12-09)
+
+### Audit fields on insert (without "Set Audit Fields")
+
+| Request | Response | Status |
+| --- | --- | --- |
+| `POST sobjects/Account` with `CreatedDate` | HTTP 400, errorCode `INVALID_FIELD_FOR_INSERT_UPDATE`, `fields: ["CreatedDate"]`, message "Unable to create/update fields: CreatedDate. Please check the security settings of this field and verify that it is read/write for your profile or permission set." | observed |
+| Same with `CreatedById` | Same code and message shape, naming `CreatedById` | observed |
+| Same with `LastModifiedDate` | `INVALID_FIELD_FOR_INSERT_UPDATE` | observed |
+| `POST sobjects/ContentVersion` with `CreatedDate` | `INVALID_FIELD_FOR_INSERT_UPDATE` | observed |
+| `PATCH sobjects/Opportunity/<id>` with `SystemModstamp` | Same code, naming `SystemModstamp` (also refused on update) | observed |
+| `POST sobjects/Account` with `Id` | HTTP 400, `INVALID_FIELD`, message "The Id field should not be specified in the sobject data." | observed |
+| Plain insert: `CreatedDate`, `LastModifiedDate`, `SystemModstamp` | All three equal, in the form `2026-12-09T22:11:17.000+0000` | observed |
+| With the permission: which of `CreatedDate`, `CreatedById`, `LastModifiedDate`, `LastModifiedById` are accepted, what `SystemModstamp` becomes | Documented: all four are accepted on insert only, not on update; `SystemModstamp` is the real insert time; a `CreatedDate` in the future is refused | documented (G45-02) |
+
+The SalesCompel normal-path refusal (D30-06) already uses the same code. Load
+mode should match that code and message shape when it refuses and, when it
+accepts, keep `SystemModstamp` as the load time.
+
+### Inactive owners
+
+| Case | Result | Status |
+| --- | --- | --- |
+| Insert with `OwnerId` of an active standard user | 201 | observed |
+| `OwnerId` naming an inactive user, without "Update Records with Inactive Owners" | Documented: `INVALID_CROSS_REFERENCE_KEY` ("owner cannot be blank or inactive" style message) | documented (G45-03) |
+| Same with the permission | Documented: accepted | documented (G45-03) |
+
+### ContentVersion, ContentDocument and ContentDocumentLink
+
+Request bodies were JSON with a base64 `VersionData` (the 11-byte text `hello
+world`). Multipart create was not tried (G45-04).
+
+| Fact | Observed |
+| --- | --- |
+| Insert `ContentVersion` with `Title`, `PathOnClient`, `VersionData` and no `ContentDocumentId` | 201 `{"id":"068…","success":true,"errors":[]}`. A `ContentDocument` (prefix `069`) is created automatically |
+| Version fields | `FileType` `TEXT`, `FileExtension` `txt` (both derived from `PathOnClient`), `ContentSize` 11, `VersionNumber` `"1"` (string), `IsLatest` true, `IsMajorVersion` true, `ContentUrl` null, `ReasonForChange` null |
+| `Checksum` | `5eb63bbbe01eeed093cb22bb8f5acdc3`: the lowercase hex MD5 of the bytes (`md5sum` of the same input gives the same value) |
+| Document fields | `Title` from the version, `FileType`, `FileExtension`, `ContentSize` copied, `LatestPublishedVersionId` the new version, `ParentId` null, `OwnerId` the inserting user |
+| Links created with no `FirstPublishLocationId` | One `ContentDocumentLink` to the owner: `ShareType` `I`, `Visibility` `AllUsers`. `FirstPublishLocationId` reads back as the owner's user ID |
+| Links created with `FirstPublishLocationId` = an account | Two links: the owner (`I`, `AllUsers`) and the account (`I`, `InternalUsers`). So `I` is the stored `ShareType` even for a record, not `V` |
+| Second `ContentVersion` with `ContentDocumentId` and the same `PathOnClient` | 201; `VersionNumber` `"2"`, `IsLatest` true; the first becomes `IsLatest` false; the document's `LatestPublishedVersionId` and `Title` move to the new version |
+| Enhanced note: version with `PathOnClient` `x.snote` and HTML `VersionData` | `FileType` `SNOTE`, `FileExtension` `snote`, `ContentSize` the byte length, `Checksum` MD5. The same document ID is readable as `ContentNote` with `Title`, `TextPreview` (tags stripped) and `FileType` `SNOTE` |
+| `GET sobjects/ContentVersion/<id>/VersionData` | 200, body the raw bytes, `content-type: application/octetstream` (sic, not `application/octet-stream`), `x-content-type-options: nosniff`, no `Content-Disposition` header |
+| Insert `Attachment` with `Name`, `ParentId` (account), `ContentType`, base64 `Body` | 201 `{"id":"00P…"}`. Read back: `BodyLength` 11, `ContentType` as sent, `IsPrivate` false, `Description` null, `OwnerId` the user |
+| `GET sobjects/Attachment/<id>/Body` | 200, the raw bytes, `content-type` equal to the stored `ContentType` (`text/plain`), `nosniff` |
+| `Attachment` describe | Prefix `00P`; fields `Id`, `IsDeleted`, `ParentId`, `Name`, `IsPrivate`, `ContentType`, `BodyLength`, `Body`, `OwnerId`, the four audit fields, `SystemModstamp`, `Description` |
+| Deleting a `ContentDocument` | 204; its versions and links go with it |
+
+### Opportunity history and campaign member statuses
+
+| Fact | Observed |
+| --- | --- |
+| Insert opportunity (stage `Prospecting`, amount 1000) | One `OpportunityHistory` row at once: `StageName` `Prospecting`, `Amount` 1000, `CloseDate` as sent, `Probability` 0, `ForecastCategory` `Closed` (this org's stage values; a trial with default stages would be expected to differ, so only the one-row-on-create fact is relied on) |
+| `PATCH` stage to `Closed Won` and amount to 2000 | A second history row: `Closed Won`, 2000, `Probability` 100, `ForecastCategory` `Closed`. `CloseDate` became the current date (Salesforce moves the close date of a newly closed opportunity to today, even though the request did not name it) |
+| `POST sobjects/OpportunityHistory` | HTTP 400 `CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY`, "entity type cannot be inserted: Opportunity History". So only load mode can insert it |
+| `OpportunityHistory` has `IsClosed` / `IsWon` | No: `INVALID_FIELD` when queried. They exist on `Opportunity` only |
+| Insert campaign | Two `CampaignMemberStatus` rows at once: `Sent` (`IsDefault` true, `HasResponded` false, `SortOrder` 1) and `Responded` (`IsDefault` false, `HasResponded` true, `SortOrder` 2) |
+
+### Key prefixes
+
+From `GET sobjects` (API 68.0, `keyPrefix`), for the standard objects
+SalesCompel has or this plan adds:
+
+| Object | Prefix | Object | Prefix |
+| --- | --- | --- | --- |
+| Account | `001` | Product2 | `01t` |
+| Contact | `003` | Pricebook2 | `01s` |
+| Lead | `00Q` | PricebookEntry | `01u` |
+| Opportunity | `006` | User | `005` |
+| OpportunityLineItem | `00k` | Profile | `00e` |
+| OpportunityContactRole | `00K` | UserRole | `00E` |
+| OpportunityHistory | `008` | Group (queues, groups) | `00G` |
+| Campaign | `701` | Task | `00T` |
+| CampaignMember | `00v` | Event | `00U` |
+| CampaignMemberStatus | `01Y` | Case | `500` |
+| Attachment | `00P` | Note (classic, Plan 40) | `002` |
+| ContentDocument | `069` | ContentVersion | `068` |
+| ContentNote | `069` (same as ContentDocument) | ContentDocumentLink | `06A` |
+| Order | `801` | Organization | `00D` |
+
+Collisions to remember: `OpportunityPartner`, `AccountPartner` and `Partner`
+all use `00I`; `LeadStatus` and `OpportunityStage` both use `01J`;
+`ContentNote` shares `069`. The prefix test must therefore be keyed on the
+objects SalesCompel has, not on a global prefix-to-object map. Quote
+(`0Q0`) and QuoteLineItem (`0QL`) are not enabled in this org and are
+`documented` only.
+
+## Decisions
+
+Copied from the spec's designer's calls; the builder revises a row only by
+adding a dated note below it.
+
+| # | Decision |
+| --- | --- |
+| D45-01 | CLI only (`salescompel import load`), no web page to run a load. |
+| D45-02 | Source IDs become SalesCompel record IDs when the prefix matches and the ID is free; custom objects adopt the source prefix when they have no records; otherwise IDs are remapped and reported. Old-ID translation for remapped rows is a gap. |
+| D45-03 | A rerun skips already-loaded rows; it never updates them (no deltas). |
+| D45-04 | Objects without a source `Id` column are refused, since they can't be made idempotent. |
+| D45-05 | Unmatched source users are created inactive with no login; matched by username, then unique email; a mapping file overrides. Queues as owners map to the `--as` user. |
+| D45-06 | Audit fields come from the source ("Set Audit Fields" behavior); provenance lives in the ID map and run tables, not in extra record columns. |
+| D45-07 | Each hook declares keep, skip or defer; history rows, default campaign statuses and quote line mirroring are skipped; totals are deferred and recomputed once per parent. |
+| D45-08 | Unresolved nillable references are nulled with a warning; unresolved required references fail the row. |
+| D45-09 | Plan 45 adds Attachment, ContentDocument, ContentVersion and ContentDocumentLink with blob storage, blob download, base64 REST create and a read-only Notes & Attachments related list. Classic `Note` stays with Plan 40; enhanced notes come through ContentVersion. |
+| D45-10 | A blocked dry run needs `--accept-blockers`; invalid input never loads. |
+| D45-11 | Exit codes 0, 4, 2, 3, 5 and 1. |
+| D45-12 | The load deploys the input's metadata first unless `--skip-metadata`. |
+
+Notes from the observation that bear on these calls:
+
+- D45-07: confirmed that Salesforce writes the history row on create and on
+  stage or amount change, and the default `Sent` and `Responded` statuses on
+  campaign create, so skipping both on load and loading the source rows as data
+  matches what a Salesforce load with its own history would hold.
+- D45-09: `Checksum` is MD5 hex; `FileType`/`FileExtension` derive from
+  `PathOnClient`; the VersionData download content type is the literal
+  `application/octetstream`; `ShareType` is `I` for the owner link and for a
+  first-publish record link.
+
+## Hook load table
+
+Initial classification from the spec. The builder confirms each against the
+code in Task 3 and finalizes the table there.
+
+| Hook | Effect | Load |
+| --- | --- | --- |
+| Opportunity | writes an `OpportunityHistory` row on create and on stage/amount changes | **skip** the history row (source `OpportunityHistory` loads as data); keep stage-derived values (probability, forecast category, `IsClosed`, `IsWon`) only when the source row leaves them blank |
+| Campaign | creates default `CampaignMemberStatus` rows "Sent" and "Responded" | **skip** (source statuses load as data); hierarchy checks keep |
+| CampaignMember, Contact, Lead campaign totals | recount campaign totals | **defer** to one recount per campaign |
+| OpportunityLineItem, QuoteLineItem totals | roll amounts up to the parent | **defer** to one recompute per parent |
+| Quote / QuoteLineItem sync | mirrors lines between a synced quote and its opportunity | **skip** (both sides load as data); keep the `SyncedQuoteId` link |
+| Product2, PricebookEntry | standard price entry rules | keep |
+| Lead | conversion and status rules | keep validation, skip conversion side effects |
+| OpportunityContactRole | primary-role invariant | keep |
+
+## Gaps
+
+| # | Gap | What would settle it |
+| --- | --- | --- |
+| G45-01 | Salesforce release notes since Plan 32 for Set Audit Fields, inactive owners, ContentVersion/ContentDocumentLink and Attachment were not read (no web access from this session) | A person reads the Winter, Spring and Summer notes for those four topics and adds rows here |
+| G45-02 | "Set Audit Fields upon Record Creation" not enabled in the reference org; accepted-field list and `SystemModstamp` behavior are documented, not observed | Enable the setting and permission in Setup, repeat the audit-field inserts |
+| G45-03 | No inactive user in the reference org; inactive-owner behavior with and without "Update Records with Inactive Owners" is documented, not observed | Deactivate a test user, enable the permission, repeat |
+| G45-04 | Multipart create of ContentVersion/Attachment not tried and not built | Observe the multipart request shape |
+| G45-05 | Old-ID translation for remapped rows | Plan 45 follow-up |
+| G45-06 | App upload and edit of files and notes; the app has a read-only related list | Follow-up plan |
+| G45-07 | `ContentNote` as a SOQL/REST view over SNOTE versions (observed in Salesforce, not built) | Follow-up |
+| G45-08 | Classic `Note` until Plan 40 merges | Plan 40 |
+| G45-09 | `ShareType` semantics beyond storing the value (V, C, I) | Observe access differences between `V`, `C` and `I` |
+| G45-10 | S3 blob storage (Postgres behind an interface, as Plan 32 bulkstore) | Recorded follow-up |
+| G45-11 | Load page in the app | Recorded follow-up |
+| G45-12 | `OpportunityHistory` probability and forecast values in the observed row look like a trial default stage set; stage-derived values on load follow SalesCompel's own stage table | Compare with an org using default stages |
+| G45-13 | Quote (`0Q0`) and QuoteLineItem (`0QL`) prefixes are not enabled in the reference org | Org with Quotes enabled |
+
+## Evidence
+
+Placeholder: Task 5 records the CI run that proves Plan 45 (URL, jobs, and the
+commit it ran on).
