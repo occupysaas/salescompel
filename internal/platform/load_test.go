@@ -271,8 +271,12 @@ func (f *loadFixture) failDeploys() {
 			END IF;
 			RETURN NEW;
 		END $$`)
+	f.exec("REVOKE EXECUTE ON FUNCTION sc_catalog.fail_deploy() FROM PUBLIC")
 	f.exec("CREATE TRIGGER fail_deploy BEFORE INSERT ON sc_catalog.fields FOR EACH ROW WHEN (NEW.tenant_id='" + f.p.Tenant + "') EXECUTE FUNCTION sc_catalog.fail_deploy()")
-	f.t.Cleanup(func() { f.s.pool.Exec(context.Background(), "DROP TRIGGER IF EXISTS fail_deploy ON sc_catalog.fields") })
+	f.t.Cleanup(func() {
+		f.s.pool.Exec(context.Background(), "DROP TRIGGER IF EXISTS fail_deploy ON sc_catalog.fields")
+		f.s.pool.Exec(context.Background(), "DROP FUNCTION IF EXISTS sc_catalog.fail_deploy()")
+	})
 }
 
 func TestLoadDeployFailure(t *testing.T) {

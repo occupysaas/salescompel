@@ -317,6 +317,7 @@ export type ReportObject = {
 export type LoadReport = {
   format: string;
   version: number;
+  run: string;
   state: string;
   phases: { name: string; state: string }[];
   objects: ReportObject[];

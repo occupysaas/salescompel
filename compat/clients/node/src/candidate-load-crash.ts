@@ -38,12 +38,14 @@ export async function loadCrashFlows(
   assert.notEqual(first.exit, 0, "the killed run did not finish");
   const partial = await rowCounts(t);
   assert.ok(partial.Contact >= 400, "committed chunks stay");
+  const runId = async (n: number) => (await readReport(out(n))).run;
   // 2. Resumed, then killed again at the first files progress line. A
   // machine fast enough to finish before the signal lands just completes.
   const second = await loadUntil(c, t, i, i.clean, out(2), FIRST_FILES);
+  assert.equal(await runId(2), await runId(1), "the second run resumed");
   assert.ok(
-    second.progress.includes("phase records done") || !second.killed,
-    "the second run resumed after the records phase",
+    !/^phase (dry-run|users) done$/m.test(second.progress),
+    "finished phases were skipped",
   );
   // 3. Resumed to the end.
   const done = await loadOnce(c, t, i, i.clean, out(3));
@@ -51,6 +53,7 @@ export async function loadCrashFlows(
     done.complete && done.exit === 0,
     `final run exit ${done.exit}: ${firstLine(done.stderr)}`,
   );
+  assert.equal(await runId(3), await runId(1), "the last run resumed too");
   assertCleanReport(await readReport(out(3)), "resumed load");
   assert.deepEqual(
     await rowCounts(t),

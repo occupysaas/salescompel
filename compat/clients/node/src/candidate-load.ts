@@ -167,7 +167,7 @@ export async function extractLoadFlows(
   await loadFlows(c, o);
 }
 
-async function loadFlows(
+export async function loadFlows(
   c: GateContext,
   o: { passed: Passed; admin: { accessToken?: string | null } },
 ) {
@@ -221,8 +221,8 @@ async function loadClean(
     r.complete && r.exit === 0,
     `load exit ${r.exit}: ${firstLine(r.stderr)}`,
   );
-  assertCleanReport(await readReport(out), "clean load");
   const report = await readReport(out);
+  assertCleanReport(report, "clean load");
   assert.ok(
     report.files.deduped >= 1,
     "identical attachment bytes stored once",

@@ -70,7 +70,11 @@ export async function filesRestFlows(
   const python = await pythonProbe(c, t.token, "--files-rest", {
     COMPAT_PROBE_BODY: JSON.stringify({ parent }),
   });
-  assert.equal(python.error, undefined, "python files probe");
+  assert.equal(
+    python.error,
+    undefined,
+    `python files probe: ${python.error} ${python.status}`,
+  );
   assert.deepEqual(
     {
       queried: python.queried,

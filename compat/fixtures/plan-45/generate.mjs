@@ -131,8 +131,8 @@ function build(extraAccount) {
     let amount = 1000 + i;
     if (i <= 10) {
       const q1 = i, q2 = 2;
-      lines.push([id18("00k", "LI", i * 2 - 1), oid, entries[0], q1, 100]);
-      lines.push([id18("00k", "LI", i * 2), oid, entries[1], q2, 40]);
+      lines.push([id18("00k", "LI", i * 2 - 1), oid, entries[0], q1, 100, q1 * 100]);
+      lines.push([id18("00k", "LI", i * 2), oid, entries[1], q2, 40, q2 * 40]);
       amount = q1 * 100 + q2 * 40;
       history.push([id18("008", "OH", i * 2 - 1), oid, "Prospecting", amount - 50, "2021-12-31", 10, "Pipeline", date(i, 10), users.seller]);
       history.push([id18("008", "OH", i * 2), oid, "Qualification", amount, "2021-12-31", 20, "Pipeline", date(i + 1, 10), users.seller]);
@@ -144,10 +144,9 @@ function build(extraAccount) {
     ["Id", "AccountId", "Name", "StageName", "CloseDate", "Amount", "Pricebook2Id", "OwnerId", "CreatedDate", "CreatedById"],
     opps,
   );
-  // No TotalPrice column: the record service refuses UnitPrice and TotalPrice
-  // together, as Salesforce does, and a load row keeps that rule (a gap for
-  // real exports, which carry both). The total is Quantity x UnitPrice.
-  files["OpportunityLineItem.csv"] = csv(["Id", "OpportunityId", "PricebookEntryId", "Quantity", "UnitPrice"], lines);
+  // Like a real export, each line has UnitPrice and TotalPrice; the load keeps
+  // the UnitPrice and computes the total.
+  files["OpportunityLineItem.csv"] = csv(["Id", "OpportunityId", "PricebookEntryId", "Quantity", "UnitPrice", "TotalPrice"], lines);
   files["OpportunityHistory.csv"] = csv(
     ["Id", "OpportunityId", "StageName", "Amount", "CloseDate", "Probability", "ForecastCategory", "CreatedDate", "CreatedById"],
     history,

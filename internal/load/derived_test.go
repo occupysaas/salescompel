@@ -103,3 +103,33 @@ func TestDerivedResume(t *testing.T) {
 		t.Fatalf("%d campaigns with totals, want %d", got, n)
 	}
 }
+
+// An export carries UnitPrice and TotalPrice together; the row loads with the
+// UnitPrice and the TotalPrice is reported as ignored. A row with only a
+// TotalPrice keeps it.
+func TestLineItemTotalPriceDropped(t *testing.T) {
+	tt := newTestTenant(t)
+	std, product, entry, opp := sfID("01s000000000Tp1"), sfID("01t000000000Tp1"), sfID("01u000000000Tp1"), sfID("006000000000Tp1")
+	in, _ := writeCSVs(t, map[string]string{
+		"Pricebook2.csv":     "Id,Name,IsStandard\n" + std + ",Standard,true\n",
+		"Product2.csv":       "Id,Name,IsActive\n" + product + ",Widget,true\n",
+		"PricebookEntry.csv": "Id,Pricebook2Id,Product2Id,UnitPrice,IsActive\n" + entry + "," + std + "," + product + ",100,true\n",
+		"Opportunity.csv":    "Id,Name,StageName,CloseDate\n" + opp + ",Deal,Qualify,2030-12-31\n",
+		"OpportunityLineItem.csv": "Id,OpportunityId,PricebookEntryId,Quantity,UnitPrice,TotalPrice\n" +
+			sfID("00k000000000Tp1") + "," + opp + "," + entry + ",2,50,999\n" +
+			sfID("00k000000000Tp2") + "," + opp + "," + entry + ",2,,80\n",
+	})
+	l := tt.loader(in, "h", Options{})
+	tt.loadRefs(l)
+	c := tt.stepCounts(l, "OpportunityLineItem")
+	if c.Loaded != 2 || len(c.Failed) != 0 || len(c.IgnoredColumns) != 1 || c.IgnoredColumns[0] != "TotalPrice" {
+		t.Fatalf("counts %+v", c)
+	}
+	got := map[string]string{}
+	for _, r := range tt.query("SELECT Id,TotalPrice FROM OpportunityLineItem") {
+		got[r["Id"].(string)] = fmt.Sprint(r["TotalPrice"])
+	}
+	if got[sfID("00k000000000Tp1")] != "100" || got[sfID("00k000000000Tp2")] != "80" {
+		t.Fatalf("totals %v", got)
+	}
+}

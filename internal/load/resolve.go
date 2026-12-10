@@ -31,6 +31,10 @@ type rowShape struct {
 	deferred   map[string]bool
 	ignored    []string // stored fields the insert can't take
 	late       []column // deferred fields the insert can't take; pass 2 sets them
+	// priced: an OpportunityLineItem file with UnitPrice and TotalPrice
+	// columns. Salesforce takes either, and an export carries both, so a
+	// row with a UnitPrice drops its TotalPrice (computed from it).
+	unitCol, totalCol int
 }
 
 // systemColumns are read-only columns every export carries; dropping them
@@ -47,7 +51,7 @@ func silentlyDropped(f metadata.Field) bool {
 }
 
 func newRowShape(o metadata.Object, header []string, deferred []string) *rowShape {
-	s := &rowShape{object: o, idCol: -1, deletedCol: -1, deferred: map[string]bool{}, ignored: []string{}}
+	s := &rowShape{object: o, idCol: -1, deletedCol: -1, deferred: map[string]bool{}, ignored: []string{}, unitCol: -1, totalCol: -1}
 	for _, d := range deferred {
 		s.deferred[d] = true
 	}
@@ -71,6 +75,14 @@ func newRowShape(o metadata.Object, header []string, deferred []string) *rowShap
 				switch {
 				case records.LoadCreateable(o.Name, f) && !f.Compound():
 					s.cols = append(s.cols, column{i, f})
+					if o.Name == "OpportunityLineItem" {
+						switch f.Name {
+						case "UnitPrice":
+							s.unitCol = i
+						case "TotalPrice":
+							s.totalCol = i
+						}
+					}
 				case s.deferred[f.Name] && records.LoadUpdateable(o.Name, f):
 					// Not insertable, but the references phase sets it.
 					s.late = append(s.late, column{i, f})
@@ -80,6 +92,9 @@ func newRowShape(o metadata.Object, header []string, deferred []string) *rowShap
 				break
 			}
 		}
+	}
+	if s.unitCol >= 0 && s.totalCol >= 0 {
+		s.ignored = append(s.ignored, "TotalPrice")
 	}
 	return s
 }
@@ -118,6 +133,9 @@ func (b *rowBuilder) build(ctx context.Context, cells []string) (data map[string
 		v := cell(cells, c.index)
 		if v == "" {
 			continue
+		}
+		if c.index == b.shape.totalCol && cell(cells, b.shape.unitCol) != "" {
+			continue // TotalPrice is Quantity x UnitPrice; the service computes it
 		}
 		f := c.field
 		if len(f.ReferenceTo) == 0 {
