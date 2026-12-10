@@ -1,4 +1,5 @@
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
+import { goFailures } from "./candidate-acceptance-go-failures.ts";
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
 import {
   provisionGroupFixtures,
@@ -254,6 +255,9 @@ export async function runAcceptance(
         throw new Error("RESULT");
       if (kind === "playwright")
         for (const line of playwrightFailures(await readFile(path, "utf8")))
+          console.error(line);
+      if (kind === "go")
+        for (const line of goFailures(await readFile(path, "utf8")))
           console.error(line);
       const result = await readGateResult(kind, path, ctx.runId);
       report.evidence.push({ gate, sha256: digest(await readFile(path)) });
