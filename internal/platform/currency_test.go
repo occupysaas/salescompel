@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -82,4 +83,129 @@ func TestMultiCurrencyEnable(t *testing.T) {
 		t.Fatal("no User.DefaultCurrencyIsoCode")
 	}
 	_ = metadata.CurrencyField
+}
+
+// codeOf is the API error code of e, or its text.
+func codeOf(e error) string {
+	if c, _ := apiCode(e); c != "" {
+		return c
+	}
+	if e != nil {
+		return e.Error()
+	}
+	return ""
+}
+
+func addCurrency(t *testing.T, s *Store, p Principal, code, rate string) string {
+	t.Helper()
+	id, e := s.Create(context.Background(), p, "CurrencyType", map[string]any{"IsoCode": code, "ConversionRate": json.Number(rate), "DecimalPlaces": json.Number("2"), "IsActive": true})
+	if e != nil {
+		t.Fatal(code, e)
+	}
+	return id
+}
+
+func TestCurrencyTypeWrites(t *testing.T) {
+	s, a, _, _ := currencyTenant(t)
+	ctx := context.Background()
+	eur := addCurrency(t, s, a, "EUR", "0.5")
+	for _, c := range []struct {
+		data map[string]any
+		want string
+	}{
+		{map[string]any{"IsoCode": "XYZ", "ConversionRate": json.Number("1"), "DecimalPlaces": json.Number("2")}, "INVALID_CURRENCY_ISO"},
+		{map[string]any{"IsoCode": "GBP", "ConversionRate": json.Number("0"), "DecimalPlaces": json.Number("2")}, "INVALID_CURRENCY_CONV_RATE"},
+		{map[string]any{"IsoCode": "EUR", "ConversionRate": json.Number("2"), "DecimalPlaces": json.Number("2")}, "DUPLICATE_VALUE"},
+		{map[string]any{"IsoCode": "GBP", "ConversionRate": json.Number("2"), "DecimalPlaces": json.Number("2"), "IsCorporate": true}, "INVALID_OPERATION"},
+	} {
+		if _, e := s.Create(ctx, a, "CurrencyType", c.data); codeOf(e) != c.want {
+			t.Fatalf("%v: got %v, want %s", c.data, e, c.want)
+		}
+	}
+	res, e := s.Query(ctx, a, "SELECT Id FROM CurrencyType WHERE IsCorporate = true", 0)
+	if e != nil || res.TotalSize != 1 {
+		t.Fatal(res, e)
+	}
+	usd := res.Records[0]["Id"].(string)
+	if e = s.Update(ctx, a, "CurrencyType", usd, map[string]any{"ConversionRate": json.Number("2"), "IsActive": true}); codeOf(e) != "INVALID_CURRENCY_CORP_RATE" {
+		t.Fatal("corporate rate:", e)
+	}
+	if e = s.Delete(ctx, a, "CurrencyType", eur); e == nil {
+		t.Fatal("deleted a currency")
+	}
+	// An update without IsActive deactivates the currency (S1).
+	if e = s.Update(ctx, a, "CurrencyType", eur, map[string]any{"ConversionRate": json.Number("0.8")}); e != nil {
+		t.Fatal(e)
+	}
+	row, e := s.Read(ctx, a, "CurrencyType", eur, "IsActive", "ConversionRate", "DecimalPlaces")
+	if e != nil || row["IsActive"] != false {
+		t.Fatal(row, e)
+	}
+	if _, e = s.Create(ctx, a, "Opportunity", map[string]any{"Name": "Inactive", "StageName": "Prospecting", "CloseDate": "2026-12-31", "CurrencyIsoCode": "EUR"}); codeOf(e) != "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST" {
+		t.Fatal("inactive currency accepted:", e)
+	}
+}
+
+func TestRecordCurrencyRules(t *testing.T) {
+	s, a, _, _ := currencyTenant(t)
+	ctx := context.Background()
+	addCurrency(t, s, a, "EUR", "0.5")
+	opp, e := s.Create(ctx, a, "Opportunity", map[string]any{"Name": "Euro", "StageName": "Prospecting", "CloseDate": "2026-12-31", "Amount": json.Number("100"), "CurrencyIsoCode": "EUR"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	plain, e := s.Create(ctx, a, "Account", map[string]any{"Name": "Default currency"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if row, _ := s.Read(ctx, a, "Account", plain, "CurrencyIsoCode"); row["CurrencyIsoCode"] != "USD" {
+		t.Fatal("default currency:", row)
+	}
+	// Changing the currency converts the amount: 100 EUR at 0.5 per USD.
+	if e = s.Update(ctx, a, "Opportunity", opp, map[string]any{"CurrencyIsoCode": "USD"}); e != nil {
+		t.Fatal(e)
+	}
+	if row, _ := s.Read(ctx, a, "Opportunity", opp, "Amount", "CurrencyIsoCode"); fmt.Sprint(row["Amount"]) != "200" || row["CurrencyIsoCode"] != "USD" {
+		t.Fatal("conversion:", row)
+	}
+	// An amount sent with the new code is taken as given.
+	if e = s.Update(ctx, a, "Opportunity", opp, map[string]any{"CurrencyIsoCode": "EUR", "Amount": json.Number("70")}); e != nil {
+		t.Fatal(e)
+	}
+	if row, _ := s.Read(ctx, a, "Opportunity", opp, "Amount"); fmt.Sprint(row["Amount"]) != "70" {
+		t.Fatal("given amount:", row)
+	}
+	product, e := s.Create(ctx, a, "Product2", map[string]any{"Name": "Widget", "IsActive": true})
+	if e != nil {
+		t.Fatal(e)
+	}
+	res, e := s.Query(ctx, a, "SELECT Id FROM Pricebook2 WHERE IsStandard = true", 0)
+	if e != nil || res.TotalSize != 1 {
+		t.Fatal(res, e)
+	}
+	book := res.Records[0]["Id"].(string)
+	usdEntry, e := s.Create(ctx, a, "PricebookEntry", map[string]any{"Pricebook2Id": book, "Product2Id": product, "UnitPrice": json.Number("10"), "IsActive": true, "CurrencyIsoCode": "USD"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	eurEntry, e := s.Create(ctx, a, "PricebookEntry", map[string]any{"Pricebook2Id": book, "Product2Id": product, "UnitPrice": json.Number("8"), "IsActive": true, "CurrencyIsoCode": "EUR"})
+	if e != nil {
+		t.Fatal("second currency entry:", e)
+	}
+	if e = s.Update(ctx, a, "PricebookEntry", eurEntry, map[string]any{"CurrencyIsoCode": "USD"}); codeOf(e) != "FIELD_INTEGRITY_EXCEPTION" {
+		t.Fatal("entry currency changed:", e)
+	}
+	if _, e = s.Create(ctx, a, "OpportunityLineItem", map[string]any{"OpportunityId": opp, "PricebookEntryId": usdEntry, "Quantity": json.Number("1"), "UnitPrice": json.Number("10")}); codeOf(e) != "FIELD_INTEGRITY_EXCEPTION" {
+		t.Fatal("USD entry on EUR opportunity:", e)
+	}
+	line, e := s.Create(ctx, a, "OpportunityLineItem", map[string]any{"OpportunityId": opp, "PricebookEntryId": eurEntry, "Quantity": json.Number("1"), "UnitPrice": json.Number("8")})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if row, _ := s.Read(ctx, a, "OpportunityLineItem", line, "CurrencyIsoCode"); row["CurrencyIsoCode"] != "EUR" {
+		t.Fatal("line currency:", row)
+	}
+	if e = s.Update(ctx, a, "Opportunity", opp, map[string]any{"CurrencyIsoCode": "USD"}); codeOf(e) != "FIELD_INTEGRITY_EXCEPTION" {
+		t.Fatal("opportunity with products changed currency:", e)
+	}
 }

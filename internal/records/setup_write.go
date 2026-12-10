@@ -89,6 +89,8 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		id, err = w.fieldPermissions(op, id, data)
 	case "PermissionSetAssignment":
 		id, err = w.assignment(op, id, data)
+	case metadata.CurrencyTypeObject:
+		id, err = w.currencyType(op, id, data)
 	default:
 		return "", errInsufficientAccess // D33-31: Profile and Organization are read-only
 	}
