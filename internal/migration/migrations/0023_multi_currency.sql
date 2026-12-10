@@ -26,8 +26,8 @@ ALTER TABLE sc_setup.currency_types OWNER TO salescompel_owner;
 ALTER TABLE sc_setup.currency_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sc_setup.currency_types FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON sc_setup.currency_types USING(tenant_id=nullif(current_setting('salescompel.tenant_id',true),'')) WITH CHECK(tenant_id=nullif(current_setting('salescompel.tenant_id',true),''));
--- Setup tables share one runtime grant shape; the API refuses CurrencyType deletes.
-GRANT SELECT,INSERT,UPDATE,DELETE ON sc_setup.currency_types TO salescompel_records;
+-- No DELETE: a currency can never be deleted (S1, S8).
+GRANT SELECT,INSERT,UPDATE ON sc_setup.currency_types TO salescompel_records;
 
 ALTER TABLE sc_setup.users ADD COLUMN default_currency_iso_code varchar(3);
 

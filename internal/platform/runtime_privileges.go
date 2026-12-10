@@ -79,6 +79,9 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 				want[0], want[1] = readMetadata, table == "metadata_jobs"
 			} else if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses") {
 				want[0] = true
+			} else if schema == "sc_setup" && table == "currency_types" {
+				// Currencies are never deleted (Plan 54): no DELETE grant.
+				want[0], want[1], want[2] = true, true, true
 			} else if history {
 				want[0], want[1] = true, true
 			} else if record || setup || searchUI {
