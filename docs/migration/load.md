@@ -192,7 +192,7 @@ every abandoned run since the last completed one as its own for those two
 phases: it sets their deferred lookups from its own input and recomputes
 their derived values. The report's per-object counts still show those rows as
 `already-loaded`; `derived.deferred` counts every parent it recomputes.
-Records a **completed** run loaded are never updated by a later run.
+Records a **completed** run loaded are never updated by a later run. (A later run's derived phase can still recompute totals on such a parent when an abandoned run loaded children under it.)
 
 A rerun must use the same `--source-org` as the original load (or let it fall
 back to the same manifest or `Organization.csv` value). The ID map remembers
