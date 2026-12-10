@@ -7,7 +7,10 @@ import (
 	"slices"
 	"testing"
 
+	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
+	"salescompel/internal/reports"
 )
 
 func fieldNames(o Object) []string {
@@ -234,5 +237,46 @@ func TestConvertCurrencyQuery(t *testing.T) {
 	res, e = s.Query(ctx, a, "SELECT SUM(Amount) total FROM Opportunity WHERE Name LIKE '% deal'", 0)
 	if e != nil || fmt.Sprint(res.Records[0]["total"]) != "300" {
 		t.Fatalf("corporate sum: %+v %v", res.Records, e)
+	}
+}
+
+func TestReportTotalsInUserCurrency(t *testing.T) {
+	s, a, _, _ := currencyTenant(t)
+	ctx := context.Background()
+	addCurrency(t, s, a, "EUR", "0.5")
+	for _, code := range []string{"EUR", "USD"} {
+		if _, e := s.Create(ctx, a, "Opportunity", map[string]any{"Name": "Report " + code, "StageName": "Prospecting", "CloseDate": "2026-12-31", "Amount": json.Number("100"), "CurrencyIsoCode": code}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	d := reports.Definition{Object: "Opportunity", Format: "Summary", Scope: "Everything", Columns: []string{"Name"},
+		Groupings: []reports.Grouping{{Path: "StageName", Order: "ASC"}}, Measures: []reports.Measure{{Function: "SUM", Path: "Amount"}},
+		Filters: []listviews.Filter{{Field: "Name", Operation: "startsWith", Value: "Report "}}}
+	run := func(p Principal) reports.Result {
+		var r reports.Result
+		if e := s.within(ctx, p, func(st *Store, p Principal) error {
+			snap, e := metadata.Load(ctx, st.tx, p.Tenant)
+			if e != nil {
+				return e
+			}
+			exec, e := policy.ForAPI(p, "65.0")
+			if e != nil {
+				return e
+			}
+			r, e = reports.Run(ctx, st.tx, exec, snap, d, reports.RunOptions{TotalsOnly: true})
+			return e
+		}); e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	r := run(a)
+	if r.CurrencyIsoCode != "USD" || *r.Total.Measures[0] != "300" || *r.Groups[0].Measures[0] != "300" {
+		t.Fatalf("USD totals: %s %s %+v", r.CurrencyIsoCode, *r.Total.Measures[0], r.Groups)
+	}
+	euro := a
+	euro.Currency = "EUR"
+	if r = run(euro); r.CurrencyIsoCode != "EUR" || *r.Total.Measures[0] != "150" {
+		t.Fatalf("EUR totals: %s %s", r.CurrencyIsoCode, *r.Total.Measures[0])
 	}
 }
