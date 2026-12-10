@@ -88,7 +88,14 @@ export function journal(c: GateContext, label: string) {
     if (typeof id === "string" && id) await known(e, id);
     else await absent(e);
   }
-  return { marker, intent, known, absent, settle };
+  // Settle every intent, even after one fails, then report the first error.
+  async function settleAll(pairs: [FixtureEvent, unknown][]) {
+    const errors: unknown[] = [];
+    for (const [e, id] of pairs)
+      await settle(e, id).catch((err: unknown) => errors.push(err));
+    if (errors.length) throw errors[0];
+  }
+  return { marker, intent, known, absent, settle, settleAll };
 }
 
 export function connect(c: GateContext, role: Role) {

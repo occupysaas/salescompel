@@ -53,6 +53,14 @@ test("coverage requires the OpenAPI parent and database route measurement", () =
     ["database", "TestCompositePartialSuccess"],
     ["database", "TestCollectionsAllOrNone"],
     ["jsforce", "candidate/foundation/decisions"],
+    ["jsforce", "candidate/composite/graph"],
+    ["jsforce", "candidate/composite/batch"],
+    ["database", "TestCompositeGraphLimits"],
+    ["database", "TestCompositeGraphIndependent"],
+    ["database", "TestCompositeGraphStorageFailure"],
+    ["database", "TestCompositeBatchHaltOnError"],
+    ["database", "TestCompositeBatchStorageFailure"],
+    ["database", "TestHTTPCompositeBatch"],
   ] as const) {
     const complete: ParsedResult = {
       schemaVersion: 1,

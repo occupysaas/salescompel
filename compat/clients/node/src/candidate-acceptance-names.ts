@@ -3,6 +3,8 @@ export const candidateNames = [
   "candidate/composite/atomic",
   "candidate/composite/partial",
   "candidate/collections/jsforce",
+  "candidate/composite/graph",
+  "candidate/composite/batch",
   "candidate/foundation/decisions",
   "candidate/jsforce/core",
   "candidate/jsforce/policy",
