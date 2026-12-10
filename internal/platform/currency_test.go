@@ -209,3 +209,30 @@ func TestRecordCurrencyRules(t *testing.T) {
 		t.Fatal("opportunity with products changed currency:", e)
 	}
 }
+
+func TestConvertCurrencyQuery(t *testing.T) {
+	s, a, _, _ := currencyTenant(t)
+	ctx := context.Background()
+	addCurrency(t, s, a, "EUR", "0.5")
+	for _, c := range []struct{ name, code string }{{"Euro deal", "EUR"}, {"Dollar deal", "USD"}} {
+		if _, e := s.Create(ctx, a, "Opportunity", map[string]any{"Name": c.name, "StageName": "Prospecting", "CloseDate": "2026-12-31", "Amount": json.Number("100"), "CurrencyIsoCode": c.code}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	res, e := s.Query(ctx, a, "SELECT Name, Amount, convertCurrency(Amount) converted FROM Opportunity WHERE Name LIKE '% deal' ORDER BY Name", 0)
+	if e != nil {
+		t.Fatal(e)
+	}
+	got := fmt.Sprint(res.Records[0]["converted"], " ", res.Records[1]["converted"])
+	if got != "100 200" {
+		t.Fatalf("converted: %s %+v", got, res.Records)
+	}
+	res, e = s.Query(ctx, a, "SELECT Name FROM Opportunity WHERE Amount > USD150", 0)
+	if e != nil || res.TotalSize != 1 || res.Records[0]["Name"] != "Euro deal" {
+		t.Fatalf("prefixed literal: %+v %v", res.Records, e)
+	}
+	res, e = s.Query(ctx, a, "SELECT SUM(Amount) total FROM Opportunity WHERE Name LIKE '% deal'", 0)
+	if e != nil || fmt.Sprint(res.Records[0]["total"]) != "300" {
+		t.Fatalf("corporate sum: %+v %v", res.Records, e)
+	}
+}

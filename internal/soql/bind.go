@@ -41,6 +41,9 @@ type bindCtx struct {
 	inOr     bool // a semi-join under OR is refused
 	child    bool // child subquery: refuse aggregates, GROUP BY, OFFSET, nesting
 	having   bool // binding HAVING: aggregates are legal here, not in WHERE
+	// converted holds key|path of unaliased convertCurrency items; the same
+	// field selected plainly too needs an alias (S12).
+	converted map[string]bool
 }
 
 // nextExprKey numbers unaliased aggregate and function items expr0, expr1, …
@@ -125,11 +128,12 @@ func (b *binder) queryObj(q *Query, obj metadata.Object, child bool) (*Bound, er
 	}
 	b.joined[obj.Name] = true
 	ctx := &bindCtx{
-		aliases:  map[string]BoundValue{},
-		keys:     map[string]bool{},
-		keyPaths: map[string]string{},
-		reserve:  reserveAliases(q.Select),
-		child:    child,
+		aliases:   map[string]BoundValue{},
+		keys:      map[string]bool{},
+		keyPaths:  map[string]string{},
+		converted: map[string]bool{},
+		reserve:   reserveAliases(q.Select),
+		child:     child,
 	}
 
 	cols, children, err := b.bindSelect(q, obj, ctx)
@@ -230,6 +234,9 @@ func (b *binder) bindSelect(q *Query, obj metadata.Object, ctx *bindCtx) ([]Boun
 			if err != nil {
 				return nil, nil, err
 			}
+			if ctx.converted[strings.ToLower(c.Key)+"|"+pathKeyOf(c.Path)] {
+				return nil, nil, malformed("convertCurrency() needs an alias when the field is selected more than once")
+			}
 			if err := ctx.recordKey(c.Key, pathKeyOf(c.Path)); err != nil {
 				return nil, nil, err
 			}
@@ -252,8 +259,20 @@ func (b *binder) bindSelect(q *Query, obj metadata.Object, ctx *bindCtx) ([]Boun
 			if err != nil {
 				return nil, nil, err
 			}
-			if err := ctx.takeKey(c.Key); err != nil {
-				return nil, nil, err
+			var take error
+			if c.Func == ConvertCurrency && t.Alias == "" {
+				// Selecting a field and its conversion needs an alias (S12).
+				pkey := pathKeyOf(c.Path)
+				if _, seen := ctx.keyPaths[strings.ToLower(c.Key)]; seen && ctx.keyPaths[strings.ToLower(c.Key)] == pkey {
+					return nil, nil, malformed("convertCurrency() needs an alias when the field is selected more than once")
+				}
+				ctx.converted[strings.ToLower(c.Key)+"|"+pkey] = true
+				take = ctx.recordKey(c.Key, pkey)
+			} else {
+				take = ctx.takeKey(c.Key)
+			}
+			if take != nil {
+				return nil, nil, take
 			}
 			cols = append(cols, c)
 			ctx.aliases[strings.ToLower(c.Key)] = v
@@ -410,6 +429,9 @@ func (b *binder) bindGroupBy(q *Query, obj metadata.Object, ctx *bindCtx) ([]Bou
 		if v.Label {
 			return nil, malformed("toLabel is not groupable")
 		}
+		if v.Func == ConvertCurrency {
+			return nil, malformed("convertCurrency() is only valid in the SELECT list")
+		}
 		if v.Func == "" && !v.Field.Groupable {
 			return nil, malformed("field cannot be grouped")
 		}
@@ -435,6 +457,9 @@ func (b *binder) bindOrder(q *Query, obj metadata.Object, ctx *bindCtx) ([]Bound
 		// spec: soql-05
 		if v.Label {
 			return nil, malformed("toLabel is not supported in ORDER BY")
+		}
+		if v.Func == ConvertCurrency {
+			return nil, malformed("convertCurrency() can't be used in ORDER BY")
 		}
 		if v.Agg == "" && v.Func == "" && v.Field.Name != "" && !v.Field.Sortable {
 			return nil, contract.FieldProblem("INVALID_FIELD", "Field cannot be sorted", v.Field.Name)

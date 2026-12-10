@@ -115,7 +115,7 @@ func searchWord(p *parser, word string) bool {
 	return (t.Kind == Ident || t.Kind == Keyword) && strings.EqualFold(t.Text, word)
 }
 func unsupportedSearchClause(toks []Token) error {
-	clauses := []string{"WITH DIVISION", "WITH DATA CATEGORY", "WITH NETWORK", "WITH PricebookId", "WITH METADATA", "WITH SPELL_CORRECTION", "USING ListView", "UPDATE TRACKING", "UPDATE VIEWSTAT", "IN SIDEBAR FIELDS", "toLabel", "convertCurrency", "FORMAT"}
+	clauses := []string{"WITH DIVISION", "WITH DATA CATEGORY", "WITH NETWORK", "WITH PricebookId", "WITH METADATA", "WITH SPELL_CORRECTION", "USING ListView", "UPDATE TRACKING", "UPDATE VIEWSTAT", "IN SIDEBAR FIELDS", "toLabel", "FORMAT"}
 	for i, t := range toks {
 		if t.Kind != Ident && t.Kind != Keyword {
 			continue
@@ -154,6 +154,24 @@ func (p *parser) searchObject() (*Query, error) {
 		tok, ok := p.acceptName()
 		if !ok {
 			return nil, malformedSearch()
+		}
+		if strings.EqualFold(tok.Text, ConvertCurrency) && p.at(LParen) {
+			// RETURNING Opportunity(convertCurrency(Amount) [alias]) (S12).
+			v, e := p.call(tok.Text, tok.Pos)
+			if e != nil {
+				return nil, e
+			}
+			call := v.(*Call)
+			if t := p.peek(); t.Kind == Ident {
+				call.Alias = t.Text
+				p.next()
+			}
+			q.Select = append(q.Select, call)
+			if !p.at(Comma) {
+				break
+			}
+			p.next()
+			continue
 		}
 		field, e := p.fieldRef(tok.Text, tok.Pos)
 		if e != nil {

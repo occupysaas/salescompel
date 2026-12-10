@@ -95,6 +95,14 @@ func (b *binder) bindCompare(c *Compare, obj metadata.Object, ctx *bindCtx) (Bou
 		}
 		return &BoundCmp{Left: left, Op: op, Right: right}, nil
 	}
+	if c.Right.Kind == LitCurrency {
+		right, err := b.currencyParam(left, c.Right)
+		if err != nil {
+			return nil, err
+		}
+		left.Corporate = true
+		return &BoundCmp{Left: left, Op: op, Right: right}, nil
+	}
 	right, err := b.typeLiteral(fieldOwner(obj, left), left.Field, c.Right)
 	if err != nil {
 		return nil, err
@@ -199,12 +207,30 @@ func (b *binder) bindIn(in *In, obj metadata.Object, ctx *bindCtx) (BoundExpr, e
 		}
 	}
 	vals := make([]Param, 0, len(in.Values))
+	prefixed := 0
 	for _, lit := range in.Values {
-		p, err := b.typeLiteral(owner, left.Field, lit)
+		if lit.Kind == LitCurrency {
+			prefixed++
+		}
+	}
+	if prefixed > 0 && prefixed < len(in.Values) {
+		return nil, malformed("an IN list can't mix currency-prefixed and plain values")
+	}
+	for _, lit := range in.Values {
+		var p Param
+		var err error
+		if prefixed > 0 {
+			p, err = b.currencyParam(left, lit)
+		} else {
+			p, err = b.typeLiteral(owner, left.Field, lit)
+		}
 		if err != nil {
 			return nil, err
 		}
 		vals = append(vals, p)
+	}
+	if prefixed > 0 {
+		left.Corporate = true
 	}
 	return &BoundIn{Left: left, Not: in.Not, Values: vals}, nil
 }
@@ -359,6 +385,8 @@ func (b *binder) typeLiteral(owner metadata.Object, f metadata.Field, lit Litera
 	// spec: soql-03
 	k := f.Kind()
 	switch lit.Kind {
+	case LitCurrency:
+		return Param{}, malformed("a currency-prefixed value is only valid in a comparison with a currency field")
 	case LitNull:
 		return Param{Value: nil}, nil
 	case LitBool:
@@ -473,11 +501,14 @@ func (b *binder) resolveValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (B
 		} else if fn != "COUNT" {
 			return BoundValue{}, malformed("expected field argument for " + fn)
 		}
-		return BoundValue{Path: path, Field: f, Agg: fn}, nil
+		return BoundValue{Path: path, Field: f, Agg: fn, Corporate: b.corporateAggregate(fn, f)}, nil
 	case *Call:
 		path, f, fn, label, err := b.callArg(obj, t)
 		if err != nil {
 			return BoundValue{}, err
+		}
+		if fn == ConvertCurrency {
+			return BoundValue{}, malformed("convertCurrency() is only valid in the SELECT list")
 		}
 		return BoundValue{Path: path, Field: f, Func: fn, Label: label}, nil
 	}

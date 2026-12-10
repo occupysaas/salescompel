@@ -263,6 +263,13 @@ func (l *lexer) lexWord() (Token, error) {
 	for l.i < len(l.src) && isIdentPart(l.src[l.i]) {
 		l.i++
 	}
+	if l.i+1 < len(l.src) && l.src[l.i] == '.' && isDigit(l.src[l.i+1]) && currencyLiteral.MatchString(l.src[start:l.i]) {
+		// The fraction of a currency-prefixed literal: USD5000.50 (S11).
+		l.i++
+		for l.i < len(l.src) && isDigit(l.src[l.i]) {
+			l.i++
+		}
+	}
 	for l.i < len(l.src) && l.src[l.i] == '.' && l.i+1 < len(l.src) && isIdentStart(l.src[l.i+1]) {
 		l.i++
 		for l.i < len(l.src) && isIdentPart(l.src[l.i]) {

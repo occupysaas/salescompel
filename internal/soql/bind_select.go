@@ -41,8 +41,9 @@ func (b *binder) bindAggregate(obj metadata.Object, a *Aggregate, ctx *bindCtx) 
 	if key == "" {
 		key = ctx.nextExprKey()
 	}
-	c := BoundColumn{Key: key, Path: path, Field: f, Agg: fn}
-	v := BoundValue{Path: path, Field: f, Agg: fn, Key: key}
+	corporate := b.corporateAggregate(fn, f)
+	c := BoundColumn{Key: key, Path: path, Field: f, Agg: fn, Corporate: corporate}
+	v := BoundValue{Path: path, Field: f, Agg: fn, Key: key, Corporate: corporate}
 	return c, v, nil
 }
 
@@ -61,6 +62,16 @@ func (b *binder) callArg(obj metadata.Object, call *Call) ([]PathStep, metadata.
 	path, f, err := b.resolveFilterPath(obj, ref.Path)
 	if err != nil {
 		return nil, metadata.Field{}, "", false, err
+	}
+	if strings.EqualFold(call.Func, ConvertCurrency) {
+		// S11: SELECT only, on a currency field, in a multi-currency org.
+		if !b.snap.MultiCurrency {
+			return nil, metadata.Field{}, "", false, malformed("convertCurrency() requires multiple currencies")
+		}
+		if f.Kind() != fieldtype.Currency {
+			return nil, metadata.Field{}, "", false, malformed("convertCurrency expects a currency field")
+		}
+		return path, f, ConvertCurrency, false, nil
 	}
 	label := strings.EqualFold(call.Func, "toLabel")
 	if label {
@@ -86,11 +97,18 @@ func (b *binder) bindCall(obj metadata.Object, call *Call, ctx *bindCtx) (BoundC
 		return BoundColumn{}, BoundValue{}, err
 	}
 	key := call.Alias
+	var to string
+	if fn == ConvertCurrency {
+		to = b.userCurrency()
+		if key == "" {
+			key = f.Name // an unaliased conversion takes the field's key (G54-12)
+		}
+	}
 	if key == "" {
 		key = ctx.nextExprKey()
 	}
-	c := BoundColumn{Key: key, Path: path, Field: f, Func: fn, Label: label}
-	v := BoundValue{Path: path, Field: f, Func: fn, Label: label, Key: key}
+	c := BoundColumn{Key: key, Path: path, Field: f, Func: fn, Label: label, To: to}
+	v := BoundValue{Path: path, Field: f, Func: fn, Label: label, Key: key, To: to}
 	return c, v, nil
 }
 
