@@ -14,9 +14,9 @@ amounts in the reader's currency, and the app shows both.
 
 ## Reference review (2026-12-10)
 
-Nothing was observed and no page was read in full: every Salesforce fact is a
-search extract (G54-01). The plan's first task re-reads the pages before code
-that depends on them is written.
+Nothing was observed. The CurrencyType, field types, OpportunityLineItem,
+PricebookEntry, User, SOQL and SOSL `convertCurrency()` and enabling pages
+were read in full; the rest rest on search extracts (G54-01).
 
 ## Goals
 

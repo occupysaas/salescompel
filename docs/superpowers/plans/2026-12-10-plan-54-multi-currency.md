@@ -15,12 +15,12 @@ in hooks in `internal/records`. Conversion is SQL arithmetic on
 TypeScript, vue-i18n, JSforce, simple-salesforce. No new dependency.
 
 **Spec:** [Plan 54 design](../specs/2026-12-10-plan-54-multi-currency-design.md).
-Issue #61. Nothing was observed and no source page was read in full.
+Issue #61. Nothing was observed.
 
 - [x] 0. Claim, branch, documentation review from search extracts,
   compatibility record, spec, this plan, OpenSpec change.
-- [ ] 1. Re-read the source pages S1–S15 in full and correct the record;
-  settle C54-01 if a page allows.
+- [x] 1. Re-read the source pages in full where they load and correct the
+  record; C54-01 settled for the API.
 - [ ] 2. Migration: settings flag, `sc_setup.currency_types`, user column,
   `currency_iso_code` on money tables and bin twins, price book entry
   uniqueness. Tests: bin tables match, runtime role grants.

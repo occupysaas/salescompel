@@ -31,7 +31,7 @@ CurrencyType SHALL be creatable and updatable by a user with Modify All Data, SH
 
 ### Requirement: Record currency
 
-A record's `CurrencyIsoCode` SHALL default to the creating user's default currency and SHALL be an active currency when written. Changing it SHALL NOT change stored amounts.
+A record's `CurrencyIsoCode` SHALL default to the creating user's default currency and SHALL be an active currency when written. Changing it SHALL convert the record's other currency fields at the current rates, except fields set in the same update.
 
 #### Scenario: Default
 

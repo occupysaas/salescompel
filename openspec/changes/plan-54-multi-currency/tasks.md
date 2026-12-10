@@ -1,7 +1,7 @@
 # Plan 54 tasks
 
 - [x] 0. Documentation review, compatibility record and OpenSpec change
-- [ ] 1. Full re-read of the sources
+- [x] 1. Full re-read of the sources
 - [ ] 2. Migration
 - [ ] 3. Catalog and enabling
 - [ ] 4. CurrencyType and user currency

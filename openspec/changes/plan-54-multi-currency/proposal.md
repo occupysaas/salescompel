@@ -10,4 +10,4 @@ Let an operator turn on multiple currencies for a tenant. Add CurrencyType with 
 
 ## Impact
 
-A tenant that does not enable the feature is unchanged. Enabling can't be undone. One migration adds a nullable column to the money tables. Dated rates, changing the corporate currency, `FORMAT()` and the report currency selector are outside this change. The [compatibility record](../../../docs/compat/plan-54-multi-currency.md) gives the documentation review (search extracts only; no page read in full, no org observed), the decisions D54-01 to D54-23 and the gaps G54-01 to G54-13.
+A tenant that does not enable the feature is unchanged. Enabling can't be undone. One migration adds a nullable column to the money tables. Dated rates, changing the corporate currency, `FORMAT()` and the report currency selector are outside this change. The [compatibility record](../../../docs/compat/plan-54-multi-currency.md) gives the documentation review (no org observed; the main pages read in full), the decisions D54-01 to D54-23 and the gaps G54-01 to G54-13.
