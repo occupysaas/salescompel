@@ -26,6 +26,7 @@ type ObjectResult struct {
 }
 
 type Report struct {
+	Notes         []string       `json:"notes,omitempty"`
 	Format        string         `json:"format"`
 	Version       int            `json:"version"`
 	Mode          string         `json:"mode"`

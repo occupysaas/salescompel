@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"iter"
 	"maps"
 	"math/big"
 	"regexp"
@@ -117,6 +118,19 @@ func RecordHash(values map[string]string) string {
 func Digest(hashes []string) string {
 	sorted := slices.Clone(hashes)
 	slices.Sort(sorted)
-	sum := sha256.Sum256([]byte(strings.Join(sorted, "\n")))
-	return hex.EncodeToString(sum[:])
+	return digestSorted(slices.Values(sorted))
+}
+
+// digestSorted also consumes hashes sorted by PostgreSQL without buffering the object.
+func digestSorted(sorted iter.Seq[string]) string {
+	h := sha256.New()
+	first := true
+	for hash := range sorted {
+		if !first {
+			h.Write([]byte("\n"))
+		}
+		h.Write([]byte(hash))
+		first = false
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

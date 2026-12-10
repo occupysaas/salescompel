@@ -26,6 +26,9 @@ func markdown(r Report) string {
 		fmt.Fprintf(&b, "\n- %s digest: %s; ignored columns: %s\n", o.Object, o.Digest, strings.Join(o.Ignored, ", "))
 	}
 	fmt.Fprintf(&b, "\nMode: %s\n\nTenant: %s\n\nSource org: %s\n\nInput hash: %s\n\nRun: %s\n\nReference time: %s\n\nStarted: %s\n\nFinished: %s\n", r.Mode, r.Tenant, r.SourceOrg, r.InputHash, r.Run, r.ReferenceTime.Format(time.RFC3339Nano), r.StartedAt.Format(time.RFC3339Nano), r.FinishedAt.Format(time.RFC3339Nano))
+	for _, note := range r.Notes {
+		fmt.Fprintf(&b, "\nNote: %s\n", note)
+	}
 	return b.String()
 }
 func writeCodes(b *strings.Builder, objects []ObjectResult, explained bool) {
