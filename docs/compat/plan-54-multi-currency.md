@@ -120,6 +120,9 @@ contract, and SalesCompel's app writes through the same API.
 | G54-11 | Multi-currency fields in SOAP `getUserInfo` and the identity response. | not built |
 | G54-12 | The JSON shape of a `convertCurrency()` column without an alias. The candidate returns it under the field's name. | assumed |
 | G54-13 | Roll-up recalculation when a rate changes. Stored totals are per-currency, so nothing is recalculated. | assumed |
+| G54-14 | A CurrencyType setup page in the web app. Currencies are managed through the API (`sobjects/CurrencyType`) and `salescompel currency enable`. | not built |
+| G54-15 | A currency picker on record pages. `CurrencyIsoCode` is in describe and accepted by the API, but stored page layouts don't place it. | not built |
+| G54-16 | Client acceptance steps (jsforce, simple-salesforce) and a browser journey. They need an acceptance tenant with multiple currencies, and enabling can't be undone. | open |
 
 Closes G42-09 (SOSL `convertCurrency()`) and G43-06 (report conversion) when
 implemented.
