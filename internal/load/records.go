@@ -73,7 +73,11 @@ func (l *Loader) buildPlan(ctx context.Context) (metadata.Snapshot, Plan, error)
 // in chunks of the chunk size, then the remainder with final set. A row
 // problem stops it before the final commit, so the step never looks done.
 func (l *Loader) streamChunks(file *bundle.ObjectFile, checkpoint int64, commit func(rows []sourceRow, final bool) error) error {
-	size := l.chunkSize()
+	return streamChunksOf(l.chunkSize(), file, checkpoint, commit)
+}
+
+// streamChunksOf is streamChunks with an explicit chunk size.
+func streamChunksOf(size int, file *bundle.ObjectFile, checkpoint int64, commit func(rows []sourceRow, final bool) error) error {
 	batch := make([]sourceRow, 0, size)
 	problems, err := file.Rows(func(n int, rec []string) error {
 		if int64(n) <= checkpoint {
