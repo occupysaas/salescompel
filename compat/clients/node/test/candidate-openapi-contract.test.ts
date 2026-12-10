@@ -20,7 +20,17 @@ import {
   plan32Sources,
 } from "./candidate-openapi-inventory-plan32.ts";
 
-const expected = [...earlier, ...plan30Expected, ...plan32Expected];
+import {
+  plan45Expected,
+  plan45Sources,
+} from "./candidate-openapi-inventory-plan45.ts";
+
+const expected = [
+  ...earlier,
+  ...plan30Expected,
+  ...plan32Expected,
+  ...plan45Expected,
+];
 
 const doc = async (): Promise<Record<string, any>> =>
   loadCandidateOpenAPI() as Promise<Record<string, any>>;
@@ -96,6 +106,10 @@ test("candidateContractProvenance", async () => {
       )
     ) {
       assert.equal(d.paths[path][method]["x-source"], "observed");
+      continue;
+    }
+    if (plan45Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan45Sources[path]);
       continue;
     }
     if (plan32Sources[path]) {

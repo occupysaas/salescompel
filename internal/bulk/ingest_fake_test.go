@@ -56,6 +56,8 @@ func (f *fakeRecords) Describe(ctx context.Context, _ policy.Principal, object s
 			fld("AnnualRevenue", fieldtype.Currency, "currency", false), fld("Compat_Key__c", fieldtype.Text, "string", true)}},
 		{Name: "Contact", Createable: true, Updateable: true, Deletable: true, Fields: []metadata.Field{
 			fld("Id", fieldtype.Text, "id", false), fld("LastName", fieldtype.Text, "string", false), fld("Email", fieldtype.Email, "email", true), lookup}},
+		{Name: "Attachment", Createable: true, Updateable: true, Deletable: true, Fields: []metadata.Field{
+			fld("Id", fieldtype.Text, "id", false), fld("Name", fieldtype.Text, "string", false), fld("Body", fieldtype.Text, "base64", false)}},
 	}
 	for _, o := range objects {
 		if strings.EqualFold(o.Name, object) {

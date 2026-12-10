@@ -1,5 +1,6 @@
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
+import { filePolicy } from "./candidate-openapi-files.ts";
 import { bulkPolicy } from "./candidate-openapi-bulk.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
@@ -113,6 +114,7 @@ export function operationPolicy(
   const id = operation.operationId as string;
   if (lifecyclePolicy(path, id, operation)) return;
   if (bulkPolicy(path, id, operation)) return;
+  if (filePolicy(path, id, operation)) return;
   const metadata = metadataOperations.find(
     ([p, , i]) => p === path && i === id,
   );

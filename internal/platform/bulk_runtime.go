@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk"
 	"salescompel/internal/bulk/bulkstore"
+	"salescompel/internal/files"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
@@ -27,7 +28,8 @@ func (s *Store) Bulk() *bulk.Service {
 	}
 	base := *s
 	base.tx = nil
-	svc := &bulk.Service{Pool: s.pool, Files: bulkstore.Postgres{}, Records: bulkRecords{store: &base}}
+	svc := &bulk.Service{Pool: s.pool, Files: bulkstore.Postgres{}, Records: bulkRecords{store: &base},
+		SweepBlobs: func(ctx context.Context, tenant string) (int, error) { return files.Sweep(ctx, s.pool, tenant) }}
 	v, _ := bulkServices.LoadOrStore(s.pool, svc)
 	return v.(*bulk.Service)
 }

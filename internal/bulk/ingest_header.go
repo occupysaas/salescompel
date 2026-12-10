@@ -83,6 +83,9 @@ func (s *Service) planHeader(ctx context.Context, j *Job, p policy.Principal, he
 			if !found {
 				return nil, "InvalidBatch : Field name not found : " + h, nil
 			}
+			if f.Type == "base64" {
+				return nil, "InvalidBatch : Blob field " + f.Name + " is not supported in Bulk API 2.0", nil
+			}
 			c.field = f
 			switch {
 			case strings.EqualFold(f.Name, "Id") && (j.Operation == "update" || deleting):

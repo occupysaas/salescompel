@@ -16,6 +16,13 @@ const restDateTimeLayout = `2006-01-02T15:04:05.000+0000`
 // WireValue can convert without floating point or time zone loss.
 func SelectExpression(alias string, f metadata.Field) string {
 	col := alias + "." + pgx.Identifier{f.Column}.Sanitize()
+	if f.Type == "base64" { // a blob reads as the URL that serves it
+		object := "Attachment"
+		if f.Name == "VersionData" {
+			object = "ContentVersion"
+		}
+		return "'" + metadata.BlobURLPrefix + object + "/' || " + col + " || '/" + f.Name + "'"
+	}
 	switch k := f.Kind(); {
 	case k.Numeric():
 		return col + "::text"

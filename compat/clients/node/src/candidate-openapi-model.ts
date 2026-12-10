@@ -35,6 +35,7 @@ export const requestMedia = [
 ];
 export const responseMedia = [
   "application/json",
+  "application/octetstream",
   "application/yaml",
   "text/csv",
   "text/html",
@@ -42,6 +43,7 @@ export const responseMedia = [
 ];
 // Text media whose schema must be a plain string.
 export const stringMedia = [
+  "application/octetstream",
   "text/csv",
   "text/html",
   "text/xml",

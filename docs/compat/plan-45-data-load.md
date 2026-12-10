@@ -215,6 +215,8 @@ Differences from the spec's initial table:
 | G45-12 | `OpportunityHistory` probability and forecast values in the observed row look like a trial default stage set; stage-derived values on load follow SalesCompel's own stage table | Compare with an org using default stages |
 | G45-13 | Quote (`0Q0`) and QuoteLineItem (`0QL`) prefixes are not enabled in the reference org | Org with Quotes enabled |
 | G45-14 | A load keeps the `SyncedQuoteId` link but doesn't pair quote lines with opportunity lines (`QuoteLineItem.OpportunityLineItemId` is not loaded), so a later edit of a loaded synced line mirrors as a new line | Load the pairing from the source, or re-pair by product and position in the derived phase |
+| G45-16 | Bulk API 2.0 refusal of a blob column (`Body`, `VersionData`) is not observed. The candidate fails the job with `InvalidBatch : Blob field <name> is not supported in Bulk API 2.0` (the header-fault shape) | Upload an Attachment CSV with a `Body` column to the reference org and copy its job `errorMessage` |
+| G45-17 | The answer to a multipart create is not observed (G45-04). The candidate answers 415 `UNSUPPORTED_MEDIA_TYPE` "Multipart create is not supported by this candidate; send JSON with a base64 Body/VersionData" | Observe a multipart insert and an unsupported content type |
 | G45-15 | `CampaignMember.FirstRespondedDate` takes the load date for responded members, not the source date (the field is read-only and not relaxed in load mode) | Accept it as data in load mode |
 
 ## Evidence

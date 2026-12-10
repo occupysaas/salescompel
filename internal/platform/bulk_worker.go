@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	"salescompel/internal/bulk"
+	"salescompel/internal/files"
 	"salescompel/internal/policy"
+	"salescompel/internal/records"
 )
 
 // OpenBulkWorker opens the records login alone, with serve's checks, as the
@@ -19,6 +21,7 @@ func OpenBulkWorker(ctx context.Context, recordsURL string, n int) (*Store, erro
 	if e != nil {
 		return nil, e
 	}
+	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
 	return &Store{pool: r, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 

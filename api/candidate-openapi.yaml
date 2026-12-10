@@ -1141,6 +1141,132 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/Attachment/{recordId}/Body:
+    get:
+      operationId: candidateDownloadAttachmentBody
+      x-source: observed
+      description: "The raw bytes of the file. The Content-Type is the record's ContentType, or the literal application/octetstream (sic) when it has none, which is the media type listed here; X-Content-Type-Options is nosniff; no Content-Disposition. A record the caller cannot read answers NOT_FOUND like a record GET. Observed in Plan 45 (docs/compat/plan-45-data-load.md)."
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octetstream:
+              schema:
+                $ref: "#/components/schemas/BinaryContent"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/ContentVersion/{recordId}/VersionData:
+    get:
+      operationId: candidateDownloadContentVersionData
+      x-source: observed
+      description: "The raw bytes of the file. The Content-Type is the record's ContentType, or the literal application/octetstream (sic) when it has none, which is the media type listed here; X-Content-Type-Options is nosniff; no Content-Disposition. A record the caller cannot read answers NOT_FOUND like a record GET. Observed in Plan 45 (docs/compat/plan-45-data-load.md)."
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octetstream:
+              schema:
+                $ref: "#/components/schemas/BinaryContent"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/Attachment:
+    post:
+      operationId: candidateCreateAttachment
+      x-source: observed
+      description: "Create with a JSON body. The file body is a base64 string; invalid base64 answers INVALID_FIELD. Multipart create is not built and answers 415 UNSUPPORTED_MEDIA_TYPE (gap G45-04, G45-17)."
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentCreate"
+  /services/data/v65.0/sobjects/ContentVersion:
+    post:
+      operationId: candidateCreateContentVersion
+      x-source: observed
+      description: "Create with a JSON body. The file body is a base64 string; invalid base64 answers INVALID_FIELD. Multipart create is not built and answers 415 UNSUPPORTED_MEDIA_TYPE (gap G45-04, G45-17)."
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentVersionCreate"
   /services/Soap/u/65.0:
     post:
       operationId: candidatePartnerSoap
@@ -18492,6 +18618,49 @@ components:
     CsvDocument:
       type: string
       description: CSV text, UTF-8, with the job's delimiter and line ending.
+    BinaryContent:
+      type: string
+      description: Raw file bytes.
+    AttachmentCreate:
+      type: object
+      additionalProperties: false
+      required: [Name, ParentId, Body]
+      properties:
+        Name:
+          type: string
+        ParentId:
+          type: string
+        Body:
+          type: string
+          description: base64 of the file content.
+        ContentType:
+          type: string
+        Description:
+          type: string
+        IsPrivate:
+          type: boolean
+        OwnerId:
+          type: string
+    ContentVersionCreate:
+      type: object
+      additionalProperties: false
+      required: [PathOnClient, VersionData]
+      properties:
+        Title:
+          type: string
+        PathOnClient:
+          type: string
+        VersionData:
+          type: string
+          description: base64 of the file content.
+        ContentDocumentId:
+          type: string
+        FirstPublishLocationId:
+          type: string
+        ReasonForChange:
+          type: string
+        OwnerId:
+          type: string
     BulkMultipartCreate:
       type: string
       description: multipart/form-data with the part job (application/json, a JobCreateRequest) followed by the part content (text/csv) (D32-01).

@@ -40,6 +40,20 @@ func BlobField(object string) (Field, bool) {
 	return f, true
 }
 
+// BlobURLPrefix is the path every candidate sObject URL starts with; a
+// query returns a blob field as BlobURLPrefix + object + "/" + id + "/" +
+// field, as Salesforce does (relative, so the caller adds its own host).
+const BlobURLPrefix = "/services/data/v65.0/sobjects/"
+
+// BlobQueryField is BlobField as a SOQL select item. It has no column of its
+// own: the Column is the record Id, and the select expression turns it into
+// the download URL.
+func BlobQueryField(object string) (Field, bool) {
+	f, ok := BlobField(object)
+	f.Column, f.Updateable = "id", false
+	return f, ok
+}
+
 // polymorphicFields are the lookups that can point at any record object.
 // The value says whether a user is also a target. ReferenceTo is resolved
 // against the catalog (resolvePolymorphic), so custom objects join it.

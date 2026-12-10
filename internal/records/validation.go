@@ -168,6 +168,9 @@ func readColumns(p Principal, d Object, requested []string) ([]string, error) {
 			continue
 		}
 		f, err := field(p, d.Name, name)
+		if blob, ok := metadata.BlobField(d.Name); ok && err != nil && strings.EqualFold(blob.Name, name) {
+			f, err = blob, nil // read as the URL that serves the body
+		}
 		if err != nil {
 			return nil, err
 		}
