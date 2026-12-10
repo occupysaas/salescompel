@@ -96,15 +96,16 @@ func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, table, sourceID, object, 
 	return err
 }
 
-// LookupRun finds the target of sourceID only when this run's own pass 1
-// created it as object: no aliases, no earlier runs, no cache. The
-// references phase updates only such rows.
+// LookupRun finds the target of sourceID only when this run's own pass 1,
+// or that of an abandoned run it takes over (ownRunsSQL), created it as
+// object: no aliases, no completed runs, no cache. The references phase
+// updates only such rows.
 func (m *IDMap) LookupRun(ctx context.Context, tx pgx.Tx, sourceID, object string) (target string, ok bool, err error) {
 	id, valid := normalizeID(sourceID)
 	if !valid {
 		return "", false, nil
 	}
-	err = tx.QueryRow(ctx, "SELECT target_id FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 AND run_id=$4 AND object=$5",
+	err = tx.QueryRow(ctx, "SELECT target_id FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 AND object=$5 AND run_id IN "+ownRunsSQL("$1", "$4"),
 		m.tenant, m.sourceOrg, id, m.runID, object).Scan(&target)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil

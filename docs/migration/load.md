@@ -181,7 +181,25 @@ If you **change the input** (a corrected CSV, a rebuilt metadata ZIP, a
 different file), it is a new input and the load exits 5 while the old run is
 unfinished. Look at it with `--status`, then `--abandon` it and start again.
 Abandoning keeps the records already loaded and their ID map rows, so the new
-run skips them.
+run skips them (`already-loaded`).
+
+The new run also finishes the abandoned run's deferred work. An abandoned run
+never completed, so lookups it left for the references phase (such as a
+campaign's `ParentId` to a campaign later in the file) and the derived values
+it touched (opportunity and quote line totals, campaign totals) may still be
+undone. The next run of the same tenant and source org treats the rows of
+every abandoned run since the last completed one as its own for those two
+phases: it sets their deferred lookups from its own input and recomputes
+their derived values. The report's per-object counts still show those rows as
+`already-loaded`; `derived.deferred` counts every parent it recomputes.
+Records a **completed** run loaded are never updated by a later run.
+
+A rerun must use the same `--source-org` as the original load (or let it fall
+back to the same manifest or `Organization.csv` value). The ID map remembers
+rows per source org, so a different source org finds nothing already loaded
+and loads every row again as new records, with new IDs where the old ones are
+taken (`id-remapped`). That is what you want when you merge a second org into
+the same tenant, and a duplicate of everything when you don't.
 
 ```
 salescompel import load --tenant acme --status

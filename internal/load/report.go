@@ -273,7 +273,7 @@ func (r *Report) readSteps(ctx context.Context, tx pgx.Tx, run *Run) (created []
 		return a.Object < b.Object
 	})
 	return created, tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT DISTINCT e->>'object', e->>'id' FROM sc_load.steps s, jsonb_array_elements(s.counts->'derived') e
-		WHERE s.tenant_id=$1 AND s.run_id=$2 AND s.phase IN ('records','references')) d`, run.Tenant, run.ID).Scan(&r.Derived.Deferred)
+		WHERE s.tenant_id=$1 AND s.run_id IN `+ownRunsSQL("$1", "$2")+` AND s.phase IN ('records','references')) d`, run.Tenant, run.ID).Scan(&r.Derived.Deferred)
 }
 
 // readCreatedUsers lists the created users with their source IDs, in the

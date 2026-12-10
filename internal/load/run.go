@@ -161,6 +161,20 @@ func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, act
 	return run, nil
 }
 
+// ownRunsSQL is a subquery of the run IDs whose deferred work run r (of
+// tenant t; both SQL placeholders) does: its own, and every abandoned run
+// of its tenant and source org that started before it and after the last
+// completed run before it (fixed once r starts, so r's report reads the
+// same later). An abandoned run never completed, so its self lookups and
+// derived values would otherwise stay undone. Rows a completed run left
+// are never touched again.
+func ownRunsSQL(t, r string) string {
+	return `(SELECT o.id FROM sc_load.runs o JOIN sc_load.runs cur ON cur.tenant_id=o.tenant_id
+ WHERE cur.tenant_id=` + t + ` AND cur.id=` + r + ` AND (o.id=cur.id OR o.state='abandoned' AND o.source_org=cur.source_org
+ AND o.created_at<cur.created_at AND NOT EXISTS(SELECT FROM sc_load.runs c WHERE c.tenant_id=cur.tenant_id
+ AND c.source_org=cur.source_org AND c.state='complete' AND c.created_at>o.created_at AND c.created_at<cur.created_at)))`
+}
+
 func newRunID() (string, error) {
 	var b [12]byte
 	if _, err := rand.Read(b[:]); err != nil {

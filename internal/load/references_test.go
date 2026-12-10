@@ -162,8 +162,9 @@ func TestSyncedQuoteLinkSet(t *testing.T) {
 	}
 }
 
-// A source an earlier run loaded is not updated by this run's pass 2, even
-// when its deferred cell changed.
+// A source a completed earlier run loaded is not updated by this run's
+// pass 2, even when its deferred cell changed. (An abandoned run's rows are
+// taken over: abandon_test.go.)
 func TestReferencesLeaveEarlierRunsAlone(t *testing.T) {
 	tt := newTestTenant(t)
 	root, child, other := sfID("701000000000Er1"), sfID("701000000000Er2"), sfID("701000000000Er3")
@@ -171,9 +172,7 @@ func TestReferencesLeaveEarlierRunsAlone(t *testing.T) {
 	l := tt.loader(in1, "h1", Options{})
 	tt.loadRefs(l)
 	tt.unlockAll()
-	if err := Abandon(tt.ctx, tt.pool, tt.tenant); err != nil {
-		t.Fatal(err)
-	}
+	tt.exec("UPDATE sc_load.runs SET phase='complete',state='complete',finished_at=now() WHERE tenant_id=$1 AND id=$2", tt.tenant, l.run.ID)
 	in2, _ := writeCSVs(t, map[string]string{"Campaign.csv": "Id,Name,ParentId\n" + root + ",Root,\n" + child + ",Child," + other + "\n" + other + ",Other,\n"})
 	l2 := tt.loader(in2, "h2", Options{})
 	tt.loadRefs(l2)
