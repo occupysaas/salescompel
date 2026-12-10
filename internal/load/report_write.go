@@ -48,7 +48,8 @@ var errorsHeader = []string{"Row", "SourceId", "Code", "Message", "Fields"}
 // WriteReports writes load-report.json, load-report.md and one
 // errors/<Object>.csv per object with a failed or skipped row into dir,
 // each through a temporary file and a rename, so a reader never sees half
-// a file. Error files of objects with no such rows any more are removed.
+// a file. Error files of objects with no such rows any more, and temp
+// files a crashed write left, are removed.
 func WriteReports(dir string, r Report, outcomes OutcomeSource) error {
 	if err := os.MkdirAll(filepath.Join(dir, "errors"), 0o755); err != nil {
 		return err
@@ -72,7 +73,8 @@ func WriteReports(dir string, r Report, outcomes OutcomeSource) error {
 		return err
 	}
 	for _, e := range entries {
-		if name := e.Name(); strings.HasSuffix(name, ".csv") && !written[name] {
+		// Stale error files, and temp files a crashed write left.
+		if name := e.Name(); strings.HasPrefix(name, ".tmp-") || strings.HasSuffix(name, ".csv") && !written[name] {
 			if err := os.Remove(filepath.Join(dir, "errors", name)); err != nil {
 				return err
 			}
@@ -90,7 +92,11 @@ type errorFile struct {
 
 func (e *errorFile) finish() error {
 	e.w.Flush()
-	err := errors.Join(e.w.Error(), e.f.Close())
+	err := e.w.Error()
+	if err == nil {
+		err = e.f.Sync()
+	}
+	err = errors.Join(err, e.f.Close())
 	if err != nil {
 		os.Remove(e.f.Name())
 		return err

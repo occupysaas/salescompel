@@ -130,6 +130,18 @@ func TestDryRunGate(t *testing.T) {
 			t.Fatalf("%d runs after a refused dry run", n)
 		}
 	}
+	// Another input's unfinished run is exit 5 before the dry run refuses.
+	other, unlock, err := OpenRun(tt.ctx, tt.pool, tt.tenant, "other-hash", "unknown", tt.login, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	for _, dry := range []func(context.Context) (dryrun.Report, error){blocked, invalid} {
+		if res, err := tt.runLoader(in, Options{}).Run(tt.ctx, dry, noDeploy); !errors.Is(err, ErrOtherRun) || res.Exit != 5 {
+			t.Fatalf("other run: exit %d err %v, want 5", res.Exit, err)
+		}
+	}
+	tt.exec("DELETE FROM sc_load.runs WHERE tenant_id=$1 AND id=$2", tt.tenant, other.ID)
 	res, err := tt.runLoader(in, Options{AcceptBlockers: true}).Run(tt.ctx, blocked, noDeploy)
 	if err != nil || res.Exit != 0 {
 		t.Fatalf("accepted blockers: exit %d err %v", res.Exit, err)

@@ -58,10 +58,20 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 	if err := l.resolveActor(ctx); err != nil {
 		return res, err
 	}
-	// A refused dry run leaves no run behind, so it is checked before the
-	// run opens unless the run it would resume is past it.
+	// Another input's unfinished run is exit 5 before any dry run. A refused
+	// dry run leaves no run behind, so it is checked before the run opens
+	// unless the run it would resume is past it. Two processes with the same
+	// input may both dry-run here; the lock then refuses the second (exit 1).
+	pending, err := l.unfinishedRun(ctx)
+	if err != nil {
+		return res, err
+	}
+	if pending != nil && pending.InputHash != hash {
+		res.Exit = 5
+		return res, ErrOtherRun
+	}
 	var report *dryrun.Report
-	if !l.dryRunDone(ctx, hash) {
+	if pending == nil || !pending.Done("dry-run") {
 		if report, res.Exit, err = l.gate(ctx, dry); err != nil {
 			return res, err
 		}
@@ -130,14 +140,18 @@ func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(con
 	return nil
 }
 
-// dryRunDone reports whether the tenant's unfinished run of hash is past
-// its dry run.
-func (l *Loader) dryRunDone(ctx context.Context, hash string) bool {
-	var phase string
+// unfinishedRun is the tenant's unfinished run, or nil when there is none.
+func (l *Loader) unfinishedRun(ctx context.Context) (*Run, error) {
+	var run *Run
 	err := withTenant(ctx, l.db, l.opts.Tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, "SELECT phase FROM sc_load.runs WHERE tenant_id=$1 AND state='running' AND input_hash=$2", l.opts.Tenant, hash).Scan(&phase)
+		r, err := scanRun(tx.QueryRow(ctx, "SELECT "+runColumns+" FROM sc_load.runs WHERE tenant_id=$1 AND state='running'", l.opts.Tenant))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		run = r
+		return err
 	})
-	return err == nil && (&Run{Phase: phase}).Done("dry-run")
+	return run, err
 }
 
 // gate runs the dry run and refuses an invalid input or, without
