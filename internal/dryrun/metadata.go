@@ -212,7 +212,20 @@ func (v *MetadataView) collect(c metadeploy.Checked) {
 	cp := c.Component
 	switch cp.Type {
 	case "CustomObject":
-		v.object(cp.FullName)
+		fields := v.object(cp.FullName)
+		// A custom object's Name comes from its nameField, not from a field
+		// component, and every export of the object has the column.
+		if cp.Node == nil {
+			return
+		}
+		if nf := cp.Node.Child("nameField"); nf != nil {
+			d := fieldDef(nf)
+			d.Name = "Name"
+			if d.Type == "Text" || d.Type == "" {
+				d.Type, d.Length = "Text", 80
+			}
+			fields["name"] = d
+		}
 	case "CustomField":
 		obj, field, ok := strings.Cut(cp.FullName, ".")
 		if !ok {
