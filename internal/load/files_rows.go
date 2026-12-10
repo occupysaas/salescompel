@@ -97,7 +97,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		}
 		data["ParentId"] = parent
 	case "ContentDocumentLink":
-		doc, found, err := fl.target(ctx, b, fl.lookupCell(r.cells, "ContentDocumentId"))
+		doc, found, err := fl.documentTarget(ctx, b, fl.lookupCell(r.cells, "ContentDocumentId"))
 		if err != nil {
 			return out, nil, err
 		}
@@ -196,7 +196,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 	if re := rollbackRow(ctx, tx); re != nil {
 		return out, nil, errors.Join(err, re)
 	}
-	if body != nil && (body.err != nil || errors.Is(err, files.ErrHashMismatch) || strings.Contains(err.Error(), files.ErrHashMismatch.Error())) {
+	if body != nil && (body.err != nil || errors.Is(err, files.ErrHashMismatch)) {
 		return end(kindFailed, codeFileCorrupt)
 	}
 	var api *contract.APIError
@@ -237,4 +237,15 @@ func (fl *fileLoad) document(ctx context.Context, b *rowBuilder, cells []string,
 	}
 	data["ContentDocumentId"] = id
 	return key, id, warns, nil
+}
+
+// documentTarget resolves a document cell; the ID map must name a
+// ContentDocument.
+func (fl *fileLoad) documentTarget(ctx context.Context, b *rowBuilder, v string) (string, bool, error) {
+	key, ok := mapKey(v)
+	if !ok {
+		return "", false, nil
+	}
+	target, object, found, err := b.ids.Lookup(ctx, b.tx, key)
+	return target, found && object == "ContentDocument", err
 }

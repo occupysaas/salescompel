@@ -323,3 +323,56 @@ func TestAttachmentParentUnresolved(t *testing.T) {
 		t.Fatalf("row 1: %s %s %s", outcome, code, fields)
 	}
 }
+
+// Versions out of order and interleaved across documents, a window of 3
+// and chunks of 1: the window boundary falls inside a document, the run
+// stops after the first chunk and resumes in sorted order.
+func TestVersionsUnsortedResume(t *testing.T) {
+	old := versionWindow
+	versionWindow = 3
+	t.Cleanup(func() { versionWindow = old })
+	d1, d2 := sfID("069000000000Dd1"), sfID("069000000000Dd2")
+	ids := []string{sfID("068000000000U01"), sfID("068000000000U02"), sfID("068000000000U03"), sfID("068000000000U04")}
+	// rows: D2 v2, D1 v1, D2 v1, D1 v2
+	csv := "Id,ContentDocumentId,VersionNumber,Title,PathOnClient\n" +
+		ids[0] + "," + d2 + ",2,Two,two.txt\n" + ids[1] + "," + d1 + ",1,One,one.txt\n" +
+		ids[2] + "," + d2 + ",1,Two,two.txt\n" + ids[3] + "," + d1 + ",2,One,one.txt\n"
+	entries := map[string]string{"ContentVersion.csv": csv}
+	for i, id := range ids {
+		entries["ContentVersion/"+id] = fmt.Sprint("body", i)
+	}
+	tt, l := filesRun(t, entries, Options{Chunk: 1})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	l.opts.Progress = &cancelAfter{n: 1, cancel: cancel}
+	if err := l.loadFiles(ctx); err == nil {
+		t.Fatal("canceled load returned nil")
+	}
+	if n := len(tt.query("SELECT Id FROM ContentVersion")); n != 1 {
+		t.Fatalf("%d versions after stop, want 1", n)
+	}
+	var progress strings.Builder
+	l.opts.Progress = &progress
+	if err := l.loadFiles(tt.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(progress.String(), "files ContentVersion pass 1: 2 rows committed\n") {
+		t.Fatalf("resume progress %q", progress.String())
+	}
+	rows := tt.query("SELECT Id,ContentDocumentId,VersionNumber,IsLatest FROM ContentVersion ORDER BY ContentDocumentId,VersionNumber")
+	want := []struct {
+		id, doc string
+		latest  bool
+	}{{ids[1], d1, false}, {ids[3], d1, true}, {ids[2], d2, false}, {ids[0], d2, true}}
+	if len(rows) != 4 {
+		t.Fatalf("versions %v", rows)
+	}
+	for i, w := range want {
+		if rows[i]["Id"] != w.id || rows[i]["ContentDocumentId"] != w.doc || rows[i]["IsLatest"] != w.latest {
+			t.Fatalf("row %d: %v, want %+v", i, rows[i], w)
+		}
+	}
+	if n := len(tt.query("SELECT Id FROM ContentDocument")); n != 2 {
+		t.Fatalf("%d documents", n)
+	}
+}

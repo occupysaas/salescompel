@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -164,6 +165,9 @@ func (fl *fileLoad) streamVersions(file *bundle.ObjectFile, header []string, com
 			doc = k
 		}
 		num, _ := strconv.ParseFloat(strings.TrimSpace(cell(rec, numCol)), 64)
+		if math.IsNaN(num) {
+			num = 0
+		}
 		keys = append(keys, versionKey{int64(n), doc, num})
 		return nil
 	})
@@ -210,17 +214,29 @@ func (fl *fileLoad) streamVersions(file *bundle.ObjectFile, header []string, com
 		return streamChunksOf(fl.l.fileChunkSize(), file, fl.checkpoint, commit)
 	}
 	size := fl.l.fileChunkSize()
-	for start := int(fl.checkpoint); ; start += size {
-		end := min(start+size, len(keys))
-		rows, err := fetchRows(file, keys[start:end])
+	for start := int(fl.checkpoint); ; start += versionWindow {
+		wend := min(start+versionWindow, len(keys))
+		rows, err := fetchRows(file, keys[start:wend])
 		if err != nil {
 			return err
 		}
-		if err := commit(rows, end == len(keys)); err != nil || end == len(keys) {
-			return err
+		for i := 0; ; i += size {
+			cend := min(i+size, len(rows))
+			last := wend == len(keys) && cend == len(rows)
+			if err := commit(rows[i:cend], last); err != nil || last {
+				return err
+			}
+			if cend == len(rows) {
+				break
+			}
 		}
 	}
 }
+
+// versionWindow is how many sorted versions one scan fetches in the unsorted
+// case; the window is then committed in chunks. Only row cells are held,
+// never binaries.
+var versionWindow = 2000
 
 var errFetched = errors.New("fetched")
 
