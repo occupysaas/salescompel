@@ -114,6 +114,7 @@
   display: flex;
   flex-direction: column;
 }
+.p-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
 .p-nav-label {
   font-size: 10px;
   text-transform: uppercase;
@@ -536,4 +537,3 @@
     display: none;
   }
 }
-.p-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }

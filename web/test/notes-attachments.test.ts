@@ -15,14 +15,14 @@ const query = async (path: string) => {
   if (q.includes('FROM ContentDocumentLink')) return { records: [{ ContentDocumentId: '069000000000001AAA' }, { ContentDocumentId: '069000000000002AAA' }] };
   assert.match(q, /FROM ContentDocument WHERE Id IN \('069000000000001AAA','069000000000002AAA'\)/);
   return { records: [
-    { Id: '069000000000001AAA', Title: 'Contract', FileType: 'PDF', ContentSize: 2097152, LatestPublishedVersionId: '068000000000001AAA', Owner: { Name: 'Bo' }, LastModifiedDate: '2026-01-02T10:00:00.000+0000' },
+    { Id: '069000000000001AAA', Title: 'Contract', FileType: 'PDF', FileExtension: 'pdf', ContentSize: 2097152, LatestPublishedVersionId: '068000000000001AAA', Owner: { Name: 'Bo' }, LastModifiedDate: '2026-01-02T10:00:00.000+0000' },
     { Id: '069000000000002AAA', Title: 'Call <b>notes</b>', FileType: 'SNOTE', ContentSize: 20, LatestPublishedVersionId: '068000000000002AAA', Owner: { Name: 'Cy' }, LastModifiedDate: '2026-01-01T10:00:00.000+0000' }] };
 };
 
 test('Notes & Attachments lists attachments, files and notes; a note opens read-only as plain text', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: join(tmpdir(), 'p45-notes-cache'), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
   try {
-    const { NotesState, formatSize } = await server.ssrLoadModule('/src/records/notes-state.ts');
+    const { NotesState, formatSize, downloadName } = await server.ssrLoadModule('/src/records/notes-state.ts');
     const { default: List } = await server.ssrLoadModule('/src/records/NotesAttachmentsList.vue');
     const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
     const fetched: string[] = [];
@@ -52,6 +52,21 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     const open = await render(state);
     assert.match(open, /<pre[^>]*>&lt;script&gt;x&lt;\/script&gt; hello<\/pre>/);
     state.closeNote(); assert.equal(state.note, null);
+    assert.equal(downloadName(state.items[1]), 'Contract.pdf');
+    assert.equal(downloadName({ title: 'a.PDF', extension: 'pdf' }), 'a.PDF');
+    assert.equal(downloadName(state.items[0]), 'logo.png');
+    // Opening a note while the list reloads leaves the list loading flag to its own load.
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => { release = r; });
+    const slow = new NotesState(async (p: string) => { await gate; return query(p); }, async () => new Blob(['n']));
+    const loading = slow.open(PARENT);
+    await slow.openNote({ ...state.items[2] });
+    release(); await loading;
+    assert.equal(slow.loading, false); assert.equal(slow.noteText, 'n');
+    // A failed download shows inline and leaves the list and its error alone.
+    const dl = new NotesState(query, async () => { throw new Error('x'); });
+    await dl.open(PARENT); await dl.download(dl.items[0]);
+    assert.equal(dl.error, ''); assert.ok(dl.downloadError); assert.equal(dl.items.length, 3);
     // Empty state.
     const empty = new NotesState(async () => ({ records: [] }), async () => new Blob([]));
     await empty.open(PARENT);

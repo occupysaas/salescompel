@@ -12,7 +12,7 @@ const date = (v: string) => { const d = new Date(v); return v && !Number.isNaN(d
 const typeLabel = (i: NoteItem) => i.kind === 'note' ? t('notes.note') : i.type || t('notes.attachment');
 function act(item: NoteItem, event: Event) {
   event.preventDefault();
-  if (item.kind === 'note') { void state.openNote(item); } else void state.download(item);
+  if (item.kind === 'note') { (event.currentTarget as HTMLElement | null)?.focus(); void state.openNote(item); } else void state.download(item);
 }
 </script>
 <template>
@@ -21,11 +21,13 @@ function act(item: NoteItem, event: Event) {
     <div :aria-busy="state.loading">
       <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
         <button :disabled="state.loading" @click="state.retry()">{{ t('app.retry') }}</button></p>
+      <p v-if="state.downloadError" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.downloadError }}</bdi></p>
       <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
       <div v-if="state.items.length" class="p-table-wrap"><table>
         <caption>{{ t('notes.heading') }}</caption>
         <thead><tr><th scope="col">{{ t('notes.title') }}</th><th scope="col">{{ t('notes.type') }}</th><th scope="col">{{ t('notes.size') }}</th><th scope="col">{{ t('notes.owner') }}</th><th scope="col">{{ t('notes.modified') }}</th></tr></thead>
         <tbody><tr v-for="item in state.items" :key="item.kind + item.key">
+          <!-- The anchor keeps the real href, but a new-tab open gets 401: the click handler fetches with the bearer token. -->
           <td><a :href="downloadUrl(item)" :data-kind="item.kind" :aria-label="item.kind === 'note' ? undefined : t('notes.download', { name: item.title })" @click="act(item, $event)"><bdi>{{ item.title }}</bdi></a></td>
           <td><bdi>{{ typeLabel(item) }}</bdi></td>
           <td><bdi dir="ltr">{{ formatSize(item.size, locale()) }}</bdi></td>
@@ -38,7 +40,7 @@ function act(item: NoteItem, event: Event) {
     <AppModal v-if="state.note" open-on-mount :title="state.note.title" @close="state.closeNote()">
       <p v-if="state.noteLoading" role="status">{{ t('state.loading') }}</p>
       <p v-if="state.noteError" class="p-error" role="alert">{{ t(state.noteError) }}</p>
-      <pre v-else class="p-note-text" dir="auto">{{ state.noteText }}</pre>
+      <pre v-else-if="!state.noteLoading" class="p-note-text" dir="auto">{{ state.noteText }}</pre>
     </AppModal>
   </section>
 </template>

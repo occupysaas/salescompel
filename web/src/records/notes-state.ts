@@ -6,7 +6,7 @@ type Row = Record<string, unknown>;
 type Query = (path: string) => Promise<{ records: Row[]; nextRecordsUrl?: string }>;
 export interface NoteItem {
   key: string; kind: 'attachment' | 'file' | 'note'; title: string; type: string; size: number | null;
-  owner: string; modified: string; path: string; versionId?: string;
+  owner: string; modified: string; path: string; versionId?: string; extension?: string;
 }
 const rows = async (q: string, query: Query): Promise<Row[]> => {
   const out: Row[] = [];
@@ -27,7 +27,7 @@ export async function loadNotes(parentId: string, query: Query = api): Promise<N
   const docs: Row[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const list = ids.slice(i, i + 100).map(id => `'${id}'`).join(',');
-    docs.push(...await rows(`SELECT Id, Title, FileType, ContentSize, LatestPublishedVersionId, OwnerId, Owner.Name, LastModifiedDate FROM ContentDocument WHERE Id IN (${list}) ORDER BY LastModifiedDate DESC, Id`, query));
+    docs.push(...await rows(`SELECT Id, Title, FileType, FileExtension, ContentSize, LatestPublishedVersionId, OwnerId, Owner.Name, LastModifiedDate FROM ContentDocument WHERE Id IN (${list}) ORDER BY LastModifiedDate DESC, Id`, query));
   }
   const items: NoteItem[] = [
     ...attachments.map((r): NoteItem => ({ key: str(r.Id), kind: 'attachment', title: str(r.Name), type: str(r.ContentType), size: typeof r.BodyLength === 'number' ? r.BodyLength : null,
@@ -35,7 +35,7 @@ export async function loadNotes(parentId: string, query: Query = api): Promise<N
     ...docs.map((r): NoteItem => {
       const version = str(r.LatestPublishedVersionId);
       return { key: str(r.Id), kind: str(r.FileType) === 'SNOTE' ? 'note' : 'file', title: str(r.Title), type: str(r.FileType), size: typeof r.ContentSize === 'number' ? r.ContentSize : null,
-        owner: owner(r), modified: str(r.LastModifiedDate), versionId: version, path: `sobjects/ContentVersion/${encodeURIComponent(version)}/VersionData` };
+        owner: owner(r), modified: str(r.LastModifiedDate), versionId: version, extension: str(r.FileExtension), path: `sobjects/ContentVersion/${encodeURIComponent(version)}/VersionData` };
     })];
   return items.sort((a, b) => b.modified.localeCompare(a.modified));
 }
@@ -46,12 +46,17 @@ export function formatSize(bytes: number | null, locale = 'en-US'): string {
   while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit ? 1 : 0 }).format(value)} ${units[unit]}`;
 }
+// A file's title has no extension; add it unless the title already ends with it.
+export function downloadName(item: NoteItem): string {
+  const ext = item.extension?.replace(/^\./, '');
+  return ext && !item.title.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${item.title}.${ext}` : item.title;
+}
 export const downloadUrl = (item: NoteItem) => `${apiBase}${item.path}`;
 export class NotesState {
-  items: NoteItem[] = []; loading = false; error = ''; note: NoteItem | null = null; noteText = ''; noteLoading = false; noteError = '';
-  private version = 0; private parent = '';
+  items: NoteItem[] = []; loading = false; error = ''; note: NoteItem | null = null; noteText = ''; noteLoading = false; noteError = ''; downloadError = '';
+  private version = 0; private noteVersion = 0; private timers = new Set<ReturnType<typeof setTimeout>>(); private parent = '';
   constructor(private query: Query = api, private blob: (path: string) => Promise<Blob> = apiBlob) {}
-  cancel(): void { this.version++; }
+  cancel(): void { this.version++; this.noteVersion++; for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
   async open(parentId: string): Promise<void> {
     const version = ++this.version;
     this.parent = parentId; this.loading = true; this.error = '';
@@ -62,18 +67,19 @@ export class NotesState {
   retry(): Promise<void> { return this.open(this.parent); }
   // The note text is shown as plain text only, never as markup.
   async openNote(item: NoteItem): Promise<void> {
-    const version = ++this.version;
+    const version = ++this.noteVersion;
     this.note = item; this.noteText = ''; this.noteError = ''; this.noteLoading = true;
-    try { const text = await (await this.blob(item.path)).text(); if (version === this.version) this.noteText = text; }
-    catch { if (version === this.version) this.noteError = 'notes.noteError'; }
-    finally { if (version === this.version) this.noteLoading = false; }
+    try { const text = await (await this.blob(item.path)).text(); if (version === this.noteVersion) this.noteText = text; }
+    catch { if (version === this.noteVersion) this.noteError = 'notes.noteError'; }
+    finally { if (version === this.noteVersion) this.noteLoading = false; }
   }
-  closeNote(): void { this.note = null; this.noteText = ''; this.noteError = ''; }
+  closeNote(): void { this.noteVersion++; this.noteLoading = false; this.note = null; this.noteText = ''; this.noteError = ''; }
   async download(item: NoteItem): Promise<void> {
+    this.downloadError = '';
     try {
       const url = URL.createObjectURL(await this.blob(item.path));
-      const a = document.createElement('a'); a.href = url; a.download = item.title; document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch (e) { this.error = errorCode(e); }
+      const a = document.createElement('a'); a.href = url; a.download = downloadName(item); document.body.append(a); a.click(); a.remove();
+      const timer = setTimeout(() => { this.timers.delete(timer); URL.revokeObjectURL(url); }, 10000); this.timers.add(timer);
+    } catch (e) { this.downloadError = errorCode(e); }
   }
 }
