@@ -41,7 +41,7 @@ var currencyTables = []string{"accounts", "leads", "opportunities", "opportunity
 // readOnlyCurrency names the objects whose currency always comes from a
 // parent and can't be written (D54-13): line items follow their opportunity
 // or quote, and history rows follow their opportunity.
-var readOnlyCurrency = []string{"OpportunityLineItem", "QuoteLineItem", "OpportunityHistory"}
+var readOnlyCurrency = []string{"OpportunityLineItem", "QuoteLineItem", "Quote", "OpportunityHistory"}
 
 // Corporate returns the corporate currency, or false in a single-currency
 // tenant.

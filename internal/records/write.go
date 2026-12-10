@@ -118,6 +118,9 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 		return "", err
 	}
 	hidden := defaultsFor(p, o, data)
+	if extra, err = createCurrency(ctx, db, p, o, data, extra); err != nil {
+		return "", err
+	}
 	if err := Validate(p, object, data, true); err != nil {
 		return "", err
 	}
@@ -240,6 +243,11 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	}
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return err
+	}
+	if o, e := p.Catalog.Object(object); e == nil {
+		if err := updateCurrency(ctx, db, p, o, id, data); err != nil {
+			return err
+		}
 	}
 	var stamps []string
 	if o, e := p.Catalog.Object(object); e == nil && metadata.Recyclable(o) {

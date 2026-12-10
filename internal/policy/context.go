@@ -17,6 +17,9 @@ type Principal struct {
 	ProfileID                           string
 	Perms                               Permissions        `json:"-"`
 	Location                            *time.Location     `json:"-"`
+	// Currency is the user's DefaultCurrencyIsoCode in a multi-currency
+	// tenant (Plan 54); empty means the corporate currency.
+	Currency string `json:"-"`
 	Catalog                             *metadata.Snapshot `json:"-"`
 	// Sharing holds the org-wide defaults (Plan 34); nil means defaults.
 	Sharing *Sharing `json:"-"`
