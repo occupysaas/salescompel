@@ -323,3 +323,60 @@ func TestUsersPhaseIdempotent(t *testing.T) {
 		t.Fatalf("second run counts %+v", c)
 	}
 }
+
+// A skipped user stays with the acting user in a later run that has no
+// users file and sees the user only in an owner column (an alias, not a run
+// redirect).
+func TestSkipAliasAcrossRuns(t *testing.T) {
+	tt := newTestTenant(t)
+	same, skipped := sfID("005000000000Ar1"), sfID("005000000000Ar2")
+	first, _ := writeCSVs(t, map[string]string{"User.csv": userHeader +
+		userRow(same, tt.login, tt.login, "") + // the acting user becomes an ID map target
+		userRow(skipped, tt.tenant+".gone@example.invalid", "gone@example.invalid", "")})
+	l := tt.loader(first, "first", Options{UsersFile: tt.usersFile("SourceUserId,Target\n" + skipped + ",skip\n")})
+	tt.mustLoadUsers(l)
+	if n := tt.count("SELECT count(*) FROM sc_load.id_alias WHERE tenant_id=$1 AND source_id=$2", skipped); n != 1 {
+		t.Fatalf("aliases for the skipped user: %d", n)
+	}
+	tt.unlockAll()
+	if err := Abandon(tt.ctx, tt.pool, tt.tenant); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := writeCSVs(t, map[string]string{"Account.csv": "Id,Name,OwnerId\n" + sfID("001000000000Ar1") + ",A," + skipped + "\n"})
+	l2 := tt.loader(second, "second", Options{})
+	tt.mustLoadUsers(l2)
+	if got, _ := tt.mapped(l2, skipped); got != tt.admin {
+		t.Fatalf("skipped user in the second run maps to %s, want the acting user", got)
+	}
+	if n := tt.count("SELECT count(*) FROM sc_setup.users WHERE tenant_id=$1 AND name LIKE 'Migrated user%'"); n != 0 {
+		t.Fatalf("placeholders %d: the second run forgot the skip", n)
+	}
+}
+
+// A role or public group an earlier run created and an administrator then
+// renamed isn't created again by a later run.
+func TestRenamedRoleAndGroupNotRecreated(t *testing.T) {
+	tt := newTestTenant(t)
+	role, group := sfID("00E000000000Rn1"), sfID("00G000000000Rn1")
+	in, _ := writeCSVs(t, map[string]string{
+		"UserRole.csv": "Id,Name,DeveloperName,ParentRoleId\n" + role + ",Boss,Boss,\n",
+		"Group.csv":    "Id,Name,DeveloperName,Type,RelatedId\n" + group + ",Team,Team,Regular,\n",
+	})
+	l := tt.loader(in, "first", Options{})
+	tt.mustLoadUsers(l)
+	tt.exec("UPDATE sc_setup.user_roles SET developer_name='Chief',name='Chief' WHERE tenant_id=$1 AND developer_name='Boss'", tt.tenant)
+	tt.exec("UPDATE sc_setup.groups SET developer_name='Crew',name='Crew' WHERE tenant_id=$1 AND developer_name='Team'", tt.tenant)
+	roles := tt.count("SELECT count(*) FROM sc_setup.user_roles WHERE tenant_id=$1")
+	groups := tt.count("SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1")
+	tt.unlockAll()
+	if err := Abandon(tt.ctx, tt.pool, tt.tenant); err != nil {
+		t.Fatal(err)
+	}
+	tt.mustLoadUsers(tt.loader(in, "second", Options{}))
+	if n := tt.count("SELECT count(*) FROM sc_setup.user_roles WHERE tenant_id=$1"); n != roles {
+		t.Fatalf("roles %d, %d before: a renamed role was created again", n, roles)
+	}
+	if n := tt.count("SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1"); n != groups {
+		t.Fatalf("groups %d, %d before: a renamed group was created again", n, groups)
+	}
+}

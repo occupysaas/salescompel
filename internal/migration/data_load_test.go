@@ -19,7 +19,7 @@ func TestDataLoadMigration(t *testing.T) {
 	if e := Up(ctx, p); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.row_outcomes",
+	for _, name := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.id_alias", "sc_load.row_outcomes",
 		"sc_files.blobs", "sc_files.blob_chunks", "public.attachments", "public.content_documents",
 		"public.content_versions", "public.content_document_links",
 		"sc_bin.attachments", "sc_bin.content_documents", "sc_bin.content_versions", "sc_bin.content_document_links"} {
@@ -47,6 +47,13 @@ func TestDataLoadMigration(t *testing.T) {
 	if _, e := p.Exec(ctx, "INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','001000000000002AAA','Account','001000000000001AAA','r1')"); e == nil || !strings.Contains(e.Error(), "duplicate key") {
 		t.Fatalf("target reuse: %v", e)
 	}
+	// Aliases share targets but not sources.
+	productExec(t, p,
+		"INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000001AAA','User','005000000000001AAA','r1')",
+		"INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000002AAA','User','005000000000001AAA','r1')")
+	if _, e := p.Exec(ctx, "INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000001AAA','User','005000000000002AAA','r1')"); e == nil || !strings.Contains(e.Error(), "duplicate key") {
+		t.Fatalf("second alias for one source: %v", e)
+	}
 	if _, e := p.Exec(ctx, "INSERT INTO public.attachments(tenant_id,id,parent_id,name,blob_sha256) VALUES('loada','00P000000000001AAA','001000000000001AAA','a.txt',repeat('b',64))"); e == nil || !strings.Contains(e.Error(), "foreign key") {
 		t.Fatalf("attachment with unknown blob: %v", e)
 	}
@@ -63,7 +70,7 @@ func TestDataLoadMigration(t *testing.T) {
 
 	// The records login sees only its own tenant, and every new table has
 	// forced row security with the tenant policy.
-	for _, tbl := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.row_outcomes", "sc_files.blobs",
+	for _, tbl := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.id_alias", "sc_load.row_outcomes", "sc_files.blobs",
 		"sc_files.blob_chunks", "public.attachments", "public.content_documents", "public.content_versions", "public.content_document_links"} {
 		var force bool
 		var pol int

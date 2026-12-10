@@ -43,6 +43,12 @@ func (u *userPhase) rows(object string) ([]map[string]string, error) {
 	return out, err
 }
 
+// known reports whether source is already in the ID map or its aliases.
+func (u *userPhase) known(source string) (bool, error) {
+	_, _, ok, err := u.ids.Lookup(u.ctx, u.tx, source)
+	return ok, err
+}
+
 // match binds source to the first ID query returns; no row is no match.
 func (u *userPhase) match(source, object, query string, args ...any) (bool, error) {
 	var target string
@@ -88,6 +94,14 @@ func (u *userPhase) roles() error {
 	}
 	parents := map[string]string{} // created target -> source parent
 	for _, r := range rows {
+		// A role an earlier run mapped (or created, and was renamed since)
+		// keeps its mapping; matching by name again would duplicate it.
+		if mapped, err := u.known(r["id"]); err != nil || mapped {
+			if err != nil {
+				return err
+			}
+			continue
+		}
 		ok, err := u.match(r["id"], "UserRole", "SELECT id FROM sc_setup.user_roles WHERE tenant_id=$1 AND lower(developer_name)=lower($2)", r["developername"])
 		if err != nil || ok {
 			if err != nil {
@@ -131,6 +145,15 @@ func (u *userPhase) groups() error {
 	}
 	for _, r := range rows {
 		var ok bool
+		if r["type"] != "Queue" {
+			// As for roles: an earlier run's mapping wins over the name.
+			if ok, err = u.known(r["id"]); err != nil {
+				return err
+			}
+			if ok {
+				continue
+			}
+		}
 		switch t := r["type"]; t {
 		case "Queue":
 			err = u.queue(r["id"])

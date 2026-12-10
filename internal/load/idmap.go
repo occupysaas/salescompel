@@ -2,7 +2,6 @@ package load
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -14,23 +13,19 @@ import (
 // and are written in the transaction that creates the target.
 //
 // Some sources share a target the map can't hold twice (queues and skipped
-// users owned by the --as user, profiles without a match, a user an earlier
-// source org already mapped). Bind keeps those as the run's redirects, a
-// jsonb object in its sc_load.steps row (phase users, object redirects);
-// Lookup reads both.
+// users owned by the --as user, profiles without a match, a user another
+// source already maps to). Bind keeps those in sc_load.id_alias, which is
+// tenant-wide like the map but has no target uniqueness, so a source
+// resolves the same way in every run. Lookup reads both.
 //
 // The cache is an optimization only; call Reset after a transaction that
 // wrote through the map rolls back.
 type IDMap struct {
 	tenant, sourceOrg, runID string
 	cache                    map[string]mapped
-	redirects                map[string]mapped // nil until read
 }
 
 type mapped struct{ target, object string }
-
-// redirectStep is the sc_load.steps object that holds a run's redirects.
-const redirectStep = "redirects"
 
 // NewIDMap is the ID map for r's tenant and source org.
 func NewIDMap(r *Run) *IDMap {
@@ -38,9 +33,10 @@ func NewIDMap(r *Run) *IDMap {
 }
 
 // Reset drops the cache.
-func (m *IDMap) Reset() { m.cache, m.redirects = map[string]mapped{}, nil }
+func (m *IDMap) Reset() { m.cache = map[string]mapped{} }
 
-// Lookup finds sourceID (15 or 18 characters). A malformed ID is not found.
+// Lookup finds sourceID (15 or 18 characters) in the map, then in the
+// aliases. A malformed ID is not found.
 func (m *IDMap) Lookup(ctx context.Context, tx pgx.Tx, sourceID string) (target, object string, ok bool, err error) {
 	id, valid := normalizeID(sourceID)
 	if !valid {
@@ -49,47 +45,29 @@ func (m *IDMap) Lookup(ctx context.Context, tx pgx.Tx, sourceID string) (target,
 	if v, hit := m.cache[id]; hit {
 		return v.target, v.object, true, nil
 	}
-	err = tx.QueryRow(ctx, "SELECT target_id,object FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3",
+	err = tx.QueryRow(ctx, `SELECT target_id,object FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3
+		UNION ALL SELECT target_id,object FROM sc_load.id_alias WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 LIMIT 1`,
 		m.tenant, m.sourceOrg, id).Scan(&target, &object)
-	if err == nil {
-		m.cache[id] = mapped{target, object}
-		return target, object, true, nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if err != nil {
 		return "", "", false, err
 	}
-	if err = m.loadRedirects(ctx, tx); err != nil {
-		return "", "", false, err
-	}
-	if v, hit := m.redirects[id]; hit {
-		return v.target, v.object, true, nil
-	}
-	return "", "", false, nil
+	m.cache[id] = mapped{target, object}
+	return target, object, true, nil
 }
 
 // Put adds a row. A second target for one source, or a second source for
 // one target, is a unique violation.
 func (m *IDMap) Put(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string) error {
-	id, ok := normalizeID(sourceID)
-	if !ok {
-		return fmt.Errorf("load: malformed source ID %q", sourceID)
-	}
-	_, err := tx.Exec(ctx, "INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)",
-		m.tenant, m.sourceOrg, id, object, targetID, m.runID)
-	if err == nil {
-		m.cache[id] = mapped{targetID, object}
-	}
-	return err
+	return m.insert(ctx, tx, "sc_load.id_map", sourceID, object, targetID)
 }
 
 // Bind maps sourceID to targetID unless it is already mapped: a Put when no
-// source maps to targetID yet, else a redirect.
+// source maps to targetID yet, else an alias.
 func (m *IDMap) Bind(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string) error {
-	id, ok := normalizeID(sourceID)
-	if !ok {
-		return fmt.Errorf("load: malformed source ID %q", sourceID)
-	}
-	if _, _, found, err := m.Lookup(ctx, tx, id); err != nil || found {
+	if _, _, found, err := m.Lookup(ctx, tx, sourceID); err != nil || found {
 		return err
 	}
 	var used bool
@@ -97,41 +75,20 @@ func (m *IDMap) Bind(ctx context.Context, tx pgx.Tx, sourceID, object, targetID 
 		return err
 	}
 	if !used {
-		return m.Put(ctx, tx, id, object, targetID)
+		return m.Put(ctx, tx, sourceID, object, targetID)
 	}
-	entry, err := json.Marshal(map[string][2]string{id: {object, targetID}})
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO sc_load.steps(run_id,tenant_id,phase,object,pass,counts) VALUES($1,$2,'users',$3,0,$4)
-		ON CONFLICT(run_id,phase,object,pass) DO UPDATE SET counts=sc_load.steps.counts||excluded.counts`, m.runID, m.tenant, redirectStep, entry)
-	if err == nil && m.redirects != nil {
-		m.redirects[id] = mapped{targetID, object}
-	}
-	return err
+	return m.insert(ctx, tx, "sc_load.id_alias", sourceID, object, targetID)
 }
 
-func (m *IDMap) loadRedirects(ctx context.Context, tx pgx.Tx) error {
-	if m.redirects != nil {
-		return nil
+func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, table, sourceID, object, targetID string) error {
+	id, ok := normalizeID(sourceID)
+	if !ok {
+		return fmt.Errorf("load: malformed source ID %q", sourceID)
 	}
-	var raw []byte
-	err := tx.QueryRow(ctx, "SELECT counts FROM sc_load.steps WHERE tenant_id=$1 AND run_id=$2 AND phase='users' AND object=$3 AND pass=0",
-		m.tenant, m.runID, redirectStep).Scan(&raw)
-	if errors.Is(err, pgx.ErrNoRows) {
-		m.redirects = map[string]mapped{}
-		return nil
+	_, err := tx.Exec(ctx, "INSERT INTO "+table+"(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)",
+		m.tenant, m.sourceOrg, id, object, targetID, m.runID)
+	if err == nil {
+		m.cache[id] = mapped{targetID, object}
 	}
-	if err != nil {
-		return err
-	}
-	var entries map[string][2]string
-	if err = json.Unmarshal(raw, &entries); err != nil {
-		return err
-	}
-	m.redirects = make(map[string]mapped, len(entries))
-	for id, e := range entries {
-		m.redirects[id] = mapped{e[1], e[0]}
-	}
-	return nil
+	return err
 }

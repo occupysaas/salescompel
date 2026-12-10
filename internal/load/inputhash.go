@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,50 +16,84 @@ import (
 
 // InputHash is a run's identity: SHA-256 over the sorted (kind, path, size,
 // sha256) of every input file and the metadata ZIP (spec "Run lifecycle and
-// resume"). An archive input is one file; a folder input is every regular
-// file in it. Paths are absolute, so argument order doesn't matter.
+// resume"). An archive input is one file. A folder input contributes only
+// the entries the bundle reader recognised (object CSV parts and binaries),
+// so the load's own report folder or any other stray file inside it doesn't
+// change the hash; a folder bundle's metadata adds its packed bytes. Paths
+// are absolute with symlinks resolved, so argument order doesn't matter.
 func InputHash(in *bundle.Input, metadataPath string) (string, error) {
 	var lines []string
-	add := func(kind, path string) error {
-		abs, err := filepath.Abs(path)
-		if err != nil {
-			return err
-		}
-		sum, size, err := fileSum(abs)
-		if err != nil {
-			return err
-		}
-		lines = append(lines, fmt.Sprintf("%s\x00%s\x00%d\x00%s", kind, filepath.ToSlash(abs), size, sum))
-		return nil
+	line := func(kind, path string, size int64, sum string) {
+		lines = append(lines, fmt.Sprintf("%s\x00%s\x00%d\x00%s", kind, filepath.ToSlash(path), size, sum))
 	}
+	folders := map[string]string{} // source path as given -> resolved root
 	for _, src := range in.Sources {
-		if src.Kind != bundle.KindCSV {
-			if err := add(string(src.Kind), src.Path); err != nil {
-				return "", err
-			}
+		root, err := resolve(src.Path)
+		if err != nil {
+			return "", err
+		}
+		if src.SHA256 != "" {
+			line(string(src.Kind), root, src.Size, src.SHA256)
 			continue
 		}
-		err := filepath.WalkDir(src.Path, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || !d.Type().IsRegular() {
-				return err
-			}
-			return add(string(src.Kind), path)
-		})
+		folders[src.Path] = root
+		if src.Kind == bundle.KindBundle && len(in.Metadata) > 0 {
+			sum := sha256.Sum256(in.Metadata)
+			line("bundle-metadata", root, int64(len(in.Metadata)), hex.EncodeToString(sum[:]))
+		}
+	}
+	var entries []bundle.Entry
+	for _, o := range in.Objects {
+		entries = append(entries, o.Parts...)
+	}
+	for _, e := range in.Binaries {
+		entries = append(entries, e)
+	}
+	for _, e := range entries {
+		root, ok := folders[e.Input]
+		if !ok {
+			continue // inside an archive, which is hashed whole
+		}
+		r, err := e.Open()
 		if err != nil {
 			return "", err
 		}
-	}
-	if metadataPath != "" {
-		if err := add("metadata", metadataPath); err != nil {
+		h := sha256.New()
+		n, err := io.Copy(h, r)
+		if closeErr := r.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
 			return "", err
 		}
+		line("entry", root+"/"+e.Path, n, hex.EncodeToString(h.Sum(nil)))
+	}
+	if metadataPath != "" {
+		path, err := resolve(metadataPath)
+		if err != nil {
+			return "", err
+		}
+		sum, size, err := fileSum(path)
+		if err != nil {
+			return "", err
+		}
+		line("metadata", path, size, sum)
 	}
 	sort.Strings(lines)
 	h := sha256.New()
-	for _, line := range lines {
-		io.WriteString(h, line+"\n")
+	for _, l := range lines {
+		io.WriteString(h, l+"\n")
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// resolve is path made absolute with symlinks resolved.
+func resolve(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(abs)
 }
 
 func fileSum(path string) (string, int64, error) {

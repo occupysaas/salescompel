@@ -28,6 +28,14 @@ type testTenant struct {
 	tenant string
 	admin  string // user ID
 	login  string // username
+	// unlocks are the run locks loader took; unlockAll releases them.
+	unlocks []func()
+}
+
+func (tt *testTenant) unlockAll() {
+	for _, u := range tt.unlocks {
+		u()
+	}
 }
 
 func sfID(base string) string { return base + recordid.Checksum(base) }
@@ -166,6 +174,7 @@ func (tt *testTenant) loader(in *bundle.Input, hash string, opts Options) *Loade
 	if err != nil {
 		tt.t.Fatal(err)
 	}
+	tt.unlocks = append(tt.unlocks, unlock)
 	tt.t.Cleanup(unlock)
 	l.run = run
 	return l

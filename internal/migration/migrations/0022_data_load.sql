@@ -54,6 +54,22 @@ CREATE TABLE sc_load.id_map(
  FOREIGN KEY(tenant_id,run_id) REFERENCES sc_load.runs(tenant_id,id) ON DELETE CASCADE
 );
 
+-- Sources that share a target the ID map can't hold twice (queues and
+-- skipped users owned by the --as user, profiles without a match, a user
+-- another source already maps to). Tenant-wide like id_map, so a source
+-- resolves the same way in every run; no target uniqueness.
+CREATE TABLE sc_load.id_alias(
+ tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+ source_org text NOT NULL,
+ source_id char(18) NOT NULL,
+ object text NOT NULL,
+ target_id char(18) NOT NULL,
+ run_id text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(tenant_id,source_org,source_id),
+ FOREIGN KEY(tenant_id,run_id) REFERENCES sc_load.runs(tenant_id,id) ON DELETE CASCADE
+);
+
 CREATE TABLE sc_load.row_outcomes(
  run_id text NOT NULL,
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
@@ -199,7 +215,7 @@ END $$;
 DO $$
 DECLARE r text;
 BEGIN
- FOREACH r IN ARRAY ARRAY['sc_load.runs','sc_load.steps','sc_load.id_map','sc_load.row_outcomes','sc_files.blobs','sc_files.blob_chunks',
+ FOREACH r IN ARRAY ARRAY['sc_load.runs','sc_load.steps','sc_load.id_map','sc_load.id_alias','sc_load.row_outcomes','sc_files.blobs','sc_files.blob_chunks',
    'public.attachments','public.content_documents','public.content_versions','public.content_document_links',
    'sc_bin.attachments','sc_bin.content_documents','sc_bin.content_versions','sc_bin.content_document_links'] LOOP
   EXECUTE format('ALTER TABLE %s OWNER TO salescompel_owner',r);

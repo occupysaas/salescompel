@@ -132,6 +132,30 @@ func TestInputHashStable(t *testing.T) {
 		t.Fatal("a changed byte kept the hash")
 	}
 	write(filepath.Join(b, "Contact.csv"), "Id,LastName\n003000000000001AAA,Two\n")
+	// The load's report folder, or any file the bundle reader ignores,
+	// doesn't change the run's identity.
+	if err := os.MkdirAll(filepath.Join(a, "load-report"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(a, "load-report", "load-report.json"), "{}")
+	write(filepath.Join(a, "notes.txt"), "stray")
+	if again := hash(a, b); again != first {
+		t.Fatal("an unrelated file changed the hash")
+	}
+	// A symlinked folder hashes its files: the same as the folder itself,
+	// and a byte changed behind the link changes it.
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(a, link); err != nil {
+		t.Fatal(err)
+	}
+	if viaLink := hash(link, b); viaLink != first {
+		t.Fatalf("symlinked folder hash %s, want %s", viaLink, first)
+	}
+	write(filepath.Join(a, "Account.csv"), "Id,Name\n001000000000001AAA,Onf\n")
+	if viaLink := hash(link, b); viaLink == first {
+		t.Fatal("a changed byte behind a symlinked folder kept the hash")
+	}
+	write(filepath.Join(a, "Account.csv"), "Id,Name\n001000000000001AAA,One\n")
 	write(meta, "not really a zip!")
 	if changed := hash(a, b); changed == first {
 		t.Fatal("a changed metadata ZIP kept the hash")

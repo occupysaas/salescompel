@@ -51,8 +51,8 @@ func TestIDMap15And18(t *testing.T) {
 }
 
 // Many sources can name one target (queues, skipped users) without a second
-// ID map row: Bind records them as the run's redirects.
-func TestIDMapBindRedirects(t *testing.T) {
+// ID map row: Bind records them as tenant-wide aliases.
+func TestIDMapBindAliases(t *testing.T) {
 	tt := newTestTenant(t)
 	run, unlock, err := OpenRun(tt.ctx, tt.pool, tt.tenant, "hash", sfID("00D000000000001"), tt.login, Options{})
 	if err != nil {
@@ -72,10 +72,13 @@ func TestIDMapBindRedirects(t *testing.T) {
 	if n := tt.count("SELECT count(*) FROM sc_load.id_map WHERE tenant_id=$1 AND target_id=$2", tt.admin); n != 1 {
 		t.Fatalf("id map rows for one target: %d", n)
 	}
+	if n := tt.count("SELECT count(*) FROM sc_load.id_alias WHERE tenant_id=$1 AND target_id=$2", tt.admin); n != 1 {
+		t.Fatalf("aliases for the shared target: %d", n)
+	}
 	tt.inTx(func(tx pgx.Tx) {
 		got, object, ok, err := NewIDMap(run).Lookup(tt.ctx, tx, b[:15])
 		if err != nil || !ok || got != tt.admin || object != "Group" {
-			t.Fatalf("redirected lookup: %s %s %v %v", got, object, ok, err)
+			t.Fatalf("aliased lookup: %s %s %v %v", got, object, ok, err)
 		}
 	})
 }
