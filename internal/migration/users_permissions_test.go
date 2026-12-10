@@ -303,7 +303,7 @@ func TestSetupTablesForceRLS(t *testing.T) {
 		tables = append(tables, name)
 	}
 	rows.Close()
-	want := "api_usage,bin_purged,field_permissions,group_members,groups,layout_assignments,layouts,lead_statuses,metadata_components,metadata_jobs,metadata_remainders,object_permissions,opportunity_stages,permission_set_assignments,permission_sets,profiles,record_type_visibilities,record_types,revisions,user_roles,users"
+	want := "api_usage,bin_purged,currency_types,field_permissions,group_members,groups,layout_assignments,layouts,lead_statuses,metadata_components,metadata_jobs,metadata_remainders,object_permissions,opportunity_stages,permission_set_assignments,permission_sets,profiles,record_type_visibilities,record_types,revisions,user_roles,users"
 	if strings.Join(tables, ",") != want {
 		t.Fatalf("sc_setup tables = %v", tables)
 	}

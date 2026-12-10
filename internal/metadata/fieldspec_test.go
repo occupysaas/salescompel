@@ -207,7 +207,8 @@ func TestMasterDetailRequiresEmpty(t *testing.T) {
 	}
 	var n int
 	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
-	if n != 4+len(AuditFields()) || revision(t, p, "md") != before {
+	// The table also has currency_iso_code (Plan 54).
+	if n != 5+len(AuditFields()) || revision(t, p, "md") != before {
 		t.Fatalf("partial change: %d columns, revision %d→%d", n, before, revision(t, p, "md"))
 	}
 }
@@ -312,7 +313,8 @@ func TestStoredFieldReservesName(t *testing.T) {
 	}
 	var n int
 	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
-	if n != 4+len(AuditFields()) {
+	// The table also has currency_iso_code (Plan 54).
+	if n != 5+len(AuditFields()) {
 		t.Fatalf("stored definition created a column: %d", n)
 	}
 	var source []byte
