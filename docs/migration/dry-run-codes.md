@@ -362,7 +362,7 @@ The column is one the load sets itself or keeps as history: `Id`, the created an
 
 The column holds the value of a formula or roll-up field.
 
-**After a load:** The value is not loaded, because SalesCompel does not calculate or store it. This is info. The blocker is on the field's metadata item (`formula-not-live` or `rollup-not-live`).
+**After a load:** The value is not loaded, because SalesCompel does not calculate or store it. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. The blocker is on the field's metadata item (`formula-not-live` or `rollup-not-live`).
 
 **To remove it:** Nothing is needed for the data. See the field's own code.
 
@@ -378,7 +378,7 @@ The metadata defines a field that the object's CSV does not contain.
 
 The object's CSV has no `Id` column.
 
-**After a load:** The load skips every row of the object and reports `id-column-missing` as a blocker, because without a source ID it cannot tell whether a row was loaded before, and loading it again could duplicate records. This is a warning in the dry run.
+**After a load:** The load skips every row of the object and reports `id-column-missing` as a failure in `errors/<Object>.csv` (exit 4), because without a source ID it cannot tell whether a row was loaded before, and loading it again could duplicate records. This is a warning in the dry run.
 
 **To remove it:** Export the `Id` column too.
 
@@ -421,3 +421,122 @@ The column belongs to a package namespace that the metadata lists. It is info, b
 **After a load:** The column's values are not loaded.
 
 **To remove it:** See `package-not-run`.
+
+## Load codes
+
+The codes below appear in `load-report.json`, `load-report.md` and
+`errors/<Object>.csv` from [`import load`](load.md), not in dry-run reports
+(except `id-column-missing` and `computed-value-dropped`, above). In a load
+report the count per code is per object and pass.
+
+## id-remapped
+
+The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (the ID is not a valid key for the object).
+
+**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. Looking up a record by its old ID is not supported yet. This is a warning.
+
+**To remove it:** Nothing is needed for the data. For `prefix-mismatch` on a custom object, load into a tenant where the object has no records, so it can take the source prefix.
+
+## prefix-not-adopted
+
+A custom object has no records yet but kept its own key prefix instead of taking the source's. The report gives a reason: `prefix-mixed` (the input's IDs for the object have more than one prefix), `object-has-records`, `prefix-taken` (another object uses the prefix), `prefix-invalid` or `object-not-custom`.
+
+**After a load:** The object's rows load with new IDs, each reported as `id-remapped` (`prefix-mismatch`). This is a warning.
+
+**To remove it:** Fix the input so the object's IDs share one prefix, or accept the new IDs.
+
+## reference-unresolved
+
+A reference column names a record that was not loaded: not in the input, deleted, failed, or skipped.
+
+**After a load:** An optional lookup is left empty. An unresolved `OwnerId`, `CreatedById` or `LastModifiedById` is substituted with the acting user; the report says so, and the acting user did not create or change the record. A required reference fails the row, and in the files phase a file row whose required parent did not load is skipped. A skipped or failed row is listed in `errors/<Object>.csv` and the run exits 4. A value waiting for pass 2 is not this code: it is counted under `deferred` and is informational.
+
+**To remove it:** Load the missing parent, or fix the reference in the source.
+
+## cycle-unbreakable
+
+Required references form a cycle that no optional lookup can break, so no load order exists.
+
+**After a load:** The load stops before loading records, naming the objects in the cycle, and exits 1. Metadata and users may already be done; nothing is half-loaded.
+
+**To remove it:** Make one lookup in the cycle optional (not required) in the metadata, then rerun.
+
+## source-deleted
+
+The row has `IsDeleted` true in the source.
+
+**After a load:** The row is skipped. This is a skip and does not change the exit code.
+
+**To remove it:** Nothing is needed.
+
+## user-placeholder
+
+An owner or audit column names a user that `User.csv` does not contain.
+
+**After a load:** An inactive placeholder user named "Migrated user <source ID>" is created with no login, so the record keeps an owner and the history shows who. It is listed under "Created users to review". This is a warning.
+
+**To remove it:** Add the user to `User.csv`, or map the ID to a real user in the users file.
+
+## user-skipped
+
+The users file maps the source user to `skip`.
+
+**After a load:** The user is not created, and records that user owns belong to the acting user (`--as`). This is a warning.
+
+**To remove it:** Map the user to `create` or a username.
+
+## profile-mapped
+
+A source user's profile has no match in SalesCompel.
+
+**After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
+
+**To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+
+## owner-queue-mapped
+
+A record's owner is a queue.
+
+**After a load:** The record is owned by the acting user, because SalesCompel does not load queues as owners. This is a warning.
+
+**To remove it:** Reassign the records after the load.
+
+## owner-no-read
+
+A record's owner has no read access to the object.
+
+**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning.
+
+**To remove it:** Give the owner's profile or permission set read access to the object.
+
+## file-missing
+
+A row (Attachment or ContentVersion) refers to a file that the input does not contain.
+
+**After a load:** The row fails and is listed in `errors/<Object>.csv` (exit 4). A ContentVersion with a `ContentUrl` and no file loads as a link and is not this code.
+
+**To remove it:** Add the file to the input.
+
+## file-corrupt
+
+The row's file is damaged, shorter than its recorded size, or does not match its hash.
+
+**After a load:** The row fails and is listed in `errors/<Object>.csv` (exit 4).
+
+**To remove it:** Export or extract the file again.
+
+## already-loaded
+
+A previous run loaded the row.
+
+**After a load:** The row is skipped and counted as already loaded. A rerun never updates it.
+
+**To remove it:** Nothing is needed.
+
+## not-loaded
+
+In pass 2 (references), the row was not loaded in pass 1, so there are no lookups to set.
+
+**After a load:** The row is skipped without a second report line. Pass 1 gives the reason, and the loss is counted there. It does not change the exit code by itself.
+
+**To remove it:** Fix the pass 1 failure and rerun.

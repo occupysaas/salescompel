@@ -14,7 +14,7 @@ Issue: [#30](https://github.com/occupysaas/salescompel/issues/30)
 Restated from the roadmap. If anything here seems to need more, raise it under "Decisions needed" rather than widening the plan.
 
 - Tasks and events.
-- Notes.
+- Notes. Classic `Note` loads through Plan 45's data loader once it is defined here; the loader needs no change.
 - Polymorphic `WhoId` and `WhatId`.
 - Email sending only if ready.
 - *E2E:* browser and API.

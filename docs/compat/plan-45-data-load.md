@@ -219,7 +219,60 @@ Differences from the spec's initial table:
 | G45-17 | The answer to a multipart create is not observed (G45-04). The candidate answers 415 `UNSUPPORTED_MEDIA_TYPE` "Multipart create is not supported by this candidate; send JSON with a base64 Body/VersionData" | Observe a multipart insert and an unsupported content type |
 | G45-15 | `CampaignMember.FirstRespondedDate` takes the load date for responded members, not the source date (the field is read-only and not relaxed in load mode) | Accept it as data in load mode |
 
+## Decisions as built
+
+Where the build differs from the spec or settles a point the spec left open
+(operator guide: [load.md](../migration/load.md)).
+
+| # | Decision |
+| --- | --- |
+| D45-13 | LeadStatus keeps SalesCompel's seeded prefix `01g` (Salesforce `01J`); changing a seed prefix would break existing tenants' IDs. LeadStatus and OpportunityStage load by natural key (ApiName, MasterLabel), never as record steps. |
+| D45-14 | Redirects (alias IDs) are tenant-scoped rows in `sc_load.id_alias`, not run-scoped. |
+| D45-15 | The input hash covers only bundle entries (not a report folder next to them). A corrected input, including a rebuilt metadata ZIP, is a new input: exit 5 until `--abandon`. |
+| D45-16 | A source `Id` that cannot be keyed (neither 15 nor 18 valid characters) fails the row with `MALFORMED_ID`. The spec remapped it (`id-remapped`, `id-malformed`); the designer's call was to fail, because a remapped row without a key cannot be matched on a rerun. |
+| D45-17 | New load codes beyond the spec's list: `owner-no-read` (warning: an owner without object read access is kept), `not-loaded` (a pass 2 row that pass 1 did not load), and a reason `prefix-mixed` on `prefix-not-adopted`. |
+| D45-18 | `computed-value-dropped` (warning in a load report) also covers columns the record service does not let a load write: auto-number names and Opportunity fields that are not createable. `OpportunityLineItem.TotalPrice` is dropped when `UnitPrice` is present (Salesforce accepts only one; every real export carries both); the value is calculated. |
+| D45-19 | Unresolved `OwnerId`, `CreatedById` and `LastModifiedById` are substituted with the acting user and the report says so. Unresolved lookups are `reference-unresolved` warnings (`unresolved`); lookups waiting for pass 2 are `deferred` and informational. |
+| D45-20 | The files phase skips (not fails) a row whose required parent did not resolve, with `reference-unresolved`; it counts toward exit 4. |
+| D45-21 | `load-report.json` adds `dryRun`, `state` and per-object `phase` and `pass`. Progress lines go to standard error, with `phase <name> done` at the end of each phase. |
+| D45-22 | `--source-org` falls back to the manifest `source.orgId` (new optional key, see [bundle format](../migration/bundle-format.md)), then the single `Organization.csv` `Id`, then `unknown`. |
+| D45-23 | The first Ctrl-C or SIGTERM stops after the current chunk commits (exit 1, rerun resumes); a second ends the process. Metadata deploy jobs cannot be cancelled mid-run (10-minute deadline). |
+| D45-24 | Classic `Note` loads through the same loader once Plan 40 defines it; no loader change is needed. |
+
+## Gaps recorded at build
+
+| # | Gap | What would settle it |
+| --- | --- | --- |
+| G45-18 | `Account` has no `ParentId` in SalesCompel's catalog, so an Account hierarchy cannot load: the column is a `field-absent` blocker. Campaign hierarchy loads | Add `Account.ParentId` in a later plan |
+| G45-19 | LeadStatus prefix `01g` differs from Salesforce `01J` (D45-13) | Migrate seeded prefixes with an ID rewrite |
+| G45-20 | SOQL polymorphic traversal (for example `Attachment.Parent.Name`) is unsupported | Polymorphic parent paths in the SOQL engine |
+| G45-21 | `Attachment.IsPrivate` is stored, not enforced. An Attachment's create needs parent Read while edit and delete need parent Edit; an owner change needs only parent Edit | Observe Salesforce's rules and enforce them |
+| G45-22 | `User.Title` is dropped from loaded users | Add the field |
+| G45-23 | A user-supplied `ContentType` is served from the app's origin with `nosniff` only; the write path does not validate it, so an uploaded `text/html` renders | Serve user content with `Content-Disposition: attachment` or from a separate origin |
+| G45-24 | The files phase skips rows whose required parent did not resolve (D45-20) | None needed; recorded for the operator |
+| G45-25 | An unkeyable `Id` fails with `MALFORMED_ID` where the spec remapped (D45-16) | Decide whether to remap |
+| G45-26 | Fallback and placeholder users get the `--as` user's profile, often an administrator profile | Map to a least-privilege profile |
+| G45-27 | Load mode relaxations (M1 to M3 of Task 3): `OpportunityHistory` is written by a system path past object and field permissions; audit-field relaxation reaches setup-object writers; a converted lead's update refusal is dropped for every field, not only lookups | Narrow each in a follow-up |
+
 ## Evidence
 
-Placeholder: Task 5 records the CI run that proves Plan 45 (URL, jobs, and the
-commit it ran on).
+Local commands (no acceptance script, no Playwright, no full Go suite; those run
+in CI), against the `sc-p45-pg` test database. Each result is from the task
+reports in the plan workspace.
+
+| Command | Result |
+| --- | --- |
+| `go test -p 1 ./internal/metadata` | ok |
+| `go test -count=1 -p 1 ./internal/files` | ok |
+| `go test -p 1 ./internal/records ./internal/soql ./internal/policy ./internal/layout` | ok |
+| `go test -p 1 ./internal/migration` (includes `TestDataLoadMigration`) | ok |
+| `go test -p 1 -count=1 ./internal/load` | ok (about 30 s) |
+| `go test -p 1 ./internal/dryrun` and `./internal/platform -run TestDryRunFixtures` | ok |
+| `go test -p 1 ./internal/platform -run 'TestLoad\|TestReportsDashboardsRuntimePrivileges'` | ok |
+| `go test -p 1 ./internal/bundle ./internal/extract ./cmd/salescompel` | ok |
+| `go test ./internal/dryrun -run Code` and `go test ./internal/load -run EveryLoadCode` | ok (every code has a section in dry-run-codes.md) |
+| `go vet ./...`, `gofmt -l .`, `sh scripts/check-file-size.sh`, `sh scripts/check-dco.sh` | clean |
+
+CI run for `plan-45-data-load`: URL to follow after the push, with its jobs and
+the commit it ran on. The acceptance steps are the data load, crash, rerun and
+file steps added in Task 16.
