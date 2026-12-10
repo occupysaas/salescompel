@@ -14,7 +14,6 @@ var codeMessages = map[string]string{
 	codeIDRemapped:           "The record got a new ID because the source ID could not be kept.",
 	codePrefixNotAdopted:     "The object kept its own key prefix, so source IDs could not be kept.",
 	codeUnresolved:           "A reference names a record that was not loaded.",
-	"cycle-unbreakable":      "Required references form a cycle that no optional lookup breaks.",
 	codeIDColumnMissing:      "The file has no Id column, so its rows cannot be loaded once only.",
 	codeSourceDeleted:        "The row was deleted in the source.",
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",

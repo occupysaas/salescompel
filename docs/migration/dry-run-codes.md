@@ -426,12 +426,12 @@ The column belongs to a package namespace that the metadata lists. It is info, b
 
 The codes below appear in `load-report.json`, `load-report.md` and
 `errors/<Object>.csv` from [`import load`](load.md), not in dry-run reports
-(except `id-column-missing` and `computed-value-dropped`, above). In a load
+(except `id-column-missing` and `computed-value-dropped`, above, and `cycle-unbreakable`, which is a command error and not a report item). In a load
 report the count per code is per object and pass.
 
 ## id-remapped
 
-The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (the ID is not a valid key for the object).
+The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (an 18-character ID whose checksum characters are wrong). An ID that cannot be keyed at all fails the row with `MALFORMED_ID` in `errors/<Object>.csv` instead of being remapped.
 
 **After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. Looking up a record by its old ID is not supported yet. This is a warning.
 
@@ -455,7 +455,7 @@ A reference column names a record that was not loaded: not in the input, deleted
 
 ## cycle-unbreakable
 
-Required references form a cycle that no optional lookup can break, so no load order exists.
+Required references form a cycle that no optional lookup can break, so no load order exists. This is not a report item: it never appears in `load-report.json`, `load-report.md` or `errors/<Object>.csv`. It is an error of the command, printed with the objects in the cycle.
 
 **After a load:** The load stops before loading records, naming the objects in the cycle, and exits 1. Metadata and users may already be done; nothing is half-loaded.
 

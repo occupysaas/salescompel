@@ -66,6 +66,7 @@ files or a SalesCompel bundle.
 | `--out` | The report folder. Default `./load-report`. |
 | `--force` | Overwrite an existing report that belongs to another run. |
 | `--namespace` | The package namespace, as for the dry run. |
+| `--max-entry-size` | The largest data entry in bytes, as for the dry run. |
 | `--status` | Print the latest run for the tenant. |
 | `--abandon` | Abandon the unfinished run. |
 
@@ -141,7 +142,8 @@ acting user; the acting user did not create or change the record.
 The load rewrites `load-report.json`, `load-report.md` and
 `errors/<Object>.csv` in `--out` after every phase. A report that already
 exists for another run makes the command stop (exit 1) unless you give
-`--force`; a run that resumes rewrites its own report.
+`--force`; a report whose run is still `running` for the same tenant is
+rewritten without it (that is how a resume works).
 
 `load-report.json` has `"format": "salescompel-load-report"` and `"version":
 1`, and these keys: `run`, `state` (`running`, `complete` or `abandoned`),
