@@ -6,7 +6,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bundle"
-	"salescompel/internal/files"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
 )
@@ -36,7 +35,6 @@ type RecordsBinder interface {
 type Loader struct {
 	db      DB
 	records RecordsBinder
-	blobs   files.Store
 	opts    Options
 
 	in    *bundle.Input
@@ -46,8 +44,8 @@ type Loader struct {
 }
 
 // New returns a loader over the operator pool db.
-func New(db DB, rb RecordsBinder, blobs files.Store, opts Options) *Loader {
-	return &Loader{db: db, records: rb, blobs: blobs, opts: opts}
+func New(db DB, rb RecordsBinder, opts Options) *Loader {
+	return &Loader{db: db, records: rb, opts: opts}
 }
 
 // idMap is the run's ID map, made on first use.

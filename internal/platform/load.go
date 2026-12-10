@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"salescompel/internal/dryrun"
-	"salescompel/internal/files"
 	"salescompel/internal/load"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -32,7 +31,7 @@ const deployDeadline = 10 * time.Minute
 // phases. The result's Exit is the process exit code; a non-nil error comes
 // with Exit 1 unless the result says 2, 3 or 5.
 func (s *Store) Load(ctx context.Context, o LoadOptions) (load.Result, error) {
-	l := load.New(s.pool, loadBinder{s}, files.NewPostgres(s.pool), o)
+	l := load.New(s.pool, loadBinder{s}, o)
 	dry := func(ctx context.Context) (dryrun.Report, error) {
 		r, err := s.DryRun(ctx, DryRunOptions{Tenant: o.Tenant, Inputs: o.Inputs, Metadata: o.Metadata,
 			Namespace: o.Namespace, Limits: o.Limits, Version: o.Version, Commit: o.Commit, Now: time.Now()})

@@ -31,6 +31,15 @@ var blobStore files.Store
 // that carries a body fails.
 func SetBlobStore(s files.Store) { blobStore = s }
 
+// SetBlobStoreIfUnset sets the store only when none is set. The bulk worker
+// pool uses it: serve has already set the request pool's store, and Put
+// writes through the caller's transaction, so workers need none of their own.
+func SetBlobStoreIfUnset(s files.Store) {
+	if blobStore == nil {
+		blobStore = s
+	}
+}
+
 // Blob is a body with the SHA-256 its source names; content that doesn't
 // match fails the write with files.ErrHashMismatch.
 type Blob struct {

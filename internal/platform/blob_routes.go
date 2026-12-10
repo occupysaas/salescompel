@@ -2,10 +2,12 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"salescompel/internal/records"
 )
@@ -49,6 +51,12 @@ func serveBlob(s *Store, ctx context.Context, p Principal, w http.ResponseWriter
 	contentType := ref.ContentType
 	if contentType == "" {
 		contentType = defaultBlobType
+	}
+	// serve's WriteTimeout would cut off a large body mid-stream; a body
+	// stream has no deadline (a writer that can't clear it keeps its own).
+	if e := http.NewResponseController(w).SetWriteDeadline(time.Time{}); e != nil && !errors.Is(e, http.ErrNotSupported) {
+		writeError(w, e)
+		return
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

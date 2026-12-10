@@ -298,7 +298,7 @@ func TestUsersPhaseIdempotent(t *testing.T) {
 	}
 	in, _ := writeCSVs(t, files)
 	opts := Options{Tenant: tt.tenant, ActingUser: tt.login}
-	first := New(tt.pool, testBinder{tt.pool}, nil, opts)
+	first := New(tt.pool, testBinder{tt.pool}, opts)
 	first.in = in
 	run, unlock, err := OpenRun(tt.ctx, tt.pool, tt.tenant, "first", sfID("00D000000000001"), tt.login, opts)
 	if err != nil {

@@ -30,7 +30,7 @@ func (tt *testTenant) runLoader(in *bundle.Input, opts Options) *Loader {
 	if opts.Out == "" {
 		opts.Out = tt.t.TempDir()
 	}
-	l := New(tt.pool, testBinder{tt.pool}, nil, opts)
+	l := New(tt.pool, testBinder{tt.pool}, opts)
 	l.in = in
 	return l
 }

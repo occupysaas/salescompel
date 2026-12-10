@@ -168,7 +168,7 @@ func (tt *testTenant) loader(in *bundle.Input, hash string, opts Options) *Loade
 	if opts.ActingUser == "" {
 		opts.ActingUser = tt.login
 	}
-	l := New(tt.pool, testBinder{tt.pool}, nil, opts)
+	l := New(tt.pool, testBinder{tt.pool}, opts)
 	l.in = in
 	run, unlock, err := OpenRun(tt.ctx, tt.pool, tt.tenant, hash, sfID("00D000000000001"), opts.ActingUser, opts)
 	if err != nil {

@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -239,5 +241,56 @@ func TestBulkBlobColumnRealRecords(t *testing.T) {
 	j := bulkRun(t, f, p, bulk.JobSpec{Object: "Attachment", Operation: "insert", LineEnding: "LF"}, "Name,ParentId,Body\nx,"+f.account+",aGVsbG8=\n")
 	if j.State != bulk.StateFailed || j.ErrorMessage != "InvalidBatch : Blob field Body is not supported in Bulk API 2.0" {
 		t.Fatalf("%s %q", j.State, j.ErrorMessage)
+	}
+}
+
+// serve opens the runtime, then the bulk worker pool. Downloads keep using
+// the runtime's pool: closing the worker pool must not break them.
+func TestDownloadAfterBulkWorkerPoolCloses(t *testing.T) {
+	f := newWriteFixture(t)
+	t.Cleanup(func() { records.SetBlobStore(nil) })
+	urls := limitedURLs(t)
+	ctx := context.Background()
+	runtime, e := OpenRuntime(ctx, StoreConfig{RecordsURL: urls[0], IdentityURL: urls[1]})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer runtime.Close()
+	ws, e := OpenBulkWorker(ctx, urls[0], 1)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ws.Close()
+	f.h = NewHandler(runtime, "")
+	id := f.attachment("after workers", "text/plain")
+	if w := f.rawGet("sobjects/Attachment/"+id+"/Body", f.token); w.Code != 200 || w.Body.String() != "after workers" {
+		t.Fatalf("%d %q", w.Code, w.Body.String())
+	}
+}
+
+// serve's WriteTimeout must not cut off a large download: serveBlob clears
+// the write deadline. A timeout that has already passed proves it without
+// depending on how fast the machine is.
+func TestDownloadClearsWriteDeadline(t *testing.T) {
+	f := newWriteFixture(t)
+	setTestBlobStore(t, f.s)
+	id := f.attachment("past the deadline", "text/plain")
+	srv := httptest.NewUnstartedServer(f.h)
+	srv.Config.WriteTimeout = time.Nanosecond
+	srv.Start()
+	defer srv.Close()
+	r, e := http.NewRequest("GET", srv.URL+apiBase+"sobjects/Attachment/"+id+"/Body", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	r.Header.Set("Authorization", "Bearer "+f.token)
+	res, e := srv.Client().Do(r)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer res.Body.Close()
+	body, e := io.ReadAll(res.Body)
+	if e != nil || res.StatusCode != 200 || string(body) != "past the deadline" {
+		t.Fatalf("%d %q %v", res.StatusCode, body, e)
 	}
 }
