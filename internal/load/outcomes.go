@@ -228,3 +228,30 @@ func (l *Loader) saveStepAt(ctx context.Context, tx pgx.Tx, phase string, pass i
 	}
 	return nil
 }
+
+// RowOutcome is a failed or skipped input row persisted by the loader.
+type RowOutcome struct {
+	Row                     int64
+	SourceID, Outcome, Code string
+	Fields                  []string
+}
+
+// EachOutcome visits recorded outcomes for an object in source row order.
+func EachOutcome(ctx context.Context, tx pgx.Tx, runIDs []string, object string, fn func(RowOutcome) error) error {
+	rows, err := tx.Query(ctx, `SELECT row_no,COALESCE(source_id,''),outcome,code,fields
+ FROM sc_load.row_outcomes WHERE run_id=ANY($1) AND object=$2 ORDER BY row_no,run_id`, runIDs, object)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var o RowOutcome
+		if err := rows.Scan(&o.Row, &o.SourceID, &o.Outcome, &o.Code, &o.Fields); err != nil {
+			return err
+		}
+		if err := fn(o); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}

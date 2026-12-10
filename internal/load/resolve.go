@@ -2,6 +2,7 @@ package load
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -12,10 +13,10 @@ import (
 	"salescompel/internal/records"
 )
 
-// column is one input column the load writes.
-type column struct {
-	index int
-	field metadata.Field
+// Column is one input column the load writes.
+type Column struct {
+	Index int
+	Field metadata.Field
 }
 
 // rowShape maps an object file's header to the fields a load-mode insert
@@ -27,10 +28,10 @@ type rowShape struct {
 	object     metadata.Object
 	idCol      int // -1 without an Id column
 	deletedCol int // -1 without IsDeleted
-	cols       []column
+	cols       []Column
 	deferred   map[string]bool
 	ignored    []string // stored fields the insert can't take
-	late       []column // deferred fields the insert can't take; pass 2 sets them
+	late       []Column // deferred fields the insert can't take; pass 2 sets them
 	// priced: an OpportunityLineItem file with UnitPrice and TotalPrice
 	// columns. Salesforce takes either, and an export carries both, so a
 	// row with a UnitPrice drops its TotalPrice (computed from it).
@@ -51,10 +52,47 @@ func silentlyDropped(f metadata.Field) bool {
 }
 
 func newRowShape(o metadata.Object, header []string, deferred []string) *rowShape {
-	s := &rowShape{object: o, idCol: -1, deletedCol: -1, deferred: map[string]bool{}, ignored: []string{}, unitCol: -1, totalCol: -1}
-	for _, d := range deferred {
-		s.deferred[d] = true
+	s := &rowShape{object: o, deferred: make(map[string]bool, len(deferred)), unitCol: -1, totalCol: -1}
+	for _, name := range deferred {
+		s.deferred[name] = true
 	}
+	var cols []Column
+	cols, s.idCol, s.deletedCol, s.ignored = WrittenColumns(o, header)
+	for _, c := range cols {
+		if records.LoadCreateable(o.Name, c.Field) && !c.Field.Compound() {
+			s.cols = append(s.cols, c)
+			if o.Name == "OpportunityLineItem" {
+				switch c.Field.Name {
+				case "UnitPrice":
+					s.unitCol = c.Index
+				case "TotalPrice":
+					s.totalCol = c.Index
+				}
+			}
+		} else if s.deferred[c.Field.Name] {
+			s.late = append(s.late, c)
+		} else if !silentlyDropped(c.Field) {
+			// An update-only reference outside the plan is ignored in header order.
+			// The conditional TotalPrice warning always follows the ordinary fields.
+			pos := len(s.ignored)
+			for i, name := range s.ignored {
+				if (o.Name == "OpportunityLineItem" && name == "TotalPrice") || colIndex(header, name) > c.Index {
+					pos = i
+					break
+				}
+			}
+			s.ignored = slices.Insert(s.ignored, pos, c.Field.Name)
+		}
+	}
+	return s
+}
+
+// WrittenColumns returns writable columns in header order across both passes.
+// When both price columns are present, TotalPrice is ignored on rows with UnitPrice.
+func WrittenColumns(o metadata.Object, header []string) (cols []Column, idCol, deletedCol int, ignored []string) {
+	idCol, deletedCol = -1, -1
+	ignored = []string{}
+	var unit, total bool
 	seen := map[string]bool{}
 	for i, h := range header {
 		name := strings.ToLower(strings.TrimSpace(h))
@@ -64,39 +102,32 @@ func newRowShape(o metadata.Object, header []string, deferred []string) *rowShap
 		seen[name] = true
 		switch name {
 		case "id":
-			s.idCol = i
+			idCol = i
 			continue
 		case "isdeleted":
-			s.deletedCol = i
+			deletedCol = i
 			continue
 		}
 		for _, f := range o.Fields {
 			if strings.EqualFold(f.Name, name) {
 				switch {
 				case records.LoadCreateable(o.Name, f) && !f.Compound():
-					s.cols = append(s.cols, column{i, f})
-					if o.Name == "OpportunityLineItem" {
-						switch f.Name {
-						case "UnitPrice":
-							s.unitCol = i
-						case "TotalPrice":
-							s.totalCol = i
-						}
-					}
-				case s.deferred[f.Name] && records.LoadUpdateable(o.Name, f):
-					// Not insertable, but the references phase sets it.
-					s.late = append(s.late, column{i, f})
+					cols = append(cols, Column{i, f})
+					unit = unit || f.Name == "UnitPrice"
+					total = total || f.Name == "TotalPrice"
+				case len(f.ReferenceTo) > 0 && records.LoadUpdateable(o.Name, f):
+					cols = append(cols, Column{i, f})
 				case !silentlyDropped(f):
-					s.ignored = append(s.ignored, f.Name)
+					ignored = append(ignored, f.Name)
 				}
 				break
 			}
 		}
 	}
-	if s.unitCol >= 0 && s.totalCol >= 0 {
-		s.ignored = append(s.ignored, "TotalPrice")
+	if o.Name == "OpportunityLineItem" && unit && total {
+		ignored = append(ignored, "TotalPrice")
 	}
-	return s
+	return cols, idCol, deletedCol, ignored
 }
 
 func cell(cells []string, i int) string {
@@ -125,19 +156,19 @@ type rowBuilder struct {
 func (b *rowBuilder) build(ctx context.Context, cells []string) (data map[string]any, warns []warning, fault *bulk.RowError, err error) {
 	data = map[string]any{}
 	for _, c := range b.shape.late {
-		if cell(cells, c.index) != "" {
-			warns = append(warns, warning{"deferred", c.field.Name})
+		if cell(cells, c.Index) != "" {
+			warns = append(warns, warning{"deferred", c.Field.Name})
 		}
 	}
 	for _, c := range b.shape.cols {
-		v := cell(cells, c.index)
+		v := cell(cells, c.Index)
 		if v == "" {
 			continue
 		}
-		if c.index == b.shape.totalCol && cell(cells, b.shape.unitCol) != "" {
+		if c.Index == b.shape.totalCol && cell(cells, b.shape.unitCol) != "" {
 			continue // TotalPrice is Quantity x UnitPrice; the service computes it
 		}
-		f := c.field
+		f := c.Field
 		if len(f.ReferenceTo) == 0 {
 			value, set, fault := bulk.CellToValue(f, v, "insert")
 			if fault != nil {
