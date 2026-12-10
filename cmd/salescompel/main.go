@@ -68,6 +68,8 @@ func dispatch(args []string, out io.Writer) error {
 		return layoutCommand(ctx, s, args, out)
 	case "sharing":
 		return sharingCommand(ctx, s, args, out)
+	case "currency":
+		return currencyCommand(ctx, s, args)
 	case "provision":
 		tenant := os.Getenv("SALESCOMPEL_TENANT")
 		if e := s.Provision(ctx, os.Getenv("SALESCOMPEL_TOKEN"), platform.Principal{Tenant: tenant, User: os.Getenv("SALESCOMPEL_USER"), Role: os.Getenv("SALESCOMPEL_ROLE")}); e != nil {

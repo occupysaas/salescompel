@@ -18,7 +18,7 @@ func Load(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 // LoadSnapshot reads the catalog in a caller-owned repeatable-read transaction.
 func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, error) {
 	out := Snapshot{Tenant: tenant, Objects: []Object{}}
-	if e := tx.QueryRow(ctx, "SELECT r.revision,s.currency_iso_code FROM sc_catalog.revisions r JOIN sc_catalog.settings s ON s.tenant_id=r.tenant_id WHERE r.tenant_id=$1", tenant).Scan(&out.Revision, &out.Currency); e != nil {
+	if e := tx.QueryRow(ctx, "SELECT r.revision,s.currency_iso_code,s.multi_currency FROM sc_catalog.revisions r JOIN sc_catalog.settings s ON s.tenant_id=r.tenant_id WHERE r.tenant_id=$1", tenant).Scan(&out.Revision, &out.Currency, &out.MultiCurrency); e != nil {
 		return out, e
 	}
 	rows, e := tx.Query(ctx, `SELECT o.id,o.api_name,o.label,o.plural_label,o.standard,o.physical_schema,o.physical_table,o.prefix,o.searchable,COALESCE((SELECT jsonb_agg(f.definition ORDER BY f.ordinal,f.api_name) FROM sc_catalog.fields f WHERE f.tenant_id=o.tenant_id AND f.object_id=o.id),'[]'::jsonb) FROM sc_catalog.objects o WHERE o.tenant_id=$1 ORDER BY o.api_name`, tenant)
@@ -83,6 +83,9 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		if e != nil {
 			return out, e
 		}
+	}
+	if e = loadCurrencies(ctx, tx, &out); e != nil {
+		return out, e
 	}
 	stored, e := tx.Query(ctx, "SELECT o.api_name,a.api_name,a.kind,a.source FROM sc_catalog.artifacts a JOIN sc_catalog.objects o ON o.tenant_id=a.tenant_id AND o.id=a.object_id WHERE a.tenant_id=$1 ORDER BY o.api_name,a.api_name", tenant)
 	if e != nil {
