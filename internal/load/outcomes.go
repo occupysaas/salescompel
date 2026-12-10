@@ -44,7 +44,9 @@ type Outcome struct {
 // reason, Unresolved and Deferred by field, Warnings by code. FirstRows
 // keeps the first five row numbers per "code:detail" key
 // (id-remapped:<reason>, reference-unresolved:<field>, owner-no-read).
-// Derived lists the parents whose derived values wait for the derived
+// IgnoredColumns names stored fields whose input column a load-mode insert
+// can't take (auto-numbers and the like), reported as
+// computed-value-dropped. Derived lists the parents whose derived values wait for the derived
 // phase.
 type StepCounts struct {
 	InputRows        int64              `json:"inputRows"`
@@ -58,6 +60,7 @@ type StepCounts struct {
 	Warnings         map[string]int64   `json:"warnings"`
 	FirstRows        map[string][]int64 `json:"firstRows"`
 	PrefixNotAdopted string             `json:"prefixNotAdopted,omitempty"`
+	IgnoredColumns   []string           `json:"ignoredColumns"`
 	Derived          []DerivedParent    `json:"derived"`
 }
 
@@ -71,7 +74,7 @@ type DerivedParent struct {
 func newStepCounts() StepCounts {
 	return StepCounts{Skipped: map[string]int64{}, Failed: map[string]int64{}, Remapped: map[string]int64{},
 		Unresolved: map[string]int64{}, Deferred: map[string]int64{}, Warnings: map[string]int64{},
-		FirstRows: map[string][]int64{}, Derived: []DerivedParent{}}
+		FirstRows: map[string][]int64{}, Derived: []DerivedParent{}, IgnoredColumns: []string{}}
 }
 
 // ensure fills the maps a stored step left out.
@@ -86,6 +89,9 @@ func (c *StepCounts) ensure() {
 	}
 	if c.Derived == nil {
 		c.Derived = []DerivedParent{}
+	}
+	if c.IgnoredColumns == nil {
+		c.IgnoredColumns = []string{}
 	}
 }
 
@@ -106,6 +112,7 @@ func (c StepCounts) clone() StepCounts {
 		out.FirstRows[k] = append([]int64(nil), v...)
 	}
 	out.Derived = append([]DerivedParent{}, c.Derived...)
+	out.IgnoredColumns = append([]string{}, c.IgnoredColumns...)
 	return out
 }
 

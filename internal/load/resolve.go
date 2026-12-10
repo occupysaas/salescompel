@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
@@ -28,10 +29,24 @@ type rowShape struct {
 	deletedCol int // -1 without IsDeleted
 	cols       []column
 	deferred   map[string]bool
+	ignored    []string // stored fields the insert can't take
+}
+
+// systemColumns are read-only columns every export carries; dropping them
+// loses nothing a report needs to mention.
+var systemColumns = map[string]bool{"SystemModstamp": true, "LastViewedDate": true, "LastReferencedDate": true, "LastActivityDate": true}
+
+// silentlyDropped reports a column the load ignores without a warning:
+// system columns, formulas and roll-ups (the dry run reports those),
+// compound fields, and computed name fields (a contact's Name). Other
+// stored fields a load-mode insert can't take (auto-numbers …) are listed
+// as ignored.
+func silentlyDropped(f metadata.Field) bool {
+	return systemColumns[f.Name] || f.Calculated || f.Compound() || f.NameField && !f.AutoNumber && f.Kind() != fieldtype.AutoNumber
 }
 
 func newRowShape(o metadata.Object, header []string, deferred []string) *rowShape {
-	s := &rowShape{object: o, idCol: -1, deletedCol: -1, deferred: map[string]bool{}}
+	s := &rowShape{object: o, idCol: -1, deletedCol: -1, deferred: map[string]bool{}, ignored: []string{}}
 	for _, d := range deferred {
 		s.deferred[d] = true
 	}
@@ -52,8 +67,11 @@ func newRowShape(o metadata.Object, header []string, deferred []string) *rowShap
 		}
 		for _, f := range o.Fields {
 			if strings.EqualFold(f.Name, name) {
-				if records.LoadCreateable(o.Name, f) && !f.Compound() {
+				switch {
+				case records.LoadCreateable(o.Name, f) && !f.Compound():
 					s.cols = append(s.cols, column{i, f})
+				case !silentlyDropped(f):
+					s.ignored = append(s.ignored, f.Name)
 				}
 				break
 			}

@@ -108,12 +108,16 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 			counts.Warnings[codePrefixNotAdopted] = 1
 		}
 	}
-	header, _ := file.Header()
-	ol := &objectLoad{l: l, step: step, shape: newRowShape(o, header, step.Deferred),
-		checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
+	header, problems := file.Header()
+	if err := problemError(problems); err != nil {
+		return err
+	}
+	shape := newRowShape(o, header, step.Deferred)
+	counts.IgnoredColumns = shape.ignored
+	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
 	size := l.chunkSize()
 	batch := make([]sourceRow, 0, size)
-	_, err = file.Rows(func(n int, rec []string) error {
+	problems, err = file.Rows(func(n int, rec []string) error {
 		if int64(n) <= ol.checkpoint {
 			return nil
 		}
@@ -126,6 +130,11 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 		return err
 	})
 	if err != nil {
+		return err
+	}
+	// Rows after a problem have no outcome: stop without marking the step
+	// done, so the counts never look complete.
+	if err := problemError(problems); err != nil {
 		return err
 	}
 	return ol.commit(ctx, batch, true)

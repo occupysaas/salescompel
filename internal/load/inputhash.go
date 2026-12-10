@@ -3,6 +3,7 @@ package load
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -122,11 +123,12 @@ func SourceOrg(flag string, in *bundle.Input) (org string, warned bool) {
 	}
 	if o := objectFile(in, "Organization"); o != nil {
 		var ids []string
-		_ = eachRow(o, func(_ int, row map[string]string) error {
+		err := eachRow(o, func(_ int, row map[string]string) error {
 			ids = append(ids, row["id"])
 			return nil
 		})
-		if len(ids) == 1 && ids[0] != "" {
+		// A file that can't be read in full names no org.
+		if err == nil && len(ids) == 1 && ids[0] != "" {
 			return normalizeAny(ids[0]), false
 		}
 	}
@@ -164,16 +166,38 @@ func objectFile(in *bundle.Input, object string) *bundle.ObjectFile {
 	return nil
 }
 
-// eachRow calls fn with each data row keyed by lower-cased header name.
-// Problems in the file were reported by the dry run; rows that parse are
-// still visited.
+// ErrInputProblem means an input file could not be read in full (a
+// malformed record, a header that differs between parts …). The dry run
+// reports these as invalid input; a phase that meets one stops rather than
+// leave the rest of the file without outcomes.
+var ErrInputProblem = errors.New("load: input file could not be read in full")
+
+// problemError is the first problem as an ErrInputProblem: its code, entry
+// and row number, never a value.
+func problemError(problems []bundle.Problem) error {
+	if len(problems) == 0 {
+		return nil
+	}
+	p := problems[0]
+	msg := p.Code + " in " + p.Path
+	if len(p.Rows) > 0 {
+		msg += fmt.Sprintf(" at row %d", p.Rows[0])
+	}
+	return fmt.Errorf("%w: %s", ErrInputProblem, msg)
+}
+
+// eachRow calls fn with each data row keyed by lower-cased header name. A
+// file problem is an ErrInputProblem, returned after the rows before it.
 func eachRow(o *bundle.ObjectFile, fn func(n int, row map[string]string) error) error {
-	header, _ := o.Header()
+	header, problems := o.Header()
+	if err := problemError(problems); err != nil {
+		return err
+	}
 	keys := make([]string, len(header))
 	for i, h := range header {
 		keys[i] = strings.ToLower(strings.TrimSpace(h))
 	}
-	_, err := o.Rows(func(n int, rec []string) error {
+	problems, err := o.Rows(func(n int, rec []string) error {
 		row := make(map[string]string, len(rec))
 		for i, v := range rec {
 			if i < len(keys) {
@@ -182,5 +206,8 @@ func eachRow(o *bundle.ObjectFile, fn func(n int, row map[string]string) error) 
 		}
 		return fn(n, row)
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	return problemError(problems)
 }
