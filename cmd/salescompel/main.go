@@ -30,6 +30,9 @@ func dispatch(args []string, out io.Writer) error {
 		}
 		return err
 	}
+	if args[0] == "export" {
+		return exportCommand(args[1:], out, os.Stderr, runExport)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if args[0] == "metadata" {

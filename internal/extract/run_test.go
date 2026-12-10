@@ -353,3 +353,20 @@ func TestRunWithoutOrgID(t *testing.T) {
 		t.Fatalf("manifest:\n%s", mb)
 	}
 }
+
+func TestExtractSourceKind(t *testing.T) {
+	for _, tc := range []struct{ kind, want string }{{"", "salesforce"}, {"salescompel", "salescompel"}} {
+		opts := runOpts(t.TempDir())
+		opts.NoData, opts.NoMetadata, opts.SourceKind = true, true, tc.kind
+		if _, err := Run(context.Background(), newOrg(t).client(t), opts); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `"kind": "`+tc.want+`"`) {
+			t.Errorf("missing source kind %s", tc.want)
+		}
+	}
+}

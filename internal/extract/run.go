@@ -16,6 +16,7 @@ import (
 
 // Options controls one extraction.
 type Options struct {
+	SourceKind string
 	Out        string
 	Force      bool
 	Objects    []string
@@ -45,6 +46,9 @@ type Summary struct {
 // existing o.Out is left as it was.
 func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	var sum Summary
+	if o.SourceKind == "" {
+		o.SourceKind = "salesforce"
+	}
 	if o.APIVersion == "" {
 		o.APIVersion = "65.0"
 	}
@@ -69,7 +73,7 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	if err := os.MkdirAll(filepath.Dir(partial), 0o700); err != nil {
 		return sum, err
 	}
-	w, err := bundle.NewWriter(partial, bundle.ManifestSource{Kind: "salesforce", APIVersion: o.APIVersion}, o.Now)
+	w, err := bundle.NewWriter(partial, bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion}, o.Now)
 	if err != nil {
 		return sum, err
 	}
@@ -204,7 +208,7 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 				return err
 			}
 			if n == "Attachment" || n == "ContentVersion" {
-				res, entries, err := ExtractFileObject(ctx, c, w, obj)
+				res, entries, err := extractFileObject(ctx, c, w, obj, o.SourceKind == "salescompel")
 				if err != nil {
 					return err
 				}
@@ -274,7 +278,7 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 	if err != nil {
 		return err
 	}
-	w.SetSource(bundle.ManifestSource{Kind: "salesforce", APIVersion: o.APIVersion, Edition: edition, OrgID: id, Namespace: namespace})
+	w.SetSource(bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion, Edition: edition, OrgID: id, Namespace: namespace})
 	return nil
 }
 

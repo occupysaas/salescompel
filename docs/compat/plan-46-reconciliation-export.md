@@ -2,7 +2,7 @@
 
 ## Summary
 
-Plan 46 defines how an operator checks a completed load against its source or checks an export against the tenant that produced it. The compatibility decisions below come from the [reviewed design](../superpowers/specs/2026-12-10-plan-46-reconciliation-export-design.md). The export inventory and implementation evidence are pending.
+Plan 46 defines how an operator checks a completed load against its source or checks an export against the tenant that produced it. The compatibility decisions below come from the [reviewed design](../superpowers/specs/2026-12-10-plan-46-reconciliation-export-design.md).
 
 ## Decisions
 
@@ -13,7 +13,7 @@ Plan 46 defines how an operator checks a completed load against its source or ch
 | D46-03 | Changes made after the load or export are explained, listed separately, and don't fail the reconcile; a purged record does. |
 | D46-04 | Derived values are compared with the source; a missing child explains a difference, nothing else does. |
 | D46-05 | Users are checked by mapping in a load check, by value in an export check. |
-| D46-06 | Export needs a user with `ViewAllData`; the default is the first active System Administrator. |
+| D46-06 | Export needs an active user with `ViewAllData` or `ModifyAllData`; the default is the first active System Administrator. |
 | D46-07 | Export leaves out recycle-bin rows and load provenance (gaps), and never includes credentials. |
 | D46-08 | Exit codes 0, 4, 5, 3, 1; reports never contain values. |
 | D46-09 | No migration and no new endpoints. |
@@ -21,7 +21,7 @@ Plan 46 defines how an operator checks a completed load against its source or ch
 | D46-11 | A record in the recycle bin is explained (`deleted-after-load` / `deleted-after-export`); a purged one is not. |
 | D46-12 | The export check uses `SystemModstamp` to tell records added after the export; its false-pass case is a gap. |
 | D46-13 | The reverse pass ignores users, natural-key objects and aliases. |
-| D46-14 | In-process export, maintainer's choice. Run `extract.Run` through the platform HTTP handler so export uses the served permission checks. |
+| D46-14 | In-process export, maintainer's choice. Run `extract.Run` through the platform HTTP handler so export uses the served permission checks. Export issues a one-hour CLI access token and revokes it after the in-process worker stops. The served API creates its normal metadata retrieve job and notification. Token issuance performs its usual housekeeping. Only the metadata worker uses the operator connection from `MIGRATION_DATABASE_URL`. Requests use `DATABASE_URL` and `AUTH_DATABASE_URL`. Without the operator URL, supply `--no-metadata` to export data and files. |
 
 ## Gaps
 
@@ -34,11 +34,71 @@ Plan 46 defines how an operator checks a completed load against its source or ch
 | G46-05 | Reconcile offers no repair. | The operator investigates unexplained differences using the report. |
 | G46-06 | A record missed during export and edited afterwards can pass the export check because its `SystemModstamp` qualifies it as `changed-after-export`. | Export from a quiet tenant. |
 | G46-07 | Equal tenant names produce equal org IDs across servers. | Source-org keys in the ID map can collide. A matching complete load takes precedence over an export check. |
+| G46-08 | The extractor skips history and share objects. | The fixture’s 20 OpportunityHistory rows have no data CSV. AccountShare, ContactShare and OpportunityShare have object definitions but no data CSV. |
 
 ## What a SalesCompel export contains
 
-Task 8 will compare the bundle with the tenant loaded from the Plan 45 fixture, by object and metadata type.
+On December 10, 2026, a disposable tenant loaded from the clean Plan 45 fixture produced the following counts at API version 65.0. The tenant column counts IDs returned by a separate query. The bundle column counts CSV rows after the header. All stored blob digests matched their exported bytes, including earlier ContentVersion revisions.
+
+| Object | Tenant rows | Bundle rows |
+| --- | ---: | ---: |
+| Account | 40 | 40 |
+| AccountShare | unknown | omitted |
+| Attachment | 2 | 2 |
+| Campaign | 3 | 3 |
+| CampaignMember | 20 | 20 |
+| CampaignMemberStatus | 2 | 2 |
+| Contact | 1000 | 1000 |
+| ContactShare | unknown | omitted |
+| ContentDocument | 2 | 2 |
+| ContentDocumentLink | 3 | 3 |
+| ContentVersion | 3 | 3 |
+| FieldPermissions | 353 | 353 |
+| Group | 1 | 1 |
+| GroupMember | 0 | 0 |
+| Lead | 0 | 0 |
+| LeadStatus | 5 | 5 |
+| ObjectPermissions | 28 | 28 |
+| Opportunity | 30 | 30 |
+| OpportunityShare | unknown | omitted |
+| OpportunityContactRole | 0 | 0 |
+| OpportunityHistory | 20 | omitted |
+| OpportunityLineItem | 20 | 20 |
+| OpportunityStage | 14 | 14 |
+| Organization | 1 | 1 |
+| PermissionSet | 4 | 4 |
+| PermissionSetAssignment | 4 | 4 |
+| Pricebook2 | 1 | 1 |
+| PricebookEntry | 2 | 2 |
+| Product2 | 2 | 2 |
+| Profile | 4 | 4 |
+| Quote | 0 | 0 |
+| QuoteLineItem | 0 | 0 |
+| RecordType | 0 | 0 |
+| User | 4 | 4 |
+| UserRole | 0 | 0 |
+| Widget__c | 5 | 5 |
+
+The metadata inventory used the fixture’s operator connection to run the engine in process. The tenant column counts members returned by the metadata listing. The bundle column counts corresponding files or named fields inside object definitions. The API handler used the runtime connections for listing and retrieval.
+
+| Metadata type | Tenant members | Bundle members |
+| --- | ---: | ---: |
+| BusinessProcess | 0 | 0 |
+| CompactLayout | 0 | 0 |
+| CustomField | 3 | 3 |
+| CustomObject | 36 | 36 |
+| CustomObjectTranslation | 0 | 0 |
+| FieldSet | 0 | 0 |
+| Layout | 8 | 8 |
+| ListView | 0 | 0 |
+| PermissionSet | 0 | 0 |
+| Profile | 4 | 4 |
+| RecordType | 0 | 0 |
+| SharingReason | 0 | 0 |
+| Translations | 0 | 0 |
+| ValidationRule | 0 | 0 |
+| WebLink | 0 | 0 |
 
 ## Evidence
 
-Pending candidate observations and verification results.
+Local fixture evidence comes from `TestExportBundle`. Candidate acceptance is pending.
