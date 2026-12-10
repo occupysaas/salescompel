@@ -117,7 +117,8 @@ func (tt *testTenant) refCounts(l *Loader, object string) StepCounts {
 	return c
 }
 
-// A row that failed in pass 1 has nothing to update in pass 2.
+// A row that failed in pass 1 has nothing to update in pass 2, and is
+// counted as skipped so the pass's counts add up.
 func TestReferencesSkipUnloadedRows(t *testing.T) {
 	tt := newTestTenant(t)
 	root, bad := sfID("701000000000Sk1"), sfID("701000000000Sk2")
@@ -127,7 +128,9 @@ func TestReferencesSkipUnloadedRows(t *testing.T) {
 	l := tt.loader(in, "h", Options{})
 	tt.loadRefs(l)
 	c := tt.refCounts(l, "Campaign")
-	if c.InputRows != 3 || c.Loaded != 1 || len(c.Failed) != 0 {
+	// Root has nothing to set and Good is set (loaded); Bad didn't load in
+	// pass 1, so pass 2 skips it and leaves its pass-1 outcome alone.
+	if c.InputRows != 3 || c.Loaded != 2 || c.Skipped[codeNotLoaded] != 1 || len(c.Failed) != 0 {
 		t.Fatalf("counts %+v", c)
 	}
 	if outcome, _, _ := tt.outcome(l, "Campaign", 2); outcome != "failed" {

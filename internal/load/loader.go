@@ -14,11 +14,13 @@ import (
 // Options are the import load command's settings.
 type Options struct {
 	Tenant, ActingUser, SourceOrg, UsersFile, Metadata, Namespace string
-	Inputs                                                        []string
-	AcceptBlockers, SkipMetadata                                  bool
-	Chunk                                                         int
-	Progress                                                      io.Writer
-	Limits                                                        bundle.Limits
+	// Out is the report folder; Run writes no reports without one.
+	Out                          string
+	Inputs                       []string
+	AcceptBlockers, SkipMetadata bool
+	Chunk                        int
+	Progress                     io.Writer
+	Limits                       bundle.Limits
 }
 
 // RecordsBinder runs fn in one records transaction for p. The platform fills

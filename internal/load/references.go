@@ -130,20 +130,33 @@ func (rl *refLoad) commit(ctx context.Context, rows []sourceRow, final bool) err
 	return nil
 }
 
-// row sets one loaded row's deferred lookups. A row that didn't load in
-// pass 1 (failed, skipped or without a usable ID) has nothing to update. A
-// cell that doesn't resolve stays null, as pass 1 left it, and is counted.
+// row sets one loaded row's deferred lookups. Every row gets a kind, so the
+// pass's counts add up to its input rows: loaded (set, or nothing to set),
+// already loaded (an earlier run's row, left alone), or skipped not-loaded
+// (pass 1 failed or skipped it, and reports why). A cell that doesn't
+// resolve stays null, as pass 1 left it, and is counted.
 func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBuilder, r sourceRow) (Outcome, []warning, error) {
 	source := strings.TrimSpace(cell(r.cells, rl.idCol))
 	out := Outcome{Row: r.n, SourceID: source}
+	out.Kind, out.Code = kindSkipped, codeNotLoaded
 	key, ok := mapKey(source)
 	if !ok {
 		return out, nil, nil
 	}
 	target, found, err := b.ids.LookupRun(ctx, tx, key, rl.object)
-	if err != nil || !found {
+	if err != nil {
 		return out, nil, err
 	}
+	if !found {
+		// Loaded by an earlier run (or an alias of an existing record):
+		// already loaded, and never updated.
+		if _, _, known, err := b.ids.Lookup(ctx, tx, key); err != nil || known {
+			out.Kind, out.Code = kindAlready, ""
+			return out, nil, err
+		}
+		return out, nil, nil
+	}
+	out.Kind, out.Code = kindLoaded, ""
 	data := map[string]any{}
 	var warns []warning
 	for _, c := range rl.cols {
