@@ -108,7 +108,9 @@ export class ObjectListState {
     this.direction = view.sortDirection;
   }
   private async first(version: number): Promise<void> {
-    const cols = this.columns.some(f => f.name === this.sort) ? this.columns : [...this.columns, { name: 'Id', type: 'id' } as Field];
+    let cols = this.columns.some(f => f.name === this.sort) ? this.columns : [...this.columns, { name: 'Id', type: 'id' } as Field];
+    // Multi-currency orgs: amounts display in each row's own currency (Plan 54).
+    if (cols.some(f => f.type === 'currency') && !cols.some(f => f.name === 'CurrencyIsoCode') && this.description?.fields.some(f => f.name === 'CurrencyIsoCode')) cols = [...cols, { name: 'CurrencyIsoCode', type: 'picklist' } as Field];
     const compiled = this.views.selected
       ? await viewQuery(this.object, this.views.selected.id, this.temporarySort ? this.sort : undefined, this.direction)
       : { query: listQuery(this.object, cols, this.sort, this.direction), recentIds: undefined };

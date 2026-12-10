@@ -22,7 +22,9 @@ const text = computed(() => {
     return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => name[k]).filter(Boolean).join(' ');
   }
   const locale = languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US';
-  return formatValue(props.field, raw, locale, props.currency);
+  // Multi-currency orgs: an amount is in its own record's currency (Plan 54).
+  const own = props.record.CurrencyIsoCode;
+  return formatValue(props.field, raw, locale, typeof own === 'string' && own ? own : props.currency);
 });
 </script>
 <template>
