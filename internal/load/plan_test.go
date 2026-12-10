@@ -176,3 +176,52 @@ func TestPlanSkipsAbsentObjects(t *testing.T) {
 		t.Fatalf("got %+v %v", p, err)
 	}
 }
+
+func TestPlanNillableEdgeToEarlierTargetNotDeferred(t *testing.T) {
+	cat := snap(
+		obj("A__c", ref("B__c", true, "B__c")),
+		obj("B__c", ref("C__c", false, "C__c"), ref("Back__c", true, "A__c")),
+		obj("C__c", ref("A__c", false, "A__c")))
+	p, err := BuildPlan(cat, []string{"A__c", "B__c", "C__c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Step{{Object: "A__c", Deferred: []string{"B__c"}}, {Object: "C__c"}, {Object: "B__c"}}
+	if !reflect.DeepEqual(p.Records, want) {
+		t.Fatalf("got %+v", p.Records)
+	}
+}
+
+func TestPlanPolymorphicDeferredOnce(t *testing.T) {
+	cat := snap(obj("A__c", ref("P__c", true, "B__c", "C__c")),
+		obj("B__c", ref("A__c", false, "A__c")), obj("C__c", ref("A__c", false, "A__c")))
+	p, err := BuildPlan(cat, []string{"A__c", "B__c", "C__c"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(p.Records[0], Step{Object: "A__c", Deferred: []string{"P__c"}}) {
+		t.Fatalf("got %+v", p.Records)
+	}
+}
+
+func TestPlanThreeObjectCycleDefersOne(t *testing.T) {
+	cat := snap(obj("A__c", ref("X__c", true, "B__c")), obj("B__c", ref("X__c", true, "C__c")), obj("C__c", ref("X__c", true, "A__c")))
+	in := []string{"A__c", "B__c", "C__c"}
+	base, err := BuildPlan(cat, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, s := range base.Records {
+		n += len(s.Deferred)
+	}
+	if n != 1 {
+		t.Fatalf("got %+v", base.Records)
+	}
+	for _, perm := range [][]string{{"C__c", "B__c", "A__c"}, {"B__c", "A__c", "C__c"}} {
+		p, _ := BuildPlan(cat, perm)
+		if !reflect.DeepEqual(p, base) {
+			t.Fatalf("not deterministic %+v", p)
+		}
+	}
+}
