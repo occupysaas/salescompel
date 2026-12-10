@@ -5,8 +5,9 @@
 -- twins like every recyclable table (0020_record_lifecycle.sql; the bin shape
 -- is mirrored in createBinTable, internal/metadata/bin_ddl.go). The number is
 -- taken at merge time (CONTRIBUTING.md, "Migration numbers").
+-- sc_load is the operator's alone (import load runs as the owner); the
+-- records login that serves requests gets no right on it.
 CREATE SCHEMA sc_load AUTHORIZATION salescompel_owner;
-GRANT USAGE ON SCHEMA sc_load TO salescompel_records;
 CREATE SCHEMA sc_files AUTHORIZATION salescompel_owner;
 GRANT USAGE ON SCHEMA sc_files TO salescompel_records;
 
@@ -222,7 +223,9 @@ BEGIN
   EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY',r);
   EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY',r);
   EXECUTE format('CREATE POLICY tenant_isolation ON %s USING(tenant_id=nullif(current_setting(''salescompel.tenant_id'',true),'''')) WITH CHECK(tenant_id=nullif(current_setting(''salescompel.tenant_id'',true),''''))',r);
-  EXECUTE format('GRANT SELECT,INSERT,UPDATE,DELETE ON %s TO salescompel_records',r);
+  IF r NOT LIKE 'sc_load.%' THEN
+   EXECUTE format('GRANT SELECT,INSERT,UPDATE,DELETE ON %s TO salescompel_records',r);
+  END IF;
  END LOOP;
 END $$;
 

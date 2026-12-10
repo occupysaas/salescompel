@@ -68,6 +68,15 @@ func TestDataLoadMigration(t *testing.T) {
 		t.Fatalf("document delete left %d children: %v", n, e)
 	}
 
+	// Only the operator (owner) touches the load tables: the records login
+	// that serves requests has no right on them, not even schema usage.
+	var loadRights bool
+	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','USAGE') OR EXISTS(
+		SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sc_load' AND
+		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))`).Scan(&loadRights); e != nil || loadRights {
+		t.Fatalf("records login has sc_load rights: %v %v", loadRights, e)
+	}
+
 	// The records login sees only its own tenant, and every new table has
 	// forced row security with the tenant policy.
 	for _, tbl := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.id_alias", "sc_load.row_outcomes", "sc_files.blobs",
@@ -92,7 +101,7 @@ func TestDataLoadMigration(t *testing.T) {
 			t.Fatal(e)
 		}
 		var c int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_load.id_map").Scan(&c); e != nil {
+		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_files.blobs").Scan(&c); e != nil {
 			t.Fatal(e)
 		}
 		return c

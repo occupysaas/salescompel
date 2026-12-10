@@ -48,8 +48,11 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		custom := regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table)
 		// Bin twins (Plan 30) take the record tables' rules, history included.
 		bin := schema == "sc_bin" && (recordTables[table] || table == "opportunity_history" || custom)
-		// Bulk API and data-load tables (Plans 32, 45) take the record tables' rules too.
-		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_load" || schema == "sc_files"
+		// Bulk API and file-body tables (Plans 32, 45) take the record tables' rules too.
+		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_files"
+		// Data-load state (Plan 45) is the operator's alone: tenant-scoped,
+		// and no runtime login has any right on it.
+		loadState := schema == "sc_load"
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
 		locator := schema == "sc_query" && table == "locators"
@@ -57,7 +60,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		readMetadata, metadataTable := metadataRead[table]
 		metadataTable = metadataTable && schema == "sc_setup"
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
-		if (record || history || meta || locator || setup || metadataTable || searchUI) && (!rls || !force || !closed) {
+		if (record || loadState || history || meta || locator || setup || metadataTable || searchUI) && (!rls || !force || !closed) {
 			return false, nil
 		}
 		if schema == "sc_control" && table == "schema_migrations" {
