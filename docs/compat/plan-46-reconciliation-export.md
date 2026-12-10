@@ -2,7 +2,7 @@
 
 ## Summary
 
-Plan 46 defines how an operator checks a completed load against its source or checks an export against the tenant that produced it. The compatibility decisions below come from the [reviewed design](../superpowers/specs/2026-12-10-plan-46-reconciliation-export-design.md).
+Plan 46 lets an operator check a completed load against its source or check an export against the tenant that produced it. The compatibility decisions below come from the [reviewed design](../superpowers/specs/2026-12-10-plan-46-reconciliation-export-design.md).
 
 ## Decisions
 
@@ -27,7 +27,7 @@ Plan 46 defines how an operator checks a completed load against its source or ch
 
 | # | Gap | Operator consequence or follow-up |
 | --- | --- | --- |
-| G46-01 | On 2026-12-10 the Winter ’27 release-note index had no heading matching Data Export or audit fields. The revision log returned a CSS error, so changes since Plan 45 could not be verified. | Review the [Salesforce release-note changes](https://help.salesforce.com/s/articleView?id=release-notes.rn_change_log.htm&language=en_US&release=264&type=5) for both topics. |
+| G46-01 | On 2026-12-10 the available Winter ’27 index text was reviewed. The revision log returned a CSS error and could not be read. Changes to Data Export or audit fields since Plan 45 remain unverified. | Review the [Salesforce release-note changes](https://help.salesforce.com/s/articleView?id=release-notes.rn_change_log.htm&language=en_US&release=264&type=5) for both topics. |
 | G46-02 | Export omits recycle-bin rows. | Only live rows can be restored from the bundle. |
 | G46-03 | Export omits load provenance. | Earlier load runs and their source ID mappings do not travel with the bundle. |
 | G46-04 | Reconcile does not compare permissions, sharing or reports. | Its verdict covers record and file reconciliation. |
@@ -35,6 +35,7 @@ Plan 46 defines how an operator checks a completed load against its source or ch
 | G46-06 | A record missed during export and edited afterwards can pass the export check because its `SystemModstamp` qualifies it as `changed-after-export`. | Export from a quiet tenant. |
 | G46-07 | Equal tenant names produce equal org IDs across servers. | Source-org keys in the ID map can collide. A matching complete load takes precedence over an export check. |
 | G46-08 | The extractor skips history and share objects. | The fixture’s 20 OpportunityHistory rows have no data CSV. AccountShare, ContactShare and OpportunityShare have object definitions but no data CSV. |
+| G46-09 | The in-process metadata worker can pick up another pending job. | Allow for queued metadata work when running an export with metadata. |
 
 ## What a SalesCompel export contains
 
@@ -101,4 +102,6 @@ The metadata inventory used the fixture’s operator connection to run the engin
 
 ## Evidence
 
-Local fixture evidence comes from `TestExportBundle`. Candidate acceptance is pending.
+Local fixture evidence comes from `TestExportBundle`. Candidate steps cover reconcile-clean, export-roundtrip and export-refusals.
+
+CI run: pending

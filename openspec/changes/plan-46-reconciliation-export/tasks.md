@@ -1,12 +1,12 @@
 # Plan 46 tasks
 
 - [x] 1. Records skeleton and OpenSpec change
-- [ ] 2. Canonical values and hashes
-- [ ] 3. Shared load rules
-- [ ] 4. Codes, report and writers
-- [ ] 5. The expected record
+- [x] 2. Canonical values and hashes
+- [x] 3. Shared load rules
+- [x] 4. Codes, report and writers
+- [x] 5. The expected record
 - [ ] 6. Comparison, reverse pass, users and files
-- [ ] 7. `import reconcile` command
-- [ ] 8. In-process export
+- [x] 7. `import reconcile` command
+- [x] 8. In-process export
 - [ ] 9. Export check end to end
-- [ ] 10. Acceptance steps and documentation
+- [x] 10. Acceptance steps and documentation

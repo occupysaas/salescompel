@@ -125,15 +125,7 @@ async function extractSteps_(
     const report = join(base, "report");
     const cert = join(c.scratch, "cert.pem");
     const got = await run(
-      [
-        c.binary,
-        "extract",
-        "--instance-url",
-        c.url,
-        "--out",
-        bundle,
-        "--no-files",
-      ],
+      [c.binary, "extract", "--instance-url", c.url, "--out", bundle],
       { SALESCOMPEL_SOURCE_TOKEN: token, SSL_CERT_FILE: cert },
       600000,
     );

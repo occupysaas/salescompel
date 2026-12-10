@@ -178,3 +178,8 @@ salescompel import dry-run --tenant <tenant> ./acme-bundle
 
 It reports what would and would not come across, including every
 `inaccessible` entry. Loading the bundle comes with Plan 45.
+
+## Checking and moving a tenant
+
+[Reconcile the load or source export](reconcile.md) to review field, relationship
+and file differences. To move a SalesCompel tenant, [export and reload its bundle](export.md).
