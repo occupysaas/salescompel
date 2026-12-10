@@ -35,21 +35,26 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 - CLEAN_ROOM.md: behaviour comes from public documentation, standards or an
   authorized observation. There is no authorized org. developer.salesforce.com
   answered `WebFetch` with HTTP 403 when the spec was written: that is a stop,
-  never worked around (no other fetcher, proxy or mirror). Every Graph/Batch
-  claim is `assumed` until a human reads the page (Task 1); without that
-  reading the plan runs unchanged and the claims are listed as gaps. No
-  Salesforce URL is cited for a page nobody read. Never read Salesforce CLI,
-  plugin, JSforce or simple-salesforce source. No Salesforce prose or
-  examples copied; halt messages are the candidate's own text.
-- Spec decisions 1 to 9 were decided by the planner 2026-12-09 and are
-  followed as written.
+  never worked around (no other fetcher, proxy or mirror). At the Director's
+  request the Graph and Batch pages (g1, g1s, g2, g3, b1, b1q, b1r) were then
+  read 2026-12-09 in a browser session; the release notes (r1) were not. The
+  record gives each row's status. A Salesforce URL is cited only for a page
+  that was read. Never read Salesforce CLI, plugin, JSforce or
+  simple-salesforce source. No Salesforce prose or examples copied; halt
+  messages are the candidate's own text.
+- Spec decisions 1 to 13 were decided by the planner 2026-12-09 (2 and 6
+  revised and 10 to 13 added after the reading) and are followed as written.
 - Paths: `/services/data/v65.0/composite/graph` and `/composite/batch`
   (`apiBase` in `internal/platform/http.go`). Other methods: `405
   METHOD_NOT_ALLOWED`.
 - Limits: Graph 500 nodes per graph, depth 15, 75 graphs, 500 nodes per
-  request in total, 5 query/Collections nodes per graph. Batch 25
-  subrequests, no query sub-cap. Limit breaches are `400
-  INVALID_COMPOSITE_REQUEST`.
+  request in total, 15 distinct node kinds per request; graph nodes only on
+  sObject routes (any other route is an item `404`, D51-10), so no
+  query/Collections cap; after more than 14 failed graphs the rest are
+  halted (D51-12). Batch 25 subrequests, no query sub-cap. Limit breaches
+  are `400 INVALID_COMPOSITE_REQUEST`.
+- API usage: a Graph request counts 1; a Batch request counts one per
+  subrequest (D51-06).
 - Halt codes and messages: graph nodes `PROCESSING_HALTED` / `Composite
   transaction rolled back` (Plan 31's `haltAll`, unchanged); batch `412
   BATCH_PROCESSING_HALTED` / `Batch processing halted`.
@@ -76,7 +81,8 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
   `http.go`, `http_composite.go`, `http_composite_serve.go`,
   `http_composite_graph.go`, `http_composite_batch.go`. Treated the same:
   `composite.go`, `composite_graph.go`, `composite_batch.go` (request
-  transaction and write path). For every task touching them the planner reads
+  transaction and write path), and `api_usage.go` (request path, usage
+  accounting). For every task touching them the planner reads
   the full staged diff, runs the checks itself and gets a `risk-reviewer`
   pass with no must-fix. The acceptance contract files and their unit tests
   are checks: they may only tighten, and get the same review.
@@ -104,7 +110,16 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
   only the successful graphs' rows exist. `TestCompositeGraphIndependent`.
 - **Storage failure is never partial, request errors are never 500.**
   `TestCompositeGraphStorageFailure`, `TestCompositeBatchStorageFailure`,
-  and the retrieve-field `400` in `TestCompositeGraphLimits`.
+  and the planning `400` passed straight to `executeGraph` in
+  `TestCompositeGraphLimits`.
+- **Graph nodes are sObject routes only.** A query or Collections node is
+  an item `404` that fails only its graph (D51-10).
+  `TestPlanSubrequestsSObjectOnly`, `TestCompositeGraphLimits`.
+- **Graph failure limit.** After 15 failed graphs the 16th is not run and
+  creates nothing; 14 failures leave the next graph running (D51-12).
+  `TestCompositeGraphFailureLimit`.
+- **Batch usage counting.** A batch of 3 counts 3, a graph counts 1
+  (D51-06). `TestCompositeAPIUsage`.
 - **No cross-graph reference.** `@{acct.id}` in graph 2 where `acct` exists
   only in graph 1 is a whole-request `400`. `TestDecodeCompositeGraph`.
 - **Batch independence.** One bad Collections subrequest is its own `400`,
@@ -128,6 +143,7 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 | `internal/platform/composite_graph.go` (+ test) | `executeGraph`, `Store.CompositeGraph` |
 | `internal/platform/http_composite_batch.go` (+ test) | Batch types, `decodeCompositeBatch`, `batchURL` |
 | `internal/platform/composite_batch.go` (+ test) | `executeBatch`, `Store.CompositeBatch` |
+| `internal/platform/api_usage.go` | Count `n` requests at once, for Batch usage (D51-06) |
 | `internal/platform/http_composite_graph_openapi_test.go` (new) | Traffic validation of real exchanges |
 | `api/candidate-openapi.yaml`, `compat/clients/node/src/candidate-openapi-composite-graph.ts` (new), `candidate-openapi-operations.ts`, `candidate-openapi-shell.ts` | Operations, schemas, label guard |
 | `compat/clients/node/src/candidate-acceptance-names.ts`, `candidate-acceptance-database-coverage.ts`, `candidate-composite-acceptance-support.ts` (new, Task 9 moves) | Room under 500 lines |
@@ -141,32 +157,31 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 **Files:**
 - Create: `docs/compat/plan-51-composite-graph-batch.md`
 - Create: `openspec/changes/plan-51-composite-graph-batch/proposal.md`, `tasks.md`, `specs/composite-graph-batch/spec.md`
+- Modify: `docs/compat/sources.yaml` (entries for the pages read), and the spec and this plan where a page read differs
 
-- [ ] **Step 1: Ask the Director** whether someone can read, in an ordinary
-  browser session, the REST API Developer Guide pages the spec lists as g1
-  ("Composite Graph"), g2 ("Composite Graph Limits"), g3 (Composite Graph
-  introduction), b1 ("Composite Batch", request and response body) and the
-  release notes since API v65.0 (r1). The agent does not fetch
-  developer.salesforce.com another way. The task does not wait: without a
-  reading (no, or no answer before Step 4), every row A1 to B9 stays
-  `assumed` and becomes a gap, and the rest of the plan is unchanged. A
-  reading that arrives later is folded in by Task 11.
-- [ ] **Step 2: If pages were read,** record an independent summary per page
-  (no copied prose or examples), the exact URL and the date. A row the page
-  confirms becomes `documented`. A page that differs from the spec wins:
-  write it as decision D51-nn and correct the spec and this plan in the same
-  commit, unless it widens scope, which goes to the Director (for example
-  graph nodes needing resources Plan 31 does not support).
+- [x] **Step 1: Ask the Director** whether the REST API Developer Guide
+  pages on Composite Graph and Batch can be read in a browser session. Done
+  2026-12-09: at the Director's request pages g1, g1s, g2, g3, b1, b1q and
+  b1r were read 2026-12-09 in a browser session (the agent's built-in
+  browser). The release notes (r1) were not read. The agent did not fetch
+  developer.salesforce.com another way.
+- [x] **Step 2: Record the reading.** Done 2026-12-09: an independent
+  summary per page (no copied prose or examples), the exact URL and the
+  date are in the record and in `docs/compat/sources.yaml`. Rows the pages
+  confirm are `documented`. Where a page differed from the spec, the page
+  won: decisions D51-10 to D51-13 were added, D51-02 and D51-06 revised,
+  and the spec and this plan corrected in the same commit.
 - [ ] **Step 3: Check JSforce's public documentation** (jsforce.github.io,
   never its source) for a dedicated Graph or Batch method. Record the
   result. If one exists, Task 10 uses it as well as `Connection.request`.
 - [ ] **Step 4: Write the compatibility record** in the style of
   `docs/compat/plan-53-quotes.md` (no org was observed): Reference review
-  (with the 403 noted), Sources (titles; URLs only for pages read), Status
-  table (A1 to B9 with status and source), Decisions D51-01 to D51-09 (the
-  spec's nine decisions, "decided by the planner 2026-12-09"), Gaps G51-nn
-  (every gap in the spec's list, plus every row still `assumed`), and an
-  empty Implementation record section.
+  (with the 403 and the browser reading noted), Sources (URLs only for pages
+  read), Status table (A1 to A14 and B1 to B11 with status and source),
+  Decisions D51-01 to D51-13 ("decided by the planner 2026-12-09"), Gaps
+  G51-nn (every gap in the spec's list, plus every row or part still
+  `assumed`), and an empty Implementation record section. Append the pages
+  read to `docs/compat/sources.yaml` (existing bytes unchanged).
 - [ ] **Step 5: Write the OpenSpec change** like
   `openspec/changes/plan-53-quotes/`: `proposal.md` (Why, What Changes,
   Impact, link to the record), `tasks.md` (Tasks 1 to 11 of this plan as
@@ -208,8 +223,8 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 - Create: `internal/platform/composite_seams_test.go`
 
 **Interfaces:**
-- `type planLimits struct{ subrequests, queries, depth int; references, itemCollections bool }`;
-  `var compositeLimits = planLimits{subrequests: 25, queries: 5, depth: 0, references: true, itemCollections: false}`.
+- `type planLimits struct{ subrequests, queries, depth int; references, itemCollections, sobjectOnly bool }`;
+  `var compositeLimits = planLimits{subrequests: 25, queries: 5, depth: 0, references: true, itemCollections: false, sobjectOnly: false}`.
 - `func planSubrequests(subs []CompositeSubrequest, l planLimits) ([]subPlan, error)`:
   today's `planComposite` body with the limits taken from `l`:
   - `l.depth > 0`: a graph deeper than `l.depth` is `compositeInvalid()`;
@@ -217,7 +232,12 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     `compositeInvalid()`, `bodyRefs` is not called, and every plan gets
     `literal: true`;
   - `l.itemCollections`: an error from `validateCollectionsSubrequest` is
-    stored in that plan's `itemErr` instead of being returned.
+    stored in that plan's `itemErr` instead of being returned;
+  - `l.sobjectOnly` (D51-10): a route whose kind is not `routeCreate`,
+    `routeRead`, `routeUpdate`, `routeDelete` or `routeUpsert` is planned
+    as `routeUnsupported` (run time: item `404 NOT_FOUND`), is not counted
+    toward `queries`, and gets no Collections validation. References,
+    `referenceId` and depth rules still apply to it.
 - `planComposite(req)` becomes `planSubrequests(req.CompositeRequest, compositeLimits)`.
 - `subPlan` gains `literal bool` and `itemErr error`. In `runSubrequest`:
   a non-nil `plan.itemErr` returns `fail(plan.itemErr)` before anything
@@ -254,7 +274,16 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     `{"records":[{"Name":"x"}]}` (no `attributes`): with
     `itemCollections: false` the call returns a `400`; with
     `itemCollections: true` it returns no error and that plan's `itemErr`
-    is the same `400` error.
+    is the same `400` error. (Batch still needs this; kept as is.)
+  - `TestPlanSubrequestsSObjectOnly` (D51-10): a query node
+    (`GET /services/data/v65.0/query?q=SELECT+Id+FROM+Account`) and the
+    Collections create node above, with
+    `planLimits{subrequests: 500, depth: 15, references: true, sobjectOnly: true}`:
+    planning returns no error and both plans have kind `routeUnsupported`
+    (six query nodes also plan without error, since none counts toward
+    `queries`); with `sobjectOnly: false` they plan as their own kinds (the
+    Collections node then returns the `400` of the test above). The
+    database test `TestRunCompositeSObjectOnly` in Step 2 runs them.
 - [ ] **Step 2: Write failing database tests** in the same file, built like
   the storage part of `TestCompositePartialRecovery` (catalog loaded into
   `a.Catalog`, `begin` over `s.pool.Begin`):
@@ -269,6 +298,14 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     `P51 after itemErr`, run with `AllOrNone: false`: entry 0 is `400` with
     the stored error's code, entry 1 is `201`, and
     `countNamed("P51 after itemErr") == 1`.
+  - `TestRunCompositeSObjectOnly`: the query node, a valid Collections
+    create (`POST /services/data/v65.0/composite/sobjects` with
+    `{"records":[{"attributes":{"type":"Account"},"Name":"P51 coll"}]}`)
+    and an Account create named `P51 after sobjectOnly`, planned with
+    `sobjectOnly: true` and run with `AllOrNone: false`: entries 0 and 1
+    are `404 NOT_FOUND`, entry 2 is `201`, `countNamed("P51 coll") == 0`
+    and `countNamed("P51 after sobjectOnly") == 1`. Without `sobjectOnly`
+    entries 0 and 1 would be `200` and `200`, and `P51 coll` would exist.
 - [ ] **Step 3: Run** `-run 'TestPlanSubrequests|TestRunComposite'`.
   Expected: FAIL (undefined `planSubrequests`, `runComposite`).
 - [ ] **Step 4: Implement the seams.** Depth: keep `depth map[string]int` in
@@ -291,8 +328,9 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
   `type CompositeGraphResult struct{ GraphID string `json:"graphId"`; GraphResponse CompositeResponse `json:"graphResponse"`; IsSuccessful bool `json:"isSuccessful"` }`
   (field order gives the key order `graphId`, `graphResponse`,
   `isSuccessful`, as in the spec's example and A2).
-- `const maxGraphs = 75; maxGraphNodes = 500; maxGraphRequestNodes = 500; maxGraphDepth = 15`;
-  `var graphLimits = planLimits{subrequests: maxGraphNodes, queries: maxCompositeQueries, depth: maxGraphDepth, references: true}`.
+- `const maxGraphs = 75; maxGraphNodes = 500; maxGraphRequestNodes = 500; maxGraphDepth = 15; maxGraphNodeKinds = 15`;
+  `var graphLimits = planLimits{subrequests: maxGraphNodes, queries: 0, depth: maxGraphDepth, references: true, sobjectOnly: true}`
+  (`queries` is unused: with `sobjectOnly` no graph plan counts toward it).
 - `func decodeCompositeGraph(r io.Reader) (CompositeGraphRequest, error)`:
   raw-map decoding like `decodeComposite` (trailing data and bad JSON:
   `compositeJSONError()`; top keys exactly `graphs`; graph keys exactly
@@ -303,7 +341,14 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
   `compositeInvalid()`; then `planGraph`.
 - `func planGraph(req CompositeGraphRequest) ([][]subPlan, error)`: one
   `planSubrequests(g.CompositeRequest, graphLimits)` per graph, so
-  `referenceId` uniqueness and reference resolution are per graph.
+  `referenceId` uniqueness and reference resolution are per graph; then the
+  distinct-kind check over all graphs (D51-11): a node's kind is its URL's
+  version segment plus its method plus, for an sObject route, its object
+  type; a node that is not an sObject route uses the first path segment
+  after the version in place of the object type. More than
+  `maxGraphNodeKinds` distinct kinds is `compositeInvalid()`. Because
+  `executeGraph` calls `planGraph` itself, the check also holds for a
+  request that did not come through the decoder.
 
 - [ ] **Step 1: Write failing tests** in `http_composite_graph_test.go`.
   Helper `graphJSON(graphs ...string)` builds `{"graphs":[...]}`; node
@@ -312,7 +357,15 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     - two graphs `g1`, `g2`, each with a node `a` (same `referenceId` in two graphs);
     - a graph with `acct` and a Contact node `{"LastName":"x","AccountId":"@{acct.id}"}`;
     - 75 graphs of 1 node; 1 graph of 26 nodes; 1 graph of 500 nodes; a
-      depth-15 chain; 5 query nodes in each of two graphs.
+      depth-15 chain;
+    - a graph holding a query node and a Collections create node: accepted,
+      both plans `routeUnsupported` (item `404` at run time, D51-10);
+    - 15 distinct kinds: nodes `POST /services/data/v65.0/sobjects/K<i>__c`
+      for i = 1 to 15, spread over three graphs, plus a second copy of each
+      (30 nodes; repeats add no kind);
+    - 13 of those kinds plus `GET /services/data/v65.0/sobjects/K1__c/001000000000000AAA`
+      (differs by method) and `POST /services/data/v64.0/sobjects/K1__c`
+      (differs by version): 15 kinds, accepted.
   - `TestDecodeCompositeGraph` rejects with `400` and the code shown, and the
     message never contains `private_marker`:
     - `{}`, `{"graphs":[]}`, `{"graphs":null}`, `{"graphs":[null]}` → `INVALID_COMPOSITE_REQUEST`;
@@ -321,7 +374,10 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     - missing `graphId`, `graphId` `""`, `"bad-id"`, `123`, a duplicate `graphId` → `INVALID_COMPOSITE_REQUEST`;
     - `"compositeRequest":[]` → `INVALID_COMPOSITE_REQUEST`;
     - 76 graphs; 501 nodes in one graph; 300 + 201 nodes in two graphs; a
-      depth-16 chain; 6 query nodes in one graph → `INVALID_COMPOSITE_REQUEST`;
+      depth-16 chain → `INVALID_COMPOSITE_REQUEST`;
+    - 16 distinct kinds (`K1__c` to `K16__c`, in two graphs), and the 15
+      kinds of the accepted case plus `PATCH /services/data/v65.0/sobjects/K1__c/001000000000000AAA`
+      → `INVALID_COMPOSITE_REQUEST`;
     - `@{acct.id}` in `g2` where `acct` is only in `g1` → `INVALID_COMPOSITE_REQUEST`;
     - a forward reference inside one graph → `INVALID_COMPOSITE_REQUEST`;
     - a duplicate `referenceId` inside one graph → `INVALID_COMPOSITE_REQUEST`;
@@ -345,13 +401,19 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
   `s.within(...)` then `executeGraph(ctx, s, p, req, s.begin)`, as `Store.Composite` does.
 - `func executeGraph(ctx context.Context, s *Store, p Principal, req CompositeGraphRequest, begin func(context.Context) (pgx.Tx, error)) (CompositeGraphResponse, error)`:
   1. `p.Catalog == nil` → `compositeUnavailable()`;
-  2. `plans, err := planGraph(req)`; then `prevalidateRetrieveFields` per
-     graph with that graph's plans. Any error here is returned as is (a
-     `4xx` `*APIError`), before any transaction;
+  2. `plans, err := planGraph(req)`. Any error here is returned as is (a
+     `4xx` `*APIError`), before any transaction. No
+     `prevalidateRetrieveFields`: with `sobjectOnly` no graph plan is a
+     Collections route, so it would have nothing to check;
   3. `tx, err := begin(ctx)`;
-  4. for each graph `g`:
+  4. for each graph `g`, in request order, while at most 14 graphs have
+     failed:
      `resp, halted, err := runComposite(ctx, &st, p, CompositeRequest{AllOrNone: true, CompositeRequest: g.CompositeRequest}, plans[g], func(ctx context.Context) (pgx.Tx, error) { return tx.Begin(ctx) })`,
-     `IsSuccessful = !halted`;
+     `IsSuccessful = !halted`; a halted graph adds one to the failure
+     count. Once the count exceeds 14 (D51-12), every later graph is not
+     run: `IsSuccessful: false`, and each of its nodes gets the entry
+     Plan 31's `haltAll` writes for a halted node (`400`,
+     `PROCESSING_HALTED`, `httpHeaders: {}`, its `referenceId`);
   5. on `err`: an `*APIError` with `Status < 500` is returned unchanged;
      anything else rolls back `tx` and returns `compositeUnavailable()`;
   6. commit `tx`.
@@ -371,10 +433,21 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
       `countNamed("P51 L500") == 500`;
     - five graphs of 100 Account creates each named `P51 L5x100` → all
       `isSuccessful: true`, `countNamed("P51 L5x100") == 500`;
-    - a graph whose Collections retrieve names a literal unknown field
-      (`POST /services/data/v65.0/composite/sobjects/Account`,
-      `{"ids":["<id>"],"fields":["Nope__c"]}`) → `executeGraph` returns an
-      `*APIError` with `Status 400` and code `INVALID_FIELD` (not `500`).
+    - D51-10: graph `g1` = an Account create named `P51 gq` (`a`) followed
+      by a query node (`GET /services/data/v65.0/query?q=SELECT+Id+FROM+Account`);
+      graph `g2` = the Collections retrieve
+      `POST /services/data/v65.0/composite/sobjects/Account` with
+      `{"ids":["<id>"],"fields":["Nope__c"]}`; graph `g3` = an Account
+      create named `P51 gok`. Expected: no error; `isSuccessful`
+      `[false,false,true]`; the query node and the retrieve node are
+      `404 NOT_FOUND`, `g1`'s create is `400 PROCESSING_HALTED`;
+      `countNamed("P51 gq") == 0`, `countNamed("P51 gok") == 1`. (The
+      unknown retrieve field case lives in Batch,
+      `TestCompositeBatchCollectionsItemError`.)
+    - a request with a cross-graph reference passed straight to
+      `executeGraph` (not through the decoder) → an `*APIError` with
+      `Status 400` and code `INVALID_COMPOSITE_REQUEST` (not `500`), and no
+      row created.
   - `TestHTTPCompositeGraphLarge`: through the real handler (`f.do`, so the
     15 s request context applies), five graphs of 100 Account creates →
     `200`, every graph `isSuccessful: true`, 500 rows. No timing assertion;
@@ -391,6 +464,16 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     `g3` status `[201]`; every entry has `httpHeaders == {}`;
     `countNamed` is 1 for `P51 g1` and `P51 g3`, 0 for `P51 g2`; the Contact
     read back has `AccountId` equal to `g1`'s Account id.
+  - `TestCompositeGraphFailureLimit` (D51-12):
+    - 16 graphs: graphs 1 to 15 each hold one Contact create with
+      `{"Bogus":true}`; graph 16 holds a valid Account create named
+      `P51 halted`. Expected: graphs 1 to 15 `isSuccessful: false`, each
+      failing node `400` with its own `INVALID_FIELD`; graph 16
+      `isSuccessful: false` with every node `400 PROCESSING_HALTED`;
+      `countNamed("P51 halted") == 0`.
+    - 15 graphs: graphs 1 to 14 fail the same way and graph 15 is a valid
+      Account create named `P51 after 14`. Expected: graph 15
+      `isSuccessful: true`, its node `201`, `countNamed("P51 after 14") == 1`.
   - `TestCompositeGraphNodeResultsMatchComposite`: the same two-node graph
     sent as `POST /composite` with `allOrNone: true` and as one graph gives
     equal `compositeResponse` entries apart from the new ids.
@@ -424,6 +507,7 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     node.
 - [ ] **Step 2: Run** `-run 'TestCompositeGraph|TestHTTPCompositeGraph'`.
   Expected: FAIL (undefined `executeGraph`, route `404`).
+  (`TestCompositeGraphFailureLimit` is covered by that pattern.)
   `-run TestCompositeNoNesting` passes already (regression pin).
 - [ ] **Step 3: Implement** `executeGraph`, `Store.CompositeGraph` and the
   route.
@@ -489,9 +573,22 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 
 **Files:**
 - Create: `internal/platform/composite_batch.go`, `internal/platform/composite_batch_test.go`
-- Modify: `internal/platform/http_composite_serve.go` (route `/composite/batch`), `internal/platform/composite_graph_test.go` (extend `TestCompositeNoNesting`)
+- Modify: `internal/platform/http_composite_serve.go` (route `/composite/batch`, usage count), `internal/platform/api_usage.go` (count `n` requests at once, D51-06), `internal/platform/composite_graph_test.go` (extend `TestCompositeNoNesting`)
 
 **Interfaces:**
+- `api_usage.go` (D51-06): `countRequest(ctx, s, tenant)` becomes a call to
+  a new `countRequests(ctx context.Context, s *Store, tenant string, n int64) (used, max int64, err error)`
+  with `n = 1`; the upsert inserts `n` and adds `n` instead of `1`
+  (`n >= 1`; the existing `countRequest` callers and tests are unchanged).
+  A sibling `countMoreAndAnnounce(ctx, s, tenant, w, n int64)` adds `n`
+  and sets `Sforce-Limit-Info` from the returned total, with the same
+  failure rule as `countAndAnnounce` (logged without values, never fails
+  the request, the header from arrival then stays).
+- `serveComposite` for `batch`: after `decodeCompositeBatch` succeeds and
+  before the response is written, `countMoreAndAnnounce(..., int64(len(req.BatchRequests)-1))`
+  when that is above 0. The request itself is already counted once on
+  arrival in `http.go`, so the total is one per subrequest. A body that
+  fails to decode adds nothing. Graph adds nothing.
 - `func (s *Store) CompositeBatch(ctx context.Context, p Principal, req CompositeBatchRequest) (CompositeBatchResponse, error)`:
   `s.within(...)` then `executeBatch(ctx, s, p, req, s.begin)`.
 - `func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatchRequest, begin func(context.Context) (pgx.Tx, error)) (CompositeBatchResponse, error)`:
@@ -556,11 +653,19 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     `405 METHOD_NOT_ALLOWED`; 26 subrequests → `400 INVALID_COMPOSITE_REQUEST`.
   - Extend `TestCompositeNoNesting` (regression pin) with a Batch
     subrequest whose url is `v65.0/composite/graph` → item `404`.
-- [ ] **Step 2: Run** `-run 'TestCompositeBatch|TestHTTPCompositeBatch'`.
+  - `TestCompositeAPIUsage` (D51-06), through the real handler: read
+    `sc_setup.api_usage.requests` for the tenant and today (as
+    `http_limits_test.go` does); `POST composite/batch` with 3 subrequests
+    raises it by exactly 3, and its `Sforce-Limit-Info` header shows the new
+    total (`api-usage=<before+3>/<max>`); `POST composite/graph` with two
+    graphs of two nodes raises it by exactly 1 and its header shows
+    `<before+1>`; a batch body that fails to decode (`{`) raises it by 1.
+- [ ] **Step 2: Run** `-run 'TestCompositeBatch|TestHTTPCompositeBatch|TestCompositeAPIUsage'`.
   Expected: FAIL.
-- [ ] **Step 3: Implement** `executeBatch`, `Store.CompositeBatch` and the
-  route.
-- [ ] **Step 4: Run** `-run "TestCompositeBatch|TestHTTPCompositeBatch|TestCompositeNoNesting|TestCompositeGraph|$REGRESSION"`.
+- [ ] **Step 3: Implement** `executeBatch`, `Store.CompositeBatch`, the
+  route and `countRequests` / `countMoreAndAnnounce`.
+- [ ] **Step 4: Run** `-run "TestCompositeBatch|TestHTTPCompositeBatch|TestCompositeAPIUsage|TestCompositeNoNesting|TestCompositeGraph|TestLimit|TestCountRequest|TestDailyApiRequests|TestSoapRequestsCount|$REGRESSION"`
+  (the existing `http_limits_test.go` usage tests stay unchanged).
   Expected: PASS.
 - [ ] **Step 5: Checks**, planner diff read, `risk-reviewer` pass.
 - [ ] **Step 6: Commit** `feat(composite): Composite Batch execution and endpoint`.
@@ -593,7 +698,8 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     boolean and `results` array of `CompositeBatchResult`.
 - `x-source` is a status label, as for the Plan 32 and Plan 30 operations:
   `assumed` for both operations, or `documented` for one whose page Task 1
-  actually read. No Salesforce URL for an unread page.
+  actually read. Both pages were read 2026-12-09 (g1, b1), so both carry
+  `documented`. No Salesforce URL for an unread page.
 - `candidate-openapi-composite-graph.ts`, modelled on
   `candidate-openapi-bulk.ts` (header comment naming the label meaning and
   `docs/compat/plan-51-composite-graph-batch.md`):
@@ -730,14 +836,17 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
 **Files:**
 - Modify:
   - `docs/compat/plan-51-composite-graph-batch.md`: final status per row
-    (folding in a page reading that arrived after Task 1, if any), decisions
-    D51-01 to D51-09 with outcomes, gaps, the large-graph duration from
-    Task 5, the test names as evidence, local check commands and results;
+    (the browser reading of 2026-12-09 is already folded in; only a later
+    reading of the release notes r1 or the JSforce documentation, if any),
+    decisions D51-01 to D51-13 with outcomes, gaps, the large-graph
+    duration from Task 5, the test names as evidence, local check commands
+    and results;
   - `docs/compat/plan-31-composite-collections.md`: row 21 becomes
     "implemented by Plan 51" with a link; the R21 bullet under "Gaps" points
     to the Plan 51 record (existing text otherwise unchanged);
-  - `docs/compat/sources.yaml`: append entries only for pages actually read
-    (existing bytes unchanged);
+  - `docs/compat/sources.yaml`: the pages read 2026-12-09 were added in
+    Task 1; append entries only for a further page actually read (r1, the
+    JSforce documentation), existing bytes unchanged;
   - `README.md:130`: Composite Graph and Batch are served, with a link to the
     Plan 51 record;
   - `openspec/changes/plan-51-composite-graph-batch/tasks.md`: tick the tasks.
@@ -745,7 +854,7 @@ implemented) and the Plan 31 code in `internal/platform/composite*.go`,
     CI run URL, as for Plan 53.
 - [ ] **Step 1: Write the docs.** Then run `gofmt -l .`, `go vet ./...`,
   the focused tests
-  (`-run "TestPlanSubrequests|TestRunComposite|TestDecodeCompositeGraph|TestCompositeGraph|TestHTTPCompositeGraph|TestDecodeCompositeBatch|TestBatchURL|TestCompositeBatch|TestHTTPCompositeBatch|TestCompositeNoNesting|TestCompositeGraphBatchOpenAPI|$REGRESSION"`),
+  (`-run "TestPlanSubrequests|TestRunComposite|TestDecodeCompositeGraph|TestCompositeGraph|TestHTTPCompositeGraph|TestDecodeCompositeBatch|TestBatchURL|TestCompositeBatch|TestHTTPCompositeBatch|TestCompositeAPIUsage|TestCompositeNoNesting|TestCompositeGraphBatchOpenAPI|$REGRESSION"`),
   `sh scripts/check-file-size.sh` and, after the commit,
   `sh scripts/check-dco.sh upstream/main HEAD`. Expected: no output, rc 0.
 - [ ] **Step 2: Final review** of the whole branch diff against the spec by a

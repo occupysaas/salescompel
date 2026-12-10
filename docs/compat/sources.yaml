@@ -907,3 +907,49 @@ sources:
     version: version-sensitive; pin to reference org (not available, G53-01)
     claim: "Key prefixes 0QL QuoteLineItem, 0QD QuoteDocument, 0Q0 listed as Quote Doc; read in a mirror, no row named Quote"
     extraction: reverify
+
+  # Plan 51 additions; preserve earlier provenance. Pages read 2026-12-09 in a
+  # browser session after the automated reader got HTTP 403; summaries in
+  # docs/compat/plan-51-composite-graph-batch.md.
+  - id: composite-graph-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "Composite Graph endpoint, graphs request and response bodies, one API call per request; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-graph-node-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-composite-subrequest.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "Graph node properties, sObject-only node URLs, failure limit; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-graph-limits-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-limits.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "75 graphs, 500 nodes per graph and per request, depth 15, 15 distinct nodes, 14 failed graphs; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-graph-using-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-introduction.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "All-or-nothing per graph, no references across graphs, depth counting; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-batch-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-batch.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "Composite Batch limit of 25, serial independent subrequests, resource groups, versions, formats, timeout, per-subrequest counting; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-batch-request-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/requests-composite-batch.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "batchRequests, haltOnError and 412 halt, deserialization errors, subrequest properties; independently summarized"
+    extraction: documentation-reviewed
+  - id: composite-batch-response-plan51
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/responses-composite-batch.html
+    accessedAt: 2026-12-09
+    version: Public mutable REST guide read 2026-12-09 in a browser session
+    claim: "hasErrors and results of statusCode and result; independently summarized"
+    extraction: documentation-reviewed

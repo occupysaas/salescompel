@@ -14,9 +14,10 @@ fire off many unrelated REST calls in one round trip, use two Composite
 resources that SalesCompel does not serve yet:
 
 - **Composite Graph** (`POST /composite/graph`): several independent graphs
-  in one request. Each graph is a list of Composite subrequests (nodes) that
-  may reference earlier nodes of the same graph, and each graph commits or
-  rolls back as a unit, without affecting the other graphs.
+  in one request. Each graph is a list of Composite subrequests (nodes) on
+  sObject routes that may reference earlier nodes of the same graph, and
+  each graph commits or rolls back as a unit, without affecting the other
+  graphs.
 - **Composite Batch** (`POST /composite/batch`): up to 25 unrelated
   subrequests run in order, each succeeding or failing on its own, with an
   optional `haltOnError` that skips the rest after the first failure.
@@ -37,17 +38,23 @@ design describes, in CI acceptance.
 
 - `POST /services/data/v65.0/composite/graph`: several graphs per request;
   each graph all-or-nothing in its own savepoint of the request transaction;
-  references only between nodes of the same graph; graph, node and depth
-  limits; per-graph `isSuccessful`.
+  references only between nodes of the same graph; nodes limited to sObject
+  routes (Decision 10); graph, node, depth and distinct-kind limits
+  (Decisions 2 and 11); the halt after more than 14 failed graphs
+  (Decision 12); per-graph `isSuccessful`.
 - `POST /services/data/v65.0/composite/batch`: independent subrequests in
   array order; `haltOnError` (default `false`); at most 25 subrequests;
   `hasErrors` plus one `{statusCode, result}` per subrequest.
 - Every node and every batch subrequest is exactly a Plan 31 Composite
-  subrequest underneath: same supported routes, same request/item/storage
-  error classes, same permission checks, same hidden-object rule (D33-02),
-  same tenant isolation. The one deliberate difference: in Batch, problems
+  subrequest underneath: same request/item/storage error classes, same
+  permission checks, same hidden-object rule (D33-02), same tenant
+  isolation. Batch subrequests have Plan 31's supported routes; graph nodes
+  only its sObject routes, every other route being an unsupported route
+  (Decision 10). The one other deliberate difference: in Batch, problems
   confined to one subrequest are that subrequest's item error, never a
   whole-request error (Decision 9).
+- `POST /composite/batch` counts one API request per subrequest; a Graph
+  request counts one (Decision 6).
 - OpenAPI operations with status-labelled `x-source`, validated by the
   traffic validator.
 - Black-box acceptance: raw HTTP and JSforce, run in CI only.
@@ -57,8 +64,13 @@ design describes, in CI acceptance.
 ## Non-goals
 
 - Subrequest types Plan 31 does not support (sObject describe, limits,
-  search, Connect/Chatter, QueryAll, blob reads, and so on). They answer the
-  same item `404 NOT_FOUND` Plan 31 gives, and are listed as gaps.
+  search, Connect/Chatter, actions, QueryAll, blob reads, and so on). They
+  answer the same item `404 NOT_FOUND` Plan 31 gives, and are listed as
+  gaps. In Graph, GET, POST and DELETE on the external-id path
+  (`sobjects/{Type}/{field}/{value}`), which g1s lists, are the same item
+  `404` (gap).
+- Batch subrequest versions other than v65.0, the XML format and the
+  10-minute batch timeout (gap).
 - Composite Tree (`/composite/tree`) and the `GET /composite` resource list.
   Gaps.
 - Batch binary parts (`binaryPartName`, `binaryPartNameAlias`, multipart
@@ -110,63 +122,74 @@ design describes, in CI acceptance.
   authorized observation. There is no authorized Salesforce org for this
   plan. Never read Salesforce CLI, plugin or JSforce source. No Salesforce
   prose or examples are copied; halt messages are the candidate's own text,
-  with the error codes the guide is recalled to use.
+  with the error codes the guide names (g2, g1s, b1q).
 - Full candidate acceptance and Playwright run only in CI.
 
 ## Evidence status (2026-12-09)
 
-No authorized org exists, so nothing here is `observed`. The two
-documentation pages could not be read when this spec was written:
-`WebFetch` of developer.salesforce.com returned HTTP 403 for both, and per
-the project rules that is a stop, not something to work around. So:
+No authorized org exists, so nothing here is `observed`. When this spec
+was first written, `WebFetch` of developer.salesforce.com returned HTTP 403,
+and per the project rules that is a stop, not something to work around.
+
+**Reading of 2026-12-09.** At the Director's request the REST API Developer
+Guide pages g1, g1s, g2, g3, b1, b1q and b1r below were then read
+2026-12-09 in a browser session (the agent's built-in browser). The
+release notes (r1) were not read. The record
+([plan-51-composite-graph-batch.md](../../compat/plan-51-composite-graph-batch.md))
+holds the independent summary per page. Where a page differs from the
+first version of this design, the page won and the difference is a
+decision (10 to 12 below); the design sections below already follow it.
 
 - Rules that Graph and Batch inherit from Plan 31 (subrequest grammar,
-  reference syntax, `referenceId` syntax, allowed Composite routes,
+  reference syntax, `referenceId` syntax, the Composite result shape,
   `PROCESSING_HALTED`) keep the status the Plan 31 record gives them
   (`documented`, sources c1 to c4 there).
-- Every Graph- or Batch-specific rule below is **`assumed`**: it is the
-  author's recollection of the public REST API Developer Guide, not a
-  reading made for this plan. Each names the page it is expected to come
-  from. Task 1 turns a row into `documented` only when someone reads that
-  page in an ordinary browser session and records an independent summary
-  (as Plan 31 did). Without that reading every row stays `assumed`, is
-  listed as a gap, and the plan proceeds unchanged: the roadmap rule says
-  Task 1 never blocks the plan.
-- No Salesforce URL is cited as a source (in the record, `sources.yaml` or
-  OpenAPI) unless Task 1 actually read that page.
+- A row a page read on 2026-12-09 states is `documented` with that page's
+  id. What the pages do not state stays `assumed` and is a gap.
+- A Salesforce URL is cited as a source (in the record, `sources.yaml` or
+  OpenAPI) only for a page that was read.
 
-Expected sources, by title only until Task 1 confirms a reading:
+Sources:
 
-| Id | Page (REST API Developer Guide) | Covers |
-| --- | --- | --- |
-| g1 | "Composite Graph" resource | Graph request and response bodies |
-| g2 | "Composite Graph Limits" | Graphs per request, nodes per graph, depth |
-| g3 | "Composite Graph" introduction / "Using Composite Graph" | All-or-nothing per graph, references within a graph |
-| b1 | "Composite Batch" resource ("Batch Request Body", "Batch Response Body") | Batch envelope, `haltOnError`, result shape |
-| r1 | Salesforce release notes since Spring '26 (API v65.0+) | Any change to Graph or Batch |
-
-| # | Claim | Status | Expected source |
+| Id | Page (REST API Developer Guide) | Covers | Read |
 | --- | --- | --- | --- |
-| A1 | Graph request body is `{"graphs":[{"graphId", "compositeRequest":[...]}]}`; each node has the Composite subrequest shape (`method`, `url`, `referenceId`, `body`, `httpHeaders`) | assumed | g1 |
-| A2 | Graph response is `{"graphs":[{"graphId", "graphResponse":{"compositeResponse":[...]}, "isSuccessful"}]}` (the candidate writes the keys in this order), one entry per graph in request order, HTTP 200 for a well-formed request | assumed | g1 |
-| A3 | Each graph is all-or-nothing; a failed graph does not affect other graphs | assumed | g3 |
-| A4 | In a failed graph, the failing node keeps its own error and every other node reports `PROCESSING_HALTED` (the same shape as Composite with `allOrNone: true`) | assumed | g1, c3 (Plan 31) |
-| A5 | A node may reference only nodes of its own graph; `referenceId` values are unique within a graph and may repeat across graphs | assumed | g3 |
-| A6 | `graphId` values are unique in a request | assumed | g1 |
-| A7 | At most 500 nodes in one graph | assumed | g2 |
-| A8 | A graph's depth (longest chain of references, counting nodes) is at most 15 | assumed | g2 |
-| A9 | A limit on graphs per request exists; the author recalls 75, unverified | assumed | g2 |
-| A10 | Graph has no `allOrNone` or `collateSubrequests` property | assumed | g1 |
-| A11 | Graph nodes support the Composite subrequest resources | assumed | g1 |
-| B1 | Batch request body is `{"batchRequests":[{"method","url","richInput"?}], "haltOnError"?}`; `haltOnError` defaults to `false` | assumed | b1 |
-| B2 | Batch subrequest `url` is relative to `/services/data/` and starts with the version (`v65.0/sobjects/...`) | assumed | b1 |
-| B3 | At most 25 subrequests per batch | assumed | b1 |
-| B4 | Subrequests run serially in array order and are independent: a failure does not roll back earlier ones or stop later ones; references between subrequests are not supported | assumed | b1 |
-| B5 | With `haltOnError: true`, after the first subrequest that fails, every remaining one reports status 412 with `BATCH_PROCESSING_HALTED` | assumed | b1 |
-| B6 | Batch response is `{"hasErrors": bool, "results":[{"statusCode", "result"}]}`, HTTP 200 for a well-formed request; `result` is the body the standalone resource returns (`null` for 204), or the error array | assumed | b1 |
-| B7 | `binaryPartName`/`binaryPartNameAlias` exist for multipart binary uploads | assumed | b1 |
-| B8 | Batch supports more resource types than Composite (limits, describe, search, Connect) | assumed | b1 |
-| B9 | How Graph and Batch count toward the daily API request limit | assumed (unknown); the candidate counts one per HTTP request | g1, b1 |
+| g1 | [Composite Graph](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph.html) | Graph request and response bodies, call counting | 2026-12-09, browser session |
+| g1s | [Composite Subrequest (graph node)](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-composite-subrequest.html) | Node properties and supported node URLs | 2026-12-09, browser session |
+| g2 | [Composite Graph Limits](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-limits.html) | Graphs, nodes, depth, distinct node kinds, failure limit | 2026-12-09, browser session |
+| g3 | [Using Composite Graphs](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-graph-introduction.html) | All-or-nothing per graph, references within a graph, depth | 2026-12-09, browser session |
+| b1 | [Composite Batch](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-batch.html) | Limits, execution, resource groups, versions, formats, counting | 2026-12-09, browser session |
+| b1q | [Batch Request Body](https://developer.salesforce.com/docs/platform/api-rest/guide/requests-composite-batch.html) | `batchRequests`, `haltOnError`, subrequest properties | 2026-12-09, browser session |
+| b1r | [Batch Response Body](https://developer.salesforce.com/docs/platform/api-rest/guide/responses-composite-batch.html) | `hasErrors`, `results` | 2026-12-09, browser session |
+| r1 | Salesforce release notes since API v65.0 (by title only) | Any change to Graph or Batch | not read |
+
+| # | Claim | Status | Source |
+| --- | --- | --- | --- |
+| A1 | Graph request body is `{"graphs":[{"graphId", "compositeRequest":[...]}]}`, JSON only, no request parameters; each node has `method` (DELETE, GET, PATCH, POST), `url` (v50.0+), `referenceId` and an optional `body`. `httpHeaders` is not listed; the candidate keeps it (Decision 13) | documented, except `httpHeaders` (assumed) | g1, g1s |
+| A2 | Graph response is `{"graphs":[{"graphId", "graphResponse":{"compositeResponse":[...]}, "isSuccessful"}]}` in that key order, one entry per graph in request order. The top-level status is not stated; the candidate answers 200 for a well-formed request | documented, except status 200 (assumed) | g1 |
+| A3 | Each graph is all-or-nothing; a failed graph does not stop other graphs | documented | g3 |
+| A4 | A graph behaves as Composite with `allOrNone: true`: the failing node keeps its own error and every other node reports `PROCESSING_HALTED` | documented | g3, c3 (Plan 31) |
+| A5 | A node may reference only nodes of its own graph; `referenceId` values are unique within a graph (Plan 31's rule). That they may repeat across graphs is not stated | documented, except the repeat (assumed) | g3, c1 (Plan 31) |
+| A6 | `graphId` values are unique in a request | assumed | g1 does not state it |
+| A7 | At most 500 nodes in one graph | documented | g2 |
+| A8 | A graph's depth is at most 15; a node with no parents has depth 1 and each reference edge adds one | documented | g2, g3 |
+| A9 | At most 75 graphs per request | documented | g2 |
+| A10 | Graph has no `allOrNone` or `collateSubrequests` property | documented | g1 |
+| A11 | Graph nodes support only the sObject routes: `sobjects/{Type}` (POST), `sobjects/{Type}/{id}` (GET, PATCH, DELETE), `sobjects/{Type}/{field}/{value}` (GET, PATCH, POST, DELETE; PATCH upserts) | documented | g1s |
+| A12 | At most 500 nodes per request across all graphs | documented | g2 |
+| A13 | At most 15 distinct node kinds per request; nodes differ when API version, HTTP method or object type differ | documented | g2 |
+| A14 | When more than 14 graphs fail, the remaining graphs are not processed and show `PROCESSING_HALTED`; the failed graphs keep their errors. The exact shape is not given | documented, except the shape (assumed) | g2, g1s |
+| B1 | Batch request body is `{"batchRequests":[{"method","url","richInput"?}], "haltOnError"?}`; `haltOnError` defaults to `false`; no headers at subrequest level | documented | b1q |
+| B2 | Batch subrequest `url` is relative and starts with the version (`v65.0/sobjects/...`) | documented | b1q |
+| B3 | At most 25 subrequests per batch | documented | b1 |
+| B4 | Subrequests run serially in array order by the same user and are independent: each success commits and later ones see it; a failure does not roll back earlier ones; no information passes between subrequests | documented | b1 |
+| B5 | With `haltOnError: true`, after a subrequest with a 400- or 500-range status every remaining one reports 412 with `BATCH_PROCESSING_HALTED`; top level 200 with `hasErrors: true`. A request that cannot be deserialized answers 400 as a whole, nothing runs | documented | b1q |
+| B6 | Batch response is `{"hasErrors": bool, "results":[{"statusCode", "result"}]}`; `result` is the subrequest's body (`null` for 204) or a collection of `message` and `errorCode` | documented | b1r |
+| B7 | `binaryPartName` and `binaryPartNameAlias` are optional and come together | documented | b1q |
+| B8 | Batch supports more resource groups than Composite (limits, sObject resources, query, queryAll, search, Connect, Chatter, actions) | documented | b1 |
+| B9a | A Graph request counts as one API call | documented | g1 |
+| B9b | Each Batch subrequest counts toward the rate limits. Whether the outer Batch request is counted too is not stated | documented, except the outer count (assumed) | b1 |
+| B10 | A Batch subrequest's version lies between 34.0 and the top-level Batch version | documented | b1 |
+| B11 | Batch accepts JSON and XML; a batch stops after 10 minutes and the rest is not run | documented | b1 |
 
 ## Design
 
@@ -174,7 +197,8 @@ Expected sources, by title only until Task 1 confirms a reading:
 
 Both paths are served only under `apiBase` (`/services/data/v65.0/`),
 with the existing bearer auth, `Sforce-Limit-Info` header, API usage
-count (one per HTTP request, unchanged; Decision 6) and error envelope
+count (Graph: one per HTTP request; Batch: one per subrequest; Decision 6)
+and error envelope
 `[{"errorCode","message"}]`. Other methods answer `405 METHOD_NOT_ALLOWED`
 as `POST /composite` does today.
 
@@ -202,8 +226,17 @@ Request:
   unique) and be unique in the request.
 - Node: decoded by Plan 31's `decodeSubrequest` unchanged, so the node
   shape, body rules, `httpHeaders` rules and reference syntax are exactly
-  Composite's. `referenceId` is unique within its graph and may repeat in
-  another graph (A5).
+  Composite's. g1s does not list `httpHeaders` for graph nodes; the
+  candidate keeps accepting it under Plan 31's rules (Decision 13).
+  `referenceId` is unique within its graph and may repeat in another graph
+  (A5; the repeat is assumed).
+- Routes (A11, Decision 10): a node may use only the sObject routes the
+  candidate already serves: create (`POST sobjects/{Type}`), read, update
+  and delete (`GET`, `PATCH`, `DELETE sobjects/{Type}/{id}`) and upsert
+  (`PATCH sobjects/{Type}/{field}/{value}`). Any other route (query,
+  queryMore, every Collections route, `GET`, `POST` or `DELETE` on the
+  external-id path, anything else) is planned as an unsupported route: an
+  item `404 NOT_FOUND` that fails and rolls back only its graph.
 - References: Plan 31's grammar, resolved only against earlier nodes of the
   same graph. A reference to a node of another graph is the same request
   error as a reference to an unknown node (Decision 3).
@@ -212,15 +245,31 @@ Limits (all request errors, `400 INVALID_COMPOSITE_REQUEST`):
 
 | Limit | Value | Status |
 | --- | --- | --- |
-| Nodes per graph | 500 | assumed (A7) |
-| Depth per graph | 15 | assumed (A8) |
-| Graphs per request | 75 | assumed (A9) |
-| Nodes per request, all graphs together | 500 | candidate guard (Decision 2) |
-| Query or Collections nodes per graph | 5 | Plan 31's Composite rule, applied per graph (Decision 2) |
+| Nodes per graph | 500 | documented (A7, g2) |
+| Depth per graph | 15 | documented (A8, g2) |
+| Graphs per request | 75 | documented (A9, g2) |
+| Nodes per request, all graphs together | 500 | documented (A12, g2; Decision 2) |
+| Distinct node kinds per request | 15 | documented (A13, g2; Decision 11) |
+
+Plan 31's cap of 5 query or Collections subrequests does not apply to a
+graph: such nodes are unsupported routes there (Decision 2).
 
 Depth: a node with no reference has depth 1; a node that references nodes
 has depth one more than the deepest node it references. The graph's depth
 is the largest node depth.
+
+Distinct node kinds (Decision 11): the kind of a node is its URL's version
+segment, its method and, for an sObject route, its object type; for a
+node that is not an sObject route, the first path segment after the
+version takes the place of the object type. More than 15 different kinds
+across all graphs of a request is a request error. The error code is the
+candidate's (Decision 7).
+
+Failure limit (A14, Decision 12): graphs run in request order. Once more
+than 14 graphs have failed (at the 15th failed graph), no later graph runs:
+each later graph answers `isSuccessful: false`, and each of its nodes is
+`400 PROCESSING_HALTED` with the same entry a halted node of a failed graph
+gets. The exact shape Salesforce uses is not given (gap).
 
 Response (HTTP 200; keys in this order, matching A2 and the Go structs):
 
@@ -265,7 +314,9 @@ Request:
 - `url`: `vNN.N/...` (B2) is prefixed with `/services/data/` and then
   parsed by Plan 31's `parseSubrequestURL`. A `url` that already starts
   with `/services/data/` is accepted as is (Decision 5). Anything else is a
-  request error.
+  request error. b1 allows subrequest versions from 34.0 up to the
+  top-level version (B10); the candidate serves only v65.0, so any other
+  version is Plan 31's item `404` (gap).
 - No references (B4): a URL whose parsed route contains a reference is a
   request error, exactly like malformed URL syntax in Plan 31. `richInput`
   is never scanned or substituted, so a string such as `"@{a.id}"` is
@@ -303,8 +354,8 @@ Response (HTTP 200):
 
 | Class | When | Answer |
 | --- | --- | --- |
-| Request error | Bad JSON or trailing data; unknown or missing keys; wrong types; bad `referenceId` syntax; duplicate `graphId` or `referenceId` within a graph; malformed subrequest URL; a reference that is malformed, forward, unknown or in another graph; a reference in a Batch URL; any limit. Graph only: Plan 31's Collections prevalidation (a malformed Collections body, a literal retrieve field that is unknown or unreadable) | Whole request `400`, nothing runs. `JSON_PARSER_ERROR` for unparseable JSON and bad `referenceId` syntax (Plan 31 decision 2), `INVALID_COMPOSITE_REQUEST` for the rest except the Collections checks, which keep Plan 31's codes (Decision 7) |
-| Item error | Anything Plan 31 classifies as an item error: unsupported route `404`, wrong method `405`, record, field, permission and validation errors, `PROCESSING_HALTED` for an unresolvable reference at run time. Batch only: the Collections checks above (Decision 9) | Graph: the graph fails (`isSuccessful: false`), its writes roll back. Batch: that subrequest's result; the others run unless `haltOnError` |
+| Request error | Bad JSON or trailing data; unknown or missing keys; wrong types; bad `referenceId` syntax; duplicate `graphId` or `referenceId` within a graph; malformed subrequest URL; a reference that is malformed, forward, unknown or in another graph; a reference in a Batch URL; any limit, including more than 15 distinct node kinds in a Graph request (Decision 11) | Whole request `400`, nothing runs. `JSON_PARSER_ERROR` for unparseable JSON and bad `referenceId` syntax (Plan 31 decision 2), `INVALID_COMPOSITE_REQUEST` for the rest (Decision 7) |
+| Item error | Anything Plan 31 classifies as an item error: unsupported route `404`, wrong method `405`, record, field, permission and validation errors, `PROCESSING_HALTED` for an unresolvable reference at run time. Graph only: a node that is not an sObject route is an unsupported route `404` (Decision 10). Batch only: Plan 31's Collections checks (a malformed Collections body or parameter, an unknown or unreadable retrieve field), with the codes the standalone Collections route gives (Decision 9) | Graph: the graph fails (`isSuccessful: false`), its writes roll back. Batch: that subrequest's result; the others run unless `haltOnError` |
 | Storage error | Unmapped database error, savepoint failure, cancelled context (including the 15 s request bound) | Whole request `500 SERVER_UNAVAILABLE`; the request transaction rolls back, so nothing from any graph or subrequest is committed |
 
 A graph-local prevalidation failure (for example a cross-graph reference in
@@ -319,9 +370,11 @@ principal's access, catalog and sharing once, as `Store.Composite` does.
 
 - `planComposite` becomes a call to `planSubrequests(subs, limits)`, where
   `limits` carries the subrequest cap, the query/Collections cap, a depth
-  cap (0 = none), whether references are allowed, and whether Collections
-  validation errors are item errors. `/composite` passes 25, 5, 0, allowed,
-  request errors.
+  cap (0 = none), whether references are allowed, whether Collections
+  validation errors are item errors, and whether only sObject routes are
+  served (`sobjectOnly`: any other route is planned as unsupported, an item
+  `404`, and is not counted toward the query/Collections cap).
+  `/composite` passes 25, 5, 0, allowed, request errors, all routes.
 - `subPlan` gains `literal bool` (no reference resolution, no body
   substitution in `runSubrequest`) and `itemErr error` (returned by
   `runSubrequest` as the item error without dispatching).
@@ -335,19 +388,23 @@ principal's access, catalog and sharing once, as `Store.Composite` does.
   25-subrequest cap therefore never applies to a graph: a graph's plans come
   from the graph limits.
 
-**Graph.** `executeGraph` checks the catalog, plans every graph with the
-graph limits, runs `prevalidateRetrieveFields` per graph (a `4xx`
-`*APIError` is returned as is, before any transaction), then opens the
-request-level transaction with `begin`. For each graph in request order it
+**Graph.** `executeGraph` checks the catalog and plans every graph with the
+graph limits (sObject routes only, so no plan is a Collections route and
+Plan 31's `prevalidateRetrieveFields` has nothing to check in a graph); a
+`4xx` `*APIError` from planning, including the distinct-kind limit, is
+returned as is, before any transaction. It then opens the request-level
+transaction with `begin`. For each graph in request order it
 calls `runComposite` with `AllOrNone: true`, that graph's plans, and
 `begin` returning a savepoint of the request-level transaction. A graph
 whose first item error halts it rolls back to its savepoint (Plan 31's
 `haltAll` builds the entries) and is `isSuccessful: false`; a graph without
 item errors releases its savepoint and is `isSuccessful: true`. Later graphs
 then run in the same request transaction, which commits after the last
-graph. Error mapping: an `*APIError` with status below 500 passes through
-unchanged; anything else rolls back the request transaction and answers
-`compositeUnavailable()` (`500`).
+graph. `executeGraph` counts failed graphs; once the count exceeds 14, every
+later graph is not run and gets the halted entries described under
+"Failure limit" (Decision 12). Error mapping: an `*APIError` with status
+below 500 passes through unchanged; anything else rolls back the request
+transaction and answers `compositeUnavailable()` (`500`).
 
 **Batch.** `executeBatch` checks the catalog and plans the subrequests
 with the batch limits (no references, Collections checks as item errors).
@@ -361,6 +418,15 @@ earlier writes (B4: serial order). This is one request transaction, not one
 transaction per subrequest (Decision 1): the visible result of a request
 that completes equals independent commits, and a storage failure rolls back
 everything instead of leaving a prefix committed.
+
+**API usage (Decision 6).** Every `/services/data/` request is already
+counted once on arrival, which sets `Sforce-Limit-Info`. A Graph request
+adds nothing. For a Batch request whose body decodes into `n`
+subrequests, the handler adds `n-1` more to the tenant's daily count
+(`internal/platform/api_usage.go`) before it writes the response and sets
+`Sforce-Limit-Info` again from the new total. A body that fails to decode
+adds nothing. A counting failure is logged without values and never fails
+the request, as today; the header from arrival then stays.
 
 ### Permissions and isolation
 
@@ -398,9 +464,10 @@ regression test).
   `BATCH_PROCESSING_HALTED`.
 
 `x-source` follows the status labels of `candidate-openapi-bulk.ts` and
-`candidate-openapi-lifecycle.ts`: a scalar label, `assumed` for both
-operations (from A1 to B9), `documented` only for an operation whose page
-Task 1 actually read, never a Salesforce URL for an unread page. A new
+`candidate-openapi-lifecycle.ts`: a scalar label, `documented` only for an
+operation whose page Task 1 actually read, otherwise `assumed`, never a
+Salesforce URL for an unread page. Task 1 read both pages (g1 and b1,
+2026-12-09), so the rule gives `documented` for both operations. A new
 `compat/clients/node/src/candidate-openapi-composite-graph.ts` holds the two
 operations with their labels and a policy function, wired into the
 operation list (`candidate-openapi-operations.ts`) and into
@@ -421,6 +488,7 @@ file is not safety-critical.
 | `internal/platform/composite.go` | `runComposite` split; `literal` and `itemErr` in `runSubrequest` | treat as yes (request transaction and write path) |
 | `internal/platform/composite_graph.go` (new) | Graph executor, `Store.CompositeGraph` | treat as yes |
 | `internal/platform/composite_batch.go` (new) | Batch executor, `Store.CompositeBatch` | treat as yes |
+| `internal/platform/api_usage.go` | Add `n` requests to the daily count for a Batch (Decision 6) | treat as yes (request path, usage accounting) |
 | `api/candidate-openapi.yaml` | Two operations, their schemas | no |
 | `compat/clients/node/...` | OpenAPI label guard, acceptance tests, acceptance wiring | no, except that the acceptance contract and its tests are checks: tighten only |
 
@@ -433,13 +501,18 @@ planner, and a `risk-reviewer` pass with no must-fix.
 
 - Go unit tests (no database) for both decoders and prevalidation: every
   request-error case, every limit at its boundary (accepted at the limit,
-  rejected one above), depth 15 and 16, cross-graph references, literal
-  `@{...}` in `richInput`, and messages that never echo a request value.
+  rejected one above), depth 15 and 16, 15 and 16 distinct node kinds,
+  cross-graph references, query and Collections nodes planned as
+  unsupported routes in a graph, literal `@{...}` in `richInput`, and
+  messages that never echo a request value.
 - Go database tests: the seams (a literal plan stores `@{a.id}` as text);
   graphs above Composite's 25 (26 nodes, 500 nodes, 500 nodes over several
   graphs, the last through the real handler and so inside the 15 s bound);
   independence of graphs (a failed graph before and after a successful
-  one); batch serial visibility, `haltOnError`, Collections item errors;
+  one); a query or Collections node failing only its graph with item
+  `404`; the halt after more than 14 failed graphs; batch serial
+  visibility, `haltOnError`, Collections item errors; API usage (a batch
+  of 3 counts 3, a graph counts 1);
   storage failure rolls back everything (reusing `failingSavepointTx`);
   permissions and tenant isolation compared as above; HTTP shapes and
   `405`; the no-recursion regression pin.
@@ -461,27 +534,29 @@ planner, and a `risk-reviewer` pass with no must-fix.
 
 There is no authorized org. Task 1:
 
-1. Asks the Director whether someone can read pages g1, g2, g3, b1 and the
-   release notes r1 in an ordinary browser session (the agent does not work
-   around the 403). If yes, rows A1 to B9 that the pages confirm become
-   `documented` with the exact URL; a page that differs from this design
-   wins, and the difference is recorded as a decision (D51-nn) unless it
-   widens scope, which goes to the Director. If no, or if no answer comes,
-   every row stays `assumed`, is listed as a gap, and the plan goes on
-   unchanged.
+1. Done 2026-12-09: the Director was asked whether the pages could be read
+   in a browser session (the agent does not work around the 403). At the
+   Director's request pages g1, g1s, g2, g3, b1, b1q and b1r were read
+   2026-12-09 in a browser session; the release notes r1 were not read.
+   Rows the pages confirm are `documented` with the exact URL; where a page
+   differed from this design, the page won and the difference is recorded
+   as Decisions 10 to 12 (D51-10 to D51-12), and Decisions 2 and 6 were
+   revised. Rows the pages do not settle stay `assumed` and are gaps.
 2. Checks JSforce's public documentation (not its source) for a dedicated
    Graph or Batch method. If one exists, acceptance uses it as well as
    `request`.
 3. Writes `docs/compat/plan-51-composite-graph-batch.md` (sources, status
-   table, decisions D51-01 to D51-09, gaps G51-nn) and the OpenSpec change
+   table, decisions D51-01 to D51-13, gaps G51-nn), the `sources.yaml`
+   entries for the pages read, and the OpenSpec change
    `openspec/changes/plan-51-composite-graph-batch/`.
 
 ## Decisions
 
-All nine were decided by the planner 2026-12-09, as recommended. Task 1
-may revise one only where a page actually read shows Salesforce behaves
-differently (recorded as D51-nn); a revision that widens scope goes to the
-Director.
+Decisions 1 to 9 were decided by the planner 2026-12-09, as recommended.
+After the browser reading of 2026-12-09 the planner revised Decisions 2
+and 6 and added Decisions 10 to 13 the same day, where a page read shows
+Salesforce behaves differently or leaves a point open. A revision that
+widens scope goes to the Director.
 
 1. **Batch transaction model.** Decided by the planner 2026-12-09: one
    request transaction with a savepoint per subrequest (Plan 31's model).
@@ -489,16 +564,20 @@ Director.
    failure rolls back all subrequests, including ones Salesforce would have
    kept. The alternative, one tenant transaction per subrequest, would
    reload access and catalog per subrequest and need a partial-result
-   answer for a mid-batch `500`. Recorded as a gap against B4.
-2. **Graph limits.** Decided by the planner 2026-12-09: 500 nodes per graph,
-   depth 15 and 75 graphs (unverified recollections, A7 to A9), plus a
-   candidate cap of **500 nodes per request across all graphs**, and Plan
-   31's 5 query/Collections nodes per graph. Reason for the request cap: the
-   whole request is one transaction under the 15 s request context and the
-   1 MiB body limit. The cap is confirmed by the large-graph HTTP test (500
-   nodes over several graphs through the real handler, so inside the 15 s
-   bound); if that test cannot pass reliably at 500, the cap is lowered to
-   what it passes at, and the record says so. Gap if Salesforce allows more.
+   answer for a mid-batch `500`. b1 documents a commit per successful
+   subrequest (B4); for a completed request the candidate looks the same.
+   Recorded as a gap for the storage-failure case.
+2. **Graph limits.** Decided by the planner 2026-12-09, revised 2026-12-09
+   after the reading: 75 graphs, 500 nodes per graph, depth 15 and **500
+   nodes per request across all graphs** are all documented (g2; A7, A8,
+   A9, A12). Plan 31's cap of 5 query/Collections nodes per graph is
+   dropped, because graph nodes can no longer be query or Collections
+   routes (Decision 10). The whole request is one transaction under the
+   15 s request context and the 1 MiB body limit, so the large-graph HTTP
+   test (500 nodes over several graphs through the real handler, so inside
+   the 15 s bound) confirms that 500 is reachable; if that test cannot pass
+   reliably at 500, the cap is lowered to what it passes at, and the record
+   says so.
 3. **A prevalidation failure inside one graph** (bad URL syntax, a forward
    or cross-graph reference). Decided by the planner 2026-12-09: whole
    request `400`, Plan 31's request class (fail closed), rather than failing
@@ -509,10 +588,17 @@ Director.
    (Plan 31 record row 6), not a Batch one. Only the 25-subrequest limit
    applies.
 5. **Batch URL forms.** Decided by the planner 2026-12-09: accept
-   `vNN.N/...` (B2) and `/services/data/vNN.N/...` (what Plan 31's parser
-   takes); refuse everything else as a request error.
-6. **API usage counting.** Decided by the planner 2026-12-09: one count per
-   HTTP request, as for `/composite`; gap (B9).
+   `vNN.N/...` (documented, B2) and `/services/data/vNN.N/...` (what Plan
+   31's parser takes; candidate choice); refuse everything else as a
+   request error. Only v65.0 is served, so another version is an item
+   `404` (gap against B10).
+6. **API usage counting.** Decided by the planner 2026-12-09, revised
+   2026-12-09 after the reading: a Graph request counts once per HTTP
+   request (documented, g1). A Batch request counts once per subrequest
+   (documented, b1): it is counted once on arrival as today, and after the
+   body is parsed `n-1` more are added for `n` subrequests, before
+   `Sforce-Limit-Info` is set from the total. Whether Salesforce also
+   counts the outer Batch request is a gap.
 7. **Envelope error codes.** Decided by the planner 2026-12-09: reuse
    `JSON_PARSER_ERROR` and `INVALID_COMPOSITE_REQUEST` as Plan 31 does; gap
    (as R20 is for Collections).
@@ -530,21 +616,55 @@ Director.
    validation error in that subrequest's plan (`itemErr`) instead of
    returning it, `executeBatch` skips `prevalidateRetrieveFields`, and the
    retrieve-field check happens at run time in the Collections executor. In
-   Graph and Composite nothing changes (a graph is all-or-nothing, so a
-   whole-request `400` loses nothing there). Pinned by a test.
+   Composite nothing changes; in Graph a Collections node is an unsupported
+   route (Decision 10). The basis is documented: b1 says Batch subrequests
+   are independent (B4). Pinned by a test.
+10. **Graph node routes.** Documented (g1s, A11); the page differs from the
+    first version of this design. Decided by the planner 2026-12-09: a
+    graph node whose route is not an sObject route (query, queryMore, any
+    Collections route, or anything else) is an unsupported route: item
+    `404 NOT_FOUND`, which fails and rolls back only that graph (Plan 31's
+    mechanism for unsupported routes). The sObject routes served are the
+    candidate's existing create, read, update, delete and PATCH upsert;
+    GET, POST and DELETE on the external-id path stay unsupported (item
+    `404`, gap).
+11. **Distinct node kinds.** Documented (g2, A13). Decided by the planner
+    2026-12-09: more than 15 distinct node kinds (API version, method,
+    object type) in one request is a request error, a whole-request
+    `400 INVALID_COMPOSITE_REQUEST` before anything runs (the code is the
+    candidate's, Decision 7).
+12. **Graph failure limit.** Documented (g2, g1s, A14); the shape is
+    assumed. Decided by the planner 2026-12-09: graphs run in request
+    order; once the number of failed graphs exceeds 14 (at the 15th
+    failure), every later graph is not run: it answers
+    `isSuccessful: false` and each of its nodes is `400 PROCESSING_HALTED`,
+    the same entry a halted node of a failed graph gets. Gap for the exact
+    shape.
+13. **Graph node headers.** Candidate choice. Decided by the planner
+    2026-12-09: graph nodes keep accepting `httpHeaders` under Plan 31's
+    rules, although g1s does not list it. Gap.
 
 ## Gaps and follow-ups (recorded, not built)
 
-- Every `assumed` row until a human reads the pages.
+The record's gap table (G51-01 to G51-14) is the full list.
+
+- Release notes (r1) not read; rows that stay `assumed`: Graph status 200
+  (A2), `referenceId` repeating across graphs (A5), unique `graphId` (A6).
 - Composite Tree; `GET /composite` resource list.
 - Batch binary parts and multipart.
-- Batch and Graph subrequest types beyond Plan 31's set (B8).
+- Batch subrequest types beyond Plan 31's set (B8); in Graph, GET, POST and
+  DELETE on the external-id path (Decision 10).
 - Per-subrequest commits in Batch under storage failure (Decision 1).
-- More than 500 nodes per request (Decision 2).
-- Graph/Batch-specific error codes and messages (Decision 7).
-- API usage counting for Graph and Batch (Decision 6).
+- Whether 500 nodes per request run inside the 15 s bound (Decision 2).
+- Graph/Batch-specific error codes and messages (Decisions 7 and 11).
+- Whether Salesforce counts the outer Batch request (Decision 6).
 - Request bodies over 1 MiB.
 - simple-salesforce and `sf` E2E coverage (Decision 8).
+- The exact shape of graphs halted after more than 14 failures
+  (Decision 12).
+- `httpHeaders` on graph nodes (Decision 13).
+- Batch subrequest versions other than v65.0, the XML format and the
+  10-minute batch timeout (B10, B11).
 
 ## Left to the builder
 

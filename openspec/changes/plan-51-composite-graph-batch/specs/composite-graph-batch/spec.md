@@ -28,16 +28,21 @@
 
 ### Requirement: Graph limits
 
-A Graph request SHALL hold at most 75 graphs, at most 500 nodes per graph, at most 500 nodes across all graphs, a depth of at most 15 per graph, and at most 5 query or Collections nodes per graph. A node without references SHALL have depth 1, and a node with references SHALL have depth one more than the deepest node it references. A breach SHALL answer `400 INVALID_COMPOSITE_REQUEST` before anything runs. Composite's 25-subrequest cap SHALL NOT apply to a graph.
+A Graph request SHALL hold at most 75 graphs, at most 500 nodes per graph, at most 500 nodes across all graphs, a depth of at most 15 per graph, and at most 15 distinct node kinds across all graphs. A node without references SHALL have depth 1, and a node with references SHALL have depth one more than the deepest node it references. A node's kind SHALL be its URL's version segment, its method and its object type (for a node that is not an sObject route, the first path segment after the version). A breach SHALL answer `400 INVALID_COMPOSITE_REQUEST` before anything runs. Composite's 25-subrequest cap and its 5 query or Collections cap SHALL NOT apply to a graph.
 
 #### Scenario: Limits accepted at the boundary
 
-- **WHEN** a request holds 75 graphs of one node, or one graph of 26 nodes, or one graph of 500 nodes, or a reference chain of depth 15, or 5 query nodes in each of two graphs
+- **WHEN** a request holds 75 graphs of one node, or one graph of 26 nodes, or one graph of 500 nodes, or a reference chain of depth 15, or 15 distinct node kinds (creates on `K1__c` to `K15__c`, each twice)
 - **THEN** the request is accepted.
 
 #### Scenario: Limits refused one above
 
-- **WHEN** a request holds 76 graphs, or 501 nodes in one graph, or 300 and 201 nodes in two graphs, or a chain of depth 16, or 6 query nodes in one graph
+- **WHEN** a request holds 76 graphs, or 501 nodes in one graph, or 300 and 201 nodes in two graphs, or a chain of depth 16, or 16 distinct node kinds (creates on `K1__c` to `K16__c`)
+- **THEN** the request answers `400 INVALID_COMPOSITE_REQUEST`.
+
+#### Scenario: Kinds differ by method and version
+
+- **WHEN** a request holds 15 distinct kinds and one more node that differs from one of them only by method (`PATCH sobjects/K1__c/<id>`)
 - **THEN** the request answers `400 INVALID_COMPOSITE_REQUEST`.
 
 #### Scenario: Large graphs run
@@ -45,14 +50,33 @@ A Graph request SHALL hold at most 75 graphs, at most 500 nodes per graph, at mo
 - **WHEN** one graph of 26 Account creates, one graph of 500, or five graphs of 100 each are sent
 - **THEN** every graph has `isSuccessful` true, every node answers `201`, and 26, 500 and 500 rows exist respectively.
 
+### Requirement: Graph node routes
+
+A graph node SHALL be served only on the sObject routes the candidate supports: create (`POST sobjects/{Type}`), read, update and delete (`GET`, `PATCH`, `DELETE sobjects/{Type}/{id}`) and upsert (`PATCH sobjects/{Type}/{field}/{value}`). Any other route, including query, queryMore, every Collections route and `GET`, `POST` or `DELETE` on the external-id path, SHALL be an unsupported route: an item `404 NOT_FOUND` that fails and rolls back only its graph. Such a node SHALL NOT be a request error.
+
+#### Scenario: Query and Collections nodes fail only their graph
+
+- **WHEN** graph `g1` creates Account `P51 gq` and then holds a query node, graph `g2` holds a Collections retrieve of `Account` with the field `Nope__c`, and graph `g3` creates Account `P51 gok`
+- **THEN** the answer is `200`, `isSuccessful` is `[false,false,true]`, the query and retrieve nodes answer `404 NOT_FOUND`, `g1`'s create answers `400 PROCESSING_HALTED`, `P51 gq` does not exist and `P51 gok` exists.
+
 ### Requirement: Graph execution
 
-All graphs SHALL run in one request transaction, in request order, each in its own savepoint, as Composite with `allOrNone: true`. A graph with an item error SHALL roll back to its savepoint, report the failing node's own error and `PROCESSING_HALTED` for every other node, and have `isSuccessful` false; other graphs SHALL be unaffected. The response SHALL be HTTP 200 with `graphs` entries whose keys are `graphId`, `graphResponse` and `isSuccessful`, in that order, and `graphResponse` SHALL hold only `compositeResponse`. A node's result SHALL equal the result of the same subrequest inside `POST /composite` with `allOrNone: true`, apart from new ids.
+All graphs SHALL run in one request transaction, in request order, each in its own savepoint, as Composite with `allOrNone: true`. A graph with an item error SHALL roll back to its savepoint, report the failing node's own error and `PROCESSING_HALTED` for every other node, and have `isSuccessful` false; other graphs SHALL be unaffected. The response SHALL be HTTP 200 with `graphs` entries whose keys are `graphId`, `graphResponse` and `isSuccessful`, in that order, and `graphResponse` SHALL hold only `compositeResponse`. A node's result SHALL equal the result of the same subrequest inside `POST /composite` with `allOrNone: true`, apart from new ids. Once more than 14 graphs have failed, no later graph SHALL run: each later graph SHALL have `isSuccessful` false and each of its nodes SHALL answer `400 PROCESSING_HALTED`.
 
 #### Scenario: Independent graphs
 
 - **WHEN** graph `g1` creates Account `P51 g1` and a Contact referencing it, graph `g2` creates Account `P51 g2` and a Contact with the unknown field `Bogus`, and graph `g3` creates Account `P51 g3`
 - **THEN** `graphId` values are `["g1","g2","g3"]`, `isSuccessful` is `[true,false,true]`, `g1` statuses are `[201,201]`, `g2` statuses are `[400,400]` with codes `[PROCESSING_HALTED, INVALID_FIELD]`, `g3` status is `[201]`, every entry has `httpHeaders` `{}`, Accounts `P51 g1` and `P51 g3` exist, `P51 g2` does not, and the Contact's AccountId is `g1`'s Account id.
+
+#### Scenario: Halt after more than 14 failed graphs
+
+- **WHEN** graphs 1 to 15 each create a Contact with the unknown field `Bogus` and graph 16 creates Account `P51 halted`
+- **THEN** graphs 1 to 15 have `isSuccessful` false with their own `INVALID_FIELD` error, graph 16 has `isSuccessful` false with every node `400 PROCESSING_HALTED`, and `P51 halted` does not exist.
+
+#### Scenario: Fourteen failures do not halt
+
+- **WHEN** graphs 1 to 14 fail the same way and graph 15 creates Account `P51 after 14`
+- **THEN** graph 15 has `isSuccessful` true, its node answers `201`, and `P51 after 14` exists.
 
 #### Scenario: Response key order
 
@@ -102,6 +126,20 @@ Batch subrequests SHALL run in array order in one request transaction, each in i
 - **WHEN** a batch creates an Account with Name `@{a.id}`
 - **THEN** the answer is `201` and the stored Name reads back as `@{a.id}`.
 
+### Requirement: API usage counting
+
+A Graph request SHALL count as one API request. A Batch request whose body decodes into `n` subrequests SHALL count as `n` API requests: one on arrival and `n-1` more after decoding, before the response is written, with `Sforce-Limit-Info` showing the total. A Batch body that fails to decode SHALL count as one.
+
+#### Scenario: Batch counts each subrequest
+
+- **WHEN** a batch of 3 subrequests is sent
+- **THEN** the tenant's daily API request count rises by exactly 3 and the response's `Sforce-Limit-Info` shows the new total.
+
+#### Scenario: Graph counts once
+
+- **WHEN** a Graph request with two graphs of two nodes is sent
+- **THEN** the tenant's daily API request count rises by exactly 1.
+
 ### Requirement: haltOnError
 
 With `haltOnError` true, after the first result with `statusCode` of 400 or more, every later subrequest SHALL NOT run and SHALL answer `412` with the single error `{"errorCode":"BATCH_PROCESSING_HALTED","message":"Batch processing halted"}`. Earlier subrequests SHALL stay committed.
@@ -127,12 +165,12 @@ A failed batch subrequest SHALL NOT undo earlier subrequests or stop later ones 
 
 ### Requirement: Error classes
 
-Graph and Batch SHALL use Plan 31's three error classes. A request error SHALL answer a whole-request `400` before anything runs, and a `4xx` produced before the transaction SHALL never become a `500`. In Graph, Plan 31's Collections prevalidation SHALL stay a request error with Plan 31's codes. An item error SHALL fail its graph or be its batch subrequest's result. A storage error (an unmapped database error, a failed savepoint or a cancelled context, including the 15 s request bound) SHALL roll back the whole request and answer `500 SERVER_UNAVAILABLE` with nothing committed.
+Graph and Batch SHALL use Plan 31's three error classes. A request error SHALL answer a whole-request `400` before anything runs, and a `4xx` produced before the transaction SHALL never become a `500`. An item error SHALL fail its graph or be its batch subrequest's result. A storage error (an unmapped database error, a failed savepoint or a cancelled context, including the 15 s request bound) SHALL roll back the whole request and answer `500 SERVER_UNAVAILABLE` with nothing committed.
 
-#### Scenario: Graph retrieve field is a request error
+#### Scenario: Graph planning error is never a 500
 
-- **WHEN** a graph's Collections retrieve names the literal unknown field `Nope__c`
-- **THEN** the answer is `400 INVALID_FIELD`, not `500`.
+- **WHEN** a Graph request with a cross-graph reference reaches the graph executor without passing through the decoder
+- **THEN** the answer is `400 INVALID_COMPOSITE_REQUEST`, not `500`, and no row is created.
 
 #### Scenario: Graph storage failure
 
@@ -170,7 +208,7 @@ Every Graph node and Batch subrequest SHALL reach records only through Plan 31's
 
 ### Requirement: OpenAPI
 
-`api/candidate-openapi.yaml` SHALL describe `candidateCompositeGraph` and `candidateCompositeBatch` with closed request and response schemas (graphs 1 to 75, nodes 1 to 500, batch subrequests 1 to 25 without `referenceId`, `body` or `httpHeaders`) and responses `200`, `400`, `401`, `403`, `404`, `405` and `500`. Each operation's `x-source` SHALL be the status label `assumed`, or `documented` only for an operation whose page was actually read, and never a Salesforce URL for an unread page. The contract check SHALL enforce the labels, and real exchanges SHALL pass the candidate traffic validator.
+`api/candidate-openapi.yaml` SHALL describe `candidateCompositeGraph` and `candidateCompositeBatch` with closed request and response schemas (graphs 1 to 75, nodes 1 to 500, batch subrequests 1 to 25 without `referenceId`, `body` or `httpHeaders`) and responses `200`, `400`, `401`, `403`, `404`, `405` and `500`. Each operation's `x-source` SHALL be the status label `assumed`, or `documented` only for an operation whose page was actually read, and never a Salesforce URL for an unread page; both pages were read 2026-12-09, so both operations carry `documented`. The contract check SHALL enforce the labels, and real exchanges SHALL pass the candidate traffic validator.
 
 #### Scenario: Label guard
 
