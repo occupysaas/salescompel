@@ -1,1 +1,1 @@
-{"verdict": "blocked", "codes": ["file-missing", "object-absent"], "exit": 2}
+{"verdict": "blocked", "codes": ["file-missing"], "exit": 2}

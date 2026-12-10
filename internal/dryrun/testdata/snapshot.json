@@ -20,6 +20,10 @@
       {"name": "StageName", "kind": "Picklist"},
       {"name": "CloseDate", "kind": "Date"},
       {"name": "Amount", "kind": "Currency", "precision": 18, "scale": 2}
+    ]},
+    {"name": "Attachment", "fields": [
+      {"name": "Id", "kind": "Id"},
+      {"name": "Name", "kind": "Text", "length": 255}
     ]}
   ]
 }

@@ -406,3 +406,12 @@ func ownerRefs(in *bundle.Input) (users, queues []string, err error) {
 	sort.Strings(queues)
 	return users, queues, nil
 }
+
+// ActingUsername is the resolved --as user's name ("" before Run resolves
+// it), so a deploy callback can attribute its work to the right user.
+func (l *Loader) ActingUsername() string {
+	if l.actor == nil {
+		return ""
+	}
+	return l.actor.username
+}

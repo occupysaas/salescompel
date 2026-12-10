@@ -41,7 +41,9 @@ func (s *Store) Load(ctx context.Context, o LoadOptions) (load.Result, error) {
 		}
 		return r, writeDryRunReport(filepath.Join(o.Out, "dry-run"), r, o.Commit)
 	}
-	return l.Run(ctx, dry, func(ctx context.Context, zip []byte) error { return s.deployMetadata(ctx, o, zip) })
+	return l.Run(ctx, dry, func(ctx context.Context, zip []byte) error {
+		return s.deployMetadata(ctx, o.Tenant, l.ActingUsername(), zip)
+	})
 }
 
 // LoadStatus is the tenant's latest run and its report, or load.ErrNoRun.
@@ -79,11 +81,14 @@ func (b loadBinder) Within(ctx context.Context, p policy.Principal, fn func(tx p
 }
 
 // deployMetadata submits zip as a Plan 35 deploy job and runs the engine in
-// process until the job is final. A failed deploy is an error.
-func (s *Store) deployMetadata(ctx context.Context, o LoadOptions, zip []byte) error {
+// process until the job is final. A failed deploy is an error. user is the
+// resolved acting user, never "". The engine has no way to cancel a job, so
+// if ctx ends while the job is queued or running, the job is left for a
+// server worker (or the next load's engine) to finish.
+func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []byte) error {
 	ctx, cancel := context.WithTimeout(ctx, deployDeadline)
 	defer cancel()
-	id, err := metadeploy.StartDeploy(ctx, s.pool, o.Tenant, o.ActingUser, zip, mdapi.DeployOptions{RollbackOnError: true})
+	id, err := metadeploy.StartDeploy(ctx, s.pool, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: true})
 	if err != nil {
 		return err
 	}
@@ -93,7 +98,7 @@ func (s *Store) deployMetadata(ctx context.Context, o LoadOptions, zip []byte) e
 		if err != nil {
 			return err
 		}
-		r, err := metadeploy.DeployStatus(ctx, s.pool, o.Tenant, id, true)
+		r, err := metadeploy.DeployStatus(ctx, s.pool, tenant, id, true)
 		if err != nil {
 			return err
 		}

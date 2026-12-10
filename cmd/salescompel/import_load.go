@@ -73,6 +73,9 @@ func loadEntry(args []string, out io.Writer) (int, error) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// After the first signal the default handling returns, so a second
+	// Ctrl-C ends the process at once.
+	go func() { <-ctx.Done(); stop() }()
 	s, err := platform.OpenOperator(ctx, os.Getenv("MIGRATION_DATABASE_URL"))
 	if err != nil {
 		return 1, err
@@ -132,7 +135,9 @@ func loadWith(ctx context.Context, st loadStore, a loadArgs, out, errw io.Writer
 }
 
 // checkReportFree refuses to overwrite another run's report without
-// --force. A run that resumes rewrites its own report.
+// --force. A run that resumes rewrites its own report. It runs before the
+// store looks for another input's unfinished run, so an existing report can
+// show exit 1 where exit 5 would apply; --force gets past it.
 func checkReportFree(a loadArgs) error {
 	path := filepath.Join(a.opts.Out, "load-report.json")
 	raw, err := os.ReadFile(path)

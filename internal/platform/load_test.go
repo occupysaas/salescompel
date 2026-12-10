@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"salescompel/internal/load"
@@ -159,13 +160,17 @@ func TestLoadActingUserNeedsModifyAll(t *testing.T) {
 }
 
 // accountMetadata is a metadata ZIP adding Tier__c to Account.
-func accountMetadata(t *testing.T) string {
+func accountMetadata(t *testing.T) string { return metadataZip(t, "Text", "<length>40</length>") }
+
+// metadataZip is accountMetadata with the field's type and its type-specific
+// XML chosen, so a bad type makes the engine reject the deploy.
+func metadataZip(t *testing.T, fieldType, extra string) string {
 	t.Helper()
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
 	for name, body := range map[string]string{
 		"package.xml":            `<?xml version="1.0" encoding="UTF-8"?><Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>*</members><name>CustomObject</name></types><version>65.0</version></Package>`,
-		"objects/Account.object": `<?xml version="1.0" encoding="UTF-8"?><CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><fields><fullName>Tier__c</fullName><label>Tier</label><type>Text</type><length>40</length></fields></CustomObject>`,
+		"objects/Account.object": `<?xml version="1.0" encoding="UTF-8"?><CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><fields><fullName>Tier__c</fullName><label>Tier</label><type>` + fieldType + `</type>` + extra + `</fields></CustomObject>`,
 	} {
 		fw, err := w.Create(name)
 		if err != nil {
@@ -239,5 +244,89 @@ func TestLoadStatusAndAbandon(t *testing.T) {
 	}
 	if got := f.count("SELECT count(*) FROM sc_load.runs WHERE tenant_id=$1 AND state='complete'"); got != 1 {
 		t.Fatalf("complete runs %d", got)
+	}
+}
+
+func (f *loadFixture) metadataJobs() int {
+	return f.count("SELECT count(*) FROM sc_setup.metadata_jobs WHERE tenant_id=$1")
+}
+
+func (f *loadFixture) runPhase() string {
+	f.t.Helper()
+	var phase string
+	if err := f.s.pool.QueryRow(f.ctx, "SELECT phase FROM sc_load.runs WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1", f.p.Tenant).Scan(&phase); err != nil {
+		f.t.Fatal(err)
+	}
+	return phase
+}
+
+// failDeploys makes field inserts for the tenant fail while one of its
+// deploy jobs runs; the dry run's check has no job, so it still passes.
+func (f *loadFixture) failDeploys() {
+	f.t.Helper()
+	f.exec(`CREATE OR REPLACE FUNCTION sc_catalog.fail_deploy() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF EXISTS(SELECT 1 FROM sc_setup.metadata_jobs WHERE tenant_id=NEW.tenant_id AND status='InProgress') THEN
+				RAISE EXCEPTION 'synthetic deploy failure';
+			END IF;
+			RETURN NEW;
+		END $$`)
+	f.exec("CREATE TRIGGER fail_deploy BEFORE INSERT ON sc_catalog.fields FOR EACH ROW WHEN (NEW.tenant_id='" + f.p.Tenant + "') EXECUTE FUNCTION sc_catalog.fail_deploy()")
+	f.t.Cleanup(func() { f.s.pool.Exec(context.Background(), "DROP TRIGGER IF EXISTS fail_deploy ON sc_catalog.fields") })
+}
+
+func TestLoadDeployFailure(t *testing.T) {
+	f := newLoadFixture(t, map[string]string{"Account.csv": "Id,Name\n001000000000001AAA,Acme\n"})
+	o := f.opts()
+	o.Metadata = accountMetadata(t)
+	f.failDeploys()
+	res, err := f.s.Load(f.ctx, o)
+	if err == nil || !strings.Contains(err.Error(), "metadata deploy failed") || res.Exit != 1 {
+		t.Fatalf("exit %d err %v", res.Exit, err)
+	}
+	if got := f.runPhase(); got != "dry-run" {
+		t.Fatalf("phase %q, want dry-run", got)
+	}
+	if f.count("SELECT count(*) FROM sc_load.id_map WHERE tenant_id=$1") != 0 {
+		t.Fatal("records loaded after a failed deploy")
+	}
+	// Fixed: the same input resumes the run and deploys again.
+	f.exec("DROP TRIGGER fail_deploy ON sc_catalog.fields")
+	if res, err = f.s.Load(f.ctx, o); err != nil || res.Exit != 0 || !res.Run.Resumed || f.tierField() != 1 {
+		t.Fatalf("exit %d err %v", res.Exit, err)
+	}
+}
+
+func TestLoadDeployUsesDefaultOwner(t *testing.T) {
+	f := newLoadFixture(t, map[string]string{"Account.csv": "Id,Name\n001000000000001AAA,Acme\n"})
+	o := f.opts()
+	o.Metadata = accountMetadata(t)
+	if res, err := f.s.Load(f.ctx, o); err != nil || res.Exit != 0 {
+		t.Fatalf("exit %d err %v", res.Exit, err)
+	}
+	var user string
+	if err := f.s.pool.QueryRow(f.ctx, "SELECT created_by FROM sc_setup.metadata_jobs WHERE tenant_id=$1", f.p.Tenant).Scan(&user); err != nil || user != f.admin {
+		t.Fatalf("created_by %q (%v), want %q", user, err, f.admin)
+	}
+}
+
+func TestLoadResumeDoesNotRedeploy(t *testing.T) {
+	f := newLoadFixture(t, map[string]string{"Account.csv": "Id,Name\n001000000000001AAA,Acme\n"})
+	o := f.opts()
+	o.Metadata = accountMetadata(t)
+	o.UsersFile = filepath.Join(t.TempDir(), "missing.csv")
+	res, err := f.s.Load(f.ctx, o)
+	if err == nil || res.Exit != 1 {
+		t.Fatalf("exit %d err %v", res.Exit, err)
+	}
+	if got := f.runPhase(); got != "metadata" || f.metadataJobs() != 1 {
+		t.Fatalf("phase %q, jobs %d", got, f.metadataJobs())
+	}
+	o.UsersFile = ""
+	if res, err = f.s.Load(f.ctx, o); err != nil || res.Exit != 0 || !res.Run.Resumed {
+		t.Fatalf("exit %d err %v run %+v", res.Exit, err, res.Run)
+	}
+	if n := f.metadataJobs(); n != 1 {
+		t.Fatalf("%d deploy jobs, want 1", n)
 	}
 }

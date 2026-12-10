@@ -161,3 +161,17 @@ func TestImportLoadRefusesOverwrite(t *testing.T) {
 		t.Fatalf("resume: code %d err %v", code, err)
 	}
 }
+
+func TestImportLoadStopped(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	a, err := parseLoad([]string{"import", "load", "--tenant", "t", "--out", t.TempDir(), "in.zip"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errw bytes.Buffer
+	code, err := loadWith(ctx, &fakeLoad{err: context.Canceled, res: load.Result{Exit: 1}}, a, &out, &errw)
+	if code != 1 || err == nil || !strings.Contains(errw.String(), "stopped") {
+		t.Fatalf("code %d err %v stderr %q", code, err, errw.String())
+	}
+}
