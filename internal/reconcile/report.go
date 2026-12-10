@@ -1,6 +1,9 @@
 package reconcile
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type Difference struct {
 	Row      int64    `json:"row"`
@@ -25,8 +28,12 @@ type ObjectResult struct {
 	Digest         string             `json:"digest"`
 }
 
+type changedRecord struct {
+	object, sourceID, targetID string
+	row                        int64
+}
+
 type Report struct {
-	Notes         []string       `json:"notes,omitempty"`
 	Format        string         `json:"format"`
 	Version       int            `json:"version"`
 	Mode          string         `json:"mode"`
@@ -37,10 +44,13 @@ type Report struct {
 	ReferenceTime time.Time      `json:"referenceTime"`
 	StartedAt     time.Time      `json:"startedAt"`
 	FinishedAt    time.Time      `json:"finishedAt"`
+	Notes         []string       `json:"notes,omitempty"`
 	Objects       []ObjectResult `json:"objects"`
 	Changed       []Difference   `json:"changed"`
+	ChangedTotal  int64          `json:"changedTotal"`
 	Explained     int64          `json:"explained"`
 	Unexplained   int64          `json:"unexplained"`
+	lastChanged   changedRecord
 }
 
 // Add records one difference. The comparison loop counts each input row once.
@@ -56,6 +66,43 @@ func (r *Report) result(object string) *ObjectResult {
 	return &r.Objects[len(r.Objects)-1]
 }
 func (r *Report) add(object string, d Difference, explained bool) {
+	r.count(object, d, explained)
+	if changedCode(d.Code) {
+		key := changedRecord{object, d.SourceID, d.TargetID, d.Row}
+		position := r.ChangedTotal
+		if position == 0 || key != r.lastChanged {
+			position++
+			r.lastChanged = key
+		}
+		r.changedAt(position, d)
+	}
+}
+
+func changedCode(code string) bool {
+	switch code {
+	case CodeChangedAfterLoad, CodeChangedAfterExport, CodeDeletedAfterLoad, CodeDeletedAfterExport:
+		return true
+	}
+	return false
+}
+
+func (r *Report) changedAt(position int64, d Difference) {
+	if position > r.ChangedTotal {
+		r.ChangedTotal = position
+		if len(r.Changed) < 1000 {
+			r.Changed = append(r.Changed, d)
+		}
+	} else if position <= int64(len(r.Changed)) {
+		entry := &r.Changed[position-1]
+		for _, field := range d.Fields {
+			if !slices.Contains(entry.Fields, field) {
+				entry.Fields = append(entry.Fields, field)
+			}
+		}
+	}
+}
+
+func (r *Report) count(object string, d Difference, explained bool) {
 	o := r.result(object)
 	if o.Codes == nil {
 		o.Codes = map[string]int64{}
@@ -75,10 +122,6 @@ func (r *Report) add(object string, d Difference, explained bool) {
 		r.Explained++
 	} else {
 		r.Unexplained++
-	}
-	switch d.Code {
-	case CodeChangedAfterLoad, CodeChangedAfterExport, CodeDeletedAfterLoad, CodeDeletedAfterExport:
-		r.Changed = append(r.Changed, d)
 	}
 }
 func (r Report) ExitCode() int {

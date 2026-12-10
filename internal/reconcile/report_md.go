@@ -13,6 +13,9 @@ func markdown(r Report) string {
 	fmt.Fprintf(&b, "# Reconciliation report\n\n## Unexplained differences (%d)\n", r.Unexplained)
 	writeCodes(&b, r.Objects, false)
 	b.WriteString("\n## Changed records\n")
+	if int64(len(r.Changed)) < r.ChangedTotal {
+		fmt.Fprintf(&b, "Showing the first %d of %d changed records.\n", len(r.Changed), r.ChangedTotal)
+	}
 	for _, d := range r.Changed {
 		fmt.Fprintf(&b, "- Row %d, source %s, target %s, %s, fields %s\n", d.Row, d.SourceID, d.TargetID, d.Code, strings.Join(d.Fields, ", "))
 	}

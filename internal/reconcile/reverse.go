@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -19,7 +20,7 @@ func (c *objectCheck) reverse(ctx context.Context) error {
 		rows, err := c.temp.Query(ctx, `SELECT source_id,target_id FROM sc_load.id_map m
 WHERE tenant_id=$1 AND source_org=$2 AND object=$3 AND source_id>$4
 AND NOT EXISTS(SELECT FROM reconcile_seen WHERE id=m.source_id)
-ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, min(c.o.Chunk, 190))
+ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, c.o.Chunk)
 		if err != nil {
 			return err
 		}
@@ -52,7 +53,7 @@ ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, mi
 					code = CodeDeletedAfterLoad
 				}
 				c.report.result(c.obj.Name).Extras++
-				if err = c.add(c.obj.Name, Difference{SourceID: p.Source, TargetID: p.Target, Code: code}, false); err != nil {
+				if err = c.add(ctx, c.obj.Name, Difference{SourceID: p.Source, TargetID: p.Target, Code: code}, false); err != nil {
 					return err
 				}
 			}
@@ -77,7 +78,11 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 			}
 			var ids []string
 			for _, r := range b {
-				ids = append(ids, r["Id"].(string))
+				id, ok := r["Id"].(string)
+				if !ok {
+					return fmt.Errorf("unexpected Id type for %s", c.obj.Name)
+				}
+				ids = append(ids, id)
 			}
 			rows, err := c.temp.Query(ctx, "SELECT id FROM unnest($1::text[]) id WHERE NOT EXISTS(SELECT FROM reconcile_seen s WHERE s.id=id.id)", ids)
 			if err != nil {
@@ -91,8 +96,8 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 			for _, id := range missing {
 				extra[id] = true
 			}
-			for _, r := range b {
-				id := r["Id"].(string)
+			for i, r := range b {
+				id := ids[i]
 				if !extra[id] {
 					continue
 				}
@@ -101,7 +106,7 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 					code = CodeChangedAfterExport
 				}
 				c.report.result(c.obj.Name).Extras++
-				if err = c.add(c.obj.Name, Difference{TargetID: id, Code: code}, false); err != nil {
+				if err = c.add(ctx, c.obj.Name, Difference{TargetID: id, Code: code}, false); err != nil {
 					return err
 				}
 			}
@@ -127,7 +132,7 @@ func (s *comparison) missingObjects(ctx context.Context) error {
 			}
 			err := ops.QueryEach(ctx, "SELECT Id FROM "+obj.Name+" LIMIT 1", false, 1, func(_ []soql.BoundColumn, b []map[string]any) error {
 				if len(b) > 0 {
-					return s.add(obj.Name, Difference{Code: CodeObjectNotExported}, false)
+					return s.add(ctx, obj.Name, Difference{Code: CodeObjectNotExported}, false)
 				}
 				return nil
 			})

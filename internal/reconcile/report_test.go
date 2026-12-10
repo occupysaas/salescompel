@@ -93,3 +93,23 @@ func TestNoValuesWritten(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 }
+
+func TestChangedRecordLimit(t *testing.T) {
+	var r Report
+	for i := int64(1); i <= 1001; i++ {
+		for _, field := range []string{"Industry", "Name"} {
+			r.Add("Account", Difference{Row: i, Code: CodeChangedAfterLoad, Fields: []string{field}})
+		}
+	}
+	if r.ChangedTotal != 1001 || len(r.Changed) != 1000 || r.Explained != 2002 {
+		t.Fatalf("total %d, listed %d, explained %d", r.ChangedTotal, len(r.Changed), r.Explained)
+	}
+	for i, d := range r.Changed {
+		if d.Row != int64(i+1) || !slices.Equal(d.Fields, []string{"Industry", "Name"}) {
+			t.Fatal(d)
+		}
+	}
+	if !strings.Contains(markdown(r), "Showing the first 1000 of 1001 changed records") {
+		t.Fatal("missing truncation notice")
+	}
+}

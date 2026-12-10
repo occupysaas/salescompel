@@ -64,7 +64,7 @@ func (s *comparison) object(ctx context.Context, file *bundle.ObjectFile) error 
 		}
 	}
 	result := s.report.result(o.Name)
-	rows := make([]inputRow, 0, min(s.o.Chunk, 220))
+	rows := make([]inputRow, 0, s.o.Chunk)
 	flush := func() error {
 		if len(rows) == 0 {
 			return nil
@@ -175,7 +175,7 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 		if c.onlyMapping(r) {
 			o.NotCompared++
 			if r.expected.TargetID == "" && c.obj.Name != "User" && !(c.obj.Name == "Organization" && sourceKey(fieldCell(c.header, r.cells, "Id")) == c.run.SourceOrg) {
-				if err = c.add(c.obj.Name, Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeRecordMissing}, false); err != nil {
+				if err = c.add(ctx, c.obj.Name, Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeRecordMissing}, false); err != nil {
 					return err
 				}
 			}
@@ -259,7 +259,7 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 	for _, field := range slices.Sorted(maps.Keys(e.Rules)) {
 		if equal || actual[field] == e.Values[field] {
 			d.Code, d.Fields = e.Rules[field], []string{field}
-			if err := c.add(obj, d, false); err != nil {
+			if err := c.add(ctx, obj, d, false); err != nil {
 				return err
 			}
 		}
@@ -283,7 +283,7 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 				d.Code = "changed-after-" + c.report.Mode
 			} else if derivedField(obj, field) {
 				var missing bool
-				if err := c.temp.QueryRow(ctx, "SELECT EXISTS(SELECT FROM reconcile_missing WHERE parent=$1)", d.SourceID).Scan(&missing); err != nil {
+				if err := c.temp.QueryRow(ctx, "SELECT EXISTS(SELECT FROM reconcile_missing WHERE object=$1 AND parent=$2)", obj, d.SourceID).Scan(&missing); err != nil {
 					return err
 				}
 				d.Code = CodeDerivedDiffers
@@ -292,20 +292,20 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 				}
 			}
 			d.Fields = []string{field}
-			if err := c.add(obj, d, false); err != nil {
+			if err := c.add(ctx, obj, d, false); err != nil {
 				return err
 			}
 		}
 	}
 	if obj == "Attachment" || obj == "ContentVersion" {
-		bad, err := c.file(ctx, tx, ops, r, live)
+		bad, err := c.file(ctx, ops, r, live)
 		if err != nil {
 			return err
 		}
 		if bad {
 			equal = false
 			d.Code, d.Fields = CodeFileDiffers, nil
-			if err = c.add(obj, d, false); err != nil {
+			if err = c.add(ctx, obj, d, false); err != nil {
 				return err
 			}
 		}
@@ -377,13 +377,22 @@ func (c *objectCheck) absent(ctx context.Context, r inputRow, d Difference, binn
 		d.Code = CodeRecordMissing
 	}
 	if found || Explained(d.Code) {
-		for _, key := range []string{"CampaignId", "OpportunityId", "QuoteId"} {
-			if parent := sourceKey(fieldCell(c.header, r.cells, key)); parent != "" {
-				if _, err := c.temp.Exec(ctx, "INSERT INTO reconcile_missing VALUES($1) ON CONFLICT DO NOTHING", parent); err != nil {
+		var parentObject string
+		switch c.obj.Name {
+		case "OpportunityLineItem":
+			parentObject = "Opportunity"
+		case "QuoteLineItem":
+			parentObject = "Quote"
+		case "CampaignMember", "Opportunity":
+			parentObject = "Campaign"
+		}
+		if parentObject != "" {
+			if parent := sourceKey(fieldCell(c.header, r.cells, parentObject+"Id")); parent != "" {
+				if _, err := c.temp.Exec(ctx, "INSERT INTO reconcile_missing VALUES($1,$2) ON CONFLICT DO NOTHING", parentObject, parent); err != nil {
 					return err
 				}
 			}
 		}
 	}
-	return c.add(c.obj.Name, d, found)
+	return c.add(ctx, c.obj.Name, d, found)
 }

@@ -75,6 +75,11 @@ func (tt *testTenant) check(o Options, exit int) Report {
 	if err != nil || res.Exit != exit {
 		tt.t.Fatalf("exit %d want %d: %v objects %+v", res.Exit, exit, err, res.Report.Objects)
 	}
+	for _, obj := range res.Report.Objects {
+		if obj.InputRows != obj.Matched+obj.Absent+obj.Differs+obj.NotCompared {
+			tt.t.Fatal(obj)
+		}
+	}
 	return res.Report
 }
 
@@ -133,11 +138,7 @@ func TestReconcileByRunID(t *testing.T) {
 
 func TestReconcileCountsAddUp(t *testing.T) {
 	tt, o, _ := fixture(t, "clean")
-	for _, obj := range tt.check(o, 0).Objects {
-		if obj.InputRows != obj.Matched+obj.Absent+obj.Differs+obj.NotCompared {
-			t.Fatal(obj)
-		}
-	}
+	tt.check(o, 0)
 }
 
 func TestReconcileFailedRowsExplained(t *testing.T) {
@@ -186,7 +187,7 @@ func (tt *testTenant) editRecord(del bool) {
 		if del {
 			return ops.Delete(tt.ctx, "Account", id)
 		}
-		return ops.Update(tt.ctx, "Account", id, map[string]any{"Name": "edited"})
+		return ops.Update(tt.ctx, "Account", id, map[string]any{"Name": "edited", "Industry": "Banking"})
 	})
 	if e != nil {
 		tt.t.Fatal(e)
@@ -197,7 +198,7 @@ func TestReconcileEditedField(t *testing.T) {
 	tt, o, _ := fixture(t, "clean")
 	tt.editRecord(false)
 	r := tt.check(o, 0)
-	if r.result("Account").Codes[CodeChangedAfterLoad] < 1 || len(r.Changed) == 0 {
+	if r.result("Account").Codes[CodeChangedAfterLoad] < 2 || r.ChangedTotal != 1 || len(r.Changed) != 1 || !slices.Contains(r.Changed[0].Fields, "Name") || !slices.Contains(r.Changed[0].Fields, "Industry") {
 		t.Fatal(r)
 	}
 }
@@ -238,6 +239,35 @@ func TestReconcileDerivedDiffers(t *testing.T) {
 	}
 }
 
+func TestReconcileDerivedChildEvidence(t *testing.T) {
+	tt, o, l := fixture(t, "clean")
+	for _, tc := range []struct {
+		object, childID, code string
+		exit                  int
+	}{
+		{"OpportunityHistory", "008000000000999", CodeDerivedDiffers, 4},
+		{"OpportunityLineItem", "00k000000000999", CodeDerivedChildMissing, 0},
+	} {
+		t.Run(tc.object, func(t *testing.T) {
+			dir := t.TempDir()
+			for object, body := range map[string]string{
+				"Opportunity": "Id,Amount\n006OP0000000001YAA,181\n",
+				tc.object:     "Id,OpportunityId,IsDeleted\n" + tc.childID + ",006OP0000000001YAA,true\n",
+			} {
+				if err := os.WriteFile(filepath.Join(dir, object+".csv"), []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			opts := o
+			opts.Inputs, opts.RunID, opts.Out = []string{dir}, l.Run.ID, t.TempDir()
+			res, err := New(tt.pool, testBinder{tt.pool}, opts).Run(tt.ctx)
+			if err != nil || res.Exit != tc.exit || res.Report.result(tc.object).Codes[CodeSourceDeleted] != 1 || res.Report.result("Opportunity").Codes[tc.code] != 1 {
+				t.Fatalf("exit %d, error %v, objects %+v", res.Exit, err, res.Report.Objects)
+			}
+		})
+	}
+}
+
 func TestReconcileAbandonedThenComplete(t *testing.T) {
 	tt, o, old := fixture(t, "clean")
 	tt.exec("UPDATE sc_load.runs SET state='abandoned' WHERE tenant_id=$1 AND id=$2", tt.tenant, old.Run.ID)
@@ -253,7 +283,11 @@ func TestReconcileAbandonedThenComplete(t *testing.T) {
 
 func TestReconcileWritesNothing(t *testing.T) {
 	tt, o, _ := fixture(t, "clean")
-	counts := func() map[string]int {
+	type snapshot struct {
+		count  int
+		digest string
+	}
+	snapshotTables := func() map[string]snapshot {
 		rows, err := tt.pool.Query(tt.ctx, `SELECT DISTINCT table_schema,table_name FROM information_schema.columns WHERE column_name='tenant_id' AND table_schema IN ('public','sc_setup','sc_load','sc_files','sc_records','sc_bin')`)
 		if err != nil {
 			t.Fatal(err)
@@ -262,17 +296,22 @@ func TestReconcileWritesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out := map[string]int{}
+		out := map[string]snapshot{}
 		for _, table := range tables {
 			name := pgx.Identifier{table.Schema, table.Table}.Sanitize()
-			out[name] = tt.count("SELECT count(*) FROM " + name + " WHERE tenant_id=$1")
+			var v snapshot
+			query := `SELECT count(*), md5(coalesce(string_agg(t::text, ',' ORDER BY t::text COLLATE "C"), '')) FROM ` + name + ` t WHERE tenant_id=$1`
+			if err := tt.pool.QueryRow(tt.ctx, query, tt.tenant).Scan(&v.count, &v.digest); err != nil {
+				t.Fatal(name, err)
+			}
+			out[name] = v
 		}
 		return out
 	}
-	before := counts()
+	before := snapshotTables()
 	tt.check(o, 0)
-	if !maps.Equal(before, counts()) {
-		t.Fatal("tenant row counts changed")
+	if !maps.Equal(before, snapshotTables()) {
+		t.Fatal("tenant table contents changed")
 	}
 }
 

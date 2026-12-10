@@ -47,6 +47,9 @@ func New(db load.DB, rb load.RecordsBinder, o Options) *Reconciler {
 	if o.Chunk <= 0 {
 		o.Chunk = 200
 	}
+	// Each quoted 15-character ID and separator uses 18 characters in the
+	// SOQL WHERE clause, which is limited to 4,000 characters.
+	o.Chunk = min(o.Chunk, 220)
 	if o.Out == "" {
 		o.Out = "./reconcile-report"
 	}
@@ -198,7 +201,8 @@ func (s *comparison) compare(ctx context.Context) error {
 	}
 	defer s.writer.Close()
 	_, err = s.temp.Exec(ctx, `CREATE TEMP TABLE reconcile_seen(id text PRIMARY KEY) ON COMMIT DROP;
-CREATE TEMP TABLE reconcile_missing(parent text PRIMARY KEY) ON COMMIT DROP;
+CREATE TEMP TABLE reconcile_changed(object text,id text,position bigint,PRIMARY KEY(object,id)) ON COMMIT DROP;
+CREATE TEMP TABLE reconcile_missing(object text,parent text,PRIMARY KEY(object,parent)) ON COMMIT DROP;
 CREATE TEMP TABLE reconcile_outcomes(row_no bigint,source_id text,code text,fields text[],current_run boolean) ON COMMIT DROP;
 CREATE INDEX ON reconcile_outcomes(row_no);
 CREATE TEMP TABLE reconcile_hashes(hash text) ON COMMIT DROP`)
@@ -249,11 +253,21 @@ func parentOrder(name string) int {
 	return 0
 }
 
-func (s *comparison) add(obj string, d Difference, outcome bool) error {
+func (s *comparison) add(ctx context.Context, obj string, d Difference, outcome bool) error {
+	s.report.count(obj, d, outcome || Explained(d.Code))
+	if changedCode(d.Code) {
+		// Duplicate input rows and multiple differing fields can identify the
+		// same record. Keep the index in scratch storage so memory stays bounded.
+		var position int64
+		err := s.temp.QueryRow(ctx, `INSERT INTO reconcile_changed AS c VALUES($1,$2,$3)
+ON CONFLICT(object,id) DO UPDATE SET position=c.position RETURNING position`, obj, d.TargetID, s.report.ChangedTotal+1).Scan(&position)
+		if err != nil {
+			return err
+		}
+		s.report.changedAt(position, d)
+	}
 	if outcome {
-		s.report.AddLoadOutcome(obj, d)
 		return s.writer.WriteLoadOutcome(obj, d)
 	}
-	s.report.Add(obj, d)
 	return s.writer.Write(obj, d)
 }

@@ -9,13 +9,13 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"salescompel/internal/contract"
+	"salescompel/internal/files"
 	"salescompel/internal/load"
 	"salescompel/internal/records"
 )
 
-func (c *objectCheck) file(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inputRow, live map[string]any) (bool, error) {
+func (c *objectCheck) file(ctx context.Context, ops *records.Tx, r inputRow, live map[string]any) (bool, error) {
 	entry, want, ok := load.SourceBinary(c.in, c.obj.Name, c.header, r.cells)
 	if !ok {
 		return !(c.obj.Name == "ContentVersion" && fieldCell(c.header, r.cells, "ContentUrl") != ""), nil
@@ -48,18 +48,21 @@ func (c *objectCheck) file(ctx context.Context, tx pgx.Tx, ops *records.Tx, r in
 		}
 	}
 	// Verify the bytes under the content-addressed key as well as the key.
-	chunks, err := tx.Query(ctx, "SELECT data FROM sc_files.blob_chunks WHERE tenant_id=$1 AND sha256=$2 ORDER BY n", c.o.Tenant, sum)
+	stored, _, err := records.OpenBlob(ctx, c.o.Tenant, ref.SHA)
 	if err != nil {
+		var api *contract.APIError
+		if errors.As(err, &api) && api.Status == 404 {
+			return true, nil
+		}
 		return false, err
 	}
-	defer chunks.Close()
 	sha.Reset()
-	for chunks.Next() {
-		var data []byte
-		if err = chunks.Scan(&data); err != nil {
-			return false, err
-		}
-		sha.Write(data)
+	_, readErr := io.Copy(sha, stored)
+	if err := stored.Close(); err != nil {
+		return false, errors.Join(readErr, err)
 	}
-	return hex.EncodeToString(sha.Sum(nil)) != sum, chunks.Err()
+	if errors.Is(readErr, files.ErrNotFound) {
+		return true, nil
+	}
+	return hex.EncodeToString(sha.Sum(nil)) != sum, readErr
 }

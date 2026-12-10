@@ -17,7 +17,7 @@ func mappingOnly(obj string) bool {
 
 func (c *objectCheck) users(ctx context.Context, tx pgx.Tx, m Mapper, r inputRow) error {
 	if c.obj.Name == "User" && fieldCell(c.header, r.cells, "Id") == "" {
-		return c.add(c.obj.Name, Difference{Row: r.n, Code: CodeUserUnmapped, Fields: []string{"Id"}}, false)
+		return c.add(ctx, c.obj.Name, Difference{Row: r.n, Code: CodeUserUnmapped, Fields: []string{"Id"}}, false)
 	}
 	for i, h := range c.header {
 		user := c.obj.Name == "User" && strings.EqualFold(h, "Id")
@@ -34,7 +34,7 @@ func (c *objectCheck) users(ctx context.Context, tx pgx.Tx, m Mapper, r inputRow
 			return err
 		}
 		if !ok || obj != "User" {
-			if err = c.add(c.obj.Name, Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeUserUnmapped, Fields: []string{h}}, false); err != nil {
+			if err = c.add(ctx, c.obj.Name, Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeUserUnmapped, Fields: []string{h}}, false); err != nil {
 				return err
 			}
 		}
