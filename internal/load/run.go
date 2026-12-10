@@ -119,8 +119,18 @@ func OpenRun(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUse
 	if err != nil {
 		return nil, func() {}, err
 	}
+	run, err := openRunLocked(ctx, db, tenant, inputHash, sourceOrg, actingUser, opts)
+	if err != nil {
+		unlock()
+		return nil, func() {}, err
+	}
+	return run, unlock, nil
+}
+
+// openRunLocked is OpenRun for a caller that already holds the tenant's lock.
+func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUser string, opts Options) (*Run, error) {
 	var run *Run
-	err = withTenant(ctx, db, tenant, func(tx pgx.Tx) error {
+	err := withTenant(ctx, db, tenant, func(tx pgx.Tx) error {
 		r, err := scanRun(tx.QueryRow(ctx, "SELECT "+runColumns+" FROM sc_load.runs WHERE tenant_id=$1 AND state='running' FOR UPDATE", tenant))
 		switch {
 		case err == nil && r.InputHash == inputHash:
@@ -146,10 +156,9 @@ func OpenRun(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUse
 		return err
 	})
 	if err != nil {
-		unlock()
-		return nil, func() {}, err
+		return nil, err
 	}
-	return run, unlock, nil
+	return run, nil
 }
 
 func newRunID() (string, error) {

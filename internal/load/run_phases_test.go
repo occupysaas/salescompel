@@ -238,3 +238,38 @@ func TestNoOutboxWrites(t *testing.T) {
 		t.Fatalf("bulk jobs and events %d -> %d", before, after)
 	}
 }
+
+// A second process with the same input is refused by the lock before its
+// dry run, so it never overwrites the running load's dry-run report. A
+// refused dry run releases the lock.
+func TestLockBeforeDryRun(t *testing.T) {
+	tt := newTestTenant(t)
+	in, _ := writeCSVs(t, map[string]string{"Account.csv": "Id,Name\n" + sfID("001000000000Lk1") + ",Acme\n"})
+	unlock, err := lockTenant(tt.ctx, tt.pool, tt.tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { unlock() }) // the pool can't close while the lock's connection is out
+	dried := false
+	spy := func(ctx context.Context) (dryrun.Report, error) { dried = true; return readyDry(ctx) }
+	res, err := tt.runLoader(in, Options{}).Run(tt.ctx, spy, noDeploy)
+	if !errors.Is(err, ErrAlreadyRunning) || res.Exit != 1 || dried {
+		t.Fatalf("locked: exit %d err %v dry run ran %v", res.Exit, err, dried)
+	}
+	unlock()
+	if n := tt.count("SELECT count(*) FROM sc_load.runs WHERE tenant_id=$1"); n != 0 {
+		t.Fatalf("%d runs after a lock refusal", n)
+	}
+	invalid := func(context.Context) (dryrun.Report, error) { return dryrun.Report{Verdict: "invalid"}, nil }
+	if res, err = tt.runLoader(in, Options{}).Run(tt.ctx, invalid, noDeploy); !errors.Is(err, ErrDryRunInvalid) || res.Exit != 3 {
+		t.Fatalf("invalid: exit %d err %v", res.Exit, err)
+	}
+	if n := tt.count("SELECT count(*) FROM sc_load.runs WHERE tenant_id=$1"); n != 0 {
+		t.Fatalf("%d runs after a refused dry run", n)
+	}
+	unlock, err = lockTenant(tt.ctx, tt.pool, tt.tenant)
+	if err != nil {
+		t.Fatalf("lock kept after a refused dry run: %v", err)
+	}
+	unlock()
+}

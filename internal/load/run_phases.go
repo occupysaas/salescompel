@@ -58,12 +58,25 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 	if err := l.resolveActor(ctx); err != nil {
 		return res, err
 	}
-	// Another input's unfinished run is exit 5 before any dry run. A refused
-	// dry run leaves no run behind, so it is checked before the run opens
-	// unless the run it would resume is past it. Two processes with the same
-	// input may both dry-run here; the lock then refuses the second (exit 1).
+	// Another input's unfinished run is exit 5 before anything else. The
+	// tenant's lock comes next, before the dry run: a second process with
+	// the same input is refused (exit 1) without touching the running
+	// load's dry-run report. A refused dry run leaves no run behind, so it
+	// runs before the run opens unless the run it would resume is past it.
 	pending, err := l.unfinishedRun(ctx)
 	if err != nil {
+		return res, err
+	}
+	if pending != nil && pending.InputHash != hash {
+		res.Exit = 5
+		return res, ErrOtherRun
+	}
+	unlock, err := lockTenant(ctx, l.db, l.opts.Tenant)
+	if err != nil {
+		return res, err
+	}
+	defer unlock()
+	if pending, err = l.unfinishedRun(ctx); err != nil { // as it is now we hold the lock
 		return res, err
 	}
 	if pending != nil && pending.InputHash != hash {
@@ -76,14 +89,13 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 			return res, err
 		}
 	}
-	run, unlock, err := OpenRun(ctx, l.db, l.opts.Tenant, hash, org, l.actor.username, l.opts)
+	run, err := openRunLocked(ctx, l.db, l.opts.Tenant, hash, org, l.actor.username, l.opts)
 	if errors.Is(err, ErrOtherRun) {
 		res.Exit = 5
 	}
 	if err != nil {
 		return res, err
 	}
-	defer unlock()
 	l.run = run
 	if err = l.phases(ctx, report, dry, deploy); err != nil {
 		res.Exit = 1
