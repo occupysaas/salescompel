@@ -273,6 +273,9 @@ reports in the plan workspace.
 | `go test ./internal/dryrun -run Code` and `go test ./internal/load -run EveryLoadCode` | ok (every code has a section in dry-run-codes.md) |
 | `go vet ./...`, `gofmt -l .`, `sh scripts/check-file-size.sh`, `sh scripts/check-dco.sh` | clean |
 
-CI run for `plan-45-data-load`: URL to follow after the push, with its jobs and
-the commit it ran on. The acceptance steps are the data load, crash, rerun and
-file steps added in Task 16.
+CI run for `plan-45-data-load`: https://github.com/occupysaas/salescompel/actions/runs/48519533729 on commit aa044bf. Every
+acceptance group passed (api, browser, clients, database, lab, web), as did the
+compatibility laboratory and the file-size check. The acceptance steps are the
+data load, crash, rerun and file steps added in Task 16. Earlier runs on the
+branch failed on a describe contract that left out the file objects and on a
+wall-clock ceiling in `TestDeployConcurrentTenants`; both are fixed.
