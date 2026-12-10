@@ -310,7 +310,7 @@ func TestHTTPCompositeGraph(t *testing.T) {
 		}
 	}
 	c, body := f.do("POST", "composite/batch", `{}`, false)
-	wantFailure(t, "batch before Task 7", c, body, 404, "NOT_FOUND")
+	wantFailure(t, "batch without batchRequests", c, body, 400, "INVALID_COMPOSITE_REQUEST")
 	c, body = f.do("GET", "composite/graph", "", false)
 	wantFailure(t, "GET graph", c, body, 405, "METHOD_NOT_ALLOWED")
 	c, body = f.do("POST", "composite/graph", "{", false)

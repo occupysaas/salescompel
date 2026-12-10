@@ -89,4 +89,16 @@ func TestCompositeNoNesting(t *testing.T) {
 			t.Fatalf("nested in a graph: %+v", g)
 		}
 	}
+	batch, err := s.CompositeBatch(ctx, a, CompositeBatchRequest{BatchRequests: nested})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Results) != len(nested) || !batch.HasErrors {
+		t.Fatalf("nested in a batch: %+v", batch)
+	}
+	for _, r := range batch.Results {
+		if r.StatusCode != 404 || batchCode(t, r) != "NOT_FOUND" {
+			t.Fatalf("nested in a batch: %+v", r)
+		}
+	}
 }
