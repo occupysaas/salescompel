@@ -45,8 +45,11 @@ func (m *IDMap) Lookup(ctx context.Context, tx pgx.Tx, sourceID string) (target,
 	if v, hit := m.cache[id]; hit {
 		return v.target, v.object, true, nil
 	}
-	err = tx.QueryRow(ctx, `SELECT target_id,object FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3
-		UNION ALL SELECT target_id,object FROM sc_load.id_alias WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 LIMIT 1`,
+	// The map wins over an alias for the same source ID.
+	err = tx.QueryRow(ctx, `SELECT target_id,object FROM (
+		SELECT target_id,object,0 AS priority FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3
+		UNION ALL SELECT target_id,object,1 FROM sc_load.id_alias WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3) m
+		ORDER BY priority LIMIT 1`,
 		m.tenant, m.sourceOrg, id).Scan(&target, &object)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", false, nil

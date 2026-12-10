@@ -73,6 +73,7 @@ func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 	if e != nil {
 		return o, e
 	}
+	defer rows.Close() // a Scan error returns early; Close is idempotent
 	used := map[string]bool{}
 	for rows.Next() {
 		var p string
@@ -81,7 +82,7 @@ func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 		}
 		used[p] = true
 	}
-	rows.Close()
+	rows.Close() // before the next query on tx
 	if e = rows.Err(); e != nil {
 		return o, e
 	}

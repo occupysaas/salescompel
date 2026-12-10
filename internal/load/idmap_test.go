@@ -82,3 +82,34 @@ func TestIDMapBindAliases(t *testing.T) {
 		}
 	})
 }
+
+// A source in both the map and the aliases resolves to the map's target.
+func TestIDMapLookupPrefersMap(t *testing.T) {
+	tt := newTestTenant(t)
+	run, unlock, err := OpenRun(tt.ctx, tt.pool, tt.tenant, "hash", sfID("00D000000000001"), tt.login, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	a, b, other := sfID("005000000000Aaa"), sfID("00G000000000Bbb"), sfID("001000000000Ccc")
+	tt.inTx(func(tx pgx.Tx) {
+		m := NewIDMap(run)
+		if err := m.Bind(tt.ctx, tx, a, "User", tt.admin); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Bind(tt.ctx, tx, b, "Group", tt.admin); err != nil { // alias
+			t.Fatal(err)
+		}
+		if err := NewIDMap(run).Put(tt.ctx, tx, b, "Account", other); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for i := 0; i < 5; i++ {
+		tt.inTx(func(tx pgx.Tx) {
+			got, object, ok, err := NewIDMap(run).Lookup(tt.ctx, tx, b)
+			if err != nil || !ok || got != other || object != "Account" {
+				t.Fatalf("lookup: %s %s %v %v", got, object, ok, err)
+			}
+		})
+	}
+}
