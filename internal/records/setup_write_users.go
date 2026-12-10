@@ -44,6 +44,17 @@ func (w setupWriter) createUser(data map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A data load keeps the source user's Id when the loader found it free
+	// (Plan 45, spec "Users and owners"); any other caller's Id is refused
+	// by Validate.
+	o, err := w.p.Catalog.Object("User")
+	if err != nil {
+		return "", err
+	}
+	id, err := takeLoadID(w.p, o, data)
+	if err != nil {
+		return "", err
+	}
 	if err = Validate(w.p, "User", data, true); err != nil {
 		return "", err
 	}
@@ -51,9 +62,10 @@ func (w setupWriter) createUser(data map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	id, err := recordid.New("005")
-	if err != nil {
-		return "", dbError(err)
+	if id == "" {
+		if id, err = recordid.New("005"); err != nil {
+			return "", dbError(err)
+		}
 	}
 	if _, err = w.db.Exec(w.ctx, "SELECT sc_setup.create_identity($1,$2,$3)", id, w.p.Tenant, username); err != nil {
 		return "", identityError(err)
