@@ -45,3 +45,26 @@ func TestLoadModeUserKeepsID(t *testing.T) {
 		wantCode(t, err, "MALFORMED_ID")
 	}
 }
+
+func TestLoadCreateable(t *testing.T) {
+	cases := []struct {
+		object string
+		f      Field
+		want   bool
+	}{
+		{"Account", Field{Name: "Name", Createable: true}, true},
+		{"Account", Field{Name: "CreatedDate"}, true},
+		{"Account", Field{Name: "LastModifiedById"}, true},
+		{"Account", Field{Name: "SystemModstamp"}, false},
+		{"Account", Field{Name: "IsDeleted"}, false},
+		{"Account", Field{Name: "Id", Createable: true}, false},
+		{"Opportunity", Field{Name: "IsWon"}, true},
+		{"Lead", Field{Name: "ConvertedDate"}, true},
+		{"OpportunityHistory", Field{Name: "StageName"}, true},
+	}
+	for _, c := range cases {
+		if got := LoadCreateable(c.object, c.f); got != c.want {
+			t.Errorf("%s.%s: %v, want %v", c.object, c.f.Name, got, c.want)
+		}
+	}
+}

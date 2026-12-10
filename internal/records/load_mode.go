@@ -91,6 +91,17 @@ func loadWritable(p Principal, object, name string, create bool) bool {
 	return false
 }
 
+// LoadCreateable reports whether a load-mode insert into object accepts f:
+// a createable field, or one load mode makes writable (audit fields, the
+// stage-derived and converted-lead fields, system-written objects). Id is
+// passed separately and is not createable here.
+func LoadCreateable(object string, f Field) bool {
+	if f.Name == "Id" {
+		return false
+	}
+	return f.Createable || loadWritable(Principal{Load: true}, object, f.Name, true)
+}
+
 // loadSystemWrite lets a load-mode insert write a system-written object
 // (OpportunityHistory) that no request can.
 func loadSystemWrite(p Principal, o Object, op string) bool {
