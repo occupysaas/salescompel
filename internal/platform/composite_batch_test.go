@@ -204,3 +204,28 @@ func TestCompositeBatchStorageFailure(t *testing.T) {
 		t.Fatalf("storage failure: %v %+v", err, res)
 	}
 }
+
+// A Collections subrequest with allOrNone that fails keeps its item array as
+// the Batch result, as the standalone route answers it (b1r: result is the
+// subrequest's body); the outer Batch is never all-or-none.
+func TestCompositeBatchCollectionsAllOrNone(t *testing.T) {
+	s := testStore(t)
+	a, _ := principals(t, s)
+	body := `{"allOrNone":true,"records":[{"attributes":{"type":"Account"},"Name":"P51 baon"},{"attributes":{"type":"Account"},"Bogus__c":1}]}`
+	out := runBatch(t, s, a, decodeBatch(t, false, batchItem("POST", "v65.0/composite/sobjects", body), accountItem("P51 baon after")))
+	if out.HasErrors || !reflect.DeepEqual(batchStatuses(out), []int{200, 201}) {
+		t.Fatalf("all-or-none collections: %+v", out)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal([]byte(stringJSON(out.Results[0].Result)), &items); err != nil || len(items) != 2 {
+		t.Fatalf("item array: %v %s", err, stringJSON(out.Results[0].Result))
+	}
+	for i, it := range items {
+		if it["success"] != false {
+			t.Fatalf("item %d: %v", i, it)
+		}
+	}
+	if countNamed(t, s, a, "P51 baon") != 0 || countNamed(t, s, a, "P51 baon after") != 1 {
+		t.Fatal("rows after all-or-none collections failure")
+	}
+}
