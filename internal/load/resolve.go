@@ -30,6 +30,7 @@ type rowShape struct {
 	cols       []column
 	deferred   map[string]bool
 	ignored    []string // stored fields the insert can't take
+	late       []column // deferred fields the insert can't take; pass 2 sets them
 }
 
 // systemColumns are read-only columns every export carries; dropping them
@@ -70,6 +71,9 @@ func newRowShape(o metadata.Object, header []string, deferred []string) *rowShap
 				switch {
 				case records.LoadCreateable(o.Name, f) && !f.Compound():
 					s.cols = append(s.cols, column{i, f})
+				case s.deferred[f.Name] && records.LoadUpdateable(o.Name, f):
+					// Not insertable, but the references phase sets it.
+					s.late = append(s.late, column{i, f})
 				case !silentlyDropped(f):
 					s.ignored = append(s.ignored, f.Name)
 				}
@@ -105,6 +109,11 @@ type rowBuilder struct {
 // cell"). fault is the row's failure; warns are its warnings if it loads.
 func (b *rowBuilder) build(ctx context.Context, cells []string) (data map[string]any, warns []warning, fault *bulk.RowError, err error) {
 	data = map[string]any{}
+	for _, c := range b.shape.late {
+		if cell(cells, c.index) != "" {
+			warns = append(warns, warning{"deferred", c.field.Name})
+		}
+	}
 	for _, c := range b.shape.cols {
 		v := cell(cells, c.index)
 		if v == "" {

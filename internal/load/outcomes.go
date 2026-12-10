@@ -172,11 +172,16 @@ func (c *StepCounts) addDerived(touches []records.DerivedTouch) {
 // readStep is the records step for object: its checkpoint and counts, and
 // whether it is done. A step not started has checkpoint 0 and found false.
 func (l *Loader) readStep(ctx context.Context, object string) (checkpoint int64, counts StepCounts, done, found bool, err error) {
+	return l.readStepAt(ctx, "records", 1, object)
+}
+
+// readStepAt is readStep for any phase and pass.
+func (l *Loader) readStepAt(ctx context.Context, phase string, pass int, object string) (checkpoint int64, counts StepCounts, done, found bool, err error) {
 	counts = newStepCounts()
 	err = withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
 		var raw []byte
-		e := tx.QueryRow(ctx, "SELECT checkpoint,counts,done FROM sc_load.steps WHERE tenant_id=$1 AND run_id=$2 AND phase='records' AND object=$3 AND pass=1",
-			l.run.Tenant, l.run.ID, object).Scan(&checkpoint, &raw, &done)
+		e := tx.QueryRow(ctx, "SELECT checkpoint,counts,done FROM sc_load.steps WHERE tenant_id=$1 AND run_id=$2 AND phase=$4 AND object=$3 AND pass=$5",
+			l.run.Tenant, l.run.ID, object, phase, pass).Scan(&checkpoint, &raw, &done)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
 		}
@@ -193,13 +198,18 @@ func (l *Loader) readStep(ctx context.Context, object string) (checkpoint int64,
 // saveStep writes the step's checkpoint and counts, and the chunk's failed
 // and skipped rows, in the chunk's transaction.
 func (l *Loader) saveStep(ctx context.Context, tx pgx.Tx, object string, checkpoint int64, counts StepCounts, done bool, outs []Outcome) error {
+	return l.saveStepAt(ctx, tx, "records", 1, object, checkpoint, counts, done, outs)
+}
+
+// saveStepAt is saveStep for any phase and pass.
+func (l *Loader) saveStepAt(ctx context.Context, tx pgx.Tx, phase string, pass int, object string, checkpoint int64, counts StepCounts, done bool, outs []Outcome) error {
 	raw, err := json.Marshal(counts)
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO sc_load.steps(run_id,tenant_id,phase,object,pass,checkpoint,counts,done) VALUES($1,$2,'records',$3,1,$4,$5,$6)
+	if _, err = tx.Exec(ctx, `INSERT INTO sc_load.steps(run_id,tenant_id,phase,object,pass,checkpoint,counts,done) VALUES($1,$2,$7,$3,$8,$4,$5,$6)
 		ON CONFLICT(run_id,phase,object,pass) DO UPDATE SET checkpoint=excluded.checkpoint,counts=excluded.counts,done=excluded.done`,
-		l.run.ID, l.run.Tenant, object, checkpoint, raw, done); err != nil {
+		l.run.ID, l.run.Tenant, object, checkpoint, raw, done, phase, pass); err != nil {
 		return err
 	}
 	for _, o := range outs {

@@ -102,6 +102,13 @@ func LoadCreateable(object string, f Field) bool {
 	return f.Createable || loadWritable(Principal{Load: true}, object, f.Name, true)
 }
 
+// LoadUpdateable reports whether a load-mode update accepts f: an updateable
+// field, or one load mode makes writable on update (the converted-lead
+// lookups the references phase sets).
+func LoadUpdateable(object string, f Field) bool {
+	return f.Updateable || loadWritable(Principal{Load: true}, object, f.Name, false)
+}
+
 // loadSystemWrite lets a load-mode insert write a system-written object
 // (OpportunityHistory) that no request can.
 func loadSystemWrite(p Principal, o Object, op string) bool {

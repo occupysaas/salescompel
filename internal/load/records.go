@@ -36,16 +36,7 @@ func (l *Loader) loadRecords(ctx context.Context) error {
 	if err := l.resolveActor(ctx); err != nil {
 		return err
 	}
-	cat, err := l.loadCatalog(ctx)
-	if err != nil {
-		return err
-	}
-	names := make([]string, 0, len(l.in.Objects))
-	for name := range l.in.Objects {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	plan, err := BuildPlan(cat, names)
+	cat, plan, err := l.buildPlan(ctx)
 	if err != nil {
 		return err
 	}
@@ -61,6 +52,48 @@ func (l *Loader) loadRecords(ctx context.Context) error {
 	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
 		return l.run.CompletePhase(ctx, tx, "records")
 	})
+}
+
+// buildPlan is the catalog and the load order for the input's objects.
+func (l *Loader) buildPlan(ctx context.Context) (metadata.Snapshot, Plan, error) {
+	cat, err := l.loadCatalog(ctx)
+	if err != nil {
+		return cat, Plan{}, err
+	}
+	names := make([]string, 0, len(l.in.Objects))
+	for name := range l.in.Objects {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	plan, err := BuildPlan(cat, names)
+	return cat, plan, err
+}
+
+// streamChunks reads file's rows after checkpoint and hands them to commit
+// in chunks of the chunk size, then the remainder with final set. A row
+// problem stops it before the final commit, so the step never looks done.
+func (l *Loader) streamChunks(file *bundle.ObjectFile, checkpoint int64, commit func(rows []sourceRow, final bool) error) error {
+	size := l.chunkSize()
+	batch := make([]sourceRow, 0, size)
+	problems, err := file.Rows(func(n int, rec []string) error {
+		if int64(n) <= checkpoint {
+			return nil
+		}
+		batch = append(batch, sourceRow{int64(n), slices.Clone(rec)})
+		if len(batch) < size {
+			return nil
+		}
+		err := commit(batch, false)
+		batch = batch[:0]
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if err := problemError(problems); err != nil {
+		return err
+	}
+	return commit(batch, true)
 }
 
 // sourceRow is one input row, numbered from 1 per object.
@@ -115,29 +148,7 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 	shape := newRowShape(o, header, step.Deferred)
 	counts.IgnoredColumns = shape.ignored
 	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
-	size := l.chunkSize()
-	batch := make([]sourceRow, 0, size)
-	problems, err = file.Rows(func(n int, rec []string) error {
-		if int64(n) <= ol.checkpoint {
-			return nil
-		}
-		batch = append(batch, sourceRow{int64(n), slices.Clone(rec)})
-		if len(batch) < size {
-			return nil
-		}
-		err := ol.commit(ctx, batch, false)
-		batch = batch[:0]
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	// Rows after a problem have no outcome: stop without marking the step
-	// done, so the counts never look complete.
-	if err := problemError(problems); err != nil {
-		return err
-	}
-	return ol.commit(ctx, batch, true)
+	return l.streamChunks(file, ol.checkpoint, func(rows []sourceRow, final bool) error { return ol.commit(ctx, rows, final) })
 }
 
 // commit runs one chunk in one records transaction. final marks the step
