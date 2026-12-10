@@ -452,7 +452,7 @@ func (b *binder) filterValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (Bo
 func (b *binder) resolveValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (BoundValue, error) {
 	switch t := v.(type) {
 	case *FieldRef:
-		path, f, err := b.resolvePath(obj, t.Path)
+		path, f, err := b.resolveFilterPath(obj, t.Path)
 		if err != nil {
 			return BoundValue{}, err
 		}
@@ -462,7 +462,7 @@ func (b *binder) resolveValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (B
 		var path []PathStep
 		var f metadata.Field
 		if t.Arg != nil {
-			p, fl, err := b.resolvePath(obj, t.Arg.Path)
+			p, fl, err := b.resolveFilterPath(obj, t.Arg.Path)
 			if err != nil {
 				return BoundValue{}, err
 			}

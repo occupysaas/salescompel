@@ -26,7 +26,7 @@ func (b *binder) bindAggregate(obj metadata.Object, a *Aggregate, ctx *bindCtx) 
 	var path []PathStep
 	var f metadata.Field
 	if a.Arg != nil {
-		p, fl, err := b.resolvePath(obj, a.Arg.Path)
+		p, fl, err := b.resolveFilterPath(obj, a.Arg.Path)
 		if err != nil {
 			return BoundColumn{}, BoundValue{}, err
 		}
@@ -58,7 +58,7 @@ func (b *binder) callArg(obj metadata.Object, call *Call) ([]PathStep, metadata.
 	if !ok {
 		return nil, metadata.Field{}, "", false, malformed("function " + call.Func + " expects a field")
 	}
-	path, f, err := b.resolvePath(obj, ref.Path)
+	path, f, err := b.resolveFilterPath(obj, ref.Path)
 	if err != nil {
 		return nil, metadata.Field{}, "", false, err
 	}

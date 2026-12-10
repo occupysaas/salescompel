@@ -2,12 +2,15 @@ package platform
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"salescompel/internal/bulk"
 	"salescompel/internal/files"
 	"salescompel/internal/records"
 )
@@ -157,11 +160,84 @@ func TestBlobHousekeepingSweeps(t *testing.T) {
 	if err = tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
+	orphan := sha256.Sum256([]byte("orphan body"))
+	count := func() (n int) {
+		if err := f.s.pool.QueryRow(ctx, "SELECT count(*) FROM sc_files.blobs WHERE tenant_id=$1 AND sha256=$2", f.tenant, hex.EncodeToString(orphan[:])).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count() != 1 {
+		t.Fatal("orphan blob not stored")
+	}
 	c, err := f.s.Bulk().Housekeep(ctx, time.Now())
 	if err != nil || c.Blobs < 1 {
 		t.Fatalf("%+v %v", c, err)
 	}
+	if count() != 0 {
+		t.Fatal("orphan blob row still there")
+	}
 	if w := f.rawGet("sobjects/Attachment/"+used+"/Body", f.token); w.Code != 200 || w.Body.String() != "kept body" {
 		t.Fatalf("used body: %d %q", w.Code, w.Body.String())
+	}
+}
+
+// A same-tenant user who cannot read the parent (or the document) gets the
+// same 404 as for a missing ID.
+func TestDownloadUnreadableBySharing404(t *testing.T) {
+	f := newWriteFixture(t)
+	setTestBlobStore(t, f.s)
+	setOWD(t, f, "Account", "None")
+	att := f.attachment("private", "text/plain")
+	code, out := f.do("POST", "sobjects/ContentVersion", `{"Title":"t","PathOnClient":"t.txt","VersionData":"`+base64.StdEncoding.EncodeToString([]byte("doc"))+`"}`, false)
+	if code != 201 {
+		t.Fatal(code, out)
+	}
+	ver := out.(map[string]any)["id"].(string)
+	rep := f.newUser("rep", "Standard User")
+	missing := f.rawGet("sobjects/Attachment/00P000000000000AAA/Body", rep.token)
+	for path, want := range map[string]string{
+		"sobjects/Attachment/" + att + "/Body":            "",
+		"sobjects/ContentVersion/" + ver + "/VersionData": "",
+	} {
+		w := rep.rawGet(path, rep.token)
+		if w.Code != 404 || !strings.Contains(w.Body.String(), "NOT_FOUND") || strings.Contains(w.Body.String(), "private") {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		_ = want
+		if w.Body.String() != missing.Body.String() {
+			t.Fatalf("%s differs from a missing id: %s vs %s", path, w.Body.String(), missing.Body.String())
+		}
+		if f.rawGet(path, f.token).Code != 200 {
+			t.Fatalf("owner cannot read %s", path)
+		}
+	}
+}
+
+func TestQueryRefusesBlobFilterAndSort(t *testing.T) {
+	f := newWriteFixture(t)
+	setTestBlobStore(t, f.s)
+	f.attachment("x", "text/plain")
+	for _, q := range []string{
+		"SELECT Id FROM Attachment WHERE Body = 'x'",
+		"SELECT Id FROM Attachment ORDER BY Body",
+		"SELECT COUNT(Id) FROM Attachment GROUP BY Body",
+		"SELECT Id FROM Attachment WHERE Id IN (SELECT Id FROM Attachment) AND Body != null",
+	} {
+		code, out := f.query(q)
+		if code != 400 || errorCode(out) != "INVALID_FIELD" {
+			t.Fatalf("%s: %d %v", q, code, out)
+		}
+	}
+}
+
+// The real record service refuses a blob column for the whole job.
+func TestBulkBlobColumnRealRecords(t *testing.T) {
+	f := newWriteFixture(t)
+	setTestBlobStore(t, f.s)
+	p := bulkAs(t, f, f.user)
+	j := bulkRun(t, f, p, bulk.JobSpec{Object: "Attachment", Operation: "insert", LineEnding: "LF"}, "Name,ParentId,Body\nx,"+f.account+",aGVsbG8=\n")
+	if j.State != bulk.StateFailed || j.ErrorMessage != "InvalidBatch : Blob field Body is not supported in Bulk API 2.0" {
+		t.Fatalf("%s %q", j.State, j.ErrorMessage)
 	}
 }
