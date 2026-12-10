@@ -536,3 +536,4 @@
     display: none;
   }
 }
+.p-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }

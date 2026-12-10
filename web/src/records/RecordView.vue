@@ -3,6 +3,7 @@ import { computed, ref, nextTick } from 'vue';
 import { t } from '../i18n';
 import { useRouteModal } from '../app/route-modal.ts';
 import { recordTypeName } from './record-type.ts';
+import { recordId as recordIdPattern } from './layout.ts';
 import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
 import AppModal from '../app/AppModal.vue';
@@ -10,6 +11,7 @@ import LayoutSection from './LayoutSection.vue';
 import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
 import SalesPath from './SalesPath.vue';
 import RelatedList from './RelatedList.vue';
+import NotesAttachmentsList from './NotesAttachmentsList.vue';
 import DeleteDialog from './DeleteDialog.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
 const { close, closeToPage } = useRouteModal();
@@ -28,6 +30,8 @@ const title = computed(() => {
   if (raw && typeof raw === 'object') return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => (raw as Record<string, unknown>)[k]).filter(Boolean).join(' ');
   return String(raw ?? props.state.description?.label ?? props.state.object);
 });
+// Files and attachments hang off records of other objects, not off each other.
+const showNotes = computed(() => !!props.state.description && !['Attachment', 'ContentDocument', 'ContentVersion', 'ContentDocumentLink'].includes(props.state.object) && recordIdPattern.test(props.state.id));
 async function remove() {
   const deleted = await props.state.remove();
   dialog.value?.close();
@@ -58,6 +62,7 @@ async function remove() {
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
+      <NotesAttachmentsList v-if="showNotes" :key="`${state.reloadKey}:notes`" :id="state.id" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h3>{{ t('record.storedHeading') }}</h3><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>
