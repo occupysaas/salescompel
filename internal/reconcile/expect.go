@@ -10,6 +10,7 @@ import (
 	"salescompel/internal/load"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
+	"salescompel/internal/records"
 )
 
 type Expected struct {
@@ -99,7 +100,7 @@ func rowCell(cells []string, index int) string {
 
 func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expected, error) {
 	r := Expected{Values: map[string]string{}, Rules: map[string]string{}}
-	if source := rowCell(cells, e.id); source != "" {
+	if source := strings.TrimSpace(rowCell(cells, e.id)); source != "" {
 		target, obj, _, ok, err := e.mapper.Map(ctx, tx, source)
 		if err != nil {
 			return Expected{}, err
@@ -137,10 +138,15 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 		if fault != nil || !set {
 			continue
 		}
-		canonical, err := Canonical(f, value)
-		if err == nil {
-			r.Values[f.Name] = canonical
+		if e.mode == "load" && v == "" {
+			value, _ = records.CreateDefault(f)
 		}
+		canonical, err := Canonical(f, value)
+		if err != nil {
+			r.NotCompared = append(r.NotCompared, f.Name)
+			continue
+		}
+		r.Values[f.Name] = canonical
 	}
 	return r, nil
 }

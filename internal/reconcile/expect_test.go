@@ -186,3 +186,51 @@ func TestExpectLinePrice(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestExpectBlankTakesCreateDefault(t *testing.T) {
+	f := expectFixture{cat: metadata.Snapshot{Objects: metadata.CampaignObjects()}}
+	o, err := f.cat.Object("Campaign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range o.Fields {
+		field := &o.Fields[i]
+		switch field.Name {
+		case "IsActive":
+			field.DefaultValue = true
+		case "Status":
+			for j := range field.PicklistValues {
+				field.PicklistValues[j].DefaultValue = false
+			}
+		}
+	}
+	fields := []string{"Type", "IsActive", "Status"}
+	for _, mode := range []string{"load", "export"} {
+		got := f.row(t, "Campaign", mode, fields, []string{"", "", ""})
+		want := []string{"Advertisement", "true", ""}
+		if mode == "export" {
+			want = []string{"", "", ""}
+		}
+		for i, name := range fields {
+			if v, ok := got.Values[name]; !ok || v != want[i] {
+				t.Errorf("%s %s: got %q (present %t), want %q", mode, name, v, ok, want[i])
+			}
+		}
+	}
+}
+
+func TestExpectPaddedId(t *testing.T) {
+	f := setupExpect(t)
+	got := f.row(t, "Account", "load", []string{"Id"}, []string{" " + accountSource + "\t"})
+	if got.TargetID != accountTarget || got.Rules["Id"] != CodeIDRemapped {
+		t.Fatal(got)
+	}
+}
+
+func TestExpectCanonicalFailureNotCompared(t *testing.T) {
+	f := setupExpect(t)
+	got := f.row(t, "Contact", "export", []string{"AccountId"}, []string{"invalid"})
+	if !slices.Equal(got.NotCompared, []string{"AccountId"}) || len(got.Values) != 0 {
+		t.Fatal(got)
+	}
+}

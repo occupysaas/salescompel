@@ -116,24 +116,35 @@ func coerce(f Field, v any) (any, string, error) {
 	return s, "", nil
 }
 
+// CreateDefault returns the value assigned to an omitted field on create.
+func CreateDefault(f Field) (any, bool) {
+	if !f.Createable {
+		return nil, false
+	}
+	switch f.Kind() {
+	case fieldtype.Checkbox:
+		if b, ok := f.DefaultValue.(bool); ok {
+			return b, true
+		}
+	case fieldtype.Picklist, fieldtype.MultiselectPicklist:
+		for i := len(f.PicklistValues) - 1; i >= 0; i-- {
+			p := f.PicklistValues[i]
+			if p.DefaultValue && p.Active {
+				return p.Value, true
+			}
+		}
+	}
+	return nil, false
+}
+
 // applyDefaults fills omitted checkbox and picklist values on create.
-// Fields the caller can't create are left to their column default.
 func applyDefaults(o Object, data map[string]any) {
 	for _, f := range o.Fields {
-		if _, given := data[f.Name]; given || !f.Createable {
+		if _, given := data[f.Name]; given {
 			continue
 		}
-		switch f.Kind() {
-		case fieldtype.Checkbox:
-			if b, ok := f.DefaultValue.(bool); ok {
-				data[f.Name] = b
-			}
-		case fieldtype.Picklist, fieldtype.MultiselectPicklist:
-			for _, p := range f.PicklistValues {
-				if p.DefaultValue && p.Active {
-					data[f.Name] = p.Value
-				}
-			}
+		if value, ok := CreateDefault(f); ok {
+			data[f.Name] = value
 		}
 	}
 }
