@@ -140,8 +140,8 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	if !ok {
 		return out, nil, nil
 	}
-	target, object, found, err := b.ids.Lookup(ctx, tx, key)
-	if err != nil || !found || object != rl.object {
+	target, found, err := b.ids.LookupRun(ctx, tx, key, rl.object)
+	if err != nil || !found {
 		return out, nil, err
 	}
 	data := map[string]any{}
@@ -181,7 +181,7 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	var api *contract.APIError
 	if errors.As(err, &api) && api.Status < 500 {
 		out.Kind, out.Code, out.Fields = kindFailed, api.Code, api.Fields
-		return out, warns, nil
+		return out, nil, nil
 	}
 	return out, nil, err
 }

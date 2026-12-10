@@ -158,3 +158,38 @@ func TestSyncedQuoteLinkSet(t *testing.T) {
 		t.Fatalf("SyncedQuoteId %q, want %q", got, target)
 	}
 }
+
+// A source an earlier run loaded is not updated by this run's pass 2, even
+// when its deferred cell changed.
+func TestReferencesLeaveEarlierRunsAlone(t *testing.T) {
+	tt := newTestTenant(t)
+	root, child, other := sfID("701000000000Er1"), sfID("701000000000Er2"), sfID("701000000000Er3")
+	in1, _ := writeCSVs(t, map[string]string{"Campaign.csv": "Id,Name,ParentId\n" + root + ",Root,\n" + child + ",Child," + root + "\n"})
+	l := tt.loader(in1, "h1", Options{})
+	tt.loadRefs(l)
+	tt.unlockAll()
+	if err := Abandon(tt.ctx, tt.pool, tt.tenant); err != nil {
+		t.Fatal(err)
+	}
+	in2, _ := writeCSVs(t, map[string]string{"Campaign.csv": "Id,Name,ParentId\n" + root + ",Root,\n" + child + ",Child," + other + "\n" + other + ",Other,\n"})
+	l2 := tt.loader(in2, "h2", Options{})
+	tt.loadRefs(l2)
+	if rows := tt.query("SELECT ParentId FROM Campaign WHERE Name='Child'"); len(rows) != 1 || rows[0]["ParentId"] != root {
+		t.Fatalf("child %v, want parent %s untouched", rows, root)
+	}
+}
+
+// An aliased source resolves to another record; pass 2 never updates it.
+func TestReferencesLeaveAliasedTargetAlone(t *testing.T) {
+	tt := newTestTenant(t)
+	root, aliased := sfID("701000000000Ea1"), sfID("701000000000Ea2")
+	existing := tt.create("Campaign", map[string]any{"Name": "Existing"}, false)
+	in, _ := writeCSVs(t, map[string]string{"Campaign.csv": "Id,Name,ParentId\n" + root + ",Root,\n" + aliased + ",Aliased," + root + "\n"})
+	l := tt.loader(in, "h", Options{})
+	tt.exec(`INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,'Campaign',$4,$5)`,
+		tt.tenant, l.run.SourceOrg, aliased, existing, l.run.ID)
+	tt.loadRefs(l)
+	if rows := tt.query("SELECT ParentId FROM Campaign WHERE Name='Existing'"); len(rows) != 1 || rows[0]["ParentId"] != nil {
+		t.Fatalf("aliased target %v, want untouched", rows)
+	}
+}
