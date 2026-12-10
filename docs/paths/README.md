@@ -37,6 +37,11 @@ tracks the parallel acceptance tasks and pending maintainer visual review;
 Plan 13's visual acceptance item remains open. This documentation update
 does not change issue claims or closure state.
 
+Plan 54 (multi-currency, independent in track O) has its design on branch
+`plan-54-multi-currency`; implementation has not started. Its
+[compatibility record](../compat/plan-54-multi-currency.md) holds the
+documentation review, which so far rests on search extracts only.
+
 The live status is always the issue list:
 `gh issue list --label path --state open`.
 
