@@ -51,7 +51,7 @@ func TestDescribeEveryKind(t *testing.T) {
 	f := newTypedFixture(t)
 	golden := map[string]any{}
 	fields := map[string]map[string]map[string]any{}
-	for _, object := range []string{"Item__c", "Child__c", "Account", "Contact"} {
+	for _, object := range []string{"Item__c", "Child__c", "Account", "Contact", "Attachment", "ContentDocument", "ContentVersion", "ContentDocumentLink"} {
 		fields[object] = describeMap(t, f, object)
 		golden[object] = describeEntry(t, f, object)
 	}
