@@ -3,12 +3,15 @@ package platform
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/extract"
 	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 	"salescompel/internal/policy"
 )
 
@@ -18,6 +21,7 @@ type ExportOptions struct {
 	Tenant, As       string
 	Extract          extract.Options
 	MetadataOperator *Store
+	tokenIssued      func(string)
 }
 
 func (s *Store) exportUser(ctx context.Context, o ExportOptions) (User, error) {
@@ -73,12 +77,18 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 			err = errors.Join(err, revokeErr)
 		}
 	}()
+	if o.tokenIssued != nil {
+		o.tokenIssued(tokens.Access)
+	}
 	const origin = "http://salescompel.internal"
 	h := NewHandlerWithOptions(s, "", Options{PublicURL: origin})
 	if o.Extract.APIVersion == "" {
 		o.Extract.APIVersion = "65.0"
 	}
-	c, err := extract.NewClient(origin, tokens.Access, o.Extract.APIVersion, &http.Client{Transport: InProcessTransport(h)})
+	if o.Extract.Progress != nil {
+		o.Extract.Progress = &exportProgress{writer: o.Extract.Progress}
+	}
+	c, err := extract.NewClient(origin, tokens.Access, o.Extract.APIVersion, &http.Client{Transport: handlerTransport{handler: h, progress: o.Extract.Progress}})
 	if err != nil {
 		return sum, err
 	}
@@ -90,8 +100,25 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if workerErr := o.MetadataOperator.RunMetadataWorker(runCtx); workerErr != nil {
-			cancel(workerErr)
+		defer func() {
+			if recover() != nil {
+				cancel(errors.New("export metadata worker panicked"))
+			}
+		}()
+		engine := &metadeploy.Engine{Pool: o.MetadataOperator.pool}
+		for runCtx.Err() == nil {
+			ran, err := engine.RunOnce(runCtx)
+			if err != nil {
+				cancel(err)
+				return
+			}
+			if !ran {
+				select {
+				case <-runCtx.Done():
+					return
+				case <-time.After(100 * time.Millisecond):
+				}
+			}
 		}
 	}()
 	defer func() {
@@ -103,4 +130,16 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 		return sum, cause
 	}
 	return sum, err
+}
+
+// The handler goroutine and extractor can report progress concurrently.
+type exportProgress struct {
+	mu     sync.Mutex
+	writer io.Writer
+}
+
+func (p *exportProgress) Write(b []byte) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.writer.Write(b)
 }

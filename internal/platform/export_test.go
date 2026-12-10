@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -60,6 +61,36 @@ func TestInProcessTransportStreams(t *testing.T) {
 	}
 	if err != nil || n != 8<<20 || !bytes.Equal(hash.Sum(nil), want.Sum(nil)) {
 		t.Fatalf("stream length %d, err %v", n, err)
+	}
+}
+
+func TestInProcessHandlerPanicProgress(t *testing.T) {
+	var progress bytes.Buffer
+	transport := handlerTransport{
+		handler:  http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("private panic detail") }),
+		progress: &progress,
+	}
+	req, err := http.NewRequestWithContext(t.Context(), "GET", "http://undialable.invalid/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := transport.RoundTrip(req); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("unexpected handler error: %v", err)
+	}
+	if progress.String() != "in-process HTTP handler panicked\n" {
+		t.Fatal("expected value-free panic diagnostic")
+	}
+}
+
+func TestExportMetadataPanicRevokesToken(t *testing.T) {
+	f := newLoadFixture(t, nil)
+	o := exportOpts(f)
+	o.Extract.NoMetadata = false
+	// A missing pool panics on the metadata loop's first query.
+	o.MetadataOperator = &Store{}
+	_, err := f.s.Export(f.ctx, o)
+	if err == nil || err.Error() != "export metadata worker panicked" || exportTokenCount(f) != 0 {
+		t.Fatal("worker panic should fail export and revoke its token")
 	}
 }
 
@@ -146,7 +177,17 @@ func TestExportBundle(t *testing.T) {
 	o.Extract.NoMetadata = false
 	o.Extract.Objects = nil
 	o.Extract.RetrievePoll = 100 * time.Millisecond
-	// No external metadata worker is running for this fixture.
+	other := dryTenant(t, f.s)
+	f.exec("INSERT INTO sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status) VALUES('existing',$1,'retrieve','fixture','InProgress')", other.Tenant)
+	lock, err := f.s.pool.Acquire(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Release()
+	if _, err := lock.Exec(f.ctx, "SELECT pg_advisory_lock(35005,0)"); err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Exec(f.ctx, "SELECT pg_advisory_unlock(35005,0)")
 	operator, err := OpenOperator(f.ctx, os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
@@ -158,9 +199,35 @@ func TestExportBundle(t *testing.T) {
 	}
 	defer s.Close()
 	o.MetadataOperator = operator
+	var progress bytes.Buffer
+	var token string
+	o.Extract.Progress = &progress
+	o.tokenIssued = func(access string) { token = access }
 	sum, err := s.Export(f.ctx, o)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if token == "" || progress.Len() == 0 {
+		t.Fatal("missing token or export progress")
+	}
+	if strings.Contains(progress.String(), token) || strings.Contains(fmt.Sprintf("%+v", sum), token) {
+		t.Fatal("issued token in export diagnostics")
+	}
+	if err := filepath.WalkDir(sum.Path, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if strings.Contains(path, token) || bytes.Contains(data, []byte(token)) {
+			t.Fatal("issued token in bundle")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	if err := f.s.pool.QueryRow(f.ctx, "SELECT status FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND id='existing'", other.Tenant).Scan(&status); err != nil || status != "InProgress" {
+		t.Fatalf("other tenant job: %s, %v", status, err)
 	}
 	if sum.Components == 0 {
 		t.Fatal("missing metadata")

@@ -12,8 +12,6 @@ import (
 
 func TestExportCLI(t *testing.T) {
 	var out, progress bytes.Buffer
-	const secret = "synthetic-private-session"
-	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", secret)
 	run := func(ctx context.Context, o platform.ExportOptions) (extract.Summary, error) {
 		if o.Tenant != "t" || o.As != "u" || o.Extract.Out != "dir" || o.Extract.APIVersion != "64.0" || !reflect.DeepEqual(o.Extract.Objects, []string{"A", "B"}) || !o.Extract.NoData || !o.Extract.NoMetadata || !o.Extract.NoFiles || !o.Extract.Force {
 			t.Fatal("incorrect export options")
@@ -22,9 +20,6 @@ func TestExportCLI(t *testing.T) {
 	}
 	if err := exportCommand(strings.Fields("--tenant t --as u --out dir --api-version 64.0 --objects A,B --no-data --no-metadata --no-files --force"), &out, &progress, run); err != nil {
 		t.Fatal(err)
-	}
-	if strings.Contains(out.String()+progress.String(), secret) {
-		t.Fatal("session in output")
 	}
 	if err := exportCommand([]string{"--tenant", "t"}, &out, &progress, run); err == nil || err.Error() != exportUsage {
 		t.Fatal("missing usage")

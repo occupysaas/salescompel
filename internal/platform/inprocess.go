@@ -8,12 +8,15 @@ import (
 	"net/http/httptest"
 )
 
-type handlerTransport struct{ handler http.Handler }
+type handlerTransport struct {
+	handler  http.Handler
+	progress io.Writer
+}
 
 func (handlerTransport) ServesInProcess() {}
 
 // InProcessTransport serves client requests directly through h.
-func InProcessTransport(h http.Handler) http.RoundTripper { return handlerTransport{h} }
+func InProcessTransport(h http.Handler) http.RoundTripper { return handlerTransport{handler: h} }
 
 type streamingResponse struct {
 	recorder *httptest.ResponseRecorder
@@ -58,6 +61,9 @@ func (t handlerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		defer incoming.Body.Close()
 		defer func() {
 			if recover() != nil {
+				if t.progress != nil {
+					fmt.Fprintln(t.progress, "in-process HTTP handler panicked")
+				}
 				w.CloseWithError(fmt.Errorf("in-process HTTP handler aborted"))
 				close(resp.ready)
 				return
