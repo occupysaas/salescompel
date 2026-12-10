@@ -129,6 +129,26 @@ type subPlan struct {
 	route             subRoute
 	refs              []*reference // every reference in URL and body
 	headerUnsupported bool
+	literal           bool  // body and URL are used as is, never substituted
+	itemErr           error // request error reported as this item's failure
+}
+
+// planLimits are the planning limits of one envelope.
+type planLimits struct {
+	subrequests, queries, depth int  // depth 0: no depth limit
+	references                  bool // false: references are not allowed
+	itemCollections             bool // Collections errors become item errors
+	sobjectOnly                 bool // only sObject routes run; others are item 404
+}
+
+// compositeLimits are the limits of POST /composite. spec: cmp-01
+var compositeLimits = planLimits{
+	subrequests:     maxCompositeSubrequests,
+	queries:         maxCompositeQueries,
+	depth:           0,
+	references:      true,
+	itemCollections: false,
+	sobjectOnly:     false,
 }
 
 func validateComposite(req CompositeRequest) error {
@@ -139,13 +159,29 @@ func validateComposite(req CompositeRequest) error {
 // planComposite checks the whole request before any transaction begins.
 // spec: cmp-01, cmp-03, cmp-04
 func planComposite(req CompositeRequest) ([]subPlan, error) {
-	if len(req.CompositeRequest) < 1 || len(req.CompositeRequest) > maxCompositeSubrequests {
+	return planSubrequests(req.CompositeRequest, compositeLimits)
+}
+
+// isSObjectRoute reports whether a route is a single-record sObject route.
+func isSObjectRoute(r subRoute) bool {
+	switch r.kind {
+	case routeCreate, routeRead, routeUpdate, routeDelete, routeUpsert:
+		return true
+	}
+	return false
+}
+
+// planSubrequests checks a list of subrequests against the limits l.
+// spec: cmp-01, cmp-03, cmp-04
+func planSubrequests(subs []CompositeSubrequest, l planLimits) ([]subPlan, error) {
+	if len(subs) < 1 || len(subs) > l.subrequests {
 		return nil, compositeInvalid()
 	}
-	plans := make([]subPlan, len(req.CompositeRequest))
+	plans := make([]subPlan, len(subs))
 	earlier := map[string]bool{}
+	depth := map[string]int{}
 	queries := 0
-	for i, sub := range req.CompositeRequest {
+	for i, sub := range subs {
 		if !compositeRefID.MatchString(sub.ReferenceID) {
 			return nil, compositeRefIDError()
 		}
@@ -175,26 +211,45 @@ func planComposite(req CompositeRequest) ([]subPlan, error) {
 		if !ok {
 			return nil, compositeInvalid()
 		}
+		if l.sobjectOnly && !isSObjectRoute(route) {
+			route.kind = routeUnsupported // D51-10: item 404 at run time
+		}
 		if route.countsTowardQueryLimit() {
-			if queries++; queries > maxCompositeQueries {
+			if queries++; queries > l.queries {
 				return nil, compositeInvalid()
 			}
 		}
-		refs, ok := bodyRefs(map[string]any(sub.Body))
-		if !ok {
+		var refs []*reference
+		if l.references {
+			refs, ok = bodyRefs(map[string]any(sub.Body))
+			if !ok {
+				return nil, compositeInvalid()
+			}
+			refs = append(refs, route.refs()...)
+		} else if len(route.refs()) > 0 {
 			return nil, compositeInvalid()
 		}
-		refs = append(refs, route.refs()...)
+		d := 1
 		for _, ref := range refs {
 			if !earlier[ref.id] {
 				return nil, compositeInvalid()
 			}
+			if depth[ref.id]+1 > d {
+				d = depth[ref.id] + 1
+			}
+		}
+		if l.depth > 0 && d > l.depth {
+			return nil, compositeInvalid()
 		}
 		if err := validateCollectionsSubrequest(route, sub.Body); err != nil {
-			return nil, err
+			if !l.itemCollections {
+				return nil, err
+			}
+			plans[i].itemErr = err
 		}
-		plans[i].route, plans[i].refs = route, refs
+		plans[i].route, plans[i].refs, plans[i].literal = route, refs, !l.references
 		earlier[sub.ReferenceID] = true
+		depth[sub.ReferenceID] = d
 	}
 	return plans, nil
 }
