@@ -97,3 +97,14 @@ func TestManifestUnknownKeys(t *testing.T) {
 		t.Fatalf("%+v", in.Problems)
 	}
 }
+
+func TestManifestOrgID(t *testing.T) {
+	in := openBundle(t, goodBundle(t, func(m *Manifest, _ map[string]string) { m.Source.OrgID = "00D000000000001AAA" }))
+	if in.Manifest == nil || in.Manifest.Source.OrgID != "00D000000000001AAA" {
+		t.Fatalf("%+v %+v", in.Problems, in.Manifest)
+	}
+	b, err := json.Marshal(ManifestSource{Kind: "salesforce"})
+	if err != nil || strings.Contains(string(b), "orgId") {
+		t.Fatalf("%s %v", b, err)
+	}
+}

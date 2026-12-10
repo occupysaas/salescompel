@@ -332,3 +332,15 @@ func TestInaccessibleAreas(t *testing.T) {
 		t.Errorf("files rows = %v", got[2].Rows)
 	}
 }
+
+func TestDryRunIdColumnMissing(t *testing.T) {
+	without := ClassifyData(csvInput(map[string]string{"Account": "Name\nAcme\n"}), target(), false)
+	got := withCode(without, "id-column-missing")
+	if len(got) != 1 || got[0].Severity != Warning || got[0].Name != "Account.Id" {
+		t.Fatalf("%+v", got)
+	}
+	with := ClassifyData(csvInput(map[string]string{"Account": "id,Name\n001000000000001AAA,Acme\n"}), target(), false)
+	if got := withCode(with, "id-column-missing"); len(got) != 0 {
+		t.Fatalf("%+v", got)
+	}
+}

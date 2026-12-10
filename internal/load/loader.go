@@ -20,7 +20,9 @@ type Options struct {
 	AcceptBlockers, SkipMetadata bool
 	Chunk                        int
 	Progress                     io.Writer
-	Limits                       bundle.Limits
+	// Version and Commit stamp the dry-run report the load writes.
+	Version, Commit string
+	Limits          bundle.Limits
 }
 
 // RecordsBinder runs fn in one records transaction for p. The platform fills

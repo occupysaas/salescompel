@@ -374,6 +374,14 @@ The metadata defines a field that the object's CSV does not contain.
 
 **To remove it:** Export the field too, or confirm that it is meant to be empty.
 
+## id-column-missing
+
+The object's CSV has no `Id` column.
+
+**After a load:** The load skips every row of the object and reports `id-column-missing` as a blocker, because without a source ID it cannot tell whether a row was loaded before, and loading it again could duplicate records. This is a warning in the dry run.
+
+**To remove it:** Export the `Id` column too.
+
 ## extractor-inaccessible
 
 A bundle's manifest lists something the extractor could not read, such as a field hidden from the extracting user.

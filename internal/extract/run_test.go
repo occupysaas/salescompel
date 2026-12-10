@@ -86,6 +86,10 @@ func newOrg(t *testing.T) *orgFake {
 			return
 		}
 		if m[1] == "Organization" {
+			if q == "SELECT Id FROM Organization" {
+				fmt.Fprint(w, recordsJSON(`{"Id":"00D000000000001AAA"}`))
+				return
+			}
 			fmt.Fprint(w, recordsJSON(`{"OrganizationType":"Developer Edition"}`))
 			return
 		}
@@ -138,7 +142,7 @@ func TestRunWritesBundle(t *testing.T) {
 		t.Fatalf("problems %v", in.Problems)
 	}
 	mb, _ := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
-	for _, want := range []string{`"edition": "Developer Edition"`, `"namespace": "acme"`, `"kind": "salesforce"`} {
+	for _, want := range []string{`"edition": "Developer Edition"`, `"orgId": "00D000000000001AAA"`, `"namespace": "acme"`, `"kind": "salesforce"`} {
 		if !strings.Contains(string(mb), want) {
 			t.Errorf("manifest lacks %s\n%s", want, mb)
 		}

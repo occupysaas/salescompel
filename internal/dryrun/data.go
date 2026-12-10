@@ -105,6 +105,9 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 			cols[i].stat = &valueStat{}
 		}
 	}
+	if !inHeader["id"] {
+		field("Id", "id-column-missing", Codes["id-column-missing"], Supported, Warning)
+	}
 	if metadataGiven {
 		keys := make([]string, 0, len(metaFields))
 		for k := range metaFields {

@@ -76,6 +76,9 @@ func importWith(ctx context.Context, run dryRunFunc, args []string, out io.Write
 // read-only and the reports are written by rename, so nothing is left half
 // done.
 func importEntry(args []string, out io.Writer) (int, error) {
+	if len(args) > 1 && args[1] == "load" {
+		return loadEntry(args, out)
+	}
 	a, err := parseImport(args)
 	if err != nil {
 		return 1, err
