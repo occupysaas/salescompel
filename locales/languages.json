@@ -16,7 +16,7 @@
       "category": "fully",
       "direction": "ltr",
       "fallback": "en_US",
-      "coverage": "partial"
+      "coverage": "complete"
     },
     {
       "code": "de",
@@ -24,7 +24,7 @@
       "category": "fully",
       "direction": "ltr",
       "fallback": "en_US",
-      "coverage": "partial"
+      "coverage": "complete"
     },
     {
       "code": "pt_BR",
@@ -32,7 +32,7 @@
       "category": "fully",
       "direction": "ltr",
       "fallback": "en_US",
-      "coverage": "partial"
+      "coverage": "complete"
     },
     {
       "code": "iw",
@@ -40,7 +40,7 @@
       "category": "end-user",
       "direction": "rtl",
       "fallback": "en_US",
-      "coverage": "partial"
+      "coverage": "complete"
     }
   ]
 }
