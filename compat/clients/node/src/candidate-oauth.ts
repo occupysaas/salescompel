@@ -71,7 +71,9 @@ export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
           console.error(stderr);
           output = stdout;
         },
-        timeout: 600000,
+        // The worker runs every client flow in sequence; only the group
+        // budget, a hang guard, bounds it.
+        timeout: Math.max(1, c.processes.deadline - Date.now()),
       },
       c.processes,
       "oauth",
