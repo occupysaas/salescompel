@@ -10,4 +10,4 @@
 - [x] 8. OpenAPI, label guard and traffic validation
 - [x] 9. Acceptance room (pure moves)
 - [x] 10. Acceptance journeys
-- [ ] 11. Records, docs, final review, push
+- [x] 11. Records, docs, final review, push

@@ -121,3 +121,36 @@ func TestCompositeGraphWrongMethod(t *testing.T) {
 		t.Fatal("failed graph wrote a row")
 	}
 }
+
+// GET, POST and DELETE on the external-ID path are not routes (only PATCH
+// upserts there), so a graph node answers item 404 NOT_FOUND and fails its
+// graph, as the same subrequest does in Composite. spec: Plan 51, D51-10
+func TestCompositeGraphExternalIDPathMethods(t *testing.T) {
+	s := testStore(t)
+	a, _ := principals(t, s)
+	ctx := context.Background()
+	for _, m := range []string{"GET", "POST", "DELETE"} {
+		var body map[string]any
+		if m == "POST" {
+			body = map[string]any{"Name": "P51 extid body"}
+		}
+		ext := sub31(m, "sobjects/Account/Compat_Key__c/p51-extid-"+a.Tenant, "x", body)
+		comp, err := s.Composite(ctx, a, CompositeRequest{CompositeRequest: []CompositeSubrequest{ext}})
+		if err != nil || comp.CompositeResponse[0].HTTPStatusCode != 404 {
+			t.Fatalf("%s composite: %v %+v", m, err, comp)
+		}
+		name := "P51 extid " + m
+		gr, err := s.CompositeGraph(ctx, a, CompositeGraphRequest{Graphs: []CompositeGraph{
+			graph51("g1", sub31("POST", "sobjects/Account", "a", map[string]any{"Name": name}), ext),
+		}})
+		if err != nil || len(gr.Graphs) != 1 || gr.Graphs[0].IsSuccessful || !reflect.DeepEqual(graphStatuses(gr.Graphs[0]), []int{400, 404}) {
+			t.Fatalf("%s graph: %v %+v", m, err, gr)
+		}
+		if code := entryCode(t, gr.Graphs[0].GraphResponse.CompositeResponse[1]); code != "NOT_FOUND" {
+			t.Fatalf("%s code: %s", m, code)
+		}
+		if countNamed(t, s, a, name) != 0 || countNamed(t, s, a, "P51 extid body") != 0 {
+			t.Fatalf("%s: failed graph wrote a row", m)
+		}
+	}
+}
