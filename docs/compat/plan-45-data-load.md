@@ -177,7 +177,7 @@ is left out, else **keep**. The Effects column lists each effect.
 | CampaignMemberStatus | keep | Unique label, one default, sort order, responded refresh: keep. |
 | OpportunityContactRole | keep | Access checks and the one-primary invariant: keep. |
 | Product2, Pricebook2, PricebookEntry | keep | Standard price rules, name/code copies, delete locks: keep. |
-| Account | keep | Delete-only hook (cascade locks); a load never deletes. |
+| Account | keep | The hierarchy check on `ParentId` (Plan 57): keep. Delete hook (cascade locks); a load never deletes. |
 | Attachment | keep | Body stored in the blob store, `BodyLength` and the hash set: keep. |
 | ContentVersion | skip | Body stored, `ContentSize`, `Checksum` (MD5), `FileType`/`FileExtension`, `VersionNumber`, `IsLatest` and the document's `LatestPublishedVersionId`/`Title`: keep. Document created when the version names none, or (load mode) with the named source ID when it isn't loaded yet: keep. Owner and `FirstPublishLocationId` links on a new document: **skip** (source `ContentDocumentLink` rows load as data). |
 
@@ -243,7 +243,7 @@ Where the build differs from the spec or settles a point the spec left open
 
 | # | Gap | What would settle it |
 | --- | --- | --- |
-| G45-18 | `Account` has no `ParentId` in SalesCompel's catalog, so an Account hierarchy cannot load: the column is a `field-absent` blocker. Campaign hierarchy loads | Add `Account.ParentId` in a later plan |
+| G45-18 | Closed by Plan 57: `Account.ParentId` exists and loads as a deferred self-reference ([record](plan-57-account-hierarchy.md)) | — |
 | G45-19 | LeadStatus prefix `01g` differs from Salesforce `01J` (D45-13) | Migrate seeded prefixes with an ID rewrite |
 | G45-20 | SOQL polymorphic traversal (for example `Attachment.Parent.Name`) is unsupported | Polymorphic parent paths in the SOQL engine |
 | G45-21 | `Attachment.IsPrivate` is stored, not enforced. An Attachment's create needs parent Read while edit and delete need parent Edit; an owner change needs only parent Edit | Observe Salesforce's rules and enforce them |
