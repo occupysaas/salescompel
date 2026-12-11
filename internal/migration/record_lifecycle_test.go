@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -72,7 +73,12 @@ func TestRecordLifecycleUpgrade(t *testing.T) {
 	for _, o := range objects {
 		live, bin := pgx.Identifier{o.Schema, o.Table}.Sanitize(), pgx.Identifier{"sc_bin", o.Table}.Sanitize()
 		want := append(columns(live), "deleted_date timestamp with time zone", "deleted_by_id character varying(18)", "delete_root character varying(18)", "restore_links jsonb")
-		if got := columns(bin); !reflect.DeepEqual(got, want) {
+		// Plan 54 appends currency_iso_code to live and bin tables of upgraded
+		// tenants, so positions differ; the bin copy names its columns.
+		got := columns(bin)
+		sort.Strings(got)
+		sort.Strings(want)
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s bin columns %v, want %v", o.Name, got, want)
 		}
 		var fks []string

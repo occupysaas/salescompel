@@ -140,11 +140,12 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 // users. Name, alias and email come from the username, settings from the
 // org defaults. The transaction's tenant is already set (SeedTenant).
 func createSetupUser(ctx context.Context, tx pgx.Tx, id, tenant, profile string) error {
-	tag, e := tx.Exec(ctx, `INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key)
+	tag, e := tx.Exec(ctx, `INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key,default_currency_iso_code)
 		SELECT u.id,u.tenant_id,u.username,lower(u.username COLLATE "C"),
 			left(coalesce(nullif(split_part(u.username,'@',1),''),u.username),80),
 			left(coalesce(nullif(split_part(u.username,'@',1),''),u.username),8),
-			u.username,p.id,s.time_zone_sid_key,s.default_locale_sid_key,s.language_locale_key,'UTF-8'
+			u.username,p.id,s.time_zone_sid_key,s.default_locale_sid_key,s.language_locale_key,'UTF-8',
+			CASE WHEN s.multi_currency THEN s.currency_iso_code END
 		FROM public.users u JOIN sc_setup.profiles p ON p.tenant_id=u.tenant_id AND p.name=$3
 		JOIN sc_catalog.settings s ON s.tenant_id=u.tenant_id
 		WHERE u.id=$1 AND u.tenant_id=$2`, id, tenant, profile)

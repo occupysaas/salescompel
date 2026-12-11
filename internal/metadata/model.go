@@ -135,8 +135,12 @@ type Snapshot struct {
 	Tenant   string
 	Revision int64
 	Currency string
-	Objects  []Object
-	Stored   []StoredField
+	// MultiCurrency is the tenant's multi-currency switch; Currencies holds
+	// its CurrencyType rows when it is on (docs/compat D54-01 to D54-03).
+	MultiCurrency bool
+	Currencies    []Currency
+	Objects       []Object
+	Stored        []StoredField
 }
 
 func (o Object) TableSQL() string { return pgx.Identifier{o.Schema, o.Table}.Sanitize() }

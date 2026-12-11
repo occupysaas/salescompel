@@ -213,9 +213,11 @@ func SetCurrency(ctx context.Context, p *pgxpool.Pool, tenant, code string) erro
 		return errors.New("currency must be a three-letter uppercase ISO 4217 code")
 	}
 	return ownerTx(ctx, p, tenant, func(tx pgx.Tx) error {
-		tag, e := tx.Exec(ctx, "UPDATE sc_catalog.settings SET currency_iso_code=$2 WHERE tenant_id=$1", tenant, code)
+		// The corporate currency can't move once multi-currency is on
+		// (G54-04): records and rates are stated against it.
+		tag, e := tx.Exec(ctx, "UPDATE sc_catalog.settings SET currency_iso_code=$2 WHERE tenant_id=$1 AND (NOT multi_currency OR currency_iso_code=$2)", tenant, code)
 		if e == nil && tag.RowsAffected() != 1 {
-			e = errors.New("tenant is not provisioned")
+			e = errors.New("tenant is not provisioned, or has multi-currency on and can't change its corporate currency")
 		}
 		return e
 	})

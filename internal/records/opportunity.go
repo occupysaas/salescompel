@@ -237,8 +237,8 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 		return dbError(err)
 	}
 	_, err = db.Exec(ctx, `INSERT INTO public.opportunity_history
- (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,last_modified_by_id,created_date)
- SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,coalesce($5,last_modified_by_id),coalesce($5,last_modified_by_id),now()
+ (tenant_id,id,opportunity_id,stage_name,amount,probability,close_date,forecast_category,created_by_id,last_modified_by_id,created_date,currency_iso_code)
+ SELECT tenant_id,$3,id,stage_name,amount,probability,close_date,$4,coalesce($5,last_modified_by_id),coalesce($5,last_modified_by_id),now(),currency_iso_code
  FROM public.opportunities WHERE tenant_id=$1 AND id=$2`, p.Tenant, id, historyID, code, actor)
 	return dbError(err)
 }

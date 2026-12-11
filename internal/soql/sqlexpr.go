@@ -109,6 +109,9 @@ func (c *compiler) valueSQL(v BoundValue, root string) (string, error) {
 	if v.Func != "" {
 		return c.funcExpr(owner, v), nil
 	}
+	if v.Corporate {
+		return corporateSQL(owner, v.Field), nil
+	}
 	return owner + "." + pgx.Identifier{v.Field.Column}.Sanitize(), nil
 }
 

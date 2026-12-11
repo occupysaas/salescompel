@@ -190,7 +190,7 @@ func SetupObjects() []Object {
 // don't store; Load applies it.
 var setupFlags = func() map[string]Object {
 	out := map[string]Object{}
-	for _, o := range SetupObjects() {
+	for _, o := range append(SetupObjects(), currencyTypeDefinition()) {
 		out[strings.ToLower(o.Name)] = Object{Createable: o.Createable, Updateable: o.Updateable, Deletable: o.Deletable, Queryable: o.Queryable}
 	}
 	return out
