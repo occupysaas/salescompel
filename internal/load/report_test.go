@@ -107,7 +107,8 @@ func TestReportCountsAddUp(t *testing.T) {
 	res := tt.mustRun(l)
 	r := res.Report
 	countsAddUp(t, r)
-	want := map[string]int64{"records Account 1": 4, "records Campaign 1": 4, "references Campaign 2": 4, "files Attachment 1": 2}
+	// Account has a references pass since Plan 57 gave it ParentId.
+	want := map[string]int64{"records Account 1": 4, "references Account 2": 4, "records Campaign 1": 4, "references Campaign 2": 4, "files Attachment 1": 2}
 	if len(r.Objects) != len(want) {
 		t.Fatalf("objects %+v", r.Objects)
 	}

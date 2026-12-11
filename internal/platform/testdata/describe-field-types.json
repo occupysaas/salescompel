@@ -924,6 +924,41 @@
    "unique": false,
    "updateable": true
   },
+  "ParentId": {
+   "autoNumber": false,
+   "calculated": false,
+   "cascadeDelete": false,
+   "compoundFieldName": null,
+   "createable": true,
+   "defaultValue": null,
+   "defaultedOnCreate": false,
+   "dependentPicklist": false,
+   "digits": 0,
+   "externalId": false,
+   "filterable": true,
+   "groupable": true,
+   "htmlFormatted": false,
+   "label": "Parent Account ID",
+   "length": 18,
+   "name": "ParentId",
+   "nameField": false,
+   "nillable": true,
+   "picklistValues": [],
+   "precision": 0,
+   "referenceTo": [
+    "Account"
+   ],
+   "relationshipName": "Parent",
+   "relationshipOrder": null,
+   "restrictedDelete": false,
+   "restrictedPicklist": false,
+   "scale": 0,
+   "soapType": "tns:ID",
+   "sortable": true,
+   "type": "reference",
+   "unique": false,
+   "updateable": true
+  },
   "Phone": {
    "autoNumber": false,
    "calculated": false,
@@ -1305,6 +1340,14 @@
    "updateable": true
   },
   "childRelationships": [
+   {
+    "cascadeDelete": false,
+    "childSObject": "Account",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "ChildAccounts",
+    "restrictedDelete": false
+   },
    {
     "cascadeDelete": true,
     "childSObject": "Attachment",
