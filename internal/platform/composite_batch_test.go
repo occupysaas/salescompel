@@ -229,3 +229,38 @@ func TestCompositeBatchCollectionsAllOrNone(t *testing.T) {
 		t.Fatal("rows after all-or-none collections failure")
 	}
 }
+
+// A planning error passed straight to executeBatch, past the decoder, is the
+// request error itself: 400 INVALID_COMPOSITE_REQUEST, no request transaction
+// is begun and nothing is written. spec: Plan 51, Decision 4
+func TestCompositeBatchPlanningError(t *testing.T) {
+	s := testStore(t)
+	a, _ := principals(t, s)
+	ctx := context.Background()
+	one := decodeBatch(t, false, accountItem("P51 bplan")).BatchRequests[0]
+	over := make([]CompositeSubrequest, maxBatchSubrequests+1)
+	for i := range over {
+		over[i] = one
+		over[i].ReferenceID = "b" + strconv.Itoa(i)
+	}
+	dup := []CompositeSubrequest{one, one}
+	for name, subs := range map[string][]CompositeSubrequest{"empty": {}, "over limit": over, "duplicate id": dup} {
+		begun := false
+		var res CompositeBatchResponse
+		err := s.within(ctx, a, func(st *Store, p Principal) error {
+			var e error
+			res, e = executeBatch(ctx, st, p, CompositeBatchRequest{BatchRequests: subs}, func(ctx context.Context) (pgx.Tx, error) {
+				begun = true
+				return st.begin(ctx)
+			})
+			return e
+		})
+		var api *APIError
+		if !errors.As(err, &api) || api.Status != 400 || api.Code != "INVALID_COMPOSITE_REQUEST" || begun || len(res.Results) != 0 {
+			t.Fatalf("%s: %v begun=%v %+v", name, err, begun, res)
+		}
+	}
+	if countNamed(t, s, a, "P51 bplan") != 0 {
+		t.Fatal("planning error wrote a row")
+	}
+}
