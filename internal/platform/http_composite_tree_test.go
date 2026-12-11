@@ -48,12 +48,14 @@ func TestTreePlanning(t *testing.T) {
 		flat = append(flat, node("Account", id, ""))
 		ids = append(ids, id)
 	}
-	six := ""
+	five, six := "", ""
 	for _, n := range []string{"One", "Two", "Three", "Four", "Five"} {
+		five = six
 		six += rel(n+"Children", node(n, n, ""))
 	}
-	deep := a
+	depthFive, deep := "", a
 	for i := range 5 {
+		depthFive = deep
 		deep = node("Account", fmt.Sprintf("p%d", i), rel("AccountChildren", deep))
 	}
 	for _, tc := range []struct {
@@ -75,6 +77,12 @@ func TestTreePlanning(t *testing.T) {
 		{"empty records array", records(node("Account", "a1", rel("Contacts", ""))), "ok", "", []string{"a1"}},
 		{"200 records", records(flat[:200]...), "ok", "", ids[:200]},
 		{"201 records", records(flat...), "rest", "LIMIT_EXCEEDED", nil},
+		{"missing type", records(`{"attributes":{"referenceId":"a1"}}`), "rest", "INVALID_INPUT", nil},
+		{"wrong wrapper", `{"items":[]}`, "rest", "INVALID_INPUT", nil},
+		{"records not array", `{"records":{}}`, "rest", "INVALID_INPUT", nil},
+		{"attributes not object", records(`{"attributes":[]}`), "rest", "INVALID_INPUT", nil},
+		{"five types", records(node("Account", "a1", five)), "ok", "", []string{"a1", "One", "Two", "Three", "Four"}},
+		{"depth five", records(depthFive), "ok", "", []string{"p3", "p2", "p1", "p0", "a1"}},
 		{"six types", records(node("Account", "a1", six)), "rest", "LIMIT_EXCEEDED", nil},
 		{"depth six", records(deep), "rest", "LIMIT_EXCEEDED", nil},
 		{"literal fields", records(`{"attributes":{"type":"account","referenceId":"a1","url":"ignore"},"Description":"@{x.id}","N":9007199254740993}`), "ok", "", []string{"a1"}},
@@ -115,6 +123,12 @@ func TestTreePlanning(t *testing.T) {
 			for i, id := range tc.ids {
 				sub, p := plan.Req.CompositeRequest[i], plan.Plans[i]
 				typ, parent := "Account", ""
+				if tc.name == "five types" && i > 0 {
+					typ, parent = id, "r1"
+				}
+				if tc.name == "depth five" && i > 0 {
+					parent = fmt.Sprintf("r%d", i)
+				}
 				switch id {
 				case "c1":
 					typ, parent = "Contact", "r1"

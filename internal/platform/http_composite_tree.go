@@ -32,7 +32,8 @@ type treeFailure struct {
 }
 type treeResult struct {
 	ReferenceID string      `json:"referenceId"`
-	Errors      []treeError `json:"errors"`
+	ID          string      `json:"id,omitempty"`
+	Errors      []treeError `json:"errors,omitempty"`
 }
 type treeError struct {
 	StatusCode string   `json:"statusCode"`
@@ -91,6 +92,7 @@ func decodeTreeNode(d *json.Decoder) (treeNode, error) {
 	}
 	// Read members in wire order: sibling relationship order determines result order.
 	for d.More() {
+		// The body was validated as JSON, so the next object member starts with a string key.
 		token, _ := d.Token()
 		key := token.(string)
 		if key == "attributes" {
@@ -164,7 +166,7 @@ func treeEntries(roots []treeNode) []treeEntry {
 }
 
 func treeProblem(id, code, message string) treeResult {
-	return treeResult{id, []treeError{{code, message, []string{}}}}
+	return treeResult{ReferenceID: id, Errors: []treeError{{code, message, []string{}}}}
 }
 
 func planTree(snap metadata.Snapshot, object, version string, roots []treeNode, p Principal) (treePlan, *treeFailure, error) {
