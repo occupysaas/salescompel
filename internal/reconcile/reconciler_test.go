@@ -49,6 +49,10 @@ func (tt *testTenant) loadFixture(input string) load.Result {
 }
 
 func fixture(t *testing.T, name string) (*testTenant, Options, load.Result) {
+	return fixtureInput(t, fixtureZip(t, name))
+}
+
+func fixtureInput(t *testing.T, input string) (*testTenant, Options, load.Result) {
 	tt := newTestTenant(t)
 	records.SetBlobStore(files.NewPostgres(tt.pool))
 	t.Cleanup(func() { records.SetBlobStore(nil) })
@@ -65,7 +69,6 @@ func fixture(t *testing.T, name string) (*testTenant, Options, load.Result) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := fixtureZip(t, name)
 	return tt, Options{Tenant: tt.tenant, Inputs: []string{input}, Out: t.TempDir()}, tt.loadFixture(input)
 }
 

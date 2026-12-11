@@ -179,6 +179,11 @@ func TestExportBundle(t *testing.T) {
 	o.Extract.RetrievePoll = 100 * time.Millisecond
 	other := dryTenant(t, f.s)
 	f.exec("INSERT INTO sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status) VALUES('existing',$1,'retrieve','fixture','InProgress')", other.Tenant)
+	waiting := dryTenant(t, f.s)
+	f.exec("INSERT INTO sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status) VALUES('waiting',$1,'retrieve','fixture','Pending')", waiting.Tenant)
+	t.Cleanup(func() {
+		f.s.pool.Exec(context.Background(), "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id IN ($1,$2)", other.Tenant, waiting.Tenant)
+	})
 	lock, err := f.s.pool.Acquire(f.ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -228,6 +233,12 @@ func TestExportBundle(t *testing.T) {
 	var status string
 	if err := f.s.pool.QueryRow(f.ctx, "SELECT status FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND id='existing'", other.Tenant).Scan(&status); err != nil || status != "InProgress" {
 		t.Fatalf("other tenant job: %s, %v", status, err)
+	}
+	if err := f.s.pool.QueryRow(f.ctx, "SELECT status FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND id='waiting'", waiting.Tenant).Scan(&status); err != nil || status != "Pending" {
+		t.Fatalf("other tenant pending job: %s, %v", status, err)
+	}
+	if n := f.count("SELECT count(*) FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status IN ('Pending','InProgress')"); n != 0 {
+		t.Fatalf("export left %d of its own jobs unfinished", n)
 	}
 	if sum.Components == 0 {
 		t.Fatal("missing metadata")

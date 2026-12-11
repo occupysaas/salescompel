@@ -6,10 +6,12 @@
   and their source ID mappings stay behind. Keep original migration inputs
   and reports if you need that provenance.
 - OpportunityHistory is exported and loads as data. Other history, feed
-  and share objects are skipped; the manifest lists each skipped object that
-  the API describes as `inaccessible`, and the export check does not report
-  share objects. Passwords, login methods, OAuth
-  tokens and secrets are excluded. Arrange access separately on the destination.
+  and share objects are skipped, and the manifest lists each skipped object
+  that the API offers as `inaccessible`. The API offers a share object only
+  while its record object's org-wide default is Private or Public Read Only.
+  Manual shares never travel, and the export check does not report share
+  objects. Passwords, login methods, OAuth tokens and secrets are excluded.
+  Arrange access separately on the destination.
 - Export reads through the API over time. Pause edits if possible. An omitted
   record edited later can appear as an explained change during reconciliation.
   Servers with the same tenant name can generate the same org ID, so check
@@ -32,6 +34,14 @@ Export runs through the platform HTTP handler in process. The acting user
 defaults to the first active System Administrator. Use `--as <username>`
 to select an active user with View All Data or Modify All Data. The CLI
 keeps the export token in memory and revokes it when the command ends.
+The token lasts 24 hours, because the export cannot refresh it. An export
+that runs longer fails with "the source session expired or the access token
+is invalid; sign in again and rerun" and keeps no partial output.
+
+An export with metadata runs the tenant's metadata jobs in process, its own
+retrieve job and any job already queued for the tenant. It never touches
+another tenant's jobs. When the extraction ends, the export lets a running
+job finish before it exits.
 
 API version defaults to 65.0. Select another with `--api-version`.
 Use `--objects A,B` to select data objects, `--no-data` or `--no-files` to

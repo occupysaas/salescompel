@@ -15,6 +15,10 @@ import (
 	"salescompel/internal/policy"
 )
 
+// exportTokenTTL covers long exports: the extractor cannot refresh its token.
+// The token never leaves the process and is revoked when the export ends.
+const exportTokenTTL = 24 * time.Hour
+
 var ErrExportUser = errors.New("export requires an active user with View All Data or Modify All Data")
 
 type ExportOptions struct {
@@ -66,7 +70,7 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 	if err != nil {
 		return sum, err
 	}
-	tokens, err := s.IssueTokens(ctx, TokenGrant{ClientID: PlatformCLIClientID, User: u, Scope: "api"}, time.Now(), time.Hour)
+	tokens, err := s.IssueTokens(ctx, TokenGrant{ClientID: PlatformCLIClientID, User: u, Scope: "api"}, time.Now(), exportTokenTTL)
 	if err != nil {
 		return sum, err
 	}
@@ -96,7 +100,13 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 	if o.Extract.NoMetadata {
 		return extract.Run(ctx, c, o.Extract)
 	}
+	// The retrieve job the extractor starts needs a worker. This loop runs
+	// jobs of the exported tenant only, so it never claims another tenant's
+	// job. Once extract.Run returns, the loop stops between jobs: a job in
+	// flight finishes, and only the caller's cancellation interrupts it.
 	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -106,14 +116,23 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 			}
 		}()
 		engine := &metadeploy.Engine{Pool: o.MetadataOperator.pool}
-		for runCtx.Err() == nil {
-			ran, err := engine.RunOnce(runCtx)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-runCtx.Done():
+				return
+			default:
+			}
+			ran, err := engine.RunOnceTenant(runCtx, o.Tenant)
 			if err != nil {
 				cancel(err)
 				return
 			}
 			if !ran {
 				select {
+				case <-stop:
+					return
 				case <-runCtx.Done():
 					return
 				case <-time.After(100 * time.Millisecond):
@@ -121,11 +140,13 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 			}
 		}
 	}()
-	defer func() {
-		cancel(nil)
+	stopWorker := sync.OnceFunc(func() {
+		close(stop)
 		<-done
-	}()
+	})
+	defer stopWorker() // also on a panic, before the token is revoked
 	sum, err = extract.Run(runCtx, c, o.Extract)
+	stopWorker()
 	if cause := context.Cause(runCtx); cause != nil {
 		return sum, cause
 	}

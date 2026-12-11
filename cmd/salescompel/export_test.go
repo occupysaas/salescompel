@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"reflect"
 	"salescompel/internal/extract"
 	"salescompel/internal/platform"
@@ -34,5 +35,16 @@ func TestExportRequiresMigrationURL(t *testing.T) {
 	err := dispatch([]string{"export", "--tenant", "t", "--out", t.TempDir()}, &out)
 	if err == nil || !strings.Contains(err.Error(), "MIGRATION_DATABASE_URL") || !strings.Contains(err.Error(), "--no-metadata") || out.Len() != 0 {
 		t.Fatalf("expected metadata configuration refusal before runtime access, got %v, stdout %q", err, out.String())
+	}
+}
+
+func TestExportSessionExpiredHint(t *testing.T) {
+	var out, progress bytes.Buffer
+	run := func(context.Context, platform.ExportOptions) (extract.Summary, error) {
+		return extract.Summary{}, fmt.Errorf("query Account: %w", extract.ErrUnauthorized)
+	}
+	err := exportCommand([]string{"--tenant", "t", "--out", "dir"}, &out, &progress, run)
+	if err == nil || err.Error() != sessionExpiredHint || out.Len() != 0 {
+		t.Fatalf("expected the session hint, got %v", err)
 	}
 }

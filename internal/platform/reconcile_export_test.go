@@ -167,7 +167,7 @@ type tenantRecords struct {
 	fields map[string][]metadata.Field             // object -> readable fields
 	rows   map[string]map[string]map[string]string // object -> id -> field -> canonical
 	lookup map[string]string                       // user ID -> username without its ".migrated" suffix; pricebook ID -> name
-	blobs  map[string]string                       // ContentVersion ID -> blob SHA-256
+	blobs  map[string]string                       // ContentVersion ID -> blob SHA-256, one per record
 }
 
 func readTenant(t *testing.T, f *loadFixture, objects []string) tenantRecords {
@@ -242,9 +242,10 @@ func readTenant(t *testing.T, f *loadFixture, objects []string) tenantRecords {
 		}
 		return read("ContentVersion", []string{"Id"}, func(_ []sq.BoundColumn, r map[string]any) error {
 			ref, err := ops.BlobRef(f.ctx, "ContentVersion", r["Id"].(string))
-			if err == nil {
-				tr.blobs[r["Id"].(string)] = ref.SHA
+			if err != nil {
+				return fmt.Errorf("ContentVersion %s body: %w", r["Id"], err)
 			}
+			tr.blobs[r["Id"].(string)] = ref.SHA
 			return nil
 		})
 	})
@@ -297,6 +298,9 @@ func TestRoundTripClean(t *testing.T) {
 	}
 	if len(src.blobs) == 0 {
 		t.Fatal("no file bodies in the source tenant")
+	}
+	if len(dst.blobs) != len(src.blobs) {
+		t.Errorf("ContentVersion: %d records in the source, %d in the fresh tenant", len(src.blobs), len(dst.blobs))
 	}
 	for id, sha := range src.blobs {
 		if dst.blobs[id] != sha {

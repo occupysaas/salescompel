@@ -289,6 +289,14 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 				d.Code = CodeDerivedDiffers
 				if missing {
 					d.Code = CodeDerivedChildMissing
+					// The campaign's opportunity totals sum Amount, so the
+					// same missing child explains them (opportunities are
+					// compared before campaigns).
+					if obj == "Opportunity" {
+						if err := c.markMissing(ctx, "Campaign", r); err != nil {
+							return err
+						}
+					}
 				}
 			}
 			d.Fields = []string{field}
@@ -387,12 +395,21 @@ func (c *objectCheck) absent(ctx context.Context, r inputRow, d Difference, binn
 			parentObject = "Campaign"
 		}
 		if parentObject != "" {
-			if parent := sourceKey(fieldCell(c.header, r.cells, parentObject+"Id")); parent != "" {
-				if _, err := c.temp.Exec(ctx, "INSERT INTO reconcile_missing VALUES($1,$2) ON CONFLICT DO NOTHING", parentObject, parent); err != nil {
-					return err
-				}
+			if err := c.markMissing(ctx, parentObject, r); err != nil {
+				return err
 			}
 		}
 	}
 	return c.add(ctx, c.obj.Name, d, found)
+}
+
+// markMissing records that the row's parent lacks an explained child, so the
+// parent's derived differences are derived-child-missing.
+func (c *objectCheck) markMissing(ctx context.Context, parentObject string, r inputRow) error {
+	parent := sourceKey(fieldCell(c.header, r.cells, parentObject+"Id"))
+	if parent == "" {
+		return nil
+	}
+	_, err := c.temp.Exec(ctx, "INSERT INTO reconcile_missing VALUES($1,$2) ON CONFLICT DO NOTHING", parentObject, parent)
+	return err
 }

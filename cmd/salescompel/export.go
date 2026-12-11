@@ -65,6 +65,9 @@ func exportCommand(args []string, stdout, stderr io.Writer, run func(context.Con
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	sum, err := run(ctx, o)
+	if errors.Is(err, extract.ErrUnauthorized) {
+		return errors.New(sessionExpiredHint)
+	}
 	if err != nil {
 		return err
 	}

@@ -263,6 +263,16 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
       before.length > 0 &&
         before.equals(await blobBytes(dest, "Attachment", file, "Body")),
     );
+    // The successful export's token is revoked when the command ends.
+    assert.equal(
+      await scalar(
+        c,
+        base,
+        "SELECT count(*) FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id WHERE u.tenant_id=:'tenant' AND t.client_id='PlatformCLI';",
+        t.id,
+      ),
+      "0",
+    );
     passed("export-roundtrip", "import");
 
     const refused = path("refused");
@@ -288,7 +298,7 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
         c,
         base,
         "SELECT count(*) FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id WHERE u.tenant_id=:'tenant' AND t.client_id='PlatformCLI';",
-        t.id,
+        c.tenants.first,
       ),
       "0",
     );
