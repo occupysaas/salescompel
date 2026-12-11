@@ -33,7 +33,11 @@ type Report = {
   mode: string;
   unexplained: number;
   explained: number;
-  objects: { object: string; explainedCodes: Record<string, number> | null }[];
+  objects: {
+    object: string;
+    codes: Record<string, number> | null;
+    explainedCodes: Record<string, number> | null;
+  }[];
 };
 
 // Read all differences to verify the counted codes and scan the private
@@ -61,8 +65,12 @@ async function check(
   exit(result, [unexplained ? 4 : 0]);
   const json = await readFile(join(out, "reconcile-report.json"), "utf8");
   const report: Report = JSON.parse(json);
-  assert.ok(report.mode === mode);
-  assert.equal(report.unexplained, unexplained);
+  const codes = report.objects
+    .filter((o) => o.codes && Object.keys(o.codes).length)
+    .map((o) => `${o.object} ${JSON.stringify(o.codes)}`)
+    .join("; ");
+  assert.ok(report.mode === mode, `mode ${report.mode}`);
+  assert.equal(report.unexplained, unexplained, `unexplained: ${codes}`);
   const texts = [
     json,
     result.stdout,
@@ -85,9 +93,9 @@ async function check(
         }
       }
     }
-    assert.deepEqual(counts, obj.explainedCodes ?? {});
+    assert.deepEqual(counts, obj.explainedCodes ?? {}, `${obj.object} codes`);
   }
-  assert.equal(total, report.explained);
+  assert.equal(total, report.explained, "explained total");
   assert.ok(
     privateValues.every((v) => texts.every((s) => !s.includes(v))),
     "report contains a record value",
@@ -133,7 +141,27 @@ async function scalar(
   return value;
 }
 
+// reconcileFlows prints its own failure note before rethrowing, as
+// extractFlows does. Notes hold only the stage, exit codes, object names,
+// codes and counts, never record values.
 export async function reconcileFlows(c: GateContext, passed: Passed) {
+  const stage = { name: "setup" };
+  try {
+    await reconcileSteps_(c, passed, stage);
+  } catch (error) {
+    const note = error instanceof Error ? error.message.split("\n")[0] : "";
+    process.stderr.write(
+      `Reconcile step failed at ${stage.name}: ${note.slice(0, 300)}\n`,
+    );
+    throw error;
+  }
+}
+
+async function reconcileSteps_(
+  c: GateContext,
+  passed: Passed,
+  stage: { name: string },
+) {
   const base = await mkdtemp(join(c.scratch, "reconcile-"));
   const path = (name: string) => join(base, name);
   try {
@@ -146,7 +174,9 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
     const account = expected.accounts[0];
     const edited = "Reconciliation fixture edit";
     const values = [account.name, edited];
+    stage.name = "clean check";
     await check(c, t, inputs.clean, path("clean"), "load", 0, extra, values);
+    stage.name = "edit";
     assert.ok(
       (await t.conn.sobject("Account").update({ Id: account.id, Name: edited }))
         .success,
@@ -166,6 +196,7 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
       ),
       "1",
     );
+    stage.name = "edited check";
     const rows = await check(
       c,
       t,
@@ -197,6 +228,7 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
     );
     passed("reconcile-clean", "import");
 
+    stage.name = "export";
     const bundle = path("bundle");
     const runtime = {
       DATABASE_URL: c.env.TEST_RECORDS_URL,
@@ -220,7 +252,9 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
           f.path === "files/" + expected.files.attachmentSha256,
       ),
     );
+    stage.name = "export check";
     await check(c, t, bundle, path("export-check"), "export", 0);
+    stage.name = "restore load";
     const dest = await provisionLoadTenant(c, "E");
     exit(
       await runBinary(c, [
@@ -248,7 +282,9 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
       [0, 4],
     );
     assert.ok((await readReport(path("restored"))).state === "complete");
+    stage.name = "restore check";
     await check(c, dest, bundle, path("restore-check"), "load", 0);
+    stage.name = "round-trip compare";
     for (const a of expected.accounts) {
       const source = await t.conn.sobject("Account").retrieve(a.id);
       const target = await dest.conn.sobject("Account").retrieve(a.id);
@@ -275,6 +311,7 @@ export async function reconcileFlows(c: GateContext, passed: Passed) {
     );
     passed("export-roundtrip", "import");
 
+    stage.name = "refusals";
     const refused = path("refused");
     const refusal = await runBinary(
       c,
