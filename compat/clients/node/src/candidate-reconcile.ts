@@ -103,6 +103,23 @@ async function check(
   return rows;
 }
 
+// libpq expands a connection URL only when it is passed as the database
+// argument, never from PGDATABASE. Split it into the standard variables so
+// the password stays out of argv.
+function pgEnv(url: string): NodeJS.ProcessEnv {
+  const u = new URL(url);
+  const env: NodeJS.ProcessEnv = {
+    PGHOST: decodeURIComponent(u.hostname),
+    PGPORT: u.port || "5432",
+    PGUSER: decodeURIComponent(u.username),
+    PGPASSWORD: decodeURIComponent(u.password),
+    PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
+  };
+  const sslmode = u.searchParams.get("sslmode");
+  if (sslmode) env.PGSSLMODE = sslmode;
+  return env;
+}
+
 // Keep the operator URL in the environment and quote psql variables as SQL literals.
 async function scalar(
   c: GateContext,
@@ -129,7 +146,7 @@ async function scalar(
         file,
       ],
       cwd: base,
-      env: { ...c.env, PGDATABASE: c.database },
+      env: { ...c.env, ...pgEnv(c.database) },
       privateOutput: (stdout) => {
         value = stdout.trim();
       },
