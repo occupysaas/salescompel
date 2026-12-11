@@ -19,10 +19,13 @@ const MaxUploadBytes int64 = 100 << 20
 // later, Go callers (Plan 45). Principals must have their permissions
 // resolved, as the HTTP layer's are. Pool is the records login.
 type Service struct {
-	Pool    *pgxpool.Pool
-	Files   bulkstore.Files
-	Records Records
-	Clock   func() time.Time
+	Pool  *pgxpool.Pool
+	Files bulkstore.Files
+	// SweepBlobs, when set, runs per tenant in Housekeep and returns how many
+	// stored file bodies it deleted.
+	SweepBlobs func(ctx context.Context, tenant string) (int, error)
+	Records    Records
+	Clock      func() time.Time
 	// UploadLimit overrides MaxUploadBytes when set (tests).
 	UploadLimit int64
 	// ListPageSize overrides the job list page size when set (tests).

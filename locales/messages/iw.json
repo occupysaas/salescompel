@@ -304,5 +304,16 @@
   "recycleBin.error.DUPLICATE_VALUE": "כבר קיימת רשומה עם אותו ערך ייחודי.",
   "recycleBin.error.INVALID_ID_FIELD": "רשומה זו אינה בסל המיחזור.",
   "recycleBin.error.SERVER_UNAVAILABLE": "השרת לא הצליח לעבד רשומה זו. נסו שוב.",
-  "recycleBin.error.generic": "לא ניתן היה לעבד רשומה זו."
+  "recycleBin.error.generic": "לא ניתן היה לעבד רשומה זו.",
+  "notes.heading": "הערות וקבצים מצורפים",
+  "notes.title": "כותרת",
+  "notes.type": "סוג",
+  "notes.size": "גודל",
+  "notes.owner": "בעלים",
+  "notes.modified": "שונה לאחרונה",
+  "notes.empty": "אין הערות או קבצים מצורפים.",
+  "notes.note": "הערה",
+  "notes.attachment": "קובץ מצורף",
+  "notes.download": "הורדת {name}",
+  "notes.noteError": "לא ניתן היה לטעון את טקסט ההערה."
 }

@@ -68,16 +68,35 @@ func CreateObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInpu
 }
 func createObjectTx(ctx context.Context, tx pgx.Tx, tenant string, in ObjectInput, name Field, nameColumn string) (Object, error) {
 	var o Object
-	var n int
-	if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_catalog.objects WHERE tenant_id=$1 AND NOT standard", tenant).Scan(&n); e != nil {
+	const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	rows, e := tx.Query(ctx, "SELECT prefix FROM sc_catalog.objects WHERE tenant_id=$1", tenant)
+	if e != nil {
 		return o, e
 	}
-	if n >= 3844 {
+	defer rows.Close() // a Scan error returns early; Close is idempotent
+	used := map[string]bool{}
+	for rows.Next() {
+		var p string
+		if e = rows.Scan(&p); e != nil {
+			return o, e
+		}
+		used[p] = true
+	}
+	rows.Close() // before the next query on tx
+	if e = rows.Err(); e != nil {
+		return o, e
+	}
+	prefix := ""
+	for n := 0; n < 3844 && prefix == ""; n++ {
+		if p := "a" + string(alphabet[n/62]) + string(alphabet[n%62]); !used[p] {
+			prefix = p
+		}
+	}
+	if prefix == "" {
 		return o, errors.New("custom object prefixes exhausted")
 	}
-	const alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	id := randomID()
-	o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: "a" + string(alphabet[n/62]) + string(alphabet[n%62]), Createable: true, Updateable: true, Deletable: true, Queryable: true, Searchable: true, Fields: initialFields(name)}
+	o = Object{ID: id, Tenant: tenant, Name: in.Name, Label: in.Label, PluralLabel: in.PluralLabel, Schema: "sc_records", Table: "o_" + id, Prefix: prefix, Createable: true, Updateable: true, Deletable: true, Queryable: true, Searchable: true, Fields: initialFields(name)}
 	if e := CreateRecordTable(ctx, tx, o, nameColumn+","+ownerColumnSQL); e != nil {
 		return o, e
 	}

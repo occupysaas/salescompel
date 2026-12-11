@@ -16,11 +16,12 @@ import (
 // refuseAuditFields rejects data that names an audit field or IsDeleted
 // (D30-06): one error, every offered name in the order given, nothing is
 // written. Names are listed in sorted order because the request body is
-// decoded into a map before it reaches this package.
-func refuseAuditFields(data map[string]any) error {
+// decoded into a map before it reaches this package. A load-mode create
+// accepts the four creator and modifier fields (loadAuditField).
+func refuseAuditFields(p Principal, data map[string]any, create bool) error {
 	var names []string
 	for k := range data {
-		if metadata.IsAuditField(k) {
+		if metadata.IsAuditField(k) && !(p.Load && create && loadAuditField(k)) {
 			names = append(names, canonicalAuditName(k))
 		}
 	}
@@ -58,15 +59,25 @@ func userValue(user string) any {
 }
 
 // stampCreate adds the creator columns to extra; the timestamp columns take
-// their now() defaults.
-func stampCreate(user string, extra map[string]any) {
-	extra["created_by_id"] = userValue(user)
-	extra["last_modified_by_id"] = userValue(user)
+// their now() defaults. A user column that data supplies (load mode only;
+// Validate refuses it otherwise) keeps the supplied value.
+func stampCreate(user string, extra, data map[string]any) {
+	if _, ok := data["CreatedById"]; !ok {
+		extra["created_by_id"] = userValue(user)
+	}
+	if _, ok := data["LastModifiedById"]; !ok {
+		extra["last_modified_by_id"] = userValue(user)
+	}
 }
 
 // stampUpdate adds the last-modified user to extra and returns the SET
-// clauses for the two timestamps, which move to the transaction time.
-func stampUpdate(user string, extra map[string]any) []string {
+// clauses for the two timestamps, which move to the transaction time. A
+// load-mode update keeps the source's LastModifiedDate and LastModifiedById
+// and moves only SystemModstamp, as a server-side write does (D30-11).
+func stampUpdate(p Principal, user string, extra map[string]any) []string {
+	if p.Load {
+		return []string{"system_modstamp=now()"}
+	}
 	extra["last_modified_by_id"] = userValue(user)
 	return []string{"last_modified_date=now()", "system_modstamp=now()"}
 }

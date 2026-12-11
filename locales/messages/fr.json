@@ -301,5 +301,16 @@
   "recycleBin.error.DUPLICATE_VALUE": "Un enregistrement avec la même valeur unique existe déjà.",
   "recycleBin.error.INVALID_ID_FIELD": "Cet enregistrement n'est pas dans la corbeille.",
   "recycleBin.error.SERVER_UNAVAILABLE": "Le serveur n'a pas pu traiter cet enregistrement. Veuillez réessayer.",
-  "recycleBin.error.generic": "Cet enregistrement n'a pas pu être traité."
+  "recycleBin.error.generic": "Cet enregistrement n'a pas pu être traité.",
+  "notes.heading": "Notes et pièces jointes",
+  "notes.title": "Titre",
+  "notes.type": "Type",
+  "notes.size": "Taille",
+  "notes.owner": "Propriétaire",
+  "notes.modified": "Dernière modification",
+  "notes.empty": "Aucune note ni pièce jointe.",
+  "notes.note": "Note",
+  "notes.attachment": "Pièce jointe",
+  "notes.download": "Télécharger {name}",
+  "notes.noteError": "Le texte de la note n'a pas pu être chargé."
 }

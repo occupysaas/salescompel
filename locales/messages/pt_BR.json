@@ -301,5 +301,16 @@
   "recycleBin.error.DUPLICATE_VALUE": "Já existe um registro com o mesmo valor único.",
   "recycleBin.error.INVALID_ID_FIELD": "Este registro não está na Lixeira.",
   "recycleBin.error.SERVER_UNAVAILABLE": "O servidor não conseguiu processar este registro. Tente novamente.",
-  "recycleBin.error.generic": "Este registro não pôde ser processado."
+  "recycleBin.error.generic": "Este registro não pôde ser processado.",
+  "notes.heading": "Notas e anexos",
+  "notes.title": "Título",
+  "notes.type": "Tipo",
+  "notes.size": "Tamanho",
+  "notes.owner": "Proprietário",
+  "notes.modified": "Última modificação",
+  "notes.empty": "Nenhuma nota ou anexo.",
+  "notes.note": "Nota",
+  "notes.attachment": "Anexo",
+  "notes.download": "Baixar {name}",
+  "notes.noteError": "Não foi possível carregar o texto da nota."
 }

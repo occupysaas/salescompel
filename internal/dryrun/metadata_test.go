@@ -180,6 +180,27 @@ func TestFieldDefinitions(t *testing.T) {
 	}
 }
 
+// A custom object's Name column comes from its nameField, so an export of an
+// object the metadata would create is not reported as field-absent.
+func TestCustomObjectNameFromNameField(t *testing.T) {
+	obj := stored(t, "CustomObject", "Probe__c", `<CustomObject><nameField><label>Probe Name</label><type>Text</type></nameField></CustomObject>`)
+	obj.Outcome = metadeploy.OutcomeApplied
+	auto := stored(t, "CustomObject", "Auto__c", `<CustomObject><nameField><label>No</label><type>AutoNumber</type></nameField></CustomObject>`)
+	auto.Outcome = metadeploy.OutcomeApplied
+	none := stored(t, "CustomObject", "None__c", "<CustomObject/>")
+	none.Outcome = metadeploy.OutcomeApplied
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{obj, auto, none}}, nil, "", nil)
+	if n := v.Objects["probe__c"]["name"]; n.Name != "Name" || n.Type != "Text" || n.Length != 80 {
+		t.Fatalf("Text name = %+v", n)
+	}
+	if n := v.Objects["auto__c"]["name"]; n.Type != "AutoNumber" {
+		t.Fatalf("AutoNumber name = %+v", n)
+	}
+	if _, ok := v.Objects["none__c"]["name"]; ok {
+		t.Fatal("an object without a nameField got a Name")
+	}
+}
+
 // classifyZip runs SplitCode and the engine's manifest filter, then builds a
 // CheckResult the way Check does for failures.
 func classifyZip(t *testing.T, files map[string]string) MetadataView {

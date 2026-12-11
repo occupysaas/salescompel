@@ -12,7 +12,11 @@ func normalizeReferences(p Principal, object string, data map[string]any) (map[s
 			return nil, err
 		}
 		if s, ok := v.(string); ok && s != "" && f.Type == "reference" {
-			normalized, err := normalizeID(p, f.ReferenceTo[0], s)
+			target := f.ReferenceTo[0]
+			if o, found := p.Catalog.ReferenceTarget(f, s); found {
+				target = o.Name // a polymorphic lookup takes its ID's object
+			}
+			normalized, err := normalizeID(p, target, s)
 			if err != nil {
 				return nil, &APIError{Status: 400, Code: "MALFORMED_ID", Message: "Invalid reference ID", Fields: []string{f.Name}}
 			}

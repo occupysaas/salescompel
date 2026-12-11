@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/files"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
@@ -118,6 +119,7 @@ func num(v string) json.Number { return json.Number(v) }
 // target is one record to delete and the parent whose child subquery lists it.
 type target struct {
 	data                      func(token string) map[string]any
+	make                      func(token string) string // a record not created directly
 	parent, parentID, through string
 }
 
@@ -169,6 +171,27 @@ func TestDeletedInvisible(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets["Probe__c"] = target{data: func(s string) map[string]any { return map[string]any{"Name": s} }}
+	// Files (Plan 45): an attachment and a link on the account; a document
+	// comes with its first version.
+	records.SetBlobStore(files.NewPostgres(r.pool))
+	t.Cleanup(func() { records.SetBlobStore(nil) })
+	document := func(title string) string {
+		version := r.create("ContentVersion", map[string]any{"Title": title, "PathOnClient": "f.txt", "VersionData": "Zg=="})
+		var doc string
+		r.within(func(tx pgx.Tx, _ *records.Tx, _ policy.ExecutionContext, _ metadata.Snapshot) {
+			if err := tx.QueryRow(r.ctx, "SELECT content_document_id FROM public.content_versions WHERE tenant_id=$1 AND id=$2", r.p.Tenant, version).Scan(&doc); err != nil {
+				t.Fatal(err)
+			}
+		})
+		return doc
+	}
+	linked := document("Linked")
+	targets["Attachment"] = target{data: func(s string) map[string]any { return map[string]any{"Name": s, "ParentId": account, "Body": "Zg=="} }, parent: "Account", parentID: account, through: "ParentId"}
+	targets["ContentDocument"] = target{make: document}
+	targets["ContentDocumentLink"] = target{data: func(string) map[string]any {
+		return map[string]any{"ContentDocumentId": linked, "LinkedEntityId": account}
+	},
+		parent: "Account", parentID: account, through: "LinkedEntityId"}
 	var snap metadata.Snapshot
 	r.within(func(_ pgx.Tx, _ *records.Tx, _ policy.ExecutionContext, s metadata.Snapshot) { snap = s })
 	for _, o := range snap.Objects {
@@ -182,7 +205,12 @@ func TestDeletedInvisible(t *testing.T) {
 		}
 		t.Run(o.Name, func(t *testing.T) {
 			token := "Gone" + strings.ToLower(o.Prefix) + fmt.Sprint(time.Now().UnixNano()%1e6)
-			id := r.create(o.Name, tc.data(token))
+			var id string
+			if tc.make != nil {
+				id = tc.make(token)
+			} else {
+				id = r.create(o.Name, tc.data(token))
+			}
 			r.within(func(tx pgx.Tx, rt *records.Tx, _ policy.ExecutionContext, _ metadata.Snapshot) {
 				if err := recentviews.RecordViews(r.ctx, tx, r.p.Tenant, r.p.User, o.ID, []string{id}); err != nil {
 					t.Fatal(err)

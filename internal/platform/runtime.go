@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/files"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -91,6 +92,7 @@ func OpenRuntime(ctx context.Context, c StoreConfig) (*Store, error) {
 		a.Close()
 		return nil, errors.New("record and identity logins must differ")
 	}
+	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
 	return &Store{pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 func (s *Store) authPool() *pgxpool.Pool {

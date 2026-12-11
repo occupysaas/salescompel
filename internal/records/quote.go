@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	registerHook("Quote", Hook{Before: withoutExtra(quoteBefore), After: quoteAfter, BeforeDelete: quoteBeforeDelete})
+	registerHook("Quote", Hook{Before: withoutExtra(quoteBefore), After: quoteAfter, BeforeDelete: quoteBeforeDelete, Load: LoadDefer})
 }
 
 // The opportunity lookup is immutable, so we can discover it before taking
@@ -105,12 +105,15 @@ func quoteBookMatchesOpportunity(book any, parentBook *string, lines bool) error
 }
 
 func quoteAfter(ctx context.Context, db database, p Principal, op, id string, before, after map[string]any) error {
-	if after["IsSyncing"] == true && before["Pricebook2Id"] != after["Pricebook2Id"] {
+	if after["IsSyncing"] == true && before["Pricebook2Id"] != after["Pricebook2Id"] && !p.Load {
 		if _, err := db.Exec(ctx, "UPDATE public.opportunities SET pricebook2_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id=$2", p.Tenant, after["OpportunityId"], after["Pricebook2Id"]); err != nil {
 			return dbError(err)
 		}
 	}
 	if op == "create" || before["Tax"] != after["Tax"] || before["ShippingHandling"] != after["ShippingHandling"] {
+		if deferDerived(ctx, p, "Quote", id) {
+			return nil
+		}
 		return recomputeQuote(ctx, db, p, id)
 	}
 	return nil

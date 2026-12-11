@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	registerHook("CampaignMember", Hook{Before: campaignMemberBefore, After: campaignMemberAfter, AfterDelete: recountCampaignDelete})
+	registerHook("CampaignMember", Hook{Before: campaignMemberBefore, After: campaignMemberAfter, AfterDelete: recountCampaignDelete, Load: LoadDefer})
 }
 func campaignMemberBefore(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
 	campaign, _ := data["CampaignId"].(string)
@@ -84,5 +84,8 @@ func campaignMemberBefore(ctx context.Context, db database, p Principal, op, id 
 }
 
 func campaignMemberAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
+	if campaign, _ := data["CampaignId"].(string); deferDerived(ctx, p, "Campaign", campaign) {
+		return nil
+	}
 	return recountCampaignDelete(ctx, db, p, id, data)
 }

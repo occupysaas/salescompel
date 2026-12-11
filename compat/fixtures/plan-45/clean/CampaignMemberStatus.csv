@@ -1,0 +1,3 @@
+Id,CampaignId,Label,IsDefault,HasResponded
+01YMS00000000012AA,701CP0000000003YAA,Invited,true,false
+01YMS00000000022AA,701CP0000000003YAA,Attended,false,true

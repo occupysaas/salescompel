@@ -1141,6 +1141,746 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/Attachment/{recordId}/Body:
+    get:
+      operationId: candidateDownloadAttachmentBody
+      x-source: observed
+      description: "The raw bytes of the file. The Content-Type is the record's ContentType, or the literal application/octetstream (sic) when it has none, which is the media type listed here; X-Content-Type-Options is nosniff; no Content-Disposition. A record the caller cannot read answers NOT_FOUND like a record GET. Observed in Plan 45 (docs/compat/plan-45-data-load.md)."
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octetstream:
+              schema:
+                $ref: "#/components/schemas/BinaryContent"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/ContentVersion/{recordId}/VersionData:
+    get:
+      operationId: candidateDownloadContentVersionData
+      x-source: observed
+      description: "The raw bytes of the file. The Content-Type is the record's ContentType, or the literal application/octetstream (sic) when it has none, which is the media type listed here; X-Content-Type-Options is nosniff; no Content-Disposition. A record the caller cannot read answers NOT_FOUND like a record GET. Observed in Plan 45 (docs/compat/plan-45-data-load.md)."
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: File bytes
+          content:
+            application/octetstream:
+              schema:
+                $ref: "#/components/schemas/BinaryContent"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/Attachment:
+    post:
+      operationId: candidateCreateAttachment
+      x-source: observed
+      description: "Create with a JSON body. The file body is a base64 string; invalid base64 answers INVALID_FIELD. Multipart create is not built and answers 415 UNSUPPORTED_MEDIA_TYPE (gap G45-04, G45-17)."
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentCreate"
+  /services/data/v65.0/sobjects/ContentVersion:
+    post:
+      operationId: candidateCreateContentVersion
+      x-source: observed
+      description: "Create with a JSON body. The file body is a base64 string; invalid base64 answers INVALID_FIELD. Multipart create is not built and answers 415 UNSUPPORTED_MEDIA_TYPE (gap G45-04, G45-17)."
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentVersionCreate"
+  /services/data/v65.0/sobjects/Attachment/describe:
+    get:
+      operationId: candidateDescribeAttachment
+      x-source: observed
+      description: "Describe of a file object (Plan 45); blob fields describe as base64."
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/Attachment/{recordId}:
+    get:
+      operationId: candidateReadAttachment
+      x-source: observed
+      description: "Record read. Blob fields (Body, VersionData) are not in the JSON; they stream from their own path."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown or unreadable names return 400 INVALID_FIELD.
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    patch:
+      operationId: candidateUpdateAttachment
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileObjectPatch"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    delete:
+      operationId: candidateDeleteAttachment
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+  /services/data/v65.0/sobjects/ContentDocument/describe:
+    get:
+      operationId: candidateDescribeContentDocument
+      x-source: observed
+      description: "Describe of a file object (Plan 45); blob fields describe as base64."
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/ContentDocument/{recordId}:
+    get:
+      operationId: candidateReadContentDocument
+      x-source: observed
+      description: "Record read. Blob fields (Body, VersionData) are not in the JSON; they stream from their own path."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown or unreadable names return 400 INVALID_FIELD.
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    patch:
+      operationId: candidateUpdateContentDocument
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileObjectPatch"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    delete:
+      operationId: candidateDeleteContentDocument
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+  /services/data/v65.0/sobjects/ContentVersion/describe:
+    get:
+      operationId: candidateDescribeContentVersion
+      x-source: observed
+      description: "Describe of a file object (Plan 45); blob fields describe as base64."
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/ContentVersion/{recordId}:
+    get:
+      operationId: candidateReadContentVersion
+      x-source: observed
+      description: "Record read. Blob fields (Body, VersionData) are not in the JSON; they stream from their own path."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown or unreadable names return 400 INVALID_FIELD.
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    patch:
+      operationId: candidateUpdateContentVersion
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileObjectPatch"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    delete:
+      operationId: candidateDeleteContentVersion
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+  /services/data/v65.0/sobjects/ContentDocumentLink/describe:
+    get:
+      operationId: candidateDescribeContentDocumentLink
+      x-source: observed
+      description: "Describe of a file object (Plan 45); blob fields describe as base64."
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ObjectDescribe"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/ContentDocumentLink/{recordId}:
+    get:
+      operationId: candidateReadContentDocumentLink
+      x-source: observed
+      description: "Record read. Blob fields (Body, VersionData) are not in the JSON; they stream from their own path."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: string
+            minLength: 1
+          description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown or unreadable names return 400 INVALID_FIELD.
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    patch:
+      operationId: candidateUpdateContentDocumentLink
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileObjectPatch"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+    delete:
+      operationId: candidateDeleteContentDocumentLink
+      x-source: observed
+      responses:
+        "204":
+          description: No content
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      parameters:
+        - name: recordId
+          description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+  /services/data/v65.0/sobjects/ContentDocumentLink:
+    post:
+      operationId: candidateCreateContentDocumentLink
+      x-source: observed
+      description: "Link a document to a record."
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentDocumentLinkCreate"
   /services/Soap/u/65.0:
     post:
       operationId: candidatePartnerSoap
@@ -11131,6 +11871,10 @@ components:
               - $ref: "#/components/schemas/ObjectPermissionsProjection"
               - $ref: "#/components/schemas/FieldPermissionsProjection"
               - $ref: "#/components/schemas/PermissionSetAssignmentProjection"
+              - $ref: "#/components/schemas/AttachmentProjection"
+              - $ref: "#/components/schemas/ContentDocumentProjection"
+              - $ref: "#/components/schemas/ContentVersionProjection"
+              - $ref: "#/components/schemas/ContentDocumentLinkProjection"
               - $ref: "#/components/schemas/DynamicProjection"
               - $ref: "#/components/schemas/AggregateResult"
         nextRecordsUrl:
@@ -11243,7 +11987,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -11509,6 +12253,7 @@ components:
             - url
             - reference
             - address
+            - base64
         soapType:
           enum:
             - tns:ID
@@ -11519,6 +12264,7 @@ components:
             - xsd:dateTime
             - xsd:boolean
             - urn:address
+            - xsd:base64Binary
         nillable:
           type: boolean
         createable:
@@ -11712,7 +12458,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -18771,6 +19517,173 @@ components:
     CsvDocument:
       type: string
       description: CSV text, UTF-8, with the job's delimiter and line ending.
+    BinaryContent:
+      type: string
+      description: Raw file bytes.
+    AttachmentCreate:
+      type: object
+      additionalProperties: false
+      required: [Name, ParentId, Body]
+      properties:
+        Name:
+          type: string
+        ParentId:
+          type: string
+        Body:
+          type: string
+          description: base64 of the file content.
+        ContentType:
+          type: string
+        Description:
+          type: string
+        IsPrivate:
+          type: boolean
+        OwnerId:
+          type: string
+    ContentVersionCreate:
+      type: object
+      additionalProperties: false
+      required: [PathOnClient, VersionData]
+      properties:
+        Title:
+          type: string
+        PathOnClient:
+          type: string
+        VersionData:
+          type: string
+          description: base64 of the file content.
+        ContentDocumentId:
+          type: string
+        FirstPublishLocationId:
+          type: string
+        ReasonForChange:
+          type: string
+        OwnerId:
+          type: string
+    AttachmentAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: Attachment
+        url:
+          type: string
+    AttachmentProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/AttachmentAttributes"
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      patternProperties:
+        ^(?!attributes$|Id$)[A-Za-z][A-Za-z0-9_]*$:
+          anyOf:
+            - $ref: "#/components/schemas/CompositeValue"
+            - $ref: "#/components/schemas/ParentObject1"
+    ContentDocumentAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: ContentDocument
+        url:
+          type: string
+    ContentDocumentProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/ContentDocumentAttributes"
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      patternProperties:
+        ^(?!attributes$|Id$)[A-Za-z][A-Za-z0-9_]*$:
+          anyOf:
+            - $ref: "#/components/schemas/CompositeValue"
+            - $ref: "#/components/schemas/ParentObject1"
+    ContentVersionAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: ContentVersion
+        url:
+          type: string
+    ContentVersionProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/ContentVersionAttributes"
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      patternProperties:
+        ^(?!attributes$|Id$)[A-Za-z][A-Za-z0-9_]*$:
+          anyOf:
+            - $ref: "#/components/schemas/CompositeValue"
+            - $ref: "#/components/schemas/ParentObject1"
+    ContentDocumentLinkAttributes:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          const: ContentDocumentLink
+        url:
+          type: string
+    ContentDocumentLinkProjection:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: "#/components/schemas/ContentDocumentLinkAttributes"
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+      patternProperties:
+        ^(?!attributes$|Id$)[A-Za-z][A-Za-z0-9_]*$:
+          anyOf:
+            - $ref: "#/components/schemas/CompositeValue"
+            - $ref: "#/components/schemas/ParentObject1"
+    FileObjectPatch:
+      type: object
+      additionalProperties: false
+      properties: {}
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*$:
+          $ref: "#/components/schemas/CompositeScalar"
+    ContentDocumentLinkCreate:
+      type: object
+      additionalProperties: false
+      required: [ContentDocumentId, LinkedEntityId]
+      properties:
+        ContentDocumentId:
+          type: string
+        LinkedEntityId:
+          type: string
+        ShareType:
+          type: string
+        Visibility:
+          type: string
     BulkMultipartCreate:
       type: string
       description: multipart/form-data with the part job (application/json, a JobCreateRequest) followed by the part content (text/csv) (D32-01).

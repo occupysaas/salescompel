@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	"salescompel/internal/bulk"
+	"salescompel/internal/files"
 	"salescompel/internal/policy"
+	"salescompel/internal/records"
 )
 
 // OpenBulkWorker opens the records login alone, with serve's checks, as the
@@ -19,6 +21,9 @@ func OpenBulkWorker(ctx context.Context, recordsURL string, n int) (*Store, erro
 	if e != nil {
 		return nil, e
 	}
+	// File bodies: a standalone worker needs a store; under serve the request
+	// pool's store stays, so downloads never borrow worker connections.
+	records.SetBlobStoreIfUnset(files.NewPostgres(r))
 	return &Store{pool: r, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 

@@ -82,6 +82,12 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if metadata.IsFileObject(obj.Name) {
+		if s.p.Perms.Bypass(obj.Name, level != LevelRead) {
+			return ""
+		}
+		return s.fileClause(alias, obj, level, depth)
+	}
 	if policy.CampaignChild(obj.Name) {
 		parent := func(name, col string, l Level) string {
 			o, ok := s.object(name)

@@ -80,6 +80,12 @@ func (p Permissions) Object(object string) ObjectAccess {
 	if metadata.IsSetupObject(object) {
 		return setupObjectAccess(p.system, object)
 	}
+	if metadata.IsFileObject(object) {
+		// Files take no object permissions: every API user may work with
+		// them, and record access follows the parent or linked records.
+		api := p.system.APIEnabled || p.system.ViewAllData
+		return ObjectAccess{Read: api, Create: api, Edit: api, Delete: api, ViewAll: p.system.ViewAllData}
+	}
 	a := p.objects[object]
 	if p.system.ViewAllData {
 		a.Read, a.ViewAll = true, true
@@ -139,8 +145,8 @@ func (p Permissions) FieldRead(object string, f metadata.Field) bool {
 	if !o.Read {
 		return false
 	}
-	// Setup-object fields have no field-level security.
-	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) {
+	// Setup-object and file fields have no field-level security.
+	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) {
 		return true
 	}
 	return p.fields[fieldKey(object, f)].Read
@@ -152,7 +158,7 @@ func (p Permissions) FieldEdit(object string, f metadata.Field) bool {
 	if !(o.Create || o.Edit) || !(f.Createable || f.Updateable) {
 		return false
 	}
-	if !Permissionable(f) || p.system.ModifyAllData {
+	if !Permissionable(f) || p.system.ModifyAllData || metadata.IsFileObject(object) {
 		return true
 	}
 	return p.fields[fieldKey(object, f)].Edit

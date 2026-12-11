@@ -301,5 +301,16 @@
   "recycleBin.error.DUPLICATE_VALUE": "Ein Datensatz mit demselben eindeutigen Wert existiert bereits.",
   "recycleBin.error.INVALID_ID_FIELD": "Dieser Datensatz befindet sich nicht im Papierkorb.",
   "recycleBin.error.SERVER_UNAVAILABLE": "Der Server konnte diesen Datensatz nicht verarbeiten. Bitte versuchen Sie es erneut.",
-  "recycleBin.error.generic": "Dieser Datensatz konnte nicht verarbeitet werden."
+  "recycleBin.error.generic": "Dieser Datensatz konnte nicht verarbeitet werden.",
+  "notes.heading": "Notizen & Anhänge",
+  "notes.title": "Titel",
+  "notes.type": "Typ",
+  "notes.size": "Größe",
+  "notes.owner": "Eigentümer",
+  "notes.modified": "Zuletzt geändert",
+  "notes.empty": "Keine Notizen oder Anhänge.",
+  "notes.note": "Notiz",
+  "notes.attachment": "Anhang",
+  "notes.download": "{name} herunterladen",
+  "notes.noteError": "Der Notiztext konnte nicht geladen werden."
 }

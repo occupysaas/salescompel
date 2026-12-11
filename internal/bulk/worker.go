@@ -328,8 +328,8 @@ func (w *Worker) Run(ctx context.Context) error {
 			switch {
 			case e != nil && ctx.Err() == nil:
 				log.Printf("bulk housekeeping: %v", e)
-			case c.Aborted+c.Deleted > 0:
-				log.Printf("bulk housekeeping: aborted %d, deleted %d jobs", c.Aborted, c.Deleted)
+			case c.Aborted+c.Deleted+c.Blobs > 0:
+				log.Printf("bulk housekeeping: aborted %d, deleted %d jobs, swept %d file bodies", c.Aborted, c.Deleted, c.Blobs)
 			}
 		}
 		ran, e := w.RunOnce(ctx)

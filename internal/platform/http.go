@@ -431,6 +431,11 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			if !method(w, r, "POST") {
 				return
 			}
+			if _, blob := blobFields[object]; blob && strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/") {
+				// Not observed (gap G45-04): only the JSON form is built.
+				writeError(w, problem(415, "UNSUPPORTED_MEDIA_TYPE", "Multipart create is not supported by this candidate; send JSON with a base64 "+blobFields[object]))
+				return
+			}
 			data, e := body(r)
 			if e != nil {
 				writeError(w, e)
@@ -442,6 +447,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				return
 			}
 			writeJSON(w, 201, map[string]any{"id": id, "success": true, "errors": []any{}})
+			return
+		}
+		if isBlobRoute(object, parts) {
+			serveBlob(s, ctx, p, w, r, object, parts[2])
 			return
 		}
 		if len(parts) == 4 && (r.Method == "PATCH" || records.IsExternalKey(definition, parts[2])) {

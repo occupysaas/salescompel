@@ -79,9 +79,15 @@ func (s *Service) planHeader(ctx context.Context, j *Job, p policy.Principal, he
 				return nil, "", e
 			}
 		} else {
+			if blob, ok := metadata.BlobField(o.Name); ok && strings.EqualFold(blob.Name, h) {
+				return nil, "InvalidBatch : Blob field " + blob.Name + " is not supported in Bulk API 2.0", nil
+			}
 			f, found := field(o, h)
 			if !found {
 				return nil, "InvalidBatch : Field name not found : " + h, nil
+			}
+			if f.Type == "base64" {
+				return nil, "InvalidBatch : Blob field " + f.Name + " is not supported in Bulk API 2.0", nil
 			}
 			c.field = f
 			switch {

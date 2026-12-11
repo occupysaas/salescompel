@@ -113,3 +113,23 @@ export async function api<T>(
     throw error;
   }
 }
+export const apiBase = "/services/data/v65.0/";
+// Fetches a binary body (an attachment or file version) with the session token.
+export async function apiBlob(path: string): Promise<Blob> {
+  try {
+    let token = await accessToken();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(`${apiBase}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (response.status === 401 && attempt === 0) { token = await refreshAfterUnauthorized(token); continue; }
+      if (!response.ok) {
+        if (response.status === 401) endSession();
+        throw new ApiError(response.status, "REQUEST_FAILED");
+      }
+      return await response.blob();
+    }
+    throw new ApiError(401, "SESSION_EXPIRED");
+  } catch (error) {
+    if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    throw error;
+  }
+}

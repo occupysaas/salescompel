@@ -1,0 +1,455 @@
+{
+  "accounts": [
+    {
+      "id": "001AC0000000001YAA",
+      "name": "Fixture Account 001",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-05T09:30:01.000Z"
+    },
+    {
+      "id": "001AC0000000002YAA",
+      "name": "Fixture Account 002",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-06T09:30:02.000Z"
+    },
+    {
+      "id": "001AC0000000003YAA",
+      "name": "Fixture Account 003",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-07T09:30:03.000Z"
+    },
+    {
+      "id": "001AC0000000004YAA",
+      "name": "Fixture Account 004",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-08T09:30:04.000Z"
+    },
+    {
+      "id": "001AC0000000005YAA",
+      "name": "Fixture Account 005",
+      "owner": "005US0000000003YAA",
+      "created": "2021-01-09T09:30:05.000Z"
+    },
+    {
+      "id": "001AC0000000006YAA",
+      "name": "Fixture Account 006",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-10T09:30:06.000Z"
+    },
+    {
+      "id": "001AC0000000007YAA",
+      "name": "Fixture Account 007",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-11T09:30:07.000Z"
+    },
+    {
+      "id": "001AC0000000008YAA",
+      "name": "Fixture Account 008",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-12T09:30:08.000Z"
+    },
+    {
+      "id": "001AC0000000009YAA",
+      "name": "Fixture Account 009",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-13T09:30:09.000Z"
+    },
+    {
+      "id": "001AC0000000010YAA",
+      "name": "Fixture Account 010",
+      "owner": "005US0000000003YAA",
+      "created": "2021-01-14T09:30:10.000Z"
+    },
+    {
+      "id": "001AC0000000011YAA",
+      "name": "Fixture Account 011",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-15T09:30:11.000Z"
+    },
+    {
+      "id": "001AC0000000012YAA",
+      "name": "Fixture Account 012",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-16T09:30:12.000Z"
+    },
+    {
+      "id": "001AC0000000013YAA",
+      "name": "Fixture Account 013",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-17T09:30:13.000Z"
+    },
+    {
+      "id": "001AC0000000014YAA",
+      "name": "Fixture Account 014",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-18T09:30:14.000Z"
+    },
+    {
+      "id": "001AC0000000015YAA",
+      "name": "Fixture Account 015",
+      "owner": "005US0000000003YAA",
+      "created": "2021-01-19T09:30:15.000Z"
+    },
+    {
+      "id": "001AC0000000016YAA",
+      "name": "Fixture Account 016",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-20T09:30:16.000Z"
+    },
+    {
+      "id": "001AC0000000017YAA",
+      "name": "Fixture Account 017",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-21T09:30:17.000Z"
+    },
+    {
+      "id": "001AC0000000018YAA",
+      "name": "Fixture Account 018",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-22T09:30:18.000Z"
+    },
+    {
+      "id": "001AC0000000019YAA",
+      "name": "Fixture Account 019",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-23T09:30:19.000Z"
+    },
+    {
+      "id": "001AC0000000020YAA",
+      "name": "Fixture Account 020",
+      "owner": "005US0000000003YAA",
+      "created": "2021-01-24T09:30:20.000Z"
+    },
+    {
+      "id": "001AC0000000021YAA",
+      "name": "Fixture Account 021",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-25T09:30:21.000Z"
+    },
+    {
+      "id": "001AC0000000022YAA",
+      "name": "Fixture Account 022",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-26T09:30:22.000Z"
+    },
+    {
+      "id": "001AC0000000023YAA",
+      "name": "Fixture Account 023",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-27T09:30:23.000Z"
+    },
+    {
+      "id": "001AC0000000024YAA",
+      "name": "Fixture Account 024",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-28T09:30:24.000Z"
+    },
+    {
+      "id": "001AC0000000025YAA",
+      "name": "Fixture Account 025",
+      "owner": "005US0000000003YAA",
+      "created": "2021-01-29T09:30:25.000Z"
+    },
+    {
+      "id": "001AC0000000026YAA",
+      "name": "Fixture Account 026",
+      "owner": "005US0000000001YAA",
+      "created": "2021-01-30T09:30:26.000Z"
+    },
+    {
+      "id": "001AC0000000027YAA",
+      "name": "Fixture Account 027",
+      "owner": "005US0000000002YAA",
+      "created": "2021-01-31T09:30:27.000Z"
+    },
+    {
+      "id": "001AC0000000028YAA",
+      "name": "Fixture Account 028",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-01T09:30:28.000Z"
+    },
+    {
+      "id": "001AC0000000029YAA",
+      "name": "Fixture Account 029",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-02T09:30:29.000Z"
+    },
+    {
+      "id": "001AC0000000030YAA",
+      "name": "Fixture Account 030",
+      "owner": "005US0000000003YAA",
+      "created": "2021-02-03T09:30:30.000Z"
+    },
+    {
+      "id": "001AC0000000031YAA",
+      "name": "Fixture Account 031",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-04T09:30:31.000Z"
+    },
+    {
+      "id": "001AC0000000032YAA",
+      "name": "Fixture Account 032",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-05T09:30:32.000Z"
+    },
+    {
+      "id": "001AC0000000033YAA",
+      "name": "Fixture Account 033",
+      "owner": "005US0000000002YAA",
+      "created": "2021-02-06T09:30:33.000Z"
+    },
+    {
+      "id": "001AC0000000034YAA",
+      "name": "Fixture Account 034",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-07T09:30:34.000Z"
+    },
+    {
+      "id": "001AC0000000035YAA",
+      "name": "Fixture Account 035",
+      "owner": "005US0000000003YAA",
+      "created": "2021-02-08T09:30:35.000Z"
+    },
+    {
+      "id": "001AC0000000036YAA",
+      "name": "Fixture Account 036",
+      "owner": "005US0000000002YAA",
+      "created": "2021-02-09T09:30:36.000Z"
+    },
+    {
+      "id": "001AC0000000037YAA",
+      "name": "Fixture Account 037",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-10T09:30:37.000Z"
+    },
+    {
+      "id": "001AC0000000038YAA",
+      "name": "Fixture Account 038",
+      "owner": "005US0000000001YAA",
+      "created": "2021-02-11T09:30:38.000Z"
+    },
+    {
+      "id": "001AC0000000039YAA",
+      "name": "Fixture Account 039",
+      "owner": "005US0000000002YAA",
+      "created": "2021-02-12T09:30:39.000Z"
+    },
+    {
+      "id": "001AC0000000040YAA",
+      "name": "Fixture Account 040",
+      "owner": "005US0000000003YAA",
+      "created": "2021-02-13T09:30:40.000Z"
+    }
+  ],
+  "extraAccount": null,
+  "contact": {
+    "id": "003CO0000000001YAA",
+    "account": "001AC0000000001YAA"
+  },
+  "opportunities": [
+    {
+      "id": "006OP0000000001YAA",
+      "amount": 180,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000002YAA",
+      "amount": 280,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000003YAA",
+      "amount": 380,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000004YAA",
+      "amount": 480,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000005YAA",
+      "amount": 580,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000006YAA",
+      "amount": 680,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000007YAA",
+      "amount": 780,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000008YAA",
+      "amount": 880,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000009YAA",
+      "amount": 980,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000010YAA",
+      "amount": 1080,
+      "lines": 2
+    },
+    {
+      "id": "006OP0000000011YAA",
+      "amount": 1011,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000012YAA",
+      "amount": 1012,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000013YAA",
+      "amount": 1013,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000014YAA",
+      "amount": 1014,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000015YAA",
+      "amount": 1015,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000016YAA",
+      "amount": 1016,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000017YAA",
+      "amount": 1017,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000018YAA",
+      "amount": 1018,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000019YAA",
+      "amount": 1019,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000020YAA",
+      "amount": 1020,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000021YAA",
+      "amount": 1021,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000022YAA",
+      "amount": 1022,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000023YAA",
+      "amount": 1023,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000024YAA",
+      "amount": 1024,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000025YAA",
+      "amount": 1025,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000026YAA",
+      "amount": 1026,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000027YAA",
+      "amount": 1027,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000028YAA",
+      "amount": 1028,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000029YAA",
+      "amount": 1029,
+      "lines": 0
+    },
+    {
+      "id": "006OP0000000030YAA",
+      "amount": 1030,
+      "lines": 0
+    }
+  ],
+  "campaigns": {
+    "root": "701CP0000000001YAA",
+    "mid": "701CP0000000002YAA",
+    "leaf": "701CP0000000003YAA",
+    "leafStatuses": [
+      "Attended",
+      "Invited"
+    ],
+    "members": 20
+  },
+  "widgets": [
+    "a0XWG00000000012AA",
+    "a0XWG00000000022AA",
+    "a0XWG00000000032AA",
+    "a0XWG00000000042AA",
+    "a0XWG00000000052AA"
+  ],
+  "files": {
+    "attachments": [
+      "00PAT00000000012AA",
+      "00PAT00000000022AA"
+    ],
+    "attachmentSha256": "c74079a7ae98ab00e857d4be43b7c758bb8dbc02fd9c8e39eeb4f77a8ccdb1cf",
+    "document": "069DC0000000001YAA",
+    "latestVersion": "068CV0000000002YAA",
+    "latestVersionSha256": "5a459d58f360e9db1c5d8b04e9c95e92dbbeee130b27d4a84e8cfce5e4c0e454",
+    "firstVersion": "068CV0000000001YAA",
+    "firstVersionSha256": "d4b484366f6b60073cd1c7c333c3816eea14ac9f812e46b927e1027f2c2a78de",
+    "note": "068CV0000000003YAA",
+    "noteSha256": "d5a552faa6fb806c9ad3f5fe7052075d83a0f01c82112732fcb220d28389f8d9",
+    "documents": 2,
+    "versions": 3,
+    "links": 3
+  },
+  "users": {
+    "seller": "005US0000000001YAA",
+    "leaver": "005US0000000002YAA",
+    "ghost": "005US0000000003YAA"
+  },
+  "counts": {
+    "Account": 40,
+    "Contact": 1000,
+    "Opportunity": 30,
+    "OpportunityLineItem": 20,
+    "OpportunityHistory": 20,
+    "Campaign": 3,
+    "CampaignMember": 20,
+    "CampaignMemberStatus": 2,
+    "Widget__c": 5,
+    "Attachment": 2,
+    "ContentVersion": 3,
+    "ContentDocument": 2,
+    "ContentDocumentLink": 3
+  }
+}

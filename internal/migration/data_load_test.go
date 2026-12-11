@@ -1,0 +1,112 @@
+package migration
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+// Plan 45: a database at the oldest supported schema upgrades to the load run,
+// ID map, blob and file record tables. Runs are unique per unfinished tenant,
+// and every new table is tenant-isolated.
+func TestDataLoadMigration(t *testing.T) {
+	p := testPool(t)
+	ctx := context.Background()
+	if e := up(ctx, p, manifest()[:1]); e != nil {
+		t.Fatal(e)
+	}
+	productExec(t, p, "INSERT INTO tenants VALUES('loada'),('loadb')")
+	if e := Up(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	for _, name := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.id_alias", "sc_load.row_outcomes",
+		"sc_files.blobs", "sc_files.blob_chunks", "public.attachments", "public.content_documents",
+		"public.content_versions", "public.content_document_links",
+		"sc_bin.attachments", "sc_bin.content_documents", "sc_bin.content_versions", "sc_bin.content_document_links"} {
+		var ok bool
+		if e := p.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", name).Scan(&ok); e != nil || !ok {
+			t.Fatalf("%s missing: %v", name, e)
+		}
+	}
+	run := "INSERT INTO sc_load.runs(id,tenant_id,input_hash,source_org,acting_user,phase,state) VALUES($1,'loada','h','org','u','records',$2)"
+	if _, e := p.Exec(ctx, run, "r1", "running"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := p.Exec(ctx, run, "r2", "running"); e == nil || !strings.Contains(e.Error(), "duplicate key") {
+		t.Fatalf("second running run: %v", e)
+	}
+	if _, e := p.Exec(ctx, run, "r2", "complete"); e != nil {
+		t.Fatalf("finished run beside a running one: %v", e)
+	}
+	if _, e := p.Exec(ctx, run, "r3", "paused"); e == nil || !strings.Contains(e.Error(), "check") {
+		t.Fatalf("bad state: %v", e)
+	}
+	productExec(t, p,
+		"INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','001000000000001AAA','Account','001000000000001AAA','r1')",
+		"INSERT INTO sc_files.blobs(tenant_id,sha256,size) VALUES('loada',repeat('a',64),3)")
+	if _, e := p.Exec(ctx, "INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','001000000000002AAA','Account','001000000000001AAA','r1')"); e == nil || !strings.Contains(e.Error(), "duplicate key") {
+		t.Fatalf("target reuse: %v", e)
+	}
+	// Aliases share targets but not sources.
+	productExec(t, p,
+		"INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000001AAA','User','005000000000001AAA','r1')",
+		"INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000002AAA','User','005000000000001AAA','r1')")
+	if _, e := p.Exec(ctx, "INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES('loada','org','00G000000000001AAA','User','005000000000002AAA','r1')"); e == nil || !strings.Contains(e.Error(), "duplicate key") {
+		t.Fatalf("second alias for one source: %v", e)
+	}
+	if _, e := p.Exec(ctx, "INSERT INTO public.attachments(tenant_id,id,parent_id,name,blob_sha256) VALUES('loada','00P000000000001AAA','001000000000001AAA','a.txt',repeat('b',64))"); e == nil || !strings.Contains(e.Error(), "foreign key") {
+		t.Fatalf("attachment with unknown blob: %v", e)
+	}
+	productExec(t, p,
+		"INSERT INTO public.attachments(tenant_id,id,parent_id,name,blob_sha256) VALUES('loada','00P000000000001AAA','001000000000001AAA','a.txt',repeat('a',64))",
+		"INSERT INTO public.content_documents(tenant_id,id,title) VALUES('loada','069000000000001AAA','Doc')",
+		"INSERT INTO public.content_versions(tenant_id,id,content_document_id,title,content_url) VALUES('loada','068000000000001AAA','069000000000001AAA','Doc','https://example.com')",
+		"INSERT INTO public.content_document_links(tenant_id,id,content_document_id,linked_entity_id) VALUES('loada','06A000000000001AAA','069000000000001AAA','001000000000001AAA')",
+		"DELETE FROM public.content_documents WHERE id='069000000000001AAA'")
+	var n int
+	if e := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM public.content_versions)+(SELECT count(*) FROM public.content_document_links)").Scan(&n); e != nil || n != 0 {
+		t.Fatalf("document delete left %d children: %v", n, e)
+	}
+
+	// Only the operator (owner) touches the load tables: the records login
+	// that serves requests has no right on them, not even schema usage.
+	var loadRights bool
+	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','USAGE') OR EXISTS(
+		SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sc_load' AND
+		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))`).Scan(&loadRights); e != nil || loadRights {
+		t.Fatalf("records login has sc_load rights: %v %v", loadRights, e)
+	}
+
+	// The records login sees only its own tenant, and every new table has
+	// forced row security with the tenant policy.
+	for _, tbl := range []string{"sc_load.runs", "sc_load.steps", "sc_load.id_map", "sc_load.id_alias", "sc_load.row_outcomes", "sc_files.blobs",
+		"sc_files.blob_chunks", "public.attachments", "public.content_documents", "public.content_versions", "public.content_document_links"} {
+		var force bool
+		var pol int
+		if e := p.QueryRow(ctx, `SELECT c.relrowsecurity AND c.relforcerowsecurity,(SELECT count(*) FROM pg_policy WHERE polrelid=c.oid AND polname='tenant_isolation')
+			FROM pg_class c WHERE c.oid=$1::regclass`, tbl).Scan(&force, &pol); e != nil || !force || pol != 1 {
+			t.Fatalf("%s: force=%v policies=%d %v", tbl, force, pol, e)
+		}
+	}
+	tx, e := p.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer tx.Rollback(ctx)
+	if _, e = tx.Exec(ctx, "SET LOCAL ROLE salescompel_records"); e != nil {
+		t.Fatal(e)
+	}
+	count := func(tenant string) int {
+		if _, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
+			t.Fatal(e)
+		}
+		var c int
+		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_files.blobs").Scan(&c); e != nil {
+			t.Fatal(e)
+		}
+		return c
+	}
+	if a, b := count("loada"), count("loadb"); a != 1 || b != 0 {
+		t.Fatalf("tenant a sees %d, tenant b sees %d", a, b)
+	}
+}

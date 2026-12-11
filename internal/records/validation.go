@@ -68,6 +68,10 @@ func Describe(p Principal, object string) (Object, error) {
 				f.ReferenceTo = []string{}
 			}
 			d.Fields = append(d.Fields, f)
+			if blob, ok := metadata.BlobField(d.Name); ok && (f.Name == "BodyLength" || f.Name == "ContentSize") {
+				blob.Createable, blob.Updateable = blob.Createable && access.Create, blob.Updateable && access.Edit
+				d.Fields = append(d.Fields, blob) // described, never a column
+			}
 		}
 	}
 	// spec: child-01
@@ -88,7 +92,7 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if err := refuseAuditFields(data); err != nil {
+	if err := refuseAuditFields(p, data, create); err != nil {
 		return err
 	}
 	for _, k := range keys {
@@ -100,7 +104,7 @@ func Validate(p Principal, object string, data map[string]any, create bool) erro
 		if f.Name == "Id" {
 			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Id is read only", "Id")
 		}
-		if (create && !f.Createable) || (!create && !f.Updateable) {
+		if ((create && !f.Createable) || (!create && !f.Updateable)) && !loadWritable(p, object, f.Name, create) {
 			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+f.Name+". Please check the security settings of this field and verify that it is read/write for your profile or permission set.", f.Name)
 		}
 		if v == nil {
@@ -164,6 +168,9 @@ func readColumns(p Principal, d Object, requested []string) ([]string, error) {
 			continue
 		}
 		f, err := field(p, d.Name, name)
+		if blob, ok := metadata.BlobField(d.Name); ok && err != nil && strings.EqualFold(blob.Name, name) {
+			f, err = blob, nil // read as the URL that serves the body
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -176,6 +183,9 @@ func readColumns(p Principal, d Object, requested []string) ([]string, error) {
 		return names, nil
 	}
 	for _, f := range d.Fields {
+		if _, blob := metadata.BlobField(d.Name); blob && f.Type == "base64" {
+			continue // a body is served by its own URL
+		}
 		names = append(names, f.Name)
 	}
 	return names, nil

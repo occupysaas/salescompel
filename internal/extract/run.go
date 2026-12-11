@@ -270,19 +270,31 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 	if err != nil {
 		return err
 	}
-	w.SetSource(bundle.ManifestSource{Kind: "salesforce", APIVersion: o.APIVersion, Edition: edition, Namespace: namespace})
+	id, err := orgID(ctx, c)
+	if err != nil {
+		return err
+	}
+	w.SetSource(bundle.ManifestSource{Kind: "salesforce", APIVersion: o.APIVersion, Edition: edition, OrgID: id, Namespace: namespace})
 	return nil
 }
 
 // orgEdition returns the org's edition, or "" when it cannot be read. Only a
 // lost session or cancellation is an error.
 func orgEdition(ctx context.Context, c *Client) (string, error) {
+	return orgField(ctx, c, "OrganizationType")
+}
+
+// orgID returns the org's ID, or "" when it cannot be read.
+func orgID(ctx context.Context, c *Client) (string, error) {
+	return orgField(ctx, c, "Id")
+}
+
+// orgField reads one field of the single Organization row.
+func orgField(ctx context.Context, c *Client, field string) (string, error) {
 	var r struct {
-		Records []struct {
-			OrganizationType string `json:"OrganizationType"`
-		} `json:"records"`
+		Records []map[string]any `json:"records"`
 	}
-	err := c.GetJSON(ctx, "query?q="+url.QueryEscape("SELECT OrganizationType FROM Organization"), &r)
+	err := c.GetJSON(ctx, "query?q="+url.QueryEscape("SELECT "+field+" FROM Organization"), &r)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -295,5 +307,6 @@ func orgEdition(ctx context.Context, c *Client) (string, error) {
 	if len(r.Records) == 0 {
 		return "", nil
 	}
-	return strings.TrimSpace(r.Records[0].OrganizationType), nil
+	v, _ := r.Records[0][field].(string)
+	return strings.TrimSpace(v), nil
 }

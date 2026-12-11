@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	registerHook("Campaign", Hook{Before: campaignHierarchy, After: campaignAfter})
+	registerHook("Campaign", Hook{Before: campaignHierarchy, After: campaignAfter, Load: LoadSkip})
 }
 
 func campaignHierarchy(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
@@ -84,8 +84,8 @@ func campaignDepthError() error {
 }
 
 func campaignAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
-	if op != "create" {
-		return nil
+	if op != "create" || p.Load {
+		return nil // a load brings the source's statuses as data
 	}
 	sent, err := recordid.New("01Y")
 	if err != nil {

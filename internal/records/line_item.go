@@ -19,6 +19,7 @@ func init() {
 		After:           lineItemAfter,
 		BeforeDelete:    lineItemBeforeDelete,
 		AfterDelete:     lineItemAfterDelete,
+		Load:            LoadDefer,
 	})
 }
 
@@ -186,8 +187,13 @@ func lineItemAfter(ctx context.Context, db database, p Principal, _, id string, 
 	if ctx.Value(mirroringKey{}) != nil {
 		return nil
 	}
-	if err := mirrorOpportunityLine(ctx, db, p, id, opportunity, data); err != nil {
-		return err
+	if !p.Load { // a load brings the synced quote's lines as data
+		if err := mirrorOpportunityLine(ctx, db, p, id, opportunity, data); err != nil {
+			return err
+		}
+	}
+	if deferDerived(ctx, p, "Opportunity", opportunity) {
+		return nil
 	}
 	return rollUpOpportunity(ctx, db, p, opportunity)
 }

@@ -1,5 +1,6 @@
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
+import { filePolicy } from "./candidate-openapi-files.ts";
 import { bulkPolicy } from "./candidate-openapi-bulk.ts";
 import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
@@ -115,6 +116,7 @@ export function operationPolicy(
   if (lifecyclePolicy(path, id, operation)) return;
   if (bulkPolicy(path, id, operation)) return;
   if (compositeGraphPolicy(path, id, operation)) return;
+  if (filePolicy(path, id, operation)) return;
   const metadata = metadataOperations.find(
     ([p, , i]) => p === path && i === id,
   );

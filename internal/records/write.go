@@ -86,10 +86,15 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 	}
 	caller := data
 	data = maps.Clone(data)
+	ctx = takeBlob(ctx, o, data)
+	given, err := takeLoadID(p, o, data)
+	if err != nil {
+		return "", err
+	}
 	if err := ownerOnCreate(ctx, db, p, o, data); err != nil {
 		return "", err
 	}
-	id, err := hookCreate(ctx, db, p, o.Name, data)
+	id, err := hookedWrite(ctx, db, p, "create", o.Name, given, data)
 	return id, deletedLookup(ctx, db, p, o.Name, caller, err)
 }
 
@@ -136,7 +141,7 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 		if extra == nil {
 			extra = map[string]any{}
 		}
-		stampCreate(user, extra)
+		stampCreate(user, extra, data)
 	}
 	if id == "" {
 		if id, err = recordid.New(o.Prefix); err != nil {
@@ -190,6 +195,10 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 		_, err = setupWrite(ctx, db, p, "update", o.Name, id, data)
 		return err
 	}
+	if _, ok := metadata.BlobField(o.Name); ok {
+		data = maps.Clone(data)
+		ctx = takeBlob(ctx, o, data)
+	}
 	transfer, err := checkUpdate(ctx, db, p, o, id, data)
 	if err == nil {
 		err = hookUpdate(ctx, db, p, o.Name, id, data)
@@ -242,7 +251,7 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 		if extra == nil {
 			extra = map[string]any{}
 		}
-		stamps = stampUpdate(user, extra)
+		stamps = stampUpdate(p, user, extra)
 	}
 	cols, values, casts, err := columns(p, object, data)
 	if err != nil {
@@ -351,6 +360,9 @@ func writeAccess(p Principal, object, op string, data map[string]any) (Object, e
 	o, err := p.Catalog.Object(object)
 	if err != nil || !Readable(p, o.Name) {
 		return Object{}, errObjectNotFound // D33-02
+	}
+	if loadSystemWrite(p, o, op) {
+		return o, nil
 	}
 	if err := systemWriteError(o.Name, op); err != nil {
 		return Object{}, err

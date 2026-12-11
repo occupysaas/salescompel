@@ -21,7 +21,7 @@ const (
 )
 
 // HousekeepCounts is what one Housekeep did.
-type HousekeepCounts struct{ Aborted, Deleted int }
+type HousekeepCounts struct{ Aborted, Deleted, Blobs int }
 
 // Housekeep aborts Open jobs untouched for OpenExpiry and deletes jobs that
 // finished more than Retention ago, with their files, rows and events. It
@@ -50,6 +50,7 @@ func (s *Service) Housekeep(ctx context.Context, now time.Time) (HousekeepCounts
 	if e != nil {
 		return c, e
 	}
+	var blobErr error
 	for _, tenant := range tenants {
 		n, e := s.sweep(ctx, conn, tenant, abortSweep(now))
 		c.Aborted += n
@@ -61,8 +62,16 @@ func (s *Service) Housekeep(ctx context.Context, now time.Time) (HousekeepCounts
 		if e != nil {
 			return c, e
 		}
+		if s.SweepBlobs != nil { // Plan 45: stored file bodies no record uses
+			// One tenant's failure must not stop the others'.
+			n, e = s.SweepBlobs(ctx, tenant)
+			c.Blobs += n
+			if e != nil && blobErr == nil {
+				blobErr = e
+			}
+		}
 	}
-	return c, nil
+	return c, blobErr
 }
 
 // sweepRule picks a tenant's candidate jobs (where, after tenant_id=$1, with

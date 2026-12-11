@@ -13,11 +13,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/files"
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
+	"salescompel/internal/records"
 )
 
 //go:embed schema.sql
@@ -48,6 +50,7 @@ func OpenOperator(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, e
 	}
+	records.SetBlobStore(files.NewPostgres(pool)) // file bodies, for requests and the bulk worker
 	return &Store{pool: pool, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 func (s *Store) Close() {

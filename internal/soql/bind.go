@@ -296,6 +296,9 @@ func (b *binder) resolvePath(obj metadata.Object, parts []string) ([]PathStep, m
 func (b *binder) resolveField(obj metadata.Object, name string) (metadata.Field, error) {
 	// spec: soql-07
 	f, err := b.snap.Field(obj.Name, name)
+	if blob, ok := metadata.BlobQueryField(obj.Name); err != nil && ok && strings.EqualFold(blob.Name, name) {
+		return blob, nil // Body and VersionData read as the URL that serves them
+	}
 	if err != nil {
 		return metadata.Field{}, err
 	}

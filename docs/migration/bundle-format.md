@@ -27,7 +27,8 @@ gives a `folder-unknown` warning and is ignored.
     "kind": "salesforce",
     "apiVersion": "65.0",
     "edition": "Professional",
-    "namespace": ""
+    "namespace": "",
+    "orgId": "<18-character org ID>"
   },
   "files": [
     {"path": "data/Account.csv", "sha256": "<hex>", "size": 1234},
@@ -46,6 +47,7 @@ gives a `folder-unknown` warning and is ignored.
 | `createdAt` | Informational. |
 | `source.kind` | `salesforce` or `salescompel`. |
 | `source.apiVersion`, `edition` | Informational. |
+| `source.orgId` | Optional. The source org's ID. `import load` uses it as the default `--source-org`. |
 | `source.namespace` | The org's own package namespace, if it has one. The dry run uses it like `--namespace`. |
 | `files` | Every file under `metadata/`, `data/` and `files/` must be listed with its lowercase hex SHA-256 and its size in bytes. `manifest.json` is not listed. |
 | `inaccessible` | What the extractor could not read. Each entry becomes an `extractor-inaccessible` warning. `field` may be empty for a whole object. `reason` is shown in the report. Optional keys: `area` (`data`, `metadata` or `files`; absent means `data`), `type` and `name` (a metadata component, e.g. `ApexClass` and its name; both may be empty when the source does not name the component), and `count` (rows or files affected, for `files`). |

@@ -31,6 +31,9 @@ type ManifestSource struct {
 	APIVersion string `json:"apiVersion"`
 	Edition    string `json:"edition"`
 	Namespace  string `json:"namespace"`
+	// OrgID is the source org's ID, the data load's default --source-org
+	// (Plan 45). Optional; older bundles don't carry it.
+	OrgID string `json:"orgId,omitempty"`
 }
 
 type ManifestFile struct {

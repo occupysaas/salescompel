@@ -27,6 +27,8 @@ type orgFake struct {
 	denyDescribe string
 	// emptyObject makes this object's query return no rows.
 	emptyObject string
+	// denyOrgID makes the Organization Id query answer 403.
+	denyOrgID bool
 }
 
 var fromRE = regexp.MustCompile(`FROM (\w+)`)
@@ -86,6 +88,15 @@ func newOrg(t *testing.T) *orgFake {
 			return
 		}
 		if m[1] == "Organization" {
+			if q == "SELECT Id FROM Organization" && o.denyOrgID {
+				w.WriteHeader(http.StatusForbidden)
+				fmt.Fprint(w, `[{"message":"m","errorCode":"INSUFFICIENT_ACCESS"}]`)
+				return
+			}
+			if q == "SELECT Id FROM Organization" {
+				fmt.Fprint(w, recordsJSON(`{"Id":"00D000000000001AAA"}`))
+				return
+			}
 			fmt.Fprint(w, recordsJSON(`{"OrganizationType":"Developer Edition"}`))
 			return
 		}
@@ -138,7 +149,7 @@ func TestRunWritesBundle(t *testing.T) {
 		t.Fatalf("problems %v", in.Problems)
 	}
 	mb, _ := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
-	for _, want := range []string{`"edition": "Developer Edition"`, `"namespace": "acme"`, `"kind": "salesforce"`} {
+	for _, want := range []string{`"edition": "Developer Edition"`, `"orgId": "00D000000000001AAA"`, `"namespace": "acme"`, `"kind": "salesforce"`} {
 		if !strings.Contains(string(mb), want) {
 			t.Errorf("manifest lacks %s\n%s", want, mb)
 		}
@@ -327,5 +338,18 @@ func TestRunRefusesStaleOld(t *testing.T) {
 	}
 	if len(o.calls()) != 0 {
 		t.Fatalf("network calls: %v", o.calls())
+	}
+}
+
+func TestRunWithoutOrgID(t *testing.T) {
+	o := newOrg(t)
+	o.denyOrgID = true
+	opts := runOpts(t.TempDir())
+	if _, err := Run(context.Background(), o.client(t), opts); err != nil {
+		t.Fatal(err)
+	}
+	mb, _ := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
+	if strings.Contains(string(mb), "orgId") || !strings.Contains(string(mb), `"edition": "Developer Edition"`) {
+		t.Fatalf("manifest:\n%s", mb)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -155,7 +156,9 @@ func TestGeneratedLayoutForNewCustomObject(t *testing.T) {
 	if !reflect.DeepEqual(fields, want) {
 		t.Fatal(fields, want)
 	}
-	rels := s.ChildRelationships(parent.Name)
+	// Attachments and links are children of every record object; they are
+	// left out of generated layouts.
+	rels := slices.DeleteFunc(s.ChildRelationships(parent.Name), func(r metadata.ChildRelationship) bool { return metadata.IsFileObject(r.ChildSObject) })
 	if len(rels) != 1 || len(got.Body.Related) != 1 {
 		t.Fatal(rels, got)
 	}

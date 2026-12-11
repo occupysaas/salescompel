@@ -14,8 +14,8 @@ import (
 )
 
 func init() {
-	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, AfterDelete: recountCampaignDelete, ValidationError: opportunityValidationError})
-	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter})
+	registerHook("Opportunity", Hook{Before: withoutExtra(opportunityBefore), After: opportunityAfter, BeforeDelete: opportunityBeforeDelete, AfterDelete: recountCampaignDelete, ValidationError: opportunityValidationError, Load: LoadDefer})
+	registerHook("OpportunityContactRole", Hook{Before: withoutExtra(contactRoleBefore), After: contactRoleAfter, Load: LoadKeep})
 }
 
 // withoutExtra adapts a Before that writes no column outside the catalog.
@@ -121,8 +121,13 @@ func opportunityBefore(ctx context.Context, db database, p Principal, op, id str
 	if err != nil {
 		return dbError(err)
 	}
-	data["IsClosed"], data["IsWon"], data["ForecastCategoryName"] = closed, won, category
-	if _, supplied := data["Probability"]; supplied {
+	// A load keeps the source's stage-derived values and fills only blanks.
+	for name, value := range map[string]any{"IsClosed": closed, "IsWon": won, "ForecastCategoryName": category} {
+		if !p.Load || blankValue(data[name]) {
+			data[name] = value
+		}
+	}
+	if v, supplied := data["Probability"]; supplied && !(p.Load && blankValue(v)) {
 		return nil
 	}
 	if op == "update" {
@@ -169,7 +174,12 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 			return dbError(err)
 		}
 	}
-	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] {
+	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] && p.Load {
+		// Both sides' lines load as data: keep the link, mirror nothing.
+		if err := loadQuoteSyncLink(ctx, db, p, id, data["SyncedQuoteId"]); err != nil {
+			return err
+		}
+	} else if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] {
 		if err := stopQuoteSync(ctx, db, p, id); err != nil {
 			return err
 		}
@@ -189,9 +199,14 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	if campaignChanged && ctx.Value(conversionRecountKey{}) == nil {
 		old, _ := before["CampaignId"].(string)
 		current, _ := data["CampaignId"].(string)
-		if err := recountCampaigns(ctx, db, p, old, current); err != nil {
-			return err
+		if !deferDerived(ctx, p, "Campaign", old, current) {
+			if err := recountCampaigns(ctx, db, p, old, current); err != nil {
+				return err
+			}
 		}
+	}
+	if p.Load {
+		return nil // source OpportunityHistory rows load as data
 	}
 	changed := op == "create"
 	for _, name := range opportunityTracked {

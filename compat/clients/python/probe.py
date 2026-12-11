@@ -134,6 +134,35 @@ def main():
         except Exception as exc:
             print(json.dumps({'error': type(exc).__name__}))
             return 1
+    if sys.argv[1:] == ['--files-rest']:
+        # Base64 create of an Attachment and a ContentVersion, query and
+        # download of both bodies through simple-salesforce's public calls.
+        # Only booleans are printed.
+        try:
+            import base64
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            data = bytes(range(256)) * 8
+            encoded = base64.b64encode(data).decode('ascii')
+            attachment = sf.Attachment.create({'ParentId': body['parent'], 'Name': 'python-attachment.bin', 'ContentType': 'application/octet-stream', 'Body': encoded})
+            created = sf.ContentVersion.create({'Title': 'Python version', 'PathOnClient': 'python-version.bin', 'VersionData': encoded})
+            rows = sf.query("SELECT Id, Name, BodyLength FROM Attachment WHERE Id = '%s'" % attachment['id'])['records']
+            versions = sf.query("SELECT Id, ContentDocumentId, ContentSize FROM ContentVersion WHERE Id = '%s'" % created['id'])['records']
+
+            def download(path):
+                response = sf.session.get(sf.base_url + path, headers=sf.headers, timeout=30)
+                response.raise_for_status()
+                return response.content
+
+            print(json.dumps({
+                'queried': len(rows) == 1 and rows[0]['BodyLength'] == len(data) and len(versions) == 1 and versions[0]['ContentSize'] == len(data) and bool(versions[0]['ContentDocumentId']),
+                'attachmentSame': download('sobjects/Attachment/%s/Body' % attachment['id']) == data,
+                'versionSame': download('sobjects/ContentVersion/%s/VersionData' % created['id']) == data,
+            }))
+            return 0
+        except Exception as exc:
+            # Exit 0 so the parent reads the error type and HTTP status.
+            print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None) or getattr(getattr(exc, 'response', None), 'status_code', None)}))
+            return 0
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

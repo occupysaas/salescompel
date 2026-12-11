@@ -17,7 +17,8 @@ import (
 // BeforeDelete runs after the access check; AfterDelete receives the deleted row.
 // PrepareDelete is mutually exclusive with BeforeDelete and AfterDelete.
 // Neither delete callback runs for rows that a foreign key removes; those
-// rows use cascadeDeletes (bin_cascade.go).
+// rows use cascadeDeletes (bin_cascade.go). Load says what the hook does on
+// a data load (load_mode.go); registerHook refuses a hook without one.
 type Hook struct {
 	// PrepareDelete captures related row ids before a cascade and returns its post-delete action.
 	PrepareDelete   func(context.Context, database, Principal, string) (func() error, error)
@@ -26,20 +27,20 @@ type Hook struct {
 	After           func(ctx context.Context, db database, p Principal, op string, id string, before, data map[string]any) error
 	BeforeDelete    func(ctx context.Context, db database, p Principal, id string) error
 	AfterDelete     func(ctx context.Context, db database, p Principal, id string, before map[string]any) error
+	Load            LoadBehavior
 }
 
 // Registration happens during package initialization, before requests run.
 var hooks = map[string]Hook{}
 
 func registerHook(object string, h Hook) {
+	if h.Load == LoadUnset {
+		panic(object + ": hook declares no load behavior")
+	}
 	if h.PrepareDelete != nil && (h.BeforeDelete != nil || h.AfterDelete != nil) {
 		panic(object + ": PrepareDelete cannot be combined with BeforeDelete or AfterDelete")
 	}
 	hooks[object] = h
-}
-
-func hookCreate(ctx context.Context, db database, p Principal, object string, data map[string]any) (string, error) {
-	return hookedWrite(ctx, db, p, "create", object, "", data)
 }
 
 func hookUpdate(ctx context.Context, db database, p Principal, object, id string, data map[string]any) error {
@@ -47,6 +48,9 @@ func hookUpdate(ctx context.Context, db database, p Principal, object, id string
 	return err
 }
 
+// hookedWrite creates (op "create") or updates a record. A create's id is
+// empty, or a load-mode record ID that takeLoadID checked; Before sees an
+// empty id on every create.
 func hookedWrite(ctx context.Context, db database, p Principal, op, object, id string, data map[string]any) (string, error) {
 	h, registered := hooks[object]
 	if !registered || h.Before == nil && h.After == nil && h.ValidationError == nil {
@@ -88,7 +92,11 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	maps.Copy(data, hidden) // stored like hook-added values, below
 	extra := map[string]any{}
 	if h.Before != nil {
-		if err = h.Before(ctx, db, p, op, id, data, extra); err != nil {
+		hookID := id
+		if op == "create" {
+			hookID = ""
+		}
+		if err = h.Before(ctx, db, p, op, hookID, data, extra); err != nil {
 			return "", err
 		}
 	}

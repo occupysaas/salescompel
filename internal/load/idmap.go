@@ -1,0 +1,114 @@
+package load
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// IDMap maps the run's source org's record IDs to target IDs (spec "The ID
+// map"). Rows live in sc_load.id_map, unique per source ID and per target,
+// and are written in the transaction that creates the target.
+//
+// Some sources share a target the map can't hold twice (queues and skipped
+// users owned by the --as user, profiles without a match, a user another
+// source already maps to). Bind keeps those in sc_load.id_alias, which is
+// tenant-wide like the map but has no target uniqueness, so a source
+// resolves the same way in every run. Lookup reads both.
+//
+// The cache is an optimization only; call Reset after a transaction that
+// wrote through the map rolls back.
+type IDMap struct {
+	tenant, sourceOrg, runID string
+	cache                    map[string]mapped
+}
+
+type mapped struct{ target, object string }
+
+// NewIDMap is the ID map for r's tenant and source org.
+func NewIDMap(r *Run) *IDMap {
+	return &IDMap{tenant: r.Tenant, sourceOrg: r.SourceOrg, runID: r.ID, cache: map[string]mapped{}}
+}
+
+// Reset drops the cache.
+func (m *IDMap) Reset() { m.cache = map[string]mapped{} }
+
+// Lookup finds sourceID (15 or 18 characters) in the map, then in the
+// aliases. A malformed ID is not found.
+func (m *IDMap) Lookup(ctx context.Context, tx pgx.Tx, sourceID string) (target, object string, ok bool, err error) {
+	id, valid := normalizeID(sourceID)
+	if !valid {
+		return "", "", false, nil
+	}
+	if v, hit := m.cache[id]; hit {
+		return v.target, v.object, true, nil
+	}
+	// The map wins over an alias for the same source ID.
+	err = tx.QueryRow(ctx, `SELECT target_id,object FROM (
+		SELECT target_id,object,0 AS priority FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3
+		UNION ALL SELECT target_id,object,1 FROM sc_load.id_alias WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3) m
+		ORDER BY priority LIMIT 1`,
+		m.tenant, m.sourceOrg, id).Scan(&target, &object)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	m.cache[id] = mapped{target, object}
+	return target, object, true, nil
+}
+
+// Put adds a row. A second target for one source, or a second source for
+// one target, is a unique violation.
+func (m *IDMap) Put(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string) error {
+	return m.insert(ctx, tx, "sc_load.id_map", sourceID, object, targetID)
+}
+
+// Bind maps sourceID to targetID unless it is already mapped: a Put when no
+// source maps to targetID yet, else an alias.
+func (m *IDMap) Bind(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string) error {
+	if _, _, found, err := m.Lookup(ctx, tx, sourceID); err != nil || found {
+		return err
+	}
+	var used bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_load.id_map WHERE tenant_id=$1 AND target_id=$2)", m.tenant, targetID).Scan(&used); err != nil {
+		return err
+	}
+	if !used {
+		return m.Put(ctx, tx, sourceID, object, targetID)
+	}
+	return m.insert(ctx, tx, "sc_load.id_alias", sourceID, object, targetID)
+}
+
+func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, table, sourceID, object, targetID string) error {
+	id, ok := normalizeID(sourceID)
+	if !ok {
+		return fmt.Errorf("load: malformed source ID %q", sourceID)
+	}
+	_, err := tx.Exec(ctx, "INSERT INTO "+table+"(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)",
+		m.tenant, m.sourceOrg, id, object, targetID, m.runID)
+	if err == nil {
+		m.cache[id] = mapped{targetID, object}
+	}
+	return err
+}
+
+// LookupRun finds the target of sourceID only when this run's own pass 1,
+// or that of an abandoned run it takes over (ownRunsSQL), created it as
+// object: no aliases, no completed runs, no cache. The references phase
+// updates only such rows.
+func (m *IDMap) LookupRun(ctx context.Context, tx pgx.Tx, sourceID, object string) (target string, ok bool, err error) {
+	id, valid := normalizeID(sourceID)
+	if !valid {
+		return "", false, nil
+	}
+	err = tx.QueryRow(ctx, "SELECT target_id FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 AND object=$5 AND run_id IN "+ownRunsSQL("$1", "$4"),
+		m.tenant, m.sourceOrg, id, m.runID, object).Scan(&target)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return target, err == nil, err
+}

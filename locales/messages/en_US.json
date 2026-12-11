@@ -356,5 +356,16 @@
   "recycleBin.error.DUPLICATE_VALUE": "A record with the same unique value already exists.",
   "recycleBin.error.INVALID_ID_FIELD": "This record is not in the Recycle Bin.",
   "recycleBin.error.SERVER_UNAVAILABLE": "The server could not process this record. Please try again.",
-  "recycleBin.error.generic": "This record could not be processed."
+  "recycleBin.error.generic": "This record could not be processed.",
+  "notes.heading": "Notes & Attachments",
+  "notes.title": "Title",
+  "notes.type": "Type",
+  "notes.size": "Size",
+  "notes.owner": "Owner",
+  "notes.modified": "Last Modified",
+  "notes.empty": "No notes or attachments.",
+  "notes.note": "Note",
+  "notes.attachment": "Attachment",
+  "notes.download": "Download {name}",
+  "notes.noteError": "Note text could not be loaded."
 }
