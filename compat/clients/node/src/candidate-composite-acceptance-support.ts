@@ -10,7 +10,7 @@ import type { GateContext } from "./candidate-acceptance-preflight.ts";
 
 const base = "/services/data/v65.0";
 export type Role = FixtureEvent["principal"];
-export type Obj = "Account" | "Contact";
+export type Obj = "Account" | "Contact" | "Opportunity";
 
 export function context() {
   const runId = process.env.CANDIDATE_RUN_ID!,
@@ -65,7 +65,7 @@ export function journal(c: GateContext, label: string) {
   }
   // Prove a failed create left no record, then mark it rejected.
   async function absent(e: FixtureEvent) {
-    const field = e.object === "Account" ? "Name" : "LastName";
+    const field = e.object === "Contact" ? "LastName" : "Name";
     const q = `SELECT Id FROM ${e.object} WHERE ${field} = '${e.names[0]}'`;
     const r = await candidateRequest(
       c,
@@ -107,7 +107,7 @@ export function connect(c: GateContext, role: Role) {
 }
 
 export async function count(c: GateContext, object: Obj, name: string) {
-  const field = object === "Account" ? "Name" : "LastName";
+  const field = object === "Contact" ? "LastName" : "Name";
   const r = await candidateRequest(
     c,
     "admin",

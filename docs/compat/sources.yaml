@@ -953,3 +953,35 @@ sources:
     version: Public mutable REST guide read 2026-12-09 in a browser session
     claim: "hasErrors and results of statusCode and result; independently summarized"
     extraction: documentation-reviewed
+
+  # Plan 56 pages reviewed in a browser session at the maintainer's request.
+  - id: t1
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-composite-sobject-tree.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "Tree resource, atomic creation and limits across the request; independently summarized"
+    extraction: documentation-reviewed
+  - id: t2
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/requests-composite-sobject-tree.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "Record attributes, reference IDs and nested child relationship collections; independently summarized"
+    extraction: documentation-reviewed
+  - id: t3
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/responses-composite-sobject-tree.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "Result IDs on success and record errors on failure; independently summarized"
+    extraction: documentation-reviewed
+  - id: t4
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/dome-composite-sobject-tree-create.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "Creating parent and child records in one nested request; independently summarized"
+    extraction: documentation-reviewed
+  - id: t5
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/dome-composite-sobject-tree-flat.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "Creating multiple unrelated records of the same type; independently summarized"
+    extraction: documentation-reviewed

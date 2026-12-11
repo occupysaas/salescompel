@@ -41,7 +41,7 @@ export class ReportState {
         this.loadCurrency().catch(() => 'USD'),
       ]);
       if (version !== this.version) return;
-      this.report = report; this.result = result; this.fields = fields; this.currency = currency;
+      this.report = report; this.result = result; this.fields = fields; this.currency = result.currencyIsoCode ?? currency;
     } catch (e) { if (version === this.version) this.error = errorCode(e); }
     finally { if (version === this.version) this.loading = false; }
   }

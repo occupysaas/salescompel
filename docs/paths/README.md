@@ -37,6 +37,16 @@ tracks the parallel acceptance tasks and pending maintainer visual review;
 Plan 13's visual acceptance item remains open. This documentation update
 does not change issue claims or closure state.
 
+Plan 54 (multi-currency, independent in track O) is implemented on branch
+`plan-54-multi-currency` and awaits review. Its
+[compatibility record](../compat/plan-54-multi-currency.md) holds the
+documentation review, decisions and open gaps.
+
+Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
+([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
+related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
+lists the Go tests, CLI import steps and open questions.
+
 Plan 55 (complete translations, independent in track O) merged on
 2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
 [compatibility record](../compat/plan-55-translations.md) holds the decisions

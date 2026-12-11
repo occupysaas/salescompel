@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"time"
 
@@ -233,8 +234,19 @@ func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSub
 		params.Set(k, v)
 	}
 	var data map[string]any
-	if sub.Body != nil && plan.literal {
-		data = map[string]any(sub.Body)
+	if plan.literal {
+		data = sub.Body
+		if len(plan.links) > 0 {
+			data = make(map[string]any, len(sub.Body)+len(plan.links))
+			maps.Copy(data, sub.Body)
+			for field, ref := range plan.links {
+				value, ok := resolve(ref, bodies)
+				if !ok {
+					return fail(refHalted())
+				}
+				data[field] = value
+			}
+		}
 	} else if sub.Body != nil {
 		substituted, ok := substituteBody(map[string]any(sub.Body), bodies)
 		if !ok {

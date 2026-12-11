@@ -19,6 +19,7 @@ test("candidate client process includes client, OpenAPI and Composite tests with
     "test/candidate-composite.test.ts",
     "test/candidate-collections.test.ts",
     "test/candidate-composite-graph.test.ts",
+    "test/candidate-composite-tree.test.ts",
     "test/candidate-composite-batch.test.ts",
     "test/candidate-foundation.test.ts",
   ]);

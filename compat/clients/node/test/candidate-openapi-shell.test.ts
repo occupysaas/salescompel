@@ -13,7 +13,12 @@ async function fixture() {
   );
   return {
     d,
-    urls: new Set<string>(registry.sources.map((s: { url: string }) => s.url)),
+    urls: new Set<string>(
+      registry.sources.flatMap((s: { id: string; url: string }) => [
+        s.url,
+        s.id,
+      ]),
+    ),
   };
 }
 

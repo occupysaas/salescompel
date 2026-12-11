@@ -1,0 +1,20 @@
+{
+  "records": [
+    {
+      "attributes": {
+        "type": "Contact",
+        "referenceId": "Contact1"
+      },
+      "LastName": "MARKER-contact1",
+      "AccountId": "@Account1"
+    },
+    {
+      "attributes": {
+        "type": "Contact",
+        "referenceId": "Contact2"
+      },
+      "LastName": "MARKER-contact2",
+      "AccountId": "@Account2"
+    }
+  ]
+}

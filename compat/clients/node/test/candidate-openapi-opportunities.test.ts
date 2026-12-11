@@ -55,7 +55,7 @@ test("Plan 38 declares exactly its supported standard object operations", async 
     await readFile(ROOT + "/docs/compat/sources.yaml", "utf8"),
   );
   const urls = new Set<string>(
-    registry.sources.map((s: { url: string }) => s.url),
+    registry.sources.flatMap((s: { id: string; url: string }) => [s.url, s.id]),
   );
   // New objects do not exempt inventory or provenance enforcement.
   for (const mutate of [

@@ -155,7 +155,12 @@ export async function loadCandidateOpenAPI(): Promise<unknown> {
     )[0].toJS();
     await validateCandidateOpenAPI(
       d,
-      new Set(registry.sources.map((s: { url: string }) => s.url)),
+      new Set(
+        registry.sources.flatMap((s: { id: string; url: string }) => [
+          s.url,
+          s.id,
+        ]),
+      ),
     );
     return d;
   } catch {

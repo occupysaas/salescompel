@@ -1,3 +1,4 @@
+import { candidateNodeTestArgs } from "./candidate-acceptance-names.ts";
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
 import { goFailures } from "./candidate-acceptance-go-failures.ts";
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
@@ -138,25 +139,7 @@ export async function withAcceptanceSignals<T>(
     process.off("SIGTERM", handler);
   }
 }
-export function candidateNodeTestArgs(
-  reporterPath: string,
-  reportPath: string,
-): string[] {
-  return [
-    "--import",
-    "tsx",
-    "--test",
-    "--test-reporter=" + reporterPath,
-    "--test-reporter-destination=" + reportPath,
-    "test/candidate.test.ts",
-    "test/candidate-openapi.test.ts",
-    "test/candidate-composite.test.ts",
-    "test/candidate-collections.test.ts",
-    "test/candidate-composite-graph.test.ts",
-    "test/candidate-composite-batch.test.ts",
-    "test/candidate-foundation.test.ts",
-  ];
-}
+export { candidateNodeTestArgs };
 
 export async function runAcceptance(
   options: AcceptanceOptions,

@@ -191,7 +191,7 @@ func (c *compiler) compileSelection(b *Bound, root string) ([]string, map[int][]
 			continue
 		}
 		parts = append(parts, c.selectFieldExpr(owner, BoundValue{
-			Path: col.Path, Field: col.Field, Agg: col.Agg, Func: col.Func, Label: col.Label,
+			Path: col.Path, Field: col.Field, Agg: col.Agg, Func: col.Func, Label: col.Label, To: col.To, Corporate: col.Corporate,
 		}))
 	}
 	joinIDs := map[string]int{}
@@ -349,6 +349,9 @@ func aggExpr(owner string, v BoundValue) string {
 	case "COUNT_DISTINCT":
 		return "COUNT(DISTINCT " + col + ")"
 	default:
+		if v.Corporate {
+			col = corporateSQL(owner, v.Field)
+		}
 		return v.Agg + "(" + col + ")"
 	}
 }
@@ -356,6 +359,9 @@ func aggExpr(owner string, v BoundValue) string {
 // funcExpr renders a toLabel or date-function result. spec: soql-02, soql-05
 func (c *compiler) funcExpr(owner string, v BoundValue) string {
 	col := owner + "." + pgx.Identifier{v.Field.Column}.Sanitize()
+	if v.Func == ConvertCurrency {
+		return c.convertSQL(owner, v)
+	}
 	if v.Label {
 		return c.labelExpr(col, v.Field)
 	}

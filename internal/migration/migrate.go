@@ -177,6 +177,12 @@ func manifest() []change {
 	}
 	sum22 := sha256.Sum256(sql22)
 	m = append(m, change{Entry{22, "data load", hex.EncodeToString(sum22[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql22)); return e }})
+	sql23, err := sources.ReadFile("migrations/0023_multi_currency.sql")
+	if err != nil {
+		panic("migration: embedded 0023_multi_currency.sql unreadable")
+	}
+	sum23 := sha256.Sum256(sql23)
+	m = append(m, change{Entry{23, "multi-currency", hex.EncodeToString(sum23[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql23)); return e }})
 	return m
 
 }

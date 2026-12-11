@@ -1,6 +1,7 @@
 package soql
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -31,8 +32,9 @@ func (p *parser) valueExpr() (ValueExpr, error) {
 	return p.fieldRef(tok.Text, tok.Pos)
 }
 
-// call parses COUNT/COUNT_DISTINCT/SUM/AVG/MIN/MAX, toLabel and the
-// documented date functions; anything else is refused naming the function.
+// call parses COUNT/COUNT_DISTINCT/SUM/AVG/MIN/MAX, toLabel, convertCurrency
+// and the documented date functions; anything else is refused naming the
+// function.
 // spec: soql-02
 func (p *parser) call(name string, pos Pos) (ValueExpr, error) {
 	p.next() // (
@@ -55,12 +57,15 @@ func (p *parser) call(name string, pos Pos) (ValueExpr, error) {
 			return nil, err
 		}
 		return &Aggregate{Func: fn, Arg: arg, Pos: pos}, nil
-	case lower == "tolabel" || dateFunc[lower]:
+	case lower == "tolabel" || lower == "convertcurrency" || dateFunc[lower]:
 		fn := name
-		if lower != "tolabel" {
-			fn = strings.ToUpper(name)
-		} else {
+		switch lower {
+		case "tolabel":
 			fn = "toLabel"
+		case "convertcurrency":
+			fn = ConvertCurrency
+		default:
+			fn = strings.ToUpper(name)
 		}
 		arg, err := p.argField()
 		if err != nil {
@@ -311,6 +316,10 @@ func (p *parser) literal() (Literal, error) {
 			p.next()
 			return Literal{Kind: LitBool, Text: strings.ToLower(t.Text)}, nil
 		}
+		if m := currencyLiteral.FindStringSubmatch(t.Text); m != nil {
+			p.next()
+			return Literal{Kind: LitCurrency, Text: m[2], Currency: m[1]}, nil
+		}
 	}
 	return Literal{}, malformed("expected literal value")
 }
@@ -343,3 +352,10 @@ func (p *parser) intLit() (int, error) {
 	}
 	return n, nil
 }
+
+// ConvertCurrency is the SELECT function that converts a currency field to
+// the running user's currency (S11).
+const ConvertCurrency = "convertCurrency"
+
+// currencyLiteral is an ISO-code-prefixed number such as USD5000 (S11).
+var currencyLiteral = regexp.MustCompile(`^([A-Z]{3})(\d+(?:\.\d+)?)$`)

@@ -54,6 +54,9 @@ test("coverage requires the OpenAPI parent and database route measurement", () =
     ["platform", "TestCollectionsAllOrNone"],
     ["jsforce", "candidate/foundation/decisions"],
     ["jsforce", "candidate/composite/graph"],
+    ["jsforce", "candidate/composite/tree"],
+    ["cli", "cli/tree-files"],
+    ["cli", "cli/tree-plan"],
     ["jsforce", "candidate/composite/batch"],
     ["platform", "TestCompositeGraphLimits"],
     ["platform", "TestCompositeGraphIndependent"],
@@ -61,6 +64,11 @@ test("coverage requires the OpenAPI parent and database route measurement", () =
     ["platform", "TestCompositeBatchHaltOnError"],
     ["platform", "TestCompositeBatchStorageFailure"],
     ["platform", "TestHTTPCompositeBatch"],
+    ["platform", "TestTreePlanning"],
+    ["platform", "TestTreeNestedCreates"],
+    ["platform", "TestTreeFailureWritesNothing"],
+    ["platform", "TestTreeHTTP"],
+    ["platform", "TestCompositeTreeOpenAPI"],
   ] as const) {
     const complete: ParsedResult = {
       schemaVersion: 1,

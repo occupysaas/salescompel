@@ -130,6 +130,7 @@ export function parseGateEvents(
         d.name === "candidate/composite/partial" ||
         d.name === "candidate/collections/jsforce" ||
         d.name === "candidate/composite/graph" ||
+        d.name === "candidate/composite/tree" ||
         d.name === "candidate/composite/batch" ||
         d.name === "candidate/foundation/decisions"
           ? d.name

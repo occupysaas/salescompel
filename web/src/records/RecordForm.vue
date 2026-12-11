@@ -86,7 +86,7 @@ function cancel() { void discard(); }
                     :model-value="state.values[field.name] ?? ''" :field="field" @update:model-value="state.input(field.name, $event)" :label="field.label ?? item.label ?? field.name"
                     :disabled="state.loading || state.saving" :readonly="!state.writable(field)" :creating="!id"
                     :status-campaign="object === 'CampaignMember' && name === 'Status' ? String(state.values.CampaignId ?? state.record.CampaignId ?? '') : undefined"
-                    :display="state.record[field.name]" :locale="locale" :currency="state.currency"
+                    :display="state.record[field.name]" :locale="locale" :currency="String(state.values.CurrencyIsoCode || state.record.CurrencyIsoCode || state.currency)"
                     :lookup-options="state.lookupOptions[field.name] ?? []" :error="state.fieldErrors[field.name]" />
                 </template>
               </div>

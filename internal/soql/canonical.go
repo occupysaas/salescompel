@@ -254,6 +254,8 @@ func writeLiteral(b *strings.Builder, l Literal) {
 		}
 	case LitNull:
 		b.WriteString("null")
+	case LitCurrency:
+		b.WriteString(l.Currency + l.Text)
 	default:
 		b.WriteString(l.Text)
 	}

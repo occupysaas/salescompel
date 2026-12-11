@@ -166,7 +166,7 @@ const urls = async () =>
   new Set<string>(
     parse(
       await readFile(ROOT + "/docs/compat/sources.yaml", "utf8"),
-    ).sources.map((s: { url: string }) => s.url),
+    ).sources.flatMap((s: { id: string; url: string }) => [s.url, s.id]),
   );
 
 test("Composite II and Collections contracts fix their envelopes", async () => {

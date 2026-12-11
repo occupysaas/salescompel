@@ -71,6 +71,12 @@ func dispatch(args []string, out io.Writer) error {
 		return layoutCommand(ctx, s, args, out)
 	case "sharing":
 		return sharingCommand(ctx, s, args, out)
+	case "currency":
+		// Enabling stamps every currency-bearing row of the tenant in one
+		// transaction, so it needs more than the 20-second command deadline.
+		currencyCtx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer stop()
+		return currencyCommand(currencyCtx, s, args)
 	case "provision":
 		tenant := os.Getenv("SALESCOMPEL_TENANT")
 		if e := s.Provision(ctx, os.Getenv("SALESCOMPEL_TOKEN"), platform.Principal{Tenant: tenant, User: os.Getenv("SALESCOMPEL_USER"), Role: os.Getenv("SALESCOMPEL_ROLE")}); e != nil {

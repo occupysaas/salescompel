@@ -171,6 +171,9 @@ func lineItemReferences(ctx context.Context, db database, p Principal, data map[
 	if opportunityBook != nil && *opportunityBook != book {
 		return lineProblem("The price book entry is not in the opportunity's price book", entryField)
 	}
+	if err := sameCurrency(ctx, db, p, "public.opportunities", opportunity, entry, entryField); err != nil {
+		return err
+	}
 	data["Name"], data["Product2Id"] = opportunityName+" "+productName, product
 	data["ProductCode"], data["ListPrice"] = nil, nil
 	if productCode != nil {

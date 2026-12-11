@@ -115,11 +115,11 @@ func parentLimitedAccess(a, parent ObjectAccess) ObjectAccess {
 
 // setupObjectAccess is the read rule for setup objects, which never take
 // ObjectPermissions grants: every API-enabled user reads User and
-// Organization, OpportunityStage and LeadStatus; the others need Manage Users or View All Data. Empty
+// Organization, OpportunityStage, LeadStatus and CurrencyType; the others need Manage Users or View All Data. Empty
 // permissions (an inactive or unknown user) read nothing. Writes follow the
 // setup write rules in internal/records.
 func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
-	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "RecordType") || strings.EqualFold(object, "LeadStatus") || metadata.IsSharingSetupObject(object)
+	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "RecordType") || strings.EqualFold(object, "LeadStatus") || strings.EqualFold(object, metadata.CurrencyTypeObject) || metadata.IsSharingSetupObject(object)
 	if metadata.IsShareObject(object) {
 		// Every API user reads and writes share rows; the share rules
 		// (internal/records) decide which rows and writes (D34-04).

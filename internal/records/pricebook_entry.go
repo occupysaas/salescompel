@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"errors"
+	"salescompel/internal/metadata"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -42,12 +43,14 @@ func lockEntryParents(ctx context.Context, db database, p Principal, op, book, p
 
 // standardPrice reads the product's price in the standard price book. The
 // caller holds the product's lock.
-func standardPrice(ctx context.Context, db database, p Principal, product string, needActive bool) (string, error) {
+// In a multi-currency tenant it is the standard price in currency (S16).
+func standardPrice(ctx context.Context, db database, p Principal, product, currency string, needActive bool) (string, error) {
 	var price string
 	var active bool
 	err := db.QueryRow(ctx, `SELECT e.unit_price::text,e.is_active FROM public.pricebook_entries e
 		JOIN public.pricebooks b ON b.tenant_id=e.tenant_id AND b.id=e.pricebook2_id
-		WHERE e.tenant_id=$1 AND e.product2_id=$2 AND b.is_standard AND e.unit_price IS NOT NULL`, p.Tenant, product).Scan(&price, &active)
+		WHERE e.tenant_id=$1 AND e.product2_id=$2 AND b.is_standard AND e.unit_price IS NOT NULL
+		AND coalesce(e.currency_iso_code,'')=$3`, p.Tenant, product, currency).Scan(&price, &active)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", dbError(err)
 	}
@@ -101,7 +104,7 @@ func entryBeforeCreate(ctx context.Context, db database, p Principal, data map[s
 	var standard string
 	if parents.standard {
 		data["UseStandardPrice"] = false
-	} else if standard, err = standardPrice(ctx, db, p, product, true); err != nil {
+	} else if standard, err = standardPrice(ctx, db, p, product, entryCurrency(p, data), true); err != nil {
 		return err
 	}
 	if err = checkEntryPrice(data["UnitPrice"]); err != nil {
@@ -126,7 +129,8 @@ func entryBeforeUpdate(ctx context.Context, db database, p Principal, id string,
 		return err
 	}
 	var wasActive, useStandard bool
-	if err = db.QueryRow(ctx, "SELECT is_active,use_standard_price FROM public.pricebook_entries WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&wasActive, &useStandard); err != nil {
+	var currency string
+	if err = db.QueryRow(ctx, "SELECT is_active,use_standard_price,coalesce(currency_iso_code,'') FROM public.pricebook_entries WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&wasActive, &useStandard, &currency); err != nil {
 		return dbError(err)
 	}
 	if v, sent := data["UseStandardPrice"]; sent {
@@ -138,7 +142,7 @@ func entryBeforeUpdate(ctx context.Context, db database, p Principal, id string,
 	if !parents.standard {
 		activated := data["IsActive"] == true && !wasActive
 		if activated || useStandard {
-			standard, e := standardPrice(ctx, db, p, product, activated)
+			standard, e := standardPrice(ctx, db, p, product, currency, activated)
 			if e != nil {
 				return e
 			}
@@ -176,6 +180,7 @@ func entryAfter(ctx context.Context, db database, p Principal, op, id string, be
 		}
 		rows, err := db.Query(ctx, `UPDATE public.pricebook_entries e SET unit_price=s.unit_price,system_modstamp=now() FROM public.pricebook_entries s
 			WHERE e.tenant_id=$1 AND e.product2_id=$2 AND e.use_standard_price AND e.id<>$3 AND s.tenant_id=e.tenant_id AND s.id=$3
+			AND coalesce(e.currency_iso_code,'')=coalesce(s.currency_iso_code,'')
 			RETURNING e.id`, p.Tenant, product, id)
 		if err != nil {
 			return dbError(err)
@@ -216,7 +221,9 @@ func entryBeforeDelete(ctx context.Context, db database, p Principal, id string)
 	}
 	// The product's other prices go with its standard price, into the bin
 	// under the deleted entry.
-	rows, err := db.Query(ctx, "SELECT id FROM public.pricebook_entries WHERE tenant_id=$1 AND product2_id=$2 AND id<>$3 ORDER BY id", p.Tenant, product, id)
+	// In a multi-currency tenant, only the prices in the same currency.
+	rows, err := db.Query(ctx, `SELECT o.id FROM public.pricebook_entries o JOIN public.pricebook_entries d ON d.tenant_id=o.tenant_id AND d.id=$3
+		WHERE o.tenant_id=$1 AND o.product2_id=$2 AND o.id<>$3 AND coalesce(o.currency_iso_code,'')=coalesce(d.currency_iso_code,'') ORDER BY o.id`, p.Tenant, product, id)
 	if err != nil {
 		return dbError(err)
 	}
@@ -225,4 +232,16 @@ func entryBeforeDelete(ctx context.Context, db database, p Principal, id string)
 		return dbError(err)
 	}
 	return binAlong(ctx, db, p, id, "PricebookEntry", others)
+}
+
+// entryCurrency is the currency a new entry will get: the one sent, else
+// the user's (D54-11). Empty in a single-currency tenant.
+func entryCurrency(p Principal, data map[string]any) string {
+	if p.Catalog == nil || !p.Catalog.MultiCurrency {
+		return ""
+	}
+	if code, ok := data[metadata.CurrencyField].(string); ok {
+		return code
+	}
+	return UserCurrency(p).Code
 }
