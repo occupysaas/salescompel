@@ -27,6 +27,15 @@ func recentIDs(t *testing.T, f readFixture, suffix string) []string {
 	return ids
 }
 
+// forgetViews empties the tenant's recent records. Creating a record views
+// it (Plan 58), so a test about FOR VIEW alone starts from an empty list.
+func forgetViews(t *testing.T, f readFixture) {
+	t.Helper()
+	if _, e := f.s.pool.Exec(context.Background(), "DELETE FROM sc_ui.recent_views WHERE tenant_id=$1", f.tenant); e != nil {
+		t.Fatal(e)
+	}
+}
+
 func viewQuery(t *testing.T, f readFixture, q string) map[string]any {
 	t.Helper()
 	return lvRequest(t, f, "GET", "query?q="+url.QueryEscape(q), nil, 200).(map[string]any)
@@ -40,6 +49,7 @@ func TestRecentViews(t *testing.T) {
 	}
 	a := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "First"})
 	b := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Second"})
+	forgetViews(t, f.readFixture)
 	for _, id := range []string{a, b} {
 		// No Id projection: recording must use the actual hidden root identity.
 		viewQuery(t, user, "SELECT Name FROM Account WHERE Id = '"+id+"' FOR VIEW")
@@ -53,8 +63,9 @@ func TestRecentViews(t *testing.T) {
 	if ids := recentIDs(t, f.readFixture, ""); len(ids) != 0 {
 		t.Fatal(ids)
 	}
+	// Another tenant sees only the account its own fixture created.
 	other := newWriteFixture(t)
-	if ids := recentIDs(t, other.readFixture, ""); len(ids) != 0 {
+	if ids := recentIDs(t, other.readFixture, ""); !reflect.DeepEqual(ids, []string{other.account}) {
 		t.Fatal(ids)
 	}
 	viewQuery(t, user, "SELECT Name FROM Account WHERE Id = '"+a+"' FOR VIEW")
@@ -97,6 +108,7 @@ func TestRecentViews(t *testing.T) {
 func TestRecentForViewSemantics(t *testing.T) {
 	f := newWriteFixture(t)
 	child := mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Child", "AccountId": f.account})
+	forgetViews(t, f.readFixture)
 	viewQuery(t, f.readFixture, "SELECT Id FROM User FOR VIEW")
 	viewQuery(t, f.readFixture, "SELECT COUNT() FROM Account FOR VIEW")
 	viewQuery(t, f.readFixture, "SELECT Industry, COUNT(Id) FROM Account GROUP BY Industry FOR VIEW")

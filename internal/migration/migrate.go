@@ -183,6 +183,12 @@ func manifest() []change {
 	}
 	sum23 := sha256.Sum256(sql23)
 	m = append(m, change{Entry{23, "multi-currency", hex.EncodeToString(sum23[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql23)); return e }})
+	sql24, err := sources.ReadFile("migrations/0024_recently_viewed.sql")
+	if err != nil {
+		panic("migration: embedded 0024_recently_viewed.sql unreadable")
+	}
+	sum24 := sha256.Sum256(sql24)
+	m = append(m, change{Entry{24, "recently viewed", hex.EncodeToString(sum24[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql24)); return e }})
 	return m
 
 }

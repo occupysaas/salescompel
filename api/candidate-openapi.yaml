@@ -8570,6 +8570,39 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/sobjects/{object}/listviews/recent:
+    get:
+      operationId: recentListViews
+      description: >-
+        The object's list views the caller opened most recently, newest
+        first: a list view is opened by its describe, results or candidate
+        soql resource. At most 200 are kept per user and object.
+      x-source:
+        - https://developer.salesforce.com/docs/platform/api-rest/guide/resources-recentlistviews.html
+      parameters:
+        - name: object
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Recently used list views
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListViewCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/sobjects/{object}/listviews/{id}:
     get:
       operationId: getListView

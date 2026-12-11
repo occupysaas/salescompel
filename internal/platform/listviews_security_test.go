@@ -61,6 +61,7 @@ func TestListViewRecentOrdering(t *testing.T) {
 	f := newWriteFixture(t)
 	a := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "A first alphabetically"})
 	z := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Z newest"})
+	forgetViews(t, f.readFixture)
 	rows := lvRequest(t, f.readFixture, "GET", "sobjects/Account/listviews", nil, 200).(map[string]any)["listviews"].([]any)
 	var id string
 	for _, r := range rows {

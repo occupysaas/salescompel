@@ -80,6 +80,11 @@ func (p Permissions) Object(object string) ObjectAccess {
 	if metadata.IsSetupObject(object) {
 		return setupObjectAccess(p.system, object)
 	}
+	if strings.EqualFold(object, metadata.RecentlyViewedObject) {
+		// The running user's own recent items: readable by every API user,
+		// never writable. Each row's record is checked again when read.
+		return ObjectAccess{Read: p.system.APIEnabled || p.system.ViewAllData}
+	}
 	if metadata.IsFileObject(object) {
 		// Files take no object permissions: every API user may work with
 		// them, and record access follows the parent or linked records.
@@ -145,8 +150,9 @@ func (p Permissions) FieldRead(object string, f metadata.Field) bool {
 	if !o.Read {
 		return false
 	}
-	// Setup-object and file fields have no field-level security.
-	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) {
+	// Setup-object, file and RecentlyViewed fields have no field-level security.
+	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) ||
+		strings.EqualFold(object, metadata.RecentlyViewedObject) {
 		return true
 	}
 	return p.fields[fieldKey(object, f)].Read
