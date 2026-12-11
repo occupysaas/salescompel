@@ -158,6 +158,9 @@ async function scalar(
   return value;
 }
 
+const tokenSql =
+  "SELECT count(*) FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id WHERE u.tenant_id=:'tenant' AND t.client_id='PlatformCLI';";
+
 // reconcileFlows prints its own failure note before rethrowing, as
 // extractFlows does. Notes hold only the stage, exit codes, object names,
 // codes and counts, never record values.
@@ -317,18 +320,14 @@ async function reconcileSteps_(
         before.equals(await blobBytes(dest, "Attachment", file, "Body")),
     );
     // The successful export's token is revoked when the command ends.
-    assert.equal(
-      await scalar(
-        c,
-        base,
-        "SELECT count(*) FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id WHERE u.tenant_id=:'tenant' AND t.client_id='PlatformCLI';",
-        t.id,
-      ),
-      "0",
-    );
+    assert.equal(await scalar(c, base, tokenSql, t.id), "0");
     passed("export-roundtrip", "import");
 
     stage.name = "refusals";
+    // The first tenant keeps the sf CLI steps' own tokens, so the refused
+    // export must leave its count unchanged rather than at zero.
+    const tokens = () => scalar(c, base, tokenSql, c.tenants.first);
+    const tokensBefore = await tokens();
     const refused = path("refused");
     const refusal = await runBinary(
       c,
@@ -347,15 +346,7 @@ async function reconcileSteps_(
     assert.ok(refusal.stderr.includes("View All Data"));
     const entries = await readdir(base);
     assert.ok(!entries.some((e) => e.startsWith("refused")));
-    assert.equal(
-      await scalar(
-        c,
-        base,
-        "SELECT count(*) FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id WHERE u.tenant_id=:'tenant' AND t.client_id='PlatformCLI';",
-        c.tenants.first,
-      ),
-      "0",
-    );
+    assert.equal(await tokens(), tokensBefore, "refused export token count");
     passed("export-refusals", "import");
   } finally {
     await rm(base, { recursive: true, force: true });
