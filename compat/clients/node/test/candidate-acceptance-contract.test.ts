@@ -55,6 +55,8 @@ test("coverage requires the OpenAPI parent and database route measurement", () =
     ["jsforce", "candidate/foundation/decisions"],
     ["jsforce", "candidate/composite/graph"],
     ["jsforce", "candidate/composite/tree"],
+    ["cli", "cli/tree-files"],
+    ["cli", "cli/tree-plan"],
     ["jsforce", "candidate/composite/batch"],
     ["database", "TestCompositeGraphLimits"],
     ["database", "TestCompositeGraphIndependent"],

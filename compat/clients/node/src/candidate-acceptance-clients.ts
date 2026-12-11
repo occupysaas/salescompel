@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { importTree } from "./candidate-composite-tree.ts";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import {
   candidateRequest,
@@ -333,6 +334,8 @@ export async function runNativeCLI(c: GateContext): Promise<ParsedResult> {
     assert.equal(q.records[0].Contacts.totalSize, 1);
     assert.equal(q.records[0].Contacts.records[0].LastName, childName);
   });
+  for (const mode of ["files", "plan"] as const)
+    await checkQuery("cli/tree-" + mode, () => importTree(c, cli, alias, mode));
   await cli(["data", "delete", "record", ...common, "--record-id", id]);
   steps.push("cli/delete");
   assert.equal(

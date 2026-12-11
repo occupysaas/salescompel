@@ -67,6 +67,8 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "cli/query-empty",
     "cli/query-relationship",
     "cli/query-children",
+    "cli/tree-files",
+    "cli/tree-plan",
     "cli/delete",
     "cli/absence",
   ],

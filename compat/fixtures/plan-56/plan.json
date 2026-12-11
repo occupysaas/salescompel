@@ -1,0 +1,14 @@
+[
+  {
+    "sobject": "Account",
+    "saveRefs": true,
+    "resolveRefs": false,
+    "files": ["plan-accounts.json"]
+  },
+  {
+    "sobject": "Contact",
+    "saveRefs": false,
+    "resolveRefs": true,
+    "files": ["plan-contacts.json"]
+  }
+]
