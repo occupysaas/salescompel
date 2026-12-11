@@ -95,6 +95,11 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// Plan 34: share rows are filtered by the share rules.
 					want = [4]bool{true, true, true, true}
 				}
+				if sub.api && !sub.admin && obj.Name == metadata.RecentlyViewedObject {
+					// Plan 58: every API user reads their own recent items;
+					// the rows are limited to records they can read.
+					want = [4]bool{true}
+				}
 				if obj.Name == "OpportunityHistory" {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
 					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}
@@ -105,7 +110,7 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				}
 				cells++
 				for _, fl := range obj.Fields {
-					perm, setup := policy.Permissionable(fl) && !metadata.IsFileObject(obj.Name), metadata.IsSetupObject(obj.Name)
+					perm, setup := policy.Permissionable(fl) && !metadata.IsFileObject(obj.Name) && obj.Name != metadata.RecentlyViewedObject, metadata.IsSetupObject(obj.Name)
 					readObject, readField := obj.Name, fl.Name
 					if obj.Name == "OpportunityHistory" {
 						readObject = "Opportunity"

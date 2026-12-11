@@ -12069,7 +12069,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -12540,7 +12540,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
