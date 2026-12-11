@@ -3741,6 +3741,55 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/{version}/composite/tree/{sObject}:
+    post:
+      operationId: candidateCompositeTree
+      description: >-
+        Creates all records atomically in one API call. Root types must match the URI object.
+        The entire request permits 200 records, five distinct types and five levels including the root.
+        Reference IDs are case-sensitive and unique across all trees. Results follow breadth-first creation order.
+        Source keys refer to the public pages listed in docs/compat/plan-56-composite-tree.md.
+      x-source: [t1, t2, t3, t4, t5]
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema: {type: string, pattern: '^v[0-9]+[.][0-9]+$'}
+        - name: sObject
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompositeTreeRequest"
+      responses:
+        "201":
+          description: All records created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositeTreeSuccess"
+        "400":
+          description: Record errors or a request-level error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeFailure"
+                  - $ref: "#/components/schemas/Errors"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/composite/graph:
     post:
       operationId: candidateCompositeGraph
@@ -12820,6 +12869,167 @@ components:
           maxItems: 25
           items:
             $ref: "#/components/schemas/CompositeSubresponse"
+    CompositeTreeAttributes:
+      type: object
+      required: [type, referenceId]
+      properties:
+        type: {type: string, minLength: 1}
+        referenceId: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_]*$'}
+      patternProperties:
+        '^(?!(type|referenceId)$)': {description: Additional record attributes are ignored.}
+      additionalProperties: false
+    CompositeTreeField:
+      anyOf:
+        - {type: [string, "null"]}
+        - {type: number}
+        - {type: boolean}
+        - {type: array}
+    CompositeTreeRequest:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel2"
+    CompositeTreeLevel2:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel3"
+    CompositeTreeLevel3:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel4"
+    CompositeTreeLevel4:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel5"
+    CompositeTreeLevel5:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - type: object
+                    required: [records]
+                    additionalProperties: false
+                    properties:
+                      records: {type: array, maxItems: 0}
+    CompositeTreeSuccess:
+      type: object
+      required: [hasErrors, results]
+      additionalProperties: false
+      properties:
+        hasErrors: {const: false}
+        results:
+          type: array
+          items:
+            type: object
+            required: [referenceId, id]
+            additionalProperties: false
+            properties:
+              referenceId: {type: string}
+              id: {type: string, minLength: 1}
+    CompositeTreeFailure:
+      type: object
+      required: [hasErrors, results]
+      additionalProperties: false
+      properties:
+        hasErrors: {const: true}
+        results:
+          type: array
+          items:
+            type: object
+            required: [referenceId, errors]
+            additionalProperties: false
+            properties:
+              referenceId: {type: string}
+              errors:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [statusCode, message, fields]
+                  additionalProperties: false
+                  properties:
+                    statusCode: {type: string}
+                    message: {type: string}
+                    fields:
+                      type: array
+                      items: {type: string}
     CompositeGraph:
       type: object
       additionalProperties: false

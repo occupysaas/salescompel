@@ -4,6 +4,7 @@ export const candidateNames = [
   "candidate/composite/partial",
   "candidate/collections/jsforce",
   "candidate/composite/graph",
+  "candidate/composite/tree",
   "candidate/composite/batch",
   "candidate/foundation/decisions",
   "candidate/jsforce/core",

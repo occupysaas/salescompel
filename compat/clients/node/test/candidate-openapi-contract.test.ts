@@ -35,6 +35,11 @@ const expected = [
   ...plan32Expected,
   ...plan45Expected,
   ...plan51Expected,
+  [
+    "/services/data/{version}/composite/tree/{sObject}",
+    "post",
+    "candidateCompositeTree",
+  ],
 ];
 
 const doc = async (): Promise<Record<string, any>> =>
@@ -93,6 +98,16 @@ test("candidateContractProvenance", async () => {
   const d = await doc();
   const registered = await urls();
   for (const [path, method] of expected) {
+    if (path === "/services/data/{version}/composite/tree/{sObject}") {
+      assert.deepEqual(d.paths[path][method]["x-source"], [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+      ]);
+      continue;
+    }
     if (path.startsWith("/candidate/session/")) {
       assert.equal(d.paths[path]["x-candidate-extension"], true);
       continue;
@@ -188,6 +203,59 @@ test("candidateContractShapes", async () => {
       $ref: "#/$defs/" + name,
     })(data);
   for (const [schema, good, bad] of [
+    [
+      "CompositeTreeRequest",
+      {
+        records: [
+          {
+            attributes: { type: "Account", referenceId: "a" },
+            Contacts: {
+              records: [{ attributes: { type: "Contact", referenceId: "c" } }],
+            },
+          },
+        ],
+      },
+      {
+        records: [
+          {
+            attributes: { type: "Account", referenceId: "a" },
+            Contacts: { records: [{ attributes: { type: "Contact" } }] },
+          },
+        ],
+      },
+    ],
+    [
+      "CompositeTreeRequest",
+      { records: [] },
+      { records: [{ attributes: { referenceId: "a" } }] },
+    ],
+    [
+      "CompositeTreeFailure",
+      {
+        hasErrors: true,
+        results: [
+          {
+            referenceId: "a",
+            errors: [
+              {
+                statusCode: "INVALID_FIELD",
+                message: "Unknown field",
+                fields: [],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        hasErrors: true,
+        results: [
+          {
+            referenceId: "a",
+            errors: [{ statusCode: "INVALID_FIELD", message: "Unknown field" }],
+          },
+        ],
+      },
+    ],
     ["AccountCreate", { Name: "A", Compat_Text__c: null }, {}],
     [
       "ContactCreate",
