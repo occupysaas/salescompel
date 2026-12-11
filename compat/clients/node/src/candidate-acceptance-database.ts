@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type {
   GateID,
   ParsedResult,
@@ -5,7 +6,7 @@ import type {
 } from "./candidate-acceptance-contract.ts";
 import type { CommandResult } from "./candidate-acceptance-process.ts";
 
-export const databaseTestArgs = () => [
+export const databaseTestArgs = (packages: string[]) => [
   "test",
   "-p",
   "1",
@@ -14,7 +15,7 @@ export const databaseTestArgs = () => [
   "-timeout",
   "90m",
   "-json",
-  "./...",
+  ...packages,
 ];
 
 // Go's per-package timeout (internal/platform alone takes over 30 minutes
@@ -23,10 +24,14 @@ export const databaseTestArgs = () => [
 // Budgets are hang guards, not measurements: a slow runner must never reach
 // them (AGENTS.md, "Timing in tests").
 export function acceptanceBudgetMS(scope: Scope, group?: string): number {
-  return (scope === "full" || group === "database" ? 110 : 35) * 60_000;
+  return (
+    (scope === "full" || group === "database" || group === "platform"
+      ? 110
+      : 35) * 60_000
+  );
 }
 export function databaseCommandTimeout(gate: GateID): number | undefined {
-  return gate === "database" ? 100 * 60_000 : undefined;
+  return gate === "database" || gate === "platform" ? 100 * 60_000 : undefined;
 }
 
 type Command = (
@@ -37,14 +42,24 @@ type Command = (
 ) => Promise<CommandResult>;
 type Load = (kind: "go", path: string, gate: GateID) => Promise<ParsedResult>;
 
-// The database gate runs the race suite only. Wall-clock performance tests
-// (TestSearchPerformance, TestReportPerformance) skip there: CI runners vary in
-// size, so a time limit cannot be a merge gate. Run them by hand with
-// TIMING_TESTS=1 on a dedicated machine.
-export async function runDatabaseTests(
+// The database and platform gates run the race suite only. Wall-clock
+// performance tests (TestSearchPerformance, TestReportPerformance) skip there:
+// CI runners vary in size, so a time limit cannot be a merge gate. Run them by
+// hand with TIMING_TESTS=1 on a dedicated machine.
+export async function runGoTests(
+  gate: "database" | "platform",
   command: Command,
   load: Load,
 ): Promise<ParsedResult> {
-  const main = await command("go", databaseTestArgs(), "database");
-  return load("go", main.resultPath, "database");
+  let packages = ["./internal/platform"];
+  if (gate === "database") {
+    const list = await command("go", ["list", "./..."], gate);
+    if (!list.complete || list.exitCode !== 0) throw new Error("PROCESS");
+    packages = (await readFile(list.resultPath, "utf8"))
+      .split(/\s+/)
+      .filter((pkg) => pkg && pkg !== "salescompel/internal/platform");
+    if (!packages.length) throw new Error("COVERAGE");
+  }
+  const main = await command("go", databaseTestArgs(packages), gate);
+  return load("go", main.resultPath, gate);
 }

@@ -3,49 +3,57 @@ import assert from "node:assert/strict";
 import {
   assessCoverage,
   requiredCoverage,
-  type ParsedResult,
 } from "../src/candidate-acceptance-contract.ts";
 
 const perf = ["TestSearchPerformance", "TestReportPerformance"];
 
-test("database gate runs only the race suite, with no timing opt-in", async () => {
-  const { runDatabaseTests } =
+test("race gates run exactly their packages with shared flags", async (t) => {
+  const { runGoTests } =
     await import("../src/candidate-acceptance-database.ts");
-  const calls: { argv: string[]; extra: NodeJS.ProcessEnv }[] = [];
-  const loaded: string[] = [];
-  const tests: ParsedResult["tests"] = [
-    { id: "TestHTTPServedOpenAPI", outcome: "passed" },
-  ];
-  const result = await runDatabaseTests(
-    async (executable, argv, gate, extra = {}) => {
-      assert.equal(executable, "go");
-      assert.equal(gate, "database");
-      calls.push({ argv, extra });
-      return {
-        resultPath: "main",
-        bindingPath: "unused",
-        exitCode: 0,
-        complete: true,
-        categories: [],
-      };
-    },
-    async (kind, path, gate) => {
-      assert.equal(kind, "go");
-      assert.equal(gate, "database");
-      loaded.push(path);
-      return {
-        schemaVersion: 1,
-        runId: "a".repeat(24),
-        suite: "database",
-        exitCode: 0,
-        complete: true,
-        tests,
-      };
-    },
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "go-packages-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "packages");
+  const others = ["salescompel/cmd", "salescompel/internal/platform/sub"];
+  await writeFile(
+    path,
+    [...others, "salescompel/internal/platform", ""].join("\n"),
   );
-  assert.deepEqual(
-    calls.map((c) => c.argv),
-    [
+  for (const gate of ["database", "platform"] as const) {
+    const calls: string[][] = [];
+    await runGoTests(
+      gate,
+      async (exe, argv, id, extra) => {
+        assert.equal(exe, "go");
+        assert.equal(id, gate);
+        assert.equal(extra, undefined);
+        calls.push(argv);
+        return {
+          resultPath: argv[0] === "list" ? path : "main",
+          bindingPath: "unused",
+          exitCode: 0,
+          complete: true,
+          categories: [],
+        };
+      },
+      async (kind, path, id) => {
+        assert.equal(kind, "go");
+        assert.equal(path, "main");
+        assert.equal(id, gate);
+        return {
+          schemaVersion: 1,
+          runId: "a".repeat(24),
+          suite: gate,
+          complete: true,
+          exitCode: 0,
+          tests: [],
+        };
+      },
+    );
+    assert.deepEqual(calls, [
+      ...(gate === "database" ? [["list", "./..."]] : []),
       [
         "test",
         "-p",
@@ -55,30 +63,113 @@ test("database gate runs only the race suite, with no timing opt-in", async () =
         "-timeout",
         "90m",
         "-json",
-        "./...",
+        ...(gate === "database" ? others : ["./internal/platform"]),
       ],
-    ],
-  );
-  assert.deepEqual(calls[0].extra, {});
-  assert.deepEqual(loaded, ["main"]);
-  assert.deepEqual(result.tests, tests);
+    ]);
+  }
+});
+
+test("Go gates partition the original required coverage", () => {
+  const combined = [
+    ...requiredCoverage.database,
+    ...requiredCoverage.platform,
+  ].sort();
+  assert.equal(new Set(combined).size, combined.length);
+  assert.deepEqual(combined, [
+    "TestCatalogConcurrentOpen",
+    "TestCatalogConcurrentVisibility",
+    "TestCatalogFreshV3",
+    "TestCatalogRejectsUnknown",
+    "TestCatalogRejectsUnsupportedEffectiveMetadata",
+    "TestCatalogUpgradeOversizedRollback",
+    "TestCatalogUpgradeV1",
+    "TestCatalogV3PhysicalMismatch",
+    "TestCollectionsAllOrNone",
+    "TestCollectionsRetrieveChunks",
+    "TestCollectionsUpsertLockOrder",
+    "TestCompositeAtomic",
+    "TestCompositeBatchHaltOnError",
+    "TestCompositeBatchStorageFailure",
+    "TestCompositeCollectionsOuterAllOrNone",
+    "TestCompositeGraphIndependent",
+    "TestCompositeGraphLimits",
+    "TestCompositeGraphStorageFailure",
+    "TestCompositePartialRecovery",
+    "TestCompositePartialSuccess",
+    "TestCompositeRefQueryScope",
+    "TestCompositeRefReroute",
+    "TestConcurrentMigrate",
+    "TestDynamicCompatKeyIsOrdinaryText",
+    "TestDynamicRecords",
+    "TestExecutionContextFailsClosed",
+    "TestFreshMigration",
+    "TestHTTPBoundary",
+    "TestHTTPCompositeAtomic",
+    "TestHTTPCompositeBatch",
+    "TestHTTPCustomFieldLengths",
+    "TestHTTPDynamicCatalog",
+    "TestHTTPExternalIDPreservesEscapedSlashes",
+    "TestHTTPOrdinaryExternalIDWrites",
+    "TestHTTPQueryColumns",
+    "TestHTTPQueryColumnsPolicy",
+    "TestHTTPReadFieldsParam",
+    "TestHTTPRejectsUndeliverablePathsAndListings",
+    "TestHTTPServedOpenAPI",
+    "TestHTTPUpsertBodyBoundaryControls",
+    "TestHTTPUpsertBodyValidation",
+    "TestLegacyAdoption",
+    "TestLegacyOptionalAuthVersion",
+    "TestMigrationHistory",
+    "TestMigrationRejectsIdentityDrift",
+    "TestMigrationRejectsLegacyPolicies",
+    "TestMigrationRejectsPartialIdentity",
+    "TestMigrationRejectsPolicyAtRLSInstall",
+    "TestMigrationRejectsUnexplained",
+    "TestMigrationResume",
+    "TestOAuthRuntimeConfidentialIssuance",
+    "TestRLSOmittedTenantPredicate",
+    "TestRLSWithCheck",
+    "TestRoleSeparation",
+    "TestRuntimeLimitedConnections",
+    "TestRuntimeRejectsAppSecurityColumnGrant",
+    "TestRuntimeRejectsColumnSecretGrant",
+    "TestRuntimeRejectsPrivilegedBuiltinRole",
+    "TestRuntimeRejectsStartupRoleMask",
+    "TestRuntimeRejectsUnexpectedIdentityGrant",
+    "TestRuntimeRoleRejectsOwner",
+    "TestSchemaAtomicDDL",
+    "TestSchemaInputRules",
+    "TestSchemaPrefixAllocation",
+    "TestSharingHiddenEqualsMissing",
+    "TestSharingMatrix",
+    "TestSharingSOQLRoot",
+    "TestStoreBlankNillableStringsAreNull",
+    "TestStoreConcurrentUpdatesAndUpsert",
+    "TestStoreIsolationAndPersistence",
+    "TestStoreQueryPolicyAndRelationships",
+    "TestStoreUpsertBodyValidation",
+    "TestTenantCatalogNames",
+    "TestTenantTxCleanup",
+    "TestUnmigratedHead",
+    "database/vet",
+  ]);
 });
 
 test("wall-clock performance tests are optional: never required, skips allowed", () => {
-  for (const id of perf) assert.ok(!requiredCoverage.database.includes(id));
-  const passed = requiredCoverage.database.map((id) => ({
+  for (const id of perf) assert.ok(!requiredCoverage.platform.includes(id));
+  const passed = requiredCoverage.platform.map((id) => ({
     id,
     outcome: "passed" as const,
   }));
   const base = {
     schemaVersion: 1 as const,
     runId: "b".repeat(24),
-    suite: "database" as const,
+    suite: "platform" as const,
     exitCode: 0,
     complete: true,
   };
   for (const outcome of ["skipped", "passed", "absent"] as const) {
-    const result = assessCoverage("database", {
+    const result = assessCoverage("platform", {
       ...base,
       tests: [
         ...passed,
@@ -88,7 +179,7 @@ test("wall-clock performance tests are optional: never required, skips allowed",
     assert.equal(result.outcome, "passed", outcome);
   }
   assert.deepEqual(
-    assessCoverage("database", {
+    assessCoverage("platform", {
       ...base,
       tests: [
         ...passed,
@@ -98,14 +189,14 @@ test("wall-clock performance tests are optional: never required, skips allowed",
     perf,
   );
   assert.equal(
-    assessCoverage("database", {
+    assessCoverage("platform", {
       ...base,
       tests: [...passed, { id: "UnexpectedSkip", outcome: "skipped" }],
     }).outcome,
     "failed",
   );
   assert.equal(
-    assessCoverage("database", { ...base, tests: passed.slice(1) }).outcome,
+    assessCoverage("platform", { ...base, tests: passed.slice(1) }).outcome,
     "failed",
   );
 });
@@ -114,6 +205,8 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   const { acceptanceBudgetMS, databaseCommandTimeout } =
     await import("../src/candidate-acceptance-database.ts");
   assert.equal(acceptanceBudgetMS("group", "database"), 110 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "platform"), 110 * 60_000);
+  assert.equal(databaseCommandTimeout("platform"), 100 * 60_000);
   assert.equal(acceptanceBudgetMS("full"), 110 * 60_000);
   assert.equal(acceptanceBudgetMS("group", "api"), 35 * 60_000);
   assert.equal(acceptanceBudgetMS("candidate-only"), 35 * 60_000);
@@ -127,7 +220,7 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   );
   assert.equal(
     workflow.jobs.acceptance["timeout-minutes"],
-    "${{ matrix.group == 'database' && 130 || 45 }}",
+    "${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}",
   );
 });
 

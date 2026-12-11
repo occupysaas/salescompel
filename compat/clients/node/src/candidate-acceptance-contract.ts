@@ -16,7 +16,10 @@ import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
 import { laterOauthSteps } from "./candidate-acceptance-oauth-steps.ts";
-import { databaseCoverage } from "./candidate-acceptance-database-coverage.ts";
+import {
+  databaseCoverage,
+  platformCoverage,
+} from "./candidate-acceptance-database-coverage.ts";
 import { candidateNames } from "./candidate-acceptance-names.ts";
 export { candidateNames };
 export {
@@ -37,6 +40,7 @@ export interface ParsedResult {
 export const requiredCoverage: Record<GateID, readonly string[]> = {
   bindings: ["bindings/source", "bindings/tools", "bindings/artifacts"],
   database: databaseCoverage,
+  platform: platformCoverage,
   lab: [
     "core.test.ts::configuration blocks missing credentials/version/ack and unsafe endpoint",
     "preflight.test.ts::repository validates offline with explicit observation coverage",
@@ -228,7 +232,7 @@ export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
     allowed =
       id === "lab"
         ? candidateNames
-        : id === "database"
+        : id === "platform"
           ? ["TestSearchPerformance", "TestReportPerformance"]
           : [],
     seen = new Set<string>();

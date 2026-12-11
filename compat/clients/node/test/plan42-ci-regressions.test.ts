@@ -60,18 +60,18 @@ test("served describe searchable flags validate for both business and setup obje
   }
 });
 
-test("database performance skips survive actual report publication", async () => {
+test("platform performance skips survive actual report publication", async () => {
   const dir = await mkdtemp(join(tmpdir(), "p42-publication-"));
   try {
-    let report = newReport("a".repeat(24), "group", "database");
-    const gate = assessCoverage("database", {
+    let report = newReport("a".repeat(24), "group", "platform");
+    const gate = assessCoverage("platform", {
       schemaVersion: 1,
       runId: report.runId,
-      suite: "database",
+      suite: "platform",
       complete: true,
       exitCode: 0,
       tests: [
-        ...requiredCoverage.database.map((id) => ({
+        ...requiredCoverage.platform.map((id) => ({
           id,
           outcome: "passed" as const,
         })),
@@ -80,13 +80,13 @@ test("database performance skips survive actual report publication", async () =>
       ],
     });
     assert.equal(gate.outcome, "passed");
-    report.gates[report.gates.findIndex((g) => g.id === "database")] = gate;
+    report.gates[report.gates.findIndex((g) => g.id === "platform")] = gate;
     report = aggregateReport(report);
     const path = join(dir, "report.json");
     await publishAcceptanceReport(path, report);
     assert.deepEqual(
       JSON.parse(await readFile(path, "utf8")).gates.find(
-        (g: { id: string }) => g.id === "database",
+        (g: { id: string }) => g.id === "platform",
       ).coverage.allowedSkipped,
       ["TestSearchPerformance", "TestReportPerformance"],
     );

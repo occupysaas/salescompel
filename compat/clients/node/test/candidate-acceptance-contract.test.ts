@@ -44,23 +44,23 @@ test("acceptance publication permits the exact new offline OpenAPI skip", async 
 test("coverage requires the OpenAPI parent and database route measurement", () => {
   for (const [suite, id] of [
     ["jsforce", "candidate/openapi/traffic"],
-    ["database", "TestHTTPServedOpenAPI"],
-    ["database", "TestCompositeAtomic"],
-    ["database", "TestHTTPCompositeAtomic"],
+    ["platform", "TestHTTPServedOpenAPI"],
+    ["platform", "TestCompositeAtomic"],
+    ["platform", "TestHTTPCompositeAtomic"],
     ["jsforce", "candidate/composite/atomic"],
     ["jsforce", "candidate/composite/partial"],
     ["jsforce", "candidate/collections/jsforce"],
-    ["database", "TestCompositePartialSuccess"],
-    ["database", "TestCollectionsAllOrNone"],
+    ["platform", "TestCompositePartialSuccess"],
+    ["platform", "TestCollectionsAllOrNone"],
     ["jsforce", "candidate/foundation/decisions"],
     ["jsforce", "candidate/composite/graph"],
     ["jsforce", "candidate/composite/batch"],
-    ["database", "TestCompositeGraphLimits"],
-    ["database", "TestCompositeGraphIndependent"],
-    ["database", "TestCompositeGraphStorageFailure"],
-    ["database", "TestCompositeBatchHaltOnError"],
-    ["database", "TestCompositeBatchStorageFailure"],
-    ["database", "TestHTTPCompositeBatch"],
+    ["platform", "TestCompositeGraphLimits"],
+    ["platform", "TestCompositeGraphIndependent"],
+    ["platform", "TestCompositeGraphStorageFailure"],
+    ["platform", "TestCompositeBatchHaltOnError"],
+    ["platform", "TestCompositeBatchStorageFailure"],
+    ["platform", "TestHTTPCompositeBatch"],
   ] as const) {
     const complete: ParsedResult = {
       schemaVersion: 1,
@@ -150,7 +150,7 @@ test("publication is exclusive and rejects secret-bearing extra properties", asy
 test("coverage requires query metadata regressions", () => {
   for (const [suite, ids] of [
     ["cli", ["cli/query-contact", "cli/query-empty"]],
-    ["database", ["TestHTTPQueryColumns", "TestHTTPQueryColumnsPolicy"]],
+    ["platform", ["TestHTTPQueryColumns", "TestHTTPQueryColumnsPolicy"]],
   ] as const) {
     const tests = [...new Set([...requiredCoverage[suite], ...ids])].map(
       (id) => ({ id, outcome: "passed" as const }),
