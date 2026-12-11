@@ -68,33 +68,34 @@ test("record server environment excludes owner and database-test credentials", (
   assert.ok(!JSON.stringify(env).includes("owner"));
 });
 
-test("database acceptance cannot omit or skip tenant-schema security proofs", () => {
-  const base = {
-    schemaVersion: 1 as const,
-    runId: "a".repeat(24),
-    suite: "database" as const,
-    complete: true,
-    exitCode: 0,
-    tests: requiredCoverage.database.map((id) => ({
-      id,
-      outcome: "passed" as const,
-    })),
-  };
-  assert.equal(assessCoverage("database", base).outcome, "passed");
-  for (const id of [
-    "TestFreshMigration",
-    "TestLegacyAdoption",
-    "TestRuntimeRejectsStartupRoleMask",
-    "TestRuntimeRejectsColumnSecretGrant",
-    "TestRuntimeRejectsPrivilegedBuiltinRole",
-    "TestOAuthRuntimeConfidentialIssuance",
-    "TestRLSOmittedTenantPredicate",
-    "TestSchemaAtomicDDL",
-    "TestDynamicCompatKeyIsOrdinaryText",
-    "TestTenantTxCleanup",
-  ]) {
+test("Go acceptance gates cannot omit or skip tenant-schema security proofs", () => {
+  for (const [suite, id] of [
+    ["database", "TestFreshMigration"],
+    ["database", "TestLegacyAdoption"],
+    ["platform", "TestRuntimeRejectsStartupRoleMask"],
+    ["platform", "TestRuntimeRejectsColumnSecretGrant"],
+    ["platform", "TestRuntimeRejectsPrivilegedBuiltinRole"],
+    ["platform", "TestOAuthRuntimeConfidentialIssuance"],
+    ["platform", "TestRLSOmittedTenantPredicate"],
+    ["database", "TestSchemaAtomicDDL"],
+    ["platform", "TestDynamicCompatKeyIsOrdinaryText"],
+    ["database", "TestTenantTxCleanup"],
+  ] as const) {
+    const base = {
+      schemaVersion: 1 as const,
+      runId: "a".repeat(24),
+      suite,
+      complete: true,
+      exitCode: 0,
+      tests: requiredCoverage[suite].map((id) => ({
+        id,
+        outcome: "passed" as const,
+      })),
+    };
+    assert.equal(assessCoverage(suite, base).outcome, "passed");
+
     assert.equal(
-      assessCoverage("database", {
+      assessCoverage(suite, {
         ...base,
         tests: base.tests.filter((t) => t.id !== id),
       }).outcome,
@@ -102,7 +103,7 @@ test("database acceptance cannot omit or skip tenant-schema security proofs", ()
       id,
     );
     assert.equal(
-      assessCoverage("database", {
+      assessCoverage(suite, {
         ...base,
         tests: base.tests.map((t) =>
           t.id === id ? { ...t, outcome: "skipped" as const } : t,

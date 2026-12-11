@@ -8,6 +8,7 @@ import {
 export { groupIDs, type GroupID } from "./candidate-acceptance-ids.ts";
 export const acceptanceGroups: Record<GroupID, readonly GateID[]> = {
   database: ["database"],
+  platform: ["platform"],
   lab: ["lab"],
   web: ["web", "preview"],
   clients: ["jsforce", "python", "cli"],
@@ -56,5 +57,6 @@ export const scopeGates = (s: Scope, group?: GroupID) =>
     : s === "full"
       ? gateIDs
       : gateIDs.filter(
-          (id) => !["database", "lab", "web", "preview"].includes(id),
+          (id) =>
+            !["database", "platform", "lab", "web", "preview"].includes(id),
         );

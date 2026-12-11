@@ -2,7 +2,7 @@
 
 The consolidated acceptance harness is implemented. The original Plan 15 invocations below failed the native CLI's required nonempty query. [Plan 16](plan-16-cli-query-column-metadata.md) subsequently resolved the bounded metadata contract and a restart result/fixture filename collision; two fresh sequential full runs now pass every gate. The tested candidate walking slice is accepted locally. Reference parity and the full M1/M2 milestone gates remain open.
 
-The entry point is `scripts/check-candidate-acceptance.sh --out /absolute/new-summary.json`. It runs fresh database tests/vet, the complete offline lab check, web units/build, owned HTTPS service and real clients, restart, connected browser, isolated preview, and cleanup/publication. Required identities, terminal events, exit status and digest-bound results all participate in the result. Later gates remain `not-run` after a failure. Reports distinguish `full`, legacy `candidate-only` and `group`; only a full passing report can be eligible.
+The entry point is `scripts/check-candidate-acceptance.sh --out /absolute/new-summary.json`. It runs fresh database and platform tests, repository-wide Go vet, the complete offline lab check, web units/build, owned HTTPS service and real clients, restart, connected browser, isolated preview, and cleanup/publication. Required identities, terminal events, exit status and digest-bound results all participate in the result. Later gates remain `not-run` after a failure. Reports distinguish `full`, legacy `candidate-only` and `group`; only a full passing report can be eligible.
 
 ## Group acceptance in CI
 
@@ -14,24 +14,25 @@ on pushes to `plan-*` branches and on `workflow_dispatch`, with an optional
 the same branch with the same group selection cancels the superseded run.
 A single-group recheck does not cancel a full run.
 
-The matrix is generated from the harness registry, with these six groups:
+The matrix is generated from the harness registry, with these seven groups:
 
-| Group | Gates |
-| --- | --- |
-| `database` | `database` |
-| `lab` | `lab` |
-| `web` | `web` (unit tests/build), `preview` (mocked browser specs) |
-| `clients` | `jsforce`, `python`, `cli` |
-| `api` | `oauth`, `schema`, `restart` |
-| `browser` | `connected-browser` |
+| Group      | Gates                                                      |
+| ---------- | ---------------------------------------------------------- |
+| `database` | `database`                                                 |
+| `platform` | `platform`                                                 |
+| `lab`      | `lab`                                                      |
+| `web`      | `web` (unit tests/build), `preview` (mocked browser specs) |
+| `clients`  | `jsforce`, `python`, `cli`                                 |
+| `api`      | `oauth`, `schema`, `restart`                               |
+| `browser`  | `connected-browser`                                        |
 
 Every group runs `bindings` first and `cleanup` last. The API gates share a
 server so restart can verify state created by OAuth and schema. Each matrix
 job has its own PostgreSQL 17 service and retains a sanitized JSON report in
 an `acceptance-<group>` artifact. Acceptance jobs pin Node 24.22.3 and
 Python 3.12.16 so tool bindings match across runners. The group job timeout
-is 20 minutes; the `groups` discovery and `combine` jobs each have a
-10-minute timeout.
+is 130 minutes for database and platform and 45 minutes for other groups.
+The `groups` discovery and `combine` jobs each have a 10-minute timeout.
 
 For a complete run, `combine` runs even if a group fails, unless the workflow
 is cancelled. It downloads the reports from that workflow run and checks
@@ -92,46 +93,46 @@ Exits are 0 passed, 1 failed, 2 blocked. Output must be a new `.json` file outsi
 
 Tested clean code revision: `90a7fa3f6b4f07d596de04a48dbae09be12d9154` (catalog version 2, API 65.0). Documentation-only commits cite this revision without claiming to retest newer runtime code.
 
-| Full attempt | UTC interval | Outcome / exit | Run ID | Summary SHA-256 |
-| --- | --- | --- | --- | --- |
-| A | 2026-10-21T00:41:18.544Z → 2026-10-21T00:43:08.566Z | failed / 1; ineligible | `a3de0dbcf9602ad2a7ce7d14` | `c36f76b7a074aa5b87daddb3640c5ce9b1587c2e314cd95b6a0b8b80c9bcfcf8` |
-| B | 2026-10-21T00:43:14.286Z → 2026-10-21T00:46:24.216Z | failed / 1; ineligible | `891b4b2d1a72df91acbd66b3` | `e56e95c3f24edbffd794de4040f1be944d4fe630b85daa9a500176b732e03074` |
+| Full attempt | UTC interval                                        | Outcome / exit         | Run ID                     | Summary SHA-256                                                    |
+| ------------ | --------------------------------------------------- | ---------------------- | -------------------------- | ------------------------------------------------------------------ |
+| A            | 2026-10-21T00:41:18.544Z → 2026-10-21T00:43:08.566Z | failed / 1; ineligible | `a3de0dbcf9602ad2a7ce7d14` | `c36f76b7a074aa5b87daddb3640c5ce9b1587c2e314cd95b6a0b8b80c9bcfcf8` |
+| B            | 2026-10-21T00:43:14.286Z → 2026-10-21T00:46:24.216Z | failed / 1; ineligible | `891b4b2d1a72df91acbd66b3` | `e56e95c3f24edbffd794de4040f1be944d4fe630b85daa9a500176b732e03074` |
 
 Both reports validate against the strict report contract/schema. Source remained clean and unchanged through both invocations; the saved executables and final web assets match their reported digests. Run A completed exact fixture/process cleanup before Run B began. Both reports have zero unknown create intents, verified record absence and stopped owned processes. Their `records` count is 11 journaled operations, including two upserts targeting the same Account; it is not a count of distinct rows.
 
-| Gate | Both full attempts | Coverage / skips |
-| --- | --- | --- |
-| bindings | passed | 3 passed, 0 failed, 0 skipped |
-| database | passed | 199 passed, 0 failed, 0 skipped |
-| lab | passed | 259 passed, 0 failed, 3 skipped |
-| web | passed | 6 passed, 0 failed, 0 skipped |
-| jsforce | passed | 3 passed, 0 failed, 0 skipped |
-| python | passed | 4 passed, 0 failed, 0 skipped |
-| cli | failed | 6 passed, 1 failed, 0 skipped |
-| restart | not-run | Unexecuted after CLI failure |
-| connected-browser | not-run | Unexecuted after CLI failure |
-| preview | not-run | Unexecuted after CLI failure |
-| cleanup | passed | 2 passed, 0 failed, 0 skipped |
+| Gate              | Both full attempts | Coverage / skips                |
+| ----------------- | ------------------ | ------------------------------- |
+| bindings          | passed             | 3 passed, 0 failed, 0 skipped   |
+| database          | passed             | 199 passed, 0 failed, 0 skipped |
+| lab               | passed             | 259 passed, 0 failed, 3 skipped |
+| web               | passed             | 6 passed, 0 failed, 0 skipped   |
+| jsforce           | passed             | 3 passed, 0 failed, 0 skipped   |
+| python            | passed             | 4 passed, 0 failed, 0 skipped   |
+| cli               | failed             | 6 passed, 1 failed, 0 skipped   |
+| restart           | not-run            | Unexecuted after CLI failure    |
+| connected-browser | not-run            | Unexecuted after CLI failure    |
+| preview           | not-run            | Unexecuted after CLI failure    |
+| cleanup           | passed             | 2 passed, 0 failed, 0 skipped   |
 
 The three offline lab skips are exactly `candidate/jsforce/core`, `candidate/jsforce/policy`, and `candidate/jsforce/isolation`; all three execute without skips in the separate JSforce gate. The database count includes applicable platform tests and Go subtests, with zero skips. Web coverage is five unit tests plus the build step. Twenty-five focused harness tests passed after the last correction, along with typecheck/format checks; each full run also completed the entire lab check and validation.
 
 Actual local versions: jsforce `3.11.0`, @salesforce/cli `2.156.0`, @salesforce/plugin-data `5.1.16`, @salesforce/plugin-deploy-retrieve `4.2.15`, simple-salesforce `1.12.9`, go `1.27.1`, node `26.8.1`, python `3.14.8`, openssl `3.6.5`, chromium `154.0.8037`, postgres `17`. Vue/Playwright pins remain unchanged in the lockfiles.
 
-| Binding | SHA-256 in both reports |
-| --- | --- |
-| source | `aa97f49dbcee89c162b873b227c75b90d0a0b47f607e5732f4a30955448c0e3f` |
-| binary | `2c5419d8d9b63040622ba93f5eafd3c38efb3762e128c417dd3ca68fed0b675b` |
-| assets | `826598e273f8ae6c98fc83498a3549d2885774c5dc862daf7581d4007e90f360` |
-| `go.mod` | `21febed5445c488750c478d48a4071e6f585ad23229e69ba34771d989ee0dd79` |
-| `go.sum` | `a5e7a8db07eba28dbde48bf9a54c4e9084a5a95ded581c0ff44c08b74e3dfe69` |
-| `web/package-lock.json` | `5ebbc26f2edc88604d838d4b208a1b10e9344d3c512f0159fd24a4d1c32e8ad1` |
-| `compat/clients/node/package-lock.json` | `28dbb3a1056e02fcc64db82ac3719d96a185ad8aa2a1448170bf9639ac277a00` |
+| Binding                                   | SHA-256 in both reports                                            |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| source                                    | `aa97f49dbcee89c162b873b227c75b90d0a0b47f607e5732f4a30955448c0e3f` |
+| binary                                    | `2c5419d8d9b63040622ba93f5eafd3c38efb3762e128c417dd3ca68fed0b675b` |
+| assets                                    | `826598e273f8ae6c98fc83498a3549d2885774c5dc862daf7581d4007e90f360` |
+| `go.mod`                                  | `21febed5445c488750c478d48a4071e6f585ad23229e69ba34771d989ee0dd79` |
+| `go.sum`                                  | `a5e7a8db07eba28dbde48bf9a54c4e9084a5a95ded581c0ff44c08b74e3dfe69` |
+| `web/package-lock.json`                   | `5ebbc26f2edc88604d838d4b208a1b10e9344d3c512f0159fd24a4d1c32e8ad1` |
+| `compat/clients/node/package-lock.json`   | `28dbb3a1056e02fcc64db82ac3719d96a185ad8aa2a1448170bf9639ac277a00` |
 | `compat/clients/python/requirements.lock` | `1f8a4ab240070fd51587800067da66ef45a035ea2f5a3e34880a4649ac274327` |
-| `internal/platform/catalog.go` | `d91624bc8ba2d5912a49732926636cc7b6e814a238d3e8e9b5ba2a546ab6d01b` |
-| `internal/platform/metadata.go` | `a5b3c3aacc9788c225d52354be2c4572060528e1457f22b75afb137ae08f5fa6` |
-| `internal/platform/catalog_migration.go` | `0b601b25731031eb1280b6edb48cb1eda71b4d0212bfa6b78d49531f7076eb01` |
-| `internal/platform/catalog_v1.json` | `c4d7424d2ee74f09842ff0bdbc8028c021f5c2acf4d4b909ede5c532d71682ad` |
-| `internal/platform/schema.sql` | `77afadf3c34eecf3b83a5c07e19d70d2e5961bbc1f4e4c4315d6bcec87b9318c` |
+| `internal/platform/catalog.go`            | `d91624bc8ba2d5912a49732926636cc7b6e814a238d3e8e9b5ba2a546ab6d01b` |
+| `internal/platform/metadata.go`           | `a5b3c3aacc9788c225d52354be2c4572060528e1457f22b75afb137ae08f5fa6` |
+| `internal/platform/catalog_migration.go`  | `0b601b25731031eb1280b6edb48cb1eda71b4d0212bfa6b78d49531f7076eb01` |
+| `internal/platform/catalog_v1.json`       | `c4d7424d2ee74f09842ff0bdbc8028c021f5c2acf4d4b909ede5c532d71682ad` |
+| `internal/platform/schema.sql`            | `77afadf3c34eecf3b83a5c07e19d70d2e5961bbc1f4e4c4315d6bcec87b9318c` |
 
 The report's `locks` map includes dependency lockfiles and the explicit catalog/schema inputs above. Together with the full source digest, these bind the catalog definitions and v1→v2 migration logic. Public summaries are retained locally at `/tmp/salescompel-plan15-run-a.json` and `/tmp/salescompel-plan15-run-b.json`; their digests identify the exact bytes. Private logs/auth/journals are excluded.
 

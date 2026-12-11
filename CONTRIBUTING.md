@@ -183,13 +183,13 @@ Contributors work from a fork. Nobody pushes directly to this repository.
 The [Platform candidate workflow](.github/workflows/platform.yml) runs acceptance
 on pushes to `plan-*` branches, on pull requests (including contributors'
 pull requests), and on manual dispatch. Pushes to `main` do not trigger it.
-Its matrix discovers six groups with `--json`: `database`, `lab`, `web`,
+Its matrix discovers seven groups with `--json`: `database`, `platform`, `lab`, `web`,
 `clients`, `api` and `browser`. Each group runs independently; the `combine`
 job merges their reports into the plan verdict and uploads
 `candidate-acceptance-summary` containing `candidate-acceptance.json`.
 
 For a manual recheck, choose the plan branch in Actions and set the optional
-`group` input to one of those names. Leave it empty for all six groups and
+`group` input to one of those names. Leave it empty for all seven groups and
 the combined verdict. A single-group dispatch skips `combine` and cannot
 establish full-plan acceptance. See the [acceptance guide](docs/compat/plan-15-candidate-acceptance.md#group-acceptance-in-ci)
 for the group gates, `--list`, `--json` and `--group` options. The compatibility
