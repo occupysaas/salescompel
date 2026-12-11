@@ -104,4 +104,10 @@ The metadata inventory used the fixture’s operator connection to run the engin
 
 Local fixture evidence comes from `TestExportBundle`. Candidate steps cover reconcile-clean, export-roundtrip and export-refusals.
 
-CI run: pending
+CI run for `plan-46-reconciliation-export`: https://github.com/occupysaas/salescompel/actions/runs/48691946764 on commit 4052980. Every
+acceptance group passed (api, browser, clients, database, lab, web), as did the
+compatibility laboratory and the file-size check. Earlier runs on the branch
+failed in the reconcile acceptance flow: its psql helper passed the database
+URL in `PGDATABASE`, which libpq does not expand, and the refusals step
+expected zero export tokens on a tenant that holds the sf CLI steps' own
+tokens. Both are fixed, and the flow now names its failing stage.

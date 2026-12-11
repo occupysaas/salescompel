@@ -213,9 +213,7 @@ Implementation record, 2026-12-10: Plan 45 adds `salescompel import load`, which
 
 **Plan 46 — Reconciliation and export.** Counts, field hashes, relationships, ownership and file hashes, plus a portable SalesCompel export so the project creates no new lock-in. *E2E:* zero unexplained differences on the fixture org; export then reimport to a clean tenant.
 
-**Implementation record.** The operator can reconcile a completed load or check a bundle against its source tenant, export a version 1 bundle, and reload it into a fresh tenant. The [Plan 46 compatibility record](../../compat/plan-46-reconciliation-export.md) lists fixture counts, omissions and acceptance coverage.
-
-CI run: pending
+**Implementation record.** The operator can reconcile a completed load or check a bundle against its source tenant, export a version 1 bundle, and reload it into a fresh tenant. The [Plan 46 compatibility record](../../compat/plan-46-reconciliation-export.md) lists fixture counts, omissions and acceptance coverage. Full acceptance passed in CI ([run 48691946764](https://github.com/occupysaas/salescompel/actions/runs/48691946764)).
 
 **Plan 47 — Connected extraction.** The third entry path: extract data, metadata and files from an org the user authorizes, into the same bundle. Deltas and final-window cutover remain later. *E2E:* against the trial org where available, otherwise against SalesCompel itself as the source, with the limit logged.
 
