@@ -81,6 +81,7 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	var hidden map[string]any
 	if op == "create" {
 		hidden = defaultsFor(p, o, data)
+		defaultCurrency(p, o, data)
 	}
 	if err = Validate(p, object, data, op == "create"); err != nil {
 		if h.ValidationError != nil {
