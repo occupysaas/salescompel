@@ -108,7 +108,9 @@ func collectCampaigns(ctx context.Context, db database, p Principal, sql string,
 	return nil
 }
 
-func init() { registerHook("Account", Hook{BeforeDelete: accountBeforeDelete, Load: LoadKeep}) }
+func init() {
+	registerHook("Account", Hook{Before: accountTree.before, BeforeDelete: accountBeforeDelete, Load: LoadKeep})
+}
 
 // accountBeforeDelete refuses to delete an Account with a closed-won
 // Opportunity (D30-12). It locks the Account and its Opportunities first, in

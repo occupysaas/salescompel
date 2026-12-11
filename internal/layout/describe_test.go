@@ -50,11 +50,11 @@ func TestForCallerLayoutFiltering(t *testing.T) {
 				t.Fatal(l)
 			}
 			if mode == "hidden child" || mode == "hidden reference" || mode == "hidden columns" {
-				if len(l.RelatedLists) != 1 || l.RelatedLists[0].Name != "Opportunities" {
+				if len(l.RelatedLists) != 2 || l.RelatedLists[0].Name != "Opportunities" || l.RelatedLists[1].Name != "ChildAccounts" {
 					t.Fatal(l)
 				}
 			} else {
-				if len(l.RelatedLists) != 2 || l.RelatedLists[1].Name != "Opportunities" {
+				if len(l.RelatedLists) != 3 || l.RelatedLists[1].Name != "Opportunities" || l.RelatedLists[2].Name != "ChildAccounts" {
 					t.Fatal(l)
 				}
 				r := l.RelatedLists[0]

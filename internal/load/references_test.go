@@ -17,6 +17,32 @@ func (tt *testTenant) loadRefs(l *Loader) {
 	}
 }
 
+// Account.ParentId loads as Campaign's does (Plan 57, closing G45-18): a
+// deferred self-reference, set once every account is in.
+func TestAccountHierarchyLoads(t *testing.T) {
+	tt := newTestTenant(t)
+	root, mid, leaf := sfID("001000000000Hr1"), sfID("001000000000Hr2"), sfID("001000000000Hr3")
+	in, _ := writeCSVs(t, map[string]string{
+		"Account.csv": "Id,Name,ParentId\n" + leaf + ",Leaf," + mid + "\n" + mid + ",Mid," + root + "\n" + root + ",Root,\n",
+	})
+	l := tt.loader(in, "h", Options{})
+	tt.loadRefs(l)
+	rows := tt.query("SELECT Name,Parent.Name FROM Account WHERE Name IN ('Leaf','Mid','Root') ORDER BY Name")
+	want := map[string]any{"Leaf": "Mid", "Mid": "Root", "Root": nil}
+	if len(rows) != 3 {
+		t.Fatal(rows)
+	}
+	for _, r := range rows {
+		var parent any
+		if p, ok := r["Parent"].(map[string]any); ok {
+			parent = p["Name"]
+		}
+		if parent != want[r["Name"].(string)] {
+			t.Fatalf("row %v, want parent %v", r, want[r["Name"].(string)])
+		}
+	}
+}
+
 func TestSelfReferenceResolved(t *testing.T) {
 	tt := newTestTenant(t)
 	root, mid, leaf := sfID("701000000000Hr1"), sfID("701000000000Hr2"), sfID("701000000000Hr3")

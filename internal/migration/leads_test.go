@@ -60,10 +60,11 @@ func TestLeadsUpgrade(t *testing.T) {
 	if e := Up(ctx, p); e != nil {
 		t.Fatal(e)
 	}
-	// The later migrations (16, products) may only add their own grants.
+	// The later migrations (16, products, to 24, account hierarchy) may only
+	// add their own grants.
 	var rest, added []string
 	for _, line := range profileGrants(t, p, "leads-old", "Standard User") {
-		addedGrant := strings.HasPrefix(line, "field Opportunity.Pricebook2Id ") || strings.HasPrefix(line, "field Opportunity.CampaignId ") || strings.HasPrefix(line, "field Opportunity.SyncedQuoteId ")
+		addedGrant := strings.HasPrefix(line, "field Opportunity.Pricebook2Id ") || strings.HasPrefix(line, "field Opportunity.CampaignId ") || strings.HasPrefix(line, "field Opportunity.SyncedQuoteId ") || strings.HasPrefix(line, "field Account.ParentId ")
 		for _, o := range []string{"Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "Campaign", "CampaignMember", "CampaignMemberStatus", "Quote", "QuoteLineItem"} {
 			addedGrant = addedGrant || strings.HasPrefix(line, "object "+o+" ") || strings.HasPrefix(line, "field "+o+".")
 		}

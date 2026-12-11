@@ -38,8 +38,8 @@ type undeleteFunc func(context.Context, database, Principal, *restoreState) erro
 
 var undeletes = map[string]undeleteFunc{
 	// The Account's blocker check has nothing to redo; its Contacts and
-	// Opportunities run their own entries.
-	"Account": restoredInside,
+	// Opportunities run their own entries. Its hierarchy is checked again.
+	"Account": accountTree.restored,
 	// Contacts and leads come back with their memberships, which recount
 	// their campaigns (CampaignMember); a lead's LeadId on memberships that
 	// kept their contact is a restore link, recounted there too.
@@ -65,7 +65,7 @@ var undeletes = map[string]undeleteFunc{
 	"Pricebook2":           restoredInside,
 	"PricebookEntry":       entriesRestored,
 	// Invariants of the live write path (undelete_invariants.go).
-	"Campaign":               campaignsRestored,
+	"Campaign":               campaignTree.restored,
 	"OpportunityContactRole": contactRolesRestored,
 }
 
