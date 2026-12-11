@@ -37,8 +37,8 @@ tracks the parallel acceptance tasks and pending maintainer visual review;
 Plan 13's visual acceptance item remains open. This documentation update
 does not change issue claims or closure state.
 
-Plan 54 (multi-currency, independent in track O) is implemented on branch
-`plan-54-multi-currency` and awaits review. Its
+Plan 54 (multi-currency, independent in track O) merged on 2026-12-11
+(#70), contributed by @product-manager2. Its
 [compatibility record](../compat/plan-54-multi-currency.md) holds the
 documentation review, decisions and open gaps.
 
