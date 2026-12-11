@@ -37,9 +37,8 @@ tracks the parallel acceptance tasks and pending maintainer visual review;
 Plan 13's visual acceptance item remains open. This documentation update
 does not change issue claims or closure state.
 
-Plan 55 (complete translations, independent in track O) is implemented on
-branch `plan-55-translations`, pending maintainer merge: the de, fr, pt_BR and
-iw catalogs now match en_US. Its
+Plan 55 (complete translations, independent in track O) merged on
+2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
 [compatibility record](../compat/plan-55-translations.md) holds the decisions
 and gaps. It frees nothing new.
 
