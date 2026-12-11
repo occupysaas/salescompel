@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+const duplicateTreeBody = `{"records":[{"attributes":{"type":"Account","referenceId":"a"},"Name":"One"},{"attributes":{"type":"Account","referenceId":"a"},"Name":"Two"}]}`
+
 func TestTreeHTTP(t *testing.T) {
 	f := newReadFixture(t)
 	const account = "composite/tree/Account"
@@ -25,6 +27,16 @@ func TestTreeHTTP(t *testing.T) {
 			if len(row) != 2 || row["referenceId"] != ref || row["id"] == "" {
 				t.Fatal(row)
 			}
+		}
+	})
+	t.Run("duplicate referenceId", func(t *testing.T) {
+		code, _, raw := compositeRaw(f, "POST", account, duplicateTreeBody)
+		var body CompositeTreeResponse
+		if code != 400 || json.Unmarshal([]byte(raw), &body) != nil || !body.HasErrors || len(body.Results) != 2 {
+			t.Fatalf("%d %s", code, raw)
+		}
+		for i := range body.Results {
+			treeAssertFailure(t, body.Results[i:i+1], "a", "DUPLICATE_VALUE")
 		}
 	})
 	t.Run("record failure", func(t *testing.T) {

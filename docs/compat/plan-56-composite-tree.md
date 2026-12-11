@@ -65,6 +65,9 @@ Request Body (`t2`), sObject Tree Response Body (`t3`), Create Nested Records
 | G56-12 | The candidate assumes unknown `attributes` keys are ignored. | Verify on an authorized org. |
 | G56-13 | The candidate treats an object-valued record key other than `attributes` as a relationship. It accepts only an object containing a single `records` array, which may be empty. Malformed relationship objects return `INVALID_INPUT`. Non-object values are treated as fields. | Verify on an authorized org. |
 | G56-14 | Error message wording is SalesCompel's own. | Exact Salesforce wording awaits an authorized observation. |
+| G56-15 | Tree resolves child relationship names before checking child object read access. | The error can reveal that a relationship exists. The record service still refuses unauthorized creation. |
+| G56-16 | An empty root array (`{"records":[]}`) returns 201 with empty results. | The reviewed pages do not specify this case. |
+| G56-17 | Tree passes share-object relationships to the record service. | The record service decides whether creation is permitted. |
 
 ## Evidence
 

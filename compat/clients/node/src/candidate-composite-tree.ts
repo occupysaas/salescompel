@@ -49,6 +49,7 @@ export async function importTree(
       await j.intent("Contact", "contact" + i),
     );
   }
+  let cliFailed = false;
   try {
     await cli([
       "data",
@@ -61,17 +62,26 @@ export async function importTree(
       "--api-version",
       "65.0",
     ]);
+  } catch (err) {
+    cliFailed = true;
+    throw err;
   } finally {
-    // CLI output varies by import mode. Recover committed IDs even on a partial plan failure.
-    for (const e of events) {
-      const field = e.object === "Contact" ? "LastName" : "Name";
-      const { records: rows } = await query(
+    // The CLI can commit part of a plan before failing. Recover each unique ID.
+    const pairs: [FixtureEvent, unknown][] = [];
+    for (const event of events) {
+      const field = event.object === "Contact" ? "LastName" : "Name";
+      const result = await query(
         c,
-        `SELECT Id FROM ${e.object} WHERE ${field} = '${e.names[0]}'`,
-      );
-      if (rows.length === 1) await j.known(e, rows[0].Id);
-      else await j.absent(e);
+        `SELECT Id FROM ${event.object} WHERE ${field} = '${event.names[0]}'`,
+      ).catch(() => undefined);
+      pairs.push([
+        event,
+        result?.records?.length === 1 ? result.records[0].Id : undefined,
+      ]);
     }
+    await j.settleAll(pairs).catch((err: unknown) => {
+      if (!cliFailed) throw err;
+    });
   }
   for (const i of [1, 2]) {
     const { records: rows } = await query(

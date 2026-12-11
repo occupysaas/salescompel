@@ -34,6 +34,7 @@ func TestLiteralBodyWithLink(t *testing.T) {
 func TestLinkToMissingReferenceHalts(t *testing.T) {
 	plan := subPlan{literal: true, links: map[string]*reference{"AccountId": {id: "r9", steps: []refStep{{name: "id"}}}}}
 	sub := compSub("POST", "Contact", "", "r2", map[string]any{"LastName": "Child"})
+	// The missing link halts execution before the store is used.
 	status, _, api, err := runSubrequest(context.Background(), nil, Principal{}, sub, plan, nil, true)
 	if err != nil || api == nil || api.Code != refHalted().Code || status != 400 {
 		t.Fatalf("missing r9: status=%d api=%v err=%v", status, api, err)

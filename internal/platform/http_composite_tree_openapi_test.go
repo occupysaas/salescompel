@@ -26,6 +26,7 @@ func TestCompositeTreeOpenAPI(t *testing.T) {
 		body   string
 		status int
 	}{
+		{duplicateTreeBody, 400},
 		{`{"records":[{"attributes":{"type":"Account","referenceId":"a"},"Name":"Tree","Contacts":{"records":[{"attributes":{"type":"Contact","referenceId":"c"},"LastName":"Tree"}]}}]}`, 201},
 		{`{"records":[{"attributes":{"type":"Account","referenceId":"a"},"Bogus":true}]}`, 400},
 		{`{"records":[{"attributes":{"type":"Contact","referenceId":"c"}}]}`, 400},
@@ -54,7 +55,7 @@ import {readFileSync} from "node:fs";
 import {loadCandidateOpenAPI} from "./src/candidate-openapi-contract.ts";
 import {createCandidateTrafficValidator} from "./src/candidate-openapi-traffic.ts";
 const doc = await loadCandidateOpenAPI();
-const op = doc.paths["/services/data/{version}/composite/tree/{sObject}"]?.post;
+const op = doc.paths["/services/data/v65.0/composite/tree/{sObject}"]?.post;
 assert.ok(op, "missing Composite Tree POST");
 assert.deepEqual(op["x-source"], ["t1","t2","t3","t4","t5"]);
 const validator = await createCandidateTrafficValidator(doc);

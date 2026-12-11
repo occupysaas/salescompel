@@ -6,8 +6,8 @@ import (
 )
 
 // serveComposite answers the Composite resources under apiBase: composite,
-// composite/graph, composite/batch and composite/tree/{sObject}. A Batch request counts one API request
-// per subrequest (D51-06); the request itself was counted on arrival.
+// composite/graph, composite/batch and composite/tree/{sObject}. Batch counts
+// one API request per subrequest (D51-06), including the arrival count.
 func serveComposite(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 	if len(parts) == 2 && parts[1] == "tree" {
 		writeError(w, problem(404, "NOT_FOUND", "The requested resource does not exist"))

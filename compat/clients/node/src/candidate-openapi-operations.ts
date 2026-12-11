@@ -21,7 +21,7 @@ export const candidateOperations: readonly (readonly [
   readonly string[],
 ])[] = [
   [
-    "/services/data/{version}/composite/tree/{sObject}",
+    "/services/data/v65.0/composite/tree/{sObject}",
     "post",
     "candidateCompositeTree",
     ["201"],

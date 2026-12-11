@@ -139,6 +139,7 @@ func TestTreeChildFieldAccess(t *testing.T) {
 func TestTreeChildObjectAccess(t *testing.T) {
 	treeChildAccess(t, false, "INSUFFICIENT_ACCESS_OR_READONLY")
 }
+
 func TestTree200Records(t *testing.T) {
 	s := testStore(t)
 	p, _ := principals(t, s)

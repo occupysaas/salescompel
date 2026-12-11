@@ -3741,7 +3741,7 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
-  /services/data/{version}/composite/tree/{sObject}:
+  /services/data/v65.0/composite/tree/{sObject}:
     post:
       operationId: candidateCompositeTree
       description: >-
@@ -3751,10 +3751,6 @@ paths:
         Source keys refer to the public pages listed in docs/compat/plan-56-composite-tree.md.
       x-source: [t1, t2, t3, t4, t5]
       parameters:
-        - name: version
-          in: path
-          required: true
-          schema: {type: string, pattern: '^v[0-9]+[.][0-9]+$'}
         - name: sObject
           in: path
           required: true

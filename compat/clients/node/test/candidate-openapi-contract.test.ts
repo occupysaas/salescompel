@@ -36,7 +36,7 @@ const expected = [
   ...plan45Expected,
   ...plan51Expected,
   [
-    "/services/data/{version}/composite/tree/{sObject}",
+    "/services/data/v65.0/composite/tree/{sObject}",
     "post",
     "candidateCompositeTree",
   ],
@@ -48,7 +48,7 @@ const urls = async () =>
   new Set<string>(
     parse(
       await readFile(ROOT + "/docs/compat/sources.yaml", "utf8"),
-    ).sources.map((s: { url: string }) => s.url),
+    ).sources.flatMap((s: { id: string; url: string }) => [s.id, s.url]),
   );
 
 test("candidateContractInventory", async () => {
@@ -97,8 +97,14 @@ test("candidateContractInventory", async () => {
 test("candidateContractProvenance", async () => {
   const d = await doc();
   const registered = await urls();
+  const missingTreeSource = new Set(registered);
+  missingTreeSource.delete("t3");
+  await assert.rejects(
+    validateCandidateOpenAPI(d, missingTreeSource),
+    /^Error: candidate-openapi-/,
+  );
   for (const [path, method] of expected) {
-    if (path === "/services/data/{version}/composite/tree/{sObject}") {
+    if (path === "/services/data/v65.0/composite/tree/{sObject}") {
       assert.deepEqual(d.paths[path][method]["x-source"], [
         "t1",
         "t2",
@@ -106,6 +112,8 @@ test("candidateContractProvenance", async () => {
         "t4",
         "t5",
       ]);
+      for (const key of d.paths[path][method]["x-source"])
+        assert.ok(registered.has(key));
       continue;
     }
     if (path.startsWith("/candidate/session/")) {

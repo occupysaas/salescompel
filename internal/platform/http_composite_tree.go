@@ -41,7 +41,8 @@ type treeError struct {
 	Fields     []string `json:"fields"`
 }
 
-var treeLimits = planLimits{subrequests: 200, references: true, sobjectOnly: true}
+const treeRecordLimit = 200
+
 var treeRefID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_]*$`)
 
 func treeInvalid() error { return invalid("INVALID_INPUT", "Invalid tree request") }
@@ -229,7 +230,7 @@ func planTree(snap metadata.Snapshot, object, version string, roots []treeNode, 
 		}
 	}
 	switch {
-	case len(entries) > treeLimits.subrequests:
+	case len(entries) > treeRecordLimit:
 		return plan, nil, invalid("LIMIT_EXCEEDED", "Tree exceeds 200 records")
 	case len(types) > 5:
 		return plan, nil, invalid("LIMIT_EXCEEDED", "Tree exceeds five record types")

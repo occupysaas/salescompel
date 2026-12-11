@@ -296,7 +296,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		p.Catalog = &catalog
 		if parts[0] == "composite" && (len(parts) == 1 ||
 			len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch") ||
-			len(parts) >= 2 && len(parts) <= 3 && parts[1] == "tree") {
+			len(parts) <= 3 && parts[1] == "tree") {
 			serveComposite(s, ctx, p, w, r, parts)
 			return
 		}

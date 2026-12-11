@@ -33,7 +33,11 @@ func (s *Store) CompositeTree(ctx context.Context, p Principal, object string, r
 		}
 		if halted {
 			for i, entry := range resp.CompositeResponse {
-				api := entry.Body.([]*APIError)[0]
+				errors, ok := entry.Body.([]*APIError)
+				if !ok || len(errors) == 0 || errors[0] == nil {
+					return compositeUnavailable()
+				}
+				api := errors[0]
 				if api.Code == "PROCESSING_HALTED" {
 					continue
 				}
@@ -45,11 +49,20 @@ func (s *Store) CompositeTree(ctx context.Context, p Principal, object string, r
 				status = http.StatusBadRequest
 				return nil
 			}
+			// A halted create always carries the error that triggered the rollback.
 			return compositeUnavailable()
 		}
 		out.Results = make([]treeResult, len(resp.CompositeResponse))
 		for i, entry := range resp.CompositeResponse {
-			out.Results[i] = treeResult{ReferenceID: plan.RefIDs[i], ID: entry.Body.(map[string]any)["id"].(string)}
+			body, ok := entry.Body.(map[string]any)
+			if !ok {
+				return compositeUnavailable()
+			}
+			id, ok := body["id"].(string)
+			if !ok {
+				return compositeUnavailable()
+			}
+			out.Results[i] = treeResult{ReferenceID: plan.RefIDs[i], ID: id}
 		}
 		return nil
 	})
