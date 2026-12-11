@@ -81,4 +81,4 @@ Go tests in `internal/platform` cover the following behavior.
 
 The `candidate/composite/tree` journey checks breadth-first results for two roots, rollback after a child fails, and rejection of 201 records. The CLI steps `cli/tree-files` and `cli/tree-plan` run `sf data import tree` and query each Account to verify its linked Contact. [Journey implementation](../../compat/clients/node/src/candidate-composite-tree.ts).
 
-CI run: pending. The plan import must establish whether the CLI resolves relative file names from the plan file's directory or from its working directory, and whether it accepts `saveRefs` and `resolveRefs`.
+CI run: [48730053843](https://github.com/occupysaas/salescompel/actions/runs/48730053843) (PR #77), all groups passed. `candidate/composite/tree`, `cli/tree-files` and `cli/tree-plan` passed: the CLI found the plan's data files in a subdirectory and accepted `saveRefs` and `resolveRefs`.

@@ -239,7 +239,7 @@ Implementation record, 2026-12-06: Plan 53 adds quotes, discounted quote lines, 
 
 Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian Portuguese and Hebrew catalogs so each has every en_US key, makes object terms consistent within each language, and marks the four languages complete so the existing validator and a new web test fail on a missing key. No fluent speaker has reviewed the strings yet. [Observation, decisions and gaps](../../compat/plan-55-translations.md).
 
-Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite/tree/{sObject}`). One API call creates up to 200 records across five object types and five levels using ordinary create permissions. Results list parents before children in breadth-first order, and a failed create rolls back every root and child. Acceptance covers nested writes, rollback and both file and plan imports with `sf data import tree`. CI run: pending. [Decisions, gaps and evidence](../../compat/plan-56-composite-tree.md).
+Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite/tree/{sObject}`). One API call creates up to 200 records across five object types and five levels using ordinary create permissions. Results list parents before children in breadth-first order, and a failed create rolls back every root and child. Acceptance covers nested writes, rollback and both file and plan imports with `sf data import tree`. Merged in #77; [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). [Decisions, gaps and evidence](../../compat/plan-56-composite-tree.md).
 
 **Exit criteria:**
 
