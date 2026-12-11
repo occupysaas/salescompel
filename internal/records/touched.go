@@ -18,5 +18,5 @@ func touched(ctx context.Context, db database, p Principal, o metadata.Object, i
 	if full, err := normalizeID(p, o.Name, id); err == nil {
 		id = full
 	}
-	return dbError(recentviews.RecordViews(ctx, db, p.Tenant, p.User, o.ID, []string{id}))
+	return dbError(recentviews.RecordTouch(ctx, db, p.Tenant, p.User, o.ID, id))
 }

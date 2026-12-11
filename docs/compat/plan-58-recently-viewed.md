@@ -38,6 +38,7 @@ appear in the recent items without `FOR VIEW` (D42-06).
 | D58-07 | Nothing is stored on the records. The dates and `RecentlyViewed` read `sc_ui.recent_views`; the catalog adds the fields and the object when it loads. The only new table is `sc_ui.recent_list_views`. |
 | D58-08 | The existing limits stay: 200 recent records per user and object, pruned on write. The 90-day retention (V8) is not applied (gap G58-05). |
 | D58-09 | The app already reads the same store: the Recently Viewed list views and the search box's recent items. It now also shows records the user just created or edited. No app code changes. |
+| D58-10 | A write records its view without a lock that lasts to the end of the transaction. `FOR VIEW` serializes per user and object to keep the cap exact; a write transaction can touch several objects in any order, so the same lock there could deadlock two requests from one user. The write's prune skips rows another transaction is pruning, so the cap of 200 can be passed for a moment. |
 
 ## Gaps
 
