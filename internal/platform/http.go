@@ -17,7 +17,8 @@ import (
 	apicontract "salescompel/api"
 )
 
-const apiBase = "/services/data/v65.0/"
+const apiVersion = "v65.0"
+const apiBase = "/services/data/" + apiVersion + "/"
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -293,7 +294,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		p.Catalog = &catalog
-		if parts[0] == "composite" && (len(parts) == 1 || len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch")) {
+		if parts[0] == "composite" && (len(parts) == 1 ||
+			len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch") ||
+			len(parts) >= 2 && len(parts) <= 3 && parts[1] == "tree") {
 			serveComposite(s, ctx, p, w, r, parts)
 			return
 		}
