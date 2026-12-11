@@ -21,6 +21,10 @@ const extractUsage = "usage: salescompel extract --out <dir> (--instance-url <ur
 
 const connectHint = "could not connect to the source; check the instance URL and, for a private certificate, SSL_CERT_FILE"
 
+// sessionExpiredHint is what extract and export print when the API rejects
+// the session (INVALID_SESSION_ID).
+const sessionExpiredHint = "the source session expired or the access token is invalid; sign in again and rerun"
+
 const noTokenMsg = "the sf CLI did not reveal an access token for this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and use --instance-url instead"
 
 var sessionIDRE = regexp.MustCompile(`^[A-Za-z0-9!._-]{20,}$`)
@@ -107,7 +111,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	})
 	if err != nil {
 		if errors.Is(err, extract.ErrUnauthorized) {
-			return 1, errors.New("the source session expired or the access token is invalid; sign in again and rerun")
+			return 1, errors.New(sessionExpiredHint)
 		}
 		if errors.Is(err, extract.ErrConnection) {
 			return 1, fmt.Errorf("%w\n%s", err, connectHint)

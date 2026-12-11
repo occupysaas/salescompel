@@ -52,7 +52,7 @@ func (l *Loader) loadReferences(ctx context.Context) error {
 type refLoad struct {
 	l          *Loader
 	object     string
-	cols       []column
+	cols       []Column
 	idCol      int
 	checkpoint int64
 	counts     StepCounts
@@ -83,7 +83,7 @@ func (l *Loader) referenceObject(ctx context.Context, cat metadata.Snapshot, ste
 		}
 		for _, f := range o.Fields {
 			if deferred[f.Name] && strings.EqualFold(f.Name, name) && records.LoadUpdateable(o.Name, f) {
-				rl.cols = append(rl.cols, column{i, f})
+				rl.cols = append(rl.cols, Column{i, f})
 			}
 		}
 	}
@@ -160,19 +160,19 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	data := map[string]any{}
 	var warns []warning
 	for _, c := range rl.cols {
-		v := cell(r.cells, c.index)
+		v := cell(r.cells, c.Index)
 		if v == "" {
 			continue
 		}
-		id, ok, err := b.resolve(ctx, c.field, v)
+		id, ok, err := b.resolve(ctx, c.Field, v)
 		if err != nil {
 			return out, nil, err
 		}
 		if !ok {
-			warns = append(warns, warning{codeUnresolved, c.field.Name})
+			warns = append(warns, warning{codeUnresolved, c.Field.Name})
 			continue
 		}
-		data[c.field.Name] = id
+		data[c.Field.Name] = id
 	}
 	if len(data) == 0 {
 		return out, warns, nil

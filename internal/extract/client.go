@@ -77,7 +77,12 @@ func NewClient(instanceURL, token, apiVersion string, hc *http.Client) (*Client,
 		return nil, errors.New("instance URL is not valid")
 	}
 	host := u.Hostname()
-	if u.Scheme != "https" && !(u.Scheme == "http" && (host == "127.0.0.1" || host == "localhost")) {
+	// The private export origin is valid only with an explicitly in-process transport.
+	local := false
+	if hc != nil && instanceURL == "http://salescompel.internal" {
+		_, local = hc.Transport.(interface{ ServesInProcess() })
+	}
+	if !local && u.Scheme != "https" && !(u.Scheme == "http" && (host == "127.0.0.1" || host == "localhost")) {
 		return nil, errors.New("instance URL must be https (http only for 127.0.0.1 and localhost)")
 	}
 	if hc == nil {

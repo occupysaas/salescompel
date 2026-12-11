@@ -39,3 +39,7 @@ Likely to touch:
 4. Plan: `docs/superpowers/plans/YYYY-MM-DD-plan-46-reconciliation-export.md`
 5. OpenSpec change: `openspec/changes/plan-46-reconciliation-export/`
 6. Branch on your fork: `plan-46-reconciliation-export`. The pull request says `Closes #<issue>`.
+
+## Implementation record
+
+See the [compatibility inventory and gaps](../compat/plan-46-reconciliation-export.md), [reconciliation guide](../migration/reconcile.md) and [export and reload procedure](../migration/export.md).

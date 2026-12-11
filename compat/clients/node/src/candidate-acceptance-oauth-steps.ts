@@ -1,7 +1,7 @@
 import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
 import { extractSteps } from "./candidate-extract.ts";
-import { loadSteps } from "./candidate-load.ts";
+import { loadSteps, reconcileSteps } from "./candidate-load.ts";
 import { lifecycleSteps } from "./candidate-lifecycle.ts";
 import { bulkSteps } from "./candidate-bulk.ts";
 
@@ -11,6 +11,7 @@ export const laterOauthSteps = [
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,
+  ...reconcileSteps,
   ...lifecycleSteps,
   ...bulkSteps,
 ];

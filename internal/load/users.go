@@ -49,29 +49,46 @@ func (l *Loader) resolveActor(ctx context.Context) error {
 	if l.actor != nil {
 		return nil
 	}
+	a, err := findActor(ctx, l.db, l.opts.Tenant, l.opts.ActingUser)
+	if err == nil {
+		l.actor = a
+	}
+	return err
+}
+
+// DefaultActor returns the active load actor with ModifyAllData.
+func DefaultActor(ctx context.Context, db DB, tenant, username string) (id, name string, err error) {
+	a, err := findActor(ctx, db, tenant, username)
+	if err != nil {
+		return "", "", err
+	}
+	return a.id, a.username, nil
+}
+
+func findActor(ctx context.Context, db DB, tenant, username string) (*actingUser, error) {
+	a := &actingUser{}
 	query := `SELECT u.id,u.username,u.profile_id,u.time_zone_sid_key,u.locale_sid_key,u.language_locale_key,u.email_encoding_key
 		FROM sc_setup.users u JOIN sc_setup.profiles p ON p.tenant_id=u.tenant_id AND p.id=u.profile_id
 		WHERE u.tenant_id=$1 AND u.is_active AND ($2='' OR u.username_canonical=lower($2))
 		ORDER BY (p.name='System Administrator') DESC,u.id LIMIT 1`
-	return withTenant(ctx, l.db, l.opts.Tenant, func(tx pgx.Tx) error {
-		a := &actingUser{}
-		err := tx.QueryRow(ctx, query, l.opts.Tenant, l.opts.ActingUser).Scan(&a.id, &a.username, &a.profile, &a.tz, &a.locale, &a.lang, &a.encoding)
+	err := withTenant(ctx, db, tenant, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, query, tenant, username).Scan(&a.id, &a.username, &a.profile, &a.tz, &a.locale, &a.lang, &a.encoding)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrActingUser
 		}
 		if err != nil {
 			return err
 		}
-		perms, _, err := policy.LoadPermissions(ctx, tx, l.opts.Tenant, a.id)
+		perms, _, err := policy.LoadPermissions(ctx, tx, tenant, a.id)
 		if err != nil {
 			return err
 		}
 		if !perms.System().ModifyAllData {
 			return ErrActingUser
 		}
-		l.actor = a
 		return nil
 	})
+	return a, err
 }
 
 // sourceUser is one User.csv row.

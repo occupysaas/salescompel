@@ -63,24 +63,44 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 	}
 	tenants = append(tenants[start:len(tenants):len(tenants)], tenants[:start]...)
 	for _, tenant := range tenants {
-		j := job{tenant: tenant}
-		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			// Serialise claims for each tenant, including when another worker is draining.
-			if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35005,hashtext($1))", tenant); err != nil {
-				return err
-			}
-			return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options,kind`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.options, &j.kind)
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
+		j, ok, err := e.claim(ctx, tenant)
 		if err != nil {
 			return false, err
+		}
+		if !ok {
+			continue
 		}
 		e.last = tenant
 		return true, e.execute(ctx, j)
 	}
 	return false, nil
+}
+
+// RunOnceTenant runs the next pending job of one tenant only. It never claims
+// another tenant's job, so a caller that serves one tenant (export) cannot
+// leave someone else's job interrupted.
+func (e *Engine) RunOnceTenant(ctx context.Context, tenant string) (bool, error) {
+	j, ok, err := e.claim(ctx, tenant)
+	if err != nil || !ok {
+		return false, err
+	}
+	return true, e.execute(ctx, j)
+}
+
+// claim marks the tenant's oldest pending job InProgress, unless one already is.
+func (e *Engine) claim(ctx context.Context, tenant string) (job, bool, error) {
+	j := job{tenant: tenant}
+	err := e.scoped(ctx, tenant, func(tx pgx.Tx) error {
+		// Serialise claims for each tenant, including when another worker is draining.
+		if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35005,hashtext($1))", tenant); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options,kind`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.options, &j.kind)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return j, false, nil
+	}
+	return j, err == nil, err
 }
 
 // execute runs a claimed job. A panic in a validator or generator fails that
