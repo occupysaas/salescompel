@@ -123,6 +123,7 @@ contract, and SalesCompel's app writes through the same API.
 | G54-14 | A CurrencyType setup page in the web app. Currencies are managed through the API (`sobjects/CurrencyType`) and `salescompel currency enable`. | not built |
 | G54-15 | A currency picker on record pages. `CurrencyIsoCode` is in describe and accepted by the API, but stored page layouts don't place it. | not built |
 | G54-16 | Client acceptance steps (jsforce, simple-salesforce) and a browser journey. They need an acceptance tenant with multiple currencies, and enabling can't be undone. | open |
+| G54-17 | Plan 46 export, load and reconcile in a multi-currency tenant are untested. A bundle exported from one carries `CurrencyIsoCode` on records and the CurrencyType rows; loading it needs a target with the same currencies enabled, and reconcile compares the codes as plain values. | open |
 
 Closes G42-09 (SOSL `convertCurrency()`) and G43-06 (report conversion) when
 implemented.

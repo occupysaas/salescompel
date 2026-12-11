@@ -1,10 +1,8 @@
 package records
 
 import (
-	"errors"
 	"math/big"
 
-	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
 )
 
@@ -47,9 +45,6 @@ func (w setupWriter) currencyType(op, id string, data map[string]any) (string, e
 	var corporate, active bool
 	var code string
 	if err := w.db.QueryRow(w.ctx, "SELECT is_corporate,is_active,iso_code FROM sc_setup.currency_types WHERE tenant_id=$1 AND id=$2 FOR UPDATE", w.p.Tenant, id).Scan(&corporate, &active, &code); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", dbError(err)
-		}
 		return "", dbError(err)
 	}
 	if v, ok := data["IsCorporate"]; ok && v != corporate {
@@ -84,7 +79,7 @@ func (w setupWriter) currencyType(op, id string, data map[string]any) (string, e
 	return id, nil
 }
 
-// decimalText is v's decimal text, for a number sent as JSON.
+// sentDecimal is v's decimal text, for a number sent as JSON.
 func sentDecimal(v any) string {
 	switch n := v.(type) {
 	case string:

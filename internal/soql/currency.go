@@ -2,6 +2,7 @@ package soql
 
 import (
 	"math/big"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/fieldtype"
@@ -80,20 +81,7 @@ func corporateSQL(owner string, f metadata.Field) string {
 func (c *compiler) convertSQL(owner string, v BoundValue) string {
 	code := "$" + itoa(c.addArg(v.To))
 	target := "(SELECT sc_rt.%s FROM sc_setup.currency_types sc_rt WHERE sc_rt.tenant_id=" + owner + ".tenant_id AND sc_rt.iso_code=" + code + ")"
-	rate := sprintf(target, "conversion_rate")
-	places := sprintf(target, "decimal_places")
+	rate := strings.ReplaceAll(target, "%s", "conversion_rate")
+	places := strings.ReplaceAll(target, "%s", "decimal_places")
 	return "round(" + corporateSQL(owner, v.Field) + "*" + rate + "," + places + ")::text"
-}
-
-func sprintf(format, name string) string {
-	out := []byte{}
-	for i := 0; i < len(format); i++ {
-		if format[i] == '%' && i+1 < len(format) && format[i+1] == 's' {
-			out = append(out, name...)
-			i++
-			continue
-		}
-		out = append(out, format[i])
-	}
-	return string(out)
 }
