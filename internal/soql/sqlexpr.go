@@ -139,7 +139,7 @@ func (c *compiler) compileCmp(cmp *BoundCmp, root string) (string, error) {
 	param := c.addArg(cmp.Right.Value)
 	p := "$" + itoa(param)
 	if cmp.Op == "LIKE" {
-		return left + " ILIKE " + p + ` ESCAPE '\'`, nil
+		return "(" + left + " COLLATE pg_c_utf8) ILIKE " + p + ` ESCAPE '\'`, nil
 	}
 	k := cmp.Left.Field.Kind()
 	isNeq := cmp.Op == "!=" || cmp.Op == "<>"
