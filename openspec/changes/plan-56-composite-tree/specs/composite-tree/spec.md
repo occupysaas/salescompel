@@ -54,7 +54,12 @@ Request-level errors except duplicates SHALL return the standard REST error arra
 #### Scenario: Repeated IDs
 
 - **WHEN** three records use the same referenceId and two others repeat another referenceId
-- **THEN** HTTP 400 carries five Tree results, one per duplicate instance, each with DUPLICATE_VALUE.
+- **THEN** HTTP 400 carries five Tree results, in breadth-first request order, one per duplicate instance, each with DUPLICATE_VALUE.
+
+#### Scenario: Child type does not match the relationship
+
+- **WHEN** an Account's Contacts relationship contains an Opportunity with referenceId `opp`
+- **THEN** HTTP 400 returns the Tree failure body with `hasErrors: true` and a single result for `opp`. Its error has statusCode `INVALID_FIELD`, a message and an empty fields array. No records are created.
 
 ### Requirement: Literal user fields
 

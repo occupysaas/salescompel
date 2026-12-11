@@ -37,14 +37,14 @@ Request Body (`t2`), sObject Tree Response Body (`t3`), Create Nested Records
 | D56-05 | A child's own value for its parent lookup is ignored in favor of the tree link (assumed). |
 | D56-06 | XML is refused with the same answer Composite gives for XML today. |
 | D56-07 | Account `childAccounts` works only once Plan 57 adds `Account.ParentId`; acceptance uses Account → Contacts and Opportunities. |
-| D56-08 | **User values are literal.** A field value that contains `@{...}` is stored as sent; it is never substituted or rejected as a reference. Only the parent link the tree adds is a reference. The plan step therefore builds each record's `subPlan` itself, with exactly one reference (the link) for a child and none for a root, instead of running `planSubrequests`' body scan over user values. Test: a field value of `@{x.id}` round-trips unchanged. |
+| D56-08 | **User values are literal.** A field value that contains `@{...}` is stored as sent; it is never substituted or rejected as a reference. Only the parent link the tree adds is a reference. For example, a field value of `@{x.id}` round-trips unchanged. |
 | D56-09 | **Internal subrequest IDs.** Subrequests are named `r1`, `r2`, … in creation order and mapped back to the caller's `referenceId` in the response, so Composite's 80-character `referenceId` cap never applies. The Tree rule (T4) has no length cap. |
-| D56-10 | **Routing.** The dispatch in `internal/platform/http.go` sends `composite/tree/{sObject}` (three path parts, the object URL-decoded) to the Tree handler. `composite/tree` without an object answers 404. Any method but POST answers 405 with `Allow: POST`. |
-| D56-11 | **Failure body.** `errors[].fields` is always present, `[]` when empty. The failing record is the first entry `haltAll` reports with its own error; the `PROCESSING_HALTED` entries are dropped. |
-| D56-12 | **One problem step at a time.** Checks run in the listed order and the request reports only the first step that fails. Within step 4 every instance of every duplicate is reported (T8); in the other steps only the first offending record is. |
+| D56-10 | **Routing.** POST accepts a URL-decoded object name at `composite/tree/{sObject}`. `composite/tree` without an object answers 404. Any method but POST answers 405 with `Allow: POST`. |
+| D56-11 | **Failure body.** `errors[].fields` is always present, `[]` when empty. The response identifies the first record whose create failed and omits `PROCESSING_HALTED` entries. |
+| D56-12 | **One problem step at a time.** Checks run in the listed order and the request reports only the first step that fails. Within step 4 every instance of every duplicate is reported (T8), in breadth-first request order; in the other steps only the first offending record is. |
 | D56-13 | **Relationship keys.** In a record, a key whose value is a JSON object is a child relationship and must be `{"records": [...]}` (an empty array creates nothing); anything else in that object, or a non-array `records`, is `INVALID_INPUT`. Every other key is a field. `attributes` keys other than `type` and `referenceId` (such as `url`) are ignored. |
 | D56-14 | **Field access on the link.** The injected lookup goes through the record service like any sent field, so a user without create access to that field fails the child with the usual field error. |
-| D56-15 | **Counting.** The five types are distinct canonical object names (case-insensitive) including the root's. The root is level 1, so level 6 breaks the depth limit. `treeLimits.depth` stays 0: that limit is about reference chains, not tree depth. |
+| D56-15 | **Counting.** The five types are distinct canonical object names (case-insensitive) including the root's. The root is level 1, so level 6 breaks the depth limit. |
 | D56-16 | **Non-JSON bodies.** XML or any non-JSON body answers `JSON_PARSER_ERROR` 400, as Composite does today. |
 
 ## Gaps
@@ -61,5 +61,21 @@ Request Body (`t2`), sObject Tree Response Body (`t3`), Create Nested Records
 | G56-08 | The guide includes XML. The candidate serves JSON and returns HTTP 400 with `JSON_PARSER_ERROR` for non-JSON bodies | JSON only in Plan 56. |
 | G56-09 | Account `childAccounts` requires `Account.ParentId` | Deferred to Plan 57. |
 | G56-10 | Automation grouping by level requires triggers, processes or workflow rules | Inapplicable until those features exist. |
+| G56-11 | Routing answers are assumed: a method other than POST on the object route returns 405 with `Allow: POST`, and a missing object returns 404. | Verify on an authorized org. |
+| G56-12 | The candidate assumes unknown `attributes` keys are ignored. | Verify on an authorized org. |
+| G56-13 | The candidate treats an object-valued record key other than `attributes` as a relationship. It accepts only an object containing a single `records` array, which may be empty. Malformed relationship objects return `INVALID_INPUT`. Non-object values are treated as fields. | Verify on an authorized org. |
+| G56-14 | Error message wording is SalesCompel's own. | Exact Salesforce wording awaits an authorized observation. |
 
 ## Evidence
+
+Go tests in `internal/platform` cover the following behavior.
+
+- [composite_tree_seam_test.go](../../internal/platform/composite_tree_seam_test.go) — `TestLiteralBodyWithLink`, `TestLinkToMissingReferenceHalts`, `TestCompositeUnchangedWithoutLinks`.
+- [composite_tree_test.go](../../internal/platform/composite_tree_test.go) — `TestTreeNestedCreates`, `TestTreeFailureWritesNothing`, `TestTreeLiteralValues`, `TestTreeLinkWins`, `TestTreeChildFieldAccess`, `TestTreeChildObjectAccess`, `TestTree200Records`, `TestTreeCountsOnce`.
+- [http_composite_tree_http_test.go](../../internal/platform/http_composite_tree_http_test.go) — `TestTreeHTTP`.
+- [http_composite_tree_openapi_test.go](../../internal/platform/http_composite_tree_openapi_test.go) — `TestCompositeTreeOpenAPI`.
+- [http_composite_tree_test.go](../../internal/platform/http_composite_tree_test.go) — `TestTreePlanning`, `TestTreeRootAccessBeforeValidation`.
+
+The `candidate/composite/tree` journey checks breadth-first results for two roots, rollback after a child fails, and rejection of 201 records. The CLI steps `cli/tree-files` and `cli/tree-plan` run `sf data import tree` and query each Account to verify its linked Contact. [Journey implementation](../../compat/clients/node/src/candidate-composite-tree.ts).
+
+CI run: pending. The plan import must establish whether the CLI resolves relative file names from the plan file's directory or from its working directory, and whether it accepts `saveRefs` and `resolveRefs`.
