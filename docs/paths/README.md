@@ -42,6 +42,11 @@ Plan 54 (multi-currency, independent in track O) is implemented on branch
 [compatibility record](../compat/plan-54-multi-currency.md) holds the
 documentation review, decisions and open gaps.
 
+Plan 55 (complete translations, independent in track O) merged on
+2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
+[compatibility record](../compat/plan-55-translations.md) holds the decisions
+and gaps. It frees nothing new.
+
 The live status is always the issue list:
 `gh issue list --label path --state open`.
 

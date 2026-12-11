@@ -36,20 +36,24 @@ func (fl *fileLoad) target(ctx context.Context, b *rowBuilder, v string) (string
 // binary finds the row's binary: Attachments/<Id> or ContentVersion/<Id> in
 // an export, files/<sha256> named by the row in a bundle. want is the hash
 // the bundle names ("" for an export, which has none).
-func (fl *fileLoad) binary(cells []string, source string) (e bundle.Entry, want string, ok bool) {
-	in := fl.l.in
+func (fl *fileLoad) binary(cells []string) (e bundle.Entry, want string, ok bool) {
+	return SourceBinary(fl.l.in, fl.object, fl.header, cells)
+}
+
+// SourceBinary locates a file row's binary and its expected bundle hash.
+func SourceBinary(in *bundle.Input, object string, header, cells []string) (e bundle.Entry, wantSHA string, ok bool) {
 	key := ""
 	if in.Kind == bundle.KindBundle {
-		key = strings.TrimSpace(cell(cells, fl.shaCol))
-		want = strings.ToLower(key)
-	} else if source != "" {
-		key = map[string]string{"Attachment": "Attachments/", "ContentVersion": "ContentVersion/"}[fl.object] + source
+		key = strings.TrimSpace(cell(cells, colIndex(header, fileShaColumn)))
+		wantSHA = strings.ToLower(key)
+	} else if source := strings.TrimSpace(cell(cells, colIndex(header, "Id"))); source != "" {
+		key = map[string]string{"Attachment": "Attachments/", "ContentVersion": "ContentVersion/"}[object] + source
 	}
 	if key == "" {
 		return e, "", false
 	}
 	e, ok = in.Binaries[key]
-	return e, want, ok
+	return e, wantSHA, ok
 }
 
 // row loads one file row under a savepoint, so a failed row rolls back
@@ -140,7 +144,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		}
 	}
 	if fl.object != "ContentDocumentLink" {
-		e, want, ok := fl.binary(r.cells, source)
+		e, want, ok := fl.binary(r.cells)
 		url := strings.TrimSpace(cell(r.cells, fl.urlCol))
 		switch {
 		case ok:

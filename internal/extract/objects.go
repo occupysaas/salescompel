@@ -48,6 +48,14 @@ func skipped(name string) bool {
 // skipped too (D47-02); a missing key never skips. When only is non-empty the
 // result is those names (case-insensitive, in the org's spelling).
 func ListObjects(ctx context.Context, c *Client, only []string) ([]string, error) {
+	names, _, err := listObjects(ctx, c, only, "salesforce")
+	return names, err
+}
+
+// listObjects is ListObjects for a source kind. For "salescompel" the load
+// loads OpportunityHistory as data, so it is not skipped. dropped lists the
+// queryable objects the skip list removed (only when only is empty), sorted.
+func listObjects(ctx context.Context, c *Client, only []string, kind string) (names, dropped []string, err error) {
 	var g struct {
 		SObjects []struct {
 			Name         string `json:"name"`
@@ -56,18 +64,22 @@ func ListObjects(ctx context.Context, c *Client, only []string) ([]string, error
 		} `json:"sobjects"`
 	}
 	if err := c.GetJSON(ctx, "sobjects", &g); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var names []string
 	for _, o := range g.SObjects {
-		if !o.Queryable || (o.Retrieveable != nil && !*o.Retrieveable) || skipped(o.Name) {
+		if !o.Queryable || (o.Retrieveable != nil && !*o.Retrieveable) {
+			continue
+		}
+		if skipped(o.Name) && !(kind == "salescompel" && o.Name == "OpportunityHistory") {
+			dropped = append(dropped, o.Name)
 			continue
 		}
 		names = append(names, o.Name)
 	}
 	sort.Strings(names)
+	sort.Strings(dropped)
 	if len(only) == 0 {
-		return names, nil
+		return names, dropped, nil
 	}
 	byLower := make(map[string]string, len(names))
 	for _, n := range names {
@@ -78,7 +90,7 @@ func ListObjects(ctx context.Context, c *Client, only []string) ([]string, error
 	for _, w := range only {
 		n, ok := byLower[strings.ToLower(w)]
 		if !ok {
-			return nil, fmt.Errorf("object %s is not extractable in this org", w)
+			return nil, nil, fmt.Errorf("object %s is not extractable in this org", w)
 		}
 		if !seen[n] {
 			seen[n] = true
@@ -86,7 +98,7 @@ func ListObjects(ctx context.Context, c *Client, only []string) ([]string, error
 		}
 	}
 	sort.Strings(out)
-	return out, nil
+	return out, nil, nil
 }
 
 // Describe returns the object's fields in describe order. Compound address

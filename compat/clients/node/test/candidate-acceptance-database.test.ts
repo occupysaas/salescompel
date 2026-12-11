@@ -115,8 +115,8 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
     await import("../src/candidate-acceptance-database.ts");
   assert.equal(acceptanceBudgetMS("group", "database"), 65 * 60_000);
   assert.equal(acceptanceBudgetMS("full"), 65 * 60_000);
-  assert.equal(acceptanceBudgetMS("group", "api"), 20 * 60_000);
-  assert.equal(acceptanceBudgetMS("candidate-only"), 20 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "api"), 35 * 60_000);
+  assert.equal(acceptanceBudgetMS("candidate-only"), 35 * 60_000);
   assert.equal(databaseCommandTimeout("database"), 55 * 60_000);
   assert.equal(databaseCommandTimeout("oauth"), undefined);
   const { readFile } = await import("node:fs/promises");
@@ -127,7 +127,7 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   );
   assert.equal(
     workflow.jobs.acceptance["timeout-minutes"],
-    "${{ matrix.group == 'database' && 75 || 20 }}",
+    "${{ matrix.group == 'database' && 75 || 45 }}",
   );
 });
 

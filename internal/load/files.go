@@ -70,8 +70,8 @@ type fileLoad struct {
 	object     string
 	shape      *rowShape
 	special    map[string]int // lookup columns the step resolves itself
-	shaCol     int            // SalesCompelFileSha256 or -1
-	urlCol     int            // ContentUrl or -1
+	header     []string
+	urlCol     int // ContentUrl or -1
 	docObject  metadata.Object
 	checkpoint int64
 	counts     StepCounts
@@ -105,12 +105,12 @@ func (l *Loader) loadFileObject(ctx context.Context, cat metadata.Snapshot, obje
 		return err
 	}
 	shape := newRowShape(o, header, nil)
-	fl := &fileLoad{l: l, object: object, shape: shape, special: map[string]int{}, shaCol: colIndex(header, fileShaColumn),
+	fl := &fileLoad{l: l, object: object, shape: shape, special: map[string]int{}, header: header,
 		urlCol: colIndex(header, "ContentUrl"), docObject: docObject, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
 	cols := shape.cols[:0]
 	for _, c := range shape.cols {
-		if ownLookups[c.field.Name] {
-			fl.special[c.field.Name] = c.index
+		if ownLookups[c.Field.Name] {
+			fl.special[c.Field.Name] = c.Index
 			continue
 		}
 		cols = append(cols, c)

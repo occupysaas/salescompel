@@ -11,3 +11,8 @@ Plan 44 adds `salescompel import dry-run`, which reports what an import would an
 ## Connected extraction
 
 Plan 47 adds `salescompel extract`, the third way in: it signs in to an org you authorize and writes a SalesCompel bundle with its data, metadata and files, ready for the dry run. See the [extract guide](extract.md).
+
+## Checking and moving a tenant
+
+[Reconcile the load or source export](reconcile.md) to review field, relationship
+and file differences. To move a SalesCompel tenant, [export and reload its bundle](export.md).

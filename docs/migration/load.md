@@ -218,3 +218,8 @@ deadline), and the metadata phase is not complete until a rerun runs it again.
 
 The local test commands and CI run for this plan are in the
 [compatibility record](../compat/plan-45-data-load.md#evidence).
+
+## Checking and moving a tenant
+
+[Reconcile the load or source export](reconcile.md) to review field, relationship
+and file differences. To move a SalesCompel tenant, [export and reload its bundle](export.md).

@@ -31,6 +31,8 @@ var (
 	ErrAlreadyRunning = errors.New("a load is already running")
 	// ErrNoRun means the tenant has never run a load.
 	ErrNoRun = errors.New("load: no run")
+	// ErrRunUnfinished means the matching load is still running.
+	ErrRunUnfinished = errors.New("load: run unfinished")
 )
 
 // Phases are a run's phases in order (spec "Run lifecycle and resume").
@@ -232,4 +234,40 @@ func (r *Run) CompletePhase(ctx context.Context, tx pgx.Tx, phase string) error 
 		r.State = "complete"
 	}
 	return nil
+}
+
+// CompleteRun finds the latest complete load for this input, unless a newer
+// matching load is still running. Abandoned loads provide no comparison.
+func CompleteRun(ctx context.Context, db DB, tenant, inputHash string) (*Run, time.Time, error) {
+	var r Run
+	var finished *time.Time
+	err := withTenant(ctx, db, tenant, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "SELECT "+runColumns+",finished_at FROM sc_load.runs WHERE tenant_id=$1 AND input_hash=$2 AND state IN ('running','complete') ORDER BY created_at DESC,id DESC LIMIT 1", tenant, inputHash).Scan(&r.ID, &r.Tenant, &r.InputHash, &r.SourceOrg, &r.ActingUser, &r.Phase, &r.State, &finished)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoRun
+		}
+		if err != nil {
+			return err
+		}
+		if r.State == "running" {
+			return ErrRunUnfinished
+		}
+		if finished == nil {
+			return errors.New("load: complete run has no finish time")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	return &r, *finished, nil
+}
+
+// OwnRunIDs lists the run and the abandoned runs whose work it took over.
+func OwnRunIDs(ctx context.Context, tx pgx.Tx, run *Run) ([]string, error) {
+	rows, err := tx.Query(ctx, ownRunsSQL("$1", "$2"), run.Tenant, run.ID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

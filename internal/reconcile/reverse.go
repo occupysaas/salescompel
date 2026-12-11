@@ -1,0 +1,148 @@
+package reconcile
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
+	"salescompel/internal/records"
+	"salescompel/internal/soql"
+)
+
+func (c *objectCheck) reverse(ctx context.Context) error {
+	if c.run == nil {
+		return c.reverseExport(ctx)
+	}
+	after := ""
+	for {
+		rows, err := c.temp.Query(ctx, `SELECT source_id,target_id FROM sc_load.id_map m
+WHERE tenant_id=$1 AND source_org=$2 AND object=$3 AND source_id>$4
+AND NOT EXISTS(SELECT FROM reconcile_seen WHERE id=m.source_id)
+ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, c.o.Chunk)
+		if err != nil {
+			return err
+		}
+		type pair struct{ Source, Target string }
+		batch, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pair])
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		err = c.rb.Within(ctx, c.actor, func(_ pgx.Tx, ops *records.Tx) error {
+			ids := make([]string, 0, len(batch))
+			for _, p := range batch {
+				ids = append(ids, p.Target)
+			}
+			live, err := c.lookup(ctx, ops, ids, map[string]bool{})
+			if err != nil {
+				return err
+			}
+			for _, p := range batch {
+				r := live[p.Target]
+				if c.obj.Name == "Pricebook2" && r["IsStandard"] == true {
+					continue
+				}
+				code := CodeOtherInput
+				if r == nil {
+					code = CodeRecordMissing
+				} else if r["IsDeleted"] == true {
+					code = CodeDeletedAfterLoad
+				}
+				c.report.result(c.obj.Name).Extras++
+				if err = c.add(ctx, c.obj.Name, Difference{SourceID: p.Source, TargetID: p.Target, Code: code}, false); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		after = batch[len(batch)-1].Source
+	}
+}
+
+func (c *objectCheck) reverseExport(ctx context.Context) error {
+	fields := "Id"
+	if _, err := c.cat.Field(c.obj.Name, "SystemModstamp"); err == nil {
+		fields += ",SystemModstamp"
+	}
+	return c.rb.Within(ctx, c.actor, func(_ pgx.Tx, ops *records.Tx) error {
+		return ops.QueryEach(ctx, "SELECT "+fields+" FROM "+c.obj.Name, false, c.o.Chunk, func(_ []soql.BoundColumn, b []map[string]any) error {
+			if len(b) == 0 {
+				return nil
+			}
+			var ids []string
+			for _, r := range b {
+				id, ok := r["Id"].(string)
+				if !ok {
+					return fmt.Errorf("unexpected Id type for %s", c.obj.Name)
+				}
+				ids = append(ids, id)
+			}
+			rows, err := c.temp.Query(ctx, "SELECT id FROM unnest($1::text[]) id WHERE NOT EXISTS(SELECT FROM reconcile_seen s WHERE s.id=id.id)", ids)
+			if err != nil {
+				return err
+			}
+			missing, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return err
+			}
+			extra := map[string]bool{}
+			for _, id := range missing {
+				extra[id] = true
+			}
+			for i, r := range b {
+				id := ids[i]
+				if !extra[id] {
+					continue
+				}
+				code := CodeRecordNotExported
+				if !stamp(r).Before(c.report.ReferenceTime.Truncate(time.Second)) {
+					code = CodeChangedAfterExport
+				}
+				c.report.result(c.obj.Name).Extras++
+				if err = c.add(ctx, c.obj.Name, Difference{TargetID: id, Code: code}, false); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	})
+}
+
+func (s *comparison) missingObjects(ctx context.Context) error {
+	seen := map[string]bool{}
+	for name := range s.in.Objects {
+		seen[strings.ToLower(name)] = true
+	}
+	for _, v := range s.in.Manifest.Inaccessible {
+		if v.Field == "" && (v.Area == "" || v.Area == "data") {
+			seen[strings.ToLower(v.Object)] = true
+		}
+	}
+	return s.rb.Within(ctx, s.actor, func(_ pgx.Tx, ops *records.Tx) error {
+		for _, obj := range s.cat.Objects {
+			// Share rows are derived from sharing rules and are neither exported
+			// nor loaded (G46-08); the export user cannot list them.
+			if seen[strings.ToLower(obj.Name)] || !obj.Queryable || metadata.IsShareObject(obj.Name) {
+				continue
+			}
+			err := ops.QueryEach(ctx, "SELECT Id FROM "+obj.Name+" LIMIT 1", false, 1, func(_ []soql.BoundColumn, b []map[string]any) error {
+				if len(b) > 0 {
+					return s.add(ctx, obj.Name, Difference{Code: CodeObjectNotExported}, false)
+				}
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

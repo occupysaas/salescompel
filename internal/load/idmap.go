@@ -25,7 +25,10 @@ type IDMap struct {
 	cache                    map[string]mapped
 }
 
-type mapped struct{ target, object string }
+type mapped struct {
+	target, object string
+	alias          bool
+}
 
 // NewIDMap is the ID map for r's tenant and source org.
 func NewIDMap(r *Run) *IDMap {
@@ -38,27 +41,33 @@ func (m *IDMap) Reset() { m.cache = map[string]mapped{} }
 // Lookup finds sourceID (15 or 18 characters) in the map, then in the
 // aliases. A malformed ID is not found.
 func (m *IDMap) Lookup(ctx context.Context, tx pgx.Tx, sourceID string) (target, object string, ok bool, err error) {
+	target, object, _, ok, err = m.LookupKind(ctx, tx, sourceID)
+	return
+}
+
+// LookupKind also reports whether the target came from an alias.
+func (m *IDMap) LookupKind(ctx context.Context, tx pgx.Tx, sourceID string) (target, object string, alias, ok bool, err error) {
 	id, valid := normalizeID(sourceID)
 	if !valid {
-		return "", "", false, nil
+		return "", "", false, false, nil
 	}
 	if v, hit := m.cache[id]; hit {
-		return v.target, v.object, true, nil
+		return v.target, v.object, v.alias, true, nil
 	}
 	// The map wins over an alias for the same source ID.
-	err = tx.QueryRow(ctx, `SELECT target_id,object FROM (
+	err = tx.QueryRow(ctx, `SELECT target_id,object,priority=1 FROM (
 		SELECT target_id,object,0 AS priority FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3
 		UNION ALL SELECT target_id,object,1 FROM sc_load.id_alias WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3) m
 		ORDER BY priority LIMIT 1`,
-		m.tenant, m.sourceOrg, id).Scan(&target, &object)
+		m.tenant, m.sourceOrg, id).Scan(&target, &object, &alias)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", false, nil
+		return "", "", false, false, nil
 	}
 	if err != nil {
-		return "", "", false, err
+		return "", "", false, false, err
 	}
-	m.cache[id] = mapped{target, object}
-	return target, object, true, nil
+	m.cache[id] = mapped{target, object, alias}
+	return target, object, alias, true, nil
 }
 
 // Put adds a row. A second target for one source, or a second source for
@@ -91,7 +100,7 @@ func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, table, sourceID, object, 
 	_, err := tx.Exec(ctx, "INSERT INTO "+table+"(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)",
 		m.tenant, m.sourceOrg, id, object, targetID, m.runID)
 	if err == nil {
-		m.cache[id] = mapped{targetID, object}
+		m.cache[id] = mapped{targetID, object, table == "sc_load.id_alias"}
 	}
 	return err
 }

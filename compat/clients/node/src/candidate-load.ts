@@ -10,6 +10,8 @@ import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import type { Passed } from "./candidate-oauth-worker-clients.ts";
 import { loadCrashFlows, loadRefusalsFlows } from "./candidate-load-crash.ts";
 import { extractFlows } from "./candidate-extract.ts";
+import { reconcileFlows } from "./candidate-reconcile.ts";
+export { reconcileSteps } from "./candidate-reconcile.ts";
 import { filesRestFlows, filesRestSteps } from "./candidate-files-rest.ts";
 import {
   assertCleanReport,
@@ -165,6 +167,7 @@ export async function extractLoadFlows(
 ) {
   await extractFlows(c, o);
   await loadFlows(c, o);
+  await reconcileFlows(c, o.passed);
 }
 
 export async function loadFlows(

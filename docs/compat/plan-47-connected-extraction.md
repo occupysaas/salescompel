@@ -200,13 +200,13 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | G47-02 | Raw SOAP XML not captured: the CLI masks the token and SOAP needs a `SessionHeader`. The SOAP test fixtures are derived from the WSDL element names with the field sets observed by Plan 35 and in CLI JSON, not captured | a run with a usable session id |
 | G47-03 | The retrieve limit error was not reached (10.1 MB, 1,604 files); its shape is assumed | a larger org |
 | G47-04 | Currency values not observed (no rows with a currency field) | an org with Account or Opportunity rows |
-| G47-05 | The files path cannot run against SalesCompel (no Attachment or ContentVersion, G44-08) | Plan 45 |
+| G47-05 | Closed by [Plan 46](plan-46-reconciliation-export.md). Attachment and ContentVersion bodies are available through the Plan 45 endpoints. | Plan 46 |
 | G47-06 | `INSUFFICIENT_ACCESS` on query not observed (admin user) | a run as a restricted user |
 | G47-07 | 7 types the CLI refused locally were never sent; whether a retrieve with them succeeds is unknown. The extractor sends every type `describeMetadata` lists | a trial run with a usable token (G47-10) |
 | G47-08 | The REST URL length limit is not documented in what was read; 18,678 bytes worked | a longer query |
 | G47-09 | Query time per object on a large org was not measured | a trial run with a usable token (G47-10) |
 | G47-10 | The trial-org run did not reach the org (below): `--sf-org` takes the token from `sf org display`, which masks it, and the session id is not available to the agent. No real-org bundle, counts or dry-run verdict | the maintainer runs `extract --instance-url ... ` with `SALESCOMPEL_SOURCE_TOKEN` set to the session id, and records counts only |
-| G47-11 | The files path is untestable against SalesCompel until Plan 45 adds Attachment, ContentVersion and their body endpoints (with G47-05); it is covered by `httptest` fixtures only | Plan 45 |
+| G47-11 | Closed by [Plan 46](plan-46-reconciliation-export.md). Connected candidate extraction includes files, and the export round trip compares downloaded bytes. | Plan 46 |
 | G47-12 | REST only: Bulk API 2.0 for data is a follow-up once Plan 32 gives SalesCompel a Bulk API that CI can test | Plan 32, then a follow-up plan |
 | G47-13 | Field-level security and sharing are invisible: hidden fields and rows can't be named, so they are not in `inaccessible`. The guide recommends an administrator with View All Data, and the run summary states the visibility scope | none possible from the API; docs and the summary line |
 | G47-14 | No resume: a failed run starts again from the beginning | roadmap §5 (deltas) |

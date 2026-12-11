@@ -48,7 +48,7 @@ func newOrg(t *testing.T) *orgFake {
 	o.expectToken(runToken)
 	o.handle("GET /services/data/v65.0/sobjects", func(w http.ResponseWriter, r *http.Request) {
 		var parts []string
-		for _, n := range []string{"Account", "Contact", "Attachment", "ContentVersion", "ContentDocumentLink"} {
+		for _, n := range []string{"Account", "Contact", "Attachment", "ContentVersion", "ContentDocumentLink", "AccountShare"} {
 			parts = append(parts, `{"name":"`+n+`","queryable":true}`)
 		}
 		fmt.Fprint(w, `{"sobjects":[`+strings.Join(parts, ",")+`]}`)
@@ -351,5 +351,22 @@ func TestRunWithoutOrgID(t *testing.T) {
 	mb, _ := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
 	if strings.Contains(string(mb), "orgId") || !strings.Contains(string(mb), `"edition": "Developer Edition"`) {
 		t.Fatalf("manifest:\n%s", mb)
+	}
+}
+
+func TestExtractSourceKind(t *testing.T) {
+	for _, tc := range []struct{ kind, want string }{{"", "salesforce"}, {"salescompel", "salescompel"}} {
+		opts := runOpts(t.TempDir())
+		opts.NoData, opts.NoMetadata, opts.SourceKind = true, true, tc.kind
+		if _, err := Run(context.Background(), newOrg(t).client(t), opts); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(opts.Out, "manifest.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `"kind": "`+tc.want+`"`) {
+			t.Errorf("missing source kind %s", tc.want)
+		}
 	}
 }

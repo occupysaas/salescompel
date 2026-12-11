@@ -73,7 +73,9 @@ func loadWritable(p Principal, object, name string, create bool) bool {
 	case create && loadAuditField(name):
 		return true
 	case create && policy.SystemWrittenObject(object):
-		return name != "Id" // history rows load with their source values
+		// History rows load with their source values. SystemModstamp is set by
+		// the write, and an export carries it, so it is left to the load to drop.
+		return name != "Id" && name != "SystemModstamp"
 	case object == "Opportunity":
 		// Stage-derived values: the source's are kept, blanks come from the
 		// stage (opportunityBefore).

@@ -54,9 +54,16 @@ func (r readFailure) Read(p []byte) (int, error) {
 // returned entries, one per distinct reason. ContentVersion rows with a
 // ContentUrl are links and get no download.
 func ExtractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Object) (FileResult, []bundle.InaccessibleEntry, error) {
+	return extractFileObject(ctx, c, w, o, false)
+}
+
+func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Object, allVersions bool) (FileResult, []bundle.InaccessibleEntry, error) {
 	bodyField, where := "Body", ""
 	if o.Name == "ContentVersion" {
-		bodyField, where = "VersionData", " WHERE IsLatest = true"
+		bodyField = "VersionData"
+		if !allVersions {
+			where = " WHERE IsLatest = true"
+		}
 	}
 	soql := "SELECT " + strings.Join(o.Fields, ",") + " FROM " + o.Name + where
 	inacc := func(reason string) (FileResult, []bundle.InaccessibleEntry, error) {

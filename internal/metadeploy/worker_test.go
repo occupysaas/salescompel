@@ -211,3 +211,30 @@ func (t *ownerTimer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, d pgx.Trace
 		t.open = false
 	}
 }
+
+func TestRunOnceTenantLeavesOtherTenantsAlone(t *testing.T) {
+	a := setup(t)
+	b := setup(t)
+	bid, e := StartDeploy(b.ctx, b.Pool, b.tenant, "fixture", objectZip(t), mdapi.DeployOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	// Later tests' RunOnce must not pick up the job left Pending here.
+	t.Cleanup(func() { b.Pool.Exec(b.ctx, "delete from sc_setup.metadata_jobs where tenant_id=$1", b.tenant) })
+	if ran, e := a.RunOnceTenant(a.ctx, a.tenant); ran || e != nil {
+		t.Fatal("ran with no job of its own", ran, e)
+	}
+	aid, e := StartDeploy(a.ctx, a.Pool, a.tenant, "fixture", objectZip(t), mdapi.DeployOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ran, e := a.RunOnceTenant(a.ctx, a.tenant); !ran || e != nil {
+		t.Fatal(ran, e)
+	}
+	if r, e := DeployStatus(a.ctx, a.Pool, a.tenant, aid, false); e != nil || !r.Success {
+		t.Fatal(r, e)
+	}
+	if r, e := DeployStatus(b.ctx, b.Pool, b.tenant, bid, false); e != nil || r.Status != "Pending" {
+		t.Fatal("other tenant's job was touched", r, e)
+	}
+}
