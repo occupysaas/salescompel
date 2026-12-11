@@ -113,7 +113,7 @@ widens scope goes to the Director.
 | ID | Gap | What would settle it |
 | --- | --- | --- |
 | G51-01 | The release notes (r1) were not read. Parts that stay `assumed`: the Graph top-level status 200 (A2), a `referenceId` repeating across graphs (A5), unique `graphId` (A6); see also G51-09, G51-12 and G51-13 | a reading of the release notes since v65.0, and an observation on an authorized org |
-| G51-02 | Composite Tree (`/composite/tree`) and the `GET /composite` resource list are not served | a later plan |
+| G51-02 | Composite Tree (`/composite/tree`) and the `GET /composite` resource list are not served | `composite/tree`: Plan 56; `GET /composite` resource list: a later plan |
 | G51-03 | Batch binary parts and multipart bodies (`binaryPartName`, `binaryPartNameAlias`, B7) are refused | a later plan |
 | G51-04 | Batch subrequest types beyond Plan 31's set (B8: limits, describe, search, Connect, Chatter, actions and so on) answer item `404 NOT_FOUND`. In Graph, GET, POST and DELETE on the external-id path `sobjects/{Type}/{field}/{value}` (A11) answer item `404` | a later plan |
 | G51-05 | JSforce public documentation not yet checked for a dedicated Graph or Batch method | a reading of the JSforce documentation site (never its source) |

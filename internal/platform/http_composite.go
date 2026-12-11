@@ -126,6 +126,7 @@ func decodeSubrequest(raw map[string]json.RawMessage) (CompositeSubrequest, bool
 
 // subPlan is the prevalidated form of one subrequest.
 type subPlan struct {
+	links             map[string]*reference // lookup fields injected into a literal body
 	route             subRoute
 	refs              []*reference // every reference in URL and body
 	headerUnsupported bool

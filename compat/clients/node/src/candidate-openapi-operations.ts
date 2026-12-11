@@ -20,6 +20,12 @@ export const candidateOperations: readonly (readonly [
   string,
   readonly string[],
 ])[] = [
+  [
+    "/services/data/v65.0/composite/tree/{sObject}",
+    "post",
+    "candidateCompositeTree",
+    ["201"],
+  ],
   ...layoutOperations,
   ...bulkOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,

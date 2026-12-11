@@ -139,6 +139,18 @@ export function operationPolicy(
   if (operation.security === undefined && !operation.responses["403"]) throw 0;
   const source = operation["x-source"];
   if (
+    path === "/services/data/v65.0/composite/tree/{sObject}" &&
+    id === "candidateCompositeTree"
+  ) {
+    if (
+      JSON.stringify(source) !==
+        JSON.stringify(["t1", "t2", "t3", "t4", "t5"]) ||
+      !source.every((key: string) => sourceUrls.has(key))
+    )
+      throw 0;
+    return;
+  }
+  if (
     candidateListViewSource(path, id) ||
     candidateAnalyticsSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||

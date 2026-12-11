@@ -14,7 +14,7 @@ const urls = async () =>
   new Set<string>(
     parse(
       await readFile(ROOT + "/docs/compat/sources.yaml", "utf8"),
-    ).sources.map((s: { url: string }) => s.url),
+    ).sources.flatMap((s: { id: string; url: string }) => [s.url, s.id]),
   );
 test("OAuth contract exposes the seven login operations and scoped bearer access", async () => {
   const d = await doc();

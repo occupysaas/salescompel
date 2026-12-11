@@ -1,0 +1,40 @@
+{
+  "records": [
+    {
+      "attributes": {
+        "type": "Account",
+        "referenceId": "Account1"
+      },
+      "Name": "MARKER-account1",
+      "Contacts": {
+        "records": [
+          {
+            "attributes": {
+              "type": "Contact",
+              "referenceId": "Contact1"
+            },
+            "LastName": "MARKER-contact1"
+          }
+        ]
+      }
+    },
+    {
+      "attributes": {
+        "type": "Account",
+        "referenceId": "Account2"
+      },
+      "Name": "MARKER-account2",
+      "Contacts": {
+        "records": [
+          {
+            "attributes": {
+              "type": "Contact",
+              "referenceId": "Contact2"
+            },
+            "LastName": "MARKER-contact2"
+          }
+        ]
+      }
+    }
+  ]
+}
