@@ -3741,6 +3741,111 @@ paths:
           $ref: "#/components/responses/MethodError"
         "500":
           $ref: "#/components/responses/Error"
+  /services/data/v65.0/composite/tree/{sObject}:
+    post:
+      operationId: candidateCompositeTree
+      description: >-
+        Creates all records atomically in one API call. Root types must match the URI object.
+        The entire request permits 200 records, five distinct types and five levels including the root.
+        Reference IDs are case-sensitive and unique across all trees. Results follow breadth-first creation order.
+        Source keys refer to the public pages listed in docs/compat/plan-56-composite-tree.md.
+      x-source: [t1, t2, t3, t4, t5]
+      parameters:
+        - name: sObject
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompositeTreeRequest"
+      responses:
+        "201":
+          description: All records created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositeTreeSuccess"
+        "400":
+          description: Record errors or a request-level error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeFailure"
+                  - $ref: "#/components/schemas/Errors"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/composite/graph:
+    post:
+      operationId: candidateCompositeGraph
+      description: "1 to 75 graphs with unique graphId values; each graph holds 1 to 500 nodes, at most 500 nodes per request in total, at most 15 distinct node kinds per request and a reference depth of at most 15. Each graph runs all or nothing in its own savepoint and references resolve only inside their graph. Nodes are limited to sObject record routes; any other route fails that node with 404. After more than 14 failed graphs the remaining graphs are not run and every node reports PROCESSING_HALTED. Limit or envelope violations return 400 INVALID_COMPOSITE_REQUEST, malformed JSON 400 JSON_PARSER_ERROR. The request counts as one API request."
+      x-source: documented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompositeGraphRequest"
+      responses:
+        "200":
+          description: One entry per graph in request order; inspect isSuccessful and every node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositeGraphResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+  /services/data/v65.0/composite/batch:
+    post:
+      operationId: candidateCompositeBatch
+      description: "1 to 25 independent subrequests without references, run in order, each in its own savepoint so that a failure undoes only its own writes. url is relative to /services/data/ (vNN.N/...) or starts with /services/data/. richInput is required for POST and PATCH and absent for GET and DELETE. Supported routes are those of the Composite resource, with no separate query or Collections cap. With haltOnError true every subrequest after the first failure returns 412 BATCH_PROCESSING_HALTED. hasErrors is true when any result has a status of 400 or higher. Each subrequest counts as one API request. Limit or envelope violations return 400 INVALID_COMPOSITE_REQUEST, malformed JSON 400 JSON_PARSER_ERROR."
+      x-source: documented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompositeBatchRequest"
+      responses:
+        "200":
+          description: One result per subrequest in request order; inspect every statusCode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositeBatchResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
   /services/data/v65.0/composite/sobjects:
     post:
       operationId: candidateCollectionsCreate
@@ -12764,6 +12869,386 @@ components:
           maxItems: 25
           items:
             $ref: "#/components/schemas/CompositeSubresponse"
+    CompositeTreeAttributes:
+      type: object
+      required: [type, referenceId]
+      properties:
+        type: {type: string, minLength: 1}
+        referenceId: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_]*$'}
+      patternProperties:
+        '^(?!(type|referenceId)$)': {description: Additional record attributes are ignored.}
+      additionalProperties: false
+    CompositeTreeField:
+      anyOf:
+        - {type: [string, "null"]}
+        - {type: number}
+        - {type: boolean}
+        - {type: array}
+    CompositeTreeRequest:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel2"
+    CompositeTreeLevel2:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel3"
+    CompositeTreeLevel3:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel4"
+    CompositeTreeLevel4:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - $ref: "#/components/schemas/CompositeTreeLevel5"
+    CompositeTreeLevel5:
+      type: object
+      required: [records]
+      additionalProperties: false
+      properties:
+        records:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [attributes]
+            additionalProperties: false
+            properties:
+              attributes:
+                $ref: "#/components/schemas/CompositeTreeAttributes"
+            patternProperties:
+              '^(?!attributes$)':
+                oneOf:
+                  - $ref: "#/components/schemas/CompositeTreeField"
+                  - type: object
+                    required: [records]
+                    additionalProperties: false
+                    properties:
+                      records: {type: array, maxItems: 0}
+    CompositeTreeSuccess:
+      type: object
+      required: [hasErrors, results]
+      additionalProperties: false
+      properties:
+        hasErrors: {const: false}
+        results:
+          type: array
+          items:
+            type: object
+            required: [referenceId, id]
+            additionalProperties: false
+            properties:
+              referenceId: {type: string}
+              id: {type: string, minLength: 1}
+    CompositeTreeFailure:
+      type: object
+      required: [hasErrors, results]
+      additionalProperties: false
+      properties:
+        hasErrors: {const: true}
+        results:
+          type: array
+          items:
+            type: object
+            required: [referenceId, errors]
+            additionalProperties: false
+            properties:
+              referenceId: {type: string}
+              errors:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [statusCode, message, fields]
+                  additionalProperties: false
+                  properties:
+                    statusCode: {type: string}
+                    message: {type: string}
+                    fields:
+                      type: array
+                      items: {type: string}
+    CompositeGraph:
+      type: object
+      additionalProperties: false
+      required:
+        - graphId
+        - compositeRequest
+      properties:
+        graphId:
+          $ref: "#/components/schemas/CompositeReferenceID"
+        compositeRequest:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/CompositeSubrequest"
+    CompositeGraphRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - graphs
+      properties:
+        graphs:
+          type: array
+          minItems: 1
+          maxItems: 75
+          items:
+            $ref: "#/components/schemas/CompositeGraph"
+    CompositeGraphNodes:
+      description: The node results of one graph; CompositeResponse with the graph node limit.
+      type: object
+      additionalProperties: false
+      required:
+        - compositeResponse
+      properties:
+        compositeResponse:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/CompositeSubresponse"
+    CompositeGraphResult:
+      type: object
+      additionalProperties: false
+      required:
+        - graphId
+        - graphResponse
+        - isSuccessful
+      properties:
+        graphId:
+          $ref: "#/components/schemas/CompositeReferenceID"
+        graphResponse:
+          $ref: "#/components/schemas/CompositeGraphNodes"
+        isSuccessful:
+          type: boolean
+    CompositeGraphResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - graphs
+      properties:
+        graphs:
+          type: array
+          minItems: 1
+          maxItems: 75
+          items:
+            $ref: "#/components/schemas/CompositeGraphResult"
+    CompositeBatchSubrequest:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - url
+      properties:
+        method:
+          type: string
+          enum:
+            - GET
+            - POST
+            - PATCH
+            - DELETE
+        url:
+          type: string
+          pattern: ^(/services/data/)?v[0-9]+\.[0-9]+/
+        richInput:
+          $ref: "#/components/schemas/CompositeObject"
+    CompositeBatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - batchRequests
+      properties:
+        batchRequests:
+          type: array
+          minItems: 1
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/CompositeBatchSubrequest"
+        haltOnError:
+          type: boolean
+    CompositeBatchHaltedError:
+      type: object
+      additionalProperties: false
+      required:
+        - errorCode
+        - message
+      properties:
+        errorCode:
+          const: BATCH_PROCESSING_HALTED
+        message:
+          type: string
+          minLength: 1
+    CompositeBatchResult:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 201
+            result:
+              anyOf:
+                - $ref: "#/components/schemas/CreateResult"
+                - $ref: "#/components/schemas/UpsertResult"
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 200
+            result:
+              anyOf:
+                - $ref: "#/components/schemas/UpsertResult"
+                - $ref: "#/components/schemas/QueryResult"
+                - $ref: "#/components/schemas/RecordFields"
+                - $ref: "#/components/schemas/CollectionsSaveResults"
+                - $ref: "#/components/schemas/CollectionsRetrieveResults"
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 204
+            result:
+              type: "null"
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 300
+            result:
+              description: Record URLs of the matching records of an external-ID upsert.
+              type: array
+              minItems: 2
+              items:
+                type: string
+                minLength: 1
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 400
+                - 403
+                - 404
+                - 405
+            result:
+              $ref: "#/components/schemas/Errors"
+        - type: object
+          additionalProperties: false
+          required:
+            - statusCode
+            - result
+          properties:
+            statusCode:
+              type: integer
+              enum:
+                - 412
+            result:
+              type: array
+              minItems: 1
+              maxItems: 1
+              items:
+                $ref: "#/components/schemas/CompositeBatchHaltedError"
+    CompositeBatchResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - hasErrors
+        - results
+      properties:
+        hasErrors:
+          type: boolean
+        results:
+          type: array
+          minItems: 1
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/CompositeBatchResult"
     OAuthError:
       type: object
       additionalProperties: false

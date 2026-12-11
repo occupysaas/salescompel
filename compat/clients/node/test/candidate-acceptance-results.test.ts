@@ -203,6 +203,27 @@ test("Composite and foundation parent identities survive Node result parsing wit
     },
     {
       type: "test:pass",
+      data: {
+        name: "candidate/composite/graph",
+        file: "candidate-composite-graph.test.ts",
+      },
+    },
+    {
+      type: "test:pass",
+      data: {
+        name: "candidate/composite/tree",
+        file: "candidate-composite-tree.test.ts",
+      },
+    },
+    {
+      type: "test:fail",
+      data: {
+        name: "candidate/composite/batch",
+        file: "candidate-composite-batch.test.ts",
+      },
+    },
+    {
+      type: "test:pass",
       data: { name: "ordinary", file: "candidate-composite.test.ts" },
     },
     { type: "test:summary", data: {} },
@@ -212,6 +233,9 @@ test("Composite and foundation parent identities survive Node result parsing wit
   assert.deepEqual(parseGateEvents("node", events, "jsforce"), [
     { id: "candidate/composite/atomic", outcome: "passed" },
     { id: "candidate/foundation/decisions", outcome: "passed" },
+    { id: "candidate/composite/graph", outcome: "passed" },
+    { id: "candidate/composite/tree", outcome: "passed" },
+    { id: "candidate/composite/batch", outcome: "failed" },
     { id: "candidate-composite.test.ts::ordinary", outcome: "passed" },
   ]);
 });

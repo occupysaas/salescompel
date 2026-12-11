@@ -47,7 +47,9 @@ func TestHTTPBoundary(t *testing.T) {
 		{"POST", base + "sobjects/Account", `{"Name":3}`, token, 400},
 		{"GET", "/services/data/v99.0/sobjects", "", token, 404},
 		{"POST", base + "query", "{}", token, 405},
-		{"POST", base + "composite/batch", "{}", token, 404},
+		{"POST", base + "composite/batch", "{}", token, 400}, // served since Plan 51; {} has no batchRequests
+		{"POST", base + "composite/tree", "{}", token, 404},  // missing root object
+		{"POST", base + "composite/tree/Account", "{}", token, 400},
 	} {
 		code, _ := request(tt.method, tt.path, tt.body, tt.token)
 		if code != tt.status {

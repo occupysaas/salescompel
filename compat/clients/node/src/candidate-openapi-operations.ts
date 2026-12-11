@@ -1,5 +1,6 @@
 import { analyticsOperations } from "./candidate-openapi-reports.ts";
 import { bulkOperations } from "./candidate-openapi-bulk.ts";
+import { compositeGraphOperations } from "./candidate-openapi-composite-graph.ts";
 import { fileOperations } from "./candidate-openapi-files.ts";
 import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
@@ -19,6 +20,12 @@ export const candidateOperations: readonly (readonly [
   string,
   readonly string[],
 ])[] = [
+  [
+    "/services/data/v65.0/composite/tree/{sObject}",
+    "post",
+    "candidateCompositeTree",
+    ["201"],
+  ],
   ...layoutOperations,
   ...bulkOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
@@ -60,6 +67,9 @@ export const candidateOperations: readonly (readonly [
   ],
   ["/id/{orgId}/{userId}", "get", "candidateOAuthIdentity", ["200"]],
   [base + "/composite", "post", "candidateCompositeAtomic", ["200"]],
+  ...compositeGraphOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
   ...(
     [
       ["/composite/sobjects", "post", "candidateCollectionsCreate"],

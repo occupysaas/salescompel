@@ -2,6 +2,7 @@ import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
 import { filePolicy } from "./candidate-openapi-files.ts";
 import { bulkPolicy } from "./candidate-openapi-bulk.ts";
+import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
@@ -114,6 +115,7 @@ export function operationPolicy(
   const id = operation.operationId as string;
   if (lifecyclePolicy(path, id, operation)) return;
   if (bulkPolicy(path, id, operation)) return;
+  if (compositeGraphPolicy(path, id, operation)) return;
   if (filePolicy(path, id, operation)) return;
   const metadata = metadataOperations.find(
     ([p, , i]) => p === path && i === id,
@@ -136,6 +138,18 @@ export function operationPolicy(
     throw 0;
   if (operation.security === undefined && !operation.responses["403"]) throw 0;
   const source = operation["x-source"];
+  if (
+    path === "/services/data/v65.0/composite/tree/{sObject}" &&
+    id === "candidateCompositeTree"
+  ) {
+    if (
+      JSON.stringify(source) !==
+        JSON.stringify(["t1", "t2", "t3", "t4", "t5"]) ||
+      !source.every((key: string) => sourceUrls.has(key))
+    )
+      throw 0;
+    return;
+  }
   if (
     candidateListViewSource(path, id) ||
     candidateAnalyticsSource(path, id) ||

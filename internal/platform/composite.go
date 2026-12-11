@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"time"
 
@@ -70,9 +71,17 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 	if err := prevalidateRetrieveFields(p, req, plans); err != nil {
 		return empty, err
 	}
+	out, _, err := runComposite(ctx, s, p, req, plans, begin)
+	return out, err
+}
+
+// runComposite runs prevalidated plans in one transaction. halted is true
+// exactly when an all-or-none failure rolled everything back. spec: cmp-02
+func runComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, bool, error) {
+	empty := CompositeResponse{}
 	tx, err := begin(ctx)
 	if err != nil {
-		return empty, compositeUnavailable()
+		return empty, false, compositeUnavailable()
 	}
 	closed := false
 	rollback := func() error {
@@ -105,13 +114,13 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 		}
 		if err != nil || ctx.Err() != nil {
 			_ = rollback()
-			return empty, compositeUnavailable()
+			return empty, false, compositeUnavailable()
 		}
 		if api != nil && req.AllOrNone {
 			if rbErr := rollback(); rbErr != nil {
-				return empty, compositeUnavailable()
+				return empty, false, compositeUnavailable()
 			}
-			return haltAll(req, i, status, body, api), nil
+			return haltAll(req, i, status, body, api), true, nil
 		}
 		entry := CompositeSubresponse{ReferenceID: sub.ReferenceID, HTTPHeaders: map[string]string{}, HTTPStatusCode: status, Body: body}
 		if api != nil {
@@ -120,7 +129,7 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 			normalized, ok := normalizeJSON(body)
 			if !ok {
 				_ = rollback()
-				return empty, compositeUnavailable()
+				return empty, false, compositeUnavailable()
 			}
 			bodies[sub.ReferenceID] = normalized
 		} else {
@@ -130,10 +139,10 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 	}
 	if err := tx.Commit(ctx); err != nil {
 		_ = rollback()
-		return empty, compositeUnavailable()
+		return empty, false, compositeUnavailable()
 	}
 	closed = true
-	return out, nil
+	return out, false, nil
 }
 
 // haltAll builds the all-or-none failure response: the failing entry keeps
@@ -189,16 +198,21 @@ func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSub
 		}
 		return api.Status, nil, api, nil
 	}
-	for _, ref := range plan.refs {
-		if _, ok := bodies[ref.id]; !ok {
-			return fail(refHalted())
+	if plan.itemErr != nil {
+		return fail(plan.itemErr)
+	}
+	if !plan.literal {
+		for _, ref := range plan.refs {
+			if _, ok := bodies[ref.id]; !ok {
+				return fail(refHalted())
+			}
 		}
 	}
 	if plan.headerUnsupported {
 		return fail(invalid("INVALID_COMPOSITE_REQUEST", "Unsupported subrequest header"))
 	}
 	route := plan.route
-	if ref, isRef := route.value.single(); isRef {
+	if ref, isRef := route.value.single(); isRef && !plan.literal {
 		v, ok := resolve(ref, bodies)
 		if !ok {
 			return fail(refHalted())
@@ -220,7 +234,20 @@ func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSub
 		params.Set(k, v)
 	}
 	var data map[string]any
-	if sub.Body != nil {
+	if plan.literal {
+		data = sub.Body
+		if len(plan.links) > 0 {
+			data = make(map[string]any, len(sub.Body)+len(plan.links))
+			maps.Copy(data, sub.Body)
+			for field, ref := range plan.links {
+				value, ok := resolve(ref, bodies)
+				if !ok {
+					return fail(refHalted())
+				}
+				data[field] = value
+			}
+		}
+	} else if sub.Body != nil {
 		substituted, ok := substituteBody(map[string]any(sub.Body), bodies)
 		if !ok {
 			return fail(refHalted())

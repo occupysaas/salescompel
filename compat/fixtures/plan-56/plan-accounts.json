@@ -1,0 +1,18 @@
+{
+  "records": [
+    {
+      "attributes": {
+        "type": "Account",
+        "referenceId": "Account1"
+      },
+      "Name": "MARKER-account1"
+    },
+    {
+      "attributes": {
+        "type": "Account",
+        "referenceId": "Account2"
+      },
+      "Name": "MARKER-account2"
+    }
+  ]
+}

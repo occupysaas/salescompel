@@ -42,10 +42,20 @@ Plan 54 (multi-currency, independent in track O) is implemented on branch
 [compatibility record](../compat/plan-54-multi-currency.md) holds the
 documentation review, decisions and open gaps.
 
+Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
+([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
+related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
+lists the Go tests, CLI import steps and open questions.
+
 Plan 55 (complete translations, independent in track O) merged on
 2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
 [compatibility record](../compat/plan-55-translations.md) holds the decisions
 and gaps. It frees nothing new.
+
+Plan 51 (Composite Graph and Batch, independent in track W) merged on
+2026-12-11 (#72), contributed by @dneidig. Its
+[compatibility record](../compat/plan-51-composite-graph-batch.md) holds the
+decisions and gaps. It frees nothing new.
 
 The live status is always the issue list:
 `gh issue list --label path --state open`.
@@ -59,13 +69,13 @@ except for items marked *independent*.
 | Track | Items, in order | Code area |
 |---|---|---|
 | R — Records API | Plan 30 Record lifecycle → Plan 32 Bulk API 2.0 | record write path, `/limits`, headers, bulk jobs and worker |
-| W — Composite (independent) | Plan 31 Composite II and sObject Collections; Plan 51 Composite Graph and Batch | composite and collections endpoints |
+| W — Composite (independent) | Plan 31 Composite II and sObject Collections; Plan 51 Composite Graph and Batch; Plan 56 Composite Tree | composite and collections endpoints |
 | S — Security model | Plan 33 Users, profiles, permission sets → Plan 34 Sharing | users, permissions, access checks in every API path |
 | A — Application | Plan 36 Live application shell (maintainer-only) → Plan 42 List views and search → Plan 43 Reports and dashboards | `web/`, UI-facing APIs, search |
-| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes | standard sales objects and their pages |
+| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes; Plan 57 Account hierarchy | standard sales objects and their pages |
 | D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
-| O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations | varies; see each brief |
+| O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
 | Plan | Track | Needs | Brief | Issue |
 |---|---|---|---|---|
@@ -95,11 +105,15 @@ except for items marked *independent*.
 | 53 Quotes | C | 39 | [brief](plan-53-quotes.md) | [#60](https://github.com/occupysaas/salescompel/issues/60) |
 | 54 Multi-currency | O | 38, 43 | [brief](plan-54-multi-currency.md) | [#61](https://github.com/occupysaas/salescompel/issues/61) |
 | 55 Complete translations | O | — | [brief](plan-55-translations.md) | [#62](https://github.com/occupysaas/salescompel/issues/62) |
+| 56 Composite Tree | W (independent) | 51 | [brief](plan-56-composite-tree.md) | [#73](https://github.com/occupysaas/salescompel/issues/73) |
+| 57 Account hierarchy | C | 38, 45 | [brief](plan-57-account-hierarchy.md) | [#74](https://github.com/occupysaas/salescompel/issues/74) |
+| 58 Recently viewed | O | 30, 42 | [brief](plan-58-recently-viewed.md) | [#75](https://github.com/occupysaas/salescompel/issues/75) |
+| 59 Localized error messages in the app | O | 36, 55 | [brief](plan-59-localized-errors.md) | [#76](https://github.com/occupysaas/salescompel/issues/76) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
-Plans 51–55 are optional: the roadmap's "if ready, never waited for" items
-(§4). They merge whenever they are ready and never hold up the first release.
+Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
+(§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
 Formulas, Flow, Apex and the rest of roadmap §5 come after the first release.
 
 ## Claiming
@@ -137,7 +151,7 @@ An item is **free** when all of these hold:
 - no other item in its track is claimed or claim requested
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
-Independent items (Plans 31 and 51, every track C and track O item, and
+Independent items (Plans 31, 51 and 56, every track C and track O item, and
 Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.

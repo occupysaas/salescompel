@@ -233,11 +233,15 @@ Implementation record, 2026-12-08: Plan 47 adds `salescompel extract`. It signs 
 
 **If ready, never waited for:** Composite Graph and Batch; outbound email from activities; quotes; multi-currency; more complete translations in existing catalogs.
 
+Implementation record, 2026-12-11: Plan 51 adds Composite Graph (`composite/graph`: up to 75 graphs and 500 nodes, each graph all or nothing in its own savepoint, later graphs halted after the 15th failure) and Composite Batch (`composite/batch`: up to 25 independent subrequests with `haltOnError`, one savepoint each), on Plan 31's planner and executor. Every node and subrequest takes the single-call record path, permissions and sharing; a Graph counts as one API request and a Batch as one per subrequest. Contributed by @dneidig (#72). Full acceptance passed in CI ([run 48708411401](https://github.com/occupysaas/salescompel/actions/runs/48708411401)). [Decisions, gaps and sources](../../compat/plan-51-composite-graph-batch.md).
+
 Implementation record, 2026-12-06: Plan 53 adds quotes, discounted quote lines, totals and bidirectional opportunity product sync. The app’s New Quote action copies opportunity products. API quote creation starts with an empty line list. Full acceptance passed in CI ([run 47746471668](https://github.com/occupysaas/salescompel/actions/runs/47746471668)). [Guide, decisions, gaps and evidence](../../compat/plan-53-quotes.md).
 
 Implementation record, 2026-12-11: Plan 54 adds multi-currency, enabled per tenant with `salescompel currency enable` (irreversible). It adds CurrencyType, record and user currencies, parent-currency rules for products and quotes, conversion on currency change, `convertCurrency()` in SOQL and SOSL, ISO-prefixed literals, corporate-currency aggregates, and report totals in the viewer's currency. The setup page, a layout currency picker and client acceptance steps are open gaps. [Guide, decisions, gaps and evidence](../../compat/plan-54-multi-currency.md).
 
 Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian Portuguese and Hebrew catalogs so each has every en_US key, makes object terms consistent within each language, and marks the four languages complete so the existing validator and a new web test fail on a missing key. No fluent speaker has reviewed the strings yet. [Observation, decisions and gaps](../../compat/plan-55-translations.md).
+
+Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite/tree/{sObject}`). One API call creates up to 200 records across five object types and five levels using ordinary create permissions. Results list parents before children in breadth-first order, and a failed create rolls back every root and child. Acceptance covers nested writes, rollback and both file and plan imports with `sf data import tree`. Merged in #77; [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). [Decisions, gaps and evidence](../../compat/plan-56-composite-tree.md).
 
 **Exit criteria:**
 
