@@ -34,7 +34,7 @@ Plan 46 lets an operator check a completed load against its source or check an e
 | G46-05 | Reconcile offers no repair. | The operator investigates unexplained differences using the report. |
 | G46-06 | A record missed during export and edited afterwards can pass the export check because its `SystemModstamp` qualifies it as `changed-after-export`. | Export from a quiet tenant. |
 | G46-07 | Equal tenant names produce equal org IDs across servers. | Source-org keys in the ID map can collide. A matching complete load takes precedence over an export check. |
-| G46-08 | The extractor skips history and share objects. | The fixture’s 20 OpportunityHistory rows have no data CSV. AccountShare, ContactShare and OpportunityShare have object definitions but no data CSV. |
+| G46-08 | A SalesCompel export skips share objects and other history and feed objects. | OpportunityHistory is exported (the load loads it as data), so the fixture’s 20 rows have a data CSV. AccountShare, ContactShare and OpportunityShare have object definitions but no data CSV and are not listed to the export user; the export check does not report them. Any other skipped object that the API lists is declared in the manifest as `inaccessible` with the reason "not extracted: share, history or feed object". |
 | G46-09 | The in-process metadata worker can pick up another pending job. | Allow for queued metadata work when running an export with metadata. |
 
 ## What a SalesCompel export contains
@@ -63,7 +63,7 @@ On December 10, 2026, a disposable tenant loaded from the clean Plan 45 fixture 
 | Opportunity | 30 | 30 |
 | OpportunityShare | unknown | omitted |
 | OpportunityContactRole | 0 | 0 |
-| OpportunityHistory | 20 | omitted |
+| OpportunityHistory | 20 | 20 |
 | OpportunityLineItem | 20 | 20 |
 | OpportunityStage | 14 | 14 |
 | Organization | 1 | 1 |

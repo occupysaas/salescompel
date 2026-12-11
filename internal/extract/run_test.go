@@ -48,7 +48,7 @@ func newOrg(t *testing.T) *orgFake {
 	o.expectToken(runToken)
 	o.handle("GET /services/data/v65.0/sobjects", func(w http.ResponseWriter, r *http.Request) {
 		var parts []string
-		for _, n := range []string{"Account", "Contact", "Attachment", "ContentVersion", "ContentDocumentLink"} {
+		for _, n := range []string{"Account", "Contact", "Attachment", "ContentVersion", "ContentDocumentLink", "AccountShare"} {
 			parts = append(parts, `{"name":"`+n+`","queryable":true}`)
 		}
 		fmt.Fprint(w, `{"sobjects":[`+strings.Join(parts, ",")+`]}`)

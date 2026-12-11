@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 	"salescompel/internal/soql"
 )
@@ -127,7 +128,9 @@ func (s *comparison) missingObjects(ctx context.Context) error {
 	}
 	return s.rb.Within(ctx, s.actor, func(_ pgx.Tx, ops *records.Tx) error {
 		for _, obj := range s.cat.Objects {
-			if seen[strings.ToLower(obj.Name)] || !obj.Queryable {
+			// Share rows are derived from sharing rules and are neither exported
+			// nor loaded (G46-08); the export user cannot list them.
+			if seen[strings.ToLower(obj.Name)] || !obj.Queryable || metadata.IsShareObject(obj.Name) {
 				continue
 			}
 			err := ops.QueryEach(ctx, "SELECT Id FROM "+obj.Name+" LIMIT 1", false, 1, func(_ []soql.BoundColumn, b []map[string]any) error {

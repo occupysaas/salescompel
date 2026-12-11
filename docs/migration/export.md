@@ -5,7 +5,10 @@
 - The bundle includes live rows. Recycle-bin records, historical load runs
   and their source ID mappings stay behind. Keep original migration inputs
   and reports if you need that provenance.
-- History and share objects are skipped. Passwords, login methods, OAuth
+- OpportunityHistory is exported and loads as data. Other history, feed
+  and share objects are skipped; the manifest lists each skipped object that
+  the API describes as `inaccessible`, and the export check does not report
+  share objects. Passwords, login methods, OAuth
   tokens and secrets are excluded. Arrange access separately on the destination.
 - Export reads through the API over time. Pause edits if possible. An omitted
   record edited later can appear as an explained change during reconciliation.

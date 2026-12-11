@@ -1,7 +1,6 @@
 package reconcile
 
 import (
-	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -13,9 +12,6 @@ import (
 
 func TestEveryCodeDocumented(t *testing.T) {
 	doc, err := os.ReadFile("../../docs/migration/reconcile.md")
-	if errors.Is(err, os.ErrNotExist) {
-		t.Skip("Task 10 creates docs/migration/reconcile.md")
-	}
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -176,9 +176,15 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 		}
 	}
 	if !o.NoData {
-		names, err := ListObjects(ctx, c, o.Objects)
+		names, dropped, err := listObjects(ctx, c, o.Objects, o.SourceKind)
 		if err != nil {
 			return err
+		}
+		if o.SourceKind == "salescompel" {
+			// Declared so a reconcile does not report them as not exported.
+			for _, n := range dropped {
+				record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: "not extracted: share, history or feed object"})
+			}
 		}
 		var plain, files []string
 		wantLinks := false
