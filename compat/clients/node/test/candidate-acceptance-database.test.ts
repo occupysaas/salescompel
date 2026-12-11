@@ -98,6 +98,7 @@ test("Go gates partition the original required coverage", () => {
     "TestCompositePartialSuccess",
     "TestCompositeRefQueryScope",
     "TestCompositeRefReroute",
+    "TestCompositeTreeOpenAPI",
     "TestConcurrentMigrate",
     "TestDynamicCompatKeyIsOrdinaryText",
     "TestDynamicRecords",
@@ -150,6 +151,10 @@ test("Go gates partition the original required coverage", () => {
     "TestStoreUpsertBodyValidation",
     "TestTenantCatalogNames",
     "TestTenantTxCleanup",
+    "TestTreeFailureWritesNothing",
+    "TestTreeHTTP",
+    "TestTreeNestedCreates",
+    "TestTreePlanning",
     "TestUnmigratedHead",
     "database/vet",
   ]);
