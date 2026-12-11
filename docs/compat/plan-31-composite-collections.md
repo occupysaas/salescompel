@@ -63,7 +63,7 @@ so only the v52.0-and-later behavior applies.
 | 18 | Collections retrieve: GET with `ids` and `fields` (about 800 IDs before the URL is too long), or POST with a body (up to 2,000 IDs); one object type; `null` in place of an unreadable or invalid ID; an invalid or unreadable field fails the request with 400 | documented | c6, c7 |
 | 19 | Outer `allOrNone: true` overrides each nested Collections `allOrNone`; outer false leaves each Collections request to its own flag | documented | c4 |
 | 20 | Exact error codes and messages for malformed Collections bodies (missing `attributes.type`, `id` on create, more than 200 records, more than 10 chunks) | gap: only "400 Bad Request" is documented | c5, c8 |
-| 21 | Composite Graph and Composite Batch | out of scope for this plan's first pass ("if ready" in the roadmap) | roadmap |
+| 21 | Composite Graph and Composite Batch | implemented by Plan 51, see the [Plan 51 record](plan-51-composite-graph-batch.md) | roadmap |
 | 22 | QueryAll subrequests | deferred to after Plan 30, which adds `queryAll` | brief |
 
 ## Client request shapes (2026-11-15)
@@ -243,7 +243,7 @@ tests, cleanup verified with 0 unknown intents) passed again.
 
 ### Gaps
 
-- Composite Graph and Composite Batch (R21).
+- Composite Graph and Composite Batch (R21): implemented by Plan 51, see the [Plan 51 record](plan-51-composite-graph-batch.md).
 - QueryAll subrequests, until Plan 30 (R22).
 - Subrequest `httpHeaders` other than none or `{}`; `If-Match` waits for
   Plan 30.

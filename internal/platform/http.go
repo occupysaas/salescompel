@@ -293,21 +293,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		p.Catalog = &catalog
-		if parts[0] == "composite" && len(parts) == 1 {
-			if !method(w, r, "POST") {
-				return
-			}
-			req, e := decodeComposite(r.Body)
-			if e != nil {
-				writeError(w, e)
-				return
-			}
-			result, e := s.Composite(ctx, p, req)
-			if e != nil {
-				writeError(w, e)
-				return
-			}
-			writeJSON(w, 200, result)
+		if parts[0] == "composite" && (len(parts) == 1 || len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch")) {
+			serveComposite(s, ctx, p, w, r, parts)
 			return
 		}
 		if parts[0] == "search" || parts[0] == "parameterizedSearch" {
