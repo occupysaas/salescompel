@@ -235,6 +235,8 @@ Implementation record, 2026-12-08: Plan 47 adds `salescompel extract`. It signs 
 
 Implementation record, 2026-12-06: Plan 53 adds quotes, discounted quote lines, totals and bidirectional opportunity product sync. The app’s New Quote action copies opportunity products. API quote creation starts with an empty line list. Full acceptance passed in CI ([run 47746471668](https://github.com/occupysaas/salescompel/actions/runs/47746471668)). [Guide, decisions, gaps and evidence](../../compat/plan-53-quotes.md).
 
+Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian Portuguese and Hebrew catalogs so each has every en_US key, makes object terms consistent within each language, and marks the four languages complete so the existing validator and a new web test fail on a missing key. No fluent speaker has reviewed the strings yet. [Observation, decisions and gaps](../../compat/plan-55-translations.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.
