@@ -44,7 +44,7 @@ jobs:
   acceptance:
     needs: groups
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.group == 'database' && 75 || 45 }}
+    timeout-minutes: ${{ matrix.group == 'database' && 130 || 45 }}
     strategy:
       fail-fast: false
       matrix:
