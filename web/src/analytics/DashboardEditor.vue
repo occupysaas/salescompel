@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useRouteModal } from '../app/route-modal.ts';
@@ -26,7 +27,7 @@ async function save() { const id = await state.save(); if (id) void router.push(
   <AppModal ref="modal" size="full" :title="t('analytics.dashboardEditor')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="state.load(id)">{{ t('app.retry') }}</button></p>
+    <p v-if="state.error" role="alert"><ErrorText :code="state.error" /><button type="button" @click="state.load(id)">{{ t('app.retry') }}</button></p>
     <form :id="formId" @submit.prevent="save">
       <fieldset :disabled="locked">
         <legend>{{ t('analytics.definition') }}</legend>

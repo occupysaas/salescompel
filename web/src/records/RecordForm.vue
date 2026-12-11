@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorKey, knownError } from '../error-messages.ts';
 import { computed, inject, reactive, ref, watch, nextTick, onBeforeUnmount, useId } from 'vue';
 import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
@@ -32,7 +33,7 @@ const topError = computed(() => {
   if (!state.error) return '';
   if (state.error === 'record.editDenied') return t(state.error);
   if (state.error === 'LIMIT_EXCEEDED') return t('quote.limitExceeded');
-  return t('state.error');
+  return t(errorKey(state.error));
 });
 const stopSession = onSessionEnded(() => { ended.value = true; state.cancel(); });
 const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => state.dirty, close, skip: () => ended.value });
@@ -67,7 +68,7 @@ async function save() {
 function cancel() { void discard(); }
 </script>
 <template>
-  <AppModal ref="modal" size="standard" :title="title" :title-detail="titleDetail" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" :error-code="special ? undefined : state.error || undefined" open-on-mount @close="closed">
+  <AppModal ref="modal" size="standard" :title="title" :title-detail="titleDetail" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" :error-code="special || knownError(state.error) ? undefined : state.error || undefined" open-on-mount @close="closed">
     <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
     <section v-else :aria-busy="state.loading || state.saving">
       <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { computed, ref, nextTick } from 'vue';
 import { t } from '../i18n';
 import { useRouteModal } from '../app/route-modal.ts';
@@ -51,10 +52,10 @@ async function remove() {
     <section v-else :aria-busy="state.loading">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" class="p-error" role="alert"><template v-if="state.error === 'record.deleteDenied'">{{ t(state.error) }}</template>
-      <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
+      <template v-else><ErrorText :code="state.error" /></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
     </p>
-    <p v-if="stageErrorLocation(state.stageError, state.stageDialogOpen) === 'record'" class="p-error" role="alert">{{ state.stageError === 'record.editDenied' ? t(state.stageError) : state.stageError }}</p>
+    <p v-if="stageErrorLocation(state.stageError, state.stageDialogOpen) === 'record'" class="p-error" role="alert"><template v-if="state.stageError === 'record.editDenied'">{{ t(state.stageError) }}</template><ErrorText v-else :code="state.stageError" /></p>
     <template v-if="state.description">
       <dl v-if="typeName !== undefined"><dt>{{ t('recordType.label') }}</dt><dd><bdi>{{ typeName }}</bdi></dd></dl>
       <ConvertedLeadBanner v-if="state.convertedLead" :account-id="state.record.ConvertedAccountId" :contact-id="state.record.ConvertedContactId" :opportunity-id="state.record.ConvertedOpportunityId" />

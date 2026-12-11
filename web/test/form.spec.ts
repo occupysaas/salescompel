@@ -43,7 +43,7 @@ test('layout forms, field errors and focus, dirty navigation including reuse, ca
   await expect(form.getByLabel('Parent', { exact: true })).toHaveValue(id);
   await name.fill('Draft'); await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(name).toHaveAttribute('aria-invalid', 'true'); await expect(name).toBeFocused();
-  const errorId = await name.getAttribute('aria-describedby'); expect(errorId).toBeTruthy(); await expect(page.locator(`[id="${errorId}"]`)).toContainText('INVALID_FIELD');
+  const errorId = await name.getAttribute('aria-describedby'); expect(errorId).toBeTruthy(); await expect(page.locator(`[id="${errorId}"]`)).toContainText('A field in this request is not available.');
   expect(writes[0]).toEqual({ method: 'POST', body: { Name: 'Draft', Parent__c: id } });
   // In-app navigation with unsaved changes asks through the discard confirmation (the page behind the modal is inert).
   await page.evaluate(() => { location.hash = '#/'; });
@@ -80,7 +80,7 @@ test('layout forms, field errors and focus, dirty navigation including reuse, ca
   await page.goto('/#/o/Thing__c/new'); await name.fill('Created');
   reject = true; errorFields = [];
   await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(form.getByRole('alert')).toBeFocused(); await expect(form.getByRole('alert')).toContainText('INVALID_FIELD');
+  await expect(form.getByRole('alert')).toBeFocused(); await expect(form.getByRole('alert')).toContainText('A field in this request is not available.');
   reject = false;
   await form.getByRole('button', { name: 'Save', exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
   expect(writes.at(-1)).toEqual({ method: 'POST', body: { Name: 'Created', Parent__c: null } });

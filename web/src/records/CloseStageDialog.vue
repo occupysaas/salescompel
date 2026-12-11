@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorKey, isErrorCode } from '../error-messages.ts';
 import { computed, ref, useId, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';
@@ -12,7 +13,7 @@ const modal = ref<InstanceType<typeof AppModal>>();
 const titleId = useId();
 let opener: HTMLElement | null = null;
 const dialogError = computed(() => stageErrorLocation(props.error ?? '', isOpen.value) === 'dialog'
-  ? (props.error === 'record.editDenied' ? t(props.error) : props.error) : undefined);
+  ? (props.error === 'record.editDenied' ? t(props.error) : isErrorCode(props.error ?? '') ? t(errorKey(props.error ?? '')) : props.error) : undefined);
 function open() {
   selected.value = choices.value[0]?.ApiName ?? '';
   opener = document.activeElement as HTMLElement;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { reactive, watch, onBeforeUnmount } from 'vue';
 import { t, i18n } from '../i18n';
 import AppModal from '../app/AppModal.vue';
@@ -19,9 +20,9 @@ function act(item: NoteItem, event: Event) {
   <section class="p-panel">
     <div class="p-title"><h3>{{ t('notes.heading') }}</h3></div>
     <div :aria-busy="state.loading">
-      <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+      <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
         <button :disabled="state.loading" @click="state.retry()">{{ t('app.retry') }}</button></p>
-      <p v-if="state.downloadError" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.downloadError }}</bdi></p>
+      <p v-if="state.downloadError" class="p-error" role="alert"><ErrorText :code="state.downloadError" /></p>
       <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
       <div v-if="state.items.length" class="p-table-wrap"><table>
         <caption>{{ t('notes.heading') }}</caption>
