@@ -42,6 +42,11 @@ Plan 55 (complete translations, independent in track O) merged on
 [compatibility record](../compat/plan-55-translations.md) holds the decisions
 and gaps. It frees nothing new.
 
+Plan 51 (Composite Graph and Batch, independent in track W) merged on
+2026-12-11 (#72), contributed by @dneidig. Its
+[compatibility record](../compat/plan-51-composite-graph-batch.md) holds the
+decisions and gaps. It frees nothing new.
+
 The live status is always the issue list:
 `gh issue list --label path --state open`.
 
