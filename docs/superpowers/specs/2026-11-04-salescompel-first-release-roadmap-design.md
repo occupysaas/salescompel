@@ -231,6 +231,8 @@ Implementation record, 2026-12-08: Plan 47 adds `salescompel extract`. It signs 
 
 **Must ship:** Plans 25–50.
 
+Implementation record, 2026-12-12: Plan 40 adds Tasks, Events and classic Notes, parent-based sharing, one-hop polymorphic SOQL, activity cascades and lead conversion. Record pages support logging calls, scheduling events and viewing activity history. Implemented on `plan-40-activities-notes`, pending CI. [Decisions, gaps and evidence](../../compat/plan-40-activities-notes.md).
+
 **If ready, never waited for:** Composite Graph and Batch; outbound email from activities; quotes; multi-currency; more complete translations in existing catalogs.
 
 Implementation record, 2026-12-11: Plan 51 adds Composite Graph (`composite/graph`: up to 75 graphs and 500 nodes, each graph all or nothing in its own savepoint, later graphs halted after the 15th failure) and Composite Batch (`composite/batch`: up to 25 independent subrequests with `haltOnError`, one savepoint each), on Plan 31's planner and executor. Every node and subrequest takes the single-call record path, permissions and sharing; a Graph counts as one API request and a Batch as one per subrequest. Contributed by @dneidig (#72). Full acceptance passed in CI ([run 48708411401](https://github.com/occupysaas/salescompel/actions/runs/48708411401)). [Decisions, gaps and sources](../../compat/plan-51-composite-graph-batch.md).
