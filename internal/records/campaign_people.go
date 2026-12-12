@@ -90,6 +90,20 @@ func campaignPersonHook(person string) Hook {
 		if err := db.QueryRow(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked); err != nil {
 			return nil, dbError(err)
 		}
+		if person == "Contact" {
+			// Updating a Quote again in touchLinks can recheck its Opportunity FK.
+			// Reserve that KEY SHARE before the Quote so an Opportunity delete
+			// cannot hold the parent while waiting for our SetNull update.
+			if _, err := db.Exec(ctx, `SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id IN
+ (SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND contact_id=$2)
+ ORDER BY id FOR KEY SHARE`, p.Tenant, id); err != nil {
+				return nil, dbError(err)
+			}
+			// restoreLinks will revisit these SetNull rows after the activity cascade.
+			if _, err := db.Exec(ctx, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND contact_id=$2 ORDER BY id FOR NO KEY UPDATE", p.Tenant, id); err != nil {
+				return nil, dbError(err)
+			}
+		}
 		rows, err := db.Query(ctx, "SELECT campaign_id FROM public.campaign_members WHERE tenant_id=$1 AND "+col+"=$2 ORDER BY id FOR UPDATE", p.Tenant, id)
 		if err != nil {
 			return nil, dbError(err)

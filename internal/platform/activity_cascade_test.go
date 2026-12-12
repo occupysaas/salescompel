@@ -27,6 +27,28 @@ func lifecycleActivities(t *testing.T, f writeFixture, who, what string) map[str
 	return ids
 }
 
+// Backdate only the system stamp so the assertion is independent of clock resolution.
+func checkSystemRewrite(t *testing.T, f writeFixture, ids map[string]string) func() {
+	t.Helper()
+	before := map[string]map[string]any{}
+	for obj, id := range ids {
+		table := strings.ToLower(obj) + "s"
+		conversionSQL(t, f, "UPDATE public."+table+" SET system_modstamp='2000-01-01' WHERE tenant_id=$1 AND id=$2", id)
+		row := conversionRow(t, f, obj, id)
+		before[obj] = map[string]any{"LastModifiedDate": row["LastModifiedDate"], "LastModifiedById": row["LastModifiedById"]}
+	}
+	return func() {
+		t.Helper()
+		for obj, id := range ids {
+			table := strings.ToLower(obj) + "s"
+			if f.setupCount("SELECT count(*) FROM public."+table+" WHERE tenant_id=$1 AND id=$2 AND system_modstamp>'2000-01-01'", id) != 1 {
+				t.Errorf("%s SystemModstamp did not advance", obj)
+			}
+			assertConversionFields(t, conversionRow(t, f, obj, id), before[obj])
+		}
+	}
+}
+
 func requireBinned(t *testing.T, f writeFixture, ids map[string]string, root string) {
 	t.Helper()
 	for obj, id := range ids {
@@ -144,15 +166,13 @@ func TestOpportunityMoveMovesTaskAccount(t *testing.T) {
 	d["AccountId"] = f.account
 	opp := mustCreate(t, f, f.user, "Opportunity", d)
 	ids := lifecycleActivities(t, f, taskContact(t, f, f.account), opp)
-	modified := map[string]any{}
-	for obj, id := range ids {
-		modified[obj] = conversionRow(t, f, obj, id)["LastModifiedDate"]
-	}
+	checkAudit := checkSystemRewrite(t, f, ids)
 	a := taskAccount(t, f)
 	if err := updateAs(t, f, f.user, "Opportunity", opp, map[string]any{"AccountId": a}); err != nil {
 		t.Fatal(err)
 	}
 	for obj, id := range ids {
-		assertConversionFields(t, conversionRow(t, f, obj, id), map[string]any{"AccountId": a, "LastModifiedDate": modified[obj]})
+		assertConversionFields(t, conversionRow(t, f, obj, id), map[string]any{"AccountId": a})
 	}
+	checkAudit()
 }

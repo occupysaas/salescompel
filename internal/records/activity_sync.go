@@ -11,11 +11,13 @@ import (
 // Matches the What branches in deriveAccountID, including a Quote's account.
 const whatSuppliesAccount = "left(what_id,3) IN ('001','006','0Q0')"
 
+const opportunityActivityMatch = "(what_id=$2 OR what_id IN (SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2))"
+
 // The parent update already holds the row lock. Read its account once before
 // updating the dependent activities, including ones hidden from the caller.
 func syncActivityAccounts(ctx context.Context, db database, p Principal, recordID string) error {
 	who, what := "", recordID
-	match := "(what_id=$2 OR what_id IN (SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2))"
+	match := opportunityActivityMatch
 	if strings.HasPrefix(recordID, "003") {
 		who, what = recordID, ""
 		// An account-bearing What takes precedence even when its account is null.
@@ -36,8 +38,8 @@ func syncActivityAccounts(ctx context.Context, db database, p Principal, recordI
 }
 
 func moveLeadActivities(ctx context.Context, db database, p Principal, leadID, contactID, opportunityID, accountID string) error {
-	for _, table := range []string{"public.tasks", "public.events"} {
-		_, err := db.Exec(ctx, "UPDATE "+table+" SET who_id=$3, what_id=nullif($4,''), account_id=$5,system_modstamp=now() WHERE tenant_id=$1 AND who_id=$2", p.Tenant, leadID, contactID, opportunityID, accountID)
+	for _, table := range []string{"public.events", "public.tasks"} {
+		_, err := db.Exec(ctx, "UPDATE "+table+" SET who_id=$3, what_id=nullif($4,''), account_id=$5,system_modstamp=now() WHERE tenant_id=$1 AND id IN (SELECT id FROM "+table+" WHERE tenant_id=$1 AND who_id=$2 ORDER BY id FOR NO KEY UPDATE)", p.Tenant, leadID, contactID, opportunityID, accountID)
 		if err != nil {
 			return dbError(err)
 		}
@@ -50,7 +52,7 @@ const activityAccountParent = "CASE WHEN " + whatSuppliesAccount + " THEN what_i
 
 // Take the live parent locks before restoreObject or applyLinks can lock a
 // child. Parents in the bin will be locked by our own inserts.
-func lockRestoreActivityParents(ctx context.Context, db database, p Principal, roots []string, set binSet) error {
+func lockRestoreActivityParents(ctx context.Context, db database, p Principal, roots []string, set binSet, links []Link) error {
 	var selects []string
 	for _, name := range []string{"Event", "Task"} {
 		if len(set[name]) == 0 {
@@ -65,6 +67,18 @@ func lockRestoreActivityParents(ctx context.Context, db database, p Principal, r
 	if len(selects) == 0 {
 		return nil
 	}
+	// A SetNull Quote may be unrelated to the effective activity parent.
+	// Take its final write lock now, before inserting activities or acquiring
+	// a weaker lock that applyLinks would later have to upgrade.
+	quoteLinks := map[string]bool{}
+	var quotes []string
+	for _, link := range links {
+		if link.Object == "Quote" && !quoteLinks[link.ID] {
+			quotes = append(quotes, link.ID)
+			quoteLinks[link.ID] = true
+		}
+	}
+	selects = append(selects, "SELECT unnest($3::varchar[]) AS parent")
 	// Include each live Quote's Opportunity so all Opportunity locks precede
 	// Quote locks, including when several activities have different parents.
 	query := `WITH parents AS (` + strings.Join(selects, " UNION ALL ") + `)
@@ -72,7 +86,7 @@ func lockRestoreActivityParents(ctx context.Context, db database, p Principal, r
  UNION SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND id IN (SELECT parent FROM parents)
  UNION SELECT opportunity_id FROM sc_bin.quotes WHERE tenant_id=$1 AND delete_root=ANY($2) AND id IN (SELECT parent FROM parents)
  ORDER BY 1`
-	rows, err := db.Query(ctx, query, p.Tenant, roots)
+	rows, err := db.Query(ctx, query, p.Tenant, roots, quotes)
 	if err != nil {
 		return dbError(err)
 	}
@@ -81,6 +95,12 @@ func lockRestoreActivityParents(ctx context.Context, db database, p Principal, r
 		return dbError(err)
 	}
 	for _, id := range parents {
+		if quoteLinks[id] {
+			if _, err := db.Exec(ctx, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, id); err != nil {
+				return dbError(err)
+			}
+			continue
+		}
 		if _, err := accountFromActivityParent(ctx, db, p.Tenant, id); err != nil {
 			return err
 		}

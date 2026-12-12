@@ -11,10 +11,12 @@ func checkConvertedActivities(t *testing.T, noOpp bool) {
 	f := newWriteFixture(t)
 	lead := taskLead(t, f)
 	ids := lifecycleActivities(t, f, lead, "")
+	checkAudit := checkSystemRewrite(t, f, ids)
 	r, err := convertAs(t, f, f.user, records.ConvertRequest{LeadID: lead, ConvertedStatus: "Qualified", DoNotCreateOpportunity: noOpp})
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkAudit()
 	var what any
 	if !noOpp {
 		if r.OpportunityID == nil {
@@ -32,9 +34,11 @@ func TestConvertMovesNotes(t *testing.T) {
 	f := newWriteFixture(t)
 	lead := taskLead(t, f)
 	id := mustCreate(t, f, f.user, "Note", map[string]any{"ParentId": lead, "Title": "Follow up"})
+	checkAudit := checkSystemRewrite(t, f, map[string]string{"Note": id})
 	r, err := convertAs(t, f, f.user, records.ConvertRequest{LeadID: lead, ConvertedStatus: "Qualified"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkAudit()
 	assertConversionFields(t, conversionRow(t, f, "Note", id), map[string]any{"ParentId": r.ContactID})
 }

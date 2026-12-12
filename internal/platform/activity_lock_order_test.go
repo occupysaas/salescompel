@@ -3,6 +3,8 @@ package platform
 import (
 	"context"
 	"errors"
+	"fmt"
+
 	"testing"
 	"time"
 )
@@ -16,14 +18,23 @@ func runActivityContenders(t *testing.T, f writeFixture, lockSQL, id string, fir
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	pid := make(chan int32, 1)
-	done := make(chan error, 1)
+	var done chan struct{}
+	var secondErr error // read only after done closes
+	early := func() error {
+		if secondErr != nil {
+			return fmt.Errorf("second transaction before blocking: %w", secondErr)
+		}
+		return errors.New("second transaction completed before blocking")
+	}
 	p := Principal{Tenant: f.tenant, User: f.user}
 	err := f.s.within(ctx, p, func(s *Store, p Principal) error {
 		if _, err := s.tx.Exec(ctx, lockSQL, p.Tenant, id); err != nil {
 			return err
 		}
+		done = make(chan struct{})
 		go func() {
-			done <- f.s.within(ctx, p, func(s *Store, p Principal) error {
+			defer close(done)
+			secondErr = f.s.within(ctx, p, func(s *Store, p Principal) error {
 				pid <- int32(s.tx.Conn().PgConn().PID())
 				return second(ctx, s, p)
 			})
@@ -31,6 +42,8 @@ func runActivityContenders(t *testing.T, f writeFixture, lockSQL, id string, fir
 		var waiter int32
 		select {
 		case waiter = <-pid:
+		case <-done:
+			return early()
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -45,6 +58,8 @@ func runActivityContenders(t *testing.T, f writeFixture, lockSQL, id string, fir
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
+			case <-done:
+				return early()
 			case <-time.After(10 * time.Millisecond):
 			}
 		}
@@ -53,31 +68,34 @@ func runActivityContenders(t *testing.T, f writeFixture, lockSQL, id string, fir
 	if err != nil {
 		t.Errorf("%v (cause %v)", err, errors.Unwrap(err))
 	}
+	if done == nil {
+		return
+	}
 	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("%v (cause %v)", err, errors.Unwrap(err))
+	case <-done:
+		if secondErr != nil && !errors.Is(err, secondErr) {
+			t.Errorf("%v (cause %v)", secondErr, errors.Unwrap(secondErr))
 		}
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
 }
 
-func contactQuoteTask(t *testing.T, f writeFixture) (contact, opp, task string) {
+func contactQuoteTask(t *testing.T, f writeFixture) (contact, opp, quote, task string) {
 	contact = taskContact(t, f, f.account)
 	d := opportunityData()
 	d["AccountId"] = f.account
 	opp = mustCreate(t, f, f.user, "Opportunity", d)
-	mustCreate(t, f, f.user, "Quote", map[string]any{"Name": "Proposal", "OpportunityId": opp, "ContactId": contact})
+	quote = mustCreate(t, f, f.user, "Quote", map[string]any{"Name": "Proposal", "OpportunityId": opp, "ContactId": contact})
 	task = mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": contact, "WhatId": opp})
 	return
 }
 
 func TestContactDeleteConcurrentOpportunityMove(t *testing.T) {
 	f := newWriteFixture(t)
-	c, o, task := contactQuoteTask(t, f)
+	c, o, q, task := contactQuoteTask(t, f)
 	a := taskAccount(t, f)
-	runActivityContenders(t, f, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND id=$2 FOR UPDATE", task,
+	runActivityContenders(t, f, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", q,
 		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) },
 		func(ctx context.Context, s *Store, p Principal) error {
 			return s.recordTx(p).Update(ctx, "Opportunity", o, map[string]any{"AccountId": a})
@@ -85,9 +103,53 @@ func TestContactDeleteConcurrentOpportunityMove(t *testing.T) {
 	requireBinned(t, f, map[string]string{"Task": task}, c)
 }
 
+func TestContactDeleteConcurrentOpportunityDelete(t *testing.T) {
+	f := newWriteFixture(t)
+	c, o, q, task := contactQuoteTask(t, f)
+	runActivityContenders(t, f, `WITH parent AS MATERIALIZED (
+ SELECT id FROM public.opportunities WHERE tenant_id=$1
+ AND id=(SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND id=$2) FOR UPDATE)
+ SELECT q.id FROM public.quotes q JOIN parent ON parent.id=q.opportunity_id
+ WHERE q.tenant_id=$1 AND q.id=$2 FOR UPDATE OF q`, q,
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Delete(ctx, "Opportunity", o)
+		},
+		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) })
+	requireBinned(t, f, map[string]string{"Task": task, "Quote": q}, o)
+}
+
+// Contact deletion must wait on the Opportunity before locking a SetNull
+// Quote. Its later audit update can recheck the Quote’s Opportunity FK.
+func TestContactDeleteConcurrentOpportunityDeleteWithEvent(t *testing.T) {
+	f := newWriteFixture(t)
+	c, o, q, task := contactQuoteTask(t, f)
+	activities := lifecycleActivities(t, f, c, o)
+	runActivityContenders(t, f, "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR UPDATE", o,
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Delete(ctx, "Opportunity", o)
+		},
+		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) })
+	requireBinned(t, f, activities, o)
+	requireBinned(t, f, map[string]string{"Task": task, "Quote": q}, o)
+}
+
+func TestContactDeleteConcurrentTaskRefPatch(t *testing.T) {
+	f := newWriteFixture(t)
+	c, _, q, task := contactQuoteTask(t, f)
+	runActivityContenders(t, f, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND id=$2 FOR SHARE", q,
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Update(ctx, "Task", task, map[string]any{"WhatId": q})
+		},
+		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) })
+	requireBinned(t, f, map[string]string{"Task": task}, c)
+	if f.setupCount("SELECT count(*) FROM sc_bin.tasks WHERE tenant_id=$1 AND id=$2 AND what_id=$3", task, q) != 1 {
+		t.Error("binned Task lost the committed WhatId patch")
+	}
+}
+
 func TestContactUndeleteConcurrentOpportunityMove(t *testing.T) {
 	f := newWriteFixture(t)
-	c, o, task := contactQuoteTask(t, f)
+	c, o, _, task := contactQuoteTask(t, f)
 	a := taskAccount(t, f)
 	if err := deleteAs(t, f, f.user, "Contact", c); err != nil {
 		t.Fatal(err)
@@ -112,13 +174,9 @@ func TestContactMoveTaskSystemModstamp(t *testing.T) {
 	f := newWriteFixture(t)
 	c := taskContact(t, f, f.account)
 	id := mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": c})
-	conversionSQL(t, f, "UPDATE public.tasks SET system_modstamp='2000-01-01' WHERE tenant_id=$1 AND id=$2", id)
-	before := conversionRow(t, f, "Task", id)
+	checkAudit := checkSystemRewrite(t, f, map[string]string{"Task": id})
 	if err := updateAs(t, f, f.user, "Contact", c, map[string]any{"AccountId": taskAccount(t, f)}); err != nil {
 		t.Fatal(err)
 	}
-	if f.setupCount("SELECT count(*) FROM public.tasks WHERE tenant_id=$1 AND id=$2 AND system_modstamp>'2000-01-01'", id) != 1 {
-		t.Error("SystemModstamp did not advance")
-	}
-	assertConversionFields(t, conversionRow(t, f, "Task", id), map[string]any{"LastModifiedDate": before["LastModifiedDate"], "LastModifiedById": before["LastModifiedById"]})
+	checkAudit()
 }

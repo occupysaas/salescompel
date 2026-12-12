@@ -30,7 +30,7 @@ func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error 
 	if err != nil {
 		return err
 	}
-	if err = lockRestoreActivityParents(ctx, db, p, roots, set); err != nil {
+	if err = lockRestoreActivityParents(ctx, db, p, roots, set, links); err != nil {
 		return err
 	}
 	if err = checkParents(ctx, db, p, roots, set); err != nil {

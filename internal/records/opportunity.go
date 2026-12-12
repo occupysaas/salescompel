@@ -82,7 +82,20 @@ func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id s
 	if err := lockOpportunity(ctx, db, p, id, true); err != nil {
 		return err
 	}
-	return lockOpportunityLines(ctx, db, p, id)
+	if err := lockOpportunityLines(ctx, db, p, id); err != nil {
+		return err
+	}
+	// The generic cascade walks one level at a time. Lock direct and
+	// Quote-linked activities together so both levels follow the move order.
+	if _, err := db.Exec(ctx, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2 ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
+		return dbError(err)
+	}
+	for _, table := range []string{"public.events", "public.tasks"} {
+		if _, err := db.Exec(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND "+opportunityActivityMatch+" ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
+			return dbError(err)
+		}
+	}
+	return nil
 }
 
 func opportunityBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
@@ -170,12 +183,11 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["AccountId"] != data["AccountId"] {
-		// Contact delete locks its activities before its SetNull quote links.
-		if err := syncActivityAccounts(ctx, db, p, id); err != nil {
-			return err
-		}
 		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id IN (SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2 ORDER BY id FOR NO KEY UPDATE)", p.Tenant, id, data["AccountId"]); err != nil {
 			return dbError(err)
+		}
+		if err := syncActivityAccounts(ctx, db, p, id); err != nil {
+			return err
 		}
 	}
 	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] && p.Load {
