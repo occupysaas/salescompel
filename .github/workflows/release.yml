@@ -66,10 +66,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.22.3'
-          cache: npm
-          cache-dependency-path: |
-            web/package-lock.json
-            compat/clients/node/package-lock.json
       - name: Build twice and compare archive checksums
         env:
           VERSION: ${{ needs.version.outputs.version || '0.0.0-dev' }}

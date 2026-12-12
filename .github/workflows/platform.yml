@@ -76,6 +76,12 @@ jobs:
           files=$(gofmt -l .)
           if [[ -n "$files" ]]; then echo "$files"; exit 1; fi
       - run: sh scripts/check-file-size.sh
+      # Migrations grant to the NOLOGIN group roles; create them first, as the
+      # acceptance harness does. The fixture prints login URLs; keep them out of the log.
+      - name: Bootstrap database roles
+        run: |
+          MIGRATION_DATABASE_URL="$DATABASE_URL" CANDIDATE_RUN_ID="$(openssl rand -hex 12)" \
+            go run ./compat/schemafixture bootstrap > /dev/null
       - name: Run core Go tests
         shell: bash
         env:
