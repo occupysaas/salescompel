@@ -2,8 +2,10 @@ FROM --platform=$BUILDPLATFORM node:24.22.3-bookworm AS web
 WORKDIR /src/web
 COPY web/package*.json ./
 RUN npm ci
+COPY locales/ /src/locales/
 COPY web/ ./
-RUN npm run build
+# CI type-checks the web app; the image needs only the Vite bundle (web/test imports files outside web/).
+RUN npm exec -- vite build
 
 FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
 ARG TARGETOS
