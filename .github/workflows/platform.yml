@@ -81,6 +81,12 @@ jobs:
       - run: go mod download
       - run: npm ci --prefix compat/clients/node --ignore-scripts
       - run: npm ci --prefix web --ignore-scripts
+      # The runner image registers packages.microsoft.com, which we never install
+      # from. When it answers 403, apt-get update fails and the browser install
+      # with it, before any test runs. Drop the source first.
+      - name: Drop unused Microsoft apt source
+        run: |
+          grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -0r sudo rm -f
       - run: npm --prefix web exec -- playwright install --with-deps chromium
       - run: |
           python -m venv compat/clients/python/.venv
