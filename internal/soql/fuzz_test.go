@@ -2,6 +2,9 @@ package soql
 
 import (
 	"encoding/json"
+	"errors"
+	"salescompel/internal/contract"
+	"strings"
 	"testing"
 )
 
@@ -17,14 +20,21 @@ func FuzzParse(f *testing.F) {
 		"SELECT Id FROM Account;",
 		"'\\u00e9'",
 		"SELECT",
+		// Nested past the parser's limit.
+		"SELECT Id FROM Account WHERE " + strings.Repeat("(", 5000) + "Name = 'x'" + strings.Repeat(")", 5000),
 	} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
 		q, err := Parse(s)
 		if err != nil {
-			if !malformedCode(err) {
-				t.Fatalf("Parse error %v is not MALFORMED_QUERY", err)
+			// Only a long or deeply nested text may be too complicated; the
+			// counts are at least the nesting the parser sees.
+			nesting := strings.Count(s, "(") + strings.Count(strings.ToLower(s), "not")
+			var ae *contract.APIError
+			tooComplicated := errors.As(err, &ae) && ae.Code == "QUERY_TOO_COMPLICATED" && (len(s) > maxQueryChars || nesting > maxNesting)
+			if !malformedCode(err) && !tooComplicated {
+				t.Fatalf("Parse error %v for %d bytes nested at most %d deep", err, len(s), nesting)
 			}
 			return
 		}
