@@ -87,17 +87,18 @@ func keyLockName(tenant, object string, key Field, value string) (string, bool) 
 // LockExternalKeys takes the per-key upsert locks for every valid value in
 // sorted order, so concurrent batches that share keys cannot deadlock.
 // UpsertBy takes the same locks again later in the transaction, which
-// PostgreSQL allows. Invalid values and unknown fields are skipped; their
-// upserts fail on their own. spec: col-01
-func (t *Tx) LockExternalKeys(ctx context.Context, object, field string, values []string) error {
-	o, err := t.principal.Catalog.Object(object)
+// PostgreSQL allows. Invalid values, an object the caller can't write and a
+// field that is no key for them are skipped: those upserts fail on their own,
+// and must not hold up anyone else's (F48-14). spec: col-01
+func (t *Tx) LockExternalKeys(ctx context.Context, object, fieldName string, values []string) error {
+	o, err := writeAccess(t.principal, object, "upsert", nil)
 	if err != nil {
 		return nil
 	}
 	key := Field{Name: "Id"}
-	if !strings.EqualFold(field, "Id") {
-		f, ferr := t.principal.Catalog.Field(o.Name, field)
-		if ferr != nil {
+	if !strings.EqualFold(fieldName, "Id") {
+		f, ferr := field(t.principal, o.Name, fieldName)
+		if ferr != nil || !IsExternalKey(o, f.Name) {
 			return nil
 		}
 		key = f
@@ -177,34 +178,26 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 			return "", false, dbError(err)
 		}
 	}
-	ids, err := matchKey(ctx, tx, p, o, byID, key, value, canonical)
+	readable, matches, err := matchKey(ctx, tx, p, o, byID, key, value, canonical)
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
-	}
-	// Matches the caller can't read are duplicates, never updates (D34-29).
-	var readable []string
-	for _, id := range ids {
-		if read, _, aerr := recordAccess(ctx, tx, p, o, id, soql.LevelRead); aerr != nil {
-			return "", false, aerr
-		} else if read {
-			readable = append(readable, id)
-		}
 	}
 	var id string
 	created := false
 	switch {
-	case len(ids) == 0 && byID && value != "":
-		return "", false, errNoResource
-	case len(ids) == 0:
+	case len(readable) == 0 && byID && value != "":
+		return "", false, errNoResource // also for a record the caller can't read
+	case matches == 0:
 		created = true
 		id, err = create(ctx, tx, p, o.Name, copyData)
 	case len(readable) == 0:
+		// Matches the caller can't read are duplicates, never updates (D34-29).
 		return "", false, fieldProblem("DUPLICATE_VALUE", "External ID already exists", fieldName)
-	case len(ids) > 1:
+	case matches > 1:
 		sort.Strings(readable) // byte order; the database's ORDER BY follows its collation
 		return "", false, &MultipleMatchError{IDs: readable}
 	default:
-		id = ids[0]
+		id = readable[0]
 		delete(copyData, fieldName)
 		pc := &pendingCheck{object: o.Name, id: id, check: check}
 		err = update(context.WithValue(ctx, preconditionKey{}, pc), tx, p, o.Name, id, copyData)
@@ -218,42 +211,59 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 	return id, created, dbError(tx.Commit(ctx))
 }
 
-// matchKey returns the sorted IDs of the live rows the key matches, locked.
+// matchKey finds the live rows the key matches: the IDs of those the caller
+// can read, locked, and the number of all. A row the caller can't read is
+// neither locked nor waited for (F48-14). Access is checked again once the
+// locks are held, since it may have ended while the statement waited. The
+// count comes last, from a newer snapshot: the locked rows can't leave it, and
+// a row that arrives in between counts as a match the caller can't read, never
+// as room to create.
 // Text keys compare case-insensitively, as Salesforce's external IDs do.
-func matchKey(ctx context.Context, db database, p Principal, o Object, byID bool, key Field, value, canonical string) ([]string, error) {
+func matchKey(ctx context.Context, db database, p Principal, o Object, byID bool, key Field, value, canonical string) (readable []string, matches int, err error) {
 	var where string
 	var arg any
 	switch {
 	case byID && value == "":
-		return nil, nil
+		return nil, 0, nil
 	case byID:
-		where, arg = "id=$2", value
+		where, arg = "r.id=$2", value
 	case o.Name == "Account" && key.Name == legacyKeyField:
-		where, arg = "compat_key_canonical=$2", canonical
+		where, arg = "r.compat_key_canonical=$2", canonical
 	default:
-		v, cast, err := coerce(key, value)
-		if err != nil {
-			return nil, err
+		v, cast, cerr := coerce(key, value)
+		if cerr != nil {
+			return nil, 0, cerr
 		}
-		col := pgx.Identifier{key.Column}.Sanitize()
+		col := "r." + pgx.Identifier{key.Column}.Sanitize()
 		if s, ok := v.(string); ok && cast == "" {
 			where, arg = "lower("+col+")=lower($2)", s
 		} else {
 			where, arg = col+"=$2"+cast, v
 		}
 	}
-	rows, err := db.Query(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND "+where+" ORDER BY id FOR UPDATE", p.Tenant, arg)
+	from := " FROM " + o.TableSQL() + " r WHERE r.tenant_id=$1 AND " + where
+	args := []any{p.Tenant, arg}
+	access := ""
+	if c := soql.SharingClause(&p, "r", o, soql.LevelRead, func(v any) int { args = append(args, v); return len(args) }); c != "" {
+		access = " AND COALESCE(" + c + ",FALSE)"
+	}
+	rows, err := db.Query(ctx, "SELECT r.id"+from+access+" ORDER BY r.id FOR UPDATE OF r", args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	defer rows.Close()
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
+	locked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, id := range locked {
+		read, _, aerr := recordAccess(ctx, db, p, o, id, soql.LevelRead)
+		if aerr != nil {
+			return nil, 0, aerr
 		}
-		ids = append(ids, id)
+		if read {
+			readable = append(readable, id)
+		}
 	}
-	return ids, rows.Err()
+	err = db.QueryRow(ctx, "SELECT count(*)"+from, p.Tenant, arg).Scan(&matches)
+	return readable, matches, err
 }
