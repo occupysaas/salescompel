@@ -4238,6 +4238,7 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 2048
         - name: code_challenge
           in: query
           required: false

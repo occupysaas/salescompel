@@ -306,3 +306,32 @@ func TestAuthRequestExpiryCleanup(t *testing.T) {
 		t.Fatal(count)
 	}
 }
+
+// What an anonymous GET stores is bounded (F48-07).
+func TestAuthorizeBoundsWhatItStores(t *testing.T) {
+	s, _, id, n := authFixture(t)
+	stored := func(w *httptest.ResponseRecorder) AuthRequest {
+		t.Helper()
+		in, e := s.LoadAuthRequest(context.Background(), authID(t, w), w.Result().Cookies()[0].Value, n)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return in
+	}
+	q := authQuery(id)
+	longest := strings.Repeat("é", 2048)
+	q.Set("state", longest)
+	if got := stored(authGet(s, n, q, "")); got.State != longest {
+		t.Fatalf("a state of 2,048 characters was changed to %d bytes", len(got.State))
+	}
+	q.Set("state", longest+"x")
+	w := authGet(s, n, q, "")
+	if v := location(t, w); w.Code != 302 || v.Get("error") != "invalid_request" || v.Get("state") != longest+"x" || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("a longer state: %d %v", w.Code, w.Result().Cookies())
+	}
+	q = authQuery(id)
+	q.Set("scope", strings.Repeat("api refresh_token ", 500))
+	if got := stored(authGet(s, n, q, "")); got.Scope != "api refresh_token" {
+		t.Fatalf("repeated scopes stored as %d bytes", len(got.Scope))
+	}
+}
