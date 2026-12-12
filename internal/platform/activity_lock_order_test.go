@@ -181,19 +181,26 @@ func TestContactMoveTaskSystemModstamp(t *testing.T) {
 	checkAudit()
 }
 
+// The Opportunity delete holds a Task that the Contact cascade reaches after
+// the contact role. The Contact delete must wait on the Opportunity before it
+// locks the role.
 func TestContactDeleteConcurrentOpportunityDeleteWithContactRole(t *testing.T) {
 	f := newWriteFixture(t)
 	c := taskContact(t, f, f.account)
 	o := mustCreate(t, f, f.user, "Opportunity", opportunityData())
 	role := mustCreate(t, f, f.user, "OpportunityContactRole", map[string]any{"ContactId": c, "OpportunityId": o})
 	task := mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": c, "WhatId": o})
-	runActivityContenders(t, f, "SELECT id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 FOR UPDATE", role,
-		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) },
+	runActivityContenders(t, f, `WITH parent AS MATERIALIZED (
+ SELECT id FROM public.opportunities WHERE tenant_id=$1
+ AND id=(SELECT what_id FROM public.tasks WHERE tenant_id=$1 AND id=$2) FOR UPDATE)
+ SELECT k.id FROM public.tasks k JOIN parent ON parent.id=k.what_id
+ WHERE k.tenant_id=$1 AND k.id=$2 FOR UPDATE OF k`, task,
 		func(ctx context.Context, s *Store, p Principal) error {
 			return s.recordTx(p).Delete(ctx, "Opportunity", o)
-		})
-	requireBinned(t, f, map[string]string{"Task": task}, c)
-	if f.setupCount("SELECT count(*) FROM sc_bin.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 AND delete_root=$3", role, c) != 1 {
-		t.Error("contact role absent from Contact bin")
+		},
+		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) })
+	requireBinned(t, f, map[string]string{"Task": task}, o)
+	if f.setupCount("SELECT count(*) FROM sc_bin.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 AND delete_root=$3", role, o) != 1 {
+		t.Error("contact role absent from Opportunity bin")
 	}
 }
