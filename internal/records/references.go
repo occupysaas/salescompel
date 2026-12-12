@@ -5,6 +5,14 @@ import (
 )
 
 func normalizeReferences(p Principal, object string, data map[string]any) (map[string]any, error) {
+	// Activity errors echo the ID exactly as the caller supplied it.
+	if object == "Task" || object == "Event" {
+		who, _ := data["WhoId"].(string)
+		what, _ := data["WhatId"].(string)
+		if err := checkWhoWhat(p, object, who, what); err != nil {
+			return nil, err
+		}
+	}
 	out := make(map[string]any, len(data))
 	for k, v := range data {
 		f, err := field(p, object, k)

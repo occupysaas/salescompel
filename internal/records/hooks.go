@@ -33,6 +33,10 @@ type Hook struct {
 // Registration happens during package initialization, before requests run.
 var hooks = map[string]Hook{}
 
+func init() {
+	registerHook("Task", Hook{Before: taskBefore, Load: LoadSkip})
+}
+
 func registerHook(object string, h Hook) {
 	if h.Load == LoadUnset {
 		panic(object + ": hook declares no load behavior")
