@@ -38,6 +38,12 @@ func TestEventRules(t *testing.T) {
 			t.Fatal(code, out)
 		}
 	}
+	patch(`{"IsAllDayEvent":true}`)
+	check("is_all_day_event and activity_date='2027-01-04' and start_date_time='2027-01-04T00:00Z' and activity_date_time is null and duration_in_minutes=1440 and end_date_time=start_date_time and end_date='2027-01-04'")
+	patch(`{"IsAllDayEvent":false}`)
+	check("not is_all_day_event and start_date_time='2027-01-04T00:00Z' and activity_date_time=start_date_time and activity_date='2027-01-03' and duration_in_minutes=1440 and end_date_time='2027-01-05T00:00Z' and end_date='2027-01-05'")
+
+	id = f.created("Event", `{"StartDateTime":"2027-01-05T02:30:00Z","DurationInMinutes":60}`)
 	patch(`{"DurationInMinutes":90}`)
 	check("end_date_time='2027-01-05T04:00Z'")
 	patch(`{"EndDateTime":"2027-01-05T04:30:00Z"}`)

@@ -47,4 +47,9 @@ Pending. No release-note review was performed in this capture.
 | G40-10 | Multi-hop polymorphic traversal | Traversal supports one hop. `What.Owner.Name` returns `INVALID_FIELD`. |
 | G40-11 | `NotesAndAttachments` relationship | Classic notes support the Notes child relationship and appear in the app's Notes & Attachments list. The combined SOQL relationship is outside scope. |
 
+The recurrence refusal `Recurring activities aren't supported yet.` and the following all-day Event messages are ours, not observed:
+
+- Invalid all-day duration: `All-day event duration must be a positive multiple of 1440 minutes.`
+- Missing all-day date: `Required fields are missing: [ActivityDate]`
+
 Sending email belongs to Plan 52.

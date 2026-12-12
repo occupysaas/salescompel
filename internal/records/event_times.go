@@ -98,6 +98,11 @@ func eventBefore(ctx context.Context, db database, p Principal, op, id string, d
 	if err != nil {
 		return err
 	}
+	zone := p.Location
+	if zone == nil {
+		zone = time.UTC
+	}
+	toAllDay := op == "update" && data["IsAllDayEvent"] == true && row["IsAllDayEvent"] != true
 	if op == "update" {
 		changed := false
 		for _, name := range []string{"StartDateTime", "ActivityDateTime", "DurationInMinutes", "EndDateTime", "ActivityDate", "IsAllDayEvent"} {
@@ -111,6 +116,11 @@ func eventBefore(ctx context.Context, db database, p Principal, op, id string, d
 		}
 		// A changed endpoint replaces the stored duration. A moved start or a
 		// changed duration replaces the stored endpoint.
+		_, endSent := data["EndDateTime"]
+		_, durationSent := data["DurationInMinutes"]
+		if toAllDay && !endSent && !durationSent {
+			delete(row, "DurationInMinutes")
+		}
 		if data["EndDateTime"] != nil {
 			delete(row, "DurationInMinutes")
 		} else if duration, sent := data["DurationInMinutes"]; !sent || duration != nil {
@@ -154,13 +164,9 @@ func eventBefore(ctx context.Context, db database, p Principal, op, id string, d
 		}
 		in.Duration = &minutes
 	}
-	var name string
-	if err := db.QueryRow(ctx, "SELECT coalesce((SELECT time_zone_sid_key FROM sc_setup.users WHERE tenant_id=$1 AND id=$2),'')", p.Tenant, p.User).Scan(&name); err != nil {
-		return dbError(err)
-	}
-	zone, err := time.LoadLocation(name)
-	if err != nil {
-		zone = time.UTC
+	if _, dateSent := data["ActivityDate"]; toAllDay && !dateSent && in.Start != nil {
+		date := in.Start.In(zone).Format(time.DateOnly)
+		in.ActivityDate = &date
 	}
 	out, err := normalizeEventTimes(in, zone)
 	if err != nil {
