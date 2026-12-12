@@ -139,10 +139,16 @@ for data from a GET request shows a spinner while it waits.
   `aria-busy="true"` until its data arrives.
 - **First load:** the spinner takes the place of the area's content, at a
   steady height so the layout doesn't jump when the data arrives.
-- **Refresh and "Load more":** after a modal closes or the user retries, the
-  spinner replaces the stale rows (see the rulings above: never leave old
-  data next to an error). "Load more" keeps the rows already shown and puts
-  the spinner where the button was.
+- **Retry and re-query:** a retry, a new sort or a new view replaces the
+  stale rows with the spinner (see the rulings above: never leave old data
+  next to an error).
+- **Refresh after a modal closes:** the rows stay, so focus returns to the
+  control that opened the modal and the scroll position holds. The inline
+  spinner sits where "Load more" goes. If the refresh fails, the rows are
+  replaced by the error, as above. (Controller ruling, 2026-12-12: replacing
+  the rows here would break the focus-return rule.)
+- **"Load more":** keeps the rows already shown and puts the spinner where
+  the button was.
 - **Reduced motion:** under `prefers-reduced-motion: reduce` the spinner
   does not rotate. The "Loading…" text carries the meaning.
 - **When it shows:** as soon as the request starts, with no delay timer.
