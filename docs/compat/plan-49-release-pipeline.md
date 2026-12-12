@@ -42,8 +42,13 @@ the examples in implementation plan Task 2.
 | `internal/policy/policytest/**` `**/*helpers_test.go` `**/testutil_test.go` `**/dbtest_test.go` `**/*fixture_test.go` | full (shared test helpers) |
 | Any path matching no row above, except docs-only paths | full (catch-all) |
 
+A changed Go package that `salescompel/cmd/salescompel` depends on, directly or
+transitively (the package itself included), also selects `api`, `clients` and
+`browser`, because those groups run the built server. A package outside the
+binary's dependencies does not.
+
 Docs-only paths select nothing and are the only exemption from the catch-all:
-`docs/**` excluding `docs/compat/**/*.yaml`, and top-level `*.md`. A change set
+`docs/**` excluding `docs/compat/**/*.yaml`, `openspec/**`, and top-level `*.md`. A change set
 that is entirely docs-only selects no groups; any other unmatched path selects
 full, so selection never returns nothing for a change that can affect tests.
 

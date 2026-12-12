@@ -29,5 +29,5 @@ func matches(pattern, name string) bool {
 }
 
 func docsOnly(name string) bool {
-	return matches("*.md", name) || (strings.HasPrefix(name, "docs/") && !matches("docs/compat/**/*.yaml", name))
+	return matches("*.md", name) || strings.HasPrefix(name, "openspec/") || (strings.HasPrefix(name, "docs/") && !matches("docs/compat/**/*.yaml", name))
 }

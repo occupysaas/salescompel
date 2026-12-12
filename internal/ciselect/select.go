@@ -64,6 +64,7 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 		}
 	}
 	groups, packages := set{}, set{}
+	server := closure(serverPackage, graph)
 	for _, name := range changed {
 		if docsOnly(name) {
 			s.Reasons = append(s.Reasons, Reason{name, "docs only"})
@@ -85,6 +86,12 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 			s.Full = true
 			s.Reasons = append(s.Reasons, Reason{name, "full"})
 			continue
+		}
+		if server[pkg] {
+			// The built server serves the api, clients and browser suites.
+			for _, g := range []string{"api", "clients", "browser"} {
+				selected[g] = true
+			}
 		}
 		for _, p := range affected(pkg, reverse) {
 			packages[p] = true
@@ -135,4 +142,24 @@ func affected(pkg string, reverse map[string][]string) []string {
 		queue = append(queue, reverse[p]...)
 	}
 	return seen.sorted()
+}
+
+const serverPackage = "salescompel/cmd/salescompel"
+
+// closure returns root and everything it imports, directly or transitively.
+func closure(root string, graph map[string][]string) set {
+	seen := set{}
+	if _, ok := graph[root]; !ok {
+		return seen
+	}
+	queue := []string{root}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		if !seen[p] {
+			seen[p] = true
+			queue = append(queue, graph[p]...)
+		}
+	}
+	return seen
 }
