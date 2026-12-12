@@ -22,7 +22,8 @@ latest() {
 }
 
 if [ "$mode" = release ]; then
-  runs=$(latest --status success --commit "$sha")
+  if [ -n "$(scripts/ci-full-green.sh "$sha")" ]; then echo run=false; else echo run=true; fi
+  exit 0
 else
   green=$(latest --status success)
   red=$(latest --status failure)
