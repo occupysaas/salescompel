@@ -36,7 +36,12 @@ jobs:
           if [[ "$FULL" == true ]]; then flags+=(--label-full); fi
           selection=$(go run ./cmd/ci-select --base "origin/$BASE" "${flags[@]}")
           if [[ -n "$GROUP" ]]; then
+            valid=$(jq -r '.Groups | join(", ")' <<< "$selection")
             selection=$(jq -c --arg g "$GROUP" '.Groups |= map(select(. == $g))' <<< "$selection")
+            if [[ $(jq '.Groups | length' <<< "$selection") -eq 0 ]]; then
+              echo "Unknown acceptance group: $GROUP (valid: $valid)"
+              exit 1
+            fi
           fi
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
   core:
