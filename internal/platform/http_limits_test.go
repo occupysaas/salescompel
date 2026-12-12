@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"regexp"
@@ -138,12 +139,16 @@ func TestDailyApiRequestsSettingChangesMax(t *testing.T) {
 	if max != 100 || remaining > 99 || remaining < 90 {
 		t.Fatal(remaining, max)
 	}
-	// Past the maximum, Remaining stops at 0 and nothing is refused (D30-04).
-	f.sqlAs("UPDATE sc_catalog.settings SET daily_api_requests=1 WHERE tenant_id=$1", f.tenant)
-	code, header, body := f.getWithHeader("limits")
-	if code != 200 || !strings.HasSuffix(header, "/1") || body.(map[string]any)["DailyApiRequests"].(map[string]any)["Remaining"].(float64) != 0 {
-		t.Fatal(code, header, body)
-	}
+	// Past the maximum the request is refused, /limits included (D48-23).
+	withinOneDay(f.readFixture, func() error {
+		f.sqlAs("UPDATE sc_catalog.settings SET daily_api_requests=1 WHERE tenant_id=$1", f.tenant)
+		f.getWithHeader("limits")
+		code, header, body := f.getWithHeader("limits")
+		if code != 403 || !strings.HasSuffix(header, "/1") || !strings.Contains(stringJSON(body), "REQUEST_LIMIT_EXCEEDED") {
+			return fmt.Errorf("%d %q %v", code, header, body)
+		}
+		return nil
+	})
 }
 
 func TestCountRequestIsMonotonicAndPerDay(t *testing.T) {

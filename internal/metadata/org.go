@@ -12,7 +12,8 @@ import (
 // OrgDefaults are the tenant's default time zone, locale and language, the
 // values a new CLI user starts from. An empty value is left unchanged.
 // DailyAPIRequests, when positive, is the tenant's daily API request maximum
-// reported by /limits (reported only, never enforced); zero leaves it unchanged.
+// reported by /limits; requests over it are refused (D48-23). Zero leaves it
+// unchanged.
 // DailyBulkBatches and DailyBulkQueryJobs, when positive, are the tenant's
 // daily Bulk maxima (D48-11). They are only stored so far: /limits still shows
 // its defaults, and no job is refused.

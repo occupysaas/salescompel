@@ -37,11 +37,12 @@ func max64(a, b int64) int64 {
 	return a
 }
 
-func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string, used, max int64, counted bool) {
+func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string) {
 	if !method(w, r, "GET") {
 		return
 	}
-	if !counted {
+	used, max, e := usageToday(r.Context(), s, tenant)
+	if e != nil {
 		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return
 	}

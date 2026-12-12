@@ -50,31 +50,47 @@ func countRequests(ctx context.Context, s *Store, tenant string, n int64) (used,
 	return used, max, tx.Commit(ctx)
 }
 
-// countAndAnnounce counts the request and sets Sforce-Limit-Info before any
-// body is written. A counting failure is logged without values and never
-// fails the request; the header is then left off.
-func countAndAnnounce(ctx context.Context, s *Store, tenant string, w http.ResponseWriter) (used, max int64, ok bool) {
-	used, max, err := countRequest(ctx, s, tenant)
+// usageToday returns today's count and the tenant's daily maximum without
+// counting anything.
+func usageToday(ctx context.Context, s *Store, tenant string) (used, max int64, err error) {
+	tx, err := s.begin(ctx)
 	if err != nil {
-		log.Printf("api usage count failed")
-		return 0, 0, false
+		return 0, 0, err
 	}
-	announceUsage(w, used, max)
-	return used, max, true
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
+		return 0, 0, err
+	}
+	err = tx.QueryRow(ctx, `SELECT (SELECT coalesce(sum(requests),0) FROM sc_setup.api_usage WHERE tenant_id=$1 AND day=(now() AT TIME ZONE 'utc')::date)::bigint,
+		daily_api_requests FROM sc_catalog.settings WHERE tenant_id=$1`, tenant).Scan(&used, &max)
+	return used, max, err
 }
 
-// countMoreAndAnnounce counts n more requests for a request already counted
-// on arrival (a Composite Batch counts one per subrequest, D51-06) and sets
-// Sforce-Limit-Info from the new total. Call it before any body is written. A
-// counting failure is logged without values and never fails the request; the
-// header from arrival then stays.
-func countMoreAndAnnounce(ctx context.Context, s *Store, tenant string, w http.ResponseWriter, n int64) {
-	used, max, err := countRequests(ctx, s, tenant, n)
+// countsTowardAllowance says whether the caller's requests use up the
+// tenant's DailyApiRequests. Those of the web app's client (D48-06) and of
+// the operator's export (D48-24) do not.
+func countsTowardAllowance(s *Store, p Principal) bool {
+	return !s.uncounted && p.Client != WebClientID
+}
+
+// chargeRequests counts n requests of the caller before they run, sets
+// Sforce-Limit-Info and returns the refusal when the tenant's daily allowance
+// is passed (D48-23), or when the count fails (D48-04). A refused request
+// stays counted. Call it before any body is written.
+func chargeRequests(ctx context.Context, s *Store, p Principal, w http.ResponseWriter, n int64) *APIError {
+	if !countsTowardAllowance(s, p) {
+		return nil
+	}
+	used, max, err := countRequests(ctx, s, p.Tenant, n)
 	if err != nil {
 		log.Printf("api usage count failed")
-		return
+		return &APIError{Status: http.StatusServiceUnavailable, Code: "SERVER_UNAVAILABLE", Message: "Request failed"}
 	}
 	announceUsage(w, used, max)
+	if used > max {
+		return &APIError{Status: http.StatusForbidden, Code: "REQUEST_LIMIT_EXCEEDED", Message: "The organization has used up its API requests for today."}
+	}
+	return nil
 }
 
 func announceUsage(w http.ResponseWriter, used, max int64) {

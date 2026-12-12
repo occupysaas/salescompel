@@ -9,7 +9,7 @@ import (
 
 // withinOneDay runs check again when the UTC day changed while it ran,
 // because the count starts over with the day.
-func withinOneDay(f writeFixture, check func() error) {
+func withinOneDay(f readFixture, check func() error) {
 	f.t.Helper()
 	day := func() (d string) {
 		f.sqlScan(&d, "SELECT (now() AT TIME ZONE 'utc')::date::text")
@@ -39,7 +39,7 @@ func TestUsageShardsCountExactly(t *testing.T) {
 		f.sqlScan(&shards, "SELECT count(*)"+from, f.tenant)
 		return sum, shards
 	}
-	withinOneDay(a, func() error {
+	withinOneDay(a.readFixture, func() error {
 		beforeA, _ := today(a)
 		beforeB, _ := today(b)
 		const requests = 200
@@ -80,7 +80,7 @@ func TestUsageShardsCountExactly(t *testing.T) {
 // land in.
 func TestUsageNeverDecreasesInSequence(t *testing.T) {
 	f := newWriteFixture(t)
-	withinOneDay(f, func() error {
+	withinOneDay(f.readFixture, func() error {
 		last, _, e := countRequest(context.Background(), f.s, f.tenant)
 		if e != nil {
 			return e

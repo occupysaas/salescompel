@@ -60,7 +60,7 @@ The day's request count of a tenant SHALL be kept in up to 16 rows, one picked a
 
 ### Requirement: Daily API allowance enforced
 
-A counted request SHALL be counted on arrival and, when the day's count passes the tenant's `DailyApiRequests`, SHALL answer `403` with `errorCode` `REQUEST_LIMIT_EXCEEDED` and `Sforce-Limit-Info` before any handler runs. A request whose count fails SHALL answer `503 SERVER_UNAVAILABLE`. A Composite Batch SHALL count all its subrequests before any runs and SHALL be refused whole when that passes the maximum. Requests made with the web app client's token SHALL be neither counted nor refused.
+A counted request SHALL be counted on arrival and, when the day's count passes the tenant's `DailyApiRequests`, SHALL answer `403` with `errorCode` `REQUEST_LIMIT_EXCEEDED` and `Sforce-Limit-Info` before any handler runs. Requests that overlap may not see each other's count, so as many as overlap at the maximum MAY pass it together. A request whose count fails SHALL answer `503 SERVER_UNAVAILABLE`. A Composite Batch SHALL count all its subrequests before any runs and SHALL be refused whole when that passes the maximum. Requests made with the web app client's token, and those `salescompel export` makes in-process, SHALL be neither counted nor refused.
 
 #### Scenario: Fourth request over an allowance of 3
 

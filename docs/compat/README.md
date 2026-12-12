@@ -358,7 +358,8 @@ pending maintainer review. SSO is a separate follow-up plan.
 org, decisions D30-01 to D30-38, gaps G30-01 to G30-43, the operator guide
 (`salescompel recyclebin purge`, `SALESCOMPEL_DAILY_API_REQUESTS`) and the CI
 acceptance steps. SOAP calls could not be captured, so undelete behaviour is
-assumed. Limits are counted and never enforced. CI acceptance passed ([run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)).
+assumed. Plan 30's CI acceptance passed ([run](https://github.com/occupysaas/salescompel/actions/runs/48238801341)).
+Plan 30 only counted requests; Plan 48 enforces `DailyApiRequests`.
 
 ## Bulk API 2.0 (Plan 32)
 

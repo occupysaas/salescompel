@@ -87,8 +87,8 @@ Recycle Bin (delete, `undelete` and `emptyRecycleBin` through a partner SOAP
 endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
 `queryAll`, `updated` and `deleted`, 15- and 18-character IDs, `/limits` and
 `Sforce-Limit-Info`, and conditional headers with `ETag`. It passed CI acceptance
-and is merged. Not yet supported: parent paths and subqueries in `queryAll` over deleted
-rows, enforcing request limits (they are counted and reported only), a
+and is merged. Plan 48 adds the refusal of requests over `DailyApiRequests`.
+Not yet supported: parent paths and subqueries in `queryAll` over deleted rows, a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
 on describe, conditional headers in Composite and Collections, and `hardDelete`.
 See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
