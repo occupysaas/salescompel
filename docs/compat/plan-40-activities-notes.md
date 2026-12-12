@@ -73,7 +73,7 @@ Sending email belongs to Plan 52.
 
 ## Locking
 
-The rule is Opportunity before Contact, then parent root, Quote, Event, Task. Bulk locks within each set follow ascending ID. Keep this order when changing a cascade or adding a write hook.
+The rule is Account before Opportunity before Contact, then parent root, Quote, Event, Task. Bulk locks within each set follow ascending ID. Keep this order when changing a cascade or adding a write hook.
 
 | Write path | Order of first acquisition |
 | --- | --- |
@@ -83,7 +83,7 @@ The rule is Opportunity before Contact, then parent root, Quote, Event, Task. Bu
 | Opportunity account move | Opportunity → Quotes → Events → Tasks, all `FOR NO KEY UPDATE`. |
 | Contact delete | The Contact’s Account and Account references on SetNull rows, by ID `FOR KEY SHARE` → every Opportunity the delete can reach, found from the catalog (contact roles, Quotes, converted Leads, activity Whats, custom junctions and lookups), in one pass by ID: `FOR NO KEY UPDATE` when a SetNull lookup of the Opportunity will be cleared, `FOR KEY SHARE` otherwise → Contact `FOR UPDATE` → the same pass again for links created meanwhile → Quotes whose Contact link will be cleared `FOR NO KEY UPDATE` → CampaignMembers → child cascade in API-name order. |
 | Opportunity delete | Opportunity `FOR UPDATE` → OpportunityLineItems → child cascade in API-name order. Plan 40's Quote, Event, OpportunityContactRole and Task pre-locks were removed: the Contact delete now serializes on the Opportunity first. |
-| Contact undelete | Bin root → live Opportunities requiring writes, by ID `FOR NO KEY UPDATE` → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. Lock Quotes whose links will change `FOR NO KEY UPDATE` and other effective Quotes `FOR SHARE`. |
+| Contact undelete | Bin root → referenced live Accounts, by ID `FOR KEY SHARE` → live Opportunities requiring writes, by ID `FOR NO KEY UPDATE` → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. Lock Quotes whose links will change `FOR NO KEY UPDATE` and other effective Quotes `FOR SHARE`. |
 | Quote create, edit or sync | Opportunity → Quote insert or lock. |
 | Lead conversion | Lead and conversion targets → Events by ID → Tasks by ID → Notes. |
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
 )
 
 // Undelete entries that keep invariants the live write path enforces in its
@@ -77,6 +78,44 @@ func campaignPlacementValid(ctx context.Context, db database, p Principal, id st
 		return false, dbError(err)
 	}
 	return depth+deepest <= 5, nil
+}
+
+// lockRestoreAccounts reserves Account parents before live Opportunities.
+// Restore inserts recheck their Account FKs, so taking an Opportunity first
+// can invert the Account-delete lock order.
+func lockRestoreAccounts(ctx context.Context, db database, p Principal, roots []string, set binSet, links []Link) error {
+	var sources []string
+	for _, name := range set.objects() {
+		o, err := p.Catalog.Object(name)
+		if err != nil {
+			return err
+		}
+		for _, f := range o.Fields {
+			if f.Options.Kind.Reference() && references(p, f, "Account") {
+				sources = append(sources, "SELECT "+pgx.Identifier{f.Column}.Sanitize()+" FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND delete_root=ANY($2)")
+			}
+		}
+	}
+	if len(set["OpportunityContactRole"]) > 0 {
+		sources = append(sources, "SELECT o.account_id FROM public.opportunities o JOIN sc_bin.opportunity_contact_roles r ON r.tenant_id=o.tenant_id AND r.opportunity_id=o.id WHERE r.tenant_id=$1 AND r.delete_root=ANY($2) AND r.is_primary")
+	}
+	if len(set["OpportunityLineItem"]) > 0 {
+		sources = append(sources, "SELECT o.account_id FROM public.opportunities o JOIN sc_bin.opportunity_line_items l ON l.tenant_id=o.tenant_id AND l.opportunity_id=o.id WHERE l.tenant_id=$1 AND l.delete_root=ANY($2)")
+	}
+	if len(set["QuoteLineItem"]) > 0 {
+		sources = append(sources, "SELECT o.account_id FROM public.opportunities o JOIN public.quotes q ON q.tenant_id=o.tenant_id AND q.opportunity_id=o.id JOIN sc_bin.quote_line_items l ON l.tenant_id=q.tenant_id AND l.quote_id=q.id WHERE l.tenant_id=$1 AND l.delete_root=ANY($2) AND q.is_syncing")
+	}
+	linked := (&restoreState{links: links}).linked("Opportunity")
+	args := []any{p.Tenant, roots}
+	if len(linked) > 0 {
+		sources = append(sources, "SELECT account_id FROM public.opportunities WHERE tenant_id=$1 AND id=ANY($3)")
+		args = append(args, linked)
+	}
+	if len(sources) == 0 {
+		return nil
+	}
+	_, err := db.Exec(ctx, "SELECT id FROM public.accounts WHERE tenant_id=$1 AND id IN ("+strings.Join(sources, " UNION ALL ")+") ORDER BY id FOR KEY SHARE", args...)
+	return dbError(err)
 }
 
 // Take the final write locks before a restore insert can take KEY SHARE
