@@ -102,32 +102,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'")
-		if o.PublicURL != "" {
-			var oauth func(*Store, Options, http.ResponseWriter, *http.Request)
-			switch requestPath {
-			case "/candidate/session/start", "/candidate/session/callback", "/candidate/session/token", "/candidate/session/logout":
-				oauth = handleSession
-			case "/.well-known/openid-configuration":
-				oauth = handleDiscovery
-			case "/services/oauth2/authorize":
-				oauth = handleAuthorize
-			case "/services/oauth2/authorize.css":
-				oauth = handleAuthorizeCSS
-			case "/services/oauth2/token":
-				oauth = handleToken
-			case "/services/oauth2/revoke":
-				oauth = handleRevoke
-			case "/services/oauth2/introspect":
-				oauth = handleIntrospect
-			}
-			if oauth != nil {
-				ctx, cancel := timeBound(r)
-				defer cancel()
-				r = r.WithContext(ctx)
-				r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-				oauth(s, o, w, r)
-				return
-			}
+		if servePreAuth(s, o, w, r, requestPath) {
+			return
 		}
 		if r.URL.Path == "/healthz" {
 			if !method(w, r, "GET") {
