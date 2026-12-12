@@ -1,3 +1,7 @@
+import {
+  readSelection,
+  playwrightArgs,
+} from "./candidate-acceptance-selection.ts";
 import { candidateNodeTestArgs } from "./candidate-acceptance-names.ts";
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
 import { goFailures } from "./candidate-acceptance-go-failures.ts";
@@ -148,10 +152,13 @@ export async function runAcceptance(
 ): Promise<AcceptanceReport> {
   if (!signals)
     return withAcceptanceSignals((owned) => runAcceptance(options, env, owned));
+  const selection = readSelection(env);
+  const coverageSelection = options.scope === "group" ? selection : undefined;
   let report = newReport(
       randomBytes(12).toString("hex"),
       options.scope,
       options.group,
+      coverageSelection,
     ),
     c: GateContext | undefined,
     service: OwnedService | undefined,
@@ -179,7 +186,7 @@ export async function runAcceptance(
       report.evidence.push({ gate: id, sha256: saved.sha256 });
     }
     const gate = {
-      ...assessCoverage(id, parsed),
+      ...assessCoverage(id, parsed, coverageSelection),
       startedAt,
       finishedAt: new Date().toISOString(),
     };
@@ -193,7 +200,12 @@ export async function runAcceptance(
       signals.attach(context.processes);
     });
     const ctx = c;
-    report = newReport(c.runId, options.scope, options.group);
+    report = newReport(
+      c.runId,
+      options.scope,
+      options.group,
+      coverageSelection,
+    );
     report.bindings = c.bindings;
     const command = async (
       executable: string,
@@ -243,7 +255,12 @@ export async function runAcceptance(
       if (kind === "go")
         for (const line of goFailures(await readFile(path, "utf8")))
           console.error(line);
-      const result = await readGateResult(kind, path, ctx.runId);
+      const result = await readGateResult(
+        kind,
+        path,
+        ctx.runId,
+        Boolean(selection.goPackages || selection.goSkip),
+      );
       report.evidence.push({ gate, sha256: digest(await readFile(path)) });
       return result;
     };
@@ -274,8 +291,9 @@ export async function runAcceptance(
     if (options.scope === "group")
       await prepareGroupBindings(options, ctx, bindCandidate);
     if (options.scope !== "candidate-only") {
+      const goSelection = { ...selection, runId: ctx.runId };
       await step("database", async () => {
-        const parsed = await runGoTests("database", command, load);
+        const parsed = await runGoTests("database", command, load, goSelection);
         const vet = await command("go", ["vet", "./..."], "database");
         done(vet);
         return mergeGateResults("database", [
@@ -283,7 +301,9 @@ export async function runAcceptance(
           stepResult(ctx, "database", ["database/vet"]),
         ]);
       });
-      await step("platform", () => runGoTests("platform", command, load));
+      await step("platform", () =>
+        runGoTests("platform", command, load, goSelection),
+      );
       await step("lab", async () => {
         const path = join(ctx.scratch, "lab.jsonl"),
           r = await command(
@@ -381,7 +401,7 @@ export async function runAcceptance(
       const path = join(ctx.scratch, "connected.json"),
         r = await command(
           "npm",
-          ["--prefix", "web", "run", "test:e2e"],
+          playwrightArgs([], selection.playwrightSkip),
           "connected-browser",
           {
             CANDIDATE_BROWSER_REPORT: path,
@@ -402,16 +422,10 @@ export async function runAcceptance(
         const r = await runCommand(
           {
             executable: "npm",
-            argv: [
-              "--prefix",
-              "web",
-              "run",
-              "test:e2e",
-              "--",
-              "record-page.spec.ts",
-              "form.spec.ts",
-              "a11y.spec.ts",
-            ],
+            argv: playwrightArgs(
+              ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
+              selection.playwrightSkip,
+            ),
             cwd: ROOT,
             env: previewEnv,
           },

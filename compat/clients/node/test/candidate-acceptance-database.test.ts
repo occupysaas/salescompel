@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assessCoverage,
+  validateAcceptanceReport,
+  newReport,
+  aggregateReport,
   requiredCoverage,
 } from "../src/candidate-acceptance-contract.ts";
 
@@ -252,4 +255,204 @@ test("top-level Go test names are unique across packages", async () => {
     }
   }
   assert.deepEqual(repeats, []);
+});
+
+const platform = "salescompel/internal/platform";
+const soql = "salescompel/internal/soql";
+const skip = "^(TestA)$";
+
+for (const [gate, selected, expected] of [
+  ["database", soql + " " + platform, [soql]],
+  ["platform", soql + " " + platform, ["./internal/platform"]],
+  ["database", platform, []],
+  ["platform", soql, []],
+] as const) {
+  test(gate + " runs its selected packages from " + selected, async () => {
+    const { runGoTests } =
+      await import("../src/candidate-acceptance-database.ts");
+    const calls: string[][] = [];
+    const result = await runGoTests(
+      gate,
+      async (_, args) => {
+        calls.push(args);
+        assert.equal(args[0], "test");
+        return {
+          resultPath: "main",
+          bindingPath: "",
+          categories: [],
+          complete: true,
+          exitCode: 0,
+        };
+      },
+      async () => ({
+        schemaVersion: 1,
+        runId: "run",
+        suite: gate,
+        complete: true,
+        exitCode: 0,
+        tests: [],
+      }),
+      { goPackages: selected.split(" "), goSkip: skip, runId: "run" },
+    );
+    assert.deepEqual(
+      calls,
+      expected.length
+        ? [
+            [
+              "test",
+              "-p",
+              "1",
+              "-race",
+              "-count=1",
+              "-timeout",
+              "90m",
+              "-json",
+              "-skip",
+              skip,
+              ...expected,
+            ],
+          ]
+        : [],
+    );
+    assert.equal(result.runId, "run");
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.complete, true);
+  });
+}
+
+test("unselected database discovery still requires coverage", async () => {
+  const { runGoTests } =
+    await import("../src/candidate-acceptance-database.ts");
+  await assert.rejects(
+    runGoTests(
+      "database",
+      async () => ({
+        resultPath: "/dev/null",
+        bindingPath: "",
+        categories: [],
+        complete: true,
+        exitCode: 0,
+      }),
+      assert.fail,
+    ),
+    /^Error: COVERAGE$/,
+  );
+});
+
+test("quarantine expressions are passed verbatim to Go and both browser commands", async () => {
+  const { databaseTestArgs } =
+    await import("../src/candidate-acceptance-database.ts");
+  const { readSelection, playwrightArgs } =
+    await import("../src/candidate-acceptance-selection.ts");
+  const re = "(record page > logs a call)";
+  const selection = readSelection({
+    SC_GO_PACKAGES: soql + " " + platform,
+    SC_GO_SKIP: skip,
+    SC_PLAYWRIGHT_SKIP: re,
+  });
+  assert.deepEqual(selection.goPackages, [soql, platform]);
+  assert.deepEqual(readSelection({ SC_GO_PACKAGES: "" }).goPackages, []);
+  assert.deepEqual(databaseTestArgs([soql], selection.goSkip).slice(-3), [
+    "-skip",
+    skip,
+    soql,
+  ]);
+  for (const files of [
+    [],
+    ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
+  ]) {
+    const base = ["--prefix", "web", "run", "test:e2e"];
+    assert.deepEqual(playwrightArgs(files, selection.playwrightSkip), [
+      ...base,
+      "--",
+      ...files,
+      "--grep-invert",
+      re,
+    ]);
+    assert.deepEqual(playwrightArgs(files), [
+      ...base,
+      ...(files.length ? ["--", ...files] : []),
+    ]);
+  }
+});
+
+test("partial group coverage retains selected obligations and process failures", () => {
+  const result = {
+    schemaVersion: 1 as const,
+    runId: "run",
+    suite: "platform" as const,
+    complete: true,
+    exitCode: 0,
+    tests: [],
+  };
+  const selection = { goPackages: [soql] };
+  assert.equal(assessCoverage("platform", result, selection).outcome, "passed");
+  assert.equal(
+    assessCoverage("platform", { ...result, exitCode: 1 }, selection).outcome,
+    "failed",
+  );
+  const db = {
+    ...result,
+    suite: "database" as const,
+    tests: [{ id: "database/vet", outcome: "passed" as const }],
+  };
+  assert.equal(assessCoverage("database", db, selection).outcome, "passed");
+  assert.equal(
+    assessCoverage("database", db, {
+      goPackages: ["salescompel/internal/migration"],
+    }).outcome,
+    "failed",
+  );
+});
+
+test("a selected Go package can finish with no test functions", async () => {
+  const { parseGateEvents } =
+    await import("../src/candidate-acceptance-results.ts");
+  const events = JSON.stringify({ Package: soql, Action: "skip" });
+  assert.deepEqual(parseGateEvents("go", events, "database", true), []);
+  assert.throws(() => parseGateEvents("go", events, "database"), /RESULT/);
+  assert.throws(
+    () =>
+      parseGateEvents(
+        "go",
+        JSON.stringify({ Package: soql, Action: "start" }),
+        "database",
+        true,
+      ),
+    /RESULT/,
+  );
+});
+
+test("filtered group reports validate against their selection and preserve full coverage checks", () => {
+  const name = requiredCoverage.preview[0];
+  const selection = {
+    goPackages: [soql],
+    playwrightSkip: name,
+    goSkip: "^TestFreshMigration$",
+  };
+  const report = aggregateReport(
+    newReport("a".repeat(24), "group", "database", selection),
+  );
+  assert.deepEqual(
+    report.gates.find((g) => g.id === "database")?.coverage.expected,
+    ["database/vet"],
+  );
+  assert.deepEqual(
+    report.gates.find((g) => g.id === "platform")?.coverage.expected,
+    [],
+  );
+  assert.deepEqual(
+    report.gates.find((g) => g.id === "preview")?.coverage.expected,
+    requiredCoverage.preview.slice(1),
+  );
+  validateAcceptanceReport(report, selection);
+  assert.throws(() => validateAcceptanceReport(report), /RESULT/);
+  const unfilteredPackages = newReport("a".repeat(24), "group", "database", {
+    goSkip: selection.goSkip,
+  });
+  assert.deepEqual(
+    unfilteredPackages.gates.find((g) => g.id === "database")?.coverage
+      .expected,
+    requiredCoverage.database.filter((id) => id !== "TestFreshMigration"),
+  );
 });
