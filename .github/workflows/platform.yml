@@ -3,6 +3,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      group:
+        description: Run only this acceptance group (empty runs all)
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -24,11 +29,15 @@ jobs:
         id: select
         env:
           BASE: ${{ github.base_ref || 'main' }}
-          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') || github.event_name == 'workflow_dispatch' }}
+          GROUP: ${{ github.event.inputs.group }}
         run: |
           flags=()
           if [[ "$FULL" == true ]]; then flags+=(--label-full); fi
           selection=$(go run ./cmd/ci-select --base "origin/$BASE" "${flags[@]}")
+          if [[ -n "$GROUP" ]]; then
+            selection=$(jq -c --arg g "$GROUP" '.Groups |= map(select(. == $g))' <<< "$selection")
+          fi
           echo "selection=$selection" >> "$GITHUB_OUTPUT"
   core:
     needs: select
@@ -70,9 +79,14 @@ jobs:
         run: |
           flags=()
           if [[ -n "$SKIP" ]]; then flags+=(-skip "$SKIP"); fi
-          jq -r 'to_entries[] | [.key, .value] | @tsv' <<< "$CORE_REGEX" |
+          jq -r 'to_entries[] | "\(.key)\t\(.value)"' <<< "$CORE_REGEX" |
             while IFS=$'\t' read -r pkg regex; do
-              go test -p 1 -race -count=1 "${flags[@]}" -run "$regex" "$pkg"
+              go test -p 1 -race -count=1 "${flags[@]}" -run "$regex" "$pkg" 2>&1 | tee /tmp/core-out.txt
+              if [[ ${PIPESTATUS[0]} -ne 0 ]]; then exit 1; fi
+              if grep -q 'no tests to run' /tmp/core-out.txt; then
+                echo "core regex matched no tests: $pkg $regex"
+                exit 1
+              fi
             done
       - run: npm ci --prefix compat/clients/node --ignore-scripts
       - run: npm --prefix compat/clients/node run typecheck
