@@ -12907,6 +12907,7 @@ components:
             - boolean
             - picklist
             - multipicklist
+            - combobox
             - email
             - phone
             - url

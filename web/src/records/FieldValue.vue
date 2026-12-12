@@ -10,14 +10,17 @@ const link = computed(() => {
   if (['Task', 'Event'].includes(props.object) && ['WhoId', 'WhatId'].includes(props.field.name)) {
     const related = props.record[props.field.relationshipName ?? ''] as RecordData | null;
     const id = props.record[props.field.name];
-    return { text: String(related?.Name ?? '—'), to: related?.Type && id
+    return { text: String(related?.Name || id || '—'), to: related?.Type && id
       ? `/r/${encodeURIComponent(String(related.Type))}/${encodeURIComponent(String(id))}` : undefined };
   }
   const result = cell(props.object, props.record, props.field);
-  if (props.field.type === 'reference' && !result.to && props.record[props.field.name] && props.field.referenceTo?.length === 1) {
-    return { text: result.text, to: `/r/${encodeURIComponent(props.field.referenceTo[0])}/${encodeURIComponent(String(props.record[props.field.name]))}` };
+  const id = props.record[props.field.name];
+  // A link always has accessible text: without a related name it shows the id.
+  const named = (text: string) => text && text !== '—' ? text : String(id || text || '—');
+  if (props.field.type === 'reference' && !result.to && id && props.field.referenceTo?.length === 1) {
+    return { text: named(result.text), to: `/r/${encodeURIComponent(props.field.referenceTo[0])}/${encodeURIComponent(String(id))}` };
   }
-  return result;
+  return result.to ? { ...result, text: named(result.text) } : result;
 });
 const text = computed(() => {
   const raw = props.field.name.split('.').reduce<unknown>((row, name) =>

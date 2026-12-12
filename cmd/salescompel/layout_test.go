@@ -68,8 +68,10 @@ func TestLayoutCommands(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(after), "\n")
 	wantLayouts := []string{
 		"\tAccount\tAccount Layout\tStandard User", "\tCampaign\tCampaign Layout",
-		"\tContact\tContact Layout", "\tLead\tLead Layout", "\tOpportunity\tOpportunity Layout",
+		"\tContact\tContact Layout", "\tEvent\tEvent Layout", "\tLead\tLead Layout",
+		"\tNote\tNote Layout", "\tOpportunity\tOpportunity Layout",
 		"\tPricebook2\tPrice Book Layout", "\tProduct2\tProduct Layout", "\tQuote\tQuote Layout",
+		"\tTask\tTask Layout",
 	}
 	if len(lines) != len(wantLayouts) {
 		t.Fatalf("list %q", after)
