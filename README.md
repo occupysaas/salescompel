@@ -2,7 +2,7 @@
 
 An open-source, free-to-use Salesforce replacement project, with an initial tenant-isolated Go/PostgreSQL candidate and Vue record workflow.
 
-See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, and the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones.
+See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones, and the [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) for where we stand, measured pace and calendar estimates to parity.
 
 ## UI prototype
 
@@ -48,11 +48,15 @@ milestone has a recorded exit-gate pass yet.
 | M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
 | M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
 
-The first release budget is **roughly 21–31 feature-sized plans**, or about 26–42
-with a rework reserve. Full certification through M9 remains a much larger effort:
-the earlier estimate was **185–350 narrower plan equivalents**. These are rough
-scope estimates, not delivery-date forecasts, and they are not directly comparable.
-M10 needs separately bounded inventories.
+About 30 feature-sized plans have merged toward the first release; Plan 40 and
+the release plans 48–50 remain. The
+[parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
+(2026-12-12) has the current status of each milestone and budgets the rest at
+about **150–305 plans** to M9. Built almost entirely with AI at the measured
+pace, that is about 1–3 weeks to the first release, 1.5–5 months to Sales Cloud
+parity without Apex and custom UI, and 6–20 months (most likely about a year) to
+certified core-platform parity. These are judgments, not forecasts. M10 needs
+separately bounded inventories.
 
 OAuth login and identity now support authorization code with PKCE, refresh, JWT
 bearer and client credentials. See the [Plan 26 operator guide and gaps](docs/compat/plan-26-oauth-login.md).

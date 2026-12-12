@@ -258,7 +258,7 @@ Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite
 
 ## 5. After the first release
 
-This is the starting order, adjusted using blocker counts that people share from their dry-run reports. The first release adds no telemetry. Numbers are assigned when each is scheduled.
+This is the starting order, adjusted using blocker counts that people share from their dry-run reports. The first release adds no telemetry. Numbers are assigned when each is scheduled. Budgets and calendar estimates for these items are in the [parity roadmap and estimates](../../plans/2026-12-12-parity-roadmap-and-estimates.md).
 
 | Order | Work | Why here |
 | --- | --- | --- |
@@ -274,6 +274,7 @@ This is the starting order, adjusted using blocker counts that people share from
 | 10 | Development lifecycle: source tracking, scratch orgs, sandboxes, packages | CLI and team workflows |
 | 11 | LWC, Aura, Visualforce, managed packages | Plans 21–22 are the starting point. Real-package execution remains unproven. |
 | 12 | CLI matrix: installer and Docker channels, plugin runner, routing proxy | Build the proxy sooner if a pinned client hardcodes a host |
+| 12a | Third-party clients as black-box acceptance clients, starting with Jetstream | Real admin tools exercise describe, queries, loads and metadata the way people do. Its OAuth and Metadata API prerequisites (Plans 26, 35) have merged, so it can start right after the first release. [Details](../../plans/2026-12-12-parity-roadmap-and-estimates.md#third-party-clients-new-roadmap-item) |
 | 13 | Full M1R archive, full M0 profile, M9 certification | Certification against a named profile, with all original gates |
 | 14 | M10 tracks: Service Cloud and others | Each with its own inventory |
 
