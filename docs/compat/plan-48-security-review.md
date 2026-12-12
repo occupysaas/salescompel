@@ -174,6 +174,7 @@ request.
 | D48-24 | The requests that `salescompel export` makes in-process are neither counted nor refused: the operator's way out must not depend on an allowance that the tenant's clients can use up, nor use up theirs | Task 10 |
 | D48-25 | A valid Bulk job is refused with `403 REQUEST_LIMIT_EXCEEDED` when the 24 hours before now already hold the tenant's maximum: of query jobs for a query job, of batches for an ingest job. An invalid job keeps its own error, and a refused one is not counted. The status and code are assumed (C3a), the texts are the candidate's own. Jobs accepted before finish. Every client is held, the web app's too: D48-06 exempts it from the API allowance only. A create whose usage cannot be read answers `503 SERVER_UNAVAILABLE`, and so does `/limits`. `DailyBulkV2QueryFileStorageMB` is reported and not enforced | Task 11 |
 | D48-26 | The web app shows a 429 as a localized message with the stated wait, and `REQUEST_LIMIT_EXCEEDED` without one as used-up daily allowance; neither signs the user out or shows a code. A throttled session token call waits as stated and is sent once more, unless the wait is over 60 seconds or the current token is still valid (then the renewal is tried later). Describe and layout reads also wait, up to 10 seconds, and are sent once more; no other call is repeated | Task 15 |
+| D48-27 | The acceptance run checks the throttles twice. Two steps share one restarted `serve` with buckets of 3 and 1 requests, far fewer than the steps send, so only a hang could let every request through; the address step sends its requests through a trusted proxy and shows that a second address is still served. At the end, the output of every other `serve` process of the run must hold no `throttle:` line; that check belongs to the cleanup gate, because the browser gate uses the server last, and it fails when a run started its server but has no such process | Decision 8; the user throttle and the proxy flag are in addition to the plan |
 
 ## Gaps
 
@@ -232,6 +233,18 @@ the default access is public. The old tenant has no users, so what migration 7
 makes of old users is not part of this test. With a legacy administrator token
 added, the old tenant's account and contact are read and a record is created,
 updated and deleted.
+
+## Acceptance steps
+
+They run in GitHub Actions only, with the full acceptance of the finished
+plan. Not run there yet.
+
+| Step | What it shows |
+| --- | --- |
+| `limits/daily-allowance-jsforce` | A tenant with an allowance of 5 is refused with `REQUEST_LIMIT_EXCEEDED` through an unmodified JSforce connection, `limitInfo` shows the count, and another tenant is still served |
+| `limits/auth-throttle` | Token requests of one client address get 429 with `Retry-After` once the burst is served; another address behind the same trusted proxy is served |
+| `limits/user-throttle` | Requests one user sends at once get 429 with `Retry-After` and without `Sforce-Limit-Info`; another user of the tenant and a user of another tenant are served (`TestUserThrottle` shows that a refused request is not counted) |
+| `limits/defaults-do-not-trip` | No client of the run was refused by a default throttle |
 
 ## Operator guide
 

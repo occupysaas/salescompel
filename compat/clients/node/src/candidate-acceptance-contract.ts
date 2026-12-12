@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
 import { laterOauthSteps } from "./candidate-acceptance-oauth-steps.ts";
+import { DEFAULTS_STEP } from "./candidate-limits-steps.ts";
 import {
   databaseCoverage,
   platformCoverage,
@@ -168,7 +169,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
   ],
   "connected-browser": connectedBrowserCoverage,
   preview: previewBrowserCoverage,
-  cleanup: ["cleanup/records", "cleanup/processes"],
+  cleanup: ["cleanup/records", "cleanup/processes", DEFAULTS_STEP],
 };
 export const categories = [
   "PREREQUISITE",

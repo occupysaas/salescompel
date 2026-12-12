@@ -46,6 +46,7 @@ import {
   digest,
 } from "./candidate-acceptance-results.ts";
 import {
+  candidateOutputs,
   prepareCandidate,
   startCandidate,
   restartCandidate,
@@ -53,6 +54,7 @@ import {
   type OwnedService,
 } from "./candidate-acceptance-service.ts";
 import { cleanupFixtures } from "./candidate-acceptance-fixtures.ts";
+import { defaultsStep } from "./candidate-limits-steps.ts";
 import {
   stepResult,
   runNativeCLI,
@@ -471,7 +473,14 @@ export async function runAcceptance(
           c,
           "cleanup",
           report.cleanup.verified && report.cleanup.processesStopped
-            ? ["cleanup/records", "cleanup/processes"]
+            ? [
+                "cleanup/records",
+                "cleanup/processes",
+                ...(await defaultsStep(
+                  candidateOutputs(c),
+                  service !== undefined,
+                )),
+              ]
             : [],
         ),
       );
