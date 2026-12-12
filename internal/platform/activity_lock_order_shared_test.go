@@ -82,3 +82,52 @@ func TestContactDeleteConcurrentOpportunityDeleteWithConvertedLead(t *testing.T)
 		t.Error("Contact still live")
 	}
 }
+
+// contactLookupOpportunity gives Opportunity a SetNull lookup to Contact and
+// returns an Opportunity whose lookup and Task both name a new Contact.
+func contactLookupOpportunity(t *testing.T, f writeFixture) (contact, opp, task string) {
+	t.Helper()
+	in := metadata.FieldInput{Object: "Opportunity", Name: "Primary_Contact__c", Label: "Primary Contact", Type: "Lookup", ReferenceTo: "Contact"}
+	if _, e := metadata.CreateField(context.Background(), f.s.pool, f.tenant, in); e != nil {
+		t.Fatal(e)
+	}
+	contact = taskContact(t, f, f.account)
+	d := opportunityData()
+	d["AccountId"] = f.account
+	d["Primary_Contact__c"] = contact
+	opp = mustCreate(t, f, f.user, "Opportunity", d)
+	task = mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": contact, "WhatId": opp})
+	return
+}
+
+const holdOpportunityNKU = "SELECT id FROM public.opportunities WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE"
+
+// Important E: restoreLinks rewrites the Opportunity, so the Contact delete
+// must take that lock before the Task an account move syncs.
+func TestContactDeleteConcurrentOpportunityMoveWithContactLookup(t *testing.T) {
+	f := newWriteFixture(t)
+	c, o, task := contactLookupOpportunity(t, f)
+	a := taskAccount(t, f)
+	runActivityContenders(t, f, holdOpportunityNKU, o,
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Update(ctx, "Opportunity", o, map[string]any{"AccountId": a})
+		}, deleteContactOp(c))
+	requireBinned(t, f, map[string]string{"Task": task}, c)
+	if !t.Failed() {
+		assertConversionFields(t, conversionRow(t, f, "Opportunity", o), map[string]any{"AccountId": a, "Primary_Contact__c": nil})
+	}
+}
+
+// The same upgrade against an OCR edit, which locks the Opportunity first.
+func TestContactDeleteConcurrentContactRoleEditWithContactLookup(t *testing.T) {
+	f := newWriteFixture(t)
+	c, o, _ := contactLookupOpportunity(t, f)
+	role := mustCreate(t, f, f.user, "OpportunityContactRole", map[string]any{"ContactId": c, "OpportunityId": o})
+	runActivityContenders(t, f, holdOpportunityNKU, o,
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Update(ctx, "OpportunityContactRole", role, map[string]any{"IsPrimary": true})
+		}, deleteContactOp(c))
+	if f.setupCount("SELECT count(*) FROM sc_bin.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 AND delete_root=$3 AND is_primary", role, c) != 1 {
+		t.Error("contact role absent from Contact bin or lost the committed edit")
+	}
+}

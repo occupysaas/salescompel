@@ -53,6 +53,9 @@ Pending. No release-note review was performed in this capture.
 | G40-14 | Duplicate Type projection | Salesforce refuses `SELECT What.Type, toLabel(What.Type) FROM Task` with `INVALID_FIELD`, “duplicate field selected: Type” (observed 2026-12-12). SalesCompel accepts it and assigns the unaliased function its own result key, `expr0`. [Select binder](../../internal/soql/bind_select.go). |
 | G40-15 | Patching a timed Event's date | SalesCompel overwrites a patched `ActivityDate` with the start date in the writing user's time zone. This is candidate behavior. Reference behavior is unobserved. [TestEventTimes](../../internal/records/event_times_test.go). |
 | G40-16 | SOQL join-count limit | Each Who, What or Parent relationship counts as one object toward the limit, even though its query reads one table per readable target. [TestPolyJoinOneBranchPerReadableTarget](../../internal/soql/poly_test.go). |
+| G40-17 | Deep custom descendants of a deleted Contact | The Contact delete locks Opportunities reachable from its first cascade level and its restore links. It does not follow a custom grandchild of the Contact that also belongs to an Opportunity. If only such rows are shared, a Contact delete and an Opportunity delete can deadlock, and one request answers 500. [Opportunity reach](../../internal/records/contact_delete_locks.go). |
+| G40-18 | Links created during a Contact delete | A link to the Contact committed while the delete waits for its Contact lock gets its Opportunity lock after the Contact. A concurrent delete of that Opportunity that rechecks an FK to the Contact can then deadlock. This needs three overlapping requests. [Contact delete hook](../../internal/records/campaign_people.go). |
+| G40-19 | Account delete against Contact delete | Predates Plan 40. A Contact delete holds the Contact and can wait on an Account KEY SHARE (FK recheck in touchLinks) that a concurrent Account delete holds while waiting on the Contact. A new variant: the Contact delete holds its Opportunity lock and the Contact, the Account delete holds the Account and waits on that Opportunity, and the Contact delete's recheck waits on the Account. One request answers 500. [Bin cascade](../../internal/records/bin.go). |
 
 The recurrence refusal `Recurring activities aren't supported yet.` and the following all-day Event messages are ours, not observed:
 
@@ -63,21 +66,21 @@ Sending email belongs to Plan 52.
 
 ## Locking
 
-Activity writes, parent moves, deletes, undeletes and lead conversion acquire the rows they need in this order: parent root, Quote, Event, Task. Bulk locks within each live Quote, Event or Task set follow ascending ID. Keep this order when changing a cascade or adding a write hook.
+The rule is Opportunity before Contact, then parent root, Quote, Event, Task. Bulk locks within each set follow ascending ID. Keep this order when changing a cascade or adding a write hook.
 
 | Write path | Order of first acquisition |
 | --- | --- |
-| Activity create or reference patch | Lock the effective Contact or Opportunity `FOR SHARE`. For a Quote, lock its Opportunity first and the Quote second. Then insert or lock the activity. An Account supplies its own ID. Lead and empty references need no derived-account lock. |
+| Activity create or reference patch | Lock the effective Contact or Opportunity `FOR SHARE`. For a Quote, lock its Opportunity first and the Quote second. Then insert or lock the activity. |
 | Other activity update | Lock only the Event or Task `FOR NO KEY UPDATE`. |
 | Contact account move | Contact → Events → Tasks, all `FOR NO KEY UPDATE`. Skip activities whose What supplies the account. |
 | Opportunity account move | Opportunity → Quotes → Events → Tasks, all `FOR NO KEY UPDATE`. |
-| Contact delete | Contact `FOR UPDATE` → Opportunities of Quotes whose Contact link will be cleared (`FOR KEY SHARE`, by ID) → those Quotes `FOR NO KEY UPDATE` → CampaignMembers → child cascade in API-name order, including Event, Note, OpportunityContactRole and Task. |
-| Opportunity delete | Opportunity → OpportunityLineItems → Quotes → Events → OpportunityContactRoles → Tasks, each `FOR UPDATE` in ID order. Both activity scans include direct and Quote-linked activities. |
-| Contact undelete | Bin root → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. Lock Quotes whose links will change `FOR NO KEY UPDATE` and other effective Quotes `FOR SHARE`. |
+| Contact delete | Every Opportunity the delete can reach, found from the catalog (contact roles, Quotes, converted Leads, activity Whats, custom junctions and lookups), in one pass by ID: `FOR NO KEY UPDATE` when a SetNull lookup of the Opportunity will be cleared, `FOR KEY SHARE` otherwise → Contact `FOR UPDATE` → the same pass again for links created meanwhile → Quotes whose Contact link will be cleared `FOR NO KEY UPDATE` → CampaignMembers → child cascade in API-name order. |
+| Opportunity delete | Opportunity `FOR UPDATE` → OpportunityLineItems → child cascade in API-name order. Plan 40's Quote, Event, OpportunityContactRole and Task pre-locks were removed: the Contact delete now serializes on the Opportunity first. |
+| Contact undelete | Bin root → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. |
 | Quote create, edit or sync | Opportunity → Quote insert or lock. |
 | Lead conversion | Lead and conversion targets → Events by ID → Tasks by ID → Notes. |
 
-[Lock-order regression tests](../../internal/platform/activity_lock_order_test.go) exercise Contact delete against Opportunity move, Opportunity delete and Task reference patch, and Contact undelete against Opportunity move.
+[Lock-order regression tests](../../internal/platform/activity_lock_order_test.go) and [shared-row tests](../../internal/platform/activity_lock_order_shared_test.go) run Contact delete against Opportunity move, Opportunity delete, contact role edit and Task reference patch, and Contact undelete against Opportunity move.
 
 ## Acceptance
 
