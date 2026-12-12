@@ -11,7 +11,7 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plan 49 is implemented on `plan-49-release-pipeline`, pending CI and merge.
+Plan 49 (two-tier CI and release pipeline) merged on 2026-12-12 ([#104](https://github.com/occupysaas/salescompel/pull/104), closing [#39](https://github.com/occupysaas/salescompel/issues/39); CI run [48980882932](https://github.com/occupysaas/salescompel/actions/runs/48980882932)). Code now reaches `main` only through a pull request that passes `gate`. The first release waits for Plans 48 and 50.
 After merge, code reaches `main` only through a PR that passes `gate`.
 The maintainer may push docs-only changes directly. The first release waits
 for Plans 48 and 50. See the [pipeline record](../compat/plan-49-release-pipeline.md).
