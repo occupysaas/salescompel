@@ -120,7 +120,7 @@ func (w setupWriter) uniqueRoleName(data map[string]any, id string) error {
 	if !ok {
 		return nil
 	}
-	return w.duplicate("SELECT id FROM sc_setup.user_roles WHERE tenant_id=$1 AND lower(developer_name)=lower($2) AND id<>$3", name, id)
+	return w.duplicate("SELECT id FROM sc_setup.user_roles WHERE tenant_id=$1 AND lower(developer_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) AND id<>$3", name, id)
 }
 
 // group writes a Regular group. Role and Organization groups are system
