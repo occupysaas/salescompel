@@ -1,7 +1,5 @@
 name: Compatibility laboratory (not parity certification)
 on:
-  push:
-    branches: ["plan-*"]
   pull_request:
   workflow_dispatch:
     inputs:

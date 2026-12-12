@@ -1,54 +1,38 @@
 name: Platform candidate (not parity certification)
 on:
-  push:
-    branches: ["plan-*"]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
-    inputs:
-      group:
-        description: Optional acceptance group (empty runs all groups)
-        type: string
-        required: false
-        default: ''
 permissions:
   contents: read
 concurrency:
-  group: platform-${{ github.ref }}-${{ inputs.group }}
+  group: platform-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  groups:
+  select:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     outputs:
-      jobs: ${{ steps.groups.outputs.jobs }}
+      selection: ${{ steps.select.outputs.selection }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: compat/clients/node/package-lock.json
-      - run: npm ci --prefix compat/clients/node --ignore-scripts
-      - name: Select acceptance groups
-        id: groups
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - name: Select affected checks
+        id: select
         env:
-          GROUP: ${{ inputs.group }}
+          BASE: ${{ github.base_ref || 'main' }}
+          FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
-          groups=$(scripts/check-candidate-acceptance.sh --json)
-          GROUPS_JSON="$groups" node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
-          const groups = JSON.parse(process.env.GROUPS_JSON);
-          const selected = process.env.GROUP;
-          if (selected && !groups.includes(selected)) throw new Error("Unknown acceptance group");
-          console.log(`jobs=${JSON.stringify(selected ? [selected] : groups)}`);
-          NODE
-  acceptance:
-    needs: groups
+          flags=()
+          if [[ "$FULL" == true ]]; then flags+=(--label-full); fi
+          selection=$(go run ./cmd/ci-select --base "origin/$BASE" "${flags[@]}")
+          echo "selection=$selection" >> "$GITHUB_OUTPUT"
+  core:
+    needs: select
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        group: ${{ fromJSON(needs.groups.outputs.jobs) }}
     services:
       postgres:
         image: postgres:17
@@ -63,6 +47,64 @@ jobs:
       DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
       TEST_DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
       CANDIDATE_DISPOSABLE: 'yes'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+      - run: go build ./...
+      - run: go vet ./...
+      - name: Check Go formatting
+        run: |
+          files=$(gofmt -l .)
+          if [[ -n "$files" ]]; then echo "$files"; exit 1; fi
+      - run: sh scripts/check-file-size.sh
+      - name: Run core Go tests
+        shell: bash
+        env:
+          CORE_REGEX: ${{ toJSON(fromJSON(needs.select.outputs.selection).CoreRegex) }}
+          SKIP: ${{ fromJSON(needs.select.outputs.selection).SkipGo }}
+        run: |
+          flags=()
+          if [[ -n "$SKIP" ]]; then flags+=(-skip "$SKIP"); fi
+          jq -r 'to_entries[] | [.key, .value] | @tsv' <<< "$CORE_REGEX" |
+            while IFS=$'\t' read -r pkg regex; do
+              go test -p 1 -race -count=1 "${flags[@]}" -run "$regex" "$pkg"
+            done
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - run: npm --prefix compat/clients/node run typecheck
+      - run: npm ci --prefix web --ignore-scripts
+      - run: npm --prefix web run typecheck
+      - run: npm --prefix web test
+  acceptance:
+    needs: select
+    if: ${{ fromJSON(needs.select.outputs.selection).Groups[0] != null }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.select.outputs.selection).Groups }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: salescompel
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
+      CANDIDATE_DISPOSABLE: 'yes'
+      SC_GO_PACKAGES: ${{ !fromJSON(needs.select.outputs.selection).Full && join(fromJSON(needs.select.outputs.selection).GoPackages, ' ') || '' }}
+      SC_GO_SKIP: ${{ fromJSON(needs.select.outputs.selection).SkipGo }}
+      SC_PLAYWRIGHT_SKIP: ${{ fromJSON(needs.select.outputs.selection).SkipPlaywright }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -87,7 +129,13 @@ jobs:
       - name: Drop unused Microsoft apt source
         run: |
           grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -0r sudo rm -f
-      - run: npm --prefix web exec -- playwright install --with-deps chromium
+      - name: Install Chromium and apt dependencies
+        run: |
+          for i in 1 2; do
+            npm --prefix web exec -- playwright install --with-deps chromium && break
+            if [ "$i" = 2 ]; then exit 1; fi
+            sleep 30
+          done
       - run: |
           python -m venv compat/clients/python/.venv
           compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
@@ -102,35 +150,12 @@ jobs:
           name: acceptance-${{ matrix.group }}
           path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
           if-no-files-found: warn
-  combine:
-    needs: acceptance
-    if: ${{ !cancelled() && inputs.group == '' }}
+  gate:
+    if: always()
+    needs: [select, core, acceptance]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: compat/clients/node/package-lock.json
-      - run: npm ci --prefix compat/clients/node --ignore-scripts
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: acceptance-*
-          path: ${{ runner.temp }}/acceptance-reports
-          merge-multiple: true
-      - name: Combine acceptance reports
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/acceptance-reports"
-          mapfile -d '' -t reports < <(find "$RUNNER_TEMP/acceptance-reports" -type f -name 'acceptance-*.json' -print0)
-          scripts/check-candidate-acceptance.sh --combine --out "$RUNNER_TEMP/candidate-acceptance.json" "${reports[@]}"
-      - name: Retain sanitized acceptance summary
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: candidate-acceptance-summary
-          path: ${{ runner.temp }}/candidate-acceptance.json
-          if-no-files-found: warn
+      - name: Check required job results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result != "failure" and .result != "cancelled")' <<< "$NEEDS"
