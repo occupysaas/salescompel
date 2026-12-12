@@ -32,7 +32,7 @@ func checkWhoWhat(p Principal, object string, who, what string) error {
 }
 
 // deriveAccountID consumes normalized references in a tenant-scoped records transaction.
-func deriveAccountID(ctx context.Context, db database, who, what string) (string, error) {
+func deriveAccountID(ctx context.Context, db database, tenant, who, what string) (string, error) {
 	var table, id string
 	switch {
 	case strings.HasPrefix(what, "001"):
@@ -48,7 +48,7 @@ func deriveAccountID(ctx context.Context, db database, who, what string) (string
 	}
 	// A missing or deleted lookup gets the ordinary checkLookups error on write.
 	var account string
-	err := db.QueryRow(ctx, "SELECT coalesce((SELECT account_id FROM "+table+" WHERE tenant_id=current_setting('salescompel.tenant_id') AND id=$1 FOR SHARE),'')", id).Scan(&account)
+	err := db.QueryRow(ctx, "SELECT coalesce((SELECT account_id FROM "+table+" WHERE tenant_id=$1 AND id=$2 FOR SHARE),'')", tenant, id).Scan(&account)
 	if err != nil {
 		return "", dbError(err)
 	}
@@ -72,13 +72,18 @@ func activityBefore(ctx context.Context, db database, p Principal, objectName, o
 	if !p.Load && data["IsRecurrence"] == true {
 		return nil, fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Recurring activities aren't supported yet.", "IsRecurrence")
 	}
+	_, whoSent := data["WhoId"]
+	_, whatSent := data["WhatId"]
+	patchRefs := whoSent || whatSent
+	var object Object
 	row := map[string]any{}
 	if op == "update" {
-		object, err := p.Catalog.Object(objectName)
+		var err error
+		object, err = p.Catalog.Object(objectName)
 		if err != nil {
 			return nil, err
 		}
-		row, err = hookRow(ctx, db, p, object, id, true)
+		row, err = hookRow(ctx, db, p, object, id, !patchRefs)
 		if err != nil {
 			return nil, err
 		}
@@ -90,12 +95,22 @@ func activityBefore(ctx context.Context, db database, p Principal, objectName, o
 	if err := checkWhoWhat(p, objectName, who, what); err != nil {
 		return nil, err
 	}
-	_, whoSent := data["WhoId"]
-	_, whatSent := data["WhatId"]
-	if op == "create" || whoSent || whatSent {
-		account, err := deriveAccountID(ctx, db, who, what)
+	if op == "create" || patchRefs {
+		account, err := deriveAccountID(ctx, db, p.Tenant, who, what)
 		if err != nil {
 			return nil, err
+		}
+		if op == "update" {
+			// Lock the activity after its parent, then use current status and time
+			// fields. A concurrent reparent can invalidate a reference we used.
+			current, err := hookRow(ctx, db, p, object, id, true)
+			if err != nil {
+				return nil, err
+			}
+			if (!whoSent && current["WhoId"] != row["WhoId"]) || (!whatSent && current["WhatId"] != row["WhatId"]) {
+				return nil, &APIError{Status: 409, Code: "UNABLE_TO_LOCK_ROW", Message: "Activity references changed concurrently. Retry the update."}
+			}
+			row = current
 		}
 		setActivityDerived(p, data, extra, "AccountId", "account_id", userValue(account))
 	}

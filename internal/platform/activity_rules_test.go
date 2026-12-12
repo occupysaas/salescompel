@@ -174,3 +174,38 @@ func TestTaskBulkMixedRows(t *testing.T) {
 		t.Fatalf("%+v %s", j, failed)
 	}
 }
+
+func TestTaskPatchWhatWithStoredLeadRefused(t *testing.T) {
+	f := newWriteFixture(t)
+	id := mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": taskLead(t, f)})
+	err := updateAs(t, f, f.user, "Task", id, map[string]any{"WhatId": taskAccount(t, f)})
+	var api *APIError
+	if !errors.As(err, &api) || api.Code != "FIELD_INTEGRITY_EXCEPTION" || api.Message != "field integrity exception: WhoId, WhatId (cannot specify whatID with lead whoID: 1)" || !slices.Equal(api.Fields, []string{"WhoId", "WhatId"}) {
+		t.Fatalf("unexpected patch result: %v", err)
+	}
+}
+
+func TestTaskPatchWhoUsesStoredWhat(t *testing.T) {
+	f := newWriteFixture(t)
+	a := taskAccount(t, f)
+	id := mustCreate(t, f, f.user, "Task", map[string]any{"WhatId": a})
+	who := taskContact(t, f, taskAccount(t, f))
+	if err := updateAs(t, f, f.user, "Task", id, map[string]any{"WhoId": who}); err != nil {
+		t.Fatal(err)
+	}
+	if f.setupCount("SELECT count(*) FROM public.tasks WHERE tenant_id=$1 AND id=$2 AND who_id=$3 AND what_id=$4 AND account_id=$4 AND who_count=1", id, who, a) != 1 {
+		t.Fatal("patched WhoId did not preserve the stored WhatId and its account")
+	}
+}
+
+func TestTaskClearWhatRederivesAccount(t *testing.T) {
+	f := newWriteFixture(t)
+	a := taskAccount(t, f)
+	id := mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": taskContact(t, f, a), "WhatId": taskAccount(t, f)})
+	if err := updateAs(t, f, f.user, "Task", id, map[string]any{"WhatId": nil}); err != nil {
+		t.Fatal(err)
+	}
+	if f.setupCount("SELECT count(*) FROM public.tasks WHERE tenant_id=$1 AND id=$2 AND what_id IS NULL AND what_count=0 AND account_id=$3", id, a) != 1 {
+		t.Fatal("clearing WhatId did not restore the stored contact's account")
+	}
+}
