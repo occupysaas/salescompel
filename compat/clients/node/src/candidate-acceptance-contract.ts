@@ -1,3 +1,7 @@
+import {
+  selectedCoverage,
+  type Selection,
+} from "./candidate-acceptance-selection.ts";
 import { scopeGates } from "./candidate-acceptance-groups.ts";
 import {
   gateIDs,
@@ -230,8 +234,12 @@ export interface AcceptanceReport {
   };
   evidence: { gate: GateID; sha256: string }[];
 }
-export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
-  const expected = [...requiredCoverage[id]],
+export function assessCoverage(
+  id: GateID,
+  r: ParsedResult,
+  selection: Selection = {},
+): GateResult {
+  const expected = selectedCoverage(id, requiredCoverage[id], selection),
     allowed =
       id === "lab"
         ? candidateNames
@@ -240,7 +248,10 @@ export function assessCoverage(id: GateID, r: ParsedResult): GateResult {
           : [],
     seen = new Set<string>();
   let valid =
-    r.complete && r.exitCode === 0 && r.suite === id && r.tests.length > 0;
+    r.complete &&
+    r.exitCode === 0 &&
+    r.suite === id &&
+    (r.tests.length > 0 || (id === "platform" && expected.length === 0));
   for (const t of r.tests) {
     if (seen.has(t.id) || !["passed", "failed", "skipped"].includes(t.outcome))
       valid = false;
@@ -277,6 +288,7 @@ export function newReport(
   runId: string,
   scope: Scope,
   group?: GroupID,
+  selection: Selection = {},
 ): AcceptanceReport {
   const now = new Date().toISOString();
   return {
@@ -302,7 +314,7 @@ export function newReport(
       id,
       outcome: "not-run",
       coverage: {
-        expected: [...requiredCoverage[id]],
+        expected: selectedCoverage(id, requiredCoverage[id], selection),
         observedRequired: [],
         passed: 0,
         failed: 0,
@@ -363,6 +375,7 @@ const validator = new Ajv({ allErrors: true }).compile(
 );
 export function validateAcceptanceReport(
   v: unknown,
+  selection: Selection = {},
 ): asserts v is AcceptanceReport {
   if (!validator(v)) throw new Error("RESULT");
   const r = v as AcceptanceReport,
@@ -375,12 +388,13 @@ export function validateAcceptanceReport(
   )
     throw new Error("RESULT");
   for (const g of r.gates) {
+    const required =
+      r.scope === "group"
+        ? selectedCoverage(g.id, requiredCoverage[g.id], selection)
+        : requiredCoverage[g.id];
     if (
-      JSON.stringify(g.coverage.expected) !==
-        JSON.stringify(requiredCoverage[g.id]) ||
-      g.coverage.observedRequired.some(
-        (x) => !requiredCoverage[g.id].includes(x),
-      )
+      JSON.stringify(g.coverage.expected) !== JSON.stringify(required) ||
+      g.coverage.observedRequired.some((x) => !required.includes(x))
     )
       throw new Error("RESULT");
     if (
@@ -399,8 +413,9 @@ export function validateAcceptanceReport(
 export async function publishAcceptanceReport(
   path: string,
   r: AcceptanceReport,
+  selection: Selection = {},
 ) {
-  validateAcceptanceReport(r);
+  validateAcceptanceReport(r, selection);
   const dir = dirname(resolve(path));
   if ((await realpath(dir)) !== dir) throw new Error("PUBLICATION");
   const tmp = join(dir, ".acceptance-" + randomBytes(8).toString("hex"));

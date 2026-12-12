@@ -345,6 +345,6 @@ Automation is deferred, not ignored. Plans 27 and 29–33 must keep these seams,
 ## 10. Maintainer decisions (2026-11-04)
 
 1. **Version label:** the first release is a `0.x` early preview, not `1.0`. Far more of the product is still missing than at zeroauthy's 1.0.
-2. **Branch policy:** the rule that all work stays on `main` until M0–M10 finish is replaced. Direct work on `main` continues until Plan 49 adds the release branch. From then on, publishing happens only from that branch. How day-to-day work reaches `main` after that is settled in Plan 49.
+2. **Branch policy.** Plan 49 is implemented on `plan-49-release-pipeline`, pending CI and merge. Once it merges, code reaches `main` only through a PR that passes `gate`. The maintainer may push docs-only changes directly. Publish from `release` or a `release/**` patch branch with maintainer approval. The first release waits for Plans 48 and 50.
 3. **Older roadmaps:** both older roadmaps and the README point to this document for the current order of work.
 4. **Optional items and later work (2026-12-05):** the "if ready, never waited for" items in §4 are open to contributors now, as Plans 51–55 in [docs/paths](../../paths/README.md). Formulas, Flow and the rest of §5 stay after the first `0.x` release.

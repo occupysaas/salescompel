@@ -6,7 +6,12 @@ import type {
 } from "./candidate-acceptance-contract.ts";
 import type { CommandResult } from "./candidate-acceptance-process.ts";
 
-export const databaseTestArgs = (packages: string[]) => [
+import {
+  platformPackage,
+  type Selection,
+} from "./candidate-acceptance-selection.ts";
+
+export const databaseTestArgs = (packages: string[], skip?: string) => [
   "test",
   "-p",
   "1",
@@ -15,6 +20,7 @@ export const databaseTestArgs = (packages: string[]) => [
   "-timeout",
   "90m",
   "-json",
+  ...(skip ? ["-skip", skip] : []),
   ...packages,
 ];
 
@@ -50,16 +56,37 @@ export async function runGoTests(
   gate: "database" | "platform",
   command: Command,
   load: Load,
+  selection?: Selection & { runId: string },
 ): Promise<ParsedResult> {
   let packages = ["./internal/platform"];
-  if (gate === "database") {
+  if (selection?.goPackages) {
+    packages =
+      gate === "database"
+        ? selection.goPackages.filter((pkg) => pkg !== platformPackage)
+        : selection.goPackages.includes(platformPackage)
+          ? packages
+          : [];
+    if (!packages.length)
+      return {
+        schemaVersion: 1,
+        runId: selection.runId,
+        suite: gate,
+        complete: true,
+        exitCode: 0,
+        tests: [],
+      };
+  } else if (gate === "database") {
     const list = await command("go", ["list", "./..."], gate);
     if (!list.complete || list.exitCode !== 0) throw new Error("PROCESS");
     packages = (await readFile(list.resultPath, "utf8"))
       .split(/\s+/)
-      .filter((pkg) => pkg && pkg !== "salescompel/internal/platform");
+      .filter((pkg) => pkg && pkg !== platformPackage);
     if (!packages.length) throw new Error("COVERAGE");
   }
-  const main = await command("go", databaseTestArgs(packages), gate);
+  const main = await command(
+    "go",
+    databaseTestArgs(packages, selection?.goSkip),
+    gate,
+  );
   return load("go", main.resultPath, gate);
 }

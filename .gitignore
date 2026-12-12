@@ -21,3 +21,4 @@ web/playwright-report/
 .gitmodules
 .github/workflows/devgate.yml
 .plan28-local.md
+/dist/

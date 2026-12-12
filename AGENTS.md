@@ -75,24 +75,40 @@ Then ask what is next, showing the free items again.
 
 ## Plan verification in CI
 
-The full candidate acceptance (`scripts/check-candidate-acceptance.sh`) runs
-once per finished plan, in GitHub Actions only. It never runs locally
-(maintainer, 2026-12-02).
+Code reaches `main` only through a pull request that passes `gate`. The
+maintainer may push docs-only changes directly. Opening a pull request starts
+tier 1. It has no push trigger. Updates to an open pull request run it again.
+The `select` job chooses affected acceptance groups. The `core` job runs
+the shared checks, including the Go tests in `ci/core-tests.txt`. The
+`gate` job checks the results of `select`, `core` and `acceptance`.
+Add the `full-ci` label for risky changes to select all groups. A manual
+dispatch also selects all groups unless you choose a single group.
 
-- During a task, run only that task's focused checks: the unit tests for the
-  code it touches, `go vet`, `gofmt -l .`, the web and Node type checks and
-  build, `sh scripts/check-file-size.sh`, and `sh scripts/check-dco.sh`.
-  Don't run the acceptance script or the Playwright suites locally, and
-  don't ask delegated agents (Codex, subagents) to.
-- Push the plan branch (`plan-*`, never `main`) only after every
-  implementation task, its local checks and the final review are done. Don't
-  push partial plan work just to start CI. Pushing a finished plan branch
-  needs no further approval. CI runs the acceptance on it.
-- Start the next plan while CI runs. Fix CI failures on the finished plan's
-  branch and push again.
-- Merging to `main` still needs green CI and maintainer approval.
-- Report CI results with the run URL, each failed job and its actual
-  failure.
+Tier 2 runs the full suite nightly at 07:17 UTC when `main` has moved
+since the last completed full run. You can also dispatch it from Actions.
+Every release requires a full pass on its commit. The release workflow can
+reuse a green run on that exact commit. A tier 2 failure opens or updates
+one `ci-full-failure` issue.
+
+Give each flaky test its own issue. Add one line to `ci/quarantine.txt`
+using the Go package import path or the quoted Playwright test title:
+
+```text
+go <package> <TestName> #<issue> YYYY-MM-DD
+playwright "<test title>" #<issue> YYYY-MM-DD
+```
+
+The date is the review deadline. Tier 1 skips quarantined tests and fails
+selection once the deadline has passed. Fix the test and remove its entry,
+or explain any extension in the issue. Tier 2 still runs quarantined tests.
+A failure there can block a release.
+
+Run focused unit tests, `go vet`, `gofmt -l .`, relevant web and Node type
+checks and builds, the file-size check and the DCO check locally. Leave full
+acceptance and Playwright to Actions. Finish the plan, its local checks and
+final review before pushing its branch and opening the PR. Merge requires
+green CI and maintainer approval. Report failed jobs with their errors and
+the run URL.
 
 ## Long-running test suites
 
