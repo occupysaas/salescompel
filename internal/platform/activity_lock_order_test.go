@@ -180,3 +180,20 @@ func TestContactMoveTaskSystemModstamp(t *testing.T) {
 	}
 	checkAudit()
 }
+
+func TestContactDeleteConcurrentOpportunityDeleteWithContactRole(t *testing.T) {
+	f := newWriteFixture(t)
+	c := taskContact(t, f, f.account)
+	o := mustCreate(t, f, f.user, "Opportunity", opportunityData())
+	role := mustCreate(t, f, f.user, "OpportunityContactRole", map[string]any{"ContactId": c, "OpportunityId": o})
+	task := mustCreate(t, f, f.user, "Task", map[string]any{"WhoId": c, "WhatId": o})
+	runActivityContenders(t, f, "SELECT id FROM public.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 FOR UPDATE", role,
+		func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) },
+		func(ctx context.Context, s *Store, p Principal) error {
+			return s.recordTx(p).Delete(ctx, "Opportunity", o)
+		})
+	requireBinned(t, f, map[string]string{"Task": task}, c)
+	if f.setupCount("SELECT count(*) FROM sc_bin.opportunity_contact_roles WHERE tenant_id=$1 AND id=$2 AND delete_root=$3", role, c) != 1 {
+		t.Error("contact role absent from Contact bin")
+	}
+}

@@ -76,8 +76,7 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 	return nil
 }
 
-// opportunityBeforeDelete takes the locks of the line items that the cascade
-// removes.
+// opportunityBeforeDelete orders locks shared with pricing, moves and Contact deletes.
 func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
 	if err := lockOpportunity(ctx, db, p, id, true); err != nil {
 		return err
@@ -90,8 +89,13 @@ func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id s
 	if _, err := db.Exec(ctx, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2 ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
 		return dbError(err)
 	}
-	for _, table := range []string{"public.events", "public.tasks"} {
-		if _, err := db.Exec(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND "+opportunityActivityMatch+" ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
+	// Contact's cascade locks shared rows in object-name order, then ID order.
+	for _, child := range []struct{ table, match string }{
+		{"public.events", opportunityActivityMatch},
+		{"public.opportunity_contact_roles", "opportunity_id=$2"},
+		{"public.tasks", opportunityActivityMatch},
+	} {
+		if _, err := db.Exec(ctx, "SELECT id FROM "+child.table+" WHERE tenant_id=$1 AND "+child.match+" ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
 			return dbError(err)
 		}
 	}
