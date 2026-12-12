@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { onMounted, onBeforeUnmount, reactive } from 'vue';
 import { t, language, languages } from '../i18n';
 import { AnalyticsListState } from './state.ts';
@@ -29,7 +30,7 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
       <button type="submit">{{ t('analytics.search') }}</button>
     </form>
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
+    <p v-if="state.error" role="alert"><ErrorText :code="state.error" />
       <button @click="state.load()">{{ t('app.retry') }}</button>
     </p>
     <div v-if="state.rows.length" class="p-table-wrap">

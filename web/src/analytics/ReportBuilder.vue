@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useRouteModal } from '../app/route-modal.ts';
@@ -49,7 +50,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
   <AppModal ref="modal" size="full" :title="t('analytics.builder')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="load">{{ t('app.retry') }}</button></p>
+    <p v-if="state.error" role="alert"><ErrorText :code="state.error" /><button type="button" @click="load">{{ t('app.retry') }}</button></p>
     <label v-if="!id && !state.id">{{ t('analytics.object') }}
       <select :aria-label="t('analytics.object')" :value="state.definition.object" :disabled="state.loading || state.saving" @change="state.load(undefined, ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('analytics.chooseObject') }}</option>

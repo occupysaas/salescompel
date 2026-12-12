@@ -35,6 +35,6 @@ test('list view renders sorting, links, permission and localized loading, empty 
     state.description.createable = false; state.rows = []; state.loading = true;
     html = await render(); assert.match(html, /Loading…/); assert.doesNotMatch(html, /\/new/);
     state.loading = false; html = await render(); assert.match(html, /No records/);
-    state.error = 'INSUFFICIENT_ACCESS'; html = await render(); assert.match(html, /role="alert"/); assert.match(html, /INSUFFICIENT_ACCESS/); assert.match(html, /The request failed/); assert.doesNotMatch(html, /No records/);
+    state.error = 'INSUFFICIENT_ACCESS'; html = await render(); assert.match(html, /role="alert"/); assert.doesNotMatch(html, /INSUFFICIENT_ACCESS/); assert.match(html, /You don(&#39;|')t have access to this/); assert.doesNotMatch(html, /No records/);
   } finally { await server.close(); }
 });

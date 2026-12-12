@@ -243,6 +243,8 @@ Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian P
 
 Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite/tree/{sObject}`). One API call creates up to 200 records across five object types and five levels using ordinary create permissions. Results list parents before children in breadth-first order, and a failed create rolls back every root and child. Acceptance covers nested writes, rollback and both file and plan imports with `sf data import tree`. Merged in #77; [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). [Decisions, gaps and evidence](../../compat/plan-56-composite-tree.md).
 
+Implementation record, 2026-12-11: Plan 59 localizes the app's error messages. A failed request now shows a sentence in the user's language for each of 52 error codes, in all five catalogs, in every form banner and inline field error. An unknown code shows one generic sentence with the code. This closes G36-05. Awaiting review; the codes, places and gaps are in the [record](../../compat/plan-59-localized-errors.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorKey, knownError } from '../error-messages.ts';
 import {
   computed,
   nextTick,
@@ -119,6 +120,11 @@ async function remove() {
     busy.value = false;
   }
 }
+// A failed save shows the sentence for its code; the general list view
+// sentence is for a code the catalogs don't know and for a failed request.
+function bannerKey(e: { key: string; code: string }): string {
+  return e.key === 'listView.saveError' && knownError(e.code) && e.code !== 'REQUEST_FAILED' ? errorKey(e.code) : e.key;
+}
 </script>
 <template>
   <AppModal
@@ -127,8 +133,8 @@ async function remove() {
     :title="t(draft.id ? 'listView.edit' : 'listView.create')"
     :dirty="dirty"
     :busy="busy"
-    :error="error ? t(error.key) : undefined"
-    :error-code="error?.code"
+    :error="error ? t(bannerKey(error)) : undefined"
+    :error-code="error && !knownError(error.code) ? error.code : undefined"
     open-on-mount
     @close="emit('cancel')"
   >

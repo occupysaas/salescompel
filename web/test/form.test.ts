@@ -164,14 +164,24 @@ test('form modal: with unsaved changes a leave guard asks through the modal; Kee
   assert.equal(router.currentRoute.value.fullPath, '/o/Account/new');
 });
 
-test('form modal: a failed save shows the message with the error code isolated', async t => {
+test('form modal: a failed save shows the sentence for its error code', async t => {
   const { modal, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' }, [], 'DUPLICATE_VALUE');
   await type('Created');
   await form.props.onSubmit({ preventDefault() {} }); await settle();
   const alert = modal.find('p').find(p => p.props.role === 'alert')!;
   const [message, code] = alert.find('bdi');
-  assert.equal(message!.text, 'state.error');
-  assert.equal(code!.text, 'DUPLICATE_VALUE'); assert.equal(code!.props.dir, 'ltr');
+  assert.equal(message!.text, 'error.DUPLICATE_VALUE');
+  assert.equal(code, undefined);
+});
+
+test('form modal: an unknown error code shows the generic message with the code isolated', async t => {
+  const { modal, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' }, [], 'BRAND_NEW_CODE');
+  await type('Created');
+  await form.props.onSubmit({ preventDefault() {} }); await settle();
+  const alert = modal.find('p').find(p => p.props.role === 'alert')!;
+  const [message, code] = alert.find('bdi');
+  assert.equal(message!.text, 'error.unknown');
+  assert.equal(code!.text, 'BRAND_NEW_CODE'); assert.equal(code!.props.dir, 'ltr');
 });
 
 test('form modal: Cancel closes without asking even with unsaved changes', async t => {

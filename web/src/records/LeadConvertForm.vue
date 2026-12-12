@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorKey, isErrorCode } from '../error-messages.ts';
 import { computed, ref, useId } from 'vue';
 import { t, language } from '../i18n';
 import type { Field } from '../api';
@@ -11,7 +12,8 @@ const props = defineProps<{ state: Pick<LeadConvertState, keyof LeadConvertState
 const { close } = useRouteModal();
 const modal = ref<InstanceType<typeof AppModal>>();
 const formId = useId();
-const error = computed(() => props.state.error === 'lead.unavailable' ? t(props.state.error) : props.state.error);
+// A code becomes its catalog sentence; a sentence the server sent for this conversion stays.
+const error = computed(() => props.state.error === 'lead.unavailable' ? t(props.state.error) : isErrorCode(props.state.error) ? t(errorKey(props.state.error)) : props.state.error);
 const converted = computed(() => !!props.state.result || !!props.state.lead.IsConverted);
 const dirty = computed(() => props.state.dirty && !props.state.result);
 const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => dirty.value, close });
