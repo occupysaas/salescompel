@@ -78,8 +78,10 @@ test('lists, related lists and dashboard components show the spinner until their
     await route.fulfill({ json });
   });
   const main = page.getByRole('main');
+  // filter({ has }) searches inside each match, so the inner locator must not start from main.
+  const status = page.getByRole('status', { name: 'Loading…', exact: true });
   const loading = main.getByRole('status', { name: 'Loading…', exact: true });
-  const busy = main.locator('[aria-busy="true"]').filter({ has: loading });
+  const busy = main.locator('[aria-busy="true"]').filter({ has: status });
 
   // An object list: the spinner replaces the rows on first load.
   await page.goto('/#/o/Thing__c');
@@ -106,7 +108,7 @@ test('lists, related lists and dashboard components show the spinner until their
   await expect(record.getByRole('button', { name: 'Details' })).toBeVisible();
   const recordLoading = record.getByRole('status', { name: 'Loading…', exact: true });
   await expect(recordLoading).toHaveCount(1);
-  await expect(record.locator('[aria-busy="true"]').filter({ has: recordLoading })).toHaveCount(1);
+  await expect(record.locator('[aria-busy="true"]').filter({ has: status })).toHaveCount(1);
   await expect(record.getByRole('link', { name: 'Child sample' })).toHaveCount(0);
   release('related');
   await expect(record.getByRole('link', { name: 'Child sample' })).toBeVisible();
