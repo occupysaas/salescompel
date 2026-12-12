@@ -11,7 +11,8 @@ date=$(git show -s --format=%cI "$commit")
 export SOURCE_DATE_EPOCH="$epoch"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-npm ci --prefix web
+npm ci --prefix web --ignore-scripts
+npm ci --prefix compat/clients/node --ignore-scripts
 npm --prefix web run build
 mkdir -p dist
 archives=()

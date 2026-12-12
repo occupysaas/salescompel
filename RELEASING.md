@@ -41,8 +41,9 @@ Review the full-suite and archive results in Actions. Approve the
 2. **Tag and advance the branch.** Use the commands above. The commit
    must carry exactly one `v*` tag, and its suffix must be a valid SemVer
    matching the heading. Pushing the tag alone starts no release.
-   Advancing `release` starts the workflow. The tagged commit must be
-   reachable from `origin/main`.
+   Advancing `release` starts the workflow. For `release`, the tagged
+   commit must be reachable from `origin/main`; `release/**` patch
+   branches skip that rule.
 3. **Review the gates.** Tier 2 requires a full pass on this commit.
    The binaries job builds twice and compares checksums. Once both gates
    and the version check pass, open **Review deployments**, select
@@ -90,6 +91,9 @@ real release so the release branch advances again.
 
 - If a branch push cannot fast-forward, inspect its history before doing
   anything else. Preserve published tags and branch history.
+- If the version job fails with "Release blocked by open ci-full-failure
+  issue(s)", the nightly full run on `main` is red. Fix the failure and
+  close the issue, then rerun the workflow.
 - If a gate fails, open the failed job and check its logs. For a transient
   error, rerun the failed jobs. For a code fix, land the fix and prepare a
   fresh version. Reject the deployment to stop before publication.

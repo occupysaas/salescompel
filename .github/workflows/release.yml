@@ -13,6 +13,9 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       date: ${{ steps.date.outputs.date }}
@@ -25,6 +28,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Block on open full-suite failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-full-failure --state open --json number --jq '[.[].number | "#\(.)"] | join(", ")')
+          if [ -n "$open" ]; then
+            echo "::error::Release blocked by open ci-full-failure issue(s): $open. Fix the failure and close the issue."
+            exit 1
+          fi
       - id: v
         run: go run ./cmd/release-check >> "$GITHUB_OUTPUT"
       - id: date
@@ -54,6 +66,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            compat/clients/node/package-lock.json
       - name: Build twice and compare archive checksums
         env:
           VERSION: ${{ needs.version.outputs.version || '0.0.0-dev' }}

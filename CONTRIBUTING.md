@@ -59,8 +59,9 @@ experience.
 
 - Take roadmap items in order and follow the spec, plan, implement steps
   below.
-- Keep one pull request open per plan. Push the finished `plan-*` branch
-  after all implementation tasks, focused local checks and final review.
+- Keep one pull request open per plan. Open the pull request for the
+  finished `plan-*` branch after all implementation tasks, focused local
+  checks and final review. Opening it starts CI.
 - Split a file before it reaches the limit, in its own pull request, rather
   than inside a feature.
 

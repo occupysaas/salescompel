@@ -6,13 +6,20 @@ The entry point is `scripts/check-candidate-acceptance.sh --out /absolute/new-su
 
 ## Group acceptance in CI
 
-Full candidate acceptance now runs in GitHub Actions after a plan is finished.
-Contributors' pull requests trigger it automatically. The
-[Platform candidate workflow](../../.github/workflows/platform.yml) also runs
-on pushes to `plan-*` branches and on `workflow_dispatch`, with an optional
-`group` input. It does not run on pushes to `main`. A newer platform run on
-the same branch with the same group selection cancels the superseded run.
-A single-group recheck does not cancel a full run.
+Candidate acceptance runs in GitHub Actions in two tiers.
+
+Tier 1 is the [Platform candidate workflow](../../.github/workflows/platform.yml).
+It runs on pull requests and on `workflow_dispatch`, with an optional `group`
+input. It does not run on pushes. Its jobs are `select` (chooses the work from
+the changed files), `core`, `acceptance` (a matrix of the selected groups) and
+`gate`, the required check. Changes to `.github/`, `scripts/` or `ci/`, the
+`full-ci` label and dispatch select every group.
+
+Tier 2 is [full.yml](../../.github/workflows/full.yml). It runs nightly when
+`main` has moved, on dispatch, and as the full-suite gate of a release. It
+runs all seven groups, then `combine` and a summary. Release runs require a
+passing run on the exact release commit. A nightly failure opens or updates a
+`ci-full-failure` issue.
 
 The matrix is generated from the harness registry, with these seven groups:
 
@@ -32,22 +39,19 @@ job has its own PostgreSQL 17 service and retains a sanitized JSON report in
 an `acceptance-<group>` artifact. Acceptance jobs pin Node 24.22.3 and
 Python 3.12.16 so tool bindings match across runners. The group job timeout
 is 130 minutes for database and platform and 45 minutes for other groups.
-The `groups` discovery and `combine` jobs each have a 10-minute timeout.
 
-For a complete run, `combine` runs even if a group fails, unless the workflow
-is cancelled. It downloads the reports from that workflow run and checks
-their source and run bindings.
-It requires the full set of gates, required coverage and verified cleanup
-before publishing a passing plan verdict. Missing group results block
-acceptance. The `candidate-acceptance-summary` artifact contains the merged
-`candidate-acceptance.json` report; a passing verdict has `outcome: "passed"`
-and `acceptanceEligible: true`. Candidate acceptance does not certify
-Salesforce parity.
+In full.yml, `combine` runs even if a group fails, unless the workflow is
+cancelled. It downloads the reports from that workflow run and checks their
+source and run bindings. It requires the full set of gates, required coverage
+and verified cleanup before publishing a passing plan verdict. Missing group
+results block acceptance. The `candidate-acceptance-summary` artifact contains
+the merged `candidate-acceptance.json` report; a passing verdict has
+`outcome: "passed"` and `acceptanceEligible: true`. Candidate acceptance does
+not certify Salesforce parity.
 
-In Actions, select the plan branch and leave the dispatch `group` input
-empty to run all groups and combine them. Set it to one registered group
-for a focused recheck. Unknown names fail selection. A single-group run
-uploads its group report, skips `combine` and is never full-plan acceptance.
+A tier 1 run on a subset of groups, or a dispatch with one `group`, uploads
+its group reports and never combines them, so it is not full-plan acceptance.
+Unknown group names fail selection.
 
 The harness options are:
 
