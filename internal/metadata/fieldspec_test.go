@@ -418,7 +418,7 @@ func TestChildRelationshipDefaults(t *testing.T) {
 			Options: Options{Kind: fieldtype.Lookup, DeleteBehavior: "Restrict", ChildRelationshipName: "Typeditems__r"}}),
 	}}
 	s2 := Snapshot{Tenant: "t", Objects: append(StandardObjects(), typed)}
-	if got := s2.ChildRelationships("Account"); len(got) != 7 { // 4 standard, Attachments, ContentDocumentLinks, custom
+	if got := s2.ChildRelationships("Account"); len(got) != 10 { // 4 standard, 3 activity/note, 2 file, 1 custom
 		t.Fatalf("children %#v", got)
 	}
 	o, fld, err := s2.ChildRelationship("account", "typeditems__r")

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
 )
@@ -56,31 +57,12 @@ func TestRecordLifecycleUpgrade(t *testing.T) {
 	}
 	type object struct{ Name, Schema, Table string }
 	objects, e := pgx.CollectRows(rows, pgx.RowToStructByPos[object])
-	if e != nil || len(objects) != 20 { // with the Plan 45 file objects
+	if e != nil || len(objects) != 23 { // includes files, activities and notes
 		t.Fatalf("record objects %d: %v", len(objects), e)
-	}
-	columns := func(rel string) []string {
-		r, e := p.Query(ctx, "SELECT attname||' '||format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum", rel)
-		if e != nil {
-			t.Fatal(e)
-		}
-		out, e := pgx.CollectRows(r, pgx.RowTo[string])
-		if e != nil {
-			t.Fatal(e)
-		}
-		return out
 	}
 	for _, o := range objects {
 		live, bin := pgx.Identifier{o.Schema, o.Table}.Sanitize(), pgx.Identifier{"sc_bin", o.Table}.Sanitize()
-		want := append(columns(live), "deleted_date timestamp with time zone", "deleted_by_id character varying(18)", "delete_root character varying(18)", "restore_links jsonb")
-		// Plan 54 appends currency_iso_code to live and bin tables of upgraded
-		// tenants, so positions differ; the bin copy names its columns.
-		got := columns(bin)
-		sort.Strings(got)
-		sort.Strings(want)
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("%s bin columns %v, want %v", o.Name, got, want)
-		}
+		assertBinColumns(t, p, live, bin)
 		var fks []string
 		if e = p.QueryRow(ctx, "SELECT coalesce(array_agg(pg_get_constraintdef(oid) ORDER BY 1) FILTER(WHERE contype IN ('f','u','c')),'{}') FROM pg_constraint WHERE conrelid=$1::regclass", bin).Scan(&fks); e != nil {
 			t.Fatal(e)
@@ -182,5 +164,30 @@ func TestRecordLifecycleUpgrade(t *testing.T) {
 	var left int
 	if e = p.QueryRow(ctx, "SELECT count(*) FROM sc_bin.accounts WHERE tenant_id='gone'").Scan(&left); e != nil || left != 0 {
 		t.Fatalf("bin rows after tenant delete %d: %v", left, e)
+	}
+}
+
+func assertBinColumns(t *testing.T, p *pgxpool.Pool, live, bin string) {
+	t.Helper()
+	ctx := t.Context()
+	columns := func(rel string) []string {
+		r, e := p.Query(ctx, "SELECT attname||' '||format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum", rel)
+		if e != nil {
+			t.Fatal(e)
+		}
+		out, e := pgx.CollectRows(r, pgx.RowTo[string])
+		if e != nil {
+			t.Fatal(e)
+		}
+		return out
+	}
+	want := append(columns(live), "deleted_date timestamp with time zone", "deleted_by_id character varying(18)", "delete_root character varying(18)", "restore_links jsonb")
+	// Plan 54 appends currency_iso_code to live and bin tables of upgraded
+	// tenants, so positions differ; the bin copy names its columns.
+	got := columns(bin)
+	sort.Strings(got)
+	sort.Strings(want)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s bin columns %v, want %v", live, got, want)
 	}
 }

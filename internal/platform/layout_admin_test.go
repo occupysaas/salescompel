@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -123,7 +124,11 @@ func TestLayoutWriteRevisionsAndRollback(t *testing.T) {
 		}
 	}
 	listed, e := s.Layouts(ctx, p.Tenant, "")
-	if e != nil || len(listed) != 10 || listed[0].Name != "Account Layout" || listed[1].Name != "Alpha layout" || listed[2].Name != "Z layout" || listed[3].Object != "Campaign" || listed[4].Object != "Contact" || listed[5].Object != "Lead" || listed[6].Object != "Opportunity" || listed[7].Object != "Pricebook2" || listed[8].Object != "Product2" || listed[9].Object != "Quote" || len(listed[2].Profiles) != 0 || len(listed[1].Profiles) != 1 {
+	var names []string
+	for _, l := range listed {
+		names = append(names, l.Name)
+	}
+	if e != nil || !slices.Equal(names, []string{"Account Layout", "Alpha layout", "Z layout", "Campaign Layout", "Contact Layout", "Event Layout", "Lead Layout", "Note Layout", "Opportunity Layout", "Price Book Layout", "Product Layout", "Quote Layout", "Task Layout"}) || len(listed[2].Profiles) != 0 || len(listed[1].Profiles) != 1 {
 		t.Fatalf("sorted layouts and reassignment: %#v %v", listed, e)
 	}
 	before = revision()
@@ -182,7 +187,7 @@ func TestOAuthAppBeforeLayoutCatalog(t *testing.T) {
 				}
 			}
 			layouts, e := s.Layouts(ctx, tenant, "")
-			if e != nil || len(layouts) != 8 {
+			if e != nil || len(layouts) != 11 {
 				t.Fatalf("default layouts after OAuth-app-first setup: %#v %v", layouts, e)
 			}
 			for object, label := range map[string]string{"Account": "Account", "Contact": "Contact", "Opportunity": "Opportunity", "Product2": "Product", "Pricebook2": "Price Book", "Quote": "Quote"} {

@@ -2,6 +2,8 @@
 
 Issue: [#30](https://github.com/occupysaas/salescompel/issues/30)
 
+Plan 40 is implemented on branch `plan-40-activities-notes`, pending CI and maintainer merge. Plan 52 ([#59](https://github.com/occupysaas/salescompel/issues/59)) becomes unblocked when Plan 40 merges. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
+
 ## Track and dependencies
 
 - **Track:** C — CRM objects (independent). It ignores the track's one-at-a-time rule and doesn't count toward it.

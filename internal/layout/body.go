@@ -67,6 +67,12 @@ func DefaultBody(object string) Body {
 			section("Address Information", 2, "BillingName", "BillingAddress", "ShippingName", "ShippingAddress", "QuoteToName", "QuoteToAddress", "AdditionalName", "AdditionalAddress"),
 		}
 		b.Related = []RelatedList{{Relationship: "QuoteLineItems", Columns: []string{"Product2Id", "Quantity", "UnitPrice", "Discount", "TotalPrice"}, Sort: "LineNumber", Limit: 5}}
+	case "Task":
+		b.Detail = []Section{section("Task Information", 2, "Subject", "OwnerId", "WhoId", "WhatId", "ActivityDate", "Status", "Priority", "Description")}
+	case "Event":
+		b.Detail = []Section{section("Event Information", 2, "Subject", "OwnerId", "WhoId", "WhatId", "Location", "StartDateTime", "EndDateTime", "IsAllDayEvent", "ShowAs", "Description")}
+	case "Note":
+		b.Detail = []Section{section("Note Information", 2, "Title", "ParentId", "OwnerId", "IsPrivate", "Body")}
 	case "Campaign":
 		b.Detail = []Section{section("Campaign Information", 2, "Name", "OwnerId", "ParentId", "Type", "Status", "IsActive", "StartDate", "EndDate", "ExpectedRevenue", "BudgetedCost", "ActualCost", "ExpectedResponse", "NumberSent", "Description"), section("Campaign Totals", 2, "NumberOfLeads", "NumberOfConvertedLeads", "NumberOfContacts", "NumberOfResponses", "NumberOfOpportunities", "NumberOfWonOpportunities", "AmountAllOpportunities", "AmountWonOpportunities")}
 		b.Related = []RelatedList{

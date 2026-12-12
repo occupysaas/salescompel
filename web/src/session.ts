@@ -10,6 +10,14 @@ type EndReason = 'expired' | 'signedOut';
 let token = '';
 let expiresAt = 0;
 let user: SessionUser | null = null;
+export function sessionDateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions = {}) {
+  try {
+    return new Intl.DateTimeFormat(locale, { timeZone: user?.timeZone || undefined, ...options });
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return new Intl.DateTimeFormat(locale, options);
+  }
+}
 let initialized = false;
 let generation = 0;
 let signingOut = 0;

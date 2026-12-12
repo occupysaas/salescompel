@@ -367,5 +367,17 @@
   "notes.note": "Notiz",
   "notes.attachment": "Anhang",
   "notes.download": "{name} herunterladen",
-  "notes.noteError": "Der Notiztext konnte nicht geladen werden."
+  "notes.noteError": "Der Notiztext konnte nicht geladen werden.",
+  "activity.open": "Offene Aktivitäten",
+  "activity.history": "Aktivitätsverlauf",
+  "activity.task": "Neue Aufgabe",
+  "activity.call": "Anruf protokollieren",
+  "activity.event": "Neuer Termin",
+  "activity.subject": "Betreff",
+  "activity.who": "Name",
+  "activity.what": "Bezug zu",
+  "activity.date": "Fälligkeit / Beginn",
+  "activity.status": "Status / Dauer (Min.)",
+  "activity.empty": "Keine Aktivitäten.",
+  "activity.lookupType": "Objekttyp für {field}"
 }

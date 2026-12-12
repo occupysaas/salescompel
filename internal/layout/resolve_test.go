@@ -159,20 +159,22 @@ func TestGeneratedLayoutForNewCustomObject(t *testing.T) {
 	// Attachments and links are children of every record object; they are
 	// left out of generated layouts.
 	rels := slices.DeleteFunc(s.ChildRelationships(parent.Name), func(r metadata.ChildRelationship) bool { return metadata.IsFileObject(r.ChildSObject) })
-	if len(rels) != 1 || len(got.Body.Related) != 1 {
+	if len(rels) != 4 || len(got.Body.Related) != len(rels) {
 		t.Fatal(rels, got)
 	}
-	child, _ := s.Object(rels[0].ChildSObject)
-	name := ""
-	for _, f := range child.Fields {
-		if f.NameField {
-			name = f.Name
-			break
+	for i, rel := range rels {
+		child, _ := s.Object(rel.ChildSObject)
+		name := ""
+		for _, f := range child.Fields {
+			if f.NameField {
+				name = f.Name
+				break
+			}
 		}
-	}
-	r := got.Body.Related[0]
-	if r.Relationship != rels[0].RelationshipName || !reflect.DeepEqual(r.Columns, []string{name}) || r.Sort != name || r.Limit != 5 {
-		t.Fatal(r)
+		r := got.Body.Related[i]
+		if r.Relationship != rel.RelationshipName || !reflect.DeepEqual(r.Columns, []string{name}) || r.Sort != name || r.Limit != 5 {
+			t.Fatal(r)
+		}
 	}
 	if e = layout.Validate(s, parent.Name, got.Body); e != nil {
 		t.Fatal(e)

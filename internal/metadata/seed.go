@@ -110,6 +110,7 @@ func StandardObjects() []Object {
 	objects = append(objects, ProductObjects()...)
 	objects = append(objects, CampaignObjects()...)
 	objects = append(objects, QuoteObjects()...)
+	objects = append(objects, ActivityObjects()...)
 	objects = append(objects, FileObjects()...)
 	for i := range objects {
 		objects[i].Fields = withAuditFields(objects[i].Fields)
@@ -215,6 +216,7 @@ var seededProfiles = []struct {
 // value says whether Standard User may also write them (D39-03).
 var seededGrants = map[string]bool{
 	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true,
+	"Task": true, "Event": true, "Note": true,
 	"Quote": true, "QuoteLineItem": true,
 	"Campaign": true, "CampaignMember": true, "CampaignMemberStatus": true,
 	"Product2": false, "Pricebook2": false, "PricebookEntry": false,

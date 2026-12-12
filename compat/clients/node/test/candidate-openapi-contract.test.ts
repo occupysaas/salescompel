@@ -129,6 +129,17 @@ test("candidateContractProvenance", async () => {
       continue;
     }
     if (
+      /^\/services\/data\/v65\.0\/sobjects\/(?:Task|Event|Note)(?:\/describe|\/\{recordId\})?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(
+        d.paths[path][method]["x-source"],
+        "docs/compat/plan-40-activities-notes.md",
+      );
+      continue;
+    }
+    if (
       /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
         path,
       )

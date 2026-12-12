@@ -66,22 +66,37 @@ var polymorphicFields = map[string]bool{
 // Polymorphic reports whether field of object can point at several objects.
 func Polymorphic(object, field string) bool {
 	_, ok := polymorphicFields[object+"."+field]
-	return ok
+	return ok || NameTraversable(object, field)
 }
 
-// resolvePolymorphic sets the targets of the polymorphic lookups: every
-// record object that can own files (not the file objects, not history),
-// plus User where a user can be linked.
+// resolvePolymorphic includes tenant-defined record types in file, activity and note lookups.
 func resolvePolymorphic(objects []Object) {
-	var targets []string
+	var targets, what, parents []string
 	for _, o := range objects {
-		if Recyclable(o) && !IsFileObject(o.Name) && o.Name != "OpportunityHistory" && o.Prefix != "" {
+		if ActivityTarget(o) {
+			what = append(what, o.Name)
+		}
+		if NoteParent(o) {
+			parents = append(parents, o.Name)
+		}
+		if Recyclable(o) && !IsFileObject(o.Name) && o.Name != "Note" && o.Name != "OpportunityHistory" && o.Prefix != "" {
 			targets = append(targets, o.Name)
 		}
 	}
 	for i := range objects {
 		for j := range objects[i].Fields {
 			f := &objects[i].Fields[j]
+			if NameTraversable(objects[i].Name, f.Name) {
+				switch f.Name {
+				case "WhoId":
+					f.ReferenceTo = slices.Clone(WhoTargets)
+				case "WhatId":
+					f.ReferenceTo = slices.Clone(what)
+				case "ParentId":
+					f.ReferenceTo = slices.Clone(parents)
+				}
+				continue
+			}
 			user, ok := polymorphicFields[objects[i].Name+"."+f.Name]
 			if !ok {
 				continue
