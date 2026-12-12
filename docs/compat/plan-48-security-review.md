@@ -193,6 +193,32 @@ request.
 | G48-13 | A deleted Bulk job stops counting (D32-45), so a client that deletes its finished or aborted jobs gets that part of the daily Bulk allowance back. Each create, abort and delete uses the API allowance, except with a web client token (G48-02), where only the user throttle holds it | Count from `sc_bulk.job_events`, if the allowance has to hold against a tenant's own users |
 | G48-14 | What Salesforce answers to a multipart Bulk create with a second `job` part was not observed (F48-28) | Send one to an authorized org |
 
+## Oldest layouts
+
+Migration 1 (`adopt` in `internal/migration/v1.go`, with `legacy.Install`,
+`EnsureCatalog` and `ValidateIdentity`) takes over a database without row
+security that holds these tables and no others. The layouts of the known
+catalog versions are:
+
+| Part | Layouts |
+| --- | --- |
+| Base tables (all five) | No catalog row, with `accounts` and `contacts` empty; catalog version 1 (custom text columns of 255 characters, no canonical key); version 2 (80 characters); version 3 (80 characters and the canonical key) |
+| Identity tables | None of the eight; all eight with `users` lacking `auth_version`; all eight complete |
+
+`TestOldestSchemaUpgradeMatchesFresh` builds each of the 12 combinations with
+plain SQL, puts rows of two tenants into it, runs every migration and compares
+the schema and the catalog row with a fresh install. Result on 2026-12-12: no
+difference, so the list of allowed differences is empty; every old value is
+kept, except the catalog row, which migration 1 replaces. Values it cannot
+carry over (over 80 characters, blank or colliding keys, records without a
+catalog row) stop the upgrade without a change
+(`TestOldestSchemaUpgradeRefusals`).
+
+Migration 1 checks tables, columns and constraint definitions. It does not
+check indexes, most constraint names, or extra views, functions and triggers,
+so a database changed by hand in one of these can be accepted and stay unlike
+a fresh install.
+
 ## Operator guide
 
 Filled in Task 17.
