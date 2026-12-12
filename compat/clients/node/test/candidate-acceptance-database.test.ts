@@ -351,7 +351,28 @@ test("quarantine expressions are passed verbatim to Go and both browser commands
     SC_PLAYWRIGHT_SKIP: re,
   });
   assert.deepEqual(selection.goPackages, [soql, platform]);
-  assert.deepEqual(readSelection({ SC_GO_PACKAGES: "" }).goPackages, []);
+  for (const blank of ["", "   ", " \t\n"]) {
+    assert.deepEqual(
+      readSelection({
+        SC_GO_PACKAGES: blank,
+        SC_GO_SKIP: blank,
+        SC_PLAYWRIGHT_SKIP: blank,
+      }),
+      readSelection({}),
+    );
+    const blanked = readSelection({ SC_GO_PACKAGES: blank });
+    assert.equal(blanked.goPackages, undefined);
+    assert.deepEqual(
+      databaseTestArgs([soql], blanked.goSkip),
+      databaseTestArgs([soql]),
+    );
+    assert.deepEqual(playwrightArgs([], blanked.playwrightSkip), [
+      "--prefix",
+      "web",
+      "run",
+      "test:e2e",
+    ]);
+  }
   assert.deepEqual(databaseTestArgs([soql], selection.goSkip).slice(-3), [
     "-skip",
     skip,

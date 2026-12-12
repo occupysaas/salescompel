@@ -9,11 +9,16 @@ export interface Selection {
   playwrightSkip?: string;
 }
 
+// An empty or whitespace-only variable means unset.
+function present(value: string | undefined) {
+  return value?.trim() ? value : undefined;
+}
+
 export function readSelection(env: NodeJS.ProcessEnv): Selection {
   return {
-    goPackages: env.SC_GO_PACKAGES?.split(/\s+/).filter(Boolean),
-    goSkip: env.SC_GO_SKIP,
-    playwrightSkip: env.SC_PLAYWRIGHT_SKIP,
+    goPackages: present(env.SC_GO_PACKAGES)?.split(/\s+/).filter(Boolean),
+    goSkip: present(env.SC_GO_SKIP),
+    playwrightSkip: present(env.SC_PLAYWRIGHT_SKIP),
   };
 }
 
