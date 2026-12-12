@@ -86,7 +86,7 @@ func campaignStatusBefore(ctx context.Context, db database, p Principal, op, id 
 	}
 	if label, ok := data["Label"].(string); ok && label != s.label {
 		var duplicate bool
-		err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2 AND lower(label)=lower($3) AND id<>$4)", p.Tenant, s.campaign, label, id).Scan(&duplicate)
+		err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.campaign_member_statuses WHERE tenant_id=$1 AND campaign_id=$2 AND lower(label COLLATE pg_c_utf8)=lower($3 COLLATE pg_c_utf8) AND id<>$4)", p.Tenant, s.campaign, label, id).Scan(&duplicate)
 		if err != nil {
 			return dbError(err)
 		}

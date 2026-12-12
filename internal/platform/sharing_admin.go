@@ -115,7 +115,7 @@ func (s *Store) SetDefaultAccess(ctx context.Context, tenant, object, access str
 // groupID accepts a Group ID or a Regular group's developer name.
 func groupID(ctx context.Context, tx pgx.Tx, tenant, v string) (string, error) {
 	var id string
-	e := tx.QueryRow(ctx, `SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND (id=$2 OR (type='Regular' AND lower(developer_name)=lower($2)))`, tenant, v).Scan(&id)
+	e := tx.QueryRow(ctx, `SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND (id=$2 OR (type='Regular' AND lower(developer_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)))`, tenant, v).Scan(&id)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "", fmt.Errorf("unknown group %q", v)
 	}

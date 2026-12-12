@@ -33,7 +33,7 @@ All six dimensions remain unobserved in Plan 14. Selecting a default does not fi
 | Other-record update uniqueness | Gap: same canonical uniqueness; conflicting update returns DUPLICATE_VALUE without changing records. |
 | Same-record spelling edits | Gap: ordinary PATCH may change spelling; upsert update cannot. |
 
-Other open gaps are Unicode beyond the finite vectors and other locales; dynamic external-ID fields (Plan 27); HTTP statuses where only client codes were observed; exact reference malformed-ID behavior; text ordering collation and reference tie order; text equality where simple mapping differs from Salesforce; Composite URLs with short IDs or noncanonical names; and release-history reconciliation of `winter23-query-cursor-retention` and `release-content-unavailable`. The latter retain their recorded status and move to certification under roadmap rule M1R.
+Other open gaps are Unicode beyond the finite vectors and other locales; dynamic external-ID fields (Plan 27); HTTP statuses where only client codes were observed; exact reference malformed-ID behavior; reference tie order; text equality where simple mapping differs from Salesforce; Composite URLs with short IDs or noncanonical names; and release-history reconciliation of `winter23-query-cursor-retention` and `release-content-unavailable`. The latter retain their recorded status and move to certification under roadmap rule M1R.
 
 The [Plan 29 decision table](../superpowers/specs/2026-11-04-plan-25-foundation-decisions-design.md#decisions-recorded-for-plan-29) records paging defaults. This delivery does not add locators, batch headers, or LIMIT above 2,000. The experimental `internal/compat/externalid` package remains an experiment.
 
@@ -81,3 +81,17 @@ A fresh whole-change review found no actionable issues. The specific Plan 11 bod
 
 
 The serialization choice deliberately differs from Plan 9's timing-dependent losing-upsert error: equivalent concurrent upserts succeed in sequence while preserving one record. Ordinary POST contention still uses the database uniqueness constraint. No live Salesforce org, credentials, private capture or external communication was used. Historical contracts, profiles, observations, reference OpenAPI, CLEAN_ROOM.md and the experimental external-ID package remain byte-identical to the protected baseline.
+
+## Text ordering (#64, 2026-12-12)
+
+The reference org sorted 30 Account names with `ORDER BY Name`: ASCII letters
+ignore case, and every other character compares by code point, so `Æther`,
+`Émile`, `Ölberg`, `ß`, `éclair`, `Ωmega` and `日本` follow `Zz` in that order,
+and `É` does not fold to `é`. SOQL text `ORDER BY` now sorts on
+`lower(col COLLATE "C") COLLATE "C"`, which reproduces that order on any
+database collation. Remaining differences, kept as gaps: the org put `_under`
+before `-dash` and digits, where byte order puts `_` after digits; and the
+relative order of values equal after ASCII folding (`apple`, `Apple`, `APPLE`),
+which the org left arbitrary and SalesCompel breaks by Id. The duplicate-name
+checks for campaign member statuses, permission sets, roles and groups fold
+case with `pg_c_utf8`, like SOQL equality.
