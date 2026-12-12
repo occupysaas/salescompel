@@ -97,6 +97,7 @@
   "oauth.notice": "Autorisez cette application à utiliser les permissions indiquées ci-dessus.",
   "oauth.failure": "Connexion impossible. Vérifiez vos identifiants et réessayez.",
   "oauth.invalid": "Cette demande d’autorisation est invalide ou a expiré.",
+  "oauth.throttled": "Trop de demandes de connexion. Patientez un instant et réessayez.",
   "oauth.scope.api": "Accéder à vos enregistrements et à vos informations d’identité.",
   "oauth.scope.full": "Accès complet à vos enregistrements et à vos informations d’identité.",
   "oauth.scope.id": "Lire vos informations d’identité.",

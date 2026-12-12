@@ -97,6 +97,7 @@
   "oauth.notice": "Allow this application to use the permissions listed above.",
   "oauth.failure": "Unable to sign in. Check your credentials and try again.",
   "oauth.invalid": "This authorization request is invalid or has expired.",
+  "oauth.throttled": "Too many sign-in requests. Wait a moment and try again.",
   "oauth.scope.api": "Access your records and identity information.",
   "oauth.scope.full": "Full access to your records and identity information.",
   "oauth.scope.id": "Read your identity information.",

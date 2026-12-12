@@ -176,8 +176,9 @@ the named task and nothing else.
    `GET` stores an authorization request per call), the token, revoke and
    introspect endpoints, and `/candidate/session/token` and `logout` (their
    cookie is the refresh token itself, looked up on every call). Not
-   counted: discovery, `authorize.css`, session start, and the session
-   callback, which checks a signature before any lookup. `--auth-rate` 300
+   counted: discovery, `authorize.css` and session start. The session
+   callback was exempt in the first version of this plan; it is counted,
+   because session start signs a cookie for anyone (D48-20). `--auth-rate` 300
    per minute per client address with a burst of 100; `--user-rate` 50 per
    second per user with a burst of 100. The address rate is set for an
    office behind one address signing in at the same time, not for guessing:
@@ -499,8 +500,8 @@ limiter), `--auth-burst` (default 100) and `--trusted-proxy`; the key cap is
   answered as today again; a refused `POST` to authorize is byte-identical
   for an existing and a missing username; with the bucket empty, `GET` authorize and
   `/candidate/session/token` from that address are refused the same way and
-  no `oauth_requests` row is written; discovery, `authorize.css`, session
-  start and session callback are never refused; with a
+  no `oauth_requests` row is written; discovery, `authorize.css` and
+  session start are never refused, and the session callback is (D48-20); with a
   nil limiter nothing changes (the existing tests).
 - [ ] **Step 3:** Implement. **Step 4:** Run both test files and the
   existing OAuth and session tests. Expected: PASS.

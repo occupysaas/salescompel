@@ -29,6 +29,9 @@ func servePreAuth(s *Store, o Options, w http.ResponseWriter, r *http.Request, r
 			defer cancel()
 			r = r.WithContext(ctx)
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+			if o.refuseAuth(w, r, requestPath) {
+				return true
+			}
 			oauth(s, o, w, r)
 			return true
 		}

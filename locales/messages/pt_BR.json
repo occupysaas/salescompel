@@ -97,6 +97,7 @@
   "oauth.notice": "Permita que este aplicativo use as permissões listadas acima.",
   "oauth.failure": "Não foi possível entrar. Verifique suas credenciais e tente novamente.",
   "oauth.invalid": "Esta solicitação de autorização é inválida ou expirou.",
+  "oauth.throttled": "Muitas solicitações de acesso. Aguarde um momento e tente novamente.",
   "oauth.scope.api": "Acessar seus registros e informações de identidade.",
   "oauth.scope.full": "Acesso completo aos seus registros e informações de identidade.",
   "oauth.scope.id": "Ler suas informações de identidade.",

@@ -94,6 +94,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			panic("session request key: " + err.Error())
 		}
 	}
+	o.throttleLog = newThrottleLog(o.now)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.

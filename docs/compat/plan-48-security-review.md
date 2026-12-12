@@ -166,6 +166,7 @@ request.
 | D48-17 | No org observation: none is authorized, and exhausting an org's allowance would stop its other clients | Task 1 |
 | D48-18 | The daily allowance keeps its UTC day (D30-26) instead of the documented rolling 24 hours, and has no overshoot: a rolling window needs per-request history, which the counter of D48-05 does not keep | Task 1 (C2, C2a) |
 | D48-19 | A Bulk ingest row may have 131,072 characters in a field, 400,000 characters and 5,000 fields in all, and the header 32,000 characters. The numbers are documented (f3 and the Bulk API guide's page on preparing CSV files, both through a search summary on 2026-12-12; the pages were not opened again for this). That a larger row fails the whole job before any row runs, and the message, are assumed (G48-08) | Task 4 (F48-16) |
+| D48-20 | The address throttle holds every pre-auth route except discovery, `authorize.css` and session start, so a new one is throttled unless someone decides otherwise. The session callback is held too, unlike Decision 8 of the plan first said: session start signs a cookie for anyone, and with it each callback costs a lookup. A trusted range must hold proxies only, and `/0` is refused. An `X-Forwarded-For` entry has to be a bare address: one with a port, or anything else, counts as malformed and the proxy's own address is used. Refusals log at most a burst of ten lines and then one per second, without address or user | Task 7 |
 
 ## Gaps
 

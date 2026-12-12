@@ -97,6 +97,7 @@
   "oauth.notice": "Erlauben Sie dieser Anwendung, die oben aufgeführten Berechtigungen zu verwenden.",
   "oauth.failure": "Anmeldung fehlgeschlagen. Prüfen Sie Ihre Anmeldedaten und versuchen Sie es erneut.",
   "oauth.invalid": "Diese Autorisierungsanfrage ist ungültig oder abgelaufen.",
+  "oauth.throttled": "Zu viele Anmeldeanfragen. Warten Sie einen Moment und versuchen Sie es erneut.",
   "oauth.scope.api": "Auf Ihre Datensätze und Identitätsinformationen zugreifen.",
   "oauth.scope.full": "Vollzugriff auf Ihre Datensätze und Identitätsinformationen.",
   "oauth.scope.id": "Ihre Identitätsinformationen lesen.",
