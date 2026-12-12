@@ -11,10 +11,8 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plan 49 (two-tier CI and release pipeline) merged on 2026-12-12 ([#104](https://github.com/occupysaas/salescompel/pull/104), closing [#39](https://github.com/occupysaas/salescompel/issues/39); CI run [48980882932](https://github.com/occupysaas/salescompel/actions/runs/48980882932)). Code now reaches `main` only through a pull request that passes `gate`. The first release waits for Plans 48 and 50.
-After merge, code reaches `main` only through a PR that passes `gate`.
-The maintainer may push docs-only changes directly. The first release waits
-for Plans 48 and 50. See the [pipeline record](../compat/plan-49-release-pipeline.md).
+Plan 49 (two-tier CI and release pipeline) merged on 2026-12-12 ([#104](https://github.com/occupysaas/salescompel/pull/104), closing [#39](https://github.com/occupysaas/salescompel/issues/39); CI run [48980882932](https://github.com/occupysaas/salescompel/actions/runs/48980882932)). Code now reaches `main` only through a pull request that passes `gate`. The maintainer may still push docs-only changes directly. The first release
+waits for Plans 48 and 50. See the [pipeline record](../compat/plan-49-release-pipeline.md).
 
 Plans 31, 33, 34 and 36 have landed. Plan 30 has landed (merged in [#67](https://github.com/occupysaas/salescompel/pull/67), closing [#20](https://github.com/occupysaas/salescompel/issues/20)); its [compatibility record](../compat/plan-30-record-lifecycle.md) holds the decisions, gaps and operator guide. Plan 32 (Bulk API 2.0) has landed (merged in [#68](https://github.com/occupysaas/salescompel/pull/68), closing [#22](https://github.com/occupysaas/salescompel/issues/22)); its [compatibility record](../compat/plan-32-bulk-api.md) holds the decisions, gaps and operator guide. Plans 45 and 46 follow Plan 32 and the dry run in track D; this note does not change any claim. Plan 35 is claimed by the maintainer and in progress on branch `plan-35-metadata-subset`; its [compatibility record](../compat/plan-35-metadata-subset.md) holds the observation. Plan 44 is implemented on branch `plan-44-dry-run-report`, pending CI and maintainer merge; its [compatibility record](../compat/plan-44-dry-run-report.md) holds the decisions and gaps.
 Plans **37**, **38**, **40** and **42** become unblocked by Plan 36 once
