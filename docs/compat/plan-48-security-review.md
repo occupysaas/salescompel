@@ -151,7 +151,7 @@ request.
 | D48-02 | Low and medium findings are recorded when found; critical and high only with their fix, or in a private advisory if the maintainer moves one there | Decision 2 |
 | D48-03 | The severity scale above | Decision 3 |
 | D48-04 | A request whose count fails answers `503 SERVER_UNAVAILABLE` | Decision 4 |
-| D48-05 | The request counter has 16 rows per tenant and day, one picked at random, summed on read. D30-27 becomes "never decreases for requests sent one after another" | Decision 5 |
+| D48-05 | The request counter has 16 rows per tenant and day, one picked at random, summed on read. D30-27 becomes "never decreases for requests sent one after another". The total is exact, but requests that overlap may not see each other, so once the allowance is enforced as many as overlap at the maximum can pass it together | Decision 5 |
 | D48-06 | Requests made with the web app client's token are neither counted nor refused by the daily allowance; scripting with such a token is held by the per-user throttle only (G48-02) | Decision 6 |
 | D48-07 | Throttle answers: 429 with `Retry-After`; `REQUEST_LIMIT_EXCEEDED` under `/services/`; `temporarily_unavailable` on the OAuth endpoints; the existing error page or object on authorize and the session routes; a SOAP fault on SOAP | Decision 7 |
 | D48-08 | Throttle scope and defaults: by client address on the unauthenticated routes that check a credential or store a row, 300 per minute with a burst of 100; by user after authentication, 50 per second with a burst of 100; both on by default, `0` turns one off | Decision 8 |
@@ -164,7 +164,7 @@ request.
 | D48-15 | Size: 17 tasks | Decision 15 |
 | D48-16 | `Principal.Client` marks the web app and is used for counting only; whether API Enabled uses it is lead L11 | Decision 16 |
 | D48-17 | No org observation: none is authorized, and exhausting an org's allowance would stop its other clients | Task 1 |
-| D48-18 | The daily allowance keeps its UTC day (D30-26) instead of the documented rolling 24 hours, and has no overshoot: a rolling window needs per-request history, which the counter of D48-05 does not keep | Task 1 (C2, C2a) |
+| D48-18 | The daily allowance keeps its UTC day (D30-26) instead of the documented rolling 24 hours, and has no overshoot by design, only that of overlapping requests (D48-05): a rolling window needs per-request history, which the counter of D48-05 does not keep | Task 1 (C2, C2a) |
 | D48-19 | A Bulk ingest row may have 131,072 characters in a field, 400,000 characters and 5,000 fields in all, and the header 32,000 characters. The numbers are documented (f3 and the Bulk API guide's page on preparing CSV files, both through a search summary on 2026-12-12; the pages were not opened again for this). That a larger row fails the whole job before any row runs, and the message, are assumed (G48-08) | Task 4 (F48-16) |
 | D48-20 | The address throttle holds every pre-auth route except discovery, `authorize.css` and session start, so a new one is throttled unless someone decides otherwise. The session callback is held too, unlike Decision 8 of the plan first said: session start signs a cookie for anyone, and with it each callback costs a lookup. A trusted range must hold proxies only, and `/0` is refused. An `X-Forwarded-For` entry has to be a bare address: one with a port, or anything else, counts as malformed and the proxy's own address is used. Refusals log at most a burst of ten lines and then one per second, without address or user | Task 7 |
 | D48-21 | `GET` authorize refuses a `state` over 2,048 characters with a redirect carrying `error=invalid_request` and the caller's `state`. The number is the candidate's own; what Salesforce accepts was not looked up (assumed, G48-09). A scope named twice is stored, and returned with the token, once | Task 4 (F48-07) |
@@ -178,12 +178,13 @@ request.
 | G48-02 | Any user can obtain a web client token without the app, and requests with it escape the daily allowance (D48-06) | A marker the app alone can present |
 | G48-03 | Throttles are per `serve` process; several processes multiply the rates (D48-10) | A shared throttle store |
 | G48-04 | No concurrent-request cap per tenant (C4a) and no throttle on failed bearer-token or SOAP session lookups (D48-12) | Revisit if the review shows a high cost |
-| G48-05 | The daily API allowance is a UTC day without overshoot; Salesforce documents a rolling 24 hours and a bounded overshoot for paid orgs (D48-18) | A windowed counter, if a client depends on the difference |
+| G48-05 | The daily API allowance is a UTC day without a deliberate overshoot (requests that overlap at the maximum can pass it, D48-05); Salesforce documents a rolling 24 hours and a bounded overshoot for paid orgs (D48-18) | A windowed counter, if a client depends on the difference |
 | G48-06 | `npm audit --omit=dev` in `web/` and `compat/clients/node/` was not run: the audit endpoint was not reachable from the review environment | Run both before the plan's pull request, or in CI (D48-13) |
 | G48-07 | An upsert whose external ID matches only records the caller cannot read answers `DUPLICATE_VALUE` (D34-29, G34-10), so the caller learns that the key exists. For a unique field a plain create tells the same | The reference behaviour is not documented: observe it on an authorized org |
 | G48-08 | What Salesforce answers to a Bulk API 2.0 row over the limits of D48-19 was not observed: a failed row or a failed job, and the text | Upload one to an authorized org |
 | G48-09 | The longest `state` Salesforce accepts was not looked up or observed, so a client with a longer one than D48-21 allows is refused here | Look it up, or observe it in an authorized org |
 | G48-10 | The first use of the app's global search sends two describe calls per searchable object at once. With about 50 such objects that can pass the user burst of 100 and show a failed search once (read from the code, not measured) | Weigh in Task 15: fewer calls at once, or a retry after `Retry-After` |
+| G48-11 | Nothing deletes the request counts of past days, and a tenant now gets up to 16 small rows a day instead of one (D48-05) | Delete old days, if the table ever matters |
 
 ## Operator guide
 

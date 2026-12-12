@@ -4,15 +4,23 @@ import (
 	"context"
 	"errors"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 )
+
+// usageShards is the number of rows that hold one tenant's count of a day, as
+// the check on sc_setup.api_usage.shard (migration "usage limits").
+const usageShards = 16
 
 // countRequest counts one authenticated API request for the tenant's current
 // UTC day and returns today's count including this request and the tenant's
 // daily maximum (D30-26, D30-27). It is one upsert statement in its own short
 // transaction, so concurrent requests never lose a count and a request that
-// later rolls back is still counted.
+// later rolls back is still counted. The count goes to a random one of
+// usageShards rows (D48-05): the total is exact, but a request does not see
+// requests counted at the same moment in another row, so the returned count
+// is sure to grow only between requests of one day sent one after another.
 func countRequest(ctx context.Context, s *Store, tenant string) (used, max int64, err error) {
 	return countRequests(ctx, s, tenant, 1)
 }
@@ -32,9 +40,10 @@ func countRequests(ctx context.Context, s *Store, tenant string, n int64) (used,
 		return 0, 0, err
 	}
 	err = tx.QueryRow(ctx, `WITH u AS (
-		INSERT INTO sc_setup.api_usage(tenant_id,day,requests) VALUES($1,(now() AT TIME ZONE 'utc')::date,$2)
-		ON CONFLICT (tenant_id,day) DO UPDATE SET requests=sc_setup.api_usage.requests+$2 RETURNING requests)
-		SELECT u.requests,(SELECT daily_api_requests FROM sc_catalog.settings WHERE tenant_id=$1) FROM u`, tenant, n).Scan(&used, &max)
+		INSERT INTO sc_setup.api_usage(tenant_id,day,shard,requests) VALUES($1,(now() AT TIME ZONE 'utc')::date,$3,$2)
+		ON CONFLICT (tenant_id,day,shard) DO UPDATE SET requests=sc_setup.api_usage.requests+$2 RETURNING day,requests)
+		SELECT u.requests+(SELECT coalesce(sum(o.requests),0) FROM sc_setup.api_usage o WHERE o.tenant_id=$1 AND o.day=u.day AND o.shard<>$3)::bigint,
+		(SELECT daily_api_requests FROM sc_catalog.settings WHERE tenant_id=$1) FROM u`, tenant, n, rand.IntN(usageShards)).Scan(&used, &max)
 	if err != nil {
 		return 0, 0, err
 	}

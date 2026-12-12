@@ -31,16 +31,22 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		if len(args) != 2 || args[1] != "set" {
 			return errors.New("org set accepts environment variables only")
 		}
-		daily := 0
-		if v := os.Getenv("SALESCOMPEL_DAILY_API_REQUESTS"); v != "" {
+		d := metadata.OrgDefaults{TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE")}
+		for _, limit := range []struct {
+			name string
+			to   *int
+		}{{"SALESCOMPEL_DAILY_API_REQUESTS", &d.DailyAPIRequests}, {"SALESCOMPEL_DAILY_BULK_BATCHES", &d.DailyBulkBatches}, {"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", &d.DailyBulkQueryJobs}} {
+			v := os.Getenv(limit.name)
+			if v == "" {
+				continue
+			}
 			n, e := strconv.ParseInt(v, 10, 32)
 			if e != nil || n <= 0 {
-				return errors.New("SALESCOMPEL_DAILY_API_REQUESTS must be a positive integer below 2147483648")
+				return errors.New(limit.name + " must be a positive integer below 2147483648")
 			}
-			daily = int(n)
+			*limit.to = int(n)
 		}
-		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), metadata.OrgDefaults{
-			TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE"), DailyAPIRequests: daily})
+		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), d)
 	}
 	if args[0] == "user" {
 		if len(args) != 2 {
