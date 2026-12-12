@@ -243,6 +243,8 @@ Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian P
 
 Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite/tree/{sObject}`). One API call creates up to 200 records across five object types and five levels using ordinary create permissions. Results list parents before children in breadth-first order, and a failed create rolls back every root and child. Acceptance covers nested writes, rollback and both file and plan imports with `sf data import tree`. Merged in #77; [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). [Decisions, gaps and evidence](../../compat/plan-56-composite-tree.md).
 
+Implementation record, 2026-12-11: Plan 57 adds the account hierarchy. `Account.ParentId` is a lookup to Account in every tenant, with `Parent` paths and the `ChildAccounts` subquery in SOQL. A write that would make an account its own ancestor is refused, at any depth. The data load sets the field after all accounts are in, which closes G45-18. Awaiting review; decisions and gaps are in the [compatibility record](../../compat/plan-57-account-hierarchy.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.

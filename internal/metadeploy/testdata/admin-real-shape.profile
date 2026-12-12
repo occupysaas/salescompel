@@ -303,7 +303,7 @@
   <fieldPermissions><field>Account.Rating</field><readable>true</readable><editable>false</editable></fieldPermissions>
   <fieldPermissions><field>Account.Sic</field><readable>true</readable><editable>false</editable></fieldPermissions>
   <fieldPermissions><field>Account.Jigsaw</field><readable>true</readable><editable>false</editable></fieldPermissions>
-  <fieldPermissions><field>Account.ParentId</field><readable>true</readable><editable>false</editable></fieldPermissions>
+  <fieldPermissions><field>Account.Ownership</field><readable>true</readable><editable>false</editable></fieldPermissions>
   <tabVisibilities><tab>Example</tab><visibility>DefaultOn</visibility></tabVisibilities>
   <classAccesses><apexClass>Example</apexClass><enabled>true</enabled></classAccesses>
 </Profile>

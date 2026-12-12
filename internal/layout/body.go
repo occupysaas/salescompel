@@ -41,11 +41,12 @@ func DefaultBody(object string) Body {
 	switch object {
 	case "Account":
 		b.Detail = []Section{
-			section("Account Information", 2, "Name", "OwnerId", "Phone", "Website", "Type", "Industry", "Compat_Text__c", "Compat_Key__c", "Fax", "AnnualRevenue", "NumberOfEmployees", "Description"),
+			section("Account Information", 2, "Name", "OwnerId", "ParentId", "Phone", "Website", "Type", "Industry", "Compat_Text__c", "Compat_Key__c", "Fax", "AnnualRevenue", "NumberOfEmployees", "Description"),
 			section("Address Information", 2, "BillingAddress", "ShippingAddress"),
 		}
 		b.Related = []RelatedList{{Relationship: "Contacts", Columns: []string{"Name", "Title", "Email", "Phone"}, Sort: "Name", Limit: 5}}
 		b.Related = append(b.Related, RelatedList{Relationship: "Opportunities", Columns: []string{"Name", "StageName", "CloseDate", "Amount"}, Sort: "CloseDate", Limit: 5})
+		b.Related = append(b.Related, RelatedList{Label: "Child Accounts", Relationship: "ChildAccounts", Columns: []string{"Name", "Type", "Phone"}, Sort: "Name", Limit: 5})
 	case "Contact":
 		b.Detail = []Section{section("Contact Information", 2, "Name", "AccountId", "OwnerId", "Title", "Email", "Phone"), section("Address Information", 1, "MailingAddress")}
 		b.Related = []RelatedList{{Relationship: "OpportunityContactRoles", Columns: []string{"OpportunityId", "Role", "IsPrimary"}, Sort: "OpportunityId", Limit: 5}}

@@ -101,6 +101,9 @@ func StandardObjects() []Object {
 		}
 	}
 	account, contact = append(account, OwnerField()), append(contact, OwnerField())
+	// The account hierarchy (Plan 57). It follows OwnerId, where migration 24
+	// adds it for existing tenants.
+	account = append(account, Complete(setupLookup("ParentId", "Parent Account ID", "parent_id", "Account", "Parent", "ChildAccounts", "SetNull", true, true, true)))
 	objects := []Object{
 		{Name: "Account", Label: "Account", PluralLabel: "Accounts", Standard: true, Searchable: true, Schema: "public", Table: "accounts", Prefix: "001", Fields: account},
 		{Name: "Contact", Label: "Contact", PluralLabel: "Contacts", Standard: true, Searchable: true, Schema: "public", Table: "contacts", Prefix: "003", Fields: contact},

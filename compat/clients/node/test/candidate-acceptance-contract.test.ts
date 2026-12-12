@@ -367,6 +367,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "bulk/simple-salesforce",
     "bulk/failures-and-abort",
     "bulk/standalone-worker",
+    "accounts/jsforce-hierarchy",
     "search/admin",
     "search/restricted",
     "search/security",
