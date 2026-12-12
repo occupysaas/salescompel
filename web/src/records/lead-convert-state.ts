@@ -1,5 +1,6 @@
 import { api, type RecordData } from '../api.ts';
 import { bootstrap } from '../session.ts';
+import { limitCode } from './errors.ts';
 import { describe } from './metadata.ts';
 import type { LeadStatus } from './path-state.ts';
 export interface LeadConvertRequest {
@@ -56,7 +57,7 @@ export class LeadConvertState {
           if (version === this.version) this.lookupOptions[object] = result.records.map(r => ({ id: r.Id, name: String(r.Name ?? r.Id) }));
         } catch { /* The conversion route authorizes submitted references. */ }
       }));
-    } catch { if (version === this.version) this.error = 'lead.unavailable'; }
+    } catch (e) { if (version === this.version) this.error = limitCode(e) ?? 'lead.unavailable'; }
     finally { if (version === this.version) this.loading = false; }
   }
   body(): LeadConvertRequest {
@@ -75,7 +76,7 @@ export class LeadConvertState {
       const result = await api<LeadConvertResult>(`candidate/leads/${encodeURIComponent(this.leadId)}/convert`, 'POST', this.body());
       if (version === this.version) { this.result = result; this.lead.IsConverted = true; }
       return result;
-    } catch (e) { if (version === this.version) this.error = e instanceof Error ? e.message : String(e); throw e; }
+    } catch (e) { if (version === this.version) this.error = limitCode(e) ?? (e instanceof Error ? e.message : String(e)); throw e; }
     finally { if (version === this.version) this.saving = false; }
   }
 }

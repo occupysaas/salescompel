@@ -30,6 +30,8 @@
   "state.loading": "Loading…",
   "state.empty": "No records yet. Create your first record.",
   "state.error": "The request failed. Please try again.",
+  "state.throttled": "Too many requests. Try again in {seconds} s.",
+  "state.dailyLimit": "Your organization has used up its API requests for today. Try again tomorrow or ask your administrator.",
   "language.label": "Language",
   "field.Name": "Name",
   "field.FirstName": "First name",

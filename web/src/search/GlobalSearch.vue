@@ -3,6 +3,7 @@ import { computed, reactive, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath, handleSearchKey } from './search-state';
+import { limitMessage } from '../records/errors.ts';
 const { t } = useI18n();
 const props = defineProps<{ state?: SearchState }>();
 const state = reactive(props.state ?? new SearchState());
@@ -16,6 +17,8 @@ function key(event: KeyboardEvent) {
 }
 const statusMessage = computed(() => {
   if (!state.expanded) return '';
+  const limit = limitMessage(state.message);
+  if (limit) return t(limit.key, limit.values);
   if (state.message) return t(state.message);
   if (state.loading) return t('search.loading');
   return state.rows.length ? '' : t('search.empty');

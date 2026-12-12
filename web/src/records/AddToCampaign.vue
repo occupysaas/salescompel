@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import RequestError from '../app/RequestError.vue';
 import { ref, useId, watch } from 'vue';
 import { api, ApiError } from '../api.ts';
 import { t } from '../i18n';
 import { addMember, statusOptions } from './campaign-member.ts';
-import { errorCode } from './errors.ts';
+import { errorCode, limitMessage } from './errors.ts';
 import { announceAction } from '../app/announcements.ts';
 import AppModal from '../app/AppModal.vue';
 
@@ -64,7 +65,7 @@ async function save() {
           <option value="">{{ t('field.none') }}</option>
           <option v-for="label in labels" :key="label">{{ label }}</option>
         </select>
-        <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></p>
+        <p v-if="error || lookupError" role="alert" class="p-error"><RequestError v-if="limitMessage(error || lookupError)" :code="error || lookupError" /><template v-else><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></template></p>
       </fieldset>
     </form>
     <template #footer>

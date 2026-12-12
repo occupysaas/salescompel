@@ -30,6 +30,8 @@
   "state.loading": "Wird geladen…",
   "state.empty": "Noch keine Datensätze. Erstellen Sie den ersten.",
   "state.error": "Anfrage fehlgeschlagen. Bitte erneut versuchen.",
+  "state.throttled": "Zu viele Anfragen. Versuchen Sie es in {seconds} s erneut.",
+  "state.dailyLimit": "Ihre Organisation hat ihre API-Anfragen für heute aufgebraucht. Versuchen Sie es morgen erneut oder wenden Sie sich an Ihren Administrator.",
   "language.label": "Sprache",
   "field.Name": "Name",
   "field.FirstName": "Vorname",

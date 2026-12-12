@@ -30,6 +30,8 @@
   "state.loading": "Chargement…",
   "state.empty": "Aucun enregistrement. Créez le premier.",
   "state.error": "La requête a échoué. Veuillez réessayer.",
+  "state.throttled": "Trop de requêtes. Réessayez dans {seconds} s.",
+  "state.dailyLimit": "Votre organisation a épuisé ses requêtes API pour aujourd’hui. Réessayez demain ou contactez votre administrateur.",
   "language.label": "Langue",
   "field.Name": "Nom",
   "field.FirstName": "Prénom",

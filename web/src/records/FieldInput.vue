@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequestError from '../app/RequestError.vue';
 import { valueDirection } from './direction.ts';
 import { computed, useId, watch, ref } from "vue";
 import type { Field } from "../api";
@@ -245,6 +246,6 @@ function checkDecimal(event: Event) {
       >{{ t("field.timeZone") }}</small
     >
   </template>
-  <p v-if="statusError" role="alert" class="p-error">{{ t('state.error') }} {{ statusError }}</p>
+  <p v-if="statusError" role="alert" class="p-error"><RequestError :code="statusError" /></p>
   <p v-if="error && !readonly" :id="errorId" class="p-error"><bdi dir="ltr">{{ error }}</bdi></p>
 </template>

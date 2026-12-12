@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RequestError from '../app/RequestError.vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useRouteModal } from '../app/route-modal.ts';
@@ -49,7 +50,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
   <AppModal ref="modal" size="full" :title="t('analytics.builder')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
     <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="load">{{ t('app.retry') }}</button></p>
+    <p v-if="state.error" role="alert"><RequestError :code="state.error" bare /><button type="button" @click="load">{{ t('app.retry') }}</button></p>
     <label v-if="!id && !state.id">{{ t('analytics.object') }}
       <select :aria-label="t('analytics.object')" :value="state.definition.object" :disabled="state.loading || state.saving" @change="state.load(undefined, ($event.target as HTMLSelectElement).value)">
         <option value="">{{ t('analytics.chooseObject') }}</option>
@@ -122,7 +123,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
       <p v-if="state.hiddenPaths.length">{{ t('analytics.hiddenCopy') }}</p>
       <h2>{{ t('analytics.preview') }}</h2>
       <p v-if="state.previewing" role="status">{{ t('state.loading') }}</p>
-      <p v-if="state.previewError" role="alert"><bdi>{{ state.previewError }}</bdi></p>
+      <p v-if="state.previewError" role="alert"><RequestError :code="state.previewError" bare /></p>
       <ReportTable v-if="state.result" :result="state.result" :fields="state.fields" :measures="state.definition.measures ?? []" :locale="locale" :currency="currency" />
     </template>
   </section>

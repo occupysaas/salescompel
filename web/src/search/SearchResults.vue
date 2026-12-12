@@ -2,6 +2,8 @@
 import { reactive, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath } from './search-state';
+import RequestError from '../app/RequestError.vue';
+import { limitMessage } from '../records/errors.ts';
 import { onModalClosed } from '../app/route-modal';
 const props = defineProps<{ q: string }>();
 const { t } = useI18n();
@@ -14,7 +16,7 @@ onBeforeUnmount(() => state.cancel());
 <template>
   <div class="search-results">
     <h1>{{ t('search.results', { q }) }}</h1>
-    <p v-if="state.message" role="status">{{ t(state.message) }}</p>
+    <p v-if="state.message" role="status"><RequestError v-if="limitMessage(state.message)" :code="state.message" /><template v-else>{{ t(state.message) }}</template></p>
     <p v-else-if="state.loading" role="status">{{ t('search.loading') }}</p>
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>
     <section v-for="group in state.groups" :key="group.object.name" :aria-labelledby="`search-${group.object.name}`">

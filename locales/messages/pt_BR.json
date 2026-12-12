@@ -30,6 +30,8 @@
   "state.loading": "Carregando…",
   "state.empty": "Nenhum registro. Crie o primeiro.",
   "state.error": "A solicitação falhou. Tente novamente.",
+  "state.throttled": "Muitas solicitações. Tente novamente em {seconds} s.",
+  "state.dailyLimit": "Sua organização esgotou as solicitações de API de hoje. Tente novamente amanhã ou fale com o administrador.",
   "language.label": "Idioma",
   "field.Name": "Nome",
   "field.FirstName": "Nome próprio",

@@ -1,18 +1,29 @@
 import { api, ApiError, type RecordData } from '../api.ts';
 import { sobjects, describe, layouts } from '../records/metadata.ts';
+import { limitCode } from '../records/errors.ts';
 import { listColumns } from '../records/columns.ts';
 export interface SearchObject { name: string; label: string; fields: string[]; secondary?: string }
 export interface SearchRecord extends RecordData { Id: string; attributes: { type: string; url: string } }
 interface Dependencies { objects: () => Promise<SearchObject[]>; request: (path: string) => Promise<unknown> }
 export async function searchObjects(): Promise<SearchObject[]> {
   const objects = (await sobjects()).filter(o => o.searchable && o.queryable);
-  return Promise.all(objects.map(async o => {
+  // Two calls an object: all at once would use up the server's burst for a user where many objects are searchable.
+  return inTurn(objects, 8, async o => {
     const [d, l] = await Promise.all([describe(o.name), layouts(o.name)]);
     const columns = listColumns(d, l);
     const secondary = columns.find(f => f.name !== 'Name' && !f.nameField && f.name !== 'Id' && !['reference', 'id'].includes(f.type))?.name;
     const fields = ['Id', ...(d.fields.some(f => f.name === 'Name') ? ['Name'] : []), ...(secondary ? [secondary] : [])];
     return { name: o.name, label: o.labelPlural, fields, secondary };
+  });
+}
+/** Maps items in order with at most limit calls under way. */
+async function inTurn<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const at = next++; results[at] = await run(items[at]!); }
   }));
+  return results;
 }
 export function recordPath(row: SearchRecord): string {
   return `/r/${encodeURIComponent(row.attributes.type)}/${encodeURIComponent(row.Id)}`;
@@ -57,7 +68,7 @@ export class SearchState {
         this.deps.objects(), this.deps.request('recent?limit=10') as Promise<SearchRecord[]>,
       ]);
       if (version === this.version) { this.objects = objects; this.rows = rows; }
-    } catch { if (version === this.version) this.message = 'search.failed'; }
+    } catch (error) { if (version === this.version) this.message = limitCode(error) ?? 'search.failed'; }
     finally { if (version === this.version) this.loading = false; }
   }
   async search(text: string): Promise<void> {
@@ -92,7 +103,7 @@ export class SearchState {
       if (version === this.version) this.rows = result.searchRecords;
     } catch (error) {
       if (version === this.version) this.message = error instanceof ApiError && error.status === 400 && error.code === 'INVALID_SEARCH'
-        ? 'search.tooShort' : 'search.failed';
+        ? 'search.tooShort' : limitCode(error) ?? 'search.failed';
     }
     finally { if (version === this.version) this.loading = false; }
   }
