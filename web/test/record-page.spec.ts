@@ -96,6 +96,8 @@ test('lists, related lists and dashboard components show the spinner until their
   await expect(main.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   release('more');
   await expect(main.getByRole('link', { name: 'Second record' })).toBeVisible();
+  // The focused button became the spinner; focus moves to the first new row, not to the page body.
+  await expect(main.getByRole('link', { name: 'Second record' })).toBeFocused();
   await expect(loading).toHaveCount(0);
 
   // A record: its related list waits with its own spinner while the record body is usable.

@@ -6,6 +6,7 @@ import { announceAction } from '../app/announcements.ts';
 import { RecycleBinState, failureKey } from './recycle-bin-state.ts';
 import EmptyBinDialog from './EmptyBinDialog.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { loadMore } from '../app/load-more-focus.ts';
 const state = reactive(new RecycleBinState());
 const dialog = ref<InstanceType<typeof EmptyBinDialog>>();
 onMounted(() => { void state.load(); });
@@ -17,6 +18,8 @@ const none = computed(() => state.selected.length === 0);
 // more", or a refresh after a modal closes) they stay and the spinner takes the Load more button's place,
 // so focus can return to the row that opened the modal and the scroll position holds.
 const replacing = computed(() => state.loading && !state.rows.length);
+const root = ref<HTMLElement>();
+const more = () => loadMore(root.value, { items: 'tbody tr', button: '[data-load-more]' }, () => state.more());
 async function run(action: 'undelete' | 'empty') {
   const ok = await state.run(action);
   if (action === 'empty') dialog.value?.close();
@@ -24,7 +27,7 @@ async function run(action: 'undelete' | 'empty') {
 }
 </script>
 <template>
-  <section :aria-busy="state.loading || state.busy">
+  <section ref="root" :aria-busy="state.loading || state.busy">
     <div class="p-title">
       <h1 tabindex="-1">{{ t('nav.recycleBin') }}</h1>
     </div>
@@ -60,7 +63,7 @@ async function run(action: 'undelete' | 'empty') {
     </div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('recycleBin.none') }}</p>
     <LoadingSpinner v-if="state.loading && state.rows.length" inline />
-    <button v-else-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
+    <button v-else-if="state.hasMore" data-load-more :disabled="state.loading" @click="more()">{{ t('list.loadMore') }}</button>
     <EmptyBinDialog ref="dialog" :busy="state.busy" :count="state.selected.length" @confirm="run('empty')" />
   </section>
 </template>

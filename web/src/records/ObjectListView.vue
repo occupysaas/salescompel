@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import ListViewPicker from './ListViewPicker.vue';
 import ListViewEditor from './ListViewEditor.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { loadMore } from '../app/load-more-focus.ts';
 import { canEditView, editorView } from './list-view-state.ts';
 import type { ListView } from './list-views.ts';
 import { valueDirection } from './direction.ts';
@@ -27,6 +28,8 @@ const ready = computed(() => !props.state.loading && !!props.state.description);
 // more", or a refresh after a modal closes) they stay and the spinner takes the Load more button's place,
 // so focus can return to the row that opened the modal and the scroll position holds.
 const replacing = computed(() => props.state.loading && !props.state.rows.length);
+const listRoot = ref<HTMLElement>();
+const more = () => loadMore(listRoot.value, { items: 'tbody tr', button: '[data-load-more]' }, () => props.state.more());
 function newView(): ListView {
   const state = props.state;
   return {
@@ -78,7 +81,7 @@ defineExpose({
 });
 </script>
 <template>
-  <section :aria-busy="state.loading">
+  <section ref="listRoot" :aria-busy="state.loading">
     <div class="p-title">
       <h1 tabindex="-1"><bdi>{{ state.description?.labelPlural ?? state.object }}</bdi></h1>
       <RouterLink v-if="state.description?.createable" class="p-primary" :to="`/o/${encodeURIComponent(state.object)}/new`">{{ t('action.new') }}</RouterLink>
@@ -90,7 +93,7 @@ defineExpose({
     </div>
     <ListViewEditor v-if="editing" ref="editor" :key="`${state.object}:${editing.id}`" :object="state.object" :view="editing" :fields="state.description?.fields ?? []" @saved="emit('editorSaved', $event)" @cancel="emit('editorCancel')" />
     <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
-      <button :disabled="state.loading" @click="state.hasMore ? state.more() : state.open(state.object)">{{ t('app.retry') }}</button>
+      <button :disabled="state.loading" @click="state.hasMore ? more() : state.open(state.object)">{{ t('app.retry') }}</button>
     </p>
     <LoadingSpinner v-if="replacing" />
     <div v-else-if="state.rows.length" class="p-table-wrap">
@@ -114,7 +117,7 @@ defineExpose({
     <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.sort && !state.isRecent ? t('a11y.sorted', { field: state.columns.find(c => c.name === state.sort)?.label ?? state.sort, direction: t(state.direction === 'ASC' ? 'a11y.ascending' : 'a11y.descending') }) : '' }}</p>
     <LoadingSpinner v-if="state.loading && state.rows.length" inline />
-    <button v-else-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
+    <button v-else-if="state.hasMore" data-load-more :disabled="state.loading" @click="more()">{{ t('list.loadMore') }}</button>
   </section>
 </template>
 

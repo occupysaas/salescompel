@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath } from './search-state';
 import { onModalClosed } from '../app/route-modal';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { loadMore } from '../app/load-more-focus.ts';
 const props = defineProps<{ q: string }>();
 const { t } = useI18n();
 const state = reactive(new SearchState());
@@ -13,9 +14,13 @@ watch(() => props.q, q => { moreFor.value = ''; void state.search(q); }, { immed
 // A closed modal may have changed records: search again without clearing the results first.
 onModalClosed(() => { moreFor.value = ''; void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
+const root = ref<HTMLElement>();
 async function more(object: string) {
   moreFor.value = object;
-  try { await state.more(object); } finally { moreFor.value = ''; }
+  const group = `[aria-labelledby="search-${object}"]`;
+  await loadMore(root.value, { items: `${group} li`, button: `${group} [data-load-more]` }, async () => {
+    try { await state.more(object); } finally { moreFor.value = ''; }
+  });
 }
 // With no results on screen the spinner replaces them. A refresh after a modal closes keeps them,
 // with the spinner after them, so focus can return to the link that opened the modal.
@@ -23,8 +28,8 @@ const replacing = computed(() => state.loading && !moreFor.value && !state.rows.
 const refreshing = computed(() => state.loading && !moreFor.value && !!state.rows.length);
 </script>
 <template>
-  <div class="search-results" :aria-busy="state.loading">
-    <h1>{{ t('search.results', { q }) }}</h1>
+  <div ref="root" class="search-results" :aria-busy="state.loading">
+    <h1 tabindex="-1">{{ t('search.results', { q }) }}</h1>
     <p v-if="state.message" role="status">{{ t(state.message) }}</p>
     <LoadingSpinner v-else-if="replacing" />
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>
@@ -38,7 +43,7 @@ const refreshing = computed(() => state.loading && !moreFor.value && !!state.row
       </ul>
       <LoadingSpinner v-if="state.loading && moreFor === group.object.name" inline />
       <button v-else-if="group.rows.length >= (state.limits[group.object.name] ?? 25)"
-        :disabled="state.loading" @click="more(group.object.name)">{{ t('search.more', { object: group.object.label }) }}</button>
+        data-load-more :disabled="state.loading" @click="more(group.object.name)">{{ t('search.more', { object: group.object.label }) }}</button>
     </section>
     <LoadingSpinner v-if="refreshing" inline />
   </div>
