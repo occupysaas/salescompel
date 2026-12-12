@@ -9,7 +9,9 @@ import { renderToString } from 'vue/server-renderer';
 import { createRouter, createMemoryHistory } from 'vue-router';
 
 // Every link has accessible text (axe "link-name"): a missing name falls back to the id.
-const links = (html: string) => [...html.matchAll(/<a\b[^>]*>(.*?)<\/a>/gs)].map(m => m[1].replace(/<[^>]*>/g, '').trim());
+// Strip tags until none are left, so a nested "<<b>script>" cannot survive one pass.
+const text = (html: string) => { let prev; do { prev = html; html = html.replace(/<[^>]*>/g, ''); } while (html !== prev); return html.replace(/[<>]/g, '').trim(); };
+const links = (html: string) => [...html.matchAll(/<a\b[^>]*>(.*?)<\/a>/gs)].map(m => text(m[1]));
 
 test('record links without a related name or title show the id', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: join(tmpdir(), 'p40-link-names-cache'), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
