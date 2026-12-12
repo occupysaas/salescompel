@@ -73,6 +73,10 @@ func ControllingField(o metadata.Object) (metadata.Field, bool) {
 	}
 	parentField := ""
 	switch strings.ToLower(o.Name) {
+	case "task", "event":
+		parentField = "WhatId"
+	case "note":
+		parentField = "ParentId"
 	case "contact":
 		parentField = "AccountId"
 	case "campaignmember", "campaignmemberstatus":

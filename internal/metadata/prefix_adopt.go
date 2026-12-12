@@ -14,6 +14,7 @@ var SalesforcePrefixes = map[string]string{
 	"OpportunityLineItem": "00k", "OpportunityContactRole": "00K", "OpportunityHistory": "008",
 	"Campaign": "701", "CampaignMember": "00v", "CampaignMemberStatus": "01Y",
 	"Product2": "01t", "Pricebook2": "01s", "PricebookEntry": "01u",
+	"Task": "00T", "Event": "00U", "Note": "002",
 	"Quote": "0Q0", "QuoteLineItem": "0QL",
 	"Organization": "00D", "User": "005", "Profile": "00e", "UserRole": "00E", "Group": "00G",
 	"GroupMember": "011", "PermissionSet": "0PS", "PermissionSetAssignment": "0Pa",

@@ -143,6 +143,11 @@ func TestDeletedInvisible(t *testing.T) {
 	book := r.create("Pricebook2", map[string]any{"Name": "Parent", "IsActive": true})
 	quote := r.create("Quote", map[string]any{"Name": "Parent", "OpportunityId": opportunity, "Pricebook2Id": standard})
 	targets := map[string]target{
+		"Task": {data: func(s string) map[string]any { return map[string]any{"Subject": s, "WhatId": account} }, parent: "Account", parentID: account, through: "WhatId"},
+		"Event": {data: func(s string) map[string]any {
+			return map[string]any{"Subject": s, "WhoId": contact, "StartDateTime": "2030-12-31T10:00:00Z", "EndDateTime": "2030-12-31T11:00:00Z"}
+		}, parent: "Contact", parentID: contact, through: "WhoId"},
+		"Note":       {data: func(s string) map[string]any { return map[string]any{"Title": s, "ParentId": account} }, parent: "Account", parentID: account, through: "ParentId"},
 		"Account":    {data: func(s string) map[string]any { return map[string]any{"Name": s} }},
 		"Campaign":   {data: func(s string) map[string]any { return map[string]any{"Name": s} }},
 		"Lead":       {data: func(s string) map[string]any { return map[string]any{"LastName": s, "Company": "Co"} }},
