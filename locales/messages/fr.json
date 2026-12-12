@@ -367,5 +367,17 @@
   "notes.note": "Note",
   "notes.attachment": "Pièce jointe",
   "notes.download": "Télécharger {name}",
-  "notes.noteError": "Le texte de la note n'a pas pu être chargé."
+  "notes.noteError": "Le texte de la note n'a pas pu être chargé.",
+  "activity.open": "Activités ouvertes",
+  "activity.history": "Historique des activités",
+  "activity.task": "Nouvelle tâche",
+  "activity.call": "Consigner un appel",
+  "activity.event": "Nouvel événement",
+  "activity.subject": "Objet",
+  "activity.who": "Nom",
+  "activity.what": "Associé à",
+  "activity.date": "Échéance / Début",
+  "activity.status": "Statut / Durée (min)",
+  "activity.empty": "Aucune activité.",
+  "activity.lookupType": "Type d’objet pour {field}"
 }

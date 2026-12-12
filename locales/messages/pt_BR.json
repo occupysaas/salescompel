@@ -367,5 +367,17 @@
   "notes.note": "Nota",
   "notes.attachment": "Anexo",
   "notes.download": "Baixar {name}",
-  "notes.noteError": "Não foi possível carregar o texto da nota."
+  "notes.noteError": "Não foi possível carregar o texto da nota.",
+  "activity.open": "Atividades abertas",
+  "activity.history": "Histórico de atividades",
+  "activity.task": "Nova tarefa",
+  "activity.call": "Registrar uma chamada",
+  "activity.event": "Novo evento",
+  "activity.subject": "Assunto",
+  "activity.who": "Nome",
+  "activity.what": "Relacionado a",
+  "activity.date": "Vencimento / Início",
+  "activity.status": "Status / Duração (min)",
+  "activity.empty": "Nenhuma atividade.",
+  "activity.lookupType": "Tipo de objeto de {field}"
 }

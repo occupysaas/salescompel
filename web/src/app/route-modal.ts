@@ -35,6 +35,8 @@ async function parentObject(to: RouteLike, describe: Describe): Promise<string |
   if (!parent || typeof to.params.object !== 'string') return undefined;
   try {
     const field = (await describe(to.params.object)).fields.find(f => f.name === parent.field);
+    const object = to.query.parentObject;
+    if (typeof object === 'string' && field?.referenceTo?.includes(object)) return object;
     return field?.referenceTo?.length === 1 ? field.referenceTo[0] : undefined;
   } catch { return undefined; }
 }

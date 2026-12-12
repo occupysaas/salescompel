@@ -1,27 +1,21 @@
 import { api, apiBlob, apiBase, ApiError } from '../api.ts';
 import { recordId } from './layout.ts';
 import { errorCode } from './record-data.ts';
-import { queryLocator } from './query-locator.ts';
+import { rows, type Query } from './query-rows.ts';
 type Row = Record<string, unknown>;
-type Query = (path: string) => Promise<{ records: Row[]; nextRecordsUrl?: string }>;
 export interface NoteItem {
-  key: string; kind: 'attachment' | 'file' | 'note'; title: string; type: string; size: number | null;
+  key: string; kind: 'attachment' | 'file' | 'note' | 'classic'; title: string; type: string; size: number | null;
   owner: string; modified: string; path: string; versionId?: string; extension?: string;
 }
-const rows = async (q: string, query: Query): Promise<Row[]> => {
-  const out: Row[] = [];
-  let path = `query?q=${encodeURIComponent(q)}`;
-  while (path) { const page = await query(path); out.push(...page.records); path = page.nextRecordsUrl ? queryLocator(page.nextRecordsUrl) : ''; }
-  return out;
-};
 const str = (v: unknown) => typeof v === 'string' ? v : '';
 const owner = (r: Row) => str((r.Owner as Row | null | undefined)?.Name) || str(r.OwnerId);
 // Attachments, files and notes linked to a record. Owner names come through the single-level
 // Owner relationship; the link query only supplies document ids (polymorphic traversal is a gap).
 export async function loadNotes(parentId: string, query: Query = api): Promise<NoteItem[]> {
   if (!recordId.test(parentId)) throw new ApiError(404, 'NOT_FOUND');
-  const [attachments, links] = await Promise.all([
+  const [attachments, classic, links] = await Promise.all([
     rows(`SELECT Id, Name, ContentType, BodyLength, OwnerId, Owner.Name, LastModifiedDate FROM Attachment WHERE ParentId = '${parentId}' ORDER BY LastModifiedDate DESC, Id`, query),
+    rows(`SELECT Id, Title, OwnerId, Owner.Name, LastModifiedDate FROM Note WHERE ParentId = '${parentId}' ORDER BY LastModifiedDate DESC, Id`, query),
     rows(`SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = '${parentId}' ORDER BY Id`, query)]);
   const ids = [...new Set(links.map(l => str(l.ContentDocumentId)).filter(id => recordId.test(id)))];
   const docs: Row[] = [];
@@ -32,6 +26,8 @@ export async function loadNotes(parentId: string, query: Query = api): Promise<N
   const items: NoteItem[] = [
     ...attachments.map((r): NoteItem => ({ key: str(r.Id), kind: 'attachment', title: str(r.Name), type: str(r.ContentType), size: typeof r.BodyLength === 'number' ? r.BodyLength : null,
       owner: owner(r), modified: str(r.LastModifiedDate), path: `sobjects/Attachment/${encodeURIComponent(str(r.Id))}/Body` })),
+    ...classic.map((r): NoteItem => ({ key: str(r.Id), kind: 'classic', title: str(r.Title), type: '', size: null,
+      owner: owner(r), modified: str(r.LastModifiedDate), path: `/r/Note/${encodeURIComponent(str(r.Id))}` })),
     ...docs.map((r): NoteItem => {
       const version = str(r.LatestPublishedVersionId);
       return { key: str(r.Id), kind: str(r.FileType) === 'SNOTE' ? 'note' : 'file', title: str(r.Title), type: str(r.FileType), size: typeof r.ContentSize === 'number' ? r.ContentSize : null,

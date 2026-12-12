@@ -10,6 +10,7 @@ type EndReason = 'expired' | 'signedOut';
 let token = '';
 let expiresAt = 0;
 let user: SessionUser | null = null;
+export const sessionTimeZone = () => user?.timeZone || undefined;
 let initialized = false;
 let generation = 0;
 let signingOut = 0;

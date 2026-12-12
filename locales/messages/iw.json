@@ -367,5 +367,17 @@
   "notes.note": "הערה",
   "notes.attachment": "קובץ מצורף",
   "notes.download": "הורדת {name}",
-  "notes.noteError": "לא ניתן היה לטעון את טקסט ההערה."
+  "notes.noteError": "לא ניתן היה לטעון את טקסט ההערה.",
+  "activity.open": "פעילויות פתוחות",
+  "activity.history": "היסטוריית פעילויות",
+  "activity.task": "משימה חדשה",
+  "activity.call": "תיעוד שיחה",
+  "activity.event": "אירוע חדש",
+  "activity.subject": "נושא",
+  "activity.who": "שם",
+  "activity.what": "קשור אל",
+  "activity.date": "תאריך יעד / התחלה",
+  "activity.status": "מצב / משך (דקות)",
+  "activity.empty": "אין פעילויות.",
+  "activity.lookupType": "סוג אובייקט עבור {field}"
 }

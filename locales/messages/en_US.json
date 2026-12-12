@@ -367,5 +367,17 @@
   "notes.note": "Note",
   "notes.attachment": "Attachment",
   "notes.download": "Download {name}",
-  "notes.noteError": "Note text could not be loaded."
+  "notes.noteError": "Note text could not be loaded.",
+  "activity.open": "Open Activities",
+  "activity.history": "Activity History",
+  "activity.task": "New Task",
+  "activity.call": "Log a Call",
+  "activity.event": "New Event",
+  "activity.subject": "Subject",
+  "activity.who": "Name",
+  "activity.what": "Related To",
+  "activity.date": "Due / Start",
+  "activity.status": "Status / Duration (min)",
+  "activity.empty": "No activities.",
+  "activity.lookupType": "{field} object type"
 }

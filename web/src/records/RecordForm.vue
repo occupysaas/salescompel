@@ -3,7 +3,8 @@ import { computed, inject, reactive, ref, watch, nextTick, onBeforeUnmount, useI
 import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
 import { t, language, languages } from '../i18n';
-import { onSessionEnded } from '../session.ts';
+import { activityParents, newActivityDefaults } from './activity-state.ts';
+import { sessionTimeZone, onSessionEnded } from '../session.ts';
 import { usePageUpdate } from '../app/page-update.ts';
 import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
@@ -16,6 +17,8 @@ const router = useRouter();
 // This modal's own route (from its RouterView), so a closing form doesn't react to the route it closes to.
 const view = inject(routerViewLocationKey, null), current = useRoute();
 const parent = computed(() => { const p = (view?.value ?? current).query.parent; return typeof p === 'string' ? p : ''; });
+const activity = computed(() => (view?.value ?? current).query.activity);
+const parentObject = computed(() => (view?.value ?? current).query.parentObject);
 const { close, overDetail } = useRouteModal();
 const state = reactive(new FormState());
 const updatePage = usePageUpdate();
@@ -42,10 +45,20 @@ function focusFirstField() {
   tabStops(fields)[0]?.focus();
 }
 async function load() {
-  await state.open(props.object, props.id, parent.value);
+  const kind = activity.value, object = parentObject.value;
+  let defaults: Record<string, string> = {};
+  if (!props.id && typeof object === 'string' && activityParents.includes(object)
+      && ((props.object === 'Task' && (kind === 'task' || kind === 'call')) || (props.object === 'Event' && kind === 'event'))) {
+    const match = /^(WhoId|WhatId):([A-Za-z0-9]{15}|[A-Za-z0-9]{18})$/.exec(parent.value);
+    if (match) {
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: sessionTimeZone() }).format(new Date());
+      defaults = newActivityDefaults(kind, object, match[2], today);
+    }
+  }
+  await state.open(props.object, props.id, parent.value, defaults);
   if (await updatePage()) focusFirstField();
 }
-watch(() => [props.object, props.id, parent.value], load, { immediate: true });
+watch(() => [props.object, props.id, parent.value, activity.value, parentObject.value], load, { immediate: true });
 async function chooseType(id: string) {
   state.recordTypeId = id;
   if (await updatePage()) focusFirstField();
@@ -86,6 +99,7 @@ function cancel() { void discard(); }
                     :model-value="state.values[field.name] ?? ''" :field="field" @update:model-value="state.input(field.name, $event)" :label="field.label ?? item.label ?? field.name"
                     :disabled="state.loading || state.saving" :readonly="!state.writable(field)" :creating="!id"
                     :status-campaign="object === 'CampaignMember' && name === 'Status' ? String(state.values.CampaignId ?? state.record.CampaignId ?? '') : undefined"
+                    :initial-target="state.lookupTargets[field.name] ?? (parent.startsWith(field.name + ':') && typeof parentObject === 'string' ? parentObject : undefined)"
                     :display="state.record[field.name]" :locale="locale" :currency="String(state.values.CurrencyIsoCode || state.record.CurrencyIsoCode || state.currency)"
                     :lookup-options="state.lookupOptions[field.name] ?? []" :error="state.fieldErrors[field.name]" />
                 </template>

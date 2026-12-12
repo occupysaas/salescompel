@@ -7,9 +7,15 @@ import { language, languages } from '../i18n';
 import { cell } from './list-state.ts';
 const props = defineProps<{ object: string; record: RecordData; field: Field; currency: string }>();
 const link = computed(() => {
+  if (['Task', 'Event'].includes(props.object) && ['WhoId', 'WhatId'].includes(props.field.name)) {
+    const related = props.record[props.field.relationshipName ?? ''] as RecordData | null;
+    const id = props.record[props.field.name];
+    return { text: String(related?.Name ?? '—'), to: related?.Type && id
+      ? `/r/${encodeURIComponent(String(related.Type))}/${encodeURIComponent(String(id))}` : undefined };
+  }
   const result = cell(props.object, props.record, props.field);
   if (props.field.type === 'reference' && !result.to && props.record[props.field.name] && props.field.referenceTo?.length === 1) {
-    return { text: String(props.record[props.field.name]), to: `/r/${encodeURIComponent(props.field.referenceTo[0])}/${encodeURIComponent(String(props.record[props.field.name]))}` };
+    return { text: result.text, to: `/r/${encodeURIComponent(props.field.referenceTo[0])}/${encodeURIComponent(String(props.record[props.field.name]))}` };
   }
   return result;
 });
