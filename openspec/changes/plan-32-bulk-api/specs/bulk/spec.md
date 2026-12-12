@@ -99,7 +99,7 @@ Every job state change (`Open`, `UploadComplete`, `InProgress`, `JobComplete`, `
 
 ### Requirement: Limits
 
-`/limits` SHALL report `DailyBulkV2QueryJobs` as the query jobs accepted in the last 24 hours, `DailyBulkApiBatches` as ingest batches (one per 10,000 rows of a closed job, minimum one) and `DailyBulkV2QueryFileStorageMB` as the stored query result size. The maxima SHALL stay as configured and nothing SHALL be refused for exceeding them.
+`/limits` SHALL report `DailyBulkV2QueryJobs` as the query jobs accepted in the last 24 hours, `DailyBulkApiBatches` as ingest batches (one per 10,000 rows of a closed job, minimum one) and `DailyBulkV2QueryFileStorageMB` as the stored query result size. The maxima SHALL be the tenant's; what happens to a job over them is in the Plan 48 change.
 
 #### Scenario: Query job counted
 

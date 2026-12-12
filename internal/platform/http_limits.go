@@ -7,19 +7,22 @@ import (
 )
 
 // limitsBody builds the /limits response (D30-26): DailyApiRequests is the
-// real counter, the three Bulk keys report real usage (D32-27), every other
-// key reports its default with nothing used.
-func limitsBody(used, max int64, usage bulk.Usage) map[string]any {
+// real counter, the three Bulk keys report real usage (D32-27), two of them
+// against the tenant's maxima (D48-11), every other key reports its default
+// with nothing used.
+func limitsBody(used, max int64, usage bulk.Usage, maxima bulk.Maxima) map[string]any {
 	out := make(map[string]any, len(limitDefaults)+1)
 	for _, d := range limitDefaults {
-		out[d.name] = map[string]any{"Max": d.max, "Remaining": d.max}
-	}
-	for name, n := range map[string]int{"DailyBulkApiBatches": usage.Batches, "DailyBulkV2QueryJobs": usage.QueryJobs, "DailyBulkV2QueryFileStorageMB": usage.QueryStorageMB} {
-		for _, d := range limitDefaults {
-			if d.name == name {
-				out[name] = map[string]any{"Max": d.max, "Remaining": max64(d.max-int64(n), 0)}
-			}
+		m, n := d.max, 0
+		switch d.name {
+		case "DailyBulkApiBatches":
+			m, n = int64(maxima.Batches), usage.Batches
+		case "DailyBulkV2QueryJobs":
+			m, n = int64(maxima.QueryJobs), usage.QueryJobs
+		case "DailyBulkV2QueryFileStorageMB":
+			n = usage.QueryStorageMB
 		}
+		out[d.name] = map[string]any{"Max": m, "Remaining": max64(m-int64(n), 0)}
 	}
 	remaining := max - used
 	if remaining < 0 {
@@ -46,10 +49,10 @@ func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string
 		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return
 	}
-	usage, e := s.Bulk().Usage(r.Context(), tenant)
+	usage, maxima, e := s.Bulk().Usage(r.Context(), tenant)
 	if e != nil {
-		writeError(w, e)
+		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return
 	}
-	writeJSON(w, 200, limitsBody(used, max, usage))
+	writeJSON(w, 200, limitsBody(used, max, usage, maxima))
 }

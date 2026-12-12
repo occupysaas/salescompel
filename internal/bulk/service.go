@@ -73,7 +73,8 @@ func uploadKey(tenant, job string) bulkstore.Key {
 }
 
 // Create validates spec and stores the job: Open for ingest, UploadComplete
-// for query (D32-07).
+// for query (D32-07). A valid job over the tenant's daily allowance is
+// refused (D48-25).
 func (s *Service) Create(ctx context.Context, p policy.Principal, spec JobSpec) (Job, error) {
 	j, e := s.validate(ctx, p, spec)
 	if e != nil {
@@ -86,7 +87,19 @@ func (s *Service) Create(ctx context.Context, p policy.Principal, spec JobSpec) 
 	if j.Kind == KindQuery {
 		initial = StateUploadComplete
 	}
-	e = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error { return transition(ctx, tx, &j, initial, s.now()) })
+	checked := false
+	e = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
+		now := s.now()
+		if e := checkAllowance(ctx, tx, p.Tenant, j.Kind, now); e != nil {
+			return e
+		}
+		checked = true
+		return transition(ctx, tx, &j, initial, now)
+	})
+	var refusal *Error
+	if e != nil && !checked && !errors.As(e, &refusal) {
+		e = errUsageUnknown(e)
+	}
 	return j, e
 }
 

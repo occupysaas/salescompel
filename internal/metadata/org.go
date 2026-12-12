@@ -15,8 +15,8 @@ import (
 // reported by /limits; requests over it are refused (D48-23). Zero leaves it
 // unchanged.
 // DailyBulkBatches and DailyBulkQueryJobs, when positive, are the tenant's
-// daily Bulk maxima (D48-11). They are only stored so far: /limits still shows
-// its defaults, and no job is refused.
+// daily Bulk maxima reported by /limits; new jobs over them are refused
+// (D48-25). Zero leaves one unchanged.
 type OrgDefaults struct {
 	TimeZone, Locale, Language           string
 	DailyAPIRequests                     int
