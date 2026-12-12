@@ -164,6 +164,12 @@ export function operationPolicy(
   ) {
     if (source !== "documented") throw 0;
   } else if (
+    /^\/services\/data\/v65\.0\/sobjects\/(?:Task|Event|Note)(?:\/describe|\/\{recordId\})?$/.test(
+      path,
+    )
+  ) {
+    if (source !== "docs/compat/plan-40-activities-notes.md") throw 0;
+  } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
       path,
     )
