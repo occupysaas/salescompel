@@ -7,6 +7,7 @@ import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import AppModal from '../app/AppModal.vue';
 import FieldInput from './FieldInput.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ state: Pick<LeadConvertState, keyof LeadConvertState> }>();
 const { close } = useRouteModal();
 const modal = ref<InstanceType<typeof AppModal>>();
@@ -20,7 +21,6 @@ async function submit() {
   await discard();
 }
 const lookup = (name: string, object: string): Field => ({ name, type: 'reference', referenceTo: [object], nillable: true, createable: true, updateable: true, length: 18 });
-import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" :error="error" open-on-mount @close="closed">

@@ -7,6 +7,7 @@ import AppModal from '../app/AppModal.vue';
 import { t } from '../i18n';
 import { DashboardEditorState } from './dashboard-state.ts';
 import type { DashboardComponent } from './api.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ id?: string; state?: DashboardEditorState }>();
 const state = reactive(props.state ?? new DashboardEditorState());
 const router = useRouter();
@@ -21,7 +22,6 @@ function setType(c: DashboardComponent) { if (source(c) && !reports(c).some(r =>
 watch(() => props.id, id => { if (!props.state) void state.load(id); }, { immediate: true });
 onBeforeUnmount(() => state.cancel());
 async function save() { const id = await state.save(); if (id) void router.push(`/analytics/dashboards/${encodeURIComponent(id)}`); }
-import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="full" :title="t('analytics.dashboardEditor')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">

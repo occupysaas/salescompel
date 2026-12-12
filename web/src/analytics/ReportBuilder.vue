@@ -14,6 +14,7 @@ import MeasureRow from './MeasureRow.vue';
 import ReportTable from './ReportTable.vue';
 import { BuilderState, filterField } from './builder-state.ts';
 import type { Definition } from './api.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ id?: string; state?: BuilderState }>();
 const router = useRouter();
 const { close } = useRouteModal();
@@ -44,7 +45,6 @@ watch(() => props.id, () => { void load(); });
 watch(() => state.definition, () => state.schedulePreview(), { deep: true });
 onBeforeUnmount(() => state.cancel());
 async function save(asCopy = false) { const id = await state.save(asCopy, asCopy ? copy : undefined); if (id) void router.push(`/analytics/reports/${encodeURIComponent(id)}`); }
-import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="full" :title="t('analytics.builder')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">

@@ -7,10 +7,13 @@ defineProps<{
   inline?: boolean;
   /** Shows the "Loading…" text only to assistive technology. */
   hideText?: boolean;
+  /** Only the picture, with no status of its own: for an area whose always-present live region
+   *  already announces "Loading…" (a status inserted already filled is often not announced). */
+  quiet?: boolean;
 }>();
 </script>
 <template>
-  <span class="p-loading" :class="{ 'p-loading-inline': inline }" role="status" :aria-label="t('state.loading')">
+  <span class="p-loading" :class="{ 'p-loading-inline': inline }" v-bind="quiet ? { 'aria-hidden': 'true' } : { role: 'status', 'aria-label': t('state.loading') }">
     <span class="p-spinner" aria-hidden="true"></span>
     <span class="p-loading-text" :class="{ 'p-sr-only': hideText }">{{ t('state.loading') }}</span>
   </span>

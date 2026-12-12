@@ -12,6 +12,7 @@ import { TABBABLE, tabStops } from '../app/focus-trap.ts';
 import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
 import AppModal from '../app/AppModal.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ object: string; id?: string }>();
 const router = useRouter();
 // This modal's own route (from its RouterView), so a closing form doesn't react to the route it closes to.
@@ -78,7 +79,6 @@ async function save() {
   (field ?? alert)?.focus();
 }
 function cancel() { void discard(); }
-import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="standard" :title="title" :title-detail="titleDetail" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" :error-code="special ? undefined : state.error || undefined" open-on-mount @close="closed">

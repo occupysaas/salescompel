@@ -18,8 +18,8 @@ function key(event: KeyboardEvent) {
 const statusMessage = computed(() => {
   if (!state.expanded) return '';
   if (state.message) return t(state.message);
-  // While the search runs, the popup's spinner is the status.
-  if (state.loading) return '';
+  // The always-present live region announces the search; the popup's spinner is only the picture.
+  if (state.loading) return t('state.loading');
   return state.rows.length ? '' : t('search.empty');
 });
 watch(() => route.fullPath, () => state.close());
@@ -34,7 +34,7 @@ onBeforeUnmount(() => state.cancel());
     <p class="search-status" role="status">{{ statusMessage }}</p>
     <div v-if="state.expanded" class="search-popup">
       <p v-if="!state.text.trim()">{{ t('search.recent') }}</p>
-      <LoadingSpinner v-if="state.loading && !state.message" inline />
+      <LoadingSpinner v-if="state.loading && !state.message" inline quiet />
       <p v-else-if="statusMessage">{{ statusMessage }}</p>
       <ul id="global-search-options" role="listbox" :aria-label="t('search.label')" :aria-busy="state.loading">
         <li v-for="(row, index) in state.rows" :id="`global-search-option-${index}`" :key="`${row.attributes.type}-${row.Id}`"

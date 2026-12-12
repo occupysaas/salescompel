@@ -5,6 +5,7 @@ import { t, language, languages } from '../i18n';
 import { sessionDateFormat } from '../session.ts';
 import { loadActivities, type ActivityAction, type ActivityRow } from './activity-state.ts';
 import { errorCode } from './errors.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 
 const props = defineProps<{ object: string; id: string }>();
 const router = useRouter();
@@ -40,7 +41,6 @@ function create(action: ActivityAction) {
   void router.push({ path: `/o/${action === 'event' ? 'Event' : 'Task'}/new`,
     query: { activity: action, parent: `${field}:${props.id}`, parentObject: props.object } });
 }
-import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <p v-if="error" role="alert" class="p-error">{{ t('state.error') }} <bdi dir="ltr">{{ error }}</bdi>

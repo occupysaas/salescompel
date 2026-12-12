@@ -36,6 +36,8 @@ test('the spinner is a status named Loading…, with the text, a steady height a
     const inline = await render(Spinner, { inline: true, hideText: true });
     assert.match(inline, /class="p-loading p-loading-inline"/);
     assert.match(inline, /class="p-sr-only p-loading-text"[^>]*>Loading…</);
+    const quiet = await render(Spinner, { inline: true, quiet: true });
+    assert.doesNotMatch(quiet, /role="status"/); assert.match(quiet, /^<span class="p-loading p-loading-inline" aria-hidden="true"/);
   });
   const source = await readFile(join(src, component), 'utf8');
   assert.match(source, /min-block-size: 6rem/, 'the block spinner keeps a steady height');
@@ -113,9 +115,17 @@ test('each dashboard component shows its own spinner until the run arrives', asy
     assert.equal(cards.length, 3);
     for (const [, attrs, body] of cards) { assert.match(attrs!, /aria-busy="true"/); assert.equal(body!.match(status)?.length, 1); }
     assert.equal(html.match(status)?.length, 3, 'the page spinner gives way to the components\' own');
+    // The run arrived but measure formats are still loading: the cards stay busy rather than reformat.
+    state.result = { ranAt: '2026-12-12T00:00:00Z', components: [0, 1, 2].map(() => ({ status: 'ok', value: '5', rows: [], more: 0 })) } as never;
+    html = await render(View, { id: 'd', state });
+    assert.equal(html.match(status)?.length, 3); assert.doesNotMatch(html, />5</);
     state.loading = false; state.result = { ranAt: '2026-12-12T00:00:00Z', components: [0, 1, 2].map(() => ({ status: 'ok', value: '5', rows: [], more: 0 })) } as never;
     html = await render(View, { id: 'd', state });
     assert.doesNotMatch(html, status); assert.doesNotMatch(html, /aria-busy="true"/);
+    // A dashboard with no components keeps the page spinner until the run answers.
+    state.dashboard = { id: 'd', label: 'Pipeline', canEdit: false, components: [] } as never; state.result = null; state.loading = true;
+    html = await render(View, { id: 'd', state });
+    assert.equal(html.match(status)?.length, 1); assert.match(html, /<section aria-busy="true"/);
   });
 });
 
