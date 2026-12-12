@@ -1,0 +1,218 @@
+name: Full suite
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.decide.outputs.sha }}
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.sha || 'main' }}
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.sha && 'release' || github.event_name == 'schedule' && 'schedule' || 'dispatch' }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          scripts/ci-full-should-run.sh "$MODE" "$sha" >> "$GITHUB_OUTPUT"
+  groups:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      jobs: ${{ steps.groups.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: compat/clients/node/package-lock.json
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - name: Select acceptance groups
+        id: groups
+        run: |
+          groups=$(scripts/check-candidate-acceptance.sh --json)
+          jobs=$(jq -ce . <<< "$groups")
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+  acceptance:
+    needs: [check, groups]
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.groups.outputs.jobs) }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: salescompel
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
+      CANDIDATE_DISPOSABLE: 'yes'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            compat/clients/node/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+      - run: go mod download
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - run: npm ci --prefix web --ignore-scripts
+      # The runner image registers packages.microsoft.com, which we never install
+      # from. When it answers 403, apt-get update fails and the browser install
+      # with it, before any test runs. Drop the source first.
+      - name: Drop unused Microsoft apt source
+        run: |
+          grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -0r sudo rm -f
+      - name: Install Chromium and apt dependencies
+        run: |
+          for i in 1 2; do
+            npm --prefix web exec -- playwright install --with-deps chromium && break
+            if [ "$i" = 2 ]; then exit 1; fi
+            sleep 30
+          done
+      - run: |
+          python -m venv compat/clients/python/.venv
+          compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
+      - name: Group candidate acceptance
+        env:
+          GROUP: ${{ matrix.group }}
+        run: scripts/check-candidate-acceptance.sh --group "$GROUP" --out "$RUNNER_TEMP/acceptance-$GROUP.json"
+      - name: Retain sanitized group report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-${{ matrix.group }}
+          path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+          if-no-files-found: warn
+  combine:
+    needs: [check, acceptance]
+    if: ${{ !cancelled() && needs.check.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: compat/clients/node/package-lock.json
+      - run: npm ci --prefix compat/clients/node --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acceptance-*
+          path: ${{ runner.temp }}/acceptance-reports
+          merge-multiple: true
+      - name: Combine acceptance reports
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/acceptance-reports"
+          mapfile -d '' -t reports < <(find "$RUNNER_TEMP/acceptance-reports" -type f -name 'acceptance-*.json' -print0)
+          scripts/check-candidate-acceptance.sh --combine --out "$RUNNER_TEMP/candidate-acceptance.json" "${reports[@]}"
+      - name: Retain sanitized acceptance summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-acceptance-summary
+          path: ${{ runner.temp }}/candidate-acceptance.json
+          if-no-files-found: warn
+  report:
+    concurrency: ci-full-failure-report
+    needs: [check, groups, acceptance, combine]
+    if: >-
+      ${{ !cancelled() && !inputs.sha && github.event_name == 'schedule' &&
+          (failure() || needs.combine.result == 'success') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.sha || 'main' }}
+          fetch-depth: 0
+      - name: Update full-suite issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          label=ci-full-failure
+          gh label create "$label" --color B60205 || true
+          issue=$(gh issue list --state open --label "$label" --limit 1 --json number --jq '.[0].number // empty')
+          if [[ "$FAILED" == false ]]; then
+            if [[ -n "$issue" ]]; then
+              gh issue close "$issue" --comment "Full suite passed: $RUN_URL"
+            fi
+            exit 0
+          fi
+
+          sha=$(git rev-parse HEAD)
+          green=$(gh run list --workflow full.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+          body="$RUNNER_TEMP/full-failure.md"
+          {
+            echo "Full suite failed at $sha. [View run]($RUN_URL)"
+            echo
+            echo '## Failed jobs'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- " + .name'
+            echo
+            echo '## Commits since the last green run'
+            if [[ -n "$green" ]]; then
+              git log --oneline "$green..$sha"
+            else
+              echo 'No previous green run.'
+            fi
+            echo
+            echo '## Quarantined tests'
+            entries=$(awk 'NF && !/^[[:space:]]*#/ { print "- " $0 }' ci/quarantine.txt)
+            echo "${entries:-None.}"
+          } > "$body"
+          if [[ -n "$issue" ]]; then
+            gh issue edit "$issue" --body-file "$body"
+          else
+            gh issue create --label "$label" --title 'Scheduled full suite failed' --body-file "$body"
+          fi
