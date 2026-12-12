@@ -1,0 +1,26 @@
+name: Feature request
+description: Ask for something that is not on the roadmap yet.
+labels: ["feature-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the feature is already a roadmap item, add a 👍 to its
+        [roadmap issue](https://github.com/occupysaas/salescompel/issues?q=is%3Aissue+label%3Aroadmap-vote)
+        instead: votes there help set the order. If you have a Salesforce export, a
+        [dry-run blockers issue](https://github.com/occupysaas/salescompel/issues/new?template=dry-run-blockers.yml)
+        is even more useful.
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you need?
+      description: The Salesforce feature, object or API, and what you use it for.
+    validations:
+      required: true
+  - type: textarea
+    id: blocked
+    attributes:
+      label: What does it block?
+      description: For example, "we can't move without it" or "nice to have".
+    validations:
+      required: false

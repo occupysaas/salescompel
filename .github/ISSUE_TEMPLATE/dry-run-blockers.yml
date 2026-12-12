@@ -1,0 +1,58 @@
+name: Dry-run blockers
+description: Share the counts-only summary from a dry run, so the project builds what real orgs need first.
+title: "Dry-run blockers"
+labels: ["demand"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run `salescompel import dry-run` on your export, open `dry-run/report.md`, and copy the
+        **Share this summary** block. It holds counts and standard Salesforce object and metadata
+        type names only: no custom names, paths or values. One issue per org, please.
+        [How the summary is used](https://github.com/occupysaas/salescompel/blob/main/docs/plans/2026-12-12-parity-roadmap-and-estimates.md#how-demand-sets-the-order)
+  - type: textarea
+    id: summary
+    attributes:
+      label: Share this summary
+      description: Paste the JSON block exactly as printed.
+      render: json
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Salesforce edition
+      options:
+        - Not sure
+        - Essentials or Starter
+        - Professional or Pro Suite
+        - Enterprise
+        - Unlimited or Performance
+        - Developer Edition
+    validations:
+      required: false
+  - type: dropdown
+    id: users
+    attributes:
+      label: Active users
+      options:
+        - "1–10"
+        - "11–50"
+        - "51–250"
+        - "More than 250"
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything the counts don't show
+      description: For example, which blocker matters most to you. Leave out private names.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I pasted only the summary block, not the full report.
+          required: true
