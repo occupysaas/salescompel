@@ -67,7 +67,8 @@ func uploadBatch(svc *bulk.Service, ctx context.Context, p Principal, w http.Res
 }
 
 // createWithUpload is the multipart create (D32-01): a `job` JSON part, then
-// a `content` text/csv part. The job comes back UploadComplete.
+// a `content` text/csv part. The job comes back UploadComplete. A second job
+// part is refused and the first job aborted, so one request makes one job.
 func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, fail func(error)) {
 	ctx, cancel := uploadContext(ctx, w)
 	defer cancel()
@@ -79,7 +80,10 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 	var job *bulk.Job
 	abort := func(e error) {
 		if job != nil {
-			_, _ = svc.SetState(ctx, p, bulk.KindIngest, job.ID, bulk.StateAborted)
+			// The client may be gone; the job is still closed.
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			defer cancel()
+			_, _ = svc.SetState(cleanup, p, bulk.KindIngest, job.ID, bulk.StateAborted)
 		}
 		fail(uploadFault(e))
 	}
@@ -94,6 +98,10 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 		}
 		switch part.FormName() {
 		case "job":
+			if job != nil {
+				abort(bulkErr(400, "API_ERROR", "A multipart request creates one job"))
+				return
+			}
 			data, e := io.ReadAll(io.LimitReader(part, 1<<20))
 			if e != nil {
 				abort(uploadFault(e))

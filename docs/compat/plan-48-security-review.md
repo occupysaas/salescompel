@@ -136,6 +136,7 @@ Area lines (Task 3, 2026-12-12, read at `a919924`; read-only except the probe na
 | F48-25 | Operation | `internal/platform/http.go:92-95`, `session_http.go:125-136` | The session request key is random per process: behind a balancer without sticky routing a sign-in that returns to another process fails (closed) (L9) | low | reading | suspected | |
 | F48-26 | Operation | `internal/load/report_write.go:131`, `internal/reconcile/report_write.go:55` | The CSV reports write the bundle's `SourceId` without a guard against spreadsheet formulas; the other columns are numbers, codes, fixed text and API names (L8) | low | reading | suspected | |
 | F48-27 | Dependencies | `go.mod` (`go 1.25.0`) | The server is built with go1.25.0, whose standard library has 54 vulnerabilities the code reaches, among them HTTP/1 and HTTP/2 server crashes and memory exhaustion from a client request; all are fixed by go1.26.12 | medium | `govulncheck` v1.1.4 | confirmed | |
+| F48-28 | Cost | `internal/platform/http_bulk_upload.go` (`createWithUpload`) | One multipart create with many `job` parts makes a job for each and leaves all but the last open, so a single request, counted once against the API allowance, stores as many jobs as fit in its body (up to 101 MiB) | medium | `TestBulkHTTPMultipartOneJob` (red before the fix) | fixed | `fix(bulk)` after Task 11: a second `job` part answers 400 `API_ERROR` and the first job is aborted. The first job is aborted also when the client has gone (`TestBulkHTTPMultipartClientGone`). The answer is the candidate's own (assumed, G48-14) |
 
 
 ## Decisions
@@ -190,6 +191,7 @@ request.
 | G48-11 | Nothing deletes the request counts of past days, and a tenant now gets up to 16 small rows a day instead of one (D48-05) | Delete old days, if the table ever matters |
 | G48-12 | The batch allowance can be passed: a job uses its batches as its rows are processed, so one job accepted just under the maximum, or several open or running at once, can use far more than is left; and a closed job that waits or runs for more than 24 hours leaves the window, because only a change of state renews its time (D32-45). For both allowances the check and the insert take no lock, so creates that overlap at the maximum can all be accepted | Reserve batches at create, or a lock per tenant, if the overshoot matters |
 | G48-13 | A deleted Bulk job stops counting (D32-45), so a client that deletes its finished or aborted jobs gets that part of the daily Bulk allowance back. Each create, abort and delete uses the API allowance, except with a web client token (G48-02), where only the user throttle holds it | Count from `sc_bulk.job_events`, if the allowance has to hold against a tenant's own users |
+| G48-14 | What Salesforce answers to a multipart Bulk create with a second `job` part was not observed (F48-28) | Send one to an authorized org |
 
 ## Operator guide
 
