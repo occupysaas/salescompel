@@ -177,6 +177,6 @@ The web app follows this guide as of the modals and sidebar plan. Report and
 dashboard views and the related-list page are pages by design: they are
 destinations like a list, not detail over one. Only the builders are modals.
 
-Loading (2026-12-12): most areas show a "Loading…" text status, and about
-15 set `aria-busy`, but there is no spinner component yet. Moving them to
-the spinner described in "Loading" is open work.
+Loading: the shared spinner, `web/src/app/LoadingSpinner.vue`, is in place
+across the loading areas, and a unit test keeps one-off "Loading…" statuses
+from coming back.
