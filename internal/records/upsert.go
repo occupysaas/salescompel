@@ -178,9 +178,16 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 			return "", false, dbError(err)
 		}
 	}
+	recheck, err := lockUpsertParent(ctx, tx, p, o, byID, key, value, canonical, copyData)
+	if err != nil {
+		return "", false, dbErrorPreserve(err)
+	}
 	readable, matches, err := matchKey(ctx, tx, p, o, byID, key, value, canonical)
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
+	}
+	if err = recheck(readable); err != nil {
+		return "", false, err
 	}
 	var id string
 	created := false
@@ -220,32 +227,12 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 // as room to create.
 // Text keys compare case-insensitively, as Salesforce's external IDs do.
 func matchKey(ctx context.Context, db database, p Principal, o Object, byID bool, key Field, value, canonical string) (readable []string, matches int, err error) {
-	var where string
-	var arg any
-	switch {
-	case byID && value == "":
+	if byID && value == "" {
 		return nil, 0, nil
-	case byID:
-		where, arg = "r.id=$2", value
-	case o.Name == "Account" && key.Name == legacyKeyField:
-		where, arg = "r.compat_key_canonical=$2", canonical
-	default:
-		v, cast, cerr := coerce(key, value)
-		if cerr != nil {
-			return nil, 0, cerr
-		}
-		col := "r." + pgx.Identifier{key.Column}.Sanitize()
-		if s, ok := v.(string); ok && cast == "" {
-			where, arg = "lower("+col+")=lower($2)", s
-		} else {
-			where, arg = col+"=$2"+cast, v
-		}
 	}
-	from := " FROM " + o.TableSQL() + " r WHERE r.tenant_id=$1 AND " + where
-	args := []any{p.Tenant, arg}
-	access := ""
-	if c := soql.SharingClause(&p, "r", o, soql.LevelRead, func(v any) int { args = append(args, v); return len(args) }); c != "" {
-		access = " AND COALESCE(" + c + ",FALSE)"
+	from, access, args, err := keyRows(p, o, byID, key, value, canonical)
+	if err != nil {
+		return nil, 0, err
 	}
 	rows, err := db.Query(ctx, "SELECT r.id"+from+access+" ORDER BY r.id FOR UPDATE OF r", args...)
 	if err != nil {
@@ -264,6 +251,36 @@ func matchKey(ctx context.Context, db database, p Principal, o Object, byID bool
 			readable = append(readable, id)
 		}
 	}
-	err = db.QueryRow(ctx, "SELECT count(*)"+from, p.Tenant, arg).Scan(&matches)
+	err = db.QueryRow(ctx, "SELECT count(*)"+from, args[:2]...).Scan(&matches)
 	return readable, matches, err
+}
+
+// keyRows is the FROM and WHERE of the live rows r the key matches, which
+// uses the first two args, and the condition that the caller can read them.
+func keyRows(p Principal, o Object, byID bool, key Field, value, canonical string) (from, access string, args []any, err error) {
+	var where string
+	var arg any
+	switch {
+	case byID:
+		where, arg = "r.id=$2", value
+	case o.Name == "Account" && key.Name == legacyKeyField:
+		where, arg = "r.compat_key_canonical=$2", canonical
+	default:
+		v, cast, cerr := coerce(key, value)
+		if cerr != nil {
+			return "", "", nil, cerr
+		}
+		col := "r." + pgx.Identifier{key.Column}.Sanitize()
+		if s, ok := v.(string); ok && cast == "" {
+			where, arg = "lower("+col+")=lower($2)", s
+		} else {
+			where, arg = col+"=$2"+cast, v
+		}
+	}
+	from = " FROM " + o.TableSQL() + " r WHERE r.tenant_id=$1 AND " + where
+	args = []any{p.Tenant, arg}
+	if c := soql.SharingClause(&p, "r", o, soql.LevelRead, func(v any) int { args = append(args, v); return len(args) }); c != "" {
+		access = " AND COALESCE(" + c + ",FALSE)"
+	}
+	return from, access, args, nil
 }

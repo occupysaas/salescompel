@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"salescompel/internal/metadata"
@@ -124,4 +125,38 @@ func TestTypeofStillRefused(t *testing.T) {
 		return err
 	})
 	wantCode(t, "TYPEOF", err, "MALFORMED_QUERY")
+}
+
+// A parent's Name works in every place that renders joins: a child query, a
+// semi-join and queryAll, also for a deleted row.
+func TestPolyJoinEverywhere(t *testing.T) {
+	f, id := dealTask(t)
+	other := linkedTask(t, f, f.account)
+	child := queryAs(t, f, f.user, "SELECT Id, (SELECT Id, What.Type, Who.Name FROM Tasks) FROM Account WHERE Id='"+f.account+"'").Records
+	if len(child) != 1 || !strings.Contains(fmt.Sprint(child[0]["Tasks"]), other) || !strings.Contains(fmt.Sprint(child[0]["Tasks"]), "Walker") {
+		t.Fatal("child query:", child)
+	}
+	semi := func(typ string) string {
+		return names(queryAs(t, f, f.user, "SELECT Id FROM Account WHERE Id IN (SELECT AccountId FROM Task WHERE What.Type='"+typ+"')"), "Id")
+	}
+	if got := semi("Account"); got != f.account {
+		t.Fatal("semi-join:", got)
+	}
+	if got := semi("Campaign"); got != "" {
+		t.Fatal("semi-join without a match:", got)
+	}
+	if err := deleteAs(t, f, f.user, "Task", id); err != nil {
+		t.Fatal(err)
+	}
+	var all soqlpkg.Result
+	if err := as(t, f, f.user, func(s *Store, p Principal) error {
+		var err error
+		all, err = s.recordTx(p).Query(context.Background(), "SELECT Id, IsDeleted, What.Name FROM Task WHERE What.Type='Opportunity'", soqlpkg.Options{IncludeDeleted: true})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Records) != 1 || all.Records[0]["Id"] != id || all.Records[0]["IsDeleted"] != true || all.Records[0]["What"].(map[string]any)["Name"] != "Deal" {
+		t.Fatal("queryAll:", all.Records)
+	}
 }

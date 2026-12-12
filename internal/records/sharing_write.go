@@ -99,7 +99,33 @@ func checkUpdate(ctx context.Context, db database, p Principal, o Object, id str
 	if err = requireAccess(ctx, db, p, o, nid, soql.LevelDelete); err != nil {
 		return nil, err
 	}
+	if err = followerTransfer(ctx, db, p, o, oldOwner); err != nil {
+		return nil, err
+	}
 	return func() error { return afterTransfer(ctx, db, p, o, nid, oldOwner, newOwner) }, nil
+}
+
+// followerTransfer holds a record that follows its parent to the transfer
+// rule of owned records (D34-09). For these, delete access means Edit on the
+// parent, which must not let a caller take the record from its owner.
+func followerTransfer(ctx context.Context, db database, p Principal, o Object, owner string) error {
+	switch o.Name {
+	case "Task", "Event", "Note", "Attachment":
+	default:
+		return nil
+	}
+	// A record without an owner is nobody's, also for a caller without a user.
+	if (owner != "" && owner == p.User) || p.Perms.Bypass(o.Name, true) {
+		return nil
+	}
+	var above bool
+	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_sharing.user_principals WHERE tenant_id=$1 AND user_id=$2 AND principal_id=$3)", p.Tenant, p.User, owner).Scan(&above); err != nil {
+		return dbError(err)
+	}
+	if !above {
+		return errInsufficientAccess
+	}
+	return nil
 }
 
 // afterTransfer deletes the record's manual shares and, for an Account,
