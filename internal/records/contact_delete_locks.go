@@ -32,13 +32,13 @@ const opportunityReachDepth = 4
 // lock; the second call adds only links created while that lock was awaited.
 func lockContactOpportunities(ctx context.Context, db database, p Principal, contactID string) error {
 	reach := contactOpportunitySources(p)
-	rewrite := contactOpportunityRewrites(p)
-	if len(reach) == 0 && len(rewrite) == 0 {
-		return nil
-	}
 	opp, err := p.Catalog.Object("Opportunity")
 	if err != nil {
 		return err
+	}
+	rewrite := contactRewrites(p, opp)
+	if len(reach) == 0 && len(rewrite) == 0 {
+		return nil
 	}
 	strong := "false"
 	if len(rewrite) > 0 {
@@ -68,23 +68,40 @@ func lockContactOpportunities(ctx context.Context, db database, p Principal, con
 	return nil
 }
 
-// contactOpportunityRewrites lists queries for the Opportunities that
-// restoreLinks will rewrite: a SetNull lookup of theirs points at the Contact
-// or at a row of its first cascade level.
-func contactOpportunityRewrites(p Principal) []string {
-	opp, err := p.Catalog.Object("Opportunity")
-	if err != nil {
-		return nil
+// Account delete takes the Account before its Opportunities and Contacts.
+// A SetNull row updated again by touchLinks can recheck an unchanged Account
+// FK, including one to a different Account from the Contact's own.
+func lockContactAccounts(ctx context.Context, db database, p Principal, contactID string) error {
+	sources := []string{"SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2"}
+	for _, o := range p.Catalog.Objects {
+		if !metadata.Recyclable(o) {
+			continue
+		}
+		for _, f := range o.Fields {
+			if !f.Options.Kind.Reference() || !references(p, f, "Account") {
+				continue
+			}
+			if ids := contactRewrites(p, o); len(ids) > 0 {
+				sources = append(sources, "SELECT "+pgx.Identifier{f.Column}.Sanitize()+" FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id IN ("+strings.Join(ids, " UNION ALL ")+")")
+			}
+		}
 	}
+	_, err := db.Exec(ctx, "SELECT id FROM public.accounts WHERE tenant_id=$1 AND id IN ("+strings.Join(sources, " UNION ALL ")+") ORDER BY id FOR KEY SHARE", p.Tenant, contactID)
+	return dbError(err)
+}
+
+// contactRewrites lists queries for rows with a SetNull lookup to the
+// Contact or to a row of its first cascade level.
+func contactRewrites(p Principal, o Object) []string {
 	var out []string
-	for _, f := range opp.Fields {
+	for _, f := range o.Fields {
 		if !f.Options.Kind.Reference() || f.Options.DeleteBehavior != "SetNull" {
 			continue
 		}
 		col := pgx.Identifier{f.Column}.Sanitize()
 		for _, name := range referencedObjects(p, f) {
 			if name == "Contact" {
-				out = append(out, "SELECT id FROM "+opp.TableSQL()+" WHERE tenant_id=$1 AND "+col+"=$2")
+				out = append(out, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND "+col+"=$2")
 				continue
 			}
 			x, err := p.Catalog.Object(name)
@@ -93,7 +110,7 @@ func contactOpportunityRewrites(p Principal) []string {
 			}
 			for _, fc := range x.Fields {
 				if fc.Options.Kind.Reference() && fc.Options.DeleteBehavior == "Cascade" && references(p, fc, "Contact") {
-					out = append(out, "SELECT id FROM "+opp.TableSQL()+" WHERE tenant_id=$1 AND "+col+" IN (SELECT id FROM "+x.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{fc.Column}.Sanitize()+"=$2)")
+					out = append(out, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND "+col+" IN (SELECT id FROM "+x.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{fc.Column}.Sanitize()+"=$2)")
 				}
 			}
 		}
