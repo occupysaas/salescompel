@@ -70,6 +70,11 @@ func campaignPersonHook(person string) Hook {
 		if op == "create" {
 			return nil
 		}
+		if person == "Contact" && before["AccountId"] != data["AccountId"] {
+			if err := syncActivityAccounts(ctx, db, p, id); err != nil {
+				return err
+			}
+		}
 		for _, field := range fields {
 			if before[field] != data[field] {
 				return refreshCampaignCopies(ctx, db, p, person, id)

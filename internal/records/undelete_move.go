@@ -164,6 +164,10 @@ func checkParents(ctx context.Context, db database, p Principal, roots []string,
 			return err
 		}
 		for _, f := range o.Fields {
+			// A restored activity derives its account from its current parents.
+			if (name == "Task" || name == "Event") && f.Name == "AccountId" {
+				continue
+			}
 			targets := restoreTargets(p, f)
 			if !f.Options.Kind.Reference() || len(targets) == 0 || softLink(name, f) || clearable(f) {
 				continue

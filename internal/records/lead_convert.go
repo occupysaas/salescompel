@@ -164,6 +164,13 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			}
 		}
 	}
+	opportunityID := ""
+	if result.OpportunityID != nil {
+		opportunityID = *result.OpportunityID
+	}
+	if err := moveLeadActivities(ctx, t.db, p, id, result.ContactID, opportunityID, result.AccountID); err != nil {
+		return result, err
+	}
 	if err := markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID); err != nil {
 		return result, err
 	}

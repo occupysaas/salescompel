@@ -173,6 +173,9 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND opportunity_id=$2", p.Tenant, id, data["AccountId"]); err != nil {
 			return dbError(err)
 		}
+		if err := syncActivityAccounts(ctx, db, p, id); err != nil {
+			return err
+		}
 	}
 	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] && p.Load {
 		// Both sides' lines load as data: keep the link, mirror nothing.

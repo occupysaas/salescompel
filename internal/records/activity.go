@@ -33,16 +33,24 @@ func checkWhoWhat(p Principal, object string, who, what string) error {
 
 // deriveAccountID consumes normalized references in a tenant-scoped records transaction.
 func deriveAccountID(ctx context.Context, db database, tenant, who, what string) (string, error) {
-	var table, id string
+	parent := who
+	if strings.HasPrefix(what, "001") || strings.HasPrefix(what, "006") || strings.HasPrefix(what, "0Q0") {
+		parent = what
+	}
+	return accountFromActivityParent(ctx, db, tenant, parent)
+}
+
+func accountFromActivityParent(ctx context.Context, db database, tenant, id string) (string, error) {
+	var table string
 	switch {
-	case strings.HasPrefix(what, "001"):
-		return what, nil
-	case strings.HasPrefix(what, "006"):
-		table, id = "public.opportunities", what
-	case strings.HasPrefix(what, "0Q0"):
-		table, id = "public.quotes", what
-	case strings.HasPrefix(who, "003"):
-		table, id = "public.contacts", who
+	case strings.HasPrefix(id, "001"):
+		return id, nil
+	case strings.HasPrefix(id, "006"):
+		table = "public.opportunities"
+	case strings.HasPrefix(id, "0Q0"):
+		table = "public.quotes"
+	case strings.HasPrefix(id, "003"):
+		table = "public.contacts"
 	default:
 		return "", nil
 	}
