@@ -80,10 +80,16 @@ func TestEveryGroupReachable(t *testing.T) {
 	}
 }
 func TestFullTriggers(t *testing.T) {
-	for _, p := range strings.Fields("internal/platform/schema.sql go.mod .github/workflows/platform.yml scripts/x.sh compat/clients/node/src/candidate-acceptance-run.ts deleted/x.go b/testdata/deleted/x.go c/helpers_test.go unknown.txt") {
+	for _, p := range strings.Fields("internal/platform/schema.sql go.mod .github/workflows/platform.yml scripts/x.sh compat/clients/node/src/candidate-acceptance-run.ts b/testdata/deleted/x.go c/helpers_test.go unknown.txt") {
 		s, err := Select([]string{"web/x", p}, graph, Inputs{})
 		if err != nil || !s.Full || len(s.GoPackages) != 0 || strings.Join(s.Groups, " ") != "api browser clients database lab platform web" || !slices.ContainsFunc(s.Reasons, func(r Reason) bool { return r.Path == p }) {
 			t.Errorf("%s: %+v %v", p, s, err)
 		}
+	}
+}
+func TestDeletedPackageIsFull(t *testing.T) {
+	s, err := Select([]string{"deleted/x.go"}, graph, Inputs{})
+	if err != nil || !s.Full || !slices.Contains(s.Reasons, Reason{"deleted/x.go", "full"}) {
+		t.Fatalf("%+v %v", s, err)
 	}
 }
