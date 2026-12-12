@@ -93,7 +93,8 @@ func TestBinTablesMatchLive(t *testing.T) {
 	recyclable := 0
 	for _, o := range lifecycleSnapshot(t, p, tenant).Objects {
 		if !Recyclable(o) {
-			if o.Schema != SetupSchema {
+			// RecentlyViewed has no table of its own (view_dates.go).
+			if o.Schema != SetupSchema && o.Name != RecentlyViewedObject {
 				t.Fatalf("%s in %s is not recyclable", o.Name, o.Schema)
 			}
 			continue

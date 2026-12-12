@@ -985,3 +985,21 @@ sources:
     version: Public mutable REST guide read 2026-12-11 in a browser session
     claim: "Creating multiple unrelated records of the same type; independently summarized"
     extraction: documentation-reviewed
+  - id: v1
+    url: https://developer.salesforce.com/docs/platform/object-reference/guide/system-fields.html
+    accessedAt: 2026-12-11
+    version: Public mutable object reference read 2026-12-11 in a browser session
+    claim: "LastViewedDate and LastReferencedDate are per-user read-only system fields set when the user views or modifies a record; independently summarized"
+    extraction: documentation-reviewed
+  - id: v2
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-recentlyviewed.html
+    accessedAt: 2026-12-11
+    version: Public mutable object reference read 2026-12-11 in a browser session
+    claim: "RecentlyViewed lists the current user's recently viewed records and list views, its fields, limits and example queries; independently summarized"
+    extraction: documentation-reviewed
+  - id: v3
+    url: https://developer.salesforce.com/docs/platform/api-rest/guide/resources-recentlistviews.html
+    accessedAt: 2026-12-11
+    version: Public mutable REST guide read 2026-12-11 in a browser session
+    claim: "GET sobjects/{sObject}/listviews/recent returns recently used list views in the collection shape; independently summarized"
+    extraction: documentation-reviewed

@@ -95,6 +95,9 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 		return "", err
 	}
 	id, err := hookedWrite(ctx, db, p, "create", o.Name, given, data)
+	if err == nil {
+		err = touched(ctx, db, p, o, id)
+	}
 	return id, deletedLookup(ctx, db, p, o.Name, caller, err)
 }
 
@@ -208,6 +211,9 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 	}
 	if err != nil {
 		return deletedLookup(ctx, db, p, o.Name, data, deletedTarget(ctx, db, p, o.Name, id, err))
+	}
+	if err = touched(ctx, db, p, o, id); err != nil {
+		return err
 	}
 	if transfer == nil {
 		return nil

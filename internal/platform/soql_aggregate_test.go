@@ -339,8 +339,8 @@ func TestToLabelAndFields(t *testing.T) {
 		for _, rec := range res.Records {
 			keys := aggKeys(rec)
 			// OwnerId is a standard field on custom objects (Plan 34), and so
-			// are the audit fields (Plan 30).
-			if len(keys) != 9 || !keys["Id"] || !keys["Name"] || !keys["OwnerId"] || !keys["IsDeleted"] || !keys["CreatedDate"] || !keys["SystemModstamp"] {
+			// are the audit fields (Plan 30) and the view dates (Plan 58).
+			if len(keys) != 11 || !keys["LastViewedDate"] || !keys["LastReferencedDate"] || !keys["Id"] || !keys["Name"] || !keys["OwnerId"] || !keys["IsDeleted"] || !keys["CreatedDate"] || !keys["SystemModstamp"] {
 				t.Fatalf("FIELDS(STANDARD) keys = %#v", keys)
 			}
 		}
@@ -378,6 +378,10 @@ func TestToLabelAndFields(t *testing.T) {
 					if tc.omitDenied && field.Name == "Compat_Text__c" {
 						continue
 					}
+					want = append(want, field.Name)
+				}
+				// The catalog adds the view dates when it loads (Plan 58).
+				for _, field := range metadata.ViewDateFields() {
 					want = append(want, field.Name)
 				}
 				if len(md) != len(want) {

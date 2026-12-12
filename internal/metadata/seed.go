@@ -189,6 +189,7 @@ var systemFields = map[string]bool{
 	"recordtypeid": true,
 	"id":           true, "createddate": true, "createdbyid": true, "lastmodifieddate": true,
 	"lastmodifiedbyid": true, "systemmodstamp": true, "isdeleted": true,
+	"lastvieweddate": true, "lastreferenceddate": true,
 }
 
 // Permissionable reports whether field-level security can be set on f. It is

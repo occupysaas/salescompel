@@ -67,6 +67,7 @@ func TestRecentQueriesWithinTransactionKeepOrder(t *testing.T) {
 	// Tie-breaking by Id would produce the reverse of the actual view order.
 	slices.Sort(ids)
 	slices.Reverse(ids)
+	forgetViews(t, f.readFixture)
 	e := as(t, f, f.user, func(s *Store, p Principal) error {
 		for _, id := range ids {
 			if _, e := s.recordTx(p).Query(ctx, "SELECT Id FROM Account WHERE Id = '"+id+"' FOR VIEW", soqleng.Options{}); e != nil {
