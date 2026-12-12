@@ -79,10 +79,10 @@ finding enters this record in the same commit as its fix (D48-02).
 Each area ends with a line: what was read, what was tried, findings or "none
 found". Leads L1 to L11 of the plan are settled here.
 
-- [ ] Authentication (token grants, authorize, revoke, introspect, JWT bearer, refresh L1, legacy tokens L2, SOAP session, web session and CSRF, lockout L5, hashing, token entropy and storage, failure answers)
-- [ ] Tenant isolation (tenant setting before the first statement, identity tables without RLS, `runtimeTablesSafe`, workers, caches)
-- [ ] Authorization parity (object, field and sharing checks on every read and write path)
-- [ ] System permissions (every action gated by one)
+- [x] Authentication (token grants, authorize, revoke, introspect, JWT bearer, refresh L1, legacy tokens L2, SOAP session, web session and CSRF, lockout L5, hashing, token entropy and storage, failure answers)
+- [x] Tenant isolation (tenant setting before the first statement, identity tables without RLS, `runtimeTablesSafe`, workers, caches)
+- [x] Authorization parity (object, field and sharing checks on every read and write path)
+- [x] System permissions (every action gated by one)
 - [ ] Injection (SQL assembly, `os/exec`, paths from request or archive data)
 - [ ] Cost of one request (body, zip L7, XML, CSV L8, SOQL and SOSL, Composite and Graph fan-out, reports, loops bounded by input)
 - [ ] Output and the web app (error text L4, headers L3, CSP, redirects, browser storage, logs L6)
@@ -90,12 +90,32 @@ found". Leads L1 to L11 of the plan are settled here.
 - [ ] Dependencies (`govulncheck`, `npm audit`)
 - [ ] Plans merged after the review (Task 17)
 
+Area lines (Task 2, 2026-12-12, read at `acb33b9`; read-only, no test run):
+
+- **Authentication.** Read the OAuth, session, SOAP session and token code of `internal/platform`. Tokens, codes and request ids carry 256 random bits and are stored as SHA-256 hashes; client secrets compare in constant time; passwords use argon2id with a 16-byte salt; PKCE (S256 only) is required for public clients; redirect URIs match exactly; codes are single use with family revocation on replay; JWT bearer is RS256 with at least 2048-bit keys, a validity of at most 5 minutes and `aud` equal to the public URL; the session routes require the public origin and a custom header, with `SameSite=Strict` cookies; every login failure gives the same answer. Leads: L1 is F48-03, L2 is F48-04, L5 is F48-01. No critical or high finding.
+- **Tenant isolation.** Read every transaction start and pool statement outside tests, the workers (Bulk, metadata deploy, bin purge, search backfill), the caches and the RLS, grant and function DDL. Every transaction on tenant data sets the tenant locally before its first tenant statement; a missing setting fails closed (no row visible, inserts refused). Caches are keyed by tenant. The tables without RLS (`public.tenants`, `platform_catalog`, `schema_migrations`, the identity and OAuth tables) are global by design, unreachable by the records login except `tenants(id)`, and looked up by secret hash or with the tenant in the SQL. No critical or high finding.
+- **Authorization parity.** Traced object, field and sharing checks on REST, SOQL and `queryMore`, SOSL, Composite, Graph, Batch, Tree, Collections, Bulk ingest and query (access resolved again on each worker run), SOAP partner, list views, reports, dashboards, recently viewed, files, the recycle bin and the lead conversion route. Reads go through the SOQL binder or `Tx.Read`, writes through `writeAccess` and the sharing checks; no HTTP path writes records outside `internal/records`. Dashboard component redaction and the sharing clause itself were not re-audited. No critical or high finding.
+- **System permissions.** Metadata deploy and retrieve need Modify All Data and API Enabled; setup writes need Manage Users or Modify All Data; profiles and the organization are read-only over the API; org-wide defaults, sharing rules, layouts, connected apps, user administration, export and purge are CLI only. A Manage Users holder can grant themselves Modify All Data through a permission set (F48-10, as on Salesforce). L11 confirmed: `uiSessionKey` is set only in a test, so every web request needs API Enabled; this fails closed (F48-11). No critical or high finding.
+
 ## Findings register
 
 | Id | Area | Place | What an attacker gains | Severity | Shown by | Status | Fix |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| F48-01 | Authentication | `internal/platform/oauth_store.go:238-258` | Anyone who knows a username can keep that account locked: ten wrong passwords through the authorize page of the public CLI client lock it for 15 minutes, again and again, and nothing limits attempts per source (L5) | medium | reading | suspected | |
+| F48-02 | Authentication | `internal/platform/store.go:54`, `oauth_store.go:53-60` | Four process-wide password-hash slots: a flood of wrong logins makes real logins wait up to the request time bound | low | reading | suspected | |
+| F48-03 | Authentication | `internal/platform/schema.sql` (`oauth_refresh_tokens`), `oauth_tokens.go:296-332` | Refresh tokens of public clients never expire, rotate or idle out; a stolen one works until revoked (L1; RFC 9700 §2.2.2) | low | reading | suspected | |
+| F48-04 | Authentication | `internal/platform/oauth_tokens.go:91`, `store.go:63-105` | Provisioned `principals` tokens never expire, have no delete command, ignore token scope and survive deactivation of a user with the same id (L2) | low | reading | suspected | |
+| F48-05 | Authentication | `internal/platform/oauth_store.go:212-239`, `oauth_tokens.go:368` | A user deactivated over REST can still be issued tokens, and introspect reports them active; every use is refused | low | reading | suspected | |
+| F48-06 | Authentication | `internal/platform/oauth_store.go:223-266` | Login time differs between a known and an unknown username | low | reading | suspected | |
+| F48-07 | Cost | `internal/platform/oauth_tokens.go:156-161`, `oauth_page.go:45-48` | Every token issue deletes expired access tokens and JWT ids across all tenants with no index on `expires_at`; every authorize `GET` stores a row with a `state` up to the header limit, without authentication | medium | reading | suspected | |
+| F48-08 | Tenant isolation | `internal/platform/runtime.go:46`, `runtime_privileges.go:139` | The startup checks of ownership, schema `CREATE` and executable functions omit the schemas added after Plan 30 (`sc_sharing`, `sc_search`, `sc_ui`, `sc_bin`, `sc_bulk`, `sc_load`, `sc_files`), so a misconfigured database would not be refused | low | reading | suspected | |
+| F48-09 | Authorization | `internal/bulk/validate.go:70`, `internal/platform/bulk_runtime.go:136` | Hard delete checks Modify All Data only when the job is created; a user who loses it before the worker runs still purges past the recycle bin | low | reading | suspected | |
+| F48-10 | System permissions | `internal/records/setup_write.go:21` | A Manage Users holder can give themselves Modify All Data through a permission set (Salesforce treats Manage Users as administrator-level; D33-08, D33-21) | low | reading | suspected | |
+| F48-11 | System permissions | `internal/platform/api_enabled.go` | The web-app exemption from API Enabled is never set outside a test, so a user without API Enabled cannot use the web app; its test covers a path production never runs (L11) | low | reading | suspected | |
+| F48-12 | Authorization | `internal/records/blob_read.go:28`, `internal/platform/blob_routes.go:51` | An attachment download sends `ContentType` as the response type without checking field read access | low | reading | suspected | |
+| F48-13 | Authorization | `internal/platform/http.go:355-371` | `/candidate/sobjects/{obj}/storedFields` lists every stored field's name, label and type without field access | low | reading | suspected | |
+| F48-14 | Authorization | `internal/records/upsert.go:245`, `internal/platform/collections.go:76` | External-id upsert locks matching rows the caller cannot see, and `DUPLICATE_VALUE` against a create tells whether such a key exists | medium | reading | suspected | |
 
-None recorded yet.
 
 ## Decisions
 
