@@ -133,3 +133,6 @@ CANDIDATE_DISPOSABLE=yes
 | G49-02 | Quarantine covers Go and Playwright tests only. | Extend quarantine if another runner needs it. |
 | G49-03 | No installer or Docker CLI channels (roadmap §5). | Later distribution-channel work. |
 | G49-04 | No signed checksums beyond GitHub attestations. | A separate checksum signing and verification process. |
+| G49-05 | Quarantined tests still run in tier 2 and can fail it. | Change the harness to report these failures without blocking the run. |
+| G49-06 | `gh run list --limit 20` can miss the last green run after more than 20 skipped nights. The release check fails safe and runs the suite again. | Page through older runs to find the last full pass. |
+| G49-07 | Only CI checks Node 24 web-build determinism, by running `dist.sh` twice and comparing archive checksums. | Record a separate Node 24 comparison of the web assets. |
