@@ -168,6 +168,7 @@ request.
 | D48-19 | A Bulk ingest row may have 131,072 characters in a field, 400,000 characters and 5,000 fields in all, and the header 32,000 characters. The numbers are documented (f3 and the Bulk API guide's page on preparing CSV files, both through a search summary on 2026-12-12; the pages were not opened again for this). That a larger row fails the whole job before any row runs, and the message, are assumed (G48-08) | Task 4 (F48-16) |
 | D48-20 | The address throttle holds every pre-auth route except discovery, `authorize.css` and session start, so a new one is throttled unless someone decides otherwise. The session callback is held too, unlike Decision 8 of the plan first said: session start signs a cookie for anyone, and with it each callback costs a lookup. A trusted range must hold proxies only, and `/0` is refused. An `X-Forwarded-For` entry has to be a bare address: one with a port, or anything else, counts as malformed and the proxy's own address is used. Refusals log at most a burst of ten lines and then one per second, without address or user | Task 7 |
 | D48-21 | `GET` authorize refuses a `state` over 2,048 characters with a redirect carrying `error=invalid_request` and the caller's `state`. The number is the candidate's own; what Salesforce accepts was not looked up (assumed, G48-09). A scope named twice is stored, and returned with the token, once | Task 4 (F48-07) |
+| D48-22 | The user throttle asks right after authentication, before the scope check and not after it as the plan first said, so a token without the needed scope is held as well. A Composite Batch takes one token. One user has one bucket for REST, SOAP and `/id/`, whatever the client; the web app's own requests count (D48-06 exempts them from the daily allowance only) | Task 8 |
 
 ## Gaps
 
@@ -182,6 +183,7 @@ request.
 | G48-07 | An upsert whose external ID matches only records the caller cannot read answers `DUPLICATE_VALUE` (D34-29, G34-10), so the caller learns that the key exists. For a unique field a plain create tells the same | The reference behaviour is not documented: observe it on an authorized org |
 | G48-08 | What Salesforce answers to a Bulk API 2.0 row over the limits of D48-19 was not observed: a failed row or a failed job, and the text | Upload one to an authorized org |
 | G48-09 | The longest `state` Salesforce accepts was not looked up or observed, so a client with a longer one than D48-21 allows is refused here | Look it up, or observe it in an authorized org |
+| G48-10 | The first use of the app's global search sends two describe calls per searchable object at once. With about 50 such objects that can pass the user burst of 100 and show a failed search once (read from the code, not measured) | Weigh in Task 15: fewer calls at once, or a retry after `Retry-After` |
 
 ## Operator guide
 

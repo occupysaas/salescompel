@@ -29,7 +29,10 @@ type Options struct {
 	AuthLimiter *ratelimit.Limiter
 	// TrustedProxies are the peers whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix
-	throttleLog    *ratelimit.Limiter
+	// UserLimiter throttles authenticated requests by tenant and user; nil
+	// turns that off.
+	UserLimiter *ratelimit.Limiter
+	throttleLog *ratelimit.Limiter
 }
 
 func (o Options) now() time.Time {

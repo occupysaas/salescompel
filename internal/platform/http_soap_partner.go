@@ -105,6 +105,9 @@ func servePartnerSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
+	if o.refuseUser(w, p, func(code, msg string) { writePartnerFault(w, code, msg) }) {
+		return
+	}
 	if !scopeAllows(p, routeData) {
 		invalidSession()
 		return

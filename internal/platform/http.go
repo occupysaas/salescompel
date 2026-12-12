@@ -168,6 +168,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeError(w, err)
 			return
 		}
+		if o.refuseUser(w, p, func(code, msg string) { writeError(w, problem(http.StatusTooManyRequests, code, msg)) }) {
+			return
+		}
 		path := strings.TrimSuffix("/"+strings.TrimLeft(r.URL.EscapedPath(), "/"), "/")
 		class := routeData
 		if path == "/services/oauth2/userinfo" || strings.HasPrefix(path, "/id/") {

@@ -27,6 +27,8 @@ type serveFlags struct {
 	authRate, authBurst                int
 	authLimiter                        *ratelimit.Limiter // nil when authRate is 0
 	trustedProxies                     []netip.Prefix
+	userRate, userBurst                int
+	userLimiter                        *ratelimit.Limiter // nil when userRate is 0
 }
 
 // maxThrottle bounds the throttle flags, so that every accepted pair is one
@@ -35,6 +37,9 @@ const maxThrottle = 1_000_000
 
 // throttleKeys is how many clients a throttle remembers at once.
 const throttleKeys = 100_000
+
+// throttleClock is the clock of the throttles; a test stops it.
+var throttleClock = time.Now
 
 // newThrottle builds the limiter of one --<name>-rate and --<name>-burst
 // pair; per is the time the rate counts in.
@@ -48,7 +53,12 @@ func newThrottle(name string, rate, burst int, per time.Duration) (*ratelimit.Li
 	if rate == 0 {
 		return nil, nil
 	}
-	return ratelimit.New(float64(rate)/per.Seconds(), burst, throttleKeys, time.Now), nil
+	return ratelimit.New(float64(rate)/per.Seconds(), burst, throttleKeys, throttleClock), nil
+}
+
+// options is what the flags say about the HTTP handler.
+func (f serveFlags) options(publicURL string) platform.Options {
+	return platform.Options{PublicURL: publicURL, AccessTokenTTL: f.accessTTL, AuthLimiter: f.authLimiter, TrustedProxies: f.trustedProxies, UserLimiter: f.userLimiter}
 }
 
 func parseTrustedProxy(v string) (netip.Prefix, error) {
@@ -93,6 +103,8 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
+	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")
+	fs.IntVar(&f.userBurst, "user-burst", 100, "API requests one user may send at once")
 	fs.Func("trusted-proxy", "CIDR of your reverse proxy, whose X-Forwarded-For then names the client; it must hold no clients (repeatable). Without it, clients behind a proxy share one throttle", func(v string) error {
 		p, e := parseTrustedProxy(v)
 		if e == nil {
@@ -105,6 +117,9 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	}
 	var e error
 	if f.authLimiter, e = newThrottle("auth", f.authRate, f.authBurst, time.Minute); e != nil {
+		return f, e
+	}
+	if f.userLimiter, e = newThrottle("user", f.userRate, f.userBurst, time.Second); e != nil {
 		return f, e
 	}
 	if f.bulkWorkers < 0 {
@@ -146,7 +161,7 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 	if err = s.BackfillSearch(done, out); err != nil {
 		return err
 	}
-	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, platform.Options{PublicURL: resolvedURL, AccessTokenTTL: f.accessTTL, AuthLimiter: f.authLimiter, TrustedProxies: f.trustedProxies}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
+	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, f.options(resolvedURL)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// The worker pool stops with the server: a stop lets each worker's
 	// current chunk commit, then the pool returns.
 	workers, stopWorkers := context.WithCancel(done)

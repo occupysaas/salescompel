@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestServeAuthThrottleFlags(t *testing.T) {
@@ -67,5 +68,60 @@ func TestServeProxyHint(t *testing.T) {
 		if got := f.proxyHint(tc.url); (got != "") != tc.want {
 			t.Errorf("%s: hint %q", name, got)
 		}
+	}
+}
+
+func TestServeUserThrottleFlags(t *testing.T) {
+	f, err := parseServeFlags(nil)
+	if err != nil || f.userRate != 50 || f.userBurst != 100 || f.userLimiter == nil {
+		t.Fatalf("defaults: %+v %v", f, err)
+	}
+	if f, err = parseServeFlags([]string{"--user-rate=0"}); err != nil || f.userLimiter != nil || f.authLimiter == nil {
+		t.Fatalf("--user-rate=0: %+v %v", f, err)
+	}
+	for arg, want := range map[string]string{
+		"--user-rate=-1":       "user-rate must be",
+		"--user-rate=1000001":  "user-rate must be",
+		"--user-burst=0":       "user-burst must be",
+		"--user-burst=1000001": "user-burst must be",
+	} {
+		if _, err := parseServeFlags([]string{arg}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", arg, err)
+		}
+	}
+	if _, err := parseServeFlags([]string{"--user-rate=1000000", "--user-burst=1000000"}); err != nil {
+		t.Errorf("largest values: %v", err)
+	}
+}
+
+// Each throttle counts in its own unit and with its own burst, and both
+// reach the handler.
+func TestServeThrottlesReachTheHandler(t *testing.T) {
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	throttleClock = func() time.Time { return at }
+	t.Cleanup(func() { throttleClock = time.Now })
+	f, err := parseServeFlags([]string{"--auth-rate=1", "--auth-burst=2", "--user-rate=1", "--user-burst=3", "--trusted-proxy=10.0.0.5/32", "--access-token-ttl=1h"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := f.options("https://crm.example.com")
+	if o.PublicURL != "https://crm.example.com" || o.AccessTokenTTL != time.Hour || len(o.TrustedProxies) != 1 || o.TrustedProxies[0].String() != "10.0.0.5/32" {
+		t.Fatalf("options: %+v", o)
+	}
+	for range 2 {
+		if ok, _ := o.AuthLimiter.Allow("a"); !ok {
+			t.Fatal("address throttle refused within its burst")
+		}
+	}
+	if ok, wait := o.AuthLimiter.Allow("a"); ok || wait != time.Minute {
+		t.Fatalf("address throttle: %v %v", ok, wait)
+	}
+	for range 3 {
+		if ok, _ := o.UserLimiter.Allow("a"); !ok {
+			t.Fatal("user throttle refused within its burst")
+		}
+	}
+	if ok, wait := o.UserLimiter.Allow("a"); ok || wait != time.Second {
+		t.Fatalf("user throttle: %v %v", ok, wait)
 	}
 }

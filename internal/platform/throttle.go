@@ -63,3 +63,22 @@ func (o Options) announceThrottle(w http.ResponseWriter, kind string, retryAfter
 		log.Printf("throttle: %s", kind)
 	}
 }
+
+const (
+	userThrottledCode    = "REQUEST_LIMIT_EXCEEDED"
+	userThrottledMessage = "Too many requests from this user. Wait and try again."
+)
+
+// refuseUser asks for one token of the authenticated caller's bucket. When
+// there is none it sets Retry-After, logs, and lets refuse write the answer.
+// It comes before the request is counted toward DailyApiRequests.
+func (o Options) refuseUser(w http.ResponseWriter, p Principal, refuse func(code, message string)) bool {
+	// PostgreSQL text holds no NUL, so two callers never share a key.
+	ok, retryAfter := o.UserLimiter.Allow(p.Tenant + "\x00" + p.User)
+	if ok {
+		return false
+	}
+	o.announceThrottle(w, "user", retryAfter)
+	refuse(userThrottledCode, userThrottledMessage)
+	return true
+}

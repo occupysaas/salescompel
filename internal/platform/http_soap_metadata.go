@@ -82,6 +82,9 @@ func serveSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if o.refuseUser(w, p, func(code, msg string) { writeFault(w, "sf:"+code, msg) }) {
+		return
+	}
 	if !scopeAllows(p, routeData) {
 		invalidSession()
 		return

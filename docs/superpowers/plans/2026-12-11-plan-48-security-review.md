@@ -513,11 +513,11 @@ limiter), `--auth-burst` (default 100) and `--trusted-proxy`; the key cap is
 ### Task 8: Throttle by user after authentication
 
 **Files:** modify `throttle.go`, `throttle_test.go`, `http.go` (one call
-after `scopeAllows`), `http_soap_partner.go`, `http_soap_metadata.go` (one
+before `scopeAllows`, D48-22), `http_soap_partner.go`, `http_soap_metadata.go` (one
 call after the session is authenticated), `Options`, `serve.go`.
 
-**Behaviour:** `Options.UserLimiter`, key `tenant + "/" + user`, key cap
-100,000, asked once per authenticated request under `/services/` and
+**Behaviour:** `Options.UserLimiter`, key tenant and user with a NUL
+between them, key cap 100,000, asked once per authenticated request under `/services/` and
 `/id/`. A refusal answers 429 with `Retry-After` and
 `[{"message": <candidate text>, "errorCode": "REQUEST_LIMIT_EXCEEDED"}]`,
 writes the log line `throttle: user`, and is not counted toward
