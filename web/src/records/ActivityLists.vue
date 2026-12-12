@@ -40,6 +40,7 @@ function create(action: ActivityAction) {
   void router.push({ path: `/o/${action === 'event' ? 'Event' : 'Task'}/new`,
     query: { activity: action, parent: `${field}:${props.id}`, parentObject: props.object } });
 }
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <p v-if="error" role="alert" class="p-error">{{ t('state.error') }} <bdi dir="ltr">{{ error }}</bdi>
@@ -48,7 +49,7 @@ function create(action: ActivityAction) {
     <div class="p-title"><h3>{{ t('activity.' + group) }}</h3>
       <div v-if="group === 'open'"><button v-for="action in actions" :key="action" @click="create(action)">{{ t('activity.' + action) }}</button></div>
     </div>
-    <p v-if="loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="loading" />
     <div v-else-if="lists[group].length" class="p-table-wrap"><table>
       <caption>{{ t('activity.' + group) }}</caption>
       <thead><tr><th v-for="col in columns" :key="col" scope="col">{{ t(col === 'owner' ? 'notes.owner' : 'activity.' + col) }}</th></tr></thead>

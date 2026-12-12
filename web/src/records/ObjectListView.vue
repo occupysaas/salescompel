@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ListViewPicker from './ListViewPicker.vue';
 import ListViewEditor from './ListViewEditor.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { canEditView, editorView } from './list-view-state.ts';
 import type { ListView } from './list-views.ts';
 import { valueDirection } from './direction.ts';
@@ -22,6 +23,10 @@ const editing = ref<ListView | null>(null);
 const editor = ref<InstanceType<typeof ListViewEditor>>();
 const toolbar = ref<HTMLElement>();
 const ready = computed(() => !props.state.loading && !!props.state.description);
+// docs/ui-ux.md, "Loading": with no rows on screen the spinner is the list. With rows on screen ("Load
+// more", or a refresh after a modal closes) they stay and the spinner takes the Load more button's place,
+// so focus can return to the row that opened the modal and the scroll position holds.
+const replacing = computed(() => props.state.loading && !props.state.rows.length);
 function newView(): ListView {
   const state = props.state;
   return {
@@ -87,8 +92,8 @@ defineExpose({
     <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
       <button :disabled="state.loading" @click="state.hasMore ? state.more() : state.open(state.object)">{{ t('app.retry') }}</button>
     </p>
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <div v-if="state.rows.length" class="p-table-wrap">
+    <LoadingSpinner v-if="replacing" />
+    <div v-else-if="state.rows.length" class="p-table-wrap">
       <table>
         <caption>{{ state.description?.labelPlural ?? state.object }}</caption>
         <thead><tr>
@@ -108,7 +113,8 @@ defineExpose({
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('list.empty') }}</p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ !state.loading && !state.error ? t('a11y.rowsLoaded', { count: state.rows.length }) : '' }}</p>
     <p role="status" aria-atomic="true" class="p-sr-only">{{ state.sort && !state.isRecent ? t('a11y.sorted', { field: state.columns.find(c => c.name === state.sort)?.label ?? state.sort, direction: t(state.direction === 'ASC' ? 'a11y.ascending' : 'a11y.descending') }) : '' }}</p>
-    <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
+    <LoadingSpinner v-if="state.loading && state.rows.length" inline />
+    <button v-else-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
   </section>
 </template>
 

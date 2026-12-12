@@ -15,6 +15,9 @@ import { activityParents } from './activity-state.ts';
 import RelatedList from './RelatedList.vue';
 import NotesAttachmentsList from './NotesAttachmentsList.vue';
 import DeleteDialog from './DeleteDialog.vue';
+// First load and retry clear the record, so the spinner is the body. A refresh (after a save) keeps
+// the fields on screen with the compact spinner: the path restores focus into them afterwards.
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
 const { close, closeToPage } = useRouteModal();
 const path = ref<InstanceType<typeof SalesPath>>();
@@ -51,7 +54,7 @@ async function remove() {
     </template>
     <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
     <section v-else :aria-busy="state.loading">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="state.loading" :inline="!!state.description" />
     <p v-if="state.error" class="p-error" role="alert"><template v-if="state.error === 'record.deleteDenied'">{{ t(state.error) }}</template>
       <template v-else>{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>

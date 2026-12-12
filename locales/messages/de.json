@@ -217,7 +217,6 @@
   "search.recent": "Zuletzt angesehen",
   "search.tooShort": "Geben Sie mindestens zwei Zeichen ein.",
   "search.failed": "Die Suche ist nicht verfügbar. Versuchen Sie es erneut.",
-  "search.loading": "Suche läuft…",
   "search.empty": "Keine Datensätze gefunden.",
   "search.showAll": "Alle Ergebnisse für „{q}“ anzeigen",
   "search.results": "Suchergebnisse für „{q}“",

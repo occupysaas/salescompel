@@ -21,13 +21,14 @@ function setType(c: DashboardComponent) { if (source(c) && !reports(c).some(r =>
 watch(() => props.id, id => { if (!props.state) void state.load(id); }, { immediate: true });
 onBeforeUnmount(() => state.cancel());
 async function save() { const id = await state.save(); if (id) void router.push(`/analytics/dashboards/${encodeURIComponent(id)}`); }
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="full" :title="t('analytics.dashboardEditor')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button type="button" @click="state.load(id)">{{ t('app.retry') }}</button></p>
-    <form :id="formId" @submit.prevent="save">
+    <LoadingSpinner v-if="state.loading" />
+    <form v-else :id="formId" @submit.prevent="save">
       <fieldset :disabled="locked">
         <legend>{{ t('analytics.definition') }}</legend>
         <label>{{ t('analytics.name') }}<input v-model="state.label" required maxlength="80" /></label>

@@ -3,6 +3,7 @@ import { computed, reactive, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath, handleSearchKey } from './search-state';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const { t } = useI18n();
 const props = defineProps<{ state?: SearchState }>();
 const state = reactive(props.state ?? new SearchState());
@@ -17,7 +18,8 @@ function key(event: KeyboardEvent) {
 const statusMessage = computed(() => {
   if (!state.expanded) return '';
   if (state.message) return t(state.message);
-  if (state.loading) return t('search.loading');
+  // While the search runs, the popup's spinner is the status.
+  if (state.loading) return '';
   return state.rows.length ? '' : t('search.empty');
 });
 watch(() => route.fullPath, () => state.close());
@@ -32,8 +34,9 @@ onBeforeUnmount(() => state.cancel());
     <p class="search-status" role="status">{{ statusMessage }}</p>
     <div v-if="state.expanded" class="search-popup">
       <p v-if="!state.text.trim()">{{ t('search.recent') }}</p>
-      <p v-if="statusMessage">{{ statusMessage }}</p>
-      <ul id="global-search-options" role="listbox" :aria-label="t('search.label')">
+      <LoadingSpinner v-if="state.loading && !state.message" inline />
+      <p v-else-if="statusMessage">{{ statusMessage }}</p>
+      <ul id="global-search-options" role="listbox" :aria-label="t('search.label')" :aria-busy="state.loading">
         <li v-for="(row, index) in state.rows" :id="`global-search-option-${index}`" :key="`${row.attributes.type}-${row.Id}`"
           role="option" :aria-selected="state.active === index" @pointermove="state.active = index"
           @mousedown.prevent @click="router.push(recordPath(row)); state.close()">

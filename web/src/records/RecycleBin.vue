@@ -5,6 +5,7 @@ import { objects } from '../app/catalog';
 import { announceAction } from '../app/announcements.ts';
 import { RecycleBinState, failureKey } from './recycle-bin-state.ts';
 import EmptyBinDialog from './EmptyBinDialog.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const state = reactive(new RecycleBinState());
 const dialog = ref<InstanceType<typeof EmptyBinDialog>>();
 onMounted(() => { void state.load(); });
@@ -12,6 +13,10 @@ onBeforeUnmount(() => state.cancel());
 const label = (object: string) => objects.value.find(o => o.name === object)?.label ?? object;
 const when = (iso: string) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 const none = computed(() => state.selected.length === 0);
+// docs/ui-ux.md, "Loading": with no rows on screen the spinner is the list. With rows on screen ("Load
+// more", or a refresh after a modal closes) they stay and the spinner takes the Load more button's place,
+// so focus can return to the row that opened the modal and the scroll position holds.
+const replacing = computed(() => state.loading && !state.rows.length);
 async function run(action: 'undelete' | 'empty') {
   const ok = await state.run(action);
   if (action === 'empty') dialog.value?.close();
@@ -32,8 +37,8 @@ async function run(action: 'undelete' | 'empty') {
       <button :disabled="state.loading" @click="state.load()">{{ t('app.retry') }}</button>
     </p>
     <p v-if="state.outcome" :role="state.outcome.failed ? 'alert' : 'status'">{{ t('recycleBin.result', { done: state.outcome.done, failed: state.outcome.failed }) }}</p>
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-    <div v-if="state.rows.length" class="p-table-wrap">
+    <LoadingSpinner v-if="replacing" />
+    <div v-else-if="state.rows.length" class="p-table-wrap">
       <table>
         <caption>{{ t('nav.recycleBin') }}</caption>
         <thead><tr>
@@ -54,7 +59,8 @@ async function run(action: 'undelete' | 'empty') {
       </table>
     </div>
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('recycleBin.none') }}</p>
-    <button v-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
+    <LoadingSpinner v-if="state.loading && state.rows.length" inline />
+    <button v-else-if="state.hasMore" :disabled="state.loading" @click="state.more()">{{ t('list.loadMore') }}</button>
     <EmptyBinDialog ref="dialog" :busy="state.busy" :count="state.selected.length" @confirm="run('empty')" />
   </section>
 </template>

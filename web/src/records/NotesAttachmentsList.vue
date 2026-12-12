@@ -2,6 +2,7 @@
 import { reactive, watch, onBeforeUnmount } from 'vue';
 import { t, i18n } from '../i18n';
 import AppModal from '../app/AppModal.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { NotesState, formatSize, downloadUrl, type NoteItem } from './notes-state.ts';
 const props = defineProps<{ id: string; state?: NotesState }>();
 const state = props.state ?? reactive(new NotesState());
@@ -24,8 +25,8 @@ function act(item: NoteItem, event: Event) {
       <p v-if="state.error" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.error }}</bdi>
         <button :disabled="state.loading" @click="state.retry()">{{ t('app.retry') }}</button></p>
       <p v-if="state.downloadError" class="p-error" role="alert">{{ t('state.error') }} <bdi dir="ltr">{{ state.downloadError }}</bdi></p>
-      <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
-      <div v-if="state.items.length" class="p-table-wrap"><table>
+      <LoadingSpinner v-if="state.loading" />
+      <div v-else-if="state.items.length" class="p-table-wrap"><table>
         <caption>{{ t('notes.heading') }}</caption>
         <thead><tr><th scope="col">{{ t('notes.title') }}</th><th scope="col">{{ t('notes.type') }}</th><th scope="col">{{ t('notes.size') }}</th><th scope="col">{{ t('notes.owner') }}</th><th scope="col">{{ t('notes.modified') }}</th></tr></thead>
         <tbody><tr v-for="item in state.items" :key="item.kind + item.key">
@@ -41,9 +42,11 @@ function act(item: NoteItem, event: Event) {
       <p v-else-if="!state.loading && !state.error" role="status">{{ t('notes.empty') }}</p>
     </div>
     <AppModal v-if="state.note" open-on-mount :title="name(state.note)" @close="state.closeNote()">
-      <p v-if="state.noteLoading" role="status">{{ t('state.loading') }}</p>
-      <p v-if="state.noteError" class="p-error" role="alert">{{ t(state.noteError) }}</p>
-      <pre v-else-if="!state.noteLoading" class="p-note-text" dir="auto">{{ state.noteText }}</pre>
+      <div :aria-busy="state.noteLoading">
+        <LoadingSpinner v-if="state.noteLoading" />
+        <p v-else-if="state.noteError" class="p-error" role="alert">{{ t(state.noteError) }}</p>
+        <pre v-else class="p-note-text" dir="auto">{{ state.noteText }}</pre>
+      </div>
     </AppModal>
   </section>
 </template>

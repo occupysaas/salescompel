@@ -20,11 +20,12 @@ async function submit() {
   await discard();
 }
 const lookup = (name: string, object: string): Field => ({ name, type: 'reference', referenceTo: [object], nillable: true, createable: true, updateable: true, length: 18 });
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 </script>
 <template>
   <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" :error="error" open-on-mount @close="closed">
     <section :aria-busy="state.loading || state.saving">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="state.loading" />
     <form v-if="state.canConvert && !converted" :id="formId" @submit.prevent="submit">
       <fieldset :disabled="state.loading || state.saving">
         <legend>{{ t('lead.account') }}</legend>

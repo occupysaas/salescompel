@@ -1,21 +1,32 @@
 <script setup lang="ts">
-import { reactive, watch, onBeforeUnmount } from 'vue';
+import { reactive, ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath } from './search-state';
 import { onModalClosed } from '../app/route-modal';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ q: string }>();
 const { t } = useI18n();
 const state = reactive(new SearchState());
-watch(() => props.q, q => { void state.search(q); }, { immediate: true });
+// "Show more" keeps the results on screen and puts the spinner where its button was.
+const moreFor = ref('');
+watch(() => props.q, q => { moreFor.value = ''; void state.search(q); }, { immediate: true });
 // A closed modal may have changed records: search again without clearing the results first.
-onModalClosed(() => { void state.refresh(); });
+onModalClosed(() => { moreFor.value = ''; void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
+async function more(object: string) {
+  moreFor.value = object;
+  try { await state.more(object); } finally { moreFor.value = ''; }
+}
+// With no results on screen the spinner replaces them. A refresh after a modal closes keeps them,
+// with the spinner after them, so focus can return to the link that opened the modal.
+const replacing = computed(() => state.loading && !moreFor.value && !state.rows.length);
+const refreshing = computed(() => state.loading && !moreFor.value && !!state.rows.length);
 </script>
 <template>
-  <div class="search-results">
+  <div class="search-results" :aria-busy="state.loading">
     <h1>{{ t('search.results', { q }) }}</h1>
     <p v-if="state.message" role="status">{{ t(state.message) }}</p>
-    <p v-else-if="state.loading" role="status">{{ t('search.loading') }}</p>
+    <LoadingSpinner v-else-if="replacing" />
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>
     <section v-for="group in state.groups" :key="group.object.name" :aria-labelledby="`search-${group.object.name}`">
       <h2 :id="`search-${group.object.name}`">{{ group.object.label }}</h2>
@@ -25,9 +36,11 @@ onBeforeUnmount(() => state.cancel());
           <span v-if="state.secondary(row)">{{ state.secondary(row) }}</span>
         </li>
       </ul>
-      <button v-if="group.rows.length >= (state.limits[group.object.name] ?? 25)"
-        :disabled="state.loading" @click="state.more(group.object.name)">{{ t('search.more', { object: group.object.label }) }}</button>
+      <LoadingSpinner v-if="state.loading && moreFor === group.object.name" inline />
+      <button v-else-if="group.rows.length >= (state.limits[group.object.name] ?? 25)"
+        :disabled="state.loading" @click="more(group.object.name)">{{ t('search.more', { object: group.object.label }) }}</button>
     </section>
+    <LoadingSpinner v-if="refreshing" inline />
   </div>
 </template>
 <style scoped>
