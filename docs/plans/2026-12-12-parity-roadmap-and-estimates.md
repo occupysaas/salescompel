@@ -23,14 +23,14 @@ below assume that keeps up.
 | M3 Protocol and query | Mostly built for the first release: REST, SOQL, SOSL, Composite (all forms), Collections, Bulk API 2.0, OAuth and the record lifecycle. SOAP covers only the partner calls the lifecycle needs. |
 | M4 Metadata and security | Dynamic schema, field types, users, profiles, permission sets, sharing and a Metadata API deploy/retrieve subset are merged. Full Metadata API, Tooling and the development lifecycle remain. |
 | M5 Migration | Extraction, dry run, data load, reconciliation and export are merged. Deltas and cutover rehearsal remain. |
-| M6 Sales workflows and UI | Leads, opportunities, products, quotes, campaigns, list views, search, reports, dashboards and multi-currency are merged. Activities and notes (Plan 40) are in progress. |
+| M6 Sales workflows and UI | Leads, opportunities, products, quotes, campaigns, list views, search, reports, dashboards and multi-currency are merged. Activities and notes (Plan 40) merged on 2026-12-12. |
 | M7 Automation and customization | Not started; after the first release. |
 | M8 Integrations and events | Not started beyond Composite. |
 | M9 Certification | Not reached. |
 | M10 Other clouds | Not scoped. |
 
 First release (`0.x` preview): Plans 25–47 have merged, along with optional
-Plans 51 and 53–56. Plan 40 is being finished. Plan 52 (outbound email) follows
+Plans 51 and 53–56. Plan 40 merged on 2026-12-12. Plan 52 (outbound email) follows
 it. Plans 48–50 (security review, release pipeline, first-run docs) remain.
 Optional Plans 57–59 are in review.
 

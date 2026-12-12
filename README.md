@@ -48,8 +48,8 @@ milestone has a recorded exit-gate pass yet.
 | M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
 | M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
 
-About 30 feature-sized plans have merged toward the first release; Plan 40 and
-the release plans 48–50 remain. The
+About 30 feature-sized plans have merged toward the first release, Plan 40
+most recently; the release plans 48–50 remain. The
 [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
 (2026-12-12) has the current status of each milestone and budgets the rest at
 about **150–305 plans** to M9. Built almost entirely with AI at the measured
