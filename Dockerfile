@@ -34,4 +34,5 @@ COPY --from=web /src/web/dist /usr/share/salescompel/web
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/salescompel/
 EXPOSE 8443
 ENTRYPOINT ["/salescompel"]
+# Operators must replace CMD and add --public-url (no sensible default); see .github/release-docker.md.
 CMD ["serve","--addr",":8443","--tls-cert","/etc/salescompel/tls/tls.crt","--tls-key","/etc/salescompel/tls/tls.key","--assets","/usr/share/salescompel/web"]
