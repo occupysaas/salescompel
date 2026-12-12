@@ -13,6 +13,12 @@ func normalizeReferences(p Principal, object string, data map[string]any) (map[s
 			return nil, err
 		}
 	}
+	if object == "Note" {
+		parent, _ := data["ParentId"].(string)
+		if err := checkNoteParent(p, parent); err != nil {
+			return nil, err
+		}
+	}
 	out := make(map[string]any, len(data))
 	for k, v := range data {
 		f, err := field(p, object, k)

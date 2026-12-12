@@ -35,6 +35,7 @@ var hooks = map[string]Hook{}
 
 func init() {
 	registerHook("Event", Hook{Before: eventBefore, Load: LoadSkip})
+	registerHook("Note", Hook{ValidationError: noteValidationError, Load: LoadKeep})
 	registerHook("Task", Hook{Before: taskBefore, Load: LoadSkip})
 }
 
