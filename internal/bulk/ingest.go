@@ -139,8 +139,8 @@ func (s *Service) finishJob(ctx context.Context, j *Job, to State, msg string) e
 // ingestUpload reads the upload twice, one short transaction per stored
 // chunk (the upload no longer changes): a first pass finds file faults
 // (D32-16, D32-17) and repeated upsert keys (D32-24) before any row runs,
-// and the second applies the rows. Neither pass holds more than one row and
-// the key counts.
+// and the second applies the rows. The first holds one row and the key set,
+// the second a chunk of rows and the repeated keys.
 func (s *Service) ingestUpload(ctx context.Context, j *Job, renew func() error) (ingestEnd, string, error) {
 	var resume int
 	if e := s.tenantTx(ctx, j.Tenant, func(tx pgx.Tx) error {
@@ -160,7 +160,7 @@ func (s *Service) ingestUpload(ctx context.Context, j *Job, renew func() error) 
 	} else if e != nil {
 		return 0, "", e
 	}
-	rd := NewReader(s.readFile(ctx, k), delim, j.LineEnding)
+	rd := NewUploadReader(s.readFile(ctx, k), delim, j.LineEnding)
 	header, e := rd.Header()
 	if e == io.EOF {
 		return endComplete, "", nil // an empty upload completes with nothing processed (D32-19)
@@ -217,11 +217,10 @@ func (s *Service) ingestUpload(ctx context.Context, j *Job, renew func() error) 
 	return endComplete, "", nil
 }
 
-// scanUpload is the first pass: Validate's checks, plus a count of the
-// upsert key values (memory bounded by the number of distinct keys). It
-// returns the keys that appear more than once.
-func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (map[string]bool, error) {
-	rd := NewReader(r, delim, lineEnding)
+// scanUpload is the first pass: Validate's checks, the size limits of a row,
+// and the upsert keys that appear more than once.
+func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (*keySet, error) {
+	rd := NewUploadReader(r, delim, lineEnding)
 	header, e := rd.Header()
 	if e == io.EOF {
 		return nil, nil
@@ -235,7 +234,7 @@ func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (map[strin
 			break
 		}
 	}
-	counts := map[string]uint8{}
+	keys := newKeySet()
 	for {
 		cells, _, e := rd.Next()
 		if e == io.EOF {
@@ -247,18 +246,13 @@ func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (map[strin
 			return nil, e
 		}
 		if key >= 0 {
-			if k := dupKey(cells[key], keyField); k != "" && counts[k] < 2 {
-				counts[k]++
+			if k := dupKey(cells[key], keyField); k != "" {
+				keys.add(k)
 			}
 		}
 	}
-	dups := map[string]bool{}
-	for k, n := range counts {
-		if n > 1 {
-			dups[k] = true
-		}
-	}
-	return dups, nil
+	keys.finish()
+	return keys, nil
 }
 
 // runChunk applies rows in one transaction acting as p and commits their

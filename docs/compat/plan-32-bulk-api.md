@@ -284,6 +284,7 @@ query job is the `FROM` object. `queryAll` jobs have `operation` `queryAll`.
 | row longer than the header | row | same text with `row = 3` |
 | unclosed quote | job | `InvalidBatch : Failed to parse CSV. EOF reached before closing an opened quote`; no row loaded |
 | UTF-8 BOM | job | `InvalidBatch : Field name not found : <BOM>Name` (the BOM is part of the name) |
+| field over 131,072 characters, row over 400,000 characters or 5,000 fields, header over 32,000 characters (Plan 48, D48-19) | job | SalesCompel's own text, for example `InvalidBatch : Row 3 has a field with more than 131072 characters`; not observed |
 | header only | none | `JobComplete`, 0 processed |
 | empty body | none | `JobComplete`, 0 processed; the success and failed files are empty, `unprocessedrecords` is a single newline |
 | wrong delimiter | job | `Field name not found : Name|Description` |
@@ -466,7 +467,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-23 | Compound fields (address, geolocation) in query jobs are a JSON cell; Salesforce refuses them | a decision to refuse |
 | G32-24 | Relationship columns by external ID in ingest (`Account.Ext__c`) are not supported | a later plan |
 | G32-25 | Every idle worker polls each tenant once a second (a claim query per tenant), so idle load grows with the number of tenants | a wake-up signal (for example `LISTEN`/`NOTIFY`) or a queue table across tenants |
-| G32-26 | The duplicate-key first pass of an upsert keeps a count per distinct key (R16): a 100 MB upload of distinct keys can hold millions of entries | a spill to disk or a database-side duplicate check |
+| G32-26 | The duplicate-key first pass of an upsert keeps a hash per distinct key (R16; since Plan 48, F48-16, about ten bytes each instead of the key's text): a 100 MB upload of nothing but short distinct keys can still hold about 170 MB (measured with 21 million keys; about 960 MB before) | a spill to disk or a database-side duplicate check |
 | G32-27 | A job failed at the reclaim limit still serves the result pages (query) or result rows (ingest) its attempts committed | a decision to drop partial results of failed jobs |
 | G32-28 | The Bulk routes, like every route, are served under v65.0 only (R3); `sf` defaults to v68.0, so it must pin `--api-version 65.0` | platform-wide version routing |
 | G32-29 | Collections upsert by `Id` (`PATCH .../composite/sobjects/{object}/Id`) is refused as an invalid request | a client that needs it |
