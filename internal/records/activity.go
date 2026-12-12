@@ -62,54 +62,65 @@ func activityCount(id string) int {
 	return 1
 }
 
-func taskBefore(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
+func setActivityDerived(p Principal, data, extra map[string]any, name, column string, value any) {
+	if _, supplied := data[name]; !p.Load || !supplied {
+		extra[column] = value
+	}
+}
+
+func activityBefore(ctx context.Context, db database, p Principal, objectName, op, id string, data, extra map[string]any) (map[string]any, error) {
 	if !p.Load && data["IsRecurrence"] == true {
-		return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Recurring activities aren't supported yet.", "IsRecurrence")
+		return nil, fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Recurring activities aren't supported yet.", "IsRecurrence")
 	}
 	row := map[string]any{}
 	if op == "update" {
-		object, err := p.Catalog.Object("Task")
+		object, err := p.Catalog.Object(objectName)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		row, err = hookRow(ctx, db, p, object, id, true)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	wasClosed := row["Status"] == "Completed"
-	maps.Copy(row, data)
-	who, _ := row["WhoId"].(string)
-	what, _ := row["WhatId"].(string)
-	if err := checkWhoWhat(p, "Task", who, what); err != nil {
-		return err
-	}
-	set := func(name, column string, value any) {
-		if _, supplied := data[name]; !p.Load || !supplied {
-			extra[column] = value
-		}
+	merged := maps.Clone(row)
+	maps.Copy(merged, data)
+	who, _ := merged["WhoId"].(string)
+	what, _ := merged["WhatId"].(string)
+	if err := checkWhoWhat(p, objectName, who, what); err != nil {
+		return nil, err
 	}
 	_, whoSent := data["WhoId"]
 	_, whatSent := data["WhatId"]
 	if op == "create" || whoSent || whatSent {
 		account, err := deriveAccountID(ctx, db, who, what)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		set("AccountId", "account_id", userValue(account))
+		setActivityDerived(p, data, extra, "AccountId", "account_id", userValue(account))
 	}
 	if op == "create" || whoSent {
-		set("WhoCount", "who_count", activityCount(who))
+		setActivityDerived(p, data, extra, "WhoCount", "who_count", activityCount(who))
 	}
 	if op == "create" || whatSent {
-		set("WhatCount", "what_count", activityCount(what))
+		setActivityDerived(p, data, extra, "WhatCount", "what_count", activityCount(what))
 	}
+	return row, nil
+}
+
+func taskBefore(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
+	row, err := activityBefore(ctx, db, p, "Task", op, id, data, extra)
+	if err != nil {
+		return err
+	}
+	wasClosed := row["Status"] == "Completed"
+	maps.Copy(row, data)
 	if _, sent := data["Priority"]; op == "create" || sent {
-		set("IsHighPriority", "is_high_priority", row["Priority"] == "High")
+		setActivityDerived(p, data, extra, "IsHighPriority", "is_high_priority", row["Priority"] == "High")
 	}
 	if _, sent := data["Status"]; op == "create" || sent {
 		closed := row["Status"] == "Completed"
-		set("IsClosed", "is_closed", closed)
+		setActivityDerived(p, data, extra, "IsClosed", "is_closed", closed)
 		if closed != wasClosed {
 			var completed any
 			if closed {
@@ -119,7 +130,7 @@ func taskBefore(ctx context.Context, db database, p Principal, op, id string, da
 				}
 				completed = now
 			}
-			set("CompletedDateTime", "completed_date_time", completed)
+			setActivityDerived(p, data, extra, "CompletedDateTime", "completed_date_time", completed)
 		}
 	}
 	return nil

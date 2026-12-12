@@ -32,7 +32,7 @@ func writeError(w http.ResponseWriter, err error) {
 	if !errors.As(err, &api) {
 		api = &APIError{Status: 500, Code: "SERVER_UNAVAILABLE", Message: "Request failed"}
 	}
-	writeJSON(w, api.Status, []*APIError{api})
+	writeJSON(w, api.Status, api.List())
 }
 func body(r *http.Request) (map[string]any, error) {
 	data := map[string]any{}

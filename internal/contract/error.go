@@ -3,10 +3,11 @@ package contract
 import "net/http"
 
 type APIError struct {
-	Status  int      `json:"-"`
-	Code    string   `json:"errorCode"`
-	Message string   `json:"message"`
-	Fields  []string `json:"fields,omitempty"`
+	Status     int         `json:"-"`
+	Code       string      `json:"errorCode"`
+	Message    string      `json:"message"`
+	Fields     []string    `json:"fields,omitempty"`
+	Additional []*APIError `json:"-"`
 	// Cause is the storage failure behind a 5xx answer, kept for callers
 	// that retry on it (Bulk API lock conflicts). It is never written out.
 	Cause error `json:"-"`
@@ -22,3 +23,6 @@ func Invalid(code, message string) error { return Problem(http.StatusBadRequest,
 func FieldProblem(code, message, field string) error {
 	return &APIError{Status: 400, Code: code, Message: message, Fields: []string{field}}
 }
+
+// List returns the wire errors in validation order.
+func (e *APIError) List() []*APIError { return append([]*APIError{e}, e.Additional...) }

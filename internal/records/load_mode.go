@@ -80,6 +80,11 @@ func loadWritable(p Principal, object, name string, create bool) bool {
 		// Stage-derived values: the source's are kept, blanks come from the
 		// stage (opportunityBefore).
 		return create && (name == "IsClosed" || name == "IsWon" || name == "ForecastCategoryName")
+	case object == "Event":
+		switch name {
+		case "AccountId", "EndDate", "WhoCount", "WhatCount":
+			return true
+		}
 	case object == "Task":
 		switch name {
 		case "AccountId", "IsClosed", "CompletedDateTime", "IsHighPriority", "WhoCount", "WhatCount":

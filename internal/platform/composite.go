@@ -124,7 +124,7 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 		}
 		entry := CompositeSubresponse{ReferenceID: sub.ReferenceID, HTTPHeaders: map[string]string{}, HTTPStatusCode: status, Body: body}
 		if api != nil {
-			entry.Body = []*APIError{api}
+			entry.Body = api.List()
 		} else if body != nil {
 			normalized, ok := normalizeJSON(body)
 			if !ok {
@@ -159,7 +159,7 @@ func haltAll(req CompositeRequest, failed, status int, body any, api *APIError) 
 			entry.Body = body // Collections item array, already rolled back
 		default:
 			entry.HTTPStatusCode = api.Status
-			entry.Body = []*APIError{api}
+			entry.Body = api.List()
 		}
 		out.CompositeResponse[j] = entry
 	}

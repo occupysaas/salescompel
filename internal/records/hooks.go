@@ -34,6 +34,7 @@ type Hook struct {
 var hooks = map[string]Hook{}
 
 func init() {
+	registerHook("Event", Hook{Before: eventBefore, Load: LoadSkip})
 	registerHook("Task", Hook{Before: taskBefore, Load: LoadSkip})
 }
 
