@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { t, language, languages } from '../i18n';
-import { sessionTimeZone } from '../session.ts';
+import { sessionDateFormat } from '../session.ts';
 import { loadActivities, type ActivityAction, type ActivityRow } from './activity-state.ts';
 import { errorCode } from './errors.ts';
 
@@ -32,8 +32,8 @@ function displayDate(value: string) {
   if (Number.isNaN(date.getTime())) return value;
   const dateOnly = value.length === 10;
   const locale = languages.find(l => l.code === language.value)?.bcp47;
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: dateOnly ? undefined : 'short',
-    timeZone: dateOnly ? 'UTC' : sessionTimeZone() }).format(date);
+  return sessionDateFormat(locale, { dateStyle: 'medium', timeStyle: dateOnly ? undefined : 'short',
+    ...(dateOnly ? { timeZone: 'UTC' } : {}) }).format(date);
 }
 function create(action: ActivityAction) {
   const field = ['Contact', 'Lead'].includes(props.object) ? 'WhoId' : 'WhatId';
@@ -42,13 +42,13 @@ function create(action: ActivityAction) {
 }
 </script>
 <template>
+  <p v-if="error" role="alert" class="p-error">{{ t('state.error') }} <bdi dir="ltr">{{ error }}</bdi>
+    <button @click="retry++">{{ t('app.retry') }}</button></p>
   <section v-for="group in groups" :key="group" class="p-panel" :aria-busy="loading">
     <div class="p-title"><h3>{{ t('activity.' + group) }}</h3>
       <div v-if="group === 'open'"><button v-for="action in actions" :key="action" @click="create(action)">{{ t('activity.' + action) }}</button></div>
     </div>
-    <p v-if="error" role="alert" class="p-error">{{ t('state.error') }} <bdi dir="ltr">{{ error }}</bdi>
-      <button @click="retry++">{{ t('app.retry') }}</button></p>
-    <p v-else-if="loading" role="status">{{ t('state.loading') }}</p>
+    <p v-if="loading" role="status">{{ t('state.loading') }}</p>
     <div v-else-if="lists[group].length" class="p-table-wrap"><table>
       <caption>{{ t('activity.' + group) }}</caption>
       <thead><tr><th v-for="col in columns" :key="col" scope="col">{{ t(col === 'owner' ? 'notes.owner' : 'activity.' + col) }}</th></tr></thead>
@@ -58,6 +58,6 @@ function create(action: ActivityAction) {
         <td><bdi>{{ row.status }}</bdi></td><td><bdi>{{ row.owner }}</bdi></td>
       </tr></tbody>
     </table></div>
-    <p v-else role="status">{{ t('activity.empty') }}</p>
+    <p v-else-if="!error" role="status">{{ t('activity.empty') }}</p>
   </section>
 </template>

@@ -71,6 +71,13 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     const dl = new NotesState(query, async () => { throw new Error('x'); });
     await dl.open(PARENT); await dl.download(dl.items[0]);
     assert.equal(dl.error, ''); assert.ok(dl.downloadError); assert.equal(dl.items.length, 4);
+    const restricted = new NotesState(async (path: string) => {
+      if (decodeURIComponent(path).includes('FROM Note WHERE')) throw new Error('INVALID_TYPE');
+      return query(path);
+    });
+    await restricted.open(PARENT);
+    assert.equal(restricted.error, '');
+    assert.deepEqual(restricted.items.map((item: { kind: string }) => item.kind), ['attachment', 'file', 'note']);
     // Empty state.
     const empty = new NotesState(async () => ({ records: [] }), async () => new Blob([]));
     await empty.open(PARENT);

@@ -42,3 +42,49 @@ test('Lead filters on Who and an event ending now is open', async t => {
   assert.deepEqual(open, [{ id: 'event', kind: 'event', subject: 'Demo', who: 'Ada', what: 'Acme',
     owner: 'Bo', date: '2026-03-01T16:30:00Z', status: '30', path: '/r/Event/event' }]);
 });
+
+test('a failed Event query preserves Tasks and inaccessible objects produce no error', async () => {
+  const { ApiError } = await import('../src/api.ts');
+  for (const code of ['INVALID_TYPE', 'SERVER_UNAVAILABLE']) {
+    const lists = await loadActivities('Account', id, async path => {
+      if (decodeURIComponent(path).includes('FROM Event')) throw new ApiError(400, code);
+      return { records: [{ Id: 'task', IsClosed: false }] };
+    });
+    assert.deepEqual(lists.open.map(row => row.id), ['task']);
+  }
+  assert.deepEqual(await loadActivities('Account', id, async () => { throw new ApiError(400, 'INVALID_TYPE'); }), { open: [], history: [] });
+});
+
+test('two failed activity queries render a single alert and Retry control', async t => {
+  const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
+  const server = await startServer(t);
+  const session = await server.ssrLoadModule('/src/session.ts');
+  const original = globalThis.fetch;
+  globalThis.fetch = async path => String(path).endsWith('/session/token')
+    ? Response.json({ accessToken: 'mock', expiresIn: 300, user: {} })
+    : Response.json([{ errorCode: 'SERVER_UNAVAILABLE' }], { status: 503 });
+  t.after(() => { session.endSession(); globalThis.fetch = original; });
+  await session.bootstrap();
+  const { createMemoryHistory, createRouter } = await import('vue-router');
+  const router = createRouter({ history: createMemoryHistory(), routes: [] });
+  const { root } = await mountSfc('/src/records/ActivityLists.vue', { object: 'Account', id }, t, server, app => app.use(router));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(root.findAll(el => el.props.role === 'alert').length, 1);
+  assert.equal(root.find('button').filter(el => el.text === 'app.retry').length, 1);
+});
+
+test('the polymorphic lookup groups both controls and displays catalog labels', async t => {
+  const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
+  const server = await startServer(t);
+  const { objects } = await server.ssrLoadModule('/src/app/catalog.ts');
+  objects.value = [{ name: 'Contact', label: 'Kontakt' }, { name: 'Lead', label: 'Interessent' }];
+  const { root } = await mountSfc('/src/records/PolyLookupInput.vue', {
+    targets: ['Contact', 'Lead'], label: 'Person', fieldName: 'WhoId', modelValue: '', required: false, disabled: true,
+  }, t, server);
+  const [group] = root.findAll(el => el.props.role === 'group');
+  assert.ok(group);
+  assert.equal(group.find('label').find(el => el.props.id === group.props['aria-labelledby'])?.text, 'Person');
+  assert.equal(group.find('input').length, 1);
+  assert.deepEqual(group.find('select')[0]?.options.map(el => [el.props.value, el.text]),
+    [['Contact', 'Kontakt'], ['Lead', 'Interessent']]);
+});

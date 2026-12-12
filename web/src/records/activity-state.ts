@@ -20,14 +20,20 @@ export async function loadActivities(object: string, id: string, query: Query = 
   if (!recordId.test(id)) throw new ApiError(404, 'NOT_FOUND');
   const filter = isWho(object) ? `WhoId = '${id}'` : `WhatId = '${id}'` + (object === 'Account' ? ` OR AccountId = '${id}'` : '');
   const select = 'SELECT Id, Subject, Who.Name, What.Name, What.Type, Owner.Name, ActivityDate';
-  const [tasks, events] = await Promise.all([
+  const [tasks, events] = await Promise.allSettled([
     rows(`${select}, IsClosed, Status FROM Task WHERE ${filter} ORDER BY Id`, query),
     rows(`${select}, IsAllDayEvent, StartDateTime, EndDateTime, DurationInMinutes FROM Event WHERE ${filter} ORDER BY Id`, query),
   ]);
+  if (tasks.status === 'rejected' && events.status === 'rejected') {
+    for (const { reason } of [tasks, events]) {
+      if (!(reason instanceof ApiError && ['INVALID_TYPE', 'INSUFFICIENT_ACCESS_OR_READONLY'].includes(reason.code))) throw reason;
+    }
+  }
   const open: ActivityRow[] = [], history: ActivityRow[] = [];
   const now = Date.now();
-  for (const [kind, records] of [['task', tasks], ['event', events]] as const) {
-    for (const r of records) {
+  for (const [kind, result] of [['task', tasks], ['event', events]] as const) {
+    if (result.status === 'rejected') continue;
+    for (const r of result.value) {
       const task = kind === 'task';
       const active = task ? r.IsClosed === false : Date.parse(String(r.EndDateTime)) >= now;
       (active ? open : history).push({

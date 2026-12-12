@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue';
 import { t } from '../i18n';
+import { objects } from '../app/catalog.ts';
 import { lookupOptions } from './lookup-options.ts';
 const props = defineProps<{
   targets: string[]; initialTarget?: string; label: string; modelValue: string;
@@ -26,14 +27,16 @@ function changeTarget(event: Event) {
 }
 </script>
 <template>
-  <label :for="uid + '-type'">{{ t('activity.lookupType', { field: label }) }}</label>
-  <select :id="uid + '-type'" :value="target" :disabled="disabled" @change="changeTarget">
-    <option v-for="object in targets" :key="object" :value="object">{{ object }}</option>
-  </select>
-  <label :for="uid">{{ label }}</label>
-  <input :id="uid" :data-field="fieldName" :value="modelValue" :list="uid + '-options'" dir="ltr"
-    autocomplete="off" :required="required" :disabled="disabled" :placeholder="t('field.lookupManual')"
-    :aria-invalid="errorId ? true : undefined" :aria-describedby="errorId"
-    @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
-  <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}</option></datalist>
+  <div role="group" :aria-labelledby="uid + '-label'">
+    <label :for="uid + '-type'">{{ t('activity.lookupType', { field: label }) }}</label>
+    <select :id="uid + '-type'" :value="target" :disabled="disabled" @change="changeTarget">
+      <option v-for="object in targets" :key="object" :value="object">{{ objects.find(o => o.name === object)?.label ?? object }}</option>
+    </select>
+    <label :id="uid + '-label'" :for="uid">{{ label }}</label>
+    <input :id="uid" :data-field="fieldName" :value="modelValue" :list="uid + '-options'" dir="ltr"
+      autocomplete="off" :required="required" :disabled="disabled" :placeholder="t('field.lookupManual')"
+      :aria-invalid="errorId ? true : undefined" :aria-describedby="errorId"
+      @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
+    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}</option></datalist>
+  </div>
 </template>

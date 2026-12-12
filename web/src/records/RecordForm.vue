@@ -4,7 +4,7 @@ import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
 import { FormState } from './form-state.ts';
 import { t, language, languages } from '../i18n';
 import { activityParents, newActivityDefaults } from './activity-state.ts';
-import { sessionTimeZone, onSessionEnded } from '../session.ts';
+import { sessionDateFormat, onSessionEnded } from '../session.ts';
 import { usePageUpdate } from '../app/page-update.ts';
 import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
@@ -51,7 +51,7 @@ async function load() {
       && ((props.object === 'Task' && (kind === 'task' || kind === 'call')) || (props.object === 'Event' && kind === 'event'))) {
     const match = /^(WhoId|WhatId):([A-Za-z0-9]{15}|[A-Za-z0-9]{18})$/.exec(parent.value);
     if (match) {
-      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: sessionTimeZone() }).format(new Date());
+      const today = sessionDateFormat('sv-SE').format(new Date());
       defaults = newActivityDefaults(kind, object, match[2], today);
     }
   }
