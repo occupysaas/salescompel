@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +47,31 @@ func TestNonLikeBackslashIsLiteral(t *testing.T) {
 	res := soqlQuery(t, s, p, `SELECT Txt__c FROM Item__c WHERE Txt__c = 'a\%x'`)
 	if res.TotalSize != 1 || res.Records[0]["Txt__c"] != `a\%x` {
 		t.Fatalf("equality with literal backslash = %#v, want exactly a\\%%x", res.Records)
+	}
+}
+
+// TestOrderByTextMatchesReference pins text ORDER BY to the order the
+// reference org returned on 2026-12-12 (#64): ASCII case ignored, other
+// characters by code point, whatever the database collation. Values whose
+// relative order the org left arbitrary (exact case duplicates) and the "_"
+// prefix (gap) are left out.
+func TestOrderByTextMatchesReference(t *testing.T) {
+	f := newTypedFixture(t)
+	ctx := context.Background()
+	want := []string{"-dash", "10 Items", "9 Items", "a b", "acao", "ação", "banana", "eclair",
+		"emile", "Ender", "omega", "Oz", "ss", "sz", "Zebra", "Zz", "Æther", "Émile", "Ölberg", "ß",
+		"éclair", "Ωmega", "日本"}
+	for i := len(want) - 1; i >= 0; i-- {
+		if _, err := f.s.Create(ctx, f.p, "Item__c", map[string]any{"Txt__c": want[i]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := soqlQuery(t, f.s, f.p, `SELECT Txt__c FROM Item__c ORDER BY Txt__c`)
+	var got []string
+	for _, r := range res.Records {
+		got = append(got, r["Txt__c"].(string))
+	}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("order:\n got %q\nwant %q", got, want)
 	}
 }

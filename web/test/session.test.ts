@@ -148,3 +148,10 @@ for (const failure of ['network', '503']) test(`first bootstrap rejects ${failur
     assert.deepEqual(await session.bootstrap(), user); assert.equal(await session.accessToken(), 'retry');
   } finally { off(); }
 });
+
+test('an invalid session zone formats dates in the browser zone', async () => {
+  globalThis.fetch = async () => Response.json({ accessToken: 'mock', expiresIn: 120, user: { ...user, timeZone: 'Invalid/Zone' } });
+  await session.bootstrap();
+  const date = new Date('2026-12-11T23:30:00Z');
+  assert.equal(session.sessionDateFormat('sv-SE').format(date), new Intl.DateTimeFormat('sv-SE').format(date));
+});

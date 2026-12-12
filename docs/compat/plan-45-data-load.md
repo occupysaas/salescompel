@@ -208,7 +208,7 @@ Differences from the spec's initial table:
 | G45-05 | Old-ID translation for remapped rows | Plan 45 follow-up |
 | G45-06 | App upload and edit of files and notes; the app has a read-only related list | Follow-up plan |
 | G45-07 | `ContentNote` as a SOQL/REST view over SNOTE versions (observed in Salesforce, not built) | Follow-up |
-| G45-08 | Classic `Note` until Plan 40 merges | Plan 40 |
+| G45-08 | Classic `Note` loading | Implemented in Plan 40, pending CI. See D45-24. |
 | G45-09 | `ShareType` semantics beyond storing the value (V, C, I) | Observe access differences between `V`, `C` and `I` |
 | G45-10 | S3 blob storage (Postgres behind an interface, as Plan 32 bulkstore) | Recorded follow-up |
 | G45-11 | Load page in the app | Recorded follow-up |
@@ -237,7 +237,7 @@ Where the build differs from the spec or settles a point the spec left open
 | D45-21 | `load-report.json` adds `dryRun`, `state` and per-object `phase` and `pass`. Progress lines go to standard error, with `phase <name> done` at the end of each phase. |
 | D45-22 | `--source-org` falls back to the manifest `source.orgId` (new optional key, see [bundle format](../migration/bundle-format.md)), then the single `Organization.csv` `Id`, then `unknown`. |
 | D45-23 | The first Ctrl-C or SIGTERM stops after the current chunk commits (exit 1, rerun resumes); a second ends the process. Metadata deploy jobs cannot be cancelled mid-run (10-minute deadline). |
-| D45-24 | Classic `Note` loads through the same loader once Plan 40 defines it; no loader change is needed. |
+| D45-24 | As of 2026-12-12, classic `Note` rows load through the existing loader using Plan 40 metadata. [Plan 40 record](plan-40-activities-notes.md). |
 
 ## Gaps recorded at build
 

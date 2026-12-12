@@ -70,6 +70,11 @@ func campaignPersonHook(person string) Hook {
 		if op == "create" {
 			return nil
 		}
+		if person == "Contact" && before["AccountId"] != data["AccountId"] {
+			if err := syncActivityAccounts(ctx, db, p, id); err != nil {
+				return err
+			}
+		}
 		for _, field := range fields {
 			if before[field] != data[field] {
 				return refreshCampaignCopies(ctx, db, p, person, id)
@@ -80,10 +85,26 @@ func campaignPersonHook(person string) Hook {
 		table, col := "public.leads", "lead_id"
 		if person == "Contact" {
 			table, col = "public.contacts", "contact_id"
+			// Opportunity before Contact, as an Opportunity or Account delete
+			// takes them: this serializes with Opportunity deletes before
+			// either side locks a shared child or rechecks a shared FK.
+			if err := lockContactOpportunities(ctx, db, p, id); err != nil {
+				return nil, err
+			}
 		}
 		var locked string
 		if err := db.QueryRow(ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked); err != nil {
 			return nil, dbError(err)
+		}
+		if person == "Contact" {
+			// Again for links created while the Contact lock was awaited.
+			if err := lockContactOpportunities(ctx, db, p, id); err != nil {
+				return nil, err
+			}
+			// restoreLinks will revisit these SetNull rows after the activity cascade.
+			if _, err := db.Exec(ctx, "SELECT id FROM public.quotes WHERE tenant_id=$1 AND contact_id=$2 ORDER BY id FOR NO KEY UPDATE", p.Tenant, id); err != nil {
+				return nil, dbError(err)
+			}
 		}
 		rows, err := db.Query(ctx, "SELECT campaign_id FROM public.campaign_members WHERE tenant_id=$1 AND "+col+"=$2 ORDER BY id FOR UPDATE", p.Tenant, id)
 		if err != nil {

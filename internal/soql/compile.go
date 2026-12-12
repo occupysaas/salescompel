@@ -444,8 +444,14 @@ func (c *compiler) ensureJoin(root string, path []PathStep) (string, error) {
 		refCol := pgx.Identifier{step.Via.Column}.Sanitize()
 		on := fmt.Sprintf("%s.tenant_id = %s.tenant_id AND %s.id = %s.%s", alias, root, alias, prev, refCol)
 		// A parent the user can't read joins as null (D34-26).
-		on += c.shareAnd(alias, step.Object)
-		c.joins = append(c.joins, joinSpec{alias: alias, table: source(step.Object), on: on})
+		var table string
+		if step.Object.Name == "Name" {
+			table = c.polySource(step.Via)
+		} else {
+			table = source(step.Object)
+			on += c.shareAnd(alias, step.Object)
+		}
+		c.joins = append(c.joins, joinSpec{alias: alias, table: table, on: on})
 		c.joinMap[prefix] = alias
 		prev = alias
 	}

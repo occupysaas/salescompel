@@ -42,6 +42,11 @@ Plan 54 (multi-currency, independent in track O) merged on 2026-12-11
 [compatibility record](../compat/plan-54-multi-currency.md) holds the
 documentation review, decisions and open gaps.
 
+Plan 40 (activities and notes, track C) merged on 2026-12-12
+([#84](https://github.com/occupysaas/salescompel/pull/84), closing [#30](https://github.com/occupysaas/salescompel/issues/30); CI run
+[48955833253](https://github.com/occupysaas/salescompel/actions/runs/48955833253)). Plan 52
+([#59](https://github.com/occupysaas/salescompel/issues/59)) is now unblocked. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)

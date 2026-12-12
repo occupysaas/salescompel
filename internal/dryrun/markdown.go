@@ -122,14 +122,15 @@ func (r Report) WriteMarkdown(w io.Writer, commit string) error {
 		collapse(&b, notes)
 	}
 	summary, err := json.MarshalIndent(struct {
-		Verdict   string         `json:"verdict"`
-		Counts    map[string]int `json:"counts"`
-		Shareable map[string]int `json:"shareable"`
-	}{r.Verdict, r.Counts, r.Shareable}, "", "  ")
+		Verdict        string                    `json:"verdict"`
+		Counts         map[string]int            `json:"counts"`
+		Shareable      map[string]int            `json:"shareable"`
+		ShareableNames map[string]map[string]int `json:"shareableNames"`
+	}{r.Verdict, r.Counts, r.Shareable, r.ShareableNames}, "", "  ")
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(&b, "\n## Share this summary\n\nThis holds counts only: no names, paths or values.\n\n```json\n%s\n```\n", summary)
+	fmt.Fprintf(&b, "\n## Share this summary\n\nThis holds counts and standard Salesforce object and metadata type names only: no custom names, paths or values. Paste it into a [dry-run blockers issue](https://github.com/occupysaas/salescompel/issues/new?template=dry-run-blockers.yml) to tell the project what to build next.\n\n```json\n%s\n```\n", summary)
 	_, err = io.WriteString(w, b.String())
 	return err
 }

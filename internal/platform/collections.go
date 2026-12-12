@@ -180,11 +180,15 @@ func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it col
 }
 
 func itemFailure(api *APIError) map[string]any {
-	fields := api.Fields
-	if fields == nil {
-		fields = []string{}
+	var entries []any
+	for _, e := range api.List() {
+		fields := e.Fields
+		if fields == nil {
+			fields = []string{}
+		}
+		entries = append(entries, map[string]any{"statusCode": e.Code, "message": e.Message, "fields": fields})
 	}
-	return map[string]any{"success": false, "errors": []any{map[string]any{"statusCode": api.Code, "message": api.Message, "fields": fields}}}
+	return map[string]any{"success": false, "errors": entries}
 }
 
 func rolledBack(id string) map[string]any {

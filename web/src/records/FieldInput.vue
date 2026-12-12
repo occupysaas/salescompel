@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import RequestError from '../app/RequestError.vue';
+import PolyLookupInput from './PolyLookupInput.vue';
 import { valueDirection } from './direction.ts';
 import { computed, useId, watch, ref } from "vue";
 import type { Field } from "../api";
@@ -18,6 +19,7 @@ import { errorCode } from './errors.ts';
 
 const props = defineProps<{
   field: Field;
+  initialTarget?: string;
   statusCampaign?: string;
   label: string;
   modelValue: ControlValue;
@@ -181,6 +183,9 @@ function checkDecimal(event: Event) {
       </option>
     </select>
   </template>
+  <PolyLookupInput v-else-if="field.type === 'reference' && field.referenceTo && field.referenceTo.length > 1"
+    v-model="text" :targets="field.referenceTo" :initial-target="initialTarget" :label="label" :disabled="disabled"
+    :required="required" :field-name="field.name" :error-id="error ? errorId : undefined" />
   <template v-else-if="field.type === 'reference'">
     <label :for="uid">{{ label }}</label>
     <input :id="uid" v-bind="errorAttrs"

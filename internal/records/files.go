@@ -158,10 +158,9 @@ func titleFrom(pathOnClient string) string {
 }
 
 // removeLooseChildren deletes the rows of a delete's set that no foreign key
-// removes: attachments and links point at their parent through a
-// polymorphic lookup, which has no foreign key. They are already in the bin.
+// removes. These rows have polymorphic parents and are already in the bin.
 func removeLooseChildren(ctx context.Context, db database, p Principal, set binSet) error {
-	for _, name := range []string{"Attachment", "ContentDocumentLink"} {
+	for _, name := range []string{"Attachment", "ContentDocumentLink", "Task", "Event", "Note"} {
 		ids := set[name]
 		if len(ids) == 0 {
 			continue

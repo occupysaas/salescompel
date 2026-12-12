@@ -148,6 +148,37 @@ func TestShareable(t *testing.T) {
 	}
 }
 
+func TestShareableNames(t *testing.T) {
+	r := Build([]Item{
+		item("data", "Object", "Case", Absent, Blocker, "object-absent"),
+		item("metadata", "CustomObject", "Case", StoredNotEnforced, Warning, "object-absent"),
+		item("data", "Object", "Secret_Project__c", Absent, Blocker, "object-absent"),
+		item("data", "Object", "acme__Thing__c", Absent, Blocker, "object-absent"),
+		item("metadata", "WaveDashboard", "Pipeline_Board", StoredNotEnforced, Blocker, "type-not-reviewed"),
+		item("metadata", "ApexClass", "Foo", Unsupported, Blocker, "apex-not-run"),
+		item("data", "Object", "Asset", Absent, Info, "object-absent-empty"),
+	}, testMeta)
+	want := map[string]map[string]int{"object-absent": {"Case": 2}, "type-not-reviewed": {"WaveDashboard": 1}}
+	got, _ := json.Marshal(r.ShareableNames)
+	exp, _ := json.Marshal(want)
+	if string(got) != string(exp) {
+		t.Fatalf("shareableNames = %s, want %s", got, exp)
+	}
+	var md bytes.Buffer
+	if err := r.WriteMarkdown(&md, ""); err != nil {
+		t.Fatal(err)
+	}
+	share := md.String()[strings.Index(md.String(), "## Share this summary"):]
+	for _, s := range []string{"Secret", "acme", "Pipeline_Board", "Foo", "Asset"} {
+		if strings.Contains(share, s) {
+			t.Errorf("share block contains %q:\n%s", s, share)
+		}
+	}
+	if !strings.Contains(share, `"WaveDashboard": 1`) {
+		t.Errorf("share block lacks standard names:\n%s", share)
+	}
+}
+
 func TestProblemItems(t *testing.T) {
 	got := ProblemItems([]bundle.Problem{
 		{Code: "csv-malformed", Path: "data/A.csv", Message: "A.csv: bad", Rows: []int{4}},

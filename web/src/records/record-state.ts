@@ -43,9 +43,11 @@ export class RecordState {
       const view = sections(l, 'detail');
       const visible = new Set(view.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
       const lookups = d.fields.filter(f => visible.has(f.name) && f.type === 'reference' && f.relationshipName);
+      const paths = lookups.flatMap(f => (object === 'Task' || object === 'Event') && ['WhoId', 'WhatId'].includes(f.name)
+        ? [fieldPath(f), `${f.relationshipName}.Type`] : [fieldPath(f)]);
       const [related, parents] = await Promise.all([
         readableRelated(l.layouts[0]?.relatedLists ?? []),
-        lookups.length ? api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(`SELECT Id,${lookups.map(fieldPath).join(',')} FROM ${d.name} WHERE Id = '${id}'`)}`) : Promise.resolve({ records: [] }),
+        lookups.length ? api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(`SELECT Id,${paths.join(',')} FROM ${d.name} WHERE Id = '${id}'`)}`) : Promise.resolve({ records: [] }),
       ]);
       if (version !== this.version) return;
       this.description = d; this.record = { ...record, ...parents.records[0] }; this.sections = view;

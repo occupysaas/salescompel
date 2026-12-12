@@ -41,9 +41,13 @@ func (s *Store) CompositeTree(ctx context.Context, p Principal, object string, r
 				if api.Code == "PROCESSING_HALTED" {
 					continue
 				}
-				r := treeProblem(plan.RefIDs[i], api.Code, api.Message)
-				if api.Fields != nil {
-					r.Errors[0].Fields = api.Fields
+				r := treeResult{ReferenceID: plan.RefIDs[i]}
+				for _, problem := range errors {
+					fields := problem.Fields
+					if fields == nil {
+						fields = []string{}
+					}
+					r.Errors = append(r.Errors, treeError{problem.Code, problem.Message, fields})
 				}
 				out = CompositeTreeResponse{HasErrors: true, Results: []treeResult{r}}
 				status = http.StatusBadRequest

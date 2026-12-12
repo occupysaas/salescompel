@@ -231,6 +231,8 @@ Implementation record, 2026-12-08: Plan 47 adds `salescompel extract`. It signs 
 
 **Must ship:** Plans 25–50.
 
+Implementation record, 2026-12-12: Plan 40 adds Tasks, Events and classic Notes, parent-based sharing, one-hop polymorphic SOQL, activity cascades and lead conversion. Record pages support logging calls, scheduling events and viewing activity history. Implemented on `plan-40-activities-notes`, pending CI. [Decisions, gaps and evidence](../../compat/plan-40-activities-notes.md).
+
 **If ready, never waited for:** Composite Graph and Batch; outbound email from activities; quotes; multi-currency; more complete translations in existing catalogs.
 
 Implementation record, 2026-12-11: Plan 51 adds Composite Graph (`composite/graph`: up to 75 graphs and 500 nodes, each graph all or nothing in its own savepoint, later graphs halted after the 15th failure) and Composite Batch (`composite/batch`: up to 25 independent subrequests with `haltOnError`, one savepoint each), on Plan 31's planner and executor. Every node and subrequest takes the single-call record path, permissions and sharing; a Graph counts as one API request and a Batch as one per subrequest. Contributed by @dneidig (#72). Full acceptance passed in CI ([run 48708411401](https://github.com/occupysaas/salescompel/actions/runs/48708411401)). [Decisions, gaps and sources](../../compat/plan-51-composite-graph-batch.md).
@@ -256,7 +258,7 @@ Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite
 
 ## 5. After the first release
 
-This is the starting order, adjusted using blocker counts that people share from their dry-run reports. The first release adds no telemetry. Numbers are assigned when each is scheduled.
+This is the starting order, adjusted using blocker counts that people share from their dry-run reports and votes on each item's `roadmap-vote` issue ([how demand sets the order](../../plans/2026-12-12-parity-roadmap-and-estimates.md#how-demand-sets-the-order)). The first release adds no telemetry. Numbers are assigned when each is scheduled. Budgets and calendar estimates for these items are in the [parity roadmap and estimates](../../plans/2026-12-12-parity-roadmap-and-estimates.md).
 
 | Order | Work | Why here |
 | --- | --- | --- |
@@ -272,6 +274,7 @@ This is the starting order, adjusted using blocker counts that people share from
 | 10 | Development lifecycle: source tracking, scratch orgs, sandboxes, packages | CLI and team workflows |
 | 11 | LWC, Aura, Visualforce, managed packages | Plans 21–22 are the starting point. Real-package execution remains unproven. |
 | 12 | CLI matrix: installer and Docker channels, plugin runner, routing proxy | Build the proxy sooner if a pinned client hardcodes a host |
+| 12a | Third-party clients as black-box acceptance clients, starting with Jetstream | Real admin tools exercise describe, queries, loads and metadata the way people do. Its OAuth and Metadata API prerequisites (Plans 26, 35) have merged, so it can start right after the first release. [Details](../../plans/2026-12-12-parity-roadmap-and-estimates.md#third-party-clients-new-roadmap-item) |
 | 13 | Full M1R archive, full M0 profile, M9 certification | Certification against a named profile, with all original gates |
 | 14 | M10 tracks: Service Cloud and others | Each with its own inventory |
 
