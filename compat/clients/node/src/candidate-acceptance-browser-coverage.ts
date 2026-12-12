@@ -10,6 +10,8 @@ export const connectedBrowserCoverage = [
   "product journey iw",
   "campaign journey en_US",
   "campaign journey iw",
+  "activity journey en_US",
+  "activity journey iw",
   "quote journey en_US",
   "quote journey iw",
   "record type journey en_US",
