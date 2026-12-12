@@ -145,8 +145,11 @@ for data from a GET request shows a spinner while it waits.
 - **Refresh after a modal closes:** the rows stay, so focus returns to the
   control that opened the modal and the scroll position holds. The inline
   spinner sits where "Load more" goes. If the refresh fails, the rows are
-  replaced by the error, as above. (Controller ruling, 2026-12-12: replacing
-  the rows here would break the focus-return rule.)
+  replaced by the error, as above. (Ruling, 2026-12-12: replacing the rows
+  here would break the focus-return rule. The maintainer accepts this for
+  now. The preferred design, to revisit later, has the dialog write its
+  result to the Pinia store so only the affected row changes and no refetch
+  is needed.)
 - **"Load more":** keeps the rows already shown and puts the spinner where
   the button was.
 - **Reduced motion:** under `prefers-reduced-motion: reduce` the spinner
