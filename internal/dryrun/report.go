@@ -23,6 +23,10 @@ type Report struct {
 	Counts             map[string]int      `json:"counts"`
 	Items              []Item              `json:"items"`
 	Shareable          map[string]int      `json:"shareable"`
+	// ShareableNames counts, per reason code, the standard Salesforce object
+	// or metadata type names behind it. Custom names (anything with an
+	// underscore) never appear, so the block stays safe to post.
+	ShareableNames map[string]map[string]int `json:"shareableNames"`
 }
 
 // Meta is what Build records besides the items.
@@ -101,7 +105,7 @@ func Build(items []Item, meta Meta) Report {
 	}
 	r := Report{Format: "salescompel-dry-run-report", Version: 1, GeneratedAt: meta.Now.UTC().Format(time.RFC3339),
 		SalesCompelVersion: meta.Version, Tenant: meta.Tenant, Inputs: meta.Inputs, Items: all,
-		Counts: map[string]int{"blocker": 0, "warning": 0, "info": 0}, Shareable: map[string]int{}}
+		Counts: map[string]int{"blocker": 0, "warning": 0, "info": 0}, Shareable: map[string]int{}, ShareableNames: map[string]map[string]int{}}
 	if r.Inputs == nil {
 		r.Inputs = []bundle.SourceInfo{}
 	}
@@ -114,6 +118,7 @@ func Build(items []Item, meta Meta) Report {
 		r.Counts[string(it.Severity)]++
 		if it.Severity == Blocker || it.Severity == Warning {
 			r.Shareable[it.Code]++
+			r.addShareableName(it)
 		}
 		switch {
 		case it.Classification == Invalid:
@@ -143,4 +148,40 @@ func (r Report) ExitCode() int {
 		return 2
 	}
 	return 0
+}
+
+// namedCodes are the reason codes whose standard name tells the project which
+// feature is missing; the value picks the item's field that holds the name.
+var namedCodes = map[string]func(Item) string{
+	"object-absent":     func(it Item) string { return it.Name },
+	"type-not-reviewed": func(it Item) string { return it.Type },
+}
+
+// standardName accepts Salesforce-defined names only: letters and digits,
+// no underscore, so custom objects, namespaces and fields are never shared.
+func standardName(s string) bool {
+	if s == "" || len(s) > 80 || !(s[0] >= 'A' && s[0] <= 'Z' || s[0] >= 'a' && s[0] <= 'z') {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Report) addShareableName(it Item) {
+	pick, ok := namedCodes[it.Code]
+	if !ok {
+		return
+	}
+	name := pick(it)
+	if !standardName(name) {
+		return
+	}
+	if r.ShareableNames[it.Code] == nil {
+		r.ShareableNames[it.Code] = map[string]int{}
+	}
+	r.ShareableNames[it.Code][name]++
 }

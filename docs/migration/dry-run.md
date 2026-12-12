@@ -92,10 +92,16 @@ Neither report holds a record value, file content or cell. Rows are named by
 number and counted. Names of objects, fields and metadata components do appear in
 the reports, so don't post the full report publicly if those names are private.
 
-The **Share this summary** block, and the `shareable` key of `report.json`,
-hold counts per reason code and the verdict. They hold no names, paths, tenant
-or values, so they are safe to paste into an issue. They help the project see
-which gaps matter most.
+The **Share this summary** block, and the `shareable` and `shareableNames` keys
+of `report.json`, hold counts per reason code and the verdict. `shareableNames`
+adds the standard Salesforce object names behind `object-absent` and the
+metadata type names behind `type-not-reviewed`, such as `Case` or
+`WaveDashboard`. A name with an underscore, which covers every custom object
+and namespace, is never included. They hold no custom names, paths, tenant or
+values, so they are safe to paste into a
+[dry-run blockers issue](https://github.com/occupysaas/salescompel/issues/new?template=dry-run-blockers.yml).
+The project ranks its roadmap by these reports
+([how](../plans/2026-12-12-parity-roadmap-and-estimates.md#how-demand-sets-the-order)).
 
 ## What it does not check
 

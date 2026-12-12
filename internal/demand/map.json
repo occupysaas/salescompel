@@ -1,0 +1,56 @@
+{
+  "note": "Maps dry-run reason codes and standard names to roadmap items (docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md section 5). Plan ranges split each phase total in docs/plans/2026-12-12-parity-roadmap-and-estimates.md across its items; they are estimates.",
+  "items": [
+    {"id": "1", "title": "Formulas, validation rules, rollups", "plans": [6, 10]},
+    {"id": "2", "title": "Common Flow: order of execution, record-triggered automation", "plans": [7, 12]},
+    {"id": "3", "title": "Remaining Flow, approvals, legacy rules, assignment and escalation", "plans": [7, 12]},
+    {"id": "4", "title": "Person Accounts, email deliverability, forecasting, territories", "plans": [5, 9]},
+    {"id": "5", "title": "Deltas and cutover rehearsal", "plans": [4, 6]},
+    {"id": "6", "title": "Apex", "plans": [25, 48]},
+    {"id": "7", "title": "SOAP and the Data Loader tool", "plans": [4, 7]},
+    {"id": "8", "title": "Jobs, Pub/Sub, CDC, Streaming, outbound messages", "plans": [7, 12]},
+    {"id": "9", "title": "UI API, GraphQL, Reports API, Connect, External Services", "plans": [8, 14]},
+    {"id": "10", "title": "Source tracking, scratch orgs, sandboxes, packages", "plans": [8, 17]},
+    {"id": "11", "title": "LWC, Aura, Visualforce, managed packages", "plans": [20, 45]},
+    {"id": "12", "title": "CLI matrix: installer, Docker, plugin runner, routing proxy", "plans": [4, 8]},
+    {"id": "12a", "title": "Third-party clients, starting with Jetstream", "plans": [2, 4]},
+    {"id": "13", "title": "Full M1R archive, full M0 profile, M9 certification", "plans": [8, 15]},
+    {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null}
+  ],
+  "codes": {
+    "formula-not-live": "1",
+    "rollup-not-live": "1",
+    "validation-rule-inactive": "1",
+    "flow-inactive": "2",
+    "automation-inactive": "3",
+    "duplicate-rule-inactive": "3",
+    "apex-not-run": "6",
+    "integration-not-run": "8",
+    "custom-ui-not-run": "11",
+    "package-not-run": "11"
+  },
+  "names": {
+    "object-absent:Case": "14",
+    "object-absent:Solution": "14",
+    "object-absent:Entitlement": "14",
+    "object-absent:ServiceContract": "14",
+    "object-absent:WorkOrder": "14",
+    "object-absent:ForecastingItem": "4",
+    "object-absent:ForecastingQuota": "4",
+    "object-absent:Territory2": "4",
+    "object-absent:EmailMessage": "4"
+  },
+  "shown": [
+    "object-absent", "object-kind-unsupported", "type-not-reviewed", "field-type-stored",
+    "security-not-enforced", "login-restriction-not-enforced", "permission-stored"
+  ],
+  "ignored": [
+    "path-unsafe", "path-duplicate", "size-limit", "archive-corrupt", "encoding-not-utf8", "csv-malformed",
+    "manifest-invalid", "hash-mismatch", "file-missing", "file-unlisted", "folder-unknown", "input-empty",
+    "object-split-mismatch", "metadata-invalid", "metadata-missing",
+    "flow-stored", "automation-stored", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
+    "value-rejected", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
+    "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
+    "id-column-missing", "package-column"
+  ]
+}

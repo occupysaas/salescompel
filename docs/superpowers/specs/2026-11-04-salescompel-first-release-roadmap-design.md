@@ -258,7 +258,7 @@ Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite
 
 ## 5. After the first release
 
-This is the starting order, adjusted using blocker counts that people share from their dry-run reports. The first release adds no telemetry. Numbers are assigned when each is scheduled. Budgets and calendar estimates for these items are in the [parity roadmap and estimates](../../plans/2026-12-12-parity-roadmap-and-estimates.md).
+This is the starting order, adjusted using blocker counts that people share from their dry-run reports and votes on each item's `roadmap-vote` issue ([how demand sets the order](../../plans/2026-12-12-parity-roadmap-and-estimates.md#how-demand-sets-the-order)). The first release adds no telemetry. Numbers are assigned when each is scheduled. Budgets and calendar estimates for these items are in the [parity roadmap and estimates](../../plans/2026-12-12-parity-roadmap-and-estimates.md).
 
 | Order | Work | Why here |
 | --- | --- | --- |

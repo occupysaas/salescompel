@@ -106,6 +106,39 @@ Re-estimate:
 - after the Apex feasibility plan (Plan 19 is the starting point), which
   calibrates Phases 4–5.
 
+## How demand sets the order
+
+The order of roadmap §5 starts as a judgment call. After the first release it
+follows what real orgs need, from two signals, without telemetry:
+
+1. **Dry-run blocker reports.** The dry run ends `report.md` with a **Share
+   this summary** block: counts per reason code, plus the standard Salesforce
+   object and metadata type names behind `object-absent` and
+   `type-not-reviewed`. Custom names, paths and values never appear. People
+   paste it into a
+   [dry-run blockers issue](https://github.com/occupysaas/salescompel/issues/new?template=dry-run-blockers.yml)
+   (label `demand`). Each issue counts as one org. This is the stronger
+   signal, because it comes from a real org's metadata.
+2. **Votes.** Each §5 item has an issue labeled `roadmap-vote`. A 👍 on it is
+   a vote. Votes count for less than reports, because people vote for things
+   they don't strictly need, so they only break ties.
+
+`go run ./cmd/demand-tally` reads both from GitHub and prints the ranking. It
+works greedily: at each step it picks the item that fully unblocks the most
+orgs per plan of estimated cost, given the items already picked. An org is
+fully unblocked when every item it needs is built. Ties go to the item more
+orgs need per plan, then to votes per plan. Items with no estimate (§5 item 14)
+come last.
+
+[`internal/demand/map.json`](../../internal/demand/map.json) maps reason codes
+and standard names to §5 items, and holds each item's plan range: the phase
+totals above, split across the phase's items. A test fails when the dry run
+gains a reason code the map doesn't classify. Needs with no item (for example
+`object-absent:Contract`) are listed separately, as candidates for new items.
+
+Run the tally before scheduling each plan after the first release, and when
+re-estimating.
+
 ## Risks to the calendar
 
 - **Reference org.** The trial org used for observations expires on
