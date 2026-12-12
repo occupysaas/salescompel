@@ -6,12 +6,17 @@ type parser struct {
 	toks  []Token
 	i     int
 	depth int
+	nest  int // open parentheses and NOTs of conditions; at most maxNesting
 }
 
 // Parse turns SOQL text into an AST. Keywords are case-insensitive; mixed
 // AND/OR at one parenthesis level is refused.
 // spec: soql-05
 func Parse(text string) (*Query, error) {
+	// Checked before lexing, so oversized text costs no parse. spec: soql-06
+	if len(text) > maxQueryChars {
+		return nil, tooComplicated("query is too complicated")
+	}
 	toks, err := Lex(text)
 	if err != nil {
 		return nil, err

@@ -18,6 +18,12 @@ const (
 	// maxAggregateGroups caps aggregate result groups; aggregate queries are
 	// not paged, so overflow fails instead of issuing a locator. spec: soql-05
 	maxAggregateGroups = 2_000
+	// maxNesting caps how deep one query nests parentheses and NOT in its
+	// conditions, checked while parsing so the recursive parser's stack stays
+	// bounded. A WHERE clause nested deeper is longer than maxWhereChars and
+	// would be refused after parsing anyway; HAVING has no length limit of its
+	// own, so for HAVING this is a new limit. Finding F48-15.
+	maxNesting = maxWhereChars
 )
 
 func tooComplicated(msg string) error {

@@ -211,8 +211,9 @@ differences.
 ### Errors and limits
 
 - **Query text and filters:** query text is at most 100,000 characters and a
-  WHERE clause is at most 4,000 characters. Longer input returns
-  `QUERY_TOO_COMPLICATED`.
+  WHERE clause is at most 4,000 characters. Parentheses and `NOT` in
+  conditions together nest at most 4,000 deep (Plan 48, F48-15; a candidate
+  limit, `assumed`). Input over a limit returns `QUERY_TOO_COMPLICATED`.
 - **Relationships:** at most 5 relationship levels, 20 child subqueries, 2
   semi- or anti-joins and 35 joined objects. An over-limit query returns
   `QUERY_TOO_COMPLICATED`; the construct is not partially executed.
