@@ -1,0 +1,35 @@
+FROM --platform=$BUILDPLATFORM node:24.22.3-bookworm AS web
+WORKDIR /src/web
+COPY web/package*.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
+    -ldflags "-s -w -buildid= -X salescompel/internal/buildinfo.Version=$VERSION -X salescompel/internal/buildinfo.Commit=$COMMIT -X salescompel/internal/buildinfo.Date=$DATE" \
+    -o /out/salescompel ./cmd/salescompel
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="SalesCompel" \
+      org.opencontainers.image.description="Open-source Salesforce-compatible platform" \
+      org.opencontainers.image.source="https://github.com/occupysaas/salescompel" \
+      org.opencontainers.image.documentation="https://github.com/occupysaas/salescompel/blob/main/README.md" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="${VERSION}"
+COPY --from=build /out/salescompel /salescompel
+COPY --from=web /src/web/dist /usr/share/salescompel/web
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/salescompel/
+EXPOSE 8443
+ENTRYPOINT ["/salescompel"]
+CMD ["serve","--addr",":8443","--tls-cert","/etc/salescompel/tls/tls.crt","--tls-key","/etc/salescompel/tls/tls.key","--assets","/usr/share/salescompel/web"]
