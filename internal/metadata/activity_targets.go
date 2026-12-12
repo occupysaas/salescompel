@@ -12,7 +12,8 @@ func IsActivityObject(name string) bool {
 
 // NameTraversable reports whether the polymorphic lookup exposes a Name relationship.
 func NameTraversable(object, field string) bool {
-	return IsActivityObject(object) && (strings.EqualFold(field, "WhoId") || strings.EqualFold(field, "WhatId")) || strings.EqualFold(object, "Note") && strings.EqualFold(field, "ParentId")
+	return (IsActivityObject(object) && (strings.EqualFold(field, "WhoId") || strings.EqualFold(field, "WhatId"))) ||
+		(strings.EqualFold(object, "Note") && strings.EqualFold(field, "ParentId"))
 }
 
 // ActivityTarget reports whether a record can be the What of an activity.

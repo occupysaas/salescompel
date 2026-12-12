@@ -79,7 +79,7 @@ func resolvePolymorphic(objects []Object) {
 		if NoteParent(o) {
 			parents = append(parents, o.Name)
 		}
-		if Recyclable(o) && !IsFileObject(o.Name) && o.Name != "OpportunityHistory" && o.Prefix != "" {
+		if Recyclable(o) && !IsFileObject(o.Name) && o.Name != "Note" && o.Name != "OpportunityHistory" && o.Prefix != "" {
 			targets = append(targets, o.Name)
 		}
 	}
