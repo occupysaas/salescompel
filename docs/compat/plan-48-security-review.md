@@ -219,6 +219,19 @@ check indexes, most constraint names, or extra views, functions and triggers,
 so a database changed by hand in one of these can be accepted and stay unlike
 a fresh install.
 
+`TestOldestTenantMatchesNewTenant` compares a tenant of catalog version 1
+without identity tables, taken through every migration and completed as
+`serve` does at startup, with a tenant provisioned afterwards: every row that
+either has in any table with a `tenant_id`, then the global describe and the
+answer to a describe of every catalog object. Left out are tenant ids, each
+row's own id, timestamps, the rows of the two seeded records and the legacy
+token; ids that refer to other rows are compared by name. Result on
+2026-12-12: no difference. The three share objects answer 404 in both, because
+the default access is public. The old tenant has no users, so what migration 7
+makes of old users is not part of this test. With a legacy administrator token
+added, the old tenant's account and contact are read and a record is created,
+updated and deleted.
+
 ## Operator guide
 
 Filled in Task 17.
