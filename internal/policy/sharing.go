@@ -48,6 +48,9 @@ func NewSharing(owd map[string]string) *Sharing {
 // Contact and for master-detail details, Edit otherwise. A detail is always
 // ControlledByParent. A nil context gives the defaults.
 func (s *Sharing) Access(o metadata.Object) string {
+	if metadata.IsActivityObject(o.Name) || o.Name == "Note" {
+		return metadata.AccessControlledByParent
+	}
 	if _, ok := ControllingField(o); ok && !strings.EqualFold(o.Name, "Contact") {
 		return metadata.AccessControlledByParent
 	}
@@ -73,10 +76,6 @@ func ControllingField(o metadata.Object) (metadata.Field, bool) {
 	}
 	parentField := ""
 	switch strings.ToLower(o.Name) {
-	case "task", "event":
-		parentField = "WhatId"
-	case "note":
-		parentField = "ParentId"
 	case "contact":
 		parentField = "AccountId"
 	case "campaignmember", "campaignmemberstatus":
