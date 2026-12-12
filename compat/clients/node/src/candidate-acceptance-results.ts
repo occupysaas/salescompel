@@ -8,6 +8,7 @@ export function parseGateEvents(
   kind: "go" | "node" | "playwright" | "steps",
   text: string,
   gate: GateID,
+  allowEmptyGo = false,
 ): ParsedResult["tests"] {
   if (!text.trim()) throw new Error("RESULT");
   if (kind === "steps") {
@@ -168,13 +169,15 @@ export function parseGateEvents(
     if (!packages.size || [...packages].some((p) => !ended.has(p)))
       throw new Error("RESULT");
   }
-  if (!out.length) throw new Error("RESULT");
+  if (!out.length && !(kind === "go" && allowEmptyGo))
+    throw new Error("RESULT");
   return out;
 }
 export async function readGateResult(
   kind: "go" | "node" | "playwright" | "steps",
   path: string,
   runId: string,
+  allowEmptyGo = false,
 ): Promise<ParsedResult> {
   const info = await lstat(path);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 32 * 1024 * 1024)
@@ -199,7 +202,7 @@ export async function readGateResult(
     suite: b.gate,
     exitCode: b.exitCode,
     complete: b.complete,
-    tests: parseGateEvents(kind, text, b.gate),
+    tests: parseGateEvents(kind, text, b.gate, allowEmptyGo),
   };
 }
 export function mergeGateResults(

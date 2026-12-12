@@ -1,0 +1,202 @@
+name: release
+on:
+  push:
+    branches: [release, "release/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      date: ${{ steps.date.outputs.date }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Block on open full-suite failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-full-failure --state open --json number --jq '[.[].number | "#\(.)"] | join(", ")')
+          if [ -n "$open" ]; then
+            echo "::error::Release blocked by open ci-full-failure issue(s): $open. Fix the failure and close the issue."
+            exit 1
+          fi
+      - id: v
+        run: go run ./cmd/release-check >> "$GITHUB_OUTPUT"
+      - id: date
+        run: echo "date=$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
+
+  full-suite:
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    uses: ./.github/workflows/full.yml
+    with:
+      sha: ${{ github.sha }}
+
+  binaries:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            compat/clients/node/package-lock.json
+      - name: Build twice and compare archive checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version || '0.0.0-dev' }}
+        run: |
+          scripts/dist.sh "$VERSION"
+          cp dist/SHA256SUMS "$RUNNER_TEMP/first-sums"
+          scripts/dist.sh "$VERSION"
+          diff -u "$RUNNER_TEMP/first-sums" dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  approve:
+    # Manual gate: GitHub waits for a required reviewer of the `production`
+    # environment (Settings > Environments) before anything is published.
+    needs: [version, full-suite, binaries]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "Approved release $TAG"
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+
+  image:
+    needs: [version, full-suite, binaries, approve]
+    # Dry runs skip `approve` but still build the image (without pushing).
+    if: >-
+      !cancelled() && needs.version.result == 'success' && needs.full-suite.result == 'success' &&
+      needs.binaries.result == 'success' &&
+      (needs.approve.result == 'success' || (needs.version.outputs.version == '' && needs.approve.result == 'skipped'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: meta
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo 'tags<<EOF'
+            # OCI tag names encode SemVer's build metadata separator as "_".
+            tag="${VERSION//+/_}"
+            echo "$image:${tag:-sha-$GITHUB_SHA}"
+            core="${VERSION%%+*}"
+            if [[ -n "$core" && "$core" != *-* ]]; then
+              echo "$image:${core%.*}"
+              # Patches on an older release/** line must not move latest.
+              if [[ "$GITHUB_REF_NAME" == release ]]; then echo "$image:latest"; fi
+            fi
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - if: needs.version.outputs.version != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            VERSION=${{ needs.version.outputs.version || '0.0.0-dev' }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ needs.version.outputs.date }}
+          tags: ${{ steps.meta.outputs.tags }}
+          push: ${{ needs.version.outputs.version != '' }}
+          provenance: mode=max
+          sbom: true
+      - if: needs.version.outputs.version != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  publish:
+    needs: [version, full-suite, binaries, approve, image]
+    if: needs.version.outputs.version != '' && needs.approve.result == 'success' && needs.image.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Verify checksums
+        run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          awk -v h="## [$VERSION]" '$0 == h || (index($0,h)==1 && substr($0,length(h)+1,1) ~ /[[:space:]]/) {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          # Docker usage and environment variables for every release.
+          sed -e "s|@REPOSITORY@|${GITHUB_REPOSITORY,,}|g" -e "s|@VERSION@|${VERSION//+/_}|g" -e "s|@TAG@|$TAG|g" \
+            .github/release-docker.md >> notes.md
+          flags=(--verify-tag --title "SalesCompel $TAG" --notes-file notes.md)
+          # Only a non-prerelease on the main release line is "Latest".
+          if [[ "${VERSION%%+*}" == *-* ]]; then
+            flags+=(--prerelease)
+          elif [[ "$GITHUB_REF_NAME" == release ]]; then
+            flags+=(--latest)
+          else
+            flags+=(--latest=false)
+          fi
+          gh release create "$TAG" "${flags[@]}" dist/*.tar.gz dist/SHA256SUMS
