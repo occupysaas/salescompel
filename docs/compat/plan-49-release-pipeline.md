@@ -32,14 +32,27 @@ the examples in implementation plan Task 2.
 
 | Changed path | Groups |
 | --- | --- |
-| `**/*.go` | database for affected packages other than salescompel/internal/platform, platform if that package is affected |
-| `internal/**` | database, platform (affected packages only) |
+| `**/*.go`, plus any non-`.go` file under a Go package directory (including `testdata/**`, `schema.sql` and other embedded files) | Mark that package changed. Database for affected packages other than salescompel/internal/platform, platform if that package is affected. Reverse dependents and D49-01/02 groups follow. |
 | `api/**` `internal/**/openapi*` `internal/**/*openapi*.go` `compat/clients/**` | api, clients |
+| `compat/clients/node/**` (web/test specs import its `src/*.ts` and `package.json`) | clients, lab, web, browser |
 | `web/**` `locales/languages.json` `locales/messages/*.json` | web, browser |
-| `compat/clients/node/**` `compat/schemas/**` `compat/fixtures/**` `docs/compat/**/*.yaml` `api/candidate-openapi.yaml` | lab |
-| `internal/metadata/seed_sharing.go` `internal/platform/sharing_admin.go` `internal/platform/testdata/describe-field-types.json` | lab |
-| `internal/migration/**` `internal/platform/schema.sql` `go.mod` `go.sum` `.github/**` `scripts/**` `compat/clients/node/src/candidate-acceptance*` | full |
+| `compat/schemas/**` `compat/fixtures/**` `docs/compat/**/*.yaml` `api/candidate-openapi.yaml` | lab |
+| `internal/metadata/seed_sharing.go` `internal/platform/sharing_admin.go` `internal/platform/testdata/describe-field-types.json` | lab (also marks the package changed, per the first row) |
+| `internal/migration/**` `internal/platform/schema.sql` `go.mod` `go.sum` `.github/**` `scripts/**` `ci/**` `compat/clients/node/src/candidate-acceptance*` | full |
 | `internal/policy/policytest/**` `**/*helpers_test.go` `**/testutil_test.go` `**/dbtest_test.go` `**/*fixture_test.go` | full (shared test helpers) |
+| Any path matching no row above, except docs-only paths | full (catch-all) |
+
+Docs-only paths select nothing and are the only exemption from the catch-all:
+`docs/**` excluding `docs/compat/**/*.yaml`, and top-level `*.md`. A change set
+that is entirely docs-only selects no groups; any other unmatched path selects
+full, so selection never returns nothing for a change that can affect tests.
+
+Cross-import evidence (`grep -rn "compat/clients" web --exclude-dir=node_modules`):
+web/test/{quotes,leads,record-types,campaigns,activities,reports}.spec.ts,
+oauth-login.spec.ts (src and package.json), connected-browser-config.test.ts
+and helpers/candidate-fixtures.ts import `compat/clients/node/src/*`. Web also
+reads `locales/messages/en_US.json` and `locales/languages.json` (covered by the
+web row); `web/compat/imported-ui` is under `web/**`.
 
 ### D49-09 core tests
 
