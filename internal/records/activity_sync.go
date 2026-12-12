@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
 )
 
 // Matches the What branches in deriveAccountID, including a Quote's account.
@@ -24,8 +25,9 @@ func syncActivityAccounts(ctx context.Context, db database, p Principal, recordI
 	if err != nil {
 		return err
 	}
-	for _, table := range []string{"public.tasks", "public.events"} {
-		_, err = db.Exec(ctx, "UPDATE "+table+" SET account_id=nullif($3,'') WHERE tenant_id=$1 AND "+match, p.Tenant, recordID, account)
+	// cascadeFrom visits objects by API name, then locks matching rows by ID.
+	for _, table := range []string{"public.events", "public.tasks"} {
+		_, err = db.Exec(ctx, "UPDATE "+table+" SET account_id=nullif($3,''),system_modstamp=now() WHERE tenant_id=$1 AND id IN (SELECT id FROM "+table+" WHERE tenant_id=$1 AND "+match+" ORDER BY id FOR NO KEY UPDATE)", p.Tenant, recordID, account)
 		if err != nil {
 			return dbError(err)
 		}
@@ -35,20 +37,62 @@ func syncActivityAccounts(ctx context.Context, db database, p Principal, recordI
 
 func moveLeadActivities(ctx context.Context, db database, p Principal, leadID, contactID, opportunityID, accountID string) error {
 	for _, table := range []string{"public.tasks", "public.events"} {
-		_, err := db.Exec(ctx, "UPDATE "+table+" SET who_id=$3, what_id=nullif($4,''), account_id=$5 WHERE tenant_id=$1 AND who_id=$2", p.Tenant, leadID, contactID, opportunityID, accountID)
+		_, err := db.Exec(ctx, "UPDATE "+table+" SET who_id=$3, what_id=nullif($4,''), account_id=$5,system_modstamp=now() WHERE tenant_id=$1 AND who_id=$2", p.Tenant, leadID, contactID, opportunityID, accountID)
 		if err != nil {
 			return dbError(err)
 		}
 	}
-	_, err := db.Exec(ctx, "UPDATE public.notes SET parent_id=$3 WHERE tenant_id=$1 AND parent_id=$2", p.Tenant, leadID, contactID)
+	_, err := db.Exec(ctx, "UPDATE public.notes SET parent_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND parent_id=$2", p.Tenant, leadID, contactID)
 	return dbError(err)
+}
+
+const activityAccountParent = "CASE WHEN " + whatSuppliesAccount + " THEN what_id ELSE coalesce(who_id,'') END"
+
+// Take the live parent locks before restoreObject or applyLinks can lock a
+// child. Parents in the bin will be locked by our own inserts.
+func lockRestoreActivityParents(ctx context.Context, db database, p Principal, roots []string, set binSet) error {
+	var selects []string
+	for _, name := range []string{"Event", "Task"} {
+		if len(set[name]) == 0 {
+			continue
+		}
+		o, err := p.Catalog.Object(name)
+		if err != nil {
+			return err
+		}
+		selects = append(selects, "SELECT "+activityAccountParent+" AS parent FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND delete_root=ANY($2)")
+	}
+	if len(selects) == 0 {
+		return nil
+	}
+	// Include each live Quote's Opportunity so all Opportunity locks precede
+	// Quote locks, including when several activities have different parents.
+	query := `WITH parents AS (` + strings.Join(selects, " UNION ALL ") + `)
+ SELECT parent FROM parents
+ UNION SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND id IN (SELECT parent FROM parents)
+ UNION SELECT opportunity_id FROM sc_bin.quotes WHERE tenant_id=$1 AND delete_root=ANY($2) AND id IN (SELECT parent FROM parents)
+ ORDER BY 1`
+	rows, err := db.Query(ctx, query, p.Tenant, roots)
+	if err != nil {
+		return dbError(err)
+	}
+	parents, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return dbError(err)
+	}
+	for _, id := range parents {
+		if _, err := accountFromActivityParent(ctx, db, p.Tenant, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func restoredActivities(object string) undeleteFunc {
 	return func(ctx context.Context, db database, p Principal, s *restoreState) error {
 		t := table(p, object)
 		// Group by the effective parent so a shared parent is locked only once.
-		rows, err := db.Query(ctx, `SELECT CASE WHEN `+whatSuppliesAccount+` THEN what_id ELSE coalesce(who_id,'') END AS parent,
+		rows, err := db.Query(ctx, `SELECT `+activityAccountParent+` AS parent,
  array_agg(id) FROM `+t+` WHERE tenant_id=$1 AND id=ANY($2) GROUP BY parent ORDER BY parent`, p.Tenant, s.set[object])
 		if err != nil {
 			return dbError(err)

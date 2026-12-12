@@ -37,6 +37,14 @@ func deriveAccountID(ctx context.Context, db database, tenant, who, what string)
 	if strings.HasPrefix(what, "001") || strings.HasPrefix(what, "006") || strings.HasPrefix(what, "0Q0") {
 		parent = what
 	}
+	if strings.HasPrefix(parent, "0Q0") {
+		// An Opportunity move updates activities before quotes. Serialize a
+		// quote-linked create or reparent with the move before reading the quote.
+		if _, err := db.Exec(ctx, `SELECT id FROM public.opportunities WHERE tenant_id=$1
+ AND id=(SELECT opportunity_id FROM public.quotes WHERE tenant_id=$1 AND id=$2) FOR SHARE`, tenant, parent); err != nil {
+			return "", dbError(err)
+		}
+	}
 	return accountFromActivityParent(ctx, db, tenant, parent)
 }
 
