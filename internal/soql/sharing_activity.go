@@ -11,13 +11,13 @@ func (s *sharer) activityClause(alias string, obj metadata.Object, level Level, 
 		return s.anyParent(alias, field, access, depth)
 	}
 	owner := alias + ".owner_id=" + s.userParam()
+	if level == LevelDelete {
+		level = LevelEdit
+	}
 	if obj.Name == "Note" {
 		return "(CASE WHEN " + alias + ".is_private THEN " + owner + " ELSE " + parent("ParentId", level) + " END)"
 	}
 
-	if level == LevelDelete {
-		level = LevelEdit
-	}
 	who := parent("WhoId", level)
 	if level == LevelEdit {
 		who = "(" + alias + ".what_id IS NULL AND " + who + ")"

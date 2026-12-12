@@ -88,3 +88,28 @@ test('the polymorphic lookup groups both controls and displays catalog labels', 
   assert.deepEqual(group.find('select')[0]?.options.map(el => [el.props.value, el.text]),
     [['Contact', 'Kontakt'], ['Lead', 'Interessent']]);
 });
+
+for (const [zone, now] of [
+  ['UTC', '2026-01-14T12:00:00Z'],
+  ['America/Los_Angeles', '2026-01-15T01:00:00Z'],
+]) {
+  test(`all-day events use the viewer's last calendar day in ${zone}`, async t => {
+    const previousZone = process.env.TZ;
+    process.env.TZ = zone;
+    t.after(() => {
+      if (previousZone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousZone;
+    });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) });
+    const event = (start: string, end: string) => ({
+      Id: end, ActivityDate: start, EndDateTime: end + 'T00:00:00Z', IsAllDayEvent: true,
+    });
+    const lists = await loadActivities('Account', id, async path => ({
+      records: decodeURIComponent(path).includes('FROM Event') ? [
+        event('2026-01-13', '2026-01-13'), event('2026-01-12', '2026-01-14'), event('2026-01-15', '2026-01-15'),
+      ] : [],
+    }));
+    assert.deepEqual(lists.open.map(row => row.id), ['2026-01-14', '2026-01-15']);
+    assert.deepEqual(lists.history.map(row => row.id), ['2026-01-13']);
+  });
+}

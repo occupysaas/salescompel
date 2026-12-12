@@ -1,6 +1,10 @@
 package platform
 
-import "testing"
+import (
+	"context"
+	"fmt"
+	"testing"
+)
 
 type activityAccessFixture struct {
 	writeFixture
@@ -94,4 +98,31 @@ func TestOrphanTaskOwnerOnly(t *testing.T) {
 	id := mustCreate(t, f.writeFixture, f.owner, "Task", map[string]any{"Subject": "Call"})
 	f.visible(t, f.owner, "Task", id, true)
 	f.visible(t, f.peer, "Task", id, false)
+}
+
+func TestNoteOwnerDeleteAndUndeleteWithParentEdit(t *testing.T) {
+	f := newActivityAccessFixture(t)
+	f.share(t, "Edit")
+	wantCode(t, "account delete", deleteAs(t, f.writeFixture, f.peer, "Account", f.parent), "INSUFFICIENT_ACCESS_OR_READONLY")
+	for object, fields := range map[string]map[string]any{
+		"Note":       {"Title": "Shared account note", "ParentId": f.parent},
+		"Attachment": {"Name": "sample.txt", "Body": "YQ==", "ParentId": f.parent},
+	} {
+		id := mustCreate(t, f.writeFixture, f.peer, object, fields)
+		if err := deleteAs(t, f.writeFixture, f.peer, object, id); err != nil {
+			t.Fatalf("delete %s: %v", object, err)
+		}
+		f.visible(t, f.peer, object, id, false)
+		err := as(t, f.writeFixture, f.peer, func(s *Store, p Principal) error {
+			results, err := s.recordTx(p).Undelete(context.Background(), []string{id})
+			if err == nil && !results[0].Success {
+				return fmt.Errorf("undelete %s: %v", object, results[0].Err)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.visible(t, f.peer, object, id, true)
+	}
 }

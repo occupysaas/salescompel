@@ -16,6 +16,14 @@ export function newActivityDefaults(kind: ActivityAction, object: string, id: st
   };
 }
 const name = (row: unknown) => String((row as RecordData | null)?.Name ?? '');
+function eventIsOpen(event: RecordData, now: number): boolean {
+  const end = String(event.EndDateTime);
+  if (!event.IsAllDayEvent) return Date.parse(end) >= now;
+  // Midnight UTC encodes the inclusive last calendar date of an all-day event.
+  const nextDay = new Date(end.slice(0, 10) + 'T00:00:00');
+  nextDay.setDate(nextDay.getDate() + 1);
+  return now < nextDay.getTime();
+}
 export async function loadActivities(object: string, id: string, query: Query = api): Promise<{ open: ActivityRow[]; history: ActivityRow[] }> {
   if (!recordId.test(id)) throw new ApiError(404, 'NOT_FOUND');
   const filter = isWho(object) ? `WhoId = '${id}'` : `WhatId = '${id}'` + (object === 'Account' ? ` OR AccountId = '${id}'` : '');
@@ -35,7 +43,7 @@ export async function loadActivities(object: string, id: string, query: Query = 
     if (result.status === 'rejected') continue;
     for (const r of result.value) {
       const task = kind === 'task';
-      const active = task ? r.IsClosed === false : Date.parse(String(r.EndDateTime)) >= now;
+      const active = task ? r.IsClosed === false : eventIsOpen(r, now);
       (active ? open : history).push({
         id: String(r.Id), kind, subject: String(r.Subject ?? ''), who: name(r.Who), what: name(r.What), owner: name(r.Owner),
         date: String((task || r.IsAllDayEvent ? r.ActivityDate : r.StartDateTime) ?? ''),

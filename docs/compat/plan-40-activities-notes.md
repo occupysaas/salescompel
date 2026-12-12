@@ -37,7 +37,7 @@ Pending. No release-note review was performed in this capture.
 
 | ID | Gap | Plan 40 scope |
 | --- | --- | --- |
-| G40-01 | Recurrence | Recurrence fields describe and store. Ordinary writes refuse `IsRecurrence` true. Loads preserve recurrence data without expanding occurrences. Refusal: `Recurring activities aren't supported yet.` [TestTaskRecurrenceRefused and TestTaskLoadKeepsRecurrence](../../internal/platform/activity_rules_test.go). |
+| G40-01 | Recurrence | Recurrence fields describe and store. Ordinary writes refuse `IsRecurrence` true. An Event with only the newer recurrence flag (`IsRecurrence2: true`) is accepted and its recurrence pattern is silently ignored. Loads preserve recurrence data without expanding occurrences. A loaded Event series master without the required time fields still fails with `REQUIRED_FIELD_MISSING`. Refusal: `Recurring activities aren't supported yet.` [TestTaskRecurrenceRefused and TestTaskLoadKeepsRecurrence](../../internal/platform/activity_rules_test.go). |
 | G40-02 | Invitees/shared activities | No `EventRelation`, `TaskRelation`, `TaskWhoRelation` or `EventWhoRelation`. Who and What counts are each 0 or 1. [Activity write rules](../../internal/records/activity.go). |
 | G40-03 | Reminders | Reminder values are stored. Reminders never fire. [TestActivityDescribeFieldTypes](../../internal/metadata/seed_activity_test.go). |
 | G40-04 | `TYPEOF` | The parser accepts the expression and the binder refuses it. [TestTypeofStillRefused](../../internal/platform/activity_soql_test.go). |
@@ -45,7 +45,7 @@ Pending. No release-note review was performed in this capture.
 | G40-06 | ContentNote object | Enhanced notes remain readable through ContentVersion and the app. [Notes list](../../web/src/records/notes-state.ts). |
 | G40-07 | Archived activities and calendars | `IsArchived` is always false. Calendars, including Calendar event owners, are outside scope. [Activity metadata](../../internal/metadata/seed_activity.go). |
 | G40-08 | Queue owners | Task ownership supports User. Loads map Group owners using the unknown-owner rule. [TestActivityDescribe](../../internal/metadata/seed_activity_test.go). |
-| G40-09 | Admin-defined task statuses | Only Completed closes a task. Unknown status strings can be stored. [TestTaskUnknownStatusOpen](../../internal/platform/activity_rules_test.go). |
+| G40-09 | Admin-defined task statuses | Only Completed closes a task. Unknown status strings can be stored. On update, the previous closed state comes from stored Status, which can disagree with IsClosed on a loaded row. [TestTaskUnknownStatusOpen](../../internal/platform/activity_rules_test.go). |
 | G40-10 | Multi-hop polymorphic traversal | Traversal supports one hop. `What.Owner.Name` returns `INVALID_FIELD`. [TestPolyTwoHopsInvalid](../../internal/soql/poly_test.go). |
 | G40-11 | `NotesAndAttachments` relationship | Classic notes support the Notes child relationship and appear in the app's Notes & Attachments list. The combined SOQL relationship is outside scope. [Notes list](../../web/src/records/notes-state.ts). |
 | G40-12 | Multiple Event validation errors | Bulk API 2.0, SOAP and load report the first error per write. REST, Composite and sObject Collections return all errors for that write. [REST error-array assertion](../../compat/clients/node/src/candidate-activities.ts). |
@@ -53,12 +53,21 @@ Pending. No release-note review was performed in this capture.
 | G40-14 | Duplicate Type projection | Salesforce refuses `SELECT What.Type, toLabel(What.Type) FROM Task` with `INVALID_FIELD`, “duplicate field selected: Type” (observed 2026-12-12). SalesCompel accepts it and assigns the unaliased function its own result key, `expr0`. [Select binder](../../internal/soql/bind_select.go). |
 | G40-15 | Patching a timed Event's date | SalesCompel overwrites a patched `ActivityDate` with the start date in the writing user's time zone. This is candidate behavior. Reference behavior is unobserved. [TestEventTimes](../../internal/records/event_times_test.go). |
 | G40-16 | SOQL join-count limit | Each Who, What or Parent relationship counts as one object toward the limit, even though its query reads one table per readable target. [TestPolyJoinOneBranchPerReadableTarget](../../internal/soql/poly_test.go). |
-| G40-17 | Deep custom descendants of a deleted Contact | The Contact delete locks Opportunities reachable from its first cascade level and its restore links. It does not follow a custom grandchild of the Contact that also belongs to an Opportunity. If only such rows are shared, a Contact delete and an Opportunity delete can deadlock, and one request answers 500. [Opportunity reach](../../internal/records/contact_delete_locks.go). |
+| G40-17 | Deep custom descendants of a deleted Contact | The Contact delete locks Opportunities reachable from its first cascade level and its restore links. It does not follow a custom grandchild of the Contact that also belongs to an Opportunity. Deeper SetNull chains also receive no pre-lock. If only such rows are shared, a Contact delete and an Opportunity delete can deadlock, and one request answers 500. [Opportunity reach](../../internal/records/contact_delete_locks.go). |
 | G40-18 | Links created during a Contact delete | A link to the Contact committed while the delete waits for its Contact lock gets its Opportunity lock after the Contact. A concurrent delete of that Opportunity that rechecks an FK to the Contact can then deadlock. This needs three overlapping requests. [Contact delete hook](../../internal/records/campaign_people.go). |
 | G40-19 | Account delete against Contact delete | Predates Plan 40. A Contact delete holds the Contact and can wait on an Account KEY SHARE (FK recheck in touchLinks) that a concurrent Account delete holds while waiting on the Contact. A new variant: the Contact delete holds its Opportunity lock and the Contact, the Account delete holds the Account and waits on that Opportunity, and the Contact delete's recheck waits on the Account. One request answers 500. [Bin cascade](../../internal/records/bin.go). |
+| G40-20 | Undelete against Contact delete | Restoring a row with a foreign key to a Contact (for example, a primary OpportunityContactRole) holds `FOR KEY SHARE` on the Contact before requesting `FOR NO KEY UPDATE` on the Opportunity. A Contact delete clearing a custom SetNull lookup on that Opportunity holds `FOR NO KEY UPDATE` there and waits on the Contact. One request fails with HTTP 500 (SQLSTATE `40P01`) and can be retried. Open a follow-up issue after merge to have undelete pre-lock the Opportunities it will write, in ascending ID order with `FOR NO KEY UPDATE`, before restore inserts. |
+| G40-21 | Activity role hierarchy | A manager's position in the role hierarchy alone grants no access to a subordinate's Tasks or Events. |
+| G40-22 | Non-private Note ownership | The owner loses access to a non-private Note when its parent becomes unreadable. Reference behavior is unobserved. |
+| G40-23 | Activity create during parent delete | Creating a Task on an Account, Campaign, custom record or Lead checks that the parent exists without locking it. A concurrent delete can leave the Task live with its parent in the recycle bin. |
+| G40-24 | Task create during Lead conversion | Creating a Task takes no lock on its Lead. If conversion has already moved the existing Tasks, the new Task can stay on the converted Lead. |
+| G40-25 | Event time inputs | Derived durations truncate sub-minute intervals. An explicit all-day end must fall at midnight UTC. When switching to all-day, an explicit null `EndDateTime` can retain the previous duration, and a supplied `ActivityDateTime` can be truncated to its UTC date. Reference behavior for these inputs is unobserved. |
+| G40-26 | Note parent validation | The incorrect-type message uses the SalesCompel field label `Parent ID:`. Reference wording is unobserved. |
 
-The recurrence refusal `Recurring activities aren't supported yet.` and the following all-day Event messages are ours, not observed:
+SalesCompel supplies the wording for these messages:
 
+- Incorrect Note parent type: `Parent ID: id value of incorrect type: <id>`
+- Recurrence refusal: `Recurring activities aren't supported yet.`
 - Invalid all-day duration: `All-day event duration must be a positive multiple of 1440 minutes.`
 - Missing all-day date: `Required fields are missing: [ActivityDate]`
 
@@ -70,13 +79,13 @@ The rule is Opportunity before Contact, then parent root, Quote, Event, Task. Bu
 
 | Write path | Order of first acquisition |
 | --- | --- |
-| Activity create or reference patch | Lock the effective Contact or Opportunity `FOR SHARE`. For a Quote, lock its Opportunity first and the Quote second. Then insert or lock the activity. |
+| Activity create or reference patch | Lock the effective Contact or Opportunity `FOR SHARE`. For a Quote, lock its Opportunity first and the Quote second. An Account supplies its own ID. Lead and empty references need no derived-account lock. Then insert or lock the activity. |
 | Other activity update | Lock only the Event or Task `FOR NO KEY UPDATE`. |
 | Contact account move | Contact → Events → Tasks, all `FOR NO KEY UPDATE`. Skip activities whose What supplies the account. |
 | Opportunity account move | Opportunity → Quotes → Events → Tasks, all `FOR NO KEY UPDATE`. |
 | Contact delete | Every Opportunity the delete can reach, found from the catalog (contact roles, Quotes, converted Leads, activity Whats, custom junctions and lookups), in one pass by ID: `FOR NO KEY UPDATE` when a SetNull lookup of the Opportunity will be cleared, `FOR KEY SHARE` otherwise → Contact `FOR UPDATE` → the same pass again for links created meanwhile → Quotes whose Contact link will be cleared `FOR NO KEY UPDATE` → CampaignMembers → child cascade in API-name order. |
 | Opportunity delete | Opportunity `FOR UPDATE` → OpportunityLineItems → child cascade in API-name order. Plan 40's Quote, Event, OpportunityContactRole and Task pre-locks were removed: the Contact delete now serializes on the Opportunity first. |
-| Contact undelete | Bin root → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. |
+| Contact undelete | Bin root → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. Lock Quotes whose links will change `FOR NO KEY UPDATE` and other effective Quotes `FOR SHARE`. |
 | Quote create, edit or sync | Opportunity → Quote insert or lock. |
 | Lead conversion | Lead and conversion targets → Events by ID → Tasks by ID → Notes. |
 
