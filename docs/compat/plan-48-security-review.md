@@ -1,6 +1,6 @@
 # Plan 48 — Security review and hardening: sources, findings and decisions
 
-Status: 2026-12-12, Task 1 (sources, record skeleton, OpenSpec change).
+Status: 2026-12-13, Task 17 (operator guide, policy, records); the final review and the pull request are next.
 This record belongs to [Plan 48](../superpowers/plans/2026-12-11-plan-48-security-review.md)
 ([#38](https://github.com/occupysaas/salescompel/issues/38)). It builds on the
 [Plan 30 record](plan-30-record-lifecycle.md) (D30-04, D30-26, D30-27;
@@ -87,8 +87,8 @@ found". Leads L1 to L11 of the plan are settled here.
 - [x] Cost of one request (body, zip L7, XML, CSV L8, SOQL and SOSL, Composite and Graph fan-out, reports, loops bounded by input)
 - [x] Output and the web app (error text L4, headers L3, CSP, redirects, browser storage, logs L6)
 - [x] Operation (file modes, roles and grants, several processes L9)
-- [ ] Dependencies (`govulncheck` done; `npm audit` not run, G48-06)
-- [ ] Plans merged after the review (Task 17)
+- [ ] Dependencies (`govulncheck` done; `npm audit --omit=dev` run 2026-12-12, the `web/` upgrade open, G48-06)
+- [x] Plans merged after the review (Task 17): Plan 40, merged into the branch with `upstream/main` `8a87e0f`, reviewed against the same areas (F48-29 to F48-36)
 
 Area lines (Task 2, 2026-12-12, read at `acb33b9`; read-only, no test run):
 
@@ -195,7 +195,7 @@ request.
 | G48-03 | Throttles are per `serve` process; several processes multiply the rates (D48-10) | A shared throttle store |
 | G48-04 | No concurrent-request cap per tenant (C4a) and no throttle on failed bearer-token or SOAP session lookups (D48-12) | Revisit if the review shows a high cost |
 | G48-05 | The daily API allowance is a UTC day without a deliberate overshoot (requests that overlap at the maximum can pass it, D48-05); Salesforce documents a rolling 24 hours and a bounded overshoot for paid orgs (D48-18) | A windowed counter, if a client depends on the difference |
-| G48-06 | `npm audit --omit=dev` in `web/` and `compat/clients/node/` was not run: the audit endpoint was not reachable from the review environment | Run both before the plan's pull request, or in CI (D48-13) |
+| G48-06 | `npm audit --omit=dev`, run 2026-12-12 outside the review environment: `web/` has 4 high advisories, all in `vue-i18n` 11.1.12 and its `@intlify` parts (GHSA-8rc2-428q-7ww3, GHSA-83rm-6c8r-g728, GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96); `web/src` uses no `escapeParameter`, `v-html` or `innerHTML`, so none is reachable as far as seen. `vue-i18n` 11.4.29 fixes them but its type declarations need a newer `vue` than 3.5.44, so `npm run build` fails with it. `compat/clients/node/` has 49 (2 critical, 7 high, 40 moderate), nearly all below the pinned `@salesforce/cli` 2.156.0; that package is test tooling, and its pins stay, because they are the client versions the compatibility claims are tested against | Upgrade `vue-i18n` (with `vue` if needed) in its own commit; audit both in CI (D48-13) |
 | G48-07 | An upsert whose external ID matches only records the caller cannot read answers `DUPLICATE_VALUE` (D34-29, G34-10), so the caller learns that the key exists. For a unique field a plain create tells the same | The reference behaviour is not documented: observe it on an authorized org |
 | G48-08 | What Salesforce answers to a Bulk API 2.0 row over the limits of D48-19 was not observed: a failed row or a failed job, and the text | Upload one to an authorized org |
 | G48-09 | The longest `state` Salesforce accepts was not looked up or observed, so a client with a longer one than D48-21 allows is refused here | Look it up, or observe it in an authorized org |
@@ -260,4 +260,58 @@ plan. Not run there yet.
 
 ## Operator guide
 
-Filled in Task 17.
+**Throttles (per `serve` process, D48-08, D48-10).** Five `serve` flags:
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--auth-rate` | `300` | Sign-in and token requests per minute from one client address; `0` turns the address throttle off |
+| `--auth-burst` | `100` | Such requests one address may send at once |
+| `--user-rate` | `50` | API requests per second of one user; `0` turns the user throttle off |
+| `--user-burst` | `100` | API requests one user may send at once |
+| `--trusted-proxy` | none | CIDR of a reverse proxy in front of `serve` (repeatable); its `X-Forwarded-For` then names the client (D48-09). The range must hold no clients |
+
+A negative rate or burst, or a malformed CIDR, stops `serve` with an error.
+The address throttle holds the routes that check a credential or store a row
+before sign-in (D48-20); the user throttle holds every authenticated API
+request, before the scope check (D48-22).
+
+**Shared addresses.** Clients behind one NAT, or one office address, share an
+address bucket; IPv6 clients share one per /64. Behind a reverse proxy
+without `--trusted-proxy`, every client has the proxy's address and shares a
+single bucket: `serve` prints a warning at start when it listens on loopback
+for a public URL without `--trusted-proxy`. Raise `--auth-rate` and
+`--auth-burst` where many users sign in from one address.
+
+**Daily allowances (per tenant, shared through the database).** `salescompel org
+set` reads `SALESCOMPEL_TENANT` and any of:
+
+| Variable | Default | Counts |
+| --- | --- | --- |
+| `SALESCOMPEL_DAILY_API_REQUESTS` | 15,000 | API requests of a UTC day (D48-18, D48-23); not those of the web app (D48-06) or of `salescompel export` (D48-24) |
+| `SALESCOMPEL_DAILY_BULK_BATCHES` | 15,000 | Bulk ingest batches of the 24 hours before a job is created (D48-25) |
+| `SALESCOMPEL_DAILY_BULK_QUERY_JOBS` | 10,000 | Bulk query jobs of the 24 hours before a job is created (D48-25) |
+
+Each must be a positive integer below 2,147,483,648; a variable left unset
+keeps the tenant's current value. The allowance is the tenant's, not a
+user's: one user or integration that uses it up stops every other API client
+of that tenant until the UTC day ends, as the limit it mirrors does. Raising
+the value with `org set` lets the next request through.
+
+**What a refused client sees.** A throttle answers `429` with `Retry-After`
+in whole seconds; the body is `REQUEST_LIMIT_EXCEEDED` under `/services/`,
+`temporarily_unavailable` on the OAuth endpoints, the existing error page or
+object on authorize and the session routes, and a SOAP fault on SOAP (D48-07).
+A used-up daily allowance answers `403` `REQUEST_LIMIT_EXCEEDED` (C1, D48-23);
+a Bulk job over its allowance as well (D48-25). The web app shows either as a
+message and keeps the user signed in (D48-26). The server log says
+`throttle: auth` or `throttle: user`, without the address or the user.
+
+**Several processes (D48-10, G48-03).** Each `serve` process has its own
+buckets, so N processes behind a balancer let through N times the rates.
+Divide the rates by the number of processes if the total matters. The daily
+allowances are counted in the database and hold across processes.
+
+**Rerunning the dependency checks (D48-13).** `govulncheck ./...` (v1.11.0 or
+later, on the Go version `go.mod` names) in the repository root, and
+`npm audit --omit=dev` in `web/` and `compat/clients/node/`. Compare the
+result with the Dependencies area and F48-27 above.
