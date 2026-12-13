@@ -53,10 +53,11 @@ func (t *Tx) BlobRef(ctx context.Context, object, id string) (BlobRef, error) {
 // OpenBlob streams a stored body. Without a blob store, or when the store
 // has lost the blob, it is errNoResource.
 func OpenBlob(ctx context.Context, tenant, sha string) (io.ReadCloser, int64, error) {
-	if blobStore == nil {
+	store := currentBlobStore()
+	if store == nil {
 		return nil, 0, errors.New("records: no blob store")
 	}
-	rc, size, err := blobStore.Open(ctx, tenant, sha)
+	rc, size, err := store.Open(ctx, tenant, sha)
 	if errors.Is(err, files.ErrNotFound) {
 		return nil, 0, errNoResource
 	}

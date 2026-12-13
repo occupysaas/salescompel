@@ -11,6 +11,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/files"
@@ -24,20 +25,39 @@ import (
 // record hook streams them into the blob store in the record's transaction
 // and keeps the hash in blob_sha256.
 
-// blobStore is set once at start (platform, CLI) before requests run.
-var blobStore files.Store
+// blobStore is set at start (platform, CLI) before requests run. Each
+// platform Open sets it, and two Opens may run at once, so it is read and
+// written atomically.
+var blobStore atomic.Pointer[blobHolder]
+
+// blobHolder boxes the interface for the atomic pointer.
+type blobHolder struct{ s files.Store }
 
 // SetBlobStore gives records the store for file bodies. Without one, a write
 // that carries a body fails.
-func SetBlobStore(s files.Store) { blobStore = s }
+func SetBlobStore(s files.Store) {
+	if s == nil {
+		blobStore.Store(nil)
+		return
+	}
+	blobStore.Store(&blobHolder{s: s})
+}
 
 // SetBlobStoreIfUnset sets the store only when none is set. The bulk worker
 // pool uses it: serve has already set the request pool's store, and Put
 // writes through the caller's transaction, so workers need none of their own.
 func SetBlobStoreIfUnset(s files.Store) {
-	if blobStore == nil {
-		blobStore = s
+	if s != nil {
+		blobStore.CompareAndSwap(nil, &blobHolder{s: s})
 	}
+}
+
+// currentBlobStore is the store set last, or nil.
+func currentBlobStore() files.Store {
+	if h := blobStore.Load(); h != nil {
+		return h.s
+	}
+	return nil
 }
 
 // Blob is a body with the SHA-256 its source names; content that doesn't
@@ -110,7 +130,8 @@ func storeBlob(ctx context.Context, db database, p Principal, field string, valu
 	if r == nil {
 		return storedBlob{}, fieldProblem("INVALID_FIELD", field+": value not of required type: base64", field)
 	}
-	if blobStore == nil {
+	store := currentBlobStore()
+	if store == nil {
 		return storedBlob{}, errors.New("records: no blob store for " + field)
 	}
 	tx, ok := db.(pgx.Tx)
@@ -118,7 +139,7 @@ func storeBlob(ctx context.Context, db database, p Principal, field string, valu
 		return storedBlob{}, errors.New("records: a file body needs a transaction")
 	}
 	h := md5.New()
-	sha, size, err := blobStore.Put(ctx, tx, p.Tenant, io.TeeReader(r, h), want)
+	sha, size, err := store.Put(ctx, tx, p.Tenant, io.TeeReader(r, h), want)
 	if err != nil {
 		return storedBlob{}, fmt.Errorf("%s: %w", field, err)
 	}
