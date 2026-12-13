@@ -4,7 +4,7 @@
 
 ### Requirement: Enforce active rules on every user write
 
-The record service SHALL run every active, accepted validation rule of the object on each user-initiated create and update through REST, Composite, Collections, Bulk and the app, after field validation, the before-save hook and defaults, and before the row is stored. Rules SHALL run on updates that change no field. System writes (lead convert, quote sync, roll-up recalculation, undelete, setup objects) SHALL NOT run rules.
+The record service SHALL run every active, accepted validation rule of the object on each user-initiated create and update through REST, Composite, Collections, Bulk and the app, after field validation, the before-save hook and defaults, and before the row is stored. The check SHALL sit in the functions that store a row, so every write path reaches it, and each system write SHALL opt out explicitly. Rules SHALL run on updates that change no field. System writes (lead convert, quote sync and mirror, roll-up and total recalculation, undelete, setup objects) SHALL NOT run rules. Data loads SHALL NOT run rules unless asked to.
 
 #### Scenario: an update changes nothing
 
@@ -37,7 +37,7 @@ Rules SHALL support `ISNEW()`, `ISCHANGED(field)` and `PRIORVALUE(field)`. `ISNE
 
 ### Requirement: Report failures as Salesforce does
 
-A refused save SHALL return HTTP 400 with one `FIELD_CUSTOM_VALIDATION_EXCEPTION` error per failing rule, carrying the rule's message HTML-escaped and `fields` holding the error display field or an empty list for top of page. Errors SHALL be ordered with field-located rules first, then top-of-page rules, each group by rule name. A rule whose value is blank SHALL pass. A runtime error in a rule SHALL fail that rule with `Validation Formula "<Rule>" Invalid (<reason>)`, SHALL let the other rules report, and SHALL NOT abort the transaction.
+A refused save SHALL return HTTP 400 with one `FIELD_CUSTOM_VALIDATION_EXCEPTION` error per failing rule, carrying the rule's message HTML-escaped and `fields` holding the error display field or an empty list for top of page. Errors SHALL be ordered with field-located rules first, then top-of-page rules, each group by rule name. A rule whose value is blank SHALL pass. A runtime error in a rule SHALL fail that rule with `Validation Formula "<Rule>" Invalid (Error evaluating formula)`, SHALL let the other rules report, and SHALL NOT abort the transaction.
 
 #### Scenario: several rules fail
 
@@ -47,11 +47,11 @@ A refused save SHALL return HTTP 400 with one `FIELD_CUSTOM_VALIDATION_EXCEPTION
 #### Scenario: division by zero in a rule
 
 - **WHEN** a rule divides by a field holding zero
-- **THEN** the save is refused with `Validation Formula "<Rule>" Invalid (Division by zero)` on the rule's error field.
+- **THEN** the save is refused with `Validation Formula "<Rule>" Invalid (Error evaluating formula)` on the rule's error field.
 
 ### Requirement: Partial success and all-or-none
 
-Collections SHALL report rule errors per row with HTTP 200. With `allOrNone` false, passing rows SHALL be saved and failing rows SHALL report their rule errors. Only when `allOrNone` is true and at least one row fails SHALL nothing be saved, with failing rows keeping their rule errors and passing rows reporting `ALL_OR_NONE_OPERATION_ROLLED_BACK`; when every row passes, all rows SHALL be saved. Bulk results SHALL put each error in `sf__Error` as `CODE:message:field --`.
+Collections SHALL report rule errors per row with HTTP 200, with the message escaped as on REST. With `allOrNone` false, passing rows SHALL be saved and failing rows SHALL report their rule errors. Only when `allOrNone` is true and at least one row fails SHALL nothing be saved, with failing rows keeping their rule errors and passing rows reporting `ALL_OR_NONE_OPERATION_ROLLED_BACK`; when every row passes, all rows SHALL be saved. Bulk results SHALL put each error in `sf__Error` as `CODE:message:field --`, with nothing between errors.
 
 #### Scenario: all-or-none with one failing row
 
@@ -65,7 +65,7 @@ Collections SHALL report rule errors per row with HTTP 200. With `allOrNone` fal
 
 ### Requirement: Deploy and retrieve rules
 
-Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax or type error SHALL fail the component with the observed message, whether the rule is active or not, and store nothing. A rule the engine refuses for an unsupported feature SHALL be stored but not enforced, with an informational message. Deploy SHALL be additive; destructive changes SHALL delete rules. Retrieve SHALL return every stored rule, including rules created on the page, sorted by full name.
+Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax or type error SHALL fail the component with the observed message, whether the rule is active or not, and store nothing. A rule the engine refuses only for a feature a later plan adds (a global variable, a formula field, a missing function) SHALL be stored but not enforced, with an informational message. Deploy SHALL be additive; destructive changes SHALL delete rules. Retrieve SHALL return every stored rule, including rules created on the page, sorted by full name, with the message unescaped. Rules on standard objects SalesCompel does not model SHALL be stored as text and not enforced.
 
 #### Scenario: a rule left out of a later deploy
 
@@ -79,7 +79,7 @@ Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax o
 
 ### Requirement: Protect fields that rules read
 
-Deleting a field that any rule references, or changing its type so that a rule no longer compiles, SHALL be refused, for active and inactive rules alike. Compatible changes, such as a number scale change, SHALL be allowed. The admin API SHALL refuse with `FIELD_INTEGRITY_EXCEPTION` and name each rule as `Object.Rule`. A Metadata deploy SHALL fail the component with Salesforce's observed texts: a deletion names the rule ("This custom field is referenced elsewhere in salesforce.com. : Validation Rule - <Rule>."), and a type change says "Cannot change type due to existing data" without naming it.
+Deleting a field that any rule references, or an object whose fields another object's rule references, SHALL be refused, for active and inactive rules alike. Deleting an object SHALL delete its own rules. A Metadata deploy SHALL fail the component with Salesforce's observed text, naming the rules: "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - <Rule>." (several comma-separated). The shared guard SHALL report the same text with `FIELD_INTEGRITY_EXCEPTION`. Deploy SHALL refuse every change to an existing field's type, length, precision or scale, whether or not a rule reads the field; this is stricter than Salesforce, which allows a compatible change such as a number scale change.
 
 #### Scenario: deleting a referenced field
 
@@ -89,11 +89,11 @@ Deleting a field that any rule references, or changing its type so that a rule n
 #### Scenario: retyping a referenced field through deploy
 
 - **WHEN** a deploy changes a Number field that a rule compares with a number to Text
-- **THEN** the component fails with "Cannot change type due to existing data".
+- **THEN** the component fails and the field and the rule are unchanged.
 
 ### Requirement: Manage rules on an admin page
 
-Users with Modify All Data SHALL list, create, edit, activate and delete rules on a Setup page. The editor SHALL check syntax as the user types, show the engine's message and position, and save through the same storage as deploy.
+Users with Modify All Data SHALL list, create, edit, activate and delete rules on a Setup page; other users SHALL be refused by the API and SHALL NOT see the Setup area. The editor SHALL check syntax as the user types, show the engine's message and position, and save through the same storage as deploy.
 
 #### Scenario: a syntax error while typing
 
@@ -102,7 +102,7 @@ Users with Modify All Data SHALL list, create, edit, activate and delete rules o
 
 ### Requirement: Test a rule against stored records
 
-Before activation, the page SHALL report how many stored records visible to the admin the rule would reject, with up to 20 links, evaluated read-only under a time limit. Rules using `ISCHANGED` or `PRIORVALUE` SHALL be reported as untestable.
+Before activation, the page SHALL report how many stored records visible to the admin the rule would reject, with up to 20 links, evaluated read-only under a 30-second limit for the whole run; a run that exceeds it SHALL answer 503 `REQUEST_RUNNING_TOO_LONG`. A record the rule errors on SHALL count as rejected. Rules using `ISCHANGED` or `PRIORVALUE` SHALL be reported as untestable.
 
 #### Scenario: a hidden failing record
 
@@ -111,7 +111,7 @@ Before activation, the page SHALL report how many stored records visible to the 
 
 ### Requirement: Data loads and the dry run
 
-`salescompel load` SHALL skip rules by default and run them with `--validation-rules=run`. The dry run SHALL report a blocker naming the reason for each rule the engine refuses, and for accepted rules the number of exported rows the rule would reject with up to five record IDs. `validation-rule-inactive` SHALL no longer be reported for accepted rules.
+`salescompel load` SHALL skip rules by default and run them with `--validation-rules=run`. The dry run SHALL report a blocker naming the reason for each rule the engine refuses or whose object SalesCompel does not model, and for accepted rules the number of exported rows the rule would reject with up to five record IDs. Accepted rules that use `ISCHANGED` or `PRIORVALUE`, or read a parent field, SHALL be reported as untestable against the export. `validation-rule-inactive` SHALL no longer be reported for accepted rules.
 
 #### Scenario: a rule rejects exported rows
 

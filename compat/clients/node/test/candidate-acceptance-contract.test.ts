@@ -346,6 +346,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "metadata/rest-deploy",
     "metadata/jsforce",
     "metadata/python-record-type",
+    "validation-rules/enforced",
     "import/dry-run-fixtures",
     "import/dry-run-read-only",
     "import/extract-salescompel",
