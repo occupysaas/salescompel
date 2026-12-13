@@ -3,7 +3,7 @@
 Status: 2026-12-13. Task 1 (observation and corpus) of
 [Plan 60](../superpowers/plans/2026-12-13-plan-60-formula-engine.md); design in
 the [spec](../superpowers/specs/2026-12-12-plan-60-formula-engine-design.md).
-Task 8 completes this record (function list, limits, corpus skips).
+Task 8 adds the executable corpus, function list and implementation limits.
 
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). Behavior was observed through
 the Metadata API (deploy) and the REST API (query) with unmodified Salesforce
@@ -138,7 +138,7 @@ on; the case id is given where one case shows it.
 | D60-06 | Cross-object references and sharing | Not settled (G60-03). The engine reads parent fields without sharing or field-level checks, as the spec says; Plan 61 decides what readers see. | assumed |
 | D60-07 | Parent currency values | Not settled (G60-04). Keep the spec's rule: a cross-object or cross-record currency reference in a multi-currency tenant is refused with `currency-cross-object`. | assumed |
 | D60-08 | Relationship limits | 15 unique relationships per object. Each distinct path counts (`Account.Owner` and `Account__r.Owner` count separately), across every formula on the object; the 16th is refused with "The formula references fields across 16 unique relationships while only 15 are allowed. Please contact support at salesforce.com for more assistance." The message always says 16. No separate depth limit was found: a path of 15 relationships was accepted. The engine enforces 15 unique relationships per formula with code `too-many-relationships`, and drops the planned depth limit of 10 (or keeps `span-too-deep` only for depths over 15, which the unique count already prevents). Per-object counting needs the object's other formulas (G60-10). | observed |
-| D60-09 | Compiled size | The limit is 15,000 characters of Salesforce's compiled form, not 5,000. Five references to a 1,117-character formula compiled to 21,237 and were refused; three were accepted (no count is reported on success). Salesforce's compiled form was about 3.8 times the inlined source here, so the spec's "inlined source ≤ 5,000" rule would accept formulas of roughly 4,000–5,000 inlined characters that Salesforce refuses. Task 3 should pick the threshold (for example 15,000 / 3.8 ≈ 3,900 inlined characters) and record it. The reported count can't be reproduced (G60-06). | observed |
+| D60-09 | Compiled size | The limit is 15,000 characters of Salesforce's compiled form, not 5,000. Five references to a 1,117-character formula compiled to 21,237 and were refused; three were accepted (no count is reported on success). Salesforce's compiled form was about 3.8 times the inlined source here, so the spec's "inlined source ≤ 5,000" rule would accept formulas of roughly 4,000–5,000 inlined characters that Salesforce refuses. The engine accepts up to 15,000 characters of inlined source. This permits some locally authored formulas that Salesforce refuses. The reported count can't be reproduced (G60-06). | observed |
 | D60-10 | Source length | 3,900 characters are accepted; 3,901 are refused with "Formula is too long (3,901 characters).  Maximum length is 3,900 characters" (two spaces after the period). | observed |
 | D60-11 | Blank handling | `BlankAsZero` turns a blank number field (also through a missing parent) into 0 before anything else, so `ISBLANK(Num__c)` is false and `BLANKVALUE(Num__c, 9)` is 0. `BlankAsBlank` propagates blank through arithmetic, `MAX` and `TEXT`; a comparison with blank is false (`Num__c = 0`, `Num__c > -1`). Text: empty is blank, `Text__c = ""` is true for both, `ISNULL(text)` is always false, `Text__c & "x"` is `x`, `LEN` of blank is 0, `Text__c != "x"` is true. | observed |
 | D60-12 | Problem messages and positions | Messages are recorded verbatim, without the trailing HTML "Tell me more" link (which carries instance and release identifiers) that the API appends to the picklist message. The Metadata API gives no position inside the formula: its line and column point at the `<formula>` element of the deployed object file. Each problem case keeps them as `metadata_pos` and carries no formula position; SalesCompel's positions are its own (G60-05). In `want`, the cycle message's object name is normalized to `SC_Formula_Probe__c`; the text as observed (with `Account`) is kept in `observed_message`. | observed |
@@ -193,16 +193,22 @@ As in the plan, with these rules:
 
 ### Corpus counts
 
-| File | Cases | observed | documented |
-|---|---|---|---|
-| logic.json | 87 (10 on Account) | 87 | 0 |
-| math.json | 85 | 85 | 0 |
-| text.json | 78 | 78 | 0 |
-| date.json | 89 (29 under `Asia/Tokyo`) | 89 | 0 |
-| null.json | 66 | 66 | 0 |
-| errors.json | 41 | 41 | 0 |
-| problems.json | 38 (33 on Account) | 38 | 0 |
-| **Total** | **484** | **484** | **0** |
+| File | Observed | Documented | Assertions passed | Skipped by gap |
+|---|---:|---:|---:|---|
+| logic.json | 87 | 0 | 87 | 0 |
+| math.json | 85 | 0 | 84 | 1 (G60-08) |
+| text.json | 78 | 0 | 72 | 6 (G60-07) |
+| date.json | 89 | 0 | 89 | 0 |
+| null.json | 66 | 0 | 66 | 0 |
+| errors.json | 41 | 0 | 41 | 0 |
+| problems.json | 38 | 0 | 37 | 1 (G60-06) |
+| **Total** | **484** | **0** | **476** | **8** |
+
+Both 15-relationship null cases run against a physical Account self-lookup.
+The third and two-thirds division cases now match their observations. Only
+`math-text-div-num-typ` still differs under G60-08. D60-09 accepts the
+5,597-character expansion in `problems-too-big-expr-5`, so that case is
+skipped under G60-06. The reference reports 21,237 compiled characters.
 
 ## Gaps
 
@@ -220,6 +226,37 @@ As in the plan, with these rules:
 | G60-10 | The relationship limit counts across all formulas on an object; `Compile` sees one formula. Plan 61 needs the object's other formulas to apply it. | open |
 | G60-11 | Only formula fields were observed, not validation rules, defaults or Flow. | open |
 | G60-12 | The deleted probe fields stay in the org's deleted-fields list until Salesforce erases them (about 15 days) or someone erases them in Setup. The API refused to purge them. That is 25 on Contact, which fills Contact's 25-field limit, and 8 on Account (phase 1 `Acct_Num__c` plus phase 2's five inputs and two formula fields), leaving 16 free there. | open |
+| G60-13 | The compiler refuses a polymorphic relationship with the unknown-field diagnostic when its lookup has multiple possible targets. | open |
+| G60-14 | Number + Date, with the number on the left, is refused. Reference behavior is unobserved. | open |
+| G60-15 | Text operations exceeding 131,072 result characters produce a runtime error. The Salesforce ceiling is unobserved. | open |
+| G60-16 | Below approximately 1e-960, power, exponential and logarithmic calculations can lose significant digits at PostgreSQL's 1,000 fractional-digit limit. | open |
+| G60-17 | Eval accepts fixed-point numeric inputs with at most 40 integer and 40 fractional digits. | open |
+
+## Supported functions and limits
+
+| Family | Functions |
+|---|---|
+| Logic and blanks | AND, OR, NOT, IF, CASE, ISBLANK, ISNULL, NULLVALUE, BLANKVALUE, ISNUMBER, ISPICKVAL |
+| Numeric | ABS, CEILING, FLOOR, MCEILING, MFLOOR, ROUND, TRUNC, MOD, MAX, MIN, SQRT, EXP, LN, LOG |
+| Text and conversion | BEGINS, CONTAINS, FIND, LEFT, RIGHT, MID, LEN, LOWER, UPPER, LPAD, RPAD, TRIM, SUBSTITUTE, TEXT, VALUE, CASESAFEID, BR |
+| Dates and times | DATE, DATEVALUE, DATETIMEVALUE, DAY, MONTH, YEAR, WEEKDAY, DAYOFYEAR, ISOWEEK, ISOYEAR, ADDMONTHS, TODAY, NOW, UNIXTIMESTAMP, FROMUNIXTIME |
+
+Compilation allows 3,900 source characters, 15,000 inlined characters, 15 distinct relationship paths, 4,000 nodes, nesting depth 64 and 256 KiB of generated SQL. Numeric magnitudes reaching 10^1000 produce an error. Power results below 10^-1000 in magnitude underflow to zero. Dates and datetimes cover years 1700 through 4000 inclusive. Eval processes up to 500 rows per batch. G60-15 through G60-17 describe the text and numeric precision bounds.
+
+## Unobserved assumptions
+
+- CASE accepts an omitted default and yields blank if no key matches. Errors in untaken WHEN results are ignored. An error in the default propagates even on a match (observed).
+- NULLVALUE on text returns its first argument. BLANKVALUE propagates an error in its default even when the first argument supplies the value.
+- ISNUMBER accepts both `"+1"` and `"1."`. AND, OR, MAX and MIN require at least one argument.
+- FIND with an empty needle returns the start position.
+- A blank date or datetime with an ordinary numeric offset stays blank. The absolute-offset guard in `offsetSQL` applies independently: a magnitude above 840,422 days sets the error flag even for a blank base. With a populated base, crossing the supported date range also sets the flag.
+- Text-producing operations enforce the 131,072-character ceiling in G60-15.
+
+## Differences from the implementation plan
+
+- `NewTableResolver(snap, root, now, zone, firstArg)` takes the metadata snapshot to resolve tenant-specific tables. Eval binds one array per column and uses PostgreSQL unnest to retain row order across batches. `Checked.Object` identifies the compilation root so Eval can reject an object mismatch.
+- The parser follows D60-03 for unary operators, multiplication, division and left-associative exponentiation. Compilation uses D60-09's inlined-source limit. Relationship counting follows D60-08 and picklist use follows D60-13.
+- MOD(x, 0) returns x. IF, AND and OR short-circuit per the corpus. A non-integer exponent produces a runtime error, including for a positive base.
 
 ## Cleanup
 

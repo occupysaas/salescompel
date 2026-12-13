@@ -40,7 +40,7 @@ func (l *lexer) next() token {
 			l.take()
 		}
 		if l.rest == "" {
-			return token{invalid, "Unterminated comment", start}
+			return token{invalid, " Found '*'", start}
 		}
 		l.take()
 		l.take()
@@ -109,5 +109,5 @@ func (l *lexer) stringToken(quote rune, pos Pos) token {
 		}
 		value.WriteRune(r)
 	}
-	return token{invalid, "Unterminated string", pos}
+	return token{invalid, "", pos}
 }

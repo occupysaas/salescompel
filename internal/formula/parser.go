@@ -21,7 +21,7 @@ func Parse(src string) (Node, []Problem) {
 	p.advance()
 	n := p.expr(1, 0)
 	if len(p.problems) == 0 && p.tok.kind != end {
-		p.syntax("Unexpected trailing input")
+		p.syntax("Extra '" + p.tok.text + "'")
 	}
 	if len(p.problems) > 0 {
 		return nil, p.problems
@@ -33,7 +33,11 @@ func (p *parser) syntax(msg string) Node {
 	if p.tok.kind == invalid {
 		msg = p.tok.text
 	}
-	problem := Problem{Code: CodeSyntax, Message: "Syntax error. " + msg, Pos: p.tok.pos}
+	message := "Syntax error"
+	if msg != "" {
+		message += ". " + msg
+	}
+	problem := Problem{Code: CodeSyntax, Message: message, Pos: p.tok.pos}
 	if p.tok.kind == globalReference {
 		problem.Code = CodeUnsupportedFunction
 		problem.Message = "Global references are not supported yet"
@@ -114,12 +118,15 @@ func (p *parser) primary(depth int) Node {
 				return nil
 			}
 			if !p.consume(")") {
-				return p.syntax("Missing ')'")
+				return p.syntax(" Missing ')'")
 			}
 			return x
 		}
 	}
-	return p.syntax("Expected an expression")
+	if t.kind == end {
+		return p.syntax(" Found 'end of formula'")
+	}
+	return p.syntax(" Found '" + t.text + "'")
 }
 func (p *parser) name(t token, depth int) Node {
 	loc := location{t.pos}
@@ -142,7 +149,7 @@ func (p *parser) name(t token, depth int) Node {
 				return c
 			}
 			if !p.consume(",") {
-				return p.syntax("Expected ',' or ')'")
+				return p.syntax(" Missing ')'")
 			}
 		}
 	}

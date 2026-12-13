@@ -71,11 +71,8 @@ func testFunctionCorpus(t *testing.T, group, ids string) {
 				t.Fatalf("missing corpus case %s", id)
 			}
 			t.Run(c.ID, func(t *testing.T) {
-				switch c.ID {
-				case "text-len-emoji", "text-left-emoji", "text-mid-emoji", "text-right-emoji-literal", "text-find-in-literal-emoji", "text-len-emoji-upper":
-					t.Skip("G60-07")
-				case "math-text-div-third", "math-text-div-twothirds", "math-text-div-num-typ":
-					t.Skip("G60-08")
+				if gap := corpusSkips[c.ID]; gap != "" {
+					t.Skip(gap)
 				}
 				typ := map[string]Type{"Number": TNumber, "Text": TText, "Checkbox": TBool, "Date": TDate, "DateTime": TDateTime, "Currency": TNumber, "Percent": TNumber}[c.Type]
 				blanks := BlankAsZero
