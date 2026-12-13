@@ -173,3 +173,25 @@ func TestBulkAllowanceHoldsWebClient(t *testing.T) {
 		t.Fatalf("second job: %d %s", w.Code, w.Body)
 	}
 }
+
+// SetOrgDefaults takes metadata.DefaultLimit for the two Bulk maxima only,
+// and writes no value of the tenant's own for it.
+func TestSetOrgDefaultsBulkReset(t *testing.T) {
+	f := newReadFixture(t)
+	ctx := context.Background()
+	read := func() (s string) {
+		f.sqlScan(&s, "SELECT concat_ws(' ',daily_api_requests,coalesce(daily_bulk_batches::text,'none'),coalesce(daily_bulk_query_jobs::text,'none')) FROM sc_catalog.settings WHERE tenant_id=$1", f.tenant)
+		return s
+	}
+	if e := f.s.SetOrgDefaults(ctx, f.tenant, metadata.OrgDefaults{DailyAPIRequests: 7, DailyBulkBatches: 20, DailyBulkQueryJobs: 30}); e != nil || read() != "7 20 30" {
+		t.Fatal(e, read())
+	}
+	for _, bad := range []metadata.OrgDefaults{{DailyAPIRequests: metadata.DefaultLimit}, {DailyBulkBatches: -2}, {DailyBulkQueryJobs: -2}} {
+		if e := f.s.SetOrgDefaults(ctx, f.tenant, bad); e == nil || read() != "7 20 30" {
+			t.Fatalf("%+v: %v %s", bad, e, read())
+		}
+	}
+	if e := f.s.SetOrgDefaults(ctx, f.tenant, metadata.OrgDefaults{DailyBulkBatches: metadata.DefaultLimit, DailyBulkQueryJobs: metadata.DefaultLimit}); e != nil || read() != "7 none none" {
+		t.Fatal(e, read())
+	}
+}

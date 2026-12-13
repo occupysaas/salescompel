@@ -311,10 +311,17 @@ set` reads `SALESCOMPEL_TENANT` and any of:
 | `SALESCOMPEL_DAILY_BULK_QUERY_JOBS` | 10,000 | Bulk query jobs of the 24 hours before a job is created (D48-25) |
 
 Each must be a positive integer below 2,147,483,648; a variable left unset
-keeps the tenant's current value. The allowance is the tenant's, not a
+keeps the tenant's current value. The two Bulk variables also take `default`,
+which removes the tenant's own value so that the default above holds again
+(review of #127). The allowance is the tenant's, not a
 user's: one user or integration that uses it up stops every other API client
 of that tenant until the UTC day ends, as the limit it mirrors does. Raising
 the value with `org set` lets the next request through.
+
+**Upgrading.** The migration "token expiry indexes" builds three indexes on
+the OAuth token tables inside its transaction. Sign-ins and token requests
+wait while it runs: a moment on a small installation, longer where these
+tables are large, so run `migrate up` in a quiet hour there (review of #127).
 
 **What a refused client sees.** A throttle answers `429` with `Retry-After`
 in whole seconds; the body is `REQUEST_LIMIT_EXCEEDED` under `/services/`,

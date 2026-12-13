@@ -33,16 +33,24 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		}
 		d := metadata.OrgDefaults{TimeZone: os.Getenv("SALESCOMPEL_TIME_ZONE"), Locale: os.Getenv("SALESCOMPEL_LOCALE"), Language: os.Getenv("SALESCOMPEL_LANGUAGE")}
 		for _, limit := range []struct {
-			name string
-			to   *int
-		}{{"SALESCOMPEL_DAILY_API_REQUESTS", &d.DailyAPIRequests}, {"SALESCOMPEL_DAILY_BULK_BATCHES", &d.DailyBulkBatches}, {"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", &d.DailyBulkQueryJobs}} {
+			name     string
+			to       *int
+			resets   bool // "default" takes the tenant's own value away
+			mustHave string
+		}{{"SALESCOMPEL_DAILY_API_REQUESTS", &d.DailyAPIRequests, false, " must be a positive integer below 2147483648"},
+			{"SALESCOMPEL_DAILY_BULK_BATCHES", &d.DailyBulkBatches, true, " must be a positive integer below 2147483648, or default"},
+			{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", &d.DailyBulkQueryJobs, true, " must be a positive integer below 2147483648, or default"}} {
 			v := os.Getenv(limit.name)
 			if v == "" {
 				continue
 			}
+			if limit.resets && v == "default" {
+				*limit.to = metadata.DefaultLimit
+				continue
+			}
 			n, e := strconv.ParseInt(v, 10, 32)
 			if e != nil || n <= 0 {
-				return errors.New(limit.name + " must be a positive integer below 2147483648")
+				return errors.New(limit.name + limit.mustHave)
 			}
 			*limit.to = int(n)
 		}

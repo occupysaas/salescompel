@@ -225,7 +225,8 @@ func TestIgnoredForwardedHeaderIsLoggedOnce(t *testing.T) {
 		call("203.0.113.7:5000", "198.51.100.1")
 		call("203.0.113.8:5000", "198.51.100.2")
 	}
-	if lines() != 1 || !strings.Contains(out.String(), "--trusted-proxy") {
+	// The line is no refusal: "throttle:" marks those.
+	if lines() != 1 || !strings.Contains(out.String(), "--trusted-proxy") || strings.Contains(out.String(), "throttle:") {
 		t.Fatalf("%d lines:\n%s", lines(), out.String())
 	}
 	for _, addr := range []string{"203.0.113", "198.51.100"} {

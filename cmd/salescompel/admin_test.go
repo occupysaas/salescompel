@@ -205,13 +205,30 @@ func TestOrgSetDailyBulkLimits(t *testing.T) {
 			if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != c.want {
 				t.Fatal(e, read())
 			}
-			for _, bad := range []string{"0", "-5", "abc", "1.5", "2147483648"} {
+			for _, bad := range []string{"0", "-1", "-5", "abc", "1.5", "2147483648", "Default"} {
 				t.Setenv(c.name, bad)
 				if e := dispatch([]string{"org", "set"}, &out); e == nil || !strings.Contains(e.Error(), c.name) || read() != c.want {
 					t.Fatalf("%q: %v %s", bad, e, read())
 				}
 			}
 		})
+	}
+	// "default" takes one maximum back to none of the tenant's own and leaves the other.
+	for _, c := range []struct{ name, want string }{
+		{"SALESCOMPEL_DAILY_BULK_BATCHES", "15000 none 30"},
+		{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", "15000 none none"},
+	} {
+		t.Run(c.name+" default", func(t *testing.T) {
+			t.Setenv(c.name, "default")
+			if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != c.want {
+				t.Fatal(e, read())
+			}
+		})
+	}
+	// The API request maximum has no such value: its column always holds one.
+	t.Setenv("SALESCOMPEL_DAILY_API_REQUESTS", "default")
+	if e := dispatch([]string{"org", "set"}, &out); e == nil || read() != "15000 none none" {
+		t.Fatal(e, read())
 	}
 }
 
