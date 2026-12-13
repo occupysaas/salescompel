@@ -2,9 +2,12 @@ package metadeploy
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/contract"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/validation"
 	"slices"
 	"strings"
 )
@@ -19,18 +22,29 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			if o.Standard {
 				return failure(c, "only custom objects can be deleted")
 			}
+			if err := validation.GuardObjectDelete(ctx, s.Tx, &s.Snapshot, o.Name); err != nil {
+				return failure(c, deleteProblem(err))
+			}
 			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
 			for key := range s.RecordTypes {
 				if strings.HasPrefix(key, obj+".") {
 					delete(s.RecordTypes, key)
 				}
 			}
-			remove = func(ctx context.Context, tx pgx.Tx) error { return metadata.DeleteObjectTx(ctx, tx, s.Tenant, obj) }
+			remove = func(ctx context.Context, tx pgx.Tx) error {
+				if err := validation.DeleteObjectRules(ctx, tx, s.Tenant, obj); err != nil {
+					return err
+				}
+				return metadata.DeleteObjectTx(ctx, tx, s.Tenant, obj)
+			}
 		}
 	case "CustomField":
 		if f, err := s.Field(obj, name); err == nil {
 			if !strings.HasSuffix(f.Name, "__c") {
 				return failure(c, "only custom fields can be deleted")
+			}
+			if err := validation.GuardFieldDelete(ctx, s.Tx, &s.Snapshot, o.Name, f.Name); err != nil {
+				return failure(c, deleteProblem(err))
 			}
 			for i := range s.Objects {
 				if s.Objects[i].Name == obj {
@@ -90,4 +104,12 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		err := remove(ctx, tx)
 		return err == nil, false, err
 	}}
+}
+
+func deleteProblem(err error) string {
+	var api *contract.APIError
+	if errors.As(err, &api) {
+		return api.Message
+	}
+	return err.Error()
 }

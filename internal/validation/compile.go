@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
 	"salescompel/internal/metadata"
 )
@@ -54,10 +53,19 @@ func textReferences(snap *metadata.Snapshot, r Rule, object, field string) bool 
 func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
 	c, p := Check(snap, r)
 	if len(p) > 0 {
-		return textReferences(snap, r, object, field)
+		if field != "" {
+			return textReferences(snap, r, object, field)
+		}
+		o, _ := snap.Object(object)
+		for _, f := range o.Fields {
+			if textReferences(snap, r, object, f.Name) {
+				return true
+			}
+		}
+		return false
 	}
 	matches := func(owner, name string) bool {
-		return strings.EqualFold(owner, object) && strings.EqualFold(name, field)
+		return strings.EqualFold(owner, object) && (field == "" || strings.EqualFold(name, field))
 	}
 	for _, read := range c.Reads {
 		owner := r.Object
@@ -78,13 +86,20 @@ func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
 	}
 	return false
 }
-func Referencing(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, object, field string) ([]string, error) {
+
+// Referencing returns matching rule names in List order. An empty field matches any field on object.
+func Referencing(ctx context.Context, tx formula.Querier, snap *metadata.Snapshot, object, field string) ([]string, error) {
 	rules, err := List(ctx, tx, snap.Tenant, "")
 	if err != nil {
 		return nil, err
 	}
 	var names []string
 	for _, r := range rules {
+		// Destructive preflight can already have removed the rule's owning
+		// object from its snapshot; its rules go with it at apply time.
+		if _, err := snap.Object(r.Object); err != nil {
+			continue
+		}
 		if references(snap, r, object, field) {
 			names = append(names, r.FullName())
 		}
