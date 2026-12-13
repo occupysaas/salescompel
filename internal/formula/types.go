@@ -49,7 +49,19 @@ type Definition struct {
 	Scale  int // The caller rounds the final value to the field scale.
 	Blanks Blanks
 }
+
+// Context selects which functions Compile accepts.
+type Context int
+
+const (
+	// ContextField checks a formula field expression.
+	ContextField Context = iota
+	// ContextValidation allows validation rules to inspect the current write.
+	ContextValidation
+)
+
 type Options struct {
+	Context Context
 	Type    Type
 	Scale   int
 	Blanks  Blanks
@@ -63,6 +75,7 @@ type Checked struct {
 	Object   string
 	Type     Type
 	Reads    []FieldRef
+	Prior    []metadata.Field // Root fields whose previous values the formula reads.
 	Spans    []string
 	Size     int
 	Volatile bool

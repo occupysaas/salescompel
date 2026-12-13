@@ -46,18 +46,39 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		v = col
-		if n.ref.Field.Kind() == fieldtype.Percent {
-			v = "(" + v + " * 0.01::numeric)"
-		}
-		if typ == TDate || typ == TDateTime {
-			lo, hi := dateLimits(typ)
-			e = "COALESCE(" + v + " < " + lo + " OR " + v + " >= " + hi + ",false)"
-		}
-		if typ == TNumber && blanks == BlankAsZero {
-			v = "COALESCE(" + v + ",0)"
-		}
+		v, e = fieldValue(col, n.ref.Field.Kind(), typ, blanks)
 	default:
+		if x, ok := n.node.(*Call); ok && isWriteFunction(x.Name) {
+			w, ok := r.(writeResolver)
+			if !ok {
+				return "", fmt.Errorf("%s requires a write row", x.Name)
+			}
+			if x.Name == "ISNEW" {
+				v = w.IsNewColumn()
+				break
+			}
+			field := n.children[0].ref.Field
+			old, err := w.PriorColumn(nil, field)
+			if err != nil {
+				return "", err
+			}
+			current, err := r.Column(nil, field)
+			if err != nil {
+				return "", err
+			}
+			if x.Name == "ISCHANGED" {
+				if t := n.children[0].typ; t == TText || t == TPicklist {
+					current = "NULLIF(" + current + ",'')"
+					old = "NULLIF(" + old + ",'')"
+				}
+				v = "(NOT " + w.IsNewColumn() + " AND " + current + " IS DISTINCT FROM " + old + ")"
+				break
+			}
+			v = "(CASE WHEN " + w.IsNewColumn() + " THEN " + current + " ELSE " + old + " END)"
+			v, e = fieldValue(v, field.Kind(), typ, blanks)
+			break
+		}
+
 		var children, vs, es []string
 		for i, child := range n.children {
 			sql, err := emit(child, operandType(n, i, typ), blanks, r)
@@ -276,4 +297,19 @@ func guarded(failed, guard string) string {
 
 func floorUnderflow(expr string) string {
 	return "CASE WHEN abs(" + expr + ")<1e-1000 THEN 0 ELSE trim_scale(" + expr + ") END"
+}
+
+func fieldValue(v string, kind fieldtype.Kind, typ Type, blanks Blanks) (string, string) {
+	e := "false"
+	if kind == fieldtype.Percent {
+		v = "(" + v + " * 0.01::numeric)"
+	}
+	if typ == TDate || typ == TDateTime {
+		lo, hi := dateLimits(typ)
+		e = "COALESCE(" + v + " < " + lo + " OR " + v + " >= " + hi + ",false)"
+	}
+	if typ == TNumber && blanks == BlankAsZero {
+		v = "COALESCE(" + v + ",0)"
+	}
+	return v, e
 }
