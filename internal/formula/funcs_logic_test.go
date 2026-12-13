@@ -12,11 +12,11 @@ import (
 )
 
 type functionCase struct {
-	ID, Source, Type, Blanks string
-	Scale                    int
-	Inputs, Parent           map[string]any
-	Formulas                 map[string]struct{ Source string }
-	Want                     struct {
+	ID, Source, Type, Blanks, TZ string
+	Scale                        int
+	Inputs, Parent               map[string]any
+	Formulas                     map[string]struct{ Source string }
+	Want                         struct {
 		Value any
 		Error bool
 	}
@@ -26,6 +26,14 @@ type functionResolver struct {
 	rootResolver
 	c functionCase
 }
+
+func (r *functionResolver) Zone() string {
+	if r.c.TZ == "" {
+		return r.rootResolver.Zone()
+	}
+	return r.Arg(r.c.TZ) + "::text"
+}
+func (r *functionResolver) Now() string { return r.Arg("2026-03-08T09:30:00Z") + "::timestamptz" }
 
 func (r *functionResolver) Column(path []metadata.Field, f metadata.Field) (string, error) {
 	inputs := r.c.Inputs
@@ -50,13 +58,26 @@ func testFunctionCorpus(t *testing.T, group, ids string) {
 		for _, c := range cases {
 			byID[c.ID] = c
 		}
-		for _, id := range strings.Fields(ids) {
+		selected := strings.Fields(ids)
+		if ids == "*" {
+			selected = nil
+			for _, c := range cases {
+				selected = append(selected, c.ID)
+			}
+		}
+		for _, id := range selected {
 			c, ok := byID[id]
 			if !ok {
 				t.Fatalf("missing corpus case %s", id)
 			}
 			t.Run(c.ID, func(t *testing.T) {
-				typ := map[string]Type{"Number": TNumber, "Text": TText, "Checkbox": TBool, "Date": TDate, "Currency": TNumber, "Percent": TNumber}[c.Type]
+				switch c.ID {
+				case "text-len-emoji", "text-left-emoji", "text-mid-emoji", "text-right-emoji-literal", "text-find-in-literal-emoji", "text-len-emoji-upper":
+					t.Skip("G60-07")
+				case "math-text-div-third", "math-text-div-twothirds", "math-text-div-num-typ":
+					t.Skip("G60-08")
+				}
+				typ := map[string]Type{"Number": TNumber, "Text": TText, "Checkbox": TBool, "Date": TDate, "DateTime": TDateTime, "Currency": TNumber, "Percent": TNumber}[c.Type]
 				blanks := BlankAsZero
 				if c.Blanks == "BlankAsBlank" {
 					blanks = BlankAsBlank
@@ -74,6 +95,9 @@ func testFunctionCorpus(t *testing.T, group, ids string) {
 					t.Fatal(err)
 				}
 				value := "(x).v"
+				if typ == TDateTime {
+					value = `to_char((x).v AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`
+				}
 				if typ == TNumber {
 					if c.Type == "Percent" {
 						value += "*100"

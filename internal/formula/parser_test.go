@@ -89,7 +89,7 @@ func TestParseComments(t *testing.T) {
 }
 func TestParseStrings(t *testing.T) {
 	for _, src := range []string{`'a\'\"\\\n'`, `"a\'\"\\\n"`} {
-		if got := parsed(t, src).(*String).Value; got != "a'\"\\\n" {
+		if got := parsed(t, src).(*String).Value; got != "a'\"\\\\n" {
 			t.Errorf("%q decoded to %q", src, got)
 		}
 	}

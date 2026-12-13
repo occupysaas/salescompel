@@ -6,18 +6,15 @@ import (
 )
 
 type fn struct {
-	name string
-	args func([]Type) (Type, error)
-	sql  func(vs, es []string, r Resolver) (v, e string)
+	inputs [][]Type
+	name   string
+	args   func([]Type) (Type, error)
+	sql    func(vs, es []string, r callContext) (v, e string)
 }
 
-func noArgs(name string, result Type) fn {
-	return fn{name: name, args: func(args []Type) (Type, error) {
-		if len(args) != 0 {
-			return TAny, countError(name, 0, len(args))
-		}
-		return result, nil
-	}}
+type callContext struct {
+	Resolver
+	first Type
 }
 
 var functions = map[string]fn{
@@ -35,19 +32,16 @@ var functions = map[string]fn{
 	"LOG":        numericFunction("LOG", exact(1)),
 	"MCEILING":   numericFunction("MCEILING", exact(1)),
 	"MFLOOR":     numericFunction("MFLOOR", exact(1)),
-	"AND":        {"AND", sameArgs("AND", atLeast(1), TBool, TBool), booleanEmitter("AND")},
-	"OR":         {"OR", sameArgs("OR", atLeast(1), TBool, TBool), booleanEmitter("OR")},
-	"NOT":        {"NOT", sameArgs("NOT", exact(1), TBool, TBool), notSQL},
-	"ISNUMBER":   {"ISNUMBER", sameArgs("ISNUMBER", exact(1), TText, TBool), isNumberSQL},
-	"ISNULL":     {"ISNULL", sameArgs("ISNULL", exact(1), TAny, TBool), isNullSQL},
-	"NULLVALUE":  {"NULLVALUE", replacementArgs("NULLVALUE"), nullValueSQL},
-	"BLANKVALUE": {"BLANKVALUE", replacementArgs("BLANKVALUE"), blankValueSQL},
+	"AND":        {nil, "AND", sameArgs("AND", atLeast(1), TBool, TBool), booleanEmitter("AND")},
+	"OR":         {nil, "OR", sameArgs("OR", atLeast(1), TBool, TBool), booleanEmitter("OR")},
+	"NOT":        {nil, "NOT", sameArgs("NOT", exact(1), TBool, TBool), notSQL},
+	"ISNUMBER":   {nil, "ISNUMBER", sameArgs("ISNUMBER", exact(1), TText, TBool), isNumberSQL},
+	"ISNULL":     {nil, "ISNULL", sameArgs("ISNULL", exact(1), TAny, TBool), isNullSQL},
+	"NULLVALUE":  {nil, "NULLVALUE", replacementArgs("NULLVALUE"), nullValueSQL},
+	"BLANKVALUE": {nil, "BLANKVALUE", replacementArgs("BLANKVALUE"), blankValueSQL},
 	"ISBLANK":    {name: "ISBLANK", args: blankArgs, sql: blankSQL},
-	"TODAY":      noArgs("TODAY", TDate),
-	"NOW":        noArgs("NOW", TDateTime),
 	"IF":         {name: "IF", args: ifArgs, sql: ifSQL},
 	"CASE":       {name: "CASE", args: caseArgs, sql: caseSQL},
-	"TEXT":       {name: "TEXT", args: textArgs},
 	"ISPICKVAL":  {name: "ISPICKVAL", args: pickArgs, sql: pickSQL},
 }
 var unsupported = map[string]bool{"VLOOKUP": true, "REGEX": true, "INCLUDES": true, "HYPERLINK": true, "IMAGE": true, "GEOLOCATION": true, "DISTANCE": true, "CURRENCYRATE": true, "TIMEVALUE": true, "PRIORVALUE": true, "ISCHANGED": true, "ISNEW": true, "GETSESSIONID": true}
@@ -104,12 +98,6 @@ func caseArgs(a []Type) (Type, error) {
 	last := len(a) - 1
 	return unified(result, a[last]), requireType("CASE", a, last, result)
 }
-func textArgs(a []Type) (Type, error) {
-	if len(a) != 1 {
-		return TAny, countError("TEXT", 1, len(a))
-	}
-	return TText, requireType("TEXT", a, 0, TNumber, TDate, TDateTime, TPicklist)
-}
 func pickArgs(a []Type) (Type, error) {
 	if len(a) != 2 {
 		return TAny, countError("ISPICKVAL", 2, len(a))
@@ -126,11 +114,11 @@ func blankArgs(args []Type) (Type, error) {
 	}
 	return TBool, requireType("ISBLANK", args, 0, TNumber, TText, TDate, TDateTime, TBool)
 }
-func ifSQL(v, e []string, _ Resolver) (string, string) {
+func ifSQL(v, e []string, _ callContext) (string, string) {
 	choose := func(a, b string) string { return "CASE WHEN " + v[0] + " THEN " + a + " ELSE " + b + " END" }
 	return choose(v[1], v[2]), e[0] + " OR " + choose(e[1], e[2])
 }
-func blankSQL(v, e []string, _ Resolver) (string, string) { return v[0] + " IS NULL", e[0] }
-func pickSQL(v, e []string, _ Resolver) (string, string) {
+func blankSQL(v, e []string, _ callContext) (string, string) { return v[0] + " IS NULL", e[0] }
+func pickSQL(v, e []string, _ callContext) (string, string) {
 	return textCompare("=", v[0], v[1]), strings.Join(e, " OR ")
 }

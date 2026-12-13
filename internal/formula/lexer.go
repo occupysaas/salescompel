@@ -100,7 +100,8 @@ func (l *lexer) stringToken(quote rune, pos Pos) token {
 			r = l.take()
 			switch r {
 			case 'n':
-				r = '\n'
+				// The formula value retains both characters (text-backslash-n).
+				value.WriteByte('\\')
 			case '\'', '"', '\\':
 			default:
 				return token{invalid, "Unknown string escape", at}

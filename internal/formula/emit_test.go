@@ -161,25 +161,14 @@ func TestEmitLimits(t *testing.T) {
 		}
 	}
 	src = "(" + src + "+" + extra + ")"
-	for _, tc := range []struct {
-		src     string
-		typ     Type
-		message string
-	}{{src, TNumber, CodeTooComplex}, {"TEXT(1)", TText, "TEXT"}} {
-		c, p := Compile(probeSnapshot(), "Probe__c", tc.src, Options{Type: tc.typ})
-		if len(p) > 0 {
-			t.Fatal(p)
-		}
-		_, err := c.SQL(new(rootResolver))
-		if tc.message == CodeTooComplex {
-			var problem *Problem
-			if !errors.As(err, &problem) || problem.Code != CodeTooComplex {
-				t.Fatalf("expected typed complexity error, got %T: %v", err, err)
-			}
-		}
-		if err == nil || !strings.Contains(err.Error(), tc.message) {
-			t.Fatal(err)
-		}
+	c, p := Compile(probeSnapshot(), "Probe__c", src, Options{Type: TNumber})
+	if len(p) > 0 {
+		t.Fatal(p)
+	}
+	_, err := c.SQL(new(rootResolver))
+	var problem *Problem
+	if !errors.As(err, &problem) || problem.Code != CodeTooComplex {
+		t.Fatalf("expected typed complexity error, got %T: %v", err, err)
 	}
 }
 

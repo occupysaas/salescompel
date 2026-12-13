@@ -39,27 +39,27 @@ func replacementArgs(name string) func([]Type) (Type, error) {
 	}
 }
 
-func booleanEmitter(name string) func([]string, []string, Resolver) (string, string) {
-	return func(v, e []string, _ Resolver) (string, string) { return logicalSQL(name, v, e) }
+func booleanEmitter(name string) func([]string, []string, callContext) (string, string) {
+	return func(v, e []string, _ callContext) (string, string) { return logicalSQL(name, v, e) }
 }
 
-func notSQL(v, e []string, _ Resolver) (string, string) {
+func notSQL(v, e []string, _ callContext) (string, string) {
 	return "NOT " + v[0], strings.Join(e, " OR ")
 }
 
-func isNumberSQL(v, e []string, _ Resolver) (string, string) {
+func isNumberSQL(v, e []string, _ callContext) (string, string) {
 	return "COALESCE(" + v[0] + " ~ '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$',false)", strings.Join(e, " OR ")
 }
 
-func isNullSQL(v, e []string, _ Resolver) (string, string) {
+func isNullSQL(v, e []string, _ callContext) (string, string) {
 	return v[0] + " IS NULL AND pg_typeof(" + v[0] + ") <> 'text'::regtype", strings.Join(e, " OR ")
 }
 
-func nullValueSQL(v, e []string, _ Resolver) (string, string) {
+func nullValueSQL(v, e []string, _ callContext) (string, string) {
 	return "CASE WHEN pg_typeof(" + v[0] + ") = 'text'::regtype THEN " + v[0] + " ELSE COALESCE(" + strings.Join(v, ",") + ") END", strings.Join(e, " OR ")
 }
 
-func blankValueSQL(v, e []string, _ Resolver) (string, string) {
+func blankValueSQL(v, e []string, _ callContext) (string, string) {
 	return "COALESCE(" + strings.Join(v, ",") + ")", strings.Join(e, " OR ")
 }
 
@@ -81,7 +81,7 @@ func logicalSQL(name string, v, e []string) (string, string) {
 	return value, failed.String()
 }
 
-func caseSQL(v, e []string, _ Resolver) (string, string) {
+func caseSQL(v, e []string, _ callContext) (string, string) {
 	var value, failed strings.Builder
 	value.WriteString("CASE")
 	failed.WriteString(e[0])

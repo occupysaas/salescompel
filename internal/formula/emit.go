@@ -80,7 +80,11 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 			if f.sql == nil {
 				return "", fmt.Errorf("SQL generation for function %s is not implemented", x.Name)
 			}
-			v, e = f.sql(vs, es, r)
+			ctx := callContext{Resolver: r}
+			if len(vs) > 0 {
+				ctx.first = unified(n.children[0].typ, operandType(n, 0, typ))
+			}
+			v, e = f.sql(vs, es, ctx)
 		}
 		if len(children) > 0 {
 			// Preserve the child projections during planning, too. Flattening them
@@ -109,6 +113,10 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 func operandType(n *typedNode, i int, result Type) Type {
 	switch x := n.node.(type) {
 	case *Call:
+		// The first allowed argument type supplies the SQL type of a literal NULL.
+		if sig := functions[x.Name].inputs; len(sig) > 0 {
+			return sig[i][0]
+		}
 		switch x.Name {
 		case "IF":
 			if i == 0 {
