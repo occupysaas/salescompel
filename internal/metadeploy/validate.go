@@ -95,7 +95,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 			}
 			if step != nil {
 				op := operation{c: c, step: step, index: index, deletion: del}
-				if !del && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {

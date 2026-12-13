@@ -75,6 +75,14 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return err
 			}
 		}
+	case "ValidationRule":
+		return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+			err := validation.Delete(ctx, tx, s.Tenant, c.FullName)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return false, false, nil
+			}
+			return err == nil, false, err
+		}}
 	case "RecordType":
 		if id, ok := s.RecordTypes[c.FullName]; ok {
 			if f, err := s.Field(obj, "RecordTypeId"); err == nil {

@@ -54,6 +54,7 @@ func SwapApplier(typ string, a applier) (restore func()) {
 func init() {
 	RegisterApplier("CustomObject", validator(object))
 	RegisterApplier("CustomField", validator(field))
+	RegisterApplier("ValidationRule", validator(validationRule))
 	RegisterApplier("RecordType", validator(recordType))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {

@@ -11,7 +11,7 @@ import (
 // files so records-role discovery can list them without opening a remainder.
 func indexChildren(ctx context.Context, tx pgx.Tx, j job, op operation) error {
 	for kind, tag := range childTags {
-		if kind == "CustomField" || kind == "RecordType" {
+		if kind == "CustomField" || kind == "RecordType" || kind == "ValidationRule" {
 			continue
 		}
 		var names []string

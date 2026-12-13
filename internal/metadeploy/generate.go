@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/validation"
 	"slices"
 	"strings"
 )
@@ -85,6 +86,9 @@ func generateObject(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, name st
 	}
 	live := node("CustomObject")
 	whole := scope["CustomObject"][name]
+	if r != nil {
+		r.Children = slices.DeleteFunc(r.Children, func(n *mdapi.Node) bool { return n.Name == "validationRules" })
+	}
 	if r != nil && !whole {
 		r.Children = slices.DeleteFunc(r.Children, func(n *mdapi.Node) bool {
 			for kind, tag := range childTags {
@@ -186,6 +190,15 @@ func generateObject(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, name st
 		}
 		n := node("recordTypes", "fullName", v.name, "label", v.label, "description", v.desc, "active", fmt.Sprint(v.active))
 		live.Children = append(live.Children, mdapi.Merge(rem, n, nil))
+	}
+	rules, err := validation.List(ctx, tx, s.Tenant, name)
+	if err != nil {
+		return nil, err
+	}
+	for _, rule := range rules {
+		if whole || scope["ValidationRule"][rule.FullName()] {
+			live.Children = append(live.Children, ruleNode(rule))
+		}
 	}
 	return live, nil
 }
