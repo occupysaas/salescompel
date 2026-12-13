@@ -22,7 +22,7 @@ func (tx *countingTx) Query(ctx context.Context, sql string, args ...any) (pgx.R
 	return tx.Tx.Query(ctx, sql, args...)
 }
 func TestEvalEmpty(t *testing.T) {
-	got, err := Eval(t.Context(), nil, nil, nil, "", Env{}, nil)
+	got, err := Eval(t.Context(), nil, probeSnapshot(), &Checked{Object: "Probe__c"}, "Probe__c", Env{}, nil)
 	if err != nil || len(got) != 0 {
 		t.Fatal(got, err)
 	}

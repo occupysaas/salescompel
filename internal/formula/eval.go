@@ -2,6 +2,7 @@ package formula
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -18,15 +19,24 @@ type Env struct {
 	Now  time.Time
 	Zone *time.Location
 }
+
+// Result represents Date values as YYYY-MM-DD strings and DateTime values as UTC time.Time.
 type Result struct {
 	Value any
 	Err   bool
 }
 
-// Eval evaluates transient root rows in the caller's transaction.
+// Eval evaluates transient root rows in the caller's transaction. Unknown row keys are ignored.
 func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, object string, env Env, rows []map[string]any) ([]Result, error) {
-	if c != nil && !strings.EqualFold(c.Object, object) {
+	if c == nil {
+		return nil, fmt.Errorf("missing checked formula")
+	}
+	if !strings.EqualFold(c.Object, object) {
 		return nil, fmt.Errorf("formula compiled for %s, cannot evaluate on %s", c.Object, object)
+	}
+	r := NewTableResolver(snap, "r", env.Now, env.Zone, 1)
+	if r.err != nil {
+		return nil, r.err
 	}
 	if len(rows) == 0 {
 		return []Result{}, nil
@@ -60,7 +70,6 @@ func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, o
 		}
 		normalized[i] = cells
 	}
-	r := NewTableResolver(snap, "r", env.Now, env.Zone, 1)
 	expr, err := c.SQL(r)
 	if err != nil {
 		return nil, err
@@ -142,6 +151,11 @@ func cellText(typ Type, value any) (*string, bool) {
 	switch v := value.(type) {
 	case nil:
 		return nil, true
+	case json.Number:
+		if typ != TNumber {
+			return nil, false
+		}
+		return cellText(typ, v.String())
 	case string:
 		if !utf8.ValidString(v) || strings.IndexByte(v, 0) >= 0 {
 			return nil, false

@@ -6,7 +6,7 @@ import (
 )
 
 func registerScalar(name string, result Type, minimum int, emit func([]string, []string, callContext) (string, string), inputs ...[]Type) {
-	functions[name] = fn{inputs, name, func(args []Type) (Type, error) {
+	functions[name] = fn{inputs, func(args []Type) (Type, error) {
 		if len(args) < minimum || len(args) > len(inputs) {
 			var count any = minimum
 			if minimum != len(inputs) {

@@ -69,7 +69,10 @@ func (p *parser) expr(min, depth int) Node {
 		}
 		op := p.tok
 		p.advance()
-		right := p.expr(binding.right, depth)
+		if !p.canNest(depth) {
+			return nil
+		}
+		right := p.expr(binding.right, depth+1)
 		if right == nil {
 			return nil
 		}

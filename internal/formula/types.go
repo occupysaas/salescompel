@@ -46,7 +46,7 @@ const (
 type Definition struct {
 	Source string
 	Type   Type
-	Scale  int
+	Scale  int // The caller rounds the final value to the field scale.
 	Blanks Blanks
 }
 type Options struct {
@@ -68,7 +68,6 @@ type Checked struct {
 	Volatile bool
 	root     *typedNode
 	blanks   Blanks
-	scale    int
 }
 type typedNode struct {
 	node       Node

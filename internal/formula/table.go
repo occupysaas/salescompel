@@ -2,10 +2,10 @@ package formula
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,10 +13,9 @@ import (
 )
 
 var rootIdentifier = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
-var resolverID atomic.Uint64
 
 // TableResolver resolves live-table columns and tenant-scoped parent joins.
-// Share one resolver per query to reuse joins and allocate bind parameters.
+// Share one resolver per query to reuse joins and allocate bind parameters. Two resolvers with the same root would generate colliding aliases.
 type TableResolver struct {
 	snap     *metadata.Snapshot
 	prefix   string
@@ -40,11 +39,18 @@ func NewTableResolver(snap *metadata.Snapshot, root string, now time.Time, zone 
 	switch {
 	case snap == nil:
 		r.err = fmt.Errorf("table resolver requires a snapshot")
-	case !rootIdentifier.MatchString(root):
+	case !rootIdentifier.MatchString(root) || len(root) > 63:
 		r.err = fmt.Errorf("invalid root alias %q", root)
 	default:
 		r.rootSQL = pgx.Identifier{root}.Sanitize()
-		r.prefix = fmt.Sprintf("%.24s_j%d_", root, resolverID.Add(1))
+		r.prefix = root + "_j"
+		if zone != time.UTC {
+			name := zone.String()
+			loaded, err := time.LoadLocation(name)
+			if name == "" || name == "Local" || err != nil || !reflect.DeepEqual(zone, loaded) {
+				r.err = fmt.Errorf("invalid IANA time zone %q", name)
+			}
+		}
 	}
 	return r
 }
@@ -78,6 +84,9 @@ func (t *TableResolver) Column(path []metadata.Field, f metadata.Field) (string,
 			return "", fmt.Errorf("relationship %s: %w", step.Name, err)
 		}
 		alias := t.prefix + strconv.Itoa(len(t.aliases)+1)
+		if len(alias) > 63 {
+			return "", fmt.Errorf("join alias exceeds 63 bytes")
+		}
 		fmt.Fprintf(&t.joins, " LEFT JOIN %s AS %s ON %s.tenant_id = %s.tenant_id AND %s.id = %s.%s", obj.TableSQL(), alias, alias, root, alias, prev, pgx.Identifier{step.Column}.Sanitize())
 		t.aliases[key] = alias
 		prev = alias

@@ -1,7 +1,6 @@
 package formula
 
 import (
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -151,24 +150,22 @@ func TestEmitLinearGrowth(t *testing.T) {
 }
 
 func TestEmitLimits(t *testing.T) {
-	// A balanced tree fits the source and nesting limits but exceeds the SQL limit.
-	src := "1/2"
-	var extra string
-	for range 9 {
-		src = "(" + src + "+" + src + ")"
-		if len(src) < 800 {
-			extra = src
+	// Every additional term adds an identical binary expression and literal.
+	s := probeSnapshot()
+	size := func(src string) int {
+		c := checkedFor(t, s, "Probe__c", src, TNumber)
+		sql, err := c.SQL(sizeResolver{})
+		if err != nil {
+			t.Fatal(err)
 		}
+		return len(sql)
 	}
-	src = "(" + src + "+" + extra + ")"
-	c, p := Compile(probeSnapshot(), "Probe__c", src, Options{Type: TNumber})
-	if len(p) > 0 {
+	base := size("1")
+	step := size("1+1") - base
+	src := "1" + strings.Repeat("+1", (maxSQLBytes-base)/step+1)
+	_, p := Compile(s, "Probe__c", src, Options{Type: TNumber})
+	if len(p) != 1 || p[0].Code != CodeTooComplex || p[0].Message != "generated formula SQL exceeds 262144 bytes" {
 		t.Fatal(p)
-	}
-	_, err := c.SQL(new(rootResolver))
-	var problem *Problem
-	if !errors.As(err, &problem) || problem.Code != CodeTooComplex {
-		t.Fatalf("expected typed complexity error, got %T: %v", err, err)
 	}
 }
 

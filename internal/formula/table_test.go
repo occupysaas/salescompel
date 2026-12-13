@@ -95,13 +95,13 @@ func TestResolverConfiguration(t *testing.T) {
 	if _, err := reserved.Column(path, field); err != nil || !strings.Contains(reserved.Joins(), ` = "select".tenant_id`) || !strings.Contains(reserved.Joins(), ` = "select"."account_id"`) {
 		t.Fatal(reserved.Joins(), err)
 	}
-	seen := map[string]bool{}
+
 	for range 2 {
 		r := NewTableResolver(s, "r", time.Time{}, nil, 1)
 		col, err := r.Column(path, metadata.Field{Column: "name"})
-		if err != nil || !strings.HasPrefix(col, "r_j") || seen[col] {
+		if err != nil || col != `r_j1."name"` {
 			t.Fatal(col, err)
 		}
-		seen[col] = true
+
 	}
 }

@@ -3,7 +3,7 @@ package formula
 import "strings"
 
 func numericFunction(name string, count arity) fn {
-	return fn{nil, name, sameArgs(name, count, TNumber, TNumber), func(v, e []string, _ callContext) (string, string) {
+	return fn{nil, sameArgs(name, count, TNumber, TNumber), func(v, e []string, _ callContext) (string, string) {
 		return mathSQL(name, v, strings.Join(e, " OR "))
 	}}
 }

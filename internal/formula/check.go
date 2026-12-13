@@ -46,7 +46,16 @@ func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checke
 	c.out.root = root
 	c.out.Size = size
 	c.out.blanks = opts.Blanks
-	c.out.scale = opts.Scale
+	sql, err := c.out.SQL(sizeResolver{})
+	if err != nil {
+		if p, ok := err.(*Problem); ok {
+			return nil, []Problem{*p}
+		}
+		return nil, []Problem{{Code: CodeTooComplex, Message: err.Error(), Pos: root.node.Pos()}}
+	}
+	if len(sql) > maxSQLBytes-1024 {
+		return nil, []Problem{*sqlSizeProblem(root)}
+	}
 	return &c.out, nil
 }
 func (c *checker) fail(pos Pos, code, msg string, args ...any) {
@@ -140,7 +149,7 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 		}
 		f.operand(x.Op, child, t.typ)
 	case *Binary:
-		left := f.visit(x.L, depth+1, false)
+		left := f.visit(x.L, depth, false)
 		if left == nil {
 			return nil
 		}

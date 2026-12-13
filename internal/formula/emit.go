@@ -15,6 +15,9 @@ var scalarTypes = [...]string{"numeric", "text", "boolean", "date", "timestamptz
 
 // SQL returns one PostgreSQL expression with value and error attributes.
 func (c *Checked) SQL(r Resolver) (string, error) {
+	if t, ok := r.(*TableResolver); ok && t.err != nil {
+		return "", t.err
+	}
 	return emit(c.root, c.Type, c.blanks, r)
 }
 
@@ -104,9 +107,13 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		sql = "(SELECT " + sql + from + ")"
 	}
 	if len(sql) > maxSQLBytes {
-		return "", &Problem{Code: CodeTooComplex, Message: fmt.Sprintf("generated formula SQL exceeds %d bytes", maxSQLBytes), Pos: n.node.Pos()}
+		return "", sqlSizeProblem(n)
 	}
 	return sql, nil
+}
+
+func sqlSizeProblem(n *typedNode) *Problem {
+	return &Problem{Code: CodeTooComplex, Message: fmt.Sprintf("generated formula SQL exceeds %d bytes", maxSQLBytes), Pos: n.node.Pos()}
 }
 
 // Supply a concrete SQL type to contextual NULLs without mutating the checked tree.

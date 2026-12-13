@@ -7,7 +7,6 @@ import (
 
 type fn struct {
 	inputs [][]Type
-	name   string
 	args   func([]Type) (Type, error)
 	sql    func(vs, es []string, r callContext) (v, e string)
 }
@@ -32,17 +31,17 @@ var functions = map[string]fn{
 	"LOG":        numericFunction("LOG", exact(1)),
 	"MCEILING":   numericFunction("MCEILING", exact(1)),
 	"MFLOOR":     numericFunction("MFLOOR", exact(1)),
-	"AND":        {nil, "AND", sameArgs("AND", atLeast(1), TBool, TBool), booleanEmitter("AND")},
-	"OR":         {nil, "OR", sameArgs("OR", atLeast(1), TBool, TBool), booleanEmitter("OR")},
-	"NOT":        {nil, "NOT", sameArgs("NOT", exact(1), TBool, TBool), notSQL},
-	"ISNUMBER":   {nil, "ISNUMBER", sameArgs("ISNUMBER", exact(1), TText, TBool), isNumberSQL},
-	"ISNULL":     {nil, "ISNULL", sameArgs("ISNULL", exact(1), TAny, TBool), isNullSQL},
-	"NULLVALUE":  {nil, "NULLVALUE", replacementArgs("NULLVALUE"), nullValueSQL},
-	"BLANKVALUE": {nil, "BLANKVALUE", replacementArgs("BLANKVALUE"), blankValueSQL},
-	"ISBLANK":    {name: "ISBLANK", args: blankArgs, sql: blankSQL},
-	"IF":         {name: "IF", args: ifArgs, sql: ifSQL},
-	"CASE":       {name: "CASE", args: caseArgs, sql: caseSQL},
-	"ISPICKVAL":  {name: "ISPICKVAL", args: pickArgs, sql: pickSQL},
+	"AND":        {nil, sameArgs("AND", atLeast(1), TBool, TBool), booleanEmitter("AND")},
+	"OR":         {nil, sameArgs("OR", atLeast(1), TBool, TBool), booleanEmitter("OR")},
+	"NOT":        {nil, sameArgs("NOT", exact(1), TBool, TBool), notSQL},
+	"ISNUMBER":   {nil, sameArgs("ISNUMBER", exact(1), TText, TBool), isNumberSQL},
+	"ISNULL":     {nil, sameArgs("ISNULL", exact(1), TAny, TBool), isNullSQL},
+	"NULLVALUE":  {nil, replacementArgs("NULLVALUE"), nullValueSQL},
+	"BLANKVALUE": {nil, replacementArgs("BLANKVALUE"), blankValueSQL},
+	"ISBLANK":    {args: blankArgs, sql: blankSQL},
+	"IF":         {args: ifArgs, sql: ifSQL},
+	"CASE":       {args: caseArgs, sql: caseSQL},
+	"ISPICKVAL":  {args: pickArgs, sql: pickSQL},
 }
 var unsupported = map[string]bool{"VLOOKUP": true, "REGEX": true, "INCLUDES": true, "HYPERLINK": true, "IMAGE": true, "GEOLOCATION": true, "DISTANCE": true, "CURRENCYRATE": true, "TIMEVALUE": true, "PRIORVALUE": true, "ISCHANGED": true, "ISNEW": true, "GETSESSIONID": true}
 

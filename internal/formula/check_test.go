@@ -154,11 +154,15 @@ func TestLimitsComplexity(t *testing.T) {
 	body := balancedSum(499)
 	opts := Options{Type: TNumber, Formula: func(_, name string) (Definition, bool) { return Definition{Source: body, Type: TNumber}, name == "F" }}
 	for _, src := range []string{"-----F+F+F+F", strings.Repeat("-", 64) + "1"} {
-		if p := Check(probeSnapshot(), "Probe__c", src, opts); len(p) > 0 {
-			t.Fatalf("at limit: %v", p)
+		c := checker{snap: probeSnapshot(), opts: opts}
+		c.source("Probe__c", nil, Definition{Source: src, Type: TNumber}, 0)
+		if c.problem != nil {
+			t.Fatalf("at limit: %v", c.problem)
 		}
-		if p := Check(probeSnapshot(), "Probe__c", "-"+src, opts); len(p) != 1 || p[0].Code != CodeTooComplex {
-			t.Fatalf("over limit: %v", p)
+		c = checker{snap: probeSnapshot(), opts: opts}
+		c.source("Probe__c", nil, Definition{Source: "-" + src, Type: TNumber}, 0)
+		if c.problem == nil || c.problem.Code != CodeTooComplex {
+			t.Fatalf("over limit: %v", c.problem)
 		}
 	}
 }

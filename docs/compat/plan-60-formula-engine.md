@@ -221,16 +221,18 @@ skipped under G60-06. The reference reports 21,237 compiled characters.
 | G60-05 | Salesforce reports no position for formula errors through the Metadata API. Positions are SalesCompel's own. | open |
 | G60-06 | The compiled size in the too-big message (`21,237`) can't be reproduced. | open |
 | G60-07 | Literal-only formulas with astral-plane text count UTF-16 units (D60-04). Cases: text-len-emoji, text-left-emoji, text-mid-emoji, text-right-emoji-literal, text-find-in-literal-emoji, text-len-emoji-upper. | open |
-| G60-08 | 40-significant-digit division in `TEXT()` output (math-text-div-third, -twothirds, -num). | open |
+| G60-08 | 40-significant-digit division in `TEXT()` output (`math-text-div-num-typ`). | open |
 | G60-09 | REST returns numbers as doubles, so values with more than about 15 significant digits can't be checked through it. | open |
 | G60-10 | The relationship limit counts across all formulas on an object; `Compile` sees one formula. Plan 61 needs the object's other formulas to apply it. | open |
 | G60-11 | Only formula fields were observed, not validation rules, defaults or Flow. | open |
 | G60-12 | The deleted probe fields stay in the org's deleted-fields list until Salesforce erases them (about 15 days) or someone erases them in Setup. The API refused to purge them. That is 25 on Contact, which fills Contact's 25-field limit, and 8 on Account (phase 1 `Acct_Num__c` plus phase 2's five inputs and two formula fields), leaving 16 free there. | open |
 | G60-13 | The compiler refuses a polymorphic relationship with the unknown-field diagnostic when its lookup has multiple possible targets. | open |
 | G60-14 | Number + Date, with the number on the left, is refused. Reference behavior is unobserved. | open |
-| G60-15 | Text operations exceeding 131,072 result characters produce a runtime error. The Salesforce ceiling is unobserved. | open |
+| G60-15 | LPAD/RPAD widths, predicted SUBSTITUTE output lengths and concatenation results (`&` or text `+`) exceeding 131,072 characters produce a runtime error. Pass-through functions and Eval text inputs have no such cap. The Salesforce ceiling is unobserved. | open |
 | G60-16 | Below approximately 1e-960, power, exponential and logarithmic calculations can lose significant digits at PostgreSQL's 1,000 fractional-digit limit. | open |
 | G60-17 | Eval accepts fixed-point numeric inputs with at most 40 integer and 40 fractional digits. | open |
+| G60-18 | A referenced formula’s scale is not applied before use in another formula (unobserved). | open |
+| G60-19 | An outer BlankAsZero formula does not coalesce a referenced formula’s blank result (unobserved). | open |
 
 ## Supported functions and limits
 
@@ -241,7 +243,7 @@ skipped under G60-06. The reference reports 21,237 compiled characters.
 | Text and conversion | BEGINS, CONTAINS, FIND, LEFT, RIGHT, MID, LEN, LOWER, UPPER, LPAD, RPAD, TRIM, SUBSTITUTE, TEXT, VALUE, CASESAFEID, BR |
 | Dates and times | DATE, DATEVALUE, DATETIMEVALUE, DAY, MONTH, YEAR, WEEKDAY, DAYOFYEAR, ISOWEEK, ISOYEAR, ADDMONTHS, TODAY, NOW, UNIXTIMESTAMP, FROMUNIXTIME |
 
-Compilation allows 3,900 source characters, 15,000 inlined characters, 15 distinct relationship paths, 4,000 nodes, nesting depth 64 and 256 KiB of generated SQL. Numeric magnitudes reaching 10^1000 produce an error. Power results below 10^-1000 in magnitude underflow to zero. Dates and datetimes cover years 1700 through 4000 inclusive. Eval processes up to 500 rows per batch. G60-15 through G60-17 describe the text and numeric precision bounds.
+Compilation allows 3,900 source characters, 15,000 inlined characters, 15 distinct relationship paths, 4,000 nodes, nesting depth 64 and 256 KiB of generated SQL (Compile reserves 1 KiB using worst-case identifier and placeholder sizes). Parentheses, calls, unary operators and right operands increase nesting depth. A binary operator’s left operand keeps its parent’s depth. Numeric magnitudes reaching 10^1000 produce an error. Power results below 10^-1000 in magnitude underflow to zero. Dates and datetimes cover years 1700 through 4000 inclusive. Eval processes up to 500 rows per batch. G60-15 through G60-17 describe the text and numeric precision bounds.
 
 ## Unobserved assumptions
 
@@ -250,7 +252,7 @@ Compilation allows 3,900 source characters, 15,000 inlined characters, 15 distin
 - ISNUMBER accepts both `"+1"` and `"1."`. AND, OR, MAX and MIN require at least one argument.
 - FIND with an empty needle returns the start position.
 - A blank date or datetime with an ordinary numeric offset stays blank. The absolute-offset guard in `offsetSQL` applies independently: a magnitude above 840,422 days sets the error flag even for a blank base. With a populated base, crossing the supported date range also sets the flag.
-- Text-producing operations enforce the 131,072-character ceiling in G60-15.
+- G60-15 limits pad widths, predicted substitution lengths and concatenation results. Pass-through functions and Eval accept longer text.
 
 ## Differences from the implementation plan
 
