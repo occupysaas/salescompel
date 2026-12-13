@@ -306,7 +306,7 @@ The metadata holds static resources, documents or content assets.
 
 The metadata holds configuration that is stored and has no effect: value sets, custom permissions, quick actions, paths, business processes, sharing reasons, record types, queues, Lightning pages without custom components, inactive validation rules and inactive duplicate rules.
 
-**After a load:** It comes back on retrieve but changes nothing. This is a warning.
+**After a load:** It comes back on retrieve but changes nothing. This is a warning, except for an inactive validation rule: SalesCompel stores it in its rule table just as Salesforce keeps it, inactive, so it is reported as supported with severity info.
 
 **To remove it:** Nothing is needed.
 

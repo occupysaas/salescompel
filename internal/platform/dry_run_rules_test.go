@@ -15,6 +15,20 @@ import (
 // with Amount 0..9, plus any extra CSV lines.
 func previewRule(t *testing.T, source string, extra ...string) dryrun.Item {
 	t.Helper()
+	var rows strings.Builder
+	rows.WriteString("Id,Amount\n")
+	for i := 0; i < 10; i++ {
+		fmt.Fprintf(&rows, "006%012d,%d\n", i, i)
+	}
+	for _, line := range extra {
+		rows.WriteString(line + "\n")
+	}
+	return previewRuleOn(t, "Opportunity", source, rows.String())
+}
+
+// previewRuleOn dry-runs one active rule on object over the given CSV.
+func previewRuleOn(t *testing.T, object, source, csv string) dryrun.Item {
+	t.Helper()
 	s := testStore(t)
 	p := dryTenant(t, s)
 	dir := t.TempDir()
@@ -29,23 +43,14 @@ func previewRule(t *testing.T, source string, extra ...string) dryrun.Item {
 		t.Fatal(err)
 	}
 	put(filepath.Join(meta, "package.xml"), "<Package><types><members>*</members><name>CustomObject</name></types><version>65.0</version></Package>")
-	put(filepath.Join(meta, "objects", "Opportunity.object"), "<CustomObject><validationRules><fullName>Example</fullName><active>true</active><errorConditionFormula>"+source+"</errorConditionFormula><errorMessage>Refused</errorMessage></validationRules></CustomObject>")
+	put(filepath.Join(meta, "objects", object+".object"), "<CustomObject><validationRules><fullName>Example</fullName><active>true</active><errorConditionFormula>"+source+"</errorConditionFormula><errorMessage>Refused</errorMessage></validationRules></CustomObject>")
 	zip := filepath.Join(dir, "metadata.zip")
 	zipFolder(t, meta, zip)
-	var rows strings.Builder
-	rows.WriteString("Id,Amount\n")
-	for i := 0; i < 10; i++ {
-		fmt.Fprintf(&rows, "006%012d,%d\n", i, i)
-	}
-	for _, line := range extra {
-		rows.WriteString(line + "\n")
-	}
 	input := filepath.Join(dir, "input")
 	if err := os.Mkdir(input, 0700); err != nil {
 		t.Fatal(err)
 	}
-	csv := filepath.Join(input, "Opportunity.csv")
-	put(csv, rows.String())
+	put(filepath.Join(input, object+".csv"), csv)
 	rep, err := s.DryRun(context.Background(), DryRunOptions{Tenant: p.Tenant, Inputs: []string{input}, Metadata: zip})
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +97,28 @@ func TestDryRunChangeFunctionsUntestable(t *testing.T) {
 func TestDryRunRuleSkipsInvalidValues(t *testing.T) {
 	it := previewRule(t, "Amount > 6", "006000000000010,not a number")
 	if it.Code != "validation-rule-rejects-rows" || it.Rows == nil || *it.Rows != 3 || it.NotEvaluated != 1 {
+		t.Fatal(it)
+	}
+}
+
+func TestDryRunParentReadUntestable(t *testing.T) {
+	// Exported lookups hold source-org IDs, so a parent read would always be blank.
+	it := previewRuleOn(t, "Opportunity", "ISBLANK(Account.Name)", "Id,Amount,AccountId\n006000000000001AAA,1,001000000000001AAA\n")
+	if it.Classification != dryrun.Supported || it.Code != "" || it.Rows != nil || !strings.Contains(it.Message, "can't be tested against the export") {
+		t.Fatal(it)
+	}
+}
+
+func TestDryRunRuleOnUnmodelledObject(t *testing.T) {
+	it := previewRuleOn(t, "Case", "ISBLANK(Subject)", "Id,Subject\n500000000000001AAA,Printer\n")
+	if it.Code != "validation-rule-unsupported" || it.Severity != dryrun.Blocker || it.Message != "Object Case does not exist in SalesCompel, so the rule can't be enforced." {
+		t.Fatal(it)
+	}
+}
+
+func TestDryRunRuleIgnoresUnreadCells(t *testing.T) {
+	it := previewRuleOn(t, "Opportunity", "Amount > 1", "Id,Amount,Probability\n006000000000001AAA,5,abc\n006000000000002AAA,2,10\n006000000000003AAA,x,10\n")
+	if it.Code != "validation-rule-rejects-rows" || it.Rows == nil || *it.Rows != 2 || it.NotEvaluated != 1 {
 		t.Fatal(it)
 	}
 }

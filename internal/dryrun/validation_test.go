@@ -1,10 +1,13 @@
 package dryrun
 
 import (
-	"salescompel/internal/fieldtype"
-	"salescompel/internal/metadata"
-	"salescompel/internal/validation"
 	"testing"
+
+	"salescompel/internal/fieldtype"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
+	"salescompel/internal/validation"
 )
 
 func TestDryRunRuleCells(t *testing.T) {
@@ -34,7 +37,23 @@ func TestDryRunNewParentUnavailable(t *testing.T) {
 	if len(p) > 0 {
 		t.Fatal(p)
 	}
-	if parentsAvailable(c, target.Catalog) {
-		t.Fatal("parent table exists only in metadata")
+	if exportTestable(c) {
+		t.Fatal("a parent read can't be tested against the export")
+	}
+}
+
+func TestDryRunRuleClearsDeployPosition(t *testing.T) {
+	c := stored(t, "ValidationRule", "Account.R", "<validationRules><fullName>R</fullName><active>true</active><errorConditionFormula>$Profile.Name = 'x'</errorConditionFormula></validationRules>")
+	c.Outcome = metadeploy.OutcomeFailed
+	c.Messages = []mdapi.DeployMessage{{Problem: "deploy refused", LineNumber: 4, ColumnNumber: 9}}
+	target := Target{Catalog: loadSnapshot(t), Meta: ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)}
+	if it := target.Meta.Items[0]; it.Line == nil || it.Column == nil {
+		t.Fatalf("deploy position missing: %+v", it)
+	}
+	snap := target.ruleSnapshot()
+	target.compileRules(&snap)
+	it := target.Meta.Items[0]
+	if it.Code != "validation-rule-unsupported" || it.Line != nil || it.Column != nil || it.Message == "deploy refused" {
+		t.Fatalf("item = %+v", it)
 	}
 }

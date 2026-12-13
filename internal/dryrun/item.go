@@ -34,8 +34,8 @@ type Item struct {
 	Code           string   `json:"code"`
 	Message        string   `json:"message"`
 	Rows           *int     `json:"rows"`
-	ExampleIDs     []string `json:"exampleIds,omitempty"`
-	NotEvaluated   int      `json:"notEvaluated,omitempty"`
+	ExampleIDs     []string `json:"exampleIds"`   // validation-rule-rejects-rows: up to five source record IDs
+	NotEvaluated   int      `json:"notEvaluated"` // validation rules: rows skipped for a value the field cannot take
 	Lines          []int    `json:"lines"`
 	Line           *int     `json:"line"`
 	Column         *int     `json:"column"`

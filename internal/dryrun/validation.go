@@ -67,22 +67,16 @@ func (t Target) ruleSnapshot() metadata.Snapshot {
 	return snap
 }
 
-// Parent columns come from tenant tables. Only the root row can supply a new field.
-func parentsAvailable(c *formula.Checked, catalog metadata.Snapshot) bool {
+// exportTestable reports whether a rule can be judged from the export alone.
+// Prior values don't exist in an export, and parent reads would follow
+// source-org IDs that never exist in the target, so both are untestable.
+func exportTestable(c *formula.Checked) bool {
+	if len(c.Prior) > 0 {
+		return false
+	}
 	for _, read := range c.Reads {
-		owner := ""
-		for _, hop := range read.Path {
-			if owner != "" {
-				if _, err := catalog.Field(owner, hop.Name); err != nil {
-					return false
-				}
-			}
-			owner = hop.ReferenceTo[0]
-		}
-		if owner != "" {
-			if _, err := catalog.Field(owner, read.Field.Name); err != nil {
-				return false
-			}
+		if len(read.Path) > 0 {
+			return false
 		}
 	}
 	return true
@@ -97,17 +91,25 @@ func (t Target) compileRules(snap *metadata.Snapshot) map[string]*ruleBatch {
 	groups := map[string]*ruleBatch{}
 	for i, r := range t.Meta.rules {
 		it := &t.Meta.Items[i]
+		unsupported := func(message string) {
+			it.Classification, it.Severity, it.Code, it.Message = Unsupported, Blocker, "validation-rule-unsupported", message
+			// A deploy-invalid item's position points at the deploy message.
+			it.Line, it.Column = nil, nil
+		}
+		if _, err := snap.Object(r.Object); err != nil {
+			unsupported("Object " + r.Object + " does not exist in SalesCompel, so the rule can't be enforced.")
+			continue
+		}
 		c, problems := validation.Check(snap, r)
 		if len(problems) > 0 {
-			it.Classification, it.Severity, it.Code = Unsupported, Blocker, "validation-rule-unsupported"
-			it.Message = Codes[it.Code] + " " + problems[0].Message
+			unsupported(Codes["validation-rule-unsupported"] + " " + problems[0].Message)
 			continue
 		}
 		if it.Classification == Invalid {
 			continue
 		}
 		it.Code, it.Classification, it.Severity, it.Message = "", Supported, Info, "The validation rule is supported."
-		if len(c.Prior) > 0 || !parentsAvailable(c, t.Catalog) {
+		if !exportTestable(c) {
 			it.Message = "This rule can't be tested against the export."
 			continue
 		}
@@ -143,77 +145,99 @@ func (t Target) EvaluateRules(ctx context.Context, q formula.Querier, in *bundle
 	return nil
 }
 
+// evaluate reads the CSV once. Each rule gets its own batches, so a cell a
+// rule does not read never keeps a row from that rule.
 func (g *ruleBatch) evaluate(ctx context.Context, q formula.Querier, snap *metadata.Snapshot, file *bundle.ObjectFile, env formula.Env) error {
 	header, _ := file.Header()
+	if len(header) == 0 {
+		return nil
+	}
 	fields := make([]metadata.Field, len(header))
 	rules := make([]*valueRule, len(header))
 	for i, h := range header {
 		fields[i], _ = snap.Field(file.Name, h)
 		rules[i] = catalogRule(fields[i])
 	}
-	if len(header) == 0 {
-		return nil
+	// columns[j] lists the header columns rule j reads (root fields only).
+	columns := make([][]int, len(g.checks))
+	idColumn := -1
+	for i, f := range fields {
+		if f.Name == "" {
+			continue
+		}
+		if strings.EqualFold(f.Name, "Id") && idColumn < 0 {
+			idColumn = i
+		}
+		for j, c := range g.checks {
+			if slices.ContainsFunc(c.Reads, func(r formula.FieldRef) bool { return strings.EqualFold(r.Field.Name, f.Name) }) {
+				columns[j] = append(columns[j], i)
+			}
+		}
 	}
-	var rows []formula.WriteRow
-	var ids []string
-	flush := func() error {
-		results, err := formula.EvalAll(ctx, q, snap, g.checks, file.Name, env, rows)
+	rows := make([][]formula.WriteRow, len(g.checks))
+	ids := make([][]string, len(g.checks))
+	flush := func(j int) error {
+		if len(rows[j]) == 0 {
+			return nil
+		}
+		results, err := formula.EvalAll(ctx, q, snap, g.checks[j:j+1], file.Name, env, rows[j])
 		if err != nil {
 			return err
 		}
+		it := g.items[j]
 		for i, row := range results {
-			for j, res := range row {
-				it := g.items[j]
-				if !res.Err && res.Value != true {
-					continue
-				}
-				if it.Rows == nil {
-					it.Rows = new(int)
-					it.Classification, it.Severity, it.Code = Supported, Warning, "validation-rule-rejects-rows"
-					it.Message = Codes[it.Code]
-				}
-				*it.Rows++
-				if ids[i] != "" && len(it.ExampleIDs) < 5 {
-					it.ExampleIDs = append(it.ExampleIDs, ids[i])
-				}
+			if res := row[0]; !res.Err && res.Value != true {
+				continue
+			}
+			if it.Rows == nil {
+				it.Rows = new(int)
+				it.Classification, it.Severity, it.Code = Supported, Warning, "validation-rule-rejects-rows"
+				it.Message = Codes[it.Code]
+			}
+			*it.Rows++
+			if id := ids[j][i]; id != "" && len(it.ExampleIDs) < 5 {
+				it.ExampleIDs = append(it.ExampleIDs, id)
 			}
 		}
-		rows = rows[:0]
-		ids = ids[:0]
+		rows[j], ids[j] = rows[j][:0], ids[j][:0]
 		return nil
 	}
 	_, err := file.Rows(func(_ int, record []string) error {
-		values := map[string]any{}
 		id := ""
-		for i, s := range record {
-			f := fields[i]
-			if f.Name == "" {
-				continue
-			}
-			value, ok := ruleCell(f, rules[i], s)
-			if !ok {
-				for _, it := range g.items {
-					it.NotEvaluated++
-				}
-				return nil
-			}
-			values[f.Name] = value
-			if strings.EqualFold(f.Name, "Id") {
-				id = s
-			}
+		if idColumn >= 0 && idColumn < len(record) {
+			id = record[idColumn]
 		}
-		rows = append(rows, formula.WriteRow{New: values, IsNew: true})
-		ids = append(ids, id)
-		if len(rows) == 500 {
-			return flush()
+	rule:
+		for j := range g.checks {
+			values := map[string]any{}
+			for _, i := range columns[j] {
+				if i >= len(record) {
+					continue
+				}
+				value, ok := ruleCell(fields[i], rules[i], record[i])
+				if !ok {
+					g.items[j].NotEvaluated++
+					continue rule
+				}
+				values[fields[i].Name] = value
+			}
+			rows[j] = append(rows[j], formula.WriteRow{New: values, IsNew: true})
+			ids[j] = append(ids[j], id)
+			if len(rows[j]) == 500 {
+				if err := flush(j); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	if len(rows) > 0 {
-		return flush()
+	for j := range g.checks {
+		if err := flush(j); err != nil {
+			return err
+		}
 	}
 	return nil
 }
