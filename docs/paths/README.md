@@ -52,6 +52,14 @@ Plan 40 (activities and notes, track C) merged on 2026-12-12
 [48955833253](https://github.com/occupysaas/salescompel/actions/runs/48955833253)). Plan 52
 ([#59](https://github.com/occupysaas/salescompel/issues/59)) is now unblocked. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
 
+Plan 60 (formula engine, track F) merged on 2026-12-13
+([#126](https://github.com/occupysaas/salescompel/pull/126), closing [#108](https://github.com/occupysaas/salescompel/issues/108); CI run
+[49114913317](https://github.com/occupysaas/salescompel/actions/runs/49114913317)). Plans 61
+([#109](https://github.com/occupysaas/salescompel/issues/109)) and 62
+([#110](https://github.com/occupysaas/salescompel/issues/110)) are now unblocked; they consume
+`formula.Compile`, `NewTableResolver(snap, root, now, zone, firstArg)` and `Eval`. [Decisions, gaps,
+unobserved assumptions and deviations from the plan](../compat/plan-60-formula-engine.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
