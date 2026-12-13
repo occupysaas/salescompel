@@ -28,7 +28,7 @@ async function confirmDelete() {
 </script>
 <template>
   <section :aria-busy="state.loading">
-    <nav :aria-label="t('setup.breadcrumb')"><RouterLink to="/setup">{{ t('setup.title') }}</RouterLink> › <bdi>{{ state.label || object }}</bdi></nav>
+    <nav :aria-label="t('setup.breadcrumb')"><RouterLink to="/setup">{{ t('setup.title') }}</RouterLink> › <RouterLink to="/setup">{{ t('app.objects') }}</RouterLink> › <bdi>{{ state.label || object }}</bdi></nav>
     <div class="p-title">
       <h1 tabindex="-1">{{ t('setup.rulesTitle') }}</h1>
       <RouterLink class="p-primary" :to="`${base()}/new`">{{ t('setup.newRule') }}</RouterLink>

@@ -16,7 +16,8 @@ export const formatProblem = (p: Problem, t: Translate): string => t('setup.prob
 
 /** Whether the formula calls ISCHANGED or PRIORVALUE (outside strings and comments): those can't be tested against stored records. */
 export function usesPriorValue(formula: string): boolean {
-  const code = formula.replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ').replace(/"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?/g, '""');
+  // One pass, so a comment marker inside a string (or a quote inside a comment) is read correctly.
+  const code = formula.replace(/"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|\/\*[\s\S]*?(?:\*\/|$)/g, ' ');
   return /\b(?:ISCHANGED|PRIORVALUE)\s*\(/i.test(code);
 }
 
@@ -87,7 +88,7 @@ export class RuleEditorState {
   loading = false; loadError = '';
   saving = false; saveError = ''; saveProblems: Problem[] = [];
   checkStatus: CheckStatus = 'idle'; checkProblems: Problem[] = [];
-  testing = false; testResult: TestResult | null = null; testError = '';
+  testing = false; testResult: TestResult | null = null; testError = ''; testProblems: Problem[] = [];
   private original = '';
   private checkVersion = 0; private testVersion = 0; private loadVersion = 0;
   private timer: unknown;
@@ -109,7 +110,7 @@ export class RuleEditorState {
   async load(object: string, fullName = ''): Promise<void> {
     const version = ++this.loadVersion;
     this.cancel(); this.loadVersion = version;
-    Object.assign(this, { object, fullName, form: blank(object), location: 'top', fields: [], loadError: '', saveError: '', saveProblems: [], checkStatus: 'idle', checkProblems: [], testResult: null, testError: '', loading: true });
+    Object.assign(this, { object, fullName, form: blank(object), location: 'top', fields: [], loadError: '', saveError: '', saveProblems: [], checkStatus: 'idle', checkProblems: [], testResult: null, testError: '', testProblems: [], loading: true });
     try {
       const [description, rule] = await Promise.all([this.describe(object), fullName ? this.api.get(fullName) : Promise.resolve(null)]);
       if (version !== this.loadVersion) return;
@@ -129,8 +130,11 @@ export class RuleEditorState {
   formulaChanged(): void {
     this.timers.clear(this.timer);
     this.checkVersion++;
-    this.testVersion++; this.testing = false; this.testResult = null; this.testError = '';
-    if (!this.form.formula.trim()) { this.checkStatus = 'idle'; this.checkProblems = []; return; }
+    this.testVersion++; this.testing = false; this.testResult = null; this.testError = ''; this.testProblems = [];
+    // The old answer was about other text: never leave it showing.
+    this.checkProblems = [];
+    if (!this.form.formula.trim()) { this.checkStatus = 'idle'; return; }
+    this.checkStatus = 'checking';
     this.timer = this.timers.set(() => { void this.runCheck(); }, CHECK_DELAY);
   }
   async runCheck(): Promise<void> {
@@ -156,14 +160,14 @@ export class RuleEditorState {
   async test(): Promise<void> {
     if (this.testBlocked || !this.form.formula.trim()) return;
     const version = ++this.testVersion;
-    this.testing = true; this.testResult = null; this.testError = '';
+    this.testing = true; this.testResult = null; this.testError = ''; this.testProblems = [];
     try {
       const result = await this.api.test(this.object, this.form.formula);
       if (version === this.testVersion) this.testResult = { ...result, records: (result.records ?? []).slice(0, 20) };
     } catch (e) {
       if (version !== this.testVersion) return;
-      this.testError = e instanceof ApiError && e.status === 503 ? this.t('setup.testTimeout')
-        : e instanceof ApiError && e.problems?.length ? e.problems.map(p => formatProblem(p, this.t)).join('\n') : failure(e, this.t);
+      this.testError = e instanceof ApiError && e.status === 503 ? this.t('setup.testTimeout') : failure(e, this.t);
+      this.testProblems = e instanceof ApiError ? e.problems ?? [] : [];
     } finally { if (version === this.testVersion) this.testing = false; }
   }
 
@@ -183,4 +187,5 @@ export class RuleEditorState {
     } finally { this.saving = false; }
   }
   saveProblemMessages(): string[] { return this.saveProblems.map(p => formatProblem(p, this.t)); }
+  testProblemMessages(): string[] { return this.testProblems.map(p => formatProblem(p, this.t)); }
 }

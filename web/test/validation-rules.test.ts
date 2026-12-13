@@ -205,3 +205,81 @@ test('setup addresses canonicalize the object name in its own segment', async ()
   await router.push('/setup');
   assert.equal(router.currentRoute.value.path, '/setup');
 });
+
+test('editing the formula clears the old syntax answer at once', async () => {
+  const timers = manualTimers();
+  const state = new RuleEditorState(t, fakeApi(), describe, timers);
+  await state.load('Opportunity');
+  state.form.formula = 'true'; state.formulaChanged(); timers.fire(); await new Promise(r => setImmediate(r));
+  assert.deepEqual(state.checkMessages(), ['Syntax OK']);
+  state.form.formula = 'true &&'; state.formulaChanged();
+  assert.equal(state.checkStatus, 'checking'); assert.deepEqual(state.checkProblems, []);
+  assert.notDeepEqual(state.checkMessages(), ['Syntax OK']);
+});
+
+test('a comment marker inside a string does not hide ISCHANGED', () => {
+  assert.equal(usesPriorValue('"a/*b" & ISCHANGED(X)'), true);
+  assert.equal(usesPriorValue("'*/' & /* \"ISCHANGED(X)\" */ true"), false);
+});
+
+test('a stale check answer arriving after a newer edit is dropped', async () => {
+  const timers = manualTimers();
+  const answers: ((r: { ok: boolean; problems: { message: string; line: number; col: number }[] }) => void)[] = [];
+  const state = new RuleEditorState(t, fakeApi({ check: () => new Promise(resolve => { answers.push(resolve); }) }), describe, timers);
+  await state.load('Opportunity');
+  state.form.formula = 'Bad('; state.formulaChanged(); timers.fire();
+  state.form.formula = 'true'; state.formulaChanged(); timers.fire();
+  answers[1]!({ ok: true, problems: [] }); await new Promise(r => setImmediate(r));
+  answers[0]!({ ok: false, problems: [{ message: 'Old', line: 1, col: 1 }] }); await new Promise(r => setImmediate(r));
+  assert.deepEqual(state.checkMessages(), ['Syntax OK']);
+});
+
+test('renaming a rule updates it through its old full name', async () => {
+  const seen: [string, string][] = [];
+  const state = new RuleEditorState(t, fakeApi({ update: async (fullName, f) => { seen.push([fullName, f.name]); return rule(f); } }), describe, manualTimers());
+  await state.load('Opportunity', 'Opportunity.Close_Date_Required');
+  state.form.name = 'Close_Date_Needed';
+  assert.ok(await state.save());
+  assert.deepEqual(seen, [['Opportunity.Close_Date_Required', 'Close_Date_Needed']]);
+});
+
+test('a test refused with an array error shows the server message', async () => {
+  const error = new ApiError(400, 'INVALID_FIELD'); error.message = 'ISCHANGED and PRIORVALUE require a prior record';
+  const state = new RuleEditorState(t, fakeApi({ test: async () => { throw error; } }), describe, manualTimers());
+  await state.load('Opportunity'); state.form.formula = 'true';
+  await state.test();
+  assert.equal(state.testError, 'ISCHANGED and PRIORVALUE require a prior record');
+  assert.deepEqual(state.testProblemMessages(), []);
+  const formula = new ApiError(400, 'INVALID_FORMULA'); formula.message = 'A'; formula.problems = [{ message: 'A', line: 1, col: 2 }, { message: 'B', line: 3, col: 4 }];
+  const second = new RuleEditorState(t, fakeApi({ test: async () => { throw formula; } }), describe, manualTimers());
+  await second.load('Opportunity'); second.form.formula = 'x';
+  await second.test();
+  assert.deepEqual(second.testProblemMessages(), ['Line 1, column 2: A', 'Line 3, column 4: B']);
+});
+
+test('delete asks in a confirmation that focuses Cancel, and closes after deleting', async t => {
+  const Vue = await import('vue');
+  const { createRouter, createMemoryHistory } = await import('vue-router');
+  const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
+  const server = await startServer(t);
+  const { RuleListState: State } = await server.ssrLoadModule('/src/setup/rule-state.ts');
+  const removed: string[] = [];
+  const state = new State((key: string) => key, fakeApi({ remove: async (name: string) => { removed.push(name); } }), describe);
+  await state.load('Opportunity');
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] });
+  await router.push('/setup/objects/Opportunity/validation-rules');
+  const { root, focused } = await mountSfc('/src/setup/ValidationRules.vue', { object: 'Opportunity', state }, t, server, app => { app.use(router); });
+  await Vue.nextTick();
+  const dialog = root.find('dialog')[0]!;
+  const text = (el: { text: string; children: { text: string }[] }) => el.text || el.children.map(c => c.text).join('');
+  const rowDelete = root.find('button').find(b => b.props['aria-label'] === 'setup.deleteNamed')!;
+  rowDelete.props.onClick(); await Vue.nextTick();
+  assert.equal(dialog.open, true);
+  const [cancel, confirm] = dialog.find('footer')[0]!.find('button');
+  assert.equal(focused(), cancel, 'the safe choice has focus');
+  assert.equal(text(confirm!), 'setup.delete');
+  await confirm!.props.onClick(); await new Promise(r => setImmediate(r)); await Vue.nextTick();
+  assert.deepEqual(removed, ['Opportunity.Close_Date_Required']);
+  assert.equal(dialog.open, false);
+  assert.deepEqual(state.rules.map((r: Rule) => r.name), ['Zeta']);
+});

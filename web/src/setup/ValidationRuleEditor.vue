@@ -62,7 +62,8 @@ async function save() { if (await state.save()) await discard(); }
                   <RouterLink :to="`/r/${encodeURIComponent(object)}/${encodeURIComponent(record.id)}`"><bdi>{{ record.name || record.id }}</bdi></RouterLink></li></ul>
               </template>
             </div>
-            <p v-if="state.testError" role="alert" class="p-error"><bdi>{{ state.testError }}</bdi></p>
+            <div v-if="state.testError" role="alert" class="p-error"><p><bdi>{{ state.testError }}</bdi></p>
+              <ul v-if="state.testProblems.length"><li v-for="(message, i) in state.testProblemMessages()" :key="i"><bdi>{{ message }}</bdi></li></ul></div>
           </div>
           <ul v-if="state.saveProblems.length" class="p-error"><li v-for="(message, i) in state.saveProblemMessages()" :key="i"><bdi>{{ message }}</bdi></li></ul>
         </fieldset>

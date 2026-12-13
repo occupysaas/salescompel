@@ -417,5 +417,5 @@
   "setup.checking": "בודק…",
   "setup.checkFailed": "לא ניתן היה לבדוק את התחביר. נסו שוב.",
   "setup.problemAt": "שורה {line}, עמודה {col}: {message}",
-  "setup.noAccess": "דרושה ההרשאה Modify All Data כדי לנהל כללי אימות."
+  "setup.noAccess": "דרושה ההרשאה \"שינוי כל הנתונים\" כדי לנהל כללי אימות."
 }
