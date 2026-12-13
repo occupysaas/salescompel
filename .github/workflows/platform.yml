@@ -181,6 +181,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check required job results
+        # Only the results: the select job's full output (its selection
+        # reasons) can exceed the 128 KiB limit on one environment value.
         env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result != "failure" and .result != "cancelled")' <<< "$NEEDS"
+          RESULTS: ${{ needs.select.result }} ${{ needs.core.result }} ${{ needs.acceptance.result }}
+        run: |
+          for r in $RESULTS; do
+            if [[ "$r" == failure || "$r" == cancelled ]]; then
+              echo "a required job ended with: $r" >&2
+              exit 1
+            fi
+          done
