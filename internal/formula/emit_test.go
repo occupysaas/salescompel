@@ -45,6 +45,11 @@ func TestEmitInjection(t *testing.T) {
 }
 func checkDBValues(t *testing.T, cases []emitCase) {
 	t.Helper()
+	checkDBDateValues(t, cases, "2000-01-01", "2000-01-01 UTC")
+}
+
+func checkDBDateValues(t *testing.T, cases []emitCase, date, dateTime any) {
+	t.Helper()
 	tx, tenant, s := newProbeTenant(t)
 	ctx := t.Context()
 	obj, _ := s.Object(probeObject)
@@ -54,7 +59,7 @@ func checkDBValues(t *testing.T, cases []emitCase) {
 		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
 	}
 	for _, txt := range []any{nil, ""} {
-		_, err := tx.Exec(ctx, "INSERT INTO "+obj.TableSQL()+"(tenant_id,id,name,"+strings.Join(cols, ",")+") VALUES($1,$2,'probe','A','2000-01-01','2000-01-01 UTC',$3)", tenant, obj.Prefix+"000000000001AAA", txt)
+		_, err := tx.Exec(ctx, "INSERT INTO "+obj.TableSQL()+"(tenant_id,id,name,"+strings.Join(cols, ",")+") VALUES($1,$2,'probe','A',$4,$5,$3)", tenant, obj.Prefix+"000000000001AAA", txt, date, dateTime)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,25 +184,69 @@ func TestEmitLimits(t *testing.T) {
 }
 
 func TestEmitArithmeticBounds(t *testing.T) {
-	checkDBValues(t, []emitCase{
-		{"(9*10^999)+(10^999)", TNumber, BlankAsBlank, "NULL", true},
-		{"(-9*10^999)-(10^999)", TNumber, BlankAsBlank, "NULL", true},
-		{"10^999 * 10", TNumber, BlankAsBlank, "NULL", true},
-		{"10^999 / 0.1", TNumber, BlankAsBlank, "NULL", true},
-		{"1/(10^-200000)", TNumber, BlankAsBlank, "NULL", true},
-		{"10^-1000 > 0", TBool, BlankAsBlank, "true", false},
-		{"Date__c - 109572", TDate, BlankAsBlank, "1700-01-01", false},
-		{"Date__c - 109573", TDate, BlankAsBlank, "NULL", true},
-		{"DateTime__c - 109573", TDateTime, BlankAsBlank, "NULL", true},
-		{"DateTime__c + 0.5 > DateTime__c", TBool, BlankAsBlank, "true", false},
-		{"10^200000", TNumber, BlankAsBlank, "NULL", true},
-		{"10^-200000", TNumber, BlankAsBlank, "0", false},
-		{"10^999 * 10^999", TNumber, BlankAsBlank, "NULL", true},
-		{"(-8)^(1/3)", TNumber, BlankAsBlank, "NULL", true},
-		{"0^-1", TNumber, BlankAsBlank, "NULL", true},
-		{"10^20 = 100000000000000000000", TBool, BlankAsBlank, "true", false},
-		{"Date__c + 3000000000", TDate, BlankAsBlank, "NULL", true},
-		{"Date__c - 3000000000", TDate, BlankAsBlank, "NULL", true},
-		{"DateTime__c + 1000000000000", TDateTime, BlankAsBlank, "NULL", true},
+	t.Run("populated dates", func(t *testing.T) {
+		checkDBValues(t, []emitCase{
+			{"(9*10^999)+(10^999)", TNumber, BlankAsBlank, "NULL", true},
+			{"(-9*10^999)-(10^999)", TNumber, BlankAsBlank, "NULL", true},
+			{"10^999 * 10", TNumber, BlankAsBlank, "NULL", true},
+			{"10^999 / 0.1", TNumber, BlankAsBlank, "NULL", true},
+			{"1/(10^-200000)", TNumber, BlankAsBlank, "NULL", true},
+			{"10^-1000 > 0", TBool, BlankAsBlank, "true", false},
+			{"Date__c - 109572", TDate, BlankAsBlank, "1700-01-01", false},
+			{"Date__c - 109573", TDate, BlankAsBlank, "NULL", true},
+			{"DateTime__c - 109573", TDateTime, BlankAsBlank, "NULL", true},
+			{"DateTime__c + 0.5 > DateTime__c", TBool, BlankAsBlank, "true", false},
+			{"10^200000", TNumber, BlankAsBlank, "NULL", true},
+			{"10^-200000", TNumber, BlankAsBlank, "0", false},
+			{"10^999 * 10^999", TNumber, BlankAsBlank, "NULL", true},
+			{"(-8)^(1/3)", TNumber, BlankAsBlank, "NULL", true},
+			{"0^-1", TNumber, BlankAsBlank, "NULL", true},
+			{"10^20 = 100000000000000000000", TBool, BlankAsBlank, "true", false},
+			{"Date__c + 3000000000", TDate, BlankAsBlank, "NULL", true},
+			{"Date__c - 3000000000", TDate, BlankAsBlank, "NULL", true},
+			{"DateTime__c + 1000000000000", TDateTime, BlankAsBlank, "NULL", true},
+		})
 	})
+	t.Run("blank fields", func(t *testing.T) {
+		checkDBDateValues(t, []emitCase{
+			{"Date__c + 840422", TDate, BlankAsBlank, "NULL", false},
+			{"DateTime__c - 840422.1", TDateTime, BlankAsBlank, "NULL", true},
+			{"Date__c + 1", TDate, BlankAsBlank, "NULL", false},
+			{"Date__c + 3000000000", TDate, BlankAsBlank, "NULL", true},
+			{"Date__c - 3000000000", TDate, BlankAsBlank, "NULL", true},
+			{"DateTime__c - 0.5", TDateTime, BlankAsBlank, "NULL", false},
+			{"DateTime__c + 1000000000000", TDateTime, BlankAsBlank, "NULL", true},
+			{"Num__c + Cur__c", TNumber, BlankAsBlank, "NULL", false},
+			{"Num__c + Cur__c", TNumber, BlankAsZero, "0", false},
+			{"Num__c / Cur__c", TNumber, BlankAsBlank, "NULL", false},
+			{"Num__c / Cur__c", TNumber, BlankAsZero, "NULL", true},
+		}, nil, nil)
+	})
+}
+
+func TestEmitPowerScale(t *testing.T) {
+	t.Run("integer powers", func(t *testing.T) {
+		checkDBValues(t, []emitCase{
+			{"2^3", TNumber, BlankAsBlank, "8", false},
+			{"10^20", TNumber, BlankAsBlank, "100000000000000000000", false},
+		})
+	})
+	tx, _, s := newProbeTenant(t)
+	for _, tc := range []struct {
+		src, prefix string
+		maxLength   int
+	}{
+		{"2^0.5", "1.4142135623730950488016887242096980785697", 42},
+		{strings.Repeat("(2^0.5)*", 17) + "(2^0.5)", "", 199},
+	} {
+		sql, args := emitTest(t, s, probeObject, tc.src, TNumber, BlankAsBlank)
+		var value string
+		var failed bool
+		if err := tx.QueryRow(t.Context(), "SELECT (x).v::text,(x).e FROM (SELECT "+sql+" AS x OFFSET 0) q", args...).Scan(&value, &failed); err != nil {
+			t.Fatal(err)
+		}
+		if failed || len(value) > tc.maxLength || !strings.HasPrefix(value, tc.prefix) {
+			t.Fatalf("%s: value length %d, error %v, value %.45s", tc.src, len(value), failed, value)
+		}
+	}
 }
