@@ -200,6 +200,13 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 			if !found || metadata.IsSetupObject(target.Name) {
 				continue
 			}
+			// The parent of an activity, note, attachment or file link also
+			// needs object Read, as SOQL's parent check does: without it the
+			// row is hidden, whatever its sharing (F48-32). The row exists
+			// here, so this answers as a hidden one and as a missing one.
+			if !p.Perms.Object(target.Name).Read {
+				return errUnavailableReference()
+			}
 		} else if !found || metadata.IsSetupObject(target.Name) {
 			continue
 		}
