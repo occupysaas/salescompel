@@ -2,14 +2,12 @@ package formula
 
 const maxDepth = 64
 
-const prefixPrecedence = 8
-
-// Each binary operator specifies the minimum binding power on its left and right.
-// A higher right binding power groups equal-precedence operators from the left.
-var precedence = map[string]struct{ left, right int }{
-	"||": {1, 2}, "&&": {2, 3},
-	"=": {3, 4}, "==": {3, 4}, "!=": {3, 4}, "<>": {3, 4}, "<": {3, 4}, "<=": {3, 4}, ">": {3, 4}, ">=": {3, 4},
-	"&": {4, 5}, "+": {5, 6}, "-": {5, 6}, "*": {6, 7}, "/": {6, 7}, "^": {7, 8},
+// Zero means the operator has no binding in that position. Binary operators
+// group from the left when right is greater than left.
+var precedence = map[string]struct{ left, right, prefix int }{
+	"||": {1, 2, 0}, "&&": {2, 3, 0},
+	"=": {3, 4, 0}, "==": {3, 4, 0}, "!=": {3, 4, 0}, "<>": {3, 4, 0}, "<": {3, 4, 0}, "<=": {3, 4, 0}, ">": {3, 4, 0}, ">=": {3, 4, 0},
+	"&": {4, 5, 0}, "+": {5, 6, 8}, "-": {5, 6, 8}, "^": {6, 7, 0}, "*": {7, 8, 0}, "/": {7, 8, 0}, "!": {0, 0, 8},
 }
 
 type parser struct {
@@ -90,12 +88,12 @@ func (p *parser) primary(depth int) Node {
 		p.advance()
 		return p.name(t, depth)
 	case operator:
-		if t.text == "-" || t.text == "!" {
+		if prefix := precedence[t.text].prefix; prefix > 0 {
 			if !p.canNest(depth) {
 				return nil
 			}
 			p.advance()
-			x := p.expr(prefixPrecedence, depth+1)
+			x := p.expr(prefix, depth+1)
 			if x == nil {
 				return nil
 			}

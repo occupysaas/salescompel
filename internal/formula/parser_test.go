@@ -1,7 +1,10 @@
 package formula
 
 import (
+	"encoding/json"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -14,19 +17,66 @@ func parsed(t *testing.T, src string) Node {
 	}
 	return n
 }
-func TestParsePrecedence(t *testing.T) {
-	n := parsed(t, "1 || 2 && 3 = 4 & 5 + 6 * -7 ^ 8")
-	for i, op := range []string{"||", "&&", "=", "&", "+", "*"} {
-		b := n.(*Binary)
-		if b.Op != op || b.L.(*Number).Text != string(rune('1'+i)) {
-			t.Fatalf("unexpected binary node %#v", b)
+func renderGrouping(t *testing.T, n Node) string {
+	t.Helper()
+	switch n := n.(type) {
+	case *Binary:
+		return "(" + renderGrouping(t, n.L) + " " + n.Op + " " + renderGrouping(t, n.R) + ")"
+	case *Unary:
+		return "(" + n.Op + renderGrouping(t, n.X) + ")"
+	case *Number:
+		return n.Text
+	case *String:
+		return strconv.Quote(n.Value)
+	case *Bool:
+		return strconv.FormatBool(n.Value)
+	case *Call:
+		var args []string
+		for _, arg := range n.Args {
+			args = append(args, renderGrouping(t, arg))
 		}
-		n = b.R
+		return n.Name + "(" + strings.Join(args, ", ") + ")"
+	default:
+		t.Fatalf("unexpected node %T", n)
+		return ""
 	}
-	b := n.(*Binary)
-	u := b.L.(*Unary)
-	if u.Op != "-" || b.Op != "^" || u.X.(*Number).Text != "7" || b.R.(*Number).Text != "8" {
-		t.Fatal(u, b)
+}
+
+func TestParsePrecedence(t *testing.T) {
+	want := map[string]string{
+		"-2^2": "((-2) ^ 2)", "2^3^2": "((2 ^ 3) ^ 2)",
+		"1 + 2 * 3": "(1 + (2 * 3))", "10 - 4 - 3": "((10 - 4) - 3)",
+		"8 / 4 / 2": "((8 / 4) / 2)", "2 * 3 ^ 2": "((2 * 3) ^ 2)",
+		`"a" & "b" = "ab"`:       `(("a" & "b") = "ab")`,
+		"true || false && false": "(true || (false && false))",
+		"NOT(false) && 1 < 2":    "(NOT(false) && (1 < 2))",
+		"2^3*2":                  "(2 ^ (3 * 2))", "2*2^3": "((2 * 2) ^ 3)",
+		"2^1+1": "((2 ^ 1) + 1)", "1+2^2": "(1 + (2 ^ 2))",
+		"8/2^2": "((8 / 2) ^ 2)", "2^2/2": "(2 ^ (2 / 2))",
+		"-2^2*3": "((-2) ^ (2 * 3))", "2^-1*4": "(2 ^ ((-1) * 4))",
+		"10-2^2": "(10 - (2 ^ 2))", "-2*3^2": "(((-2) * 3) ^ 2)",
+	}
+	data, err := os.ReadFile("testdata/corpus/logic.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ ID, Source string }
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		if !strings.HasPrefix(tc.ID, "logic-prec-") {
+			continue
+		}
+		t.Run(tc.ID, func(t *testing.T) {
+			if got := renderGrouping(t, parsed(t, tc.Source)); got != want[tc.Source] {
+				t.Errorf("%s grouped as %s, want %s", tc.Source, got, want[tc.Source])
+			}
+		})
+		delete(want, tc.Source)
+	}
+	if len(want) > 0 {
+		t.Errorf("missing corpus sources: %v", want)
 	}
 }
 func TestParseComments(t *testing.T) {
@@ -88,7 +138,7 @@ func TestParseDepth(t *testing.T) {
 
 func TestParseGrouping(t *testing.T) {
 	for _, tc := range []struct{ src, binary, unary string }{
-		{"-2^2", "^", "-"}, {"-a*b", "*", "-"}, {"!a && b", "&&", "!"},
+		{"-2^2", "^", "-"}, {"+a*b", "*", "+"}, {"-a*b", "*", "-"}, {"!a && b", "&&", "!"},
 	} {
 		b := parsed(t, tc.src).(*Binary)
 		if b.Op != tc.binary || b.L.(*Unary).Op != tc.unary {
