@@ -121,7 +121,10 @@ func (t *Tx) LockExternalKeys(ctx context.Context, object, fieldName string, val
 }
 
 // UpsertBy creates or updates the record of object whose field equals value:
-// no match creates, one match updates, several fail with MultipleMatchError.
+// no match creates, one readable match updates, several readable matches
+// fail with MultipleMatchError, and matches the caller can't read alone are
+// DUPLICATE_VALUE. Matches the caller can't read never change the answer
+// once a readable one exists.
 // field is Id or an External ID or unique field. check runs on an existing
 // row after it is locked, before any write; a new row is created without it.
 func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data map[string]any, check Precondition) (string, bool, error) {
@@ -200,7 +203,9 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 	case len(readable) == 0:
 		// Matches the caller can't read are duplicates, never updates (D34-29).
 		return "", false, fieldProblem("DUPLICATE_VALUE", "External ID already exists", fieldName)
-	case matches > 1:
+	case len(readable) > 1:
+		// Only readable matches decide ambiguity, so a hidden match beside
+		// them changes neither this answer nor the update below (G48-07).
 		sort.Strings(readable) // byte order; the database's ORDER BY follows its collation
 		return "", false, &MultipleMatchError{IDs: readable}
 	default:

@@ -55,9 +55,10 @@ func TestUpsertIgnoresLocksOnHiddenMatches(t *testing.T) {
 		if err := try("Key__c", "h"); !errors.As(err, &api) || api.Code != "DUPLICATE_VALUE" {
 			t.Fatal("hidden match:", err)
 		}
-		var multi *MultipleMatchError
-		if err := try("Key__c", "s"); !errors.As(err, &multi) || !reflect.DeepEqual(multi.IDs, []string{own}) {
-			t.Fatal("hidden and own match:", err)
+		// The one readable match is updated beside the locked hidden one
+		// (G48-07); the same Name keeps the check below on every row.
+		if id, created, err := upsertIn(ctx, b.pool, user, "Keyed__c", "Key__c", "s", map[string]any{"Name": "Own"}); err != nil || created || id != own {
+			t.Fatal("hidden and own match:", id, created, err)
 		}
 		// The Id of a hidden record answers as an unknown Id does.
 		atHidden, atMissing := try("Id", hidden), try("Id", missing)
@@ -95,6 +96,75 @@ func TestUpsertIgnoresLocksOnHiddenMatches(t *testing.T) {
 			t.Fatal("rows left unlocked", free, want, err)
 		}
 	})
+}
+
+// ownKeyed creates a Keyed__c record the user owns, with the key.
+func ownKeyed(t *testing.T, b *binDB, user Principal, name, key string) (id string) {
+	t.Helper()
+	if err := b.attempt(func(db database) (err error) {
+		id, err = create(b.ctx, db, user, "Keyed__c", map[string]any{"Name": name, "Key__c": key})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// G48-07: a match the caller can't read beside one they can read changes
+// nothing: the readable record is updated, with the answer a key without the
+// hidden match gets, and the hidden record stays as it was.
+func TestUpsertUpdatesReadableMatchBesideHidden(t *testing.T) {
+	b, user, _, hiddenShared, own := hiddenKeyFixture(t)
+	alone := ownKeyed(t, b, user, "Alone", "T")
+	type answer struct {
+		id      string
+		created bool
+		err     error
+	}
+	try := func(value, name string) answer {
+		id, created, err := upsertIn(b.ctx, b.pool, user, "Keyed__c", "Key__c", value, map[string]any{"Name": name})
+		return answer{id, created, err}
+	}
+	plain, mixed := try("t", "Plain"), try("s", "Taken")
+	if plain != (answer{alone, false, nil}) {
+		t.Fatalf("readable match only: %+v", plain)
+	}
+	if mixed != (answer{own, false, nil}) {
+		t.Fatalf("readable and hidden match: %+v, want as %+v", mixed, plain)
+	}
+	if got := b.fieldValue("Keyed__c", own, "Name"); got != "Taken" {
+		t.Fatal("readable match not updated:", got)
+	}
+	for id, want := range map[string]string{own: "S", hiddenShared: "S"} {
+		if got := b.fieldValue("Keyed__c", id, "Key__c"); got != want {
+			t.Fatal("key changed", id, got)
+		}
+	}
+	if got := b.fieldValue("Keyed__c", hiddenShared, "Name"); got != "Hidden too" {
+		t.Fatal("hidden match changed:", got)
+	}
+	if n := b.rowCount("Keyed__c"); n != 4 {
+		t.Fatal("rows", n)
+	}
+}
+
+// G48-07: several readable matches are ambiguous whatever else matches, and
+// the answer lists only the readable ones.
+func TestUpsertMultipleReadableMatchesBesideHidden(t *testing.T) {
+	b, user, _, hiddenShared, own := hiddenKeyFixture(t)
+	other := ownKeyed(t, b, user, "Own too", "s")
+	_, _, err := upsertIn(b.ctx, b.pool, user, "Keyed__c", "Key__c", "S", map[string]any{"Name": "Taken"})
+	want := []string{own, other}
+	sort.Strings(want)
+	var multi *MultipleMatchError
+	if !errors.As(err, &multi) || !reflect.DeepEqual(multi.IDs, want) {
+		t.Fatal(err, want)
+	}
+	for id, name := range map[string]string{own: "Own", other: "Own too", hiddenShared: "Hidden too"} {
+		if got := b.fieldValue("Keyed__c", id, "Name"); got != name {
+			t.Fatal("changed", id, got)
+		}
+	}
 }
 
 // A share that ends while the upsert waits for the row's lock no longer
