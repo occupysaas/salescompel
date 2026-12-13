@@ -215,3 +215,13 @@ func TestValidationRelationshipReferences(t *testing.T) {
 		}
 	}
 }
+func TestDeferredFeature(t *testing.T) {
+	_, global := Check(snapshot(), Rule{Object: "Account", Formula: "$User.Id <> null"})
+	_, unknown := Check(snapshot(), Rule{Object: "Account", Formula: "NoSuchField__c > 0"})
+	if len(global) != 1 || !DeferredFeature(global[0].Code) {
+		t.Fatal("global not deferred", global)
+	}
+	if len(unknown) != 1 || DeferredFeature(unknown[0].Code) {
+		t.Fatal("unknown field deferred", unknown)
+	}
+}

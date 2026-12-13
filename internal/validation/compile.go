@@ -103,3 +103,16 @@ func Referencing(ctx context.Context, tx formula.Querier, snap *metadata.Snapsho
 	}
 	return names, nil
 }
+
+// DeferredFeature reports whether a problem code marks a feature a later plan
+// adds: unsupported-function (including globals), unsupported-field-type
+// (including formula fields), and currency-cross-object. Rules refused only
+// for these are stored but not enforced.
+func DeferredFeature(code string) bool {
+	switch code {
+	case formula.CodeUnsupportedFunction, formula.CodeUnsupportedFieldType, formula.CodeCurrencyCrossObject:
+		return true
+	default:
+		return false
+	}
+}

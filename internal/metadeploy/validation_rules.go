@@ -36,7 +36,7 @@ func validationRule(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 	_, problems := validation.Check(&s.Snapshot, r)
 	var ms []mdapi.DeployMessage
 	for _, p := range problems {
-		if !unsupportedRuleFeature(p.Code) {
+		if !validation.DeferredFeature(p.Code) {
 			return failure(c, ruleProblemText(p))
 		}
 		m := message(c)
@@ -67,7 +67,7 @@ func validationRule(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 			return false, false, err
 		}
 		for _, p := range problems {
-			if !unsupportedRuleFeature(p.Code) {
+			if !validation.DeferredFeature(p.Code) {
 				return false, false, errors.New(ruleProblemText(p))
 			}
 		}
@@ -84,17 +84,6 @@ func ruleNode(r validation.Rule) *mdapi.Node {
 		pairs = append(pairs, "errorDisplayField", r.DisplayField)
 	}
 	return node("validationRules", append(pairs, "errorMessage", r.Message)...)
-}
-
-// unsupported-function (including globals), unsupported-field-type (including
-// formula fields), and currency-cross-object are recognized engine limitations.
-func unsupportedRuleFeature(code string) bool {
-	switch code {
-	case formula.CodeUnsupportedFunction, formula.CodeUnsupportedFieldType, formula.CodeCurrencyCrossObject:
-		return true
-	default:
-		return false
-	}
 }
 
 func ruleProblemText(p formula.Problem) string {

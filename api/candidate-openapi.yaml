@@ -1921,6 +1921,242 @@ paths:
             text/xml:
               schema:
                 $ref: "#/components/schemas/PartnerSoapDocument"
+  /services/data/v65.0/candidate/validationRules:
+    get:
+      operationId: candidateValidationRulesList
+      x-source: candidate
+      description: Lists validation rules, optionally for one object. accepted and problem come from compiling each rule against the current schema. Requires Modify All Data.
+      parameters:
+      - name: object
+        schema:
+          type: string
+        in: query
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RuleView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: candidateValidationRulesCreate
+      x-source: candidate
+      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleCreate'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleView'
+        '400':
+          description: Invalid request or formula
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RuleProblems'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/validationRules/{fullName}:
+    get:
+      operationId: candidateValidationRulesGet
+      x-source: candidate
+      description: Returns one validation rule by its Object.Name full name. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: candidateValidationRulesUpdate
+      x-source: candidate
+      description: Changes the named fields of a validation rule; a new name or object renames it in the same transaction, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RulePatch'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleView'
+        '400':
+          description: Invalid request or formula
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RuleProblems'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: candidateValidationRulesDelete
+      x-source: candidate
+      description: Deletes a validation rule. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/validationRules/check:
+    post:
+      operationId: candidateValidationRulesCheck
+      x-source: candidate
+      description: Compiles a formula for an object and returns its problems without saving anything. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleExpression'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCheck'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+  /services/data/v65.0/candidate/validationRules/test:
+    post:
+      operationId: candidateValidationRulesTest
+      x-source: candidate
+      description: Evaluates a formula over the stored records of an object that the caller can read, in a read-only transaction with a 30 second statement timeout, and returns how many fail (runtime errors count as failing) with at most 20 of them. ISCHANGED and PRIORVALUE return 400; a timeout returns 503 REQUEST_RUNNING_TOO_LONG. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleExpression'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCounts'
+        '400':
+          description: Invalid request or formula
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RuleProblems'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /services/data/v65.0/candidate/recyclebin:
     get:
       operationId: candidateRecycleBinList
@@ -10046,6 +10282,167 @@ components:
             api: Data API
             id: Identity
   schemas:
+    RuleCreate:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        description:
+          type: string
+        formula:
+          type: string
+        errorMessage:
+          type: string
+        errorDisplayField:
+          type: string
+      required:
+      - object
+      - name
+      - formula
+      - errorMessage
+      additionalProperties: false
+    RulePatch:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        description:
+          type: string
+        formula:
+          type: string
+        errorMessage:
+          type: string
+        errorDisplayField:
+          type: string
+      required: []
+      additionalProperties: false
+    RuleView:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        description:
+          type: string
+        formula:
+          type: string
+        errorMessage:
+          type: string
+        errorDisplayField:
+          type: string
+        fullName:
+          type: string
+        accepted:
+          type: boolean
+        problem:
+          type: string
+        modifiedBy:
+          type: string
+        modifiedAt:
+          type: string
+          description: RFC 3339 time of the last change.
+      required:
+      - object
+      - name
+      - active
+      - description
+      - formula
+      - errorMessage
+      - errorDisplayField
+      - fullName
+      - accepted
+      - problem
+      - modifiedBy
+      - modifiedAt
+      additionalProperties: false
+    RuleExpression:
+      type: object
+      properties:
+        object:
+          type: string
+        formula:
+          type: string
+      required:
+      - object
+      - formula
+      additionalProperties: false
+    RuleDiagnostic:
+      type: object
+      properties:
+        message:
+          type: string
+        line:
+          type: integer
+        col:
+          type: integer
+      required:
+      - message
+      - line
+      - col
+      additionalProperties: false
+    RuleCheck:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleDiagnostic'
+      required:
+      - ok
+      - problems
+      additionalProperties: false
+    RuleProblems:
+      type: object
+      properties:
+        message:
+          type: string
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleDiagnostic'
+      required:
+      - message
+      - problems
+      additionalProperties: false
+    RuleCounts:
+      type: object
+      properties:
+        total:
+          type: integer
+        failing:
+          type: integer
+        records:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+            required:
+            - id
+            - name
+            additionalProperties: false
+      required:
+      - total
+      - failing
+      - records
+      additionalProperties: false
     LeadConvertRequest:
       type: object
       additionalProperties: false
