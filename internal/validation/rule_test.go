@@ -1,0 +1,174 @@
+package validation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"os"
+	"salescompel/internal/fieldtype"
+	"salescompel/internal/metadata"
+	"salescompel/internal/migration"
+	"strings"
+	"testing"
+	"time"
+)
+
+func snapshot() *metadata.Snapshot {
+	return &metadata.Snapshot{Objects: []metadata.Object{{Name: "Account", Fields: []metadata.Field{{Name: "Name", Column: "name", Options: metadata.Options{Kind: fieldtype.Text}}}}}}
+}
+func TestCheckRefusesGlobals(t *testing.T) {
+	_, p := Check(snapshot(), Rule{Object: "Account", Formula: "$User.Id <> null"})
+	if len(p) == 0 {
+		t.Fatal("accepted global")
+	}
+}
+func TestCheckRefusesUnknownField(t *testing.T) {
+	_, p := Check(snapshot(), Rule{Object: "Account", Formula: "NoSuchField__c > 0"})
+	if len(p) != 1 || p[0].Message != "Field NoSuchField__c does not exist. Check spelling." {
+		t.Fatal(p)
+	}
+}
+func ruleDB(t *testing.T) (pgx.Tx, *metadata.Snapshot) {
+	t.Helper()
+	ctx := t.Context()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL unset")
+	}
+	p, e := pgxpool.New(ctx, url)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(p.Close)
+	if e = migration.Up(ctx, p); e != nil {
+		t.Fatal(e)
+	}
+	tx, e := p.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { tx.Rollback(context.Background()) })
+	s := snapshot()
+	s.Tenant = fmt.Sprintf("validation-%d", time.Now().UnixNano())
+	for _, q := range []string{"INSERT INTO tenants(id) VALUES($1)", "SELECT set_config('salescompel.tenant_id',$1,true)", "INSERT INTO sc_catalog.revisions VALUES($1,0)"} {
+		if _, e = tx.Exec(ctx, q, s.Tenant); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e = tx.Exec(ctx, "SET LOCAL ROLE salescompel_owner"); e != nil {
+		t.Fatal(e)
+	}
+	return tx, s
+}
+func saveRule(t *testing.T, tx pgx.Tx, s *metadata.Snapshot, r Rule) {
+	t.Helper()
+	p, e := Save(t.Context(), tx, s, s.Tenant, "actor", r)
+	if e != nil || len(p) != 0 {
+		t.Fatal(p, e)
+	}
+}
+func sample() Rule {
+	return Rule{Object: "account", Name: "Limit", Formula: "ISNEW()", Message: "Required", Active: true}
+}
+func TestSaveListDelete(t *testing.T) {
+	tx, s := ruleDB(t)
+	ctx := t.Context()
+	r := sample()
+	r.DisplayField = "name"
+	saveRule(t, tx, s, r)
+	r.Name = "LIMIT"
+	r.Description = "changed"
+	saveRule(t, tx, s, r)
+	list, e := List(ctx, tx, s.Tenant, "")
+	if e != nil || len(list) != 1 {
+		t.Fatal(list, e)
+	}
+	got, e := Get(ctx, tx, s.Tenant, "ACCOUNT.limit")
+	if e != nil || got.Description != "changed" || got.Object != "Account" || got.DisplayField != "Name" || got.ModifiedBy != "actor" || got.ModifiedAt.IsZero() {
+		t.Fatal(got, e)
+	}
+	for _, change := range []func(*Rule){func(r *Rule) { r.Name = "Bad__Name" }, func(r *Rule) { r.Object = "Missing" }, func(r *Rule) { r.DisplayField = "Missing" }, func(r *Rule) { r.Message = strings.Repeat("x", 256) }, func(r *Rule) { r.Message = "" }} {
+		bad := r
+		change(&bad)
+		if _, e := Save(ctx, tx, s, s.Tenant, "actor", bad); e == nil {
+			t.Fatal(bad)
+		}
+	}
+	if e = Delete(ctx, tx, s.Tenant, "account.limit"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = Get(ctx, tx, s.Tenant, "account.limit"); !errors.Is(e, pgx.ErrNoRows) {
+		t.Fatal(e)
+	}
+}
+func TestSaveBumpsRevision(t *testing.T) {
+	tx, s := ruleDB(t)
+	saveRule(t, tx, s, sample())
+	revision := func() int {
+		var n int
+		if e := tx.QueryRow(t.Context(), "SELECT revision FROM sc_catalog.revisions WHERE tenant_id=$1", s.Tenant).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	if revision() != 1 {
+		t.Fatal("save revision")
+	}
+	if e := Delete(t.Context(), tx, s.Tenant, "Account.Limit"); e != nil || revision() != 2 {
+		t.Fatal("delete revision", e)
+	}
+}
+func TestCacheFollowsRevision(t *testing.T) {
+	tx, s := ruleDB(t)
+	ctx := t.Context()
+	r := sample()
+	saveRule(t, tx, s, r)
+	r.Name = "ZField"
+	r.DisplayField = "Name"
+	saveRule(t, tx, s, r)
+	r.Name = "Inactive"
+	r.Active = false
+	saveRule(t, tx, s, r)
+	active := func() []Compiled {
+		a, e := Active(ctx, tx, s, "account")
+		if e != nil || len(a) != 2 || a[0].Rule.Name != "ZField" {
+			t.Fatal(a, e)
+		}
+		return a
+	}
+	a := active()
+	if active()[0].Checked != a[0].Checked {
+		t.Fatal("cache miss")
+	}
+	r = sample()
+	r.Formula = "ISCHANGED(Name)"
+	saveRule(t, tx, s, r)
+	s.Revision++
+	if active()[1].Rule.Formula != r.Formula {
+		t.Fatal("stale rule")
+	}
+}
+func TestReferencing(t *testing.T) {
+	tx, s := ruleDB(t)
+	r := sample()
+	r.Active = false
+	r.Formula = "ISCHANGED(Name)"
+	saveRule(t, tx, s, r)
+	r.Name = "Broken"
+	r.Active = true
+	r.Formula = "Unknown(nAmE)"
+	p, e := Save(t.Context(), tx, s, s.Tenant, "actor", r)
+	if e != nil || len(p) == 0 {
+		t.Fatal(p, e)
+	}
+	names, e := Referencing(t.Context(), tx, s, "Account", "Name")
+	if e != nil || strings.Join(names, ",") != "Account.Broken,Account.Limit" {
+		t.Fatal(names, e)
+	}
+	a, e := Active(t.Context(), tx, s, "Account")
+	if e != nil || len(a) != 0 {
+		t.Fatal(a, e)
+	}
+}

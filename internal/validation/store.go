@@ -1,0 +1,81 @@
+package validation
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/formula"
+	"salescompel/internal/metadata"
+)
+
+const columns = `object,name,description,formula,error_message,coalesce(error_display_field,''),active,modified_by,modified_at`
+
+func scanRule(row pgx.Row) (Rule, error) {
+	var r Rule
+	err := row.Scan(&r.Object, &r.Name, &r.Description, &r.Formula, &r.Message, &r.DisplayField, &r.Active, &r.ModifiedBy, &r.ModifiedAt)
+	return r, err
+}
+func List(ctx context.Context, tx pgx.Tx, tenant, object string) ([]Rule, error) {
+	rows, err := tx.Query(ctx, `SELECT `+columns+` FROM sc_catalog.validation_rules WHERE tenant_id=$1
+ AND ($2='' OR lower(object)=lower($2)) ORDER BY lower(name),name,lower(object),object`, tenant, object)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Rule, error) { return scanRule(row) })
+}
+
+const byName = ` WHERE tenant_id=$1 AND lower(object)=lower($2) AND lower(name)=lower($3)`
+
+func Get(ctx context.Context, tx pgx.Tx, tenant, fullName string) (Rule, error) {
+	object, name, _ := strings.Cut(fullName, ".")
+	return scanRule(tx.QueryRow(ctx, `SELECT `+columns+` FROM sc_catalog.validation_rules`+byName, tenant, object, name))
+}
+
+// Save and Delete run inside the caller's owner transaction.
+func Save(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, tenant, user string, r Rule) ([]formula.Problem, error) {
+	object, err := snap.Object(r.Object)
+	if err != nil {
+		return nil, err
+	}
+	r.Object = object.Name
+	if !metadata.ValidAPIName(r.Name + "__c") {
+		return nil, errors.New("invalid validation rule API name")
+	}
+	if strings.TrimSpace(r.Message) == "" || utf8.RuneCountInString(r.Message) > 255 {
+		return nil, errors.New("validation rule message must contain 1 to 255 characters")
+	}
+	if r.DisplayField != "" {
+		f, err := snap.Field(r.Object, r.DisplayField)
+		if err != nil {
+			return nil, fmt.Errorf("In field: fieldName - no CustomField named %s.%s found", r.Object, r.DisplayField)
+		}
+		r.DisplayField = f.Name
+	}
+	_, problems := Check(snap, r)
+	_, err = tx.Exec(ctx, `INSERT INTO sc_catalog.validation_rules
+ (tenant_id,object,name,active,description,formula,error_message,error_display_field,modified_by)
+ VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),$9)
+ ON CONFLICT(tenant_id,lower(object),lower(name)) DO UPDATE SET
+ active=excluded.active,description=excluded.description,formula=excluded.formula,
+ error_message=excluded.error_message,error_display_field=excluded.error_display_field,
+ modified_by=excluded.modified_by,modified_at=clock_timestamp()`, tenant, r.Object, r.Name, r.Active, r.Description, r.Formula, r.Message, r.DisplayField, user)
+	if err != nil {
+		return problems, err
+	}
+	return problems, metadata.BumpRevisionTx(ctx, tx, tenant)
+}
+func Delete(ctx context.Context, tx pgx.Tx, tenant, fullName string) error {
+	object, name, _ := strings.Cut(fullName, ".")
+	tag, err := tx.Exec(ctx, `DELETE FROM sc_catalog.validation_rules`+byName, tenant, object, name)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return metadata.BumpRevisionTx(ctx, tx, tenant)
+}

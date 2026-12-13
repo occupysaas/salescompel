@@ -195,6 +195,12 @@ func manifest() []change {
 	}
 	sum25 := sha256.Sum256(sql25)
 	m = append(m, change{Entry{25, "formula result types", hex.EncodeToString(sum25[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql25)); return e }})
+	sql26, err := sources.ReadFile("migrations/0026_validation_rules.sql")
+	if err != nil {
+		panic("migration: embedded 0026_validation_rules.sql unreadable")
+	}
+	sum26 := sha256.Sum256(sql26)
+	m = append(m, change{Entry{26, "validation rules", hex.EncodeToString(sum26[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql26)); return e }})
 	return m
 
 }
