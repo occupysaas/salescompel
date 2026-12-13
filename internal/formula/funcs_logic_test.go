@@ -56,14 +56,6 @@ func testFunctionCorpus(t *testing.T, group, ids string) {
 				t.Fatalf("missing corpus case %s", id)
 			}
 			t.Run(c.ID, func(t *testing.T) {
-				switch c.ID {
-				case "errors-mod-zero", "errors-and-short", "errors-or-short":
-					c.Want.Value = nil
-					c.Want.Error = true
-				case "errors-case-error-unused":
-					c.Want.Value = "5"
-					c.Want.Error = false
-				}
 				typ := map[string]Type{"Number": TNumber, "Text": TText, "Checkbox": TBool, "Date": TDate, "Currency": TNumber, "Percent": TNumber}[c.Type]
 				blanks := BlankAsZero
 				if c.Blanks == "BlankAsBlank" {
@@ -165,6 +157,9 @@ errors-parent-div-zero errors-parent-div-null
 }
 func TestFuncsLogicBranches(t *testing.T) {
 	checkDBValues(t, []emitCase{
+		{"false && 1/0 > 0", TBool, BlankAsBlank, "false", false},
+		{"true || 1/0 > 0", TBool, BlankAsBlank, "true", false},
+		{"1/0 > 0 && false", TBool, BlankAsBlank, "NULL", true},
 		{"CASE(2,1,1/0)", TNumber, BlankAsBlank, "NULL", false},
 		{"CASE(NULL,1,3,2,4,5)", TNumber, BlankAsBlank, "5", false},
 		{"CASE(1,1,2,1/0,3)", TNumber, BlankAsBlank, "2", false},

@@ -153,9 +153,9 @@ func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 		}
 		return "COALESCE(" + a + op + b + ",false)", failed
 	case "&&":
-		op = " AND "
+		return logicalSQL("AND", v, e)
 	case "||":
-		op = " OR "
+		return logicalSQL("OR", v, e)
 	case "&", "+":
 		if n.typ == TText {
 			return "COALESCE(" + a + ",'') || COALESCE(" + b + ",'')", failed

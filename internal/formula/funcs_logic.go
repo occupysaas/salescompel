@@ -43,7 +43,7 @@ func init() {
 			failed := strings.Join(e, " OR ")
 			switch name {
 			case "AND", "OR":
-				return strings.Join(v, " "+name+" "), failed
+				return logicalSQL(name, v, e)
 			case "NOT":
 				return "NOT " + v[0], failed
 			case "ISNUMBER":
@@ -59,10 +59,33 @@ func init() {
 	}
 }
 
+func logicalSQL(name string, v, e []string) (string, string) {
+	value := strings.Join(v, " "+name+" ")
+	if len(v) == 1 {
+		return value, e[0]
+	}
+	decided := " IS FALSE"
+	if name == "OR" {
+		decided = " IS TRUE"
+	}
+	var failed strings.Builder
+	failed.WriteString("CASE")
+	for i := 0; i < len(v)-1; i++ {
+		failed.WriteString(" WHEN " + e[i] + " THEN true WHEN " + v[i] + decided + " THEN false")
+	}
+	failed.WriteString(" ELSE " + e[len(e)-1] + " END")
+	return value, failed.String()
+}
+
 func caseSQL(v, e []string, _ Resolver) (string, string) {
 	var value, failed strings.Builder
 	value.WriteString("CASE")
-	failed.WriteString(e[0] + " OR CASE")
+	failed.WriteString(e[0])
+	if len(v)%2 == 0 {
+		failed.WriteString(" OR " + e[len(e)-1])
+	}
+	// We assume errors in untaken WHEN results are ignored; the corpus only pins the default.
+	failed.WriteString(" OR CASE")
 	for i := 1; i+1 < len(v); i += 2 {
 		match := v[0] + " = " + v[i] + " OR (pg_typeof(" + v[0] + ") = 'text'::regtype AND " + v[0] + " IS NULL AND " + v[i] + " IS NULL)"
 		value.WriteString(" WHEN " + match + " THEN " + v[i+1])
@@ -70,9 +93,6 @@ func caseSQL(v, e []string, _ Resolver) (string, string) {
 	}
 	if len(v)%2 == 0 {
 		value.WriteString(" ELSE " + v[len(v)-1])
-		failed.WriteString(" ELSE " + e[len(e)-1])
-	} else {
-		failed.WriteString(" ELSE false")
 	}
-	return value.String() + " END", failed.String() + " END"
+	return value.String() + " END", failed.String() + " ELSE false END"
 }

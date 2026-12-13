@@ -46,7 +46,7 @@ func mathSQL(name string, v []string, failed string) (string, string) {
 		}
 		return expr, guarded(failed, guard+" ELSE false END")
 	case "MOD":
-		return call("mod"), guarded(failed, v[1]+"=0")
+		return "CASE WHEN " + v[1] + "=0 THEN " + a + " ELSE " + call("mod") + " END", failed
 	case "SQRT", "LN", "LOG":
 		return call(name), guarded(failed, a+"<=0")
 	case "EXP":
