@@ -36,6 +36,10 @@ func Parse(text string) (*Query, error) {
 func (p *parser) query() (*Query, error) {
 	p.depth++
 	defer func() { p.depth-- }()
+	// The root query is depth 1. Finding F48-15.
+	if p.depth > maxSubqueryLevels+1 {
+		return nil, subqueryTooDeep()
+	}
 	// spec: soql-02
 	q := &Query{Pos: p.peek().Pos}
 	if err := p.expectKeyword("select"); err != nil {

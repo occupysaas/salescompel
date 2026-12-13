@@ -24,10 +24,27 @@ const (
 	// would be refused after parsing anyway; HAVING has no length limit of its
 	// own, so for HAVING this is a new limit. Finding F48-15.
 	maxNesting = maxWhereChars
+	// maxSubqueryLevels caps how many queries nest below the root query,
+	// child subqueries and semi-join subqueries alike, checked on entry to
+	// each query while parsing so the parser's stack stays bounded. Five
+	// is a bound no smaller than SOQL's five levels of parent-to-child
+	// relationship nesting (documented: Salesforce SOQL and SOSL Reference,
+	// "Relationship Queries"; whether its five count the root query is
+	// assumed not to matter here, so the bound errs on the generous side).
+	// The binder accepts one level today and refuses deeper ones with its
+	// own error, which this limit leaves in place. Finding F48-15.
+	maxSubqueryLevels = 5
 )
 
 func tooComplicated(msg string) error {
 	return contract.Invalid("QUERY_TOO_COMPLICATED", msg)
+}
+
+// subqueryTooDeep is MALFORMED_QUERY, the code the binder already returns
+// for nested subqueries, so a client sees the same code with or without
+// this limit (and FuzzParse's error contract holds).
+func subqueryTooDeep() error {
+	return malformed("subqueries are nested too deeply")
 }
 
 // checkTextLimits enforces source and WHERE clause length recorded by Parse.
