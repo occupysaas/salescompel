@@ -190,3 +190,51 @@ func TestLimitsUnicode(t *testing.T) {
 		t.Fatalf("%+v %v", c, p)
 	}
 }
+
+func TestVolatileFunctions(t *testing.T) {
+	for name, typ := range map[string]Type{"TODAY": TDate, "NOW": TDateTime} {
+		opts := Options{Type: typ, Formula: func(_, field string) (Definition, bool) {
+			return Definition{Source: name + "()", Type: typ}, field == "F"
+		}}
+		for _, src := range []string{name + "()", "F"} {
+			c, p := Compile(probeSnapshot(), "Probe__c", src, opts)
+			if len(p) > 0 || c.Type != typ || !c.Volatile {
+				t.Fatalf("%s: %+v %v", src, c, p)
+			}
+		}
+		p := Check(probeSnapshot(), "Probe__c", name+"(1)", opts)
+		if len(p) != 1 || p[0].Code != CodeWrongArgCount {
+			t.Fatalf("%s: %v", name, p)
+		}
+	}
+}
+
+func TestProblemSource(t *testing.T) {
+	for _, tc := range []struct {
+		src, code string
+		pos       Pos
+	}{
+		{"1 + ) + $User.X", CodeSyntax, Pos{1, 5}},
+		{"1 +\n $User.X", CodeUnsupportedFunction, Pos{2, 2}},
+		{"1 +\n Missing", CodeUnknownField, Pos{2, 2}},
+	} {
+		defs := map[string]string{"F": "G", "G": tc.src}
+		opts := Options{Type: TAny, Formula: func(_, field string) (Definition, bool) {
+			src, ok := defs[field]
+			return Definition{Source: src, Type: TAny}, ok
+		}}
+		for src, formula := range map[string]string{tc.src: "", "F": "Probe__c.G"} {
+			p := Check(probeSnapshot(), "Probe__c", src, opts)
+			if len(p) != 1 || p[0].Code != tc.code || p[0].Pos != tc.pos || p[0].Formula != formula {
+				t.Fatalf("%s (%s): %+v", src, tc.src, p)
+			}
+		}
+	}
+}
+
+func TestNullPlusText(t *testing.T) {
+	c, p := Compile(probeSnapshot(), "Probe__c", "NULL + 'text'", Options{Type: TAny})
+	if len(p) > 0 || c.Type != TText || c.Volatile {
+		t.Fatalf("%+v %v", c, p)
+	}
+}

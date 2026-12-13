@@ -48,7 +48,7 @@ func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checke
 	return &c.out, nil
 }
 func (c *checker) fail(pos Pos, code, msg string, args ...any) {
-	c.problem = &Problem{code, fmt.Sprintf(msg, args...), pos}
+	c.problem = &Problem{Code: code, Message: fmt.Sprintf(msg, args...), Pos: pos}
 }
 func grouped(n int) string {
 	s := fmt.Sprint(n)
@@ -74,10 +74,6 @@ func (c *checker) source(object string, path []metadata.Field, d Definition, dep
 			break
 		}
 		if tok.kind == invalid {
-			if tok.text == "Unexpected character" && len(l.rest) < len(d.Source) && d.Source[len(d.Source)-len(l.rest)-1] == '$' {
-				c.fail(tok.pos, CodeUnsupportedFunction, "Global references are not supported yet")
-				return nil, 0
-			}
 			break
 		}
 		f.index[tok.pos] = len(f.tokens)
@@ -225,7 +221,7 @@ func (f *frame) binary(op string, l, r *typedNode) Type {
 			f.operand(op, r, TNumber)
 			return l.typ
 		}
-		if op == "+" && l.typ == TText {
+		if op == "+" && (l.typ == TText || l.typ == TAny && r.typ == TText) {
 			want, result = TText, TText
 		}
 	}

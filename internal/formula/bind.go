@@ -3,6 +3,7 @@ package formula
 import (
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
+	"slices"
 	"strings"
 )
 
@@ -74,7 +75,7 @@ func (f *frame) inline(object string, pos Pos, t *typedNode, d Definition, width
 	key := object + "." + t.ref.Field.Name
 	for j, k := range f.stack {
 		if strings.EqualFold(k, key) {
-			chain := append(f.stack[j:], k)
+			chain := append(slices.Clone(f.stack[j:]), k)
 			f.fail(pos, CodeCycle, "Formula cannot use another formula field that directly or indirectly refers to itself. %s", strings.Join(chain, " -> "))
 			return
 		}
@@ -83,6 +84,9 @@ func (f *frame) inline(object string, pos Pos, t *typedNode, d Definition, width
 	child, size := f.source(object, t.ref.Path, d, depth+1)
 	f.stack = f.stack[:len(f.stack)-1]
 	if child == nil {
+		if f.problem.Formula == "" {
+			f.problem.Formula = key
+		}
 		return
 	}
 

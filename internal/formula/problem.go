@@ -8,6 +8,7 @@ const (
 type Problem struct {
 	Code, Message string
 	Pos           Pos
+	Formula       string // Object.Field containing Pos, or empty for the root formula.
 }
 
 const (

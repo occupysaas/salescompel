@@ -6,6 +6,7 @@ type tokenKind uint8
 
 const (
 	end tokenKind = iota
+	globalReference
 	invalid
 	number
 	quoted

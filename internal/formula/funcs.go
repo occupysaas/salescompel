@@ -11,8 +11,19 @@ type fn struct {
 	sql  func(vs, es []string, r Resolver) (v, e string)
 }
 
+func noArgs(name string, result Type) fn {
+	return fn{name: name, args: func(args []Type) (Type, error) {
+		if len(args) != 0 {
+			return TAny, countError(name, 0, len(args))
+		}
+		return result, nil
+	}}
+}
+
 var functions = map[string]fn{
-	"IF": {name: "IF", args: ifArgs}, "CASE": {name: "CASE", args: caseArgs}, "TEXT": {name: "TEXT", args: textArgs}, "ISPICKVAL": {name: "ISPICKVAL", args: pickArgs},
+	"TODAY": noArgs("TODAY", TDate),
+	"NOW":   noArgs("NOW", TDateTime),
+	"IF":    {name: "IF", args: ifArgs}, "CASE": {name: "CASE", args: caseArgs}, "TEXT": {name: "TEXT", args: textArgs}, "ISPICKVAL": {name: "ISPICKVAL", args: pickArgs},
 }
 var unsupported = map[string]bool{"VLOOKUP": true, "REGEX": true, "INCLUDES": true, "HYPERLINK": true, "IMAGE": true, "GEOLOCATION": true, "DISTANCE": true, "CURRENCYRATE": true, "TIMEVALUE": true, "PRIORVALUE": true, "ISCHANGED": true, "ISNEW": true, "GETSESSIONID": true}
 
