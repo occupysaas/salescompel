@@ -25,6 +25,7 @@ var cache = struct {
 }{entries: make(map[cacheKey]entry)}
 
 // Active returns field errors before page errors, each ordered by folded then exact name.
+// Active must not be called inside a transaction that writes the catalog.
 // Read through the caller's transaction even on a compile-cache hit: two
 // transactions can see different rows for a revision that hasn't committed.
 func Active(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, object string) ([]Compiled, error) {
@@ -61,10 +62,25 @@ func Active(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, object stri
 	}
 	compiled := append(fields, pages...)
 	cache.Lock()
+	for existing := range cache.entries {
+		if existing.tenant == key.tenant && existing.revision < key.revision {
+			delete(cache.entries, existing)
+		}
+	}
 	if len(cache.entries) >= 1000 {
 		clear(cache.entries)
 	}
 	cache.entries[key] = entry{rules, compiled}
 	cache.Unlock()
 	return slices.Clone(compiled), nil
+}
+
+func clearTenantCache(tenant string) {
+	cache.Lock()
+	defer cache.Unlock()
+	for key := range cache.entries {
+		if key.tenant == tenant {
+			delete(cache.entries, key)
+		}
+	}
 }

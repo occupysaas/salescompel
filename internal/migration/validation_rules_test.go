@@ -1,6 +1,10 @@
 package migration
 
-import "testing"
+import (
+	"salescompel/internal/mdapi"
+	"strings"
+	"testing"
+)
 
 func TestValidationRulesMigration(t *testing.T) {
 	p := testPool(t)
@@ -9,9 +13,19 @@ func TestValidationRulesMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('a'),('b')")
-	const doc = `<validationRules xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Limit</fullName><active>true</active><description>A &amp; B</description><errorConditionFormula>Name &lt;&gt; ""</errorConditionFormula><errorMessage>Required</errorMessage><errorDisplayField>Name</errorDisplayField></validationRules>`
-	for name, content := range map[string]string{"Limit": doc, "Broken": "<"} {
-		_, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('a','ValidationRule',$1,'path',$2,'digest','actor')`, "Account."+name, []byte(content))
+	const source = `<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><validationRules><fullName>Limit</fullName><active>true</active><description>A &amp; B</description><errorConditionFormula>Name &lt;&gt; ""</errorConditionFormula><errorMessage>Required</errorMessage><errorDisplayField>Name</errorDisplayField></validationRules></CustomObject>`
+	component := func(source string) string {
+		n, err := mdapi.ParseTree("objects/Account.object", []byte(source))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(n.Children[0].Marshal())
+	}
+	doc := component(source)
+	for name, content := range map[string]string{"Account.Limit": doc, "Account.LIMIT": doc, "Account.Broken": "<", "Account": doc, "Account.a.b": doc,
+		"Account.Invalid": component(strings.Replace(source, "<active>true", "<active>maybe", 1)),
+		"Account.Double":  component(strings.Replace(source, "</active>", "</active><active>true</active>", 1))} {
+		_, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('a','ValidationRule',$1,'path',$2,'digest','actor')`, name, []byte(content))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -20,11 +34,11 @@ func TestValidationRulesMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	if err := p.QueryRow(ctx, `SELECT active AND description='A & B' AND formula='Name <> ""' AND error_message='Required' AND error_display_field='Name' AND modified_by='actor' FROM sc_catalog.validation_rules WHERE tenant_id='a' AND object='Account' AND name='Limit'`).Scan(&ok); err != nil || !ok {
+	if err := p.QueryRow(ctx, `SELECT active AND description='A & B' AND formula='Name <> ""' AND error_message='Required' AND error_display_field='Name' AND modified_by='actor' FROM sc_catalog.validation_rules WHERE tenant_id='a' AND object='Account' AND name IN ('Limit','LIMIT')`).Scan(&ok); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	var left string
-	if err := p.QueryRow(ctx, "SELECT full_name FROM sc_setup.metadata_components").Scan(&left); err != nil || left != "Account.Broken" {
+	if err := p.QueryRow(ctx, `SELECT string_agg(full_name, ',' ORDER BY full_name COLLATE "C") FROM sc_setup.metadata_components`).Scan(&left); err != nil || (left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.LIMIT,Account.a.b" && left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.Limit,Account.a.b") {
 		t.Fatal(left, err)
 	}
 	tx, err := p.Begin(ctx)

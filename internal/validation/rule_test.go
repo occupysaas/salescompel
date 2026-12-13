@@ -86,10 +86,10 @@ func TestSaveListDelete(t *testing.T) {
 		t.Fatal(list, e)
 	}
 	got, e := Get(ctx, tx, s.Tenant, "ACCOUNT.limit")
-	if e != nil || got.Description != "changed" || got.Object != "Account" || got.DisplayField != "Name" || got.ModifiedBy != "actor" || got.ModifiedAt.IsZero() {
+	if e != nil || got.Name != "LIMIT" || got.Description != "changed" || got.Object != "Account" || got.DisplayField != "Name" || got.ModifiedBy != "actor" || got.ModifiedAt.IsZero() {
 		t.Fatal(got, e)
 	}
-	for _, change := range []func(*Rule){func(r *Rule) { r.Name = "Bad__Name" }, func(r *Rule) { r.Object = "Missing" }, func(r *Rule) { r.DisplayField = "Missing" }, func(r *Rule) { r.Message = strings.Repeat("x", 256) }, func(r *Rule) { r.Message = "" }} {
+	for _, change := range []func(*Rule){func(r *Rule) { r.Name = "Bad__Name" }, func(r *Rule) { r.Object = "Missing" }, func(r *Rule) { r.DisplayField = "Missing" }, func(r *Rule) { r.Message = strings.Repeat("x", 256) }, func(r *Rule) { r.Message = "" }, func(r *Rule) { r.Description = strings.Repeat("é", 1001) }, func(r *Rule) { r.Formula = strings.Repeat("é", 3901) }} {
 		bad := r
 		change(&bad)
 		if _, e := Save(ctx, tx, s, s.Tenant, "actor", bad); e == nil {
@@ -170,5 +170,48 @@ func TestReferencing(t *testing.T) {
 	a, e := Active(t.Context(), tx, s, "Account")
 	if e != nil || len(a) != 0 {
 		t.Fatal(a, e)
+	}
+}
+
+func TestValidationRuleNameOrder(t *testing.T) {
+	tx, s := ruleDB(t)
+	for _, name := range []string{"AB", "a_c", "b", "Zed"} {
+		r := sample()
+		r.Name = name
+		saveRule(t, tx, s, r)
+	}
+	rules, err := List(t.Context(), tx, s.Tenant, "Account")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, r := range rules {
+		names = append(names, r.Name)
+	}
+	if strings.Join(names, ",") != "a_c,AB,b,Zed" {
+		t.Fatal(names)
+	}
+}
+func TestValidationRelationshipReferences(t *testing.T) {
+	tx, s := ruleDB(t)
+	rel := "Account"
+	number := metadata.Field{Name: "Foo__c", Column: "foo", Options: metadata.Options{Kind: fieldtype.Number}}
+	s.Objects[0].Fields = append(s.Objects[0].Fields, number)
+	s.Objects = append(s.Objects, metadata.Object{Name: "Contact", Fields: []metadata.Field{number, s.Objects[0].Fields[0], {Name: "AccountId", Column: "account_id", RelationshipName: &rel, ReferenceTo: []string{"Account"}, Options: metadata.Options{Kind: fieldtype.Lookup}}}})
+	for name, src := range map[string]string{"Parent": "Account.Foo__c > 0", "ParentName": `Account.Name = "x"`, "Broken": "Bogus(Account.Name)"} {
+		r := sample()
+		r.Object = "Contact"
+		r.Name = name
+		r.Formula = src
+		p, e := Save(t.Context(), tx, s, s.Tenant, "actor", r)
+		if e != nil || (len(p) > 0) != (name == "Broken") {
+			t.Fatal(name, p, e)
+		}
+	}
+	for _, tc := range [][3]string{{"Account", "Foo__c", "Contact.Parent"}, {"Contact", "Foo__c", ""}, {"Account", "Name", "Contact.Broken,Contact.ParentName"}, {"Contact", "Name", "Contact.Broken"}, {"Contact", "AccountId", "Contact.Parent,Contact.ParentName"}} {
+		got, e := Referencing(t.Context(), tx, s, tc[0], tc[1])
+		if e != nil || strings.Join(got, ",") != tc[2] {
+			t.Errorf("%v: got %v, %v", tc, got, e)
+		}
 	}
 }

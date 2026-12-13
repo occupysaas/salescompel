@@ -16,41 +16,76 @@ func Check(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem
 
 var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 
-func references(snap *metadata.Snapshot, r Rule, field string) bool {
-	c, p := Check(snap, r)
-	if len(p) > 0 {
-		for _, token := range identifier.FindAllString(r.Formula, -1) {
-			if strings.EqualFold(token, field) {
-				return true
-			}
+// Uncompiled rules have no bound reads. As a best effort, scan same-object
+// identifiers and qualified names whose relationship can reach the target.
+func textReferences(snap *metadata.Snapshot, r Rule, object, field string) bool {
+	tokens := identifier.FindAllStringIndex(r.Formula, -1)
+	for i, token := range tokens {
+		if !strings.EqualFold(r.Formula[token[0]:token[1]], field) {
+			continue
 		}
-		return false
-	}
-	for _, read := range c.Reads {
-		if strings.EqualFold(read.Field.Name, field) {
+		if strings.EqualFold(r.Object, object) {
 			return true
 		}
-		for _, f := range read.Path {
-			if strings.EqualFold(f.Name, field) {
+		if i == 0 {
+			continue
+		}
+		prev := tokens[i-1]
+		if strings.TrimSpace(r.Formula[prev[1]:token[0]]) != "." {
+			continue
+		}
+		rel := r.Formula[prev[0]:prev[1]]
+		for _, obj := range snap.Objects {
+			for _, f := range obj.Fields {
+				if f.RelationshipName == nil || !strings.EqualFold(*f.RelationshipName, rel) {
+					continue
+				}
+				for _, target := range f.ReferenceTo {
+					if strings.EqualFold(target, object) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
+	c, p := Check(snap, r)
+	if len(p) > 0 {
+		return textReferences(snap, r, object, field)
+	}
+	matches := func(owner, name string) bool {
+		return strings.EqualFold(owner, object) && strings.EqualFold(name, field)
+	}
+	for _, read := range c.Reads {
+		owner := r.Object
+		for _, hop := range read.Path {
+			if matches(owner, hop.Name) {
 				return true
 			}
+			owner = hop.ReferenceTo[0]
+		}
+		if matches(owner, read.Field.Name) {
+			return true
 		}
 	}
 	for _, f := range c.Prior {
-		if strings.EqualFold(f.Name, field) {
+		if matches(r.Object, f.Name) {
 			return true
 		}
 	}
 	return false
 }
 func Referencing(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, object, field string) ([]string, error) {
-	rules, err := List(ctx, tx, snap.Tenant, object)
+	rules, err := List(ctx, tx, snap.Tenant, "")
 	if err != nil {
 		return nil, err
 	}
 	var names []string
 	for _, r := range rules {
-		if references(snap, r, field) {
+		if references(snap, r, object, field) {
 			names = append(names, r.FullName())
 		}
 	}
