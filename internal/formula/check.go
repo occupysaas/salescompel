@@ -2,8 +2,9 @@ package formula
 
 import (
 	"fmt"
-	"salescompel/internal/metadata"
 	"unicode/utf8"
+
+	"salescompel/internal/metadata"
 )
 
 type checker struct {
@@ -40,6 +41,7 @@ func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checke
 	if c.problem != nil {
 		return nil, []Problem{*c.problem}
 	}
+	c.out.Object = object
 	c.out.Type = root.typ
 	c.out.root = root
 	c.out.Size = size
