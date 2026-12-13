@@ -89,4 +89,6 @@ deploys `{status, success, componentFailures}`), `captured`, and optionally
 
 `state.json` also lists Bulk job ids from the moment a job is created.
 `cleanup.py` deletes the rows each job inserted (from its successful
-results) and then the job.
+results) and then the job. A job leaves the state file only after both
+succeed; if a download or delete fails, cleanup exits non-zero and keeps
+the job tracked, so running it again finishes the work.

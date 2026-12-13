@@ -51,7 +51,7 @@ st, job = c.rest("POST", JOBS, {"object": C, "operation": "insert", "contentType
                                 "lineEnding": "LF", "columnDelimiter": "COMMA"})
 assert st == 200, (st, job)
 jid = job["id"]
-c.track("jobs", jid)  # cleanup.py deletes the job and any rows it inserted
+c.track("jobs", jid)  # kept until cleanup.py has deleted its rows and the job
 st, up = c.rest("PUT", JOBS + "/" + jid + "/batches", content_type="text/csv", raw_body=CSV)
 assert st == 201, (st, up)
 st, _ = c.rest("PATCH", JOBS + "/" + jid, {"state": "UploadComplete"})
@@ -63,8 +63,11 @@ for _ in range(120):
     time.sleep(5)
 st_f, failed = c.rest("GET", JOBS + "/" + jid + "/failedResults")
 st_s, succeeded = c.rest("GET", JOBS + "/" + jid + "/successfulResults")
-for r in csv.DictReader(io.StringIO(succeeded or "")):
-    c.track("records", [C, r["sf__Id"]])
+if st_s == 200 and isinstance(succeeded, str):
+    for r in csv.DictReader(io.StringIO(succeeded)):
+        c.track("records", [C, r["sf__Id"]])
+else:
+    print("successfulResults download failed (%s); the job stays tracked for cleanup.py" % st_s)
 keep = ("object", "operation", "state", "numberRecordsProcessed", "numberRecordsFailed",
         "contentType", "lineEnding", "columnDelimiter")
 c.capture("bulk-insert-two-failing", C, v,

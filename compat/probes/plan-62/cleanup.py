@@ -5,27 +5,57 @@ import csv
 import io
 import json
 import subprocess
+import time
 
 import common as c
 
 JOBS = "/services/data/%s/jobs/ingest/" % c.API
 
 # Bulk jobs first: a job may have inserted rows the probe never tracked (if
-# it stopped before downloading results). Delete those rows, then the job.
-for jid in list(c.load_state()["jobs"]):
+# it stopped before downloading results). A job stays in the state file, and
+# is not deleted, until its successful results were downloaded and every row
+# listed there was deleted. Any failure stops here with a non-zero exit and
+# leaves the job tracked, so a rerun can finish.
+FINAL = ("JobComplete", "Failed", "Aborted")
+
+
+def reconcile(jid):
     st, info = c.rest("GET", JOBS + jid)
     if st == 404:
-        c.untrack("jobs", jid)
-        continue
-    if info.get("state") in ("Open", "UploadComplete", "InProgress"):
+        return  # already gone
+    if st != 200 or not isinstance(info, dict):
+        raise SystemExit("job %s: status read failed (%s); job kept, rerun cleanup" % (jid, st))
+    if info.get("state") not in FINAL:
         c.rest("PATCH", JOBS + jid, {"state": "Aborted"})
+        for _ in range(60):
+            time.sleep(5)
+            st, info = c.rest("GET", JOBS + jid)
+            if st == 200 and info.get("state") in FINAL:
+                break
+        else:
+            raise SystemExit("job %s: not finished; job kept, rerun cleanup" % jid)
     st, ok_csv = c.rest("GET", JOBS + jid + "/successfulResults")
-    if st == 200 and isinstance(ok_csv, str):
-        for r in csv.DictReader(io.StringIO(ok_csv)):
-            c.track("records", [info.get("object", "Contact"), r["sf__Id"]])
+    if st != 200 or not isinstance(ok_csv, str):
+        raise SystemExit("job %s: successfulResults download failed (%s); job kept, rerun cleanup"
+                         % (jid, st))
+    obj = info.get("object") or "Contact"
+    for r in csv.DictReader(io.StringIO(ok_csv)):
+        if r.get("sf__Id"):
+            c.track("records", [obj, r["sf__Id"]])
+            c.delete(obj, r["sf__Id"])  # raises on failure; the job stays tracked
     st, _ = c.rest("DELETE", JOBS + jid)
     if st not in (204, 404):
-        raise SystemExit("could not delete job %s: %s" % (jid, st))
+        raise SystemExit("job %s: delete failed (%s); rows removed, job kept, rerun cleanup"
+                         % (jid, st))
+
+
+for jid in list(c.load_state()["jobs"]):
+    try:
+        reconcile(jid)
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 - report and keep the job tracked
+        raise SystemExit("job %s: %s; job kept, rerun cleanup" % (jid, e))
     c.untrack("jobs", jid)
 
 s = c.load_state()
