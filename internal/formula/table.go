@@ -2,19 +2,25 @@ package formula
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
 )
 
+var rootIdentifier = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+var resolverID atomic.Uint64
+
 // TableResolver resolves live-table columns and tenant-scoped parent joins.
-// Snapshot supplies tenant-specific table names. Without it, standard objects
-// can still be resolved.
+// Share one resolver per query to reuse joins and allocate bind parameters.
 type TableResolver struct {
-	Snapshot *metadata.Snapshot
+	snap     *metadata.Snapshot
+	prefix   string
+	err      error
 	root     string
 	aliases  map[string]string
 	joins    strings.Builder
@@ -24,11 +30,22 @@ type TableResolver struct {
 	zone     *time.Location
 }
 
-func NewTableResolver(root string, now time.Time, zone *time.Location, firstArg int) *TableResolver {
+// NewTableResolver requires a snapshot and a plain lowercase root identifier.
+// Column reports configuration errors.
+func NewTableResolver(snap *metadata.Snapshot, root string, now time.Time, zone *time.Location, firstArg int) *TableResolver {
 	if zone == nil {
 		zone = time.UTC
 	}
-	return &TableResolver{root: root, now: now, zone: zone, firstArg: firstArg, aliases: make(map[string]string)}
+	r := &TableResolver{snap: snap, root: root, now: now, zone: zone, firstArg: firstArg, aliases: make(map[string]string)}
+	switch {
+	case snap == nil:
+		r.err = fmt.Errorf("table resolver requires a snapshot")
+	case !rootIdentifier.MatchString(root):
+		r.err = fmt.Errorf("invalid root alias %q", root)
+	default:
+		r.prefix = fmt.Sprintf("%.24s_j%d_", root, resolverID.Add(1))
+	}
+	return r
 }
 func (t *TableResolver) Joins() string { return t.joins.String() }
 func (t *TableResolver) Args() []any   { return t.args }
@@ -40,7 +57,10 @@ func (t *TableResolver) Arg(v any) string {
 func (t *TableResolver) Now() string  { return t.Arg(t.now) + "::timestamptz" }
 func (t *TableResolver) Zone() string { return t.Arg(t.zone.String()) + "::text" }
 func (t *TableResolver) Column(path []metadata.Field, f metadata.Field) (string, error) {
-	root := pgx.Identifier{t.root}.Sanitize()
+	if t.err != nil {
+		return "", t.err
+	}
+	root := t.root
 	prev := root
 	key := ""
 	for _, step := range path {
@@ -52,17 +72,11 @@ func (t *TableResolver) Column(path []metadata.Field, f metadata.Field) (string,
 		if len(step.ReferenceTo) != 1 {
 			return "", fmt.Errorf("ambiguous relationship %s", step.Name)
 		}
-		if t.Snapshot == nil {
-			t.Snapshot = &metadata.Snapshot{Objects: metadata.StandardObjects()}
-		}
-		obj, err := t.Snapshot.Object(step.ReferenceTo[0])
+		obj, err := t.snap.Object(step.ReferenceTo[0])
 		if err != nil {
 			return "", fmt.Errorf("relationship %s: %w", step.Name, err)
 		}
-		alias := "p" + strconv.Itoa(len(t.aliases)+1)
-		if alias == t.root {
-			alias = "p_" + alias
-		}
+		alias := t.prefix + strconv.Itoa(len(t.aliases)+1)
 		fmt.Fprintf(&t.joins, " LEFT JOIN %s AS %s ON %s.tenant_id = %s.tenant_id AND %s.id = %s.%s", obj.TableSQL(), alias, alias, root, alias, prev, pgx.Identifier{step.Column}.Sanitize())
 		t.aliases[key] = alias
 		prev = alias

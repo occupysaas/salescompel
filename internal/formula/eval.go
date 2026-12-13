@@ -3,6 +3,7 @@ package formula
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,9 @@ type Result struct {
 
 // Eval evaluates transient root rows in the caller's transaction.
 func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, object string, env Env, rows []map[string]any) ([]Result, error) {
+	if c != nil && !strings.EqualFold(c.Object, object) {
+		return nil, fmt.Errorf("formula compiled for %s, cannot evaluate on %s", c.Object, object)
+	}
 	if len(rows) == 0 {
 		return []Result{}, nil
 	}
@@ -32,28 +36,33 @@ func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, o
 	}
 	fields := evalFields(c)
 	// Validate all input before running even the first batch.
-	types := make(map[string]Type, len(obj.Fields))
-	for _, f := range obj.Fields {
-		if typ, ok := fieldTypes[f.Kind()]; ok {
-			types[f.Name] = typ
-		}
-	}
+	normalized := make([]map[string]*string, len(rows))
 	for i, row := range rows {
+		cells := make(map[string]*string, len(row))
 		for name, v := range row {
-			if typ, known := types[name]; known && !validCell(typ, v) {
-				return nil, fmt.Errorf("row %d field %s: unexpected %T", i, name, v)
+			for _, f := range obj.Fields {
+				if !strings.EqualFold(name, f.Name) {
+					continue
+				}
+				if typ, known := fieldTypes[f.Kind()]; known {
+					if _, duplicate := cells[f.Name]; duplicate {
+						return nil, fmt.Errorf("row %d field %s supplied twice", i, f.Name)
+					}
+					cell, ok := cellText(typ, v)
+					if !ok {
+						return nil, fmt.Errorf("row %d field %s: invalid value", i, f.Name)
+					}
+					cells[f.Name] = cell
+				}
+				break
 			}
 		}
+		normalized[i] = cells
 	}
-	r := NewTableResolver("r", env.Now, env.Zone, 1)
-	r.Snapshot = snap
+	r := NewTableResolver(snap, "r", env.Now, env.Zone, 1)
 	expr, err := c.SQL(r)
 	if err != nil {
 		return nil, err
-	}
-	cols := []string{"ord", "tenant_id"}
-	for _, f := range fields {
-		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
 	}
 	value := "(x).v"
 	switch c.Type {
@@ -63,26 +72,9 @@ func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, o
 		value = "to_char((x).v,'YYYY-MM-DD')"
 	}
 	results := make([]Result, 0, len(rows))
-	for batch := range slices.Chunk(rows, 500) {
-		args := slices.Clone(r.Args())
-		tuples := make([]string, len(batch))
-		bind := func(v any, typ string) string {
-			args = append(args, v)
-			return "$" + strconv.Itoa(len(args)) + "::" + typ
-		}
-		for i, row := range batch {
-			cells := []string{bind(i, "integer"), bind(snap.Tenant, "text")}
-			for _, f := range fields {
-				typ := fieldTypes[f.Kind()]
-				v := row[f.Name]
-				if dt, ok := v.(time.Time); ok && typ == TDate {
-					v = dt.Format(time.DateOnly)
-				}
-				cells = append(cells, bind(v, scalarTypes[typ]))
-			}
-			tuples[i] = "(" + strings.Join(cells, ",") + ")"
-		}
-		query := "SELECT " + value + ",(x).e FROM (SELECT r.ord," + expr + " AS x FROM (VALUES " + strings.Join(tuples, ",") + ") AS r(" + strings.Join(cols, ",") + ")" + r.Joins() + " OFFSET 0) q ORDER BY ord"
+	for batch := range slices.Chunk(normalized, 500) {
+		source, args := batchSource(r.Args(), snap.Tenant, fields, batch)
+		query := "SELECT " + value + ",(x).e FROM (SELECT r.ord," + expr + " AS x FROM " + source + r.Joins() + " OFFSET 0) q ORDER BY ord"
 		data, err := tx.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 		if err != nil {
 			return nil, err
@@ -118,17 +110,78 @@ func evalFields(c *Checked) []metadata.Field {
 	return fields
 }
 
-func validCell(typ Type, v any) bool {
-	switch v.(type) {
-	case nil:
-		return true
-	case string:
-		return typ != TBool
-	case bool:
-		return typ == TBool
-	case time.Time:
-		return typ == TDate || typ == TDateTime
-	default:
-		return false
+// batchSource binds one array per field. The ordinal array also drives batches
+// for constant expressions that read no fields.
+func batchSource(initial []any, tenant string, fields []metadata.Field, rows []map[string]*string) (string, []any) {
+	args := append(slices.Clone(initial), tenant)
+	tenantArg := fmt.Sprintf("$%d::text", len(args))
+	ord := make([]int32, len(rows))
+	for i := range ord {
+		ord[i] = int32(i)
 	}
+	args = append(args, ord)
+	arrays := []string{fmt.Sprintf("$%d::integer[]", len(args))}
+	cols := []string{"ord"}
+	for _, f := range fields {
+		values := make([]*string, len(rows))
+		for i, row := range rows {
+			values[i] = row[f.Name]
+		}
+		args = append(args, values)
+		arrays = append(arrays, fmt.Sprintf("$%d::text[]::%s[]", len(args), scalarTypes[fieldTypes[f.Kind()]]))
+		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
+	}
+	return "(SELECT " + tenantArg + " AS tenant_id,u.* FROM unnest(" + strings.Join(arrays, ",") + ") AS u(" + strings.Join(cols, ",") + ")) AS r", args
+}
+
+var decimalCell = regexp.MustCompile(`^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$`)
+
+func cellText(typ Type, value any) (*string, bool) {
+	var text string
+	switch v := value.(type) {
+	case nil:
+		return nil, true
+	case string:
+		text = v
+		switch typ {
+		case TNumber:
+			if !decimalCell.MatchString(v) {
+				return nil, false
+			}
+		case TDate:
+			d, err := time.Parse(time.DateOnly, v)
+			if err != nil || d.Year() == 0 {
+				return nil, false
+			}
+		case TDateTime:
+			dt, err := time.Parse(time.RFC3339Nano, v)
+			if err != nil {
+				return nil, false
+			}
+			return cellText(typ, dt)
+		case TBool:
+			return nil, false
+		}
+	case bool:
+		if typ != TBool {
+			return nil, false
+		}
+		text = strconv.FormatBool(v)
+	case time.Time:
+		switch typ {
+		case TDate:
+			text = v.Format(time.DateOnly)
+		case TDateTime:
+			v = v.UTC()
+			text = v.Format(time.RFC3339Nano)
+		default:
+			return nil, false
+		}
+		if v.Year() < 1 || v.Year() > 9999 {
+			return nil, false
+		}
+	default:
+		return nil, false
+	}
+	return &text, true
 }

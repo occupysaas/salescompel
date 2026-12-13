@@ -60,6 +60,7 @@ type FieldRef struct {
 	Field metadata.Field
 }
 type Checked struct {
+	Object   string
 	Type     Type
 	Reads    []FieldRef
 	Spans    []string
