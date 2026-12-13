@@ -51,6 +51,8 @@ func (l *lexer) next() token {
 	}
 	r := l.take()
 	switch {
+	case r == '$':
+		return token{globalReference, "$", pos}
 	case nameStart(r):
 		for nameStart(l.peek()) || digit(l.peek()) {
 			l.take()

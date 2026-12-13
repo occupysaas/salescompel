@@ -33,7 +33,12 @@ func (p *parser) syntax(msg string) Node {
 	if p.tok.kind == invalid {
 		msg = p.tok.text
 	}
-	p.problems = []Problem{{CodeSyntax, "Syntax error. " + msg, p.tok.pos}}
+	problem := Problem{Code: CodeSyntax, Message: "Syntax error. " + msg, Pos: p.tok.pos}
+	if p.tok.kind == globalReference {
+		problem.Code = CodeUnsupportedFunction
+		problem.Message = "Global references are not supported yet"
+	}
+	p.problems = []Problem{problem}
 	return nil
 }
 func (p *parser) consume(mark string) bool {
@@ -48,7 +53,7 @@ func (p *parser) canNest(depth int) bool {
 	if depth < maxDepth {
 		return true
 	}
-	p.problems = []Problem{{CodeTooComplex, "Formula nesting exceeds 64", p.tok.pos}}
+	p.problems = []Problem{{Code: CodeTooComplex, Message: "Formula nesting exceeds 64", Pos: p.tok.pos}}
 	return false
 }
 func (p *parser) expr(min, depth int) Node {
