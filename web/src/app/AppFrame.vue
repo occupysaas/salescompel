@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, computed } from "vue";
+import { ref, watch, nextTick, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { t, languages } from "../i18n";
 import { usePreferencesStore, type Theme } from "../stores/preferences";
@@ -10,12 +10,15 @@ import LoadingSpinner from "./LoadingSpinner.vue";
 import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
-import { navigation as inventory, liveNavigation } from "./navigation";
+import { navigation as inventory, liveNavigation, setupNavigation } from "./navigation";
+import { setupAllowed, checkSetupAccess } from "../setup/setup-access";
 import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
 const route = useRoute(),
   router = useRouter();
 const navigation = computed(() => liveNavigation(inventory, objects.value));
+const setupItem = computed(() => setupNavigation(setupAllowed.value));
+onMounted(() => { void checkSetupAccess(); });
 // The page stays mounted under any modal routes; modals render after it.
 const page = computed(() => (layers.value ? pageRoute.value : route));
 const modalRoutes = computed(() =>
@@ -141,6 +144,7 @@ async function logout() {
               :key="item.key"
               :item="item"
             />
+            <NavItem v-if="setupItem" :item="setupItem" />
           </ul>
         </nav>
         <div class="p-sidebar-bottom"><RouterLink to="/recycle-bin">{{ t("nav.recycleBin") }}</RouterLink><button @click="logout">{{ t("app.signOut") }}</button></div>
