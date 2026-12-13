@@ -12,7 +12,7 @@ Success looks like this: someone writes "Close Date is required when Stage is Cl
 
 ## Goals
 
-1. Active rules run on every create and update that goes through the record service: REST, Composite, Collections, Bulk, the app, and Metadata-driven loads. That includes objects with no record hook.
+1. Active rules run on every create and update a user makes through the record service: REST, Composite, Collections, Bulk and the app. That includes objects with no record hook. `salescompel load` follows "Data loads" below. ("Metadata-driven loads" in the brief means that loader.)
 2. `ISNEW()`, `ISCHANGED(field)` and `PRIORVALUE(field)`, which only make sense on a write.
 3. Failures use Salesforce's `FIELD_CUSTOM_VALIDATION_EXCEPTION`, with the rule's message and its error location: the top of the page, or a named field.
 4. Partial success and all-or-none behave as documented when a rule fails some rows.
@@ -69,9 +69,24 @@ Rules move from stored XML text into a catalog table, `sc_setup.validation_rules
 
 The catalog snapshot (`metadata.Snapshot`) carries each object's active, accepted rules, compiled once per snapshot and not per write.
 
+**Catalog changes (my call, following Salesforce):** deleting a field that any rule references, or changing its type in a way that breaks the rule, is refused with an error naming the rules. This applies to active and inactive rules alike. Renames update nothing automatically, because SalesCompel field API names don't change. The compile in the snapshot is the authority on whether a rule is enforced. The table's `accepted` column is a cache for listing, refreshed whenever the object's catalog changes and when the engine's function set grows. If the two disagree, the snapshot compile wins, and the page shows the refusal.
+
+**Deploy and retrieve (my call, following Salesforce):** deploying a CustomObject is additive for rules. A rule left out of its `validationRules` is kept, and only destructive changes (or the page) delete it. Retrieve returns every rule in the table for the requested objects, including rules created on the page for standard objects that never had stored XML.
+
 **Why a table and not the existing XML:** the admin page edits rules, and retrieve must return those edits. One source of truth means deploy writes the table, retrieve regenerates the `validationRules` children from it, and the page edits it. The stored XML index in `sc_setup.metadata_components` stops holding `ValidationRule` children. A migration copies the existing stored rules into the table, re-checks them, and keeps the ones the engine refuses as inactive-with-reason. Their `active` flag is preserved, so they come back when a later plan makes them valid.
 
 ### When rules run
+
+**Which writes run rules (my call, following Salesforce):**
+- **They run on:** user-initiated creates and updates of business objects, meaning standard sales objects and custom objects.
+- **They don't run on** writes the system makes on its own:
+  - lead convert's own update of the Lead;
+  - quote sync's mirrored line and opportunity updates;
+  - roll-up and total recalculations (`Opportunity.Amount`, campaign totals);
+  - undelete;
+  - setup objects (User, Group, PermissionSet, CurrencyType and the like).
+- **Lead convert:** the Account, Contact and Opportunity it creates skip rules too. Salesforce's default is "Require Validation for Converted Leads" off. A gap records the missing org setting.
+- **Where the check lives:** in `create` and `update` (the hooked and plain paths), not inside `insertRecord`/`updateRecord`, so the internal callers above stay exempt. A test lists each exempt path, so a new caller has to choose.
 
 Rules run in the record service's write path, after:
 
@@ -86,7 +101,11 @@ The row passed to `formula.Eval`:
 - **Update:** the current row, read with the lock the update already takes, overlaid with the change and the hook-added values.
 - **Related-record fields** (`Account.Industry`) are read through the engine's joins, ignoring sharing (D60-06).
 
-All the object's active rules run in one query: one column per rule, and a row fails if any rule's value is `true`. A runtime error in a rule (the engine's error flag) is a failure with a fixed message, unless Task 1 observes otherwise.
+All the object's active rules run in one query: one column per rule, and a row fails if any rule's value is `true`. **This extends Plan 60's engine (my call):**
+- an `EvalAll` that takes several `*Checked` for one object;
+- it accepts the records package's `database` interface (savepoints and nested transactions) as well as `pgx.Tx`.
+
+The engine is SalesCompel's own, and Plan 61 needs the same thing. A runtime error in a rule (the engine's error flag) is a failure with a fixed message, unless Task 1 observes otherwise.
 
 ### `ISNEW`, `ISCHANGED`, `PRIORVALUE`
 
@@ -110,7 +129,7 @@ Elsewhere, such as formula fields and the dry run's stored-record test, `ISNEW` 
 - **Default: rules don't run.** The loader replays an export as the truth (Plan 45), and old records can break today's rules.
 - **Flag:** `--validation-rules=run` turns them on, and failing rows are reported like any other refused row.
 - **Load guide:** says so, and points to the dry run's per-rule counts.
-- **Hook interface:** this fits the Plan 45 hook contract as `LoadSkip`, with the flag overriding it.
+- **Where the flag lives:** it is load-wide and carried on `Principal` next to `Load` (my call), not on a per-object hook.
 
 ### Dry run
 
@@ -123,7 +142,7 @@ For each `ValidationRule` in the metadata:
 
 ### Admin page (first Setup page in the app)
 
-A Setup area reached from the app's navigation, visible to users with the Customize Application permission. The builder confirms the permission name in `internal/policy`.
+A Setup area reached from the app's navigation. **Who can manage rules (my call):** users with Modify All Data, the closest existing system permission. `internal/policy` has no Customize Application. A gap records adding it, which means a migration, permission-set and profile deploy and retrieve, and describe output. That is outside this short plan.
 
 ```
 Setup › Objects › Opportunity › Validation rules
@@ -150,7 +169,7 @@ Edit rule
 ```
 
 - **Syntax check:** runs on a short debounce through a check endpoint, which compiles without saving.
-- **Test against records:** evaluates the rule over the object's stored rows with `TableResolver` in a read-only transaction, in pages. It returns the total, the failing count, and up to 20 links to failing records, and runs under a time limit. `ISCHANGED` and `PRIORVALUE` can't be tested this way, and the page says so.
+- **Test against records:** evaluates the rule over the object's stored rows with `TableResolver` in a read-only transaction, in pages. **It counts and links only records the admin can see (my call),** using the same sharing filter as list views. That way the test can't reveal records that are hidden from them. Related-field reads inside the formula still ignore sharing (D60-06), as at save time. It returns the total, the failing count, and up to 20 links to failing records, and runs under a time limit. `ISCHANGED` and `PRIORVALUE` can't be tested this way, and the page says so.
 - **Save:** goes through the same storage path as deploy, so retrieve returns page edits.
 
 The endpoints follow the app's existing internal API conventions. The builder picks the paths in the plan.
