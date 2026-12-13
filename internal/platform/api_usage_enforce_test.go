@@ -190,3 +190,42 @@ func TestUncountableRequestRefused(t *testing.T) {
 		return nil
 	})
 }
+
+// A user without API access is refused before the request is counted, so
+// such a user can't use up the tenant's allowance (review of #127).
+func TestAPIDisabledNotCharged(t *testing.T) {
+	f := newReadFixture(t)
+	f.profile("Minimum Access")
+	withinOneDay(f, func() error {
+		f.allow(1)
+		for range 3 {
+			w := f.bearer(apiBase + "limits")
+			if e := expect("REST", w, 403, 0, 1); e != nil || !strings.Contains(w.Body.String(), "API_CURRENTLY_DISABLED") {
+				return fmt.Errorf("%v %s", e, w.Body)
+			}
+			for path, fault := range map[string]string{"/services/Soap/u/65.0": "API_CURRENTLY_DISABLED", "/services/Soap/m/65.0": "INSUFFICIENT_ACCESS"} {
+				w = soapNothing(f, path, soapEntryPoints[path])
+				if e := expect(path, w, 500, 0, 1); e != nil || !strings.Contains(w.Body.String(), fault) {
+					return fmt.Errorf("%v %s", e, w.Body)
+				}
+			}
+		}
+		var used int
+		f.sqlScan(&used, "SELECT coalesce(sum(requests),0)::int FROM sc_setup.api_usage WHERE tenant_id=$1", f.tenant)
+		if used != 0 {
+			return fmt.Errorf("%d requests counted", used)
+		}
+		return nil
+	})
+	// A user with API access is counted on the Metadata endpoint also when
+	// the rest of its access check refuses.
+	f.profile("Standard User")
+	withinOneDay(f, func() error {
+		f.allow(5)
+		w := soapNothing(f, "/services/Soap/m/65.0", soapEntryPoints["/services/Soap/m/65.0"])
+		if e := expect("metadata", w, 500, 1, 5); e != nil || !strings.Contains(w.Body.String(), "INSUFFICIENT_ACCESS") {
+			return fmt.Errorf("%v %s", e, w.Body)
+		}
+		return nil
+	})
+}

@@ -187,12 +187,14 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") {
-			if refused := chargeRequests(ctx, s, p, w, 1); refused != nil {
-				writeError(w, refused)
-				return
-			}
+			// Before the charge: a user without API access can't use up
+			// the tenant's allowance.
 			if e := requireAPIEnabled(p, r); e != nil {
 				writeError(w, e)
+				return
+			}
+			if refused := chargeRequests(ctx, s, p, w, 1); refused != nil {
+				writeError(w, refused)
 				return
 			}
 		}

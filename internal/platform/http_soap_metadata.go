@@ -89,6 +89,13 @@ func serveSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Request) {
 		invalidSession()
 		return
 	}
+	// API Enabled comes before the charge, as on the REST routes: a user
+	// without API access can't use up the tenant's allowance. The rest of
+	// the access check stays behind it, so a user with API access is counted.
+	if !p.Perms.System().APIEnabled {
+		writeFault(w, "sf:INSUFFICIENT_ACCESS", "Insufficient access to the Metadata API")
+		return
+	}
 	if refused := chargeRequests(r.Context(), s, p, w, 1); refused != nil {
 		writeFault(w, "sf:"+refused.Code, refused.Message)
 		return
