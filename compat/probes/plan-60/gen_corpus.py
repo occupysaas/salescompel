@@ -5,12 +5,17 @@
 import json, re, sys, decimal, importlib
 import cases
 OUT = sys.argv[1]
-S = json.load(open('state.json'))
+def load(path):
+    try:
+        with open(path) as fh: return json.load(fh)
+    except FileNotFoundError:
+        raise SystemExit('missing capture ' + path + ': run the probe step that writes it first')
+S = load('state.json')
 st, inputs = S['done'], S['inputs']
-disc = json.load(open('disc_state.json'))['done']
 _missing = [c['group'] + ':' + c['id'] for c in cases.C if c['group'] + ':' + c['id'] not in st]
 if _missing: raise SystemExit('probe run incomplete, missing from state.json: ' + ', '.join(_missing))
-tok = json.load(open('tokyo_state.json'))['done']
+disc = load('disc_state.json')['done']
+tok = load('tokyo_state.json')['done']
 INPUT_FIELDS = ['Num__c', 'Cur__c', 'Pct__c', 'Text__c', 'Date__c', 'DateTime__c', 'Check__c', 'Pick__c']
 EXCLUDE = {'math:div-third-s17', 'errors:exp-huge', 'date:text-today', 'date:text-now'}
 Z = 'BlankAsZero'
@@ -90,7 +95,7 @@ for c in cases.C:
             if tv != d['values'][rec] or c['group'] == 'date':
                 groups[c['group']].append(case(c, key, rec, tv, 'Asia/Tokyo', '-tokyo', tok[key]['captured']))
 # precedence cases observed on an Account formula field (fix round 1)
-for cid, r in json.load(open('phase2/p4_precedence.json')).items():
+for cid, r in load('phase2/p4_precedence.json').items():
     groups['logic'].append({'id': 'logic-' + cid, 'source': r['source'], 'type': 'Number', 'scale': r['scale'], 'blanks': Z,
                             'tz': 'America/Los_Angeles', 'inputs': {}, 'want': {'value': num(r['value'], r['scale'])},
                             'evidence': 'observed', 'captured': r['captured'], 'probe_host': 'Account'})
@@ -107,7 +112,7 @@ def norm(m): return re.sub(r'\b(Contact|Account)\.(F\d{3}__c)', r'SC_Formula_Pro
 RENAME = {'too-big-own-140': 'too-long-expression', 'syntax-line2': 'unknown-field-line2',
           'syntax-line3-col': 'syntax-missing-paren-multiline'}
 plist = []   # (case dict, failure dict, captured, host)
-p2 = json.load(open('phase2/p2_problems.json'))
+p2 = load('phase2/p2_problems.json')
 for mod in ('problems', 'problems2'):
     for p in importlib.import_module(mod).P:
         r = p2[p['id']]
@@ -116,14 +121,14 @@ for mod in ('problems', 'problems2'):
             plist.append((p, r['failures'][0], r['captured'], 'Account'))
 for mod, f, keep in [('problems5', 'prob5_state.json', {'too-big-expr-5', 'too-big-own-140'}),
                      ('problems7', 'prob7_state.json', {'relationships-16'})]:
-    res = json.load(open(f))
+    res = load(f)
     for p in importlib.import_module(mod).P:
         if p['id'] in keep:   # single-case dry runs into slot 0, so attribution is exact
             plist.append((p, res[p['id']]['failures'][0], res[p['id']]['captured'], 'Contact'))
 for key in ('logic:isblank-pick', 'math:trunc-neg'):
     c = next(x for x in cases.C if x['group'] + ':' + x['id'] == key)
     plist.append((c, st[key], st[key]['captured'], 'Contact'))
-cyc = json.load(open('phase2/p3_cycles.json'))
+cyc = load('phase2/p3_cycles.json')
 N = lambda s: dict(source=s, type='Number', scale=0, blanks=Z)
 for cid, run, src, fm in [('cycle-self', 'dry-self', 'F000__c + 1', None),
                           ('cycle-pair', 'real-both', 'F001__c + 1', {'F001__c': N('F000__c + 1')})]:
