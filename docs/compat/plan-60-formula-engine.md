@@ -60,10 +60,23 @@ group) was rerun as a discriminator formula,
 makes the whole discriminator `null`. That decides between
 `{"value": null}` and `{"error": true}`.
 
-**Compile failures.** Invalid formulas were deployed onto the existing
-slots with `sf project deploy start --dry-run` (nothing saved), one formula
-per slot, and some alone. The two-field cycle needed a real deploy, which
-Salesforce rejected and rolled back (D60-15).
+**Compile failures.** Invalid formulas were deployed with
+`sf project deploy start --dry-run`, so nothing was saved. The problem cases
+in the corpus each come from a deploy that held that formula alone, so every
+message is attributed to exactly one case. The first pass ran 16 formulas
+per deploy on Contact. Its driver read results by batch position instead of
+slot, which misattributed the explicit-slot cycle probes. In fix round 1 every
+multi-case problem was re-run one per deploy on an Account host (phase 2,
+below), with the same messages. The cycles were re-run with correct
+attribution (D60-15).
+
+**Phase 2 (fix round 1, 2026-12-13).** Contact had no free slots, so phase 2
+put `Num__c`, `Text__c`, `Check__c`, `Pick__c` and `Account__c` (lookup,
+`Account__r`) on **Account**. It re-ran the problem cases one per dry-run
+deploy and the cycle probes, and read ten literal-only precedence formulas
+from two real Account formula fields. Every case records its host in
+`probe_host`. The exact phase order is in
+[`compat/probes/plan-60/README.md`](../../compat/probes/plan-60/README.md).
 
 ## Reference review (Step 1)
 
@@ -73,7 +86,8 @@ attempted 2026-12-13.
 | Source | Result |
 |---|---|
 | Release notes PDFs on `resources.docs.salesforce.com` (releases 248–258) | Not read: the host's TLS certificate chain failed verification from this machine (curl error 60, fetch tool "unable to verify the first certificate"). Not bypassed. |
-| Release notes on `help.salesforce.com` (e.g. `...id=release-notes.salesforce_release_notes.htm&release=258`) | Not read: the automated reader gets the page shell ("Loading", "Sorry to interrupt") without content. |
+| Release notes on `help.salesforce.com` (e.g. `...id=release-notes.salesforce_release_notes.htm&release=258`) | Not read: the automated reader gets the page shell ("Loading", "Sorry to interrupt") without content. Retried in fix round 1 with the formula operators and functions page (`help.salesforce.com/articleView?id=sf.customize_functions.htm`): same shell. |
+| Formula reference on `developer.salesforce.com` (`docs/atlas.en-us.usefulFormulaFields.meta/...`) | Fix round 1: HTTP 403 to the automated reader. |
 | Search extracts (S1–S4) | Spring '24: "Explain Formula" (Einstein for Formulas), an assistant, no language change. Winter '26: Data Processing Engine formula functions and Change Data Capture of formula fields, neither the field formula language. Winter '27 (API 68.0, after the window): SOQL `FORMULA()` beta. No extract reports a change to formula-field functions, operators or null rules in 60.0–65.0. |
 | Formula size tip sheet (S5, extract) | Compiled limit 15,000 bytes in all editions, with the message "Compiled formula is too big to execute (N characters). Maximum size is 15,000 characters". Older sources give 5,000. The org confirms 15,000 (D60-09). |
 | Spanning relationships knowledge article (S6, extract) | 15 unique relationships per object, counted across formula fields and rules. The org confirms it (D60-08). Other extracts mention a 10-level depth; the org accepted 15 levels. |
@@ -118,7 +132,7 @@ on; the case id is given where one case shows it.
 |---|---|---|---|
 | D60-01 | What REST returns for `#Error!` | A runtime error comes back as `null` for Number, Currency, Percent, Text, Date and DateTime formulas, and as `false` for Checkbox formulas, the same as a blank or false result. The engine keeps `err` separate (spec); Plan 61 must map an error to `null`/`false` on the wire. | observed (discriminator pass) |
 | D60-02 | Division scale | Salesforce divides to about 40 significant digits (`TEXT(1/3)` is `.` followed by 40 threes; `TEXT(2/3)` ends in 7; `TEXT(12.5/3)` has 39 significant digits) and rounds the final value to the field's scale, half away from zero. The engine divides with at least 40 significant digits and leaves the final rounding to the caller. Cases with 40-digit `TEXT` output may need an exact match of that rule (G60-08). | observed |
-| D60-03 | Operator precedence | Unary minus binds tighter than `^` (`-2^2` = 4). `^` is left-associative (`2^3^2` = 64). `&` binds tighter than comparisons (`"a" & "b" = "ab"` is true). `&&` binds tighter than `\|\|`. `*` before `+`; `-` and `/` are left-associative. | observed |
+| D60-03 | Operator precedence | From tightest to loosest: (1) unary `-`/`+` and `!`; (2) `*` and `/`, left-associative; (3) `^`, left-associative, **looser than `*` and `/`**; (4) `+` and `-`, left-associative; (5) `&`, which binds tighter than comparisons (its order against `+` can't be seen, since the types differ); (6) `=`, `==`, `!=`, `<>`, `<`, `<=`, `>`, `>=`; (7) `&&`; (8) `\|\|`. Evidence: `-2^2` = 4, `-2^2*3` = 64 (`(-2)^(2*3)`), `2^-1*4` = 0.0625 (`2^(-1*4)`), `2 * 3 ^ 2` = 36 (`(2*3)^2`), `2*2^3` = 64, `2^3*2` = 64 (`2^(3*2)`), `8/2^2` = 16 (`(8/2)^2`), `2^2/2` = 2 (`2^(2/2)`), `-2*3^2` = 36, `2^3^2` = 64 (left), `8/4/2` = 1, `10-4-3` = 3, `2^1+1` = 3, `1+2^2` = 5, `10-2^2` = 6, `1 + 2 * 3` = 7, `"a" & "b" = "ab"` true, `true \|\| false && false` true. | observed (logic-prec-*) |
 | D60-04 | `LEN` unit | Code points for values that reach the formula at run time: `LEN("é日本😀")` from a field is 4, `RIGHT(.., 1)` is `😀`, and `LEN(Text__c & "😀")` counts the emoji once. A formula made only of literals is computed when it is saved, in UTF-16 units: `LEN("😀")` is 2, `LEFT("😀a", 1)` and `MID("a😀b", 3, 1)` give U+FFFD, `FIND("b", "a😀b")` is 4. The engine uses code points everywhere; the literal-only astral cases are G60-07. | observed |
 | D60-05 | Time zones | `TODAY()` is the date in the user's zone. `DATEVALUE(datetime)` converts to the user's zone (2024-01-01T07:59:59Z is 2023-12-31 in Los Angeles and 2024-01-01 in Tokyo), so `DATEVALUE(NOW()) = TODAY()`. `DATETIMEVALUE(text)` reads `YYYY-MM-DD HH:MM:SS` as GMT and rejects date-only and ISO `T…Z` text (error). `DATETIMEVALUE(date)` and `UNIXTIMESTAMP(date)` use GMT midnight. `TEXT(datetime)` is GMT. Corpus cases carry `tz`; 29 date cases are repeated under `Asia/Tokyo`. | observed |
 | D60-06 | Cross-object references and sharing | Not settled (G60-03). The engine reads parent fields without sharing or field-level checks, as the spec says; Plan 61 decides what readers see. | assumed |
@@ -127,10 +141,10 @@ on; the case id is given where one case shows it.
 | D60-09 | Compiled size | The limit is 15,000 characters of Salesforce's compiled form, not 5,000. Five references to a 1,117-character formula compiled to 21,237 and were refused; three were accepted (no count is reported on success). Salesforce's compiled form was about 3.8 times the inlined source here, so the spec's "inlined source ≤ 5,000" rule would accept formulas of roughly 4,000–5,000 inlined characters that Salesforce refuses. Task 3 should pick the threshold (for example 15,000 / 3.8 ≈ 3,900 inlined characters) and record it. The reported count can't be reproduced (G60-06). | observed |
 | D60-10 | Source length | 3,900 characters are accepted; 3,901 are refused with "Formula is too long (3,901 characters).  Maximum length is 3,900 characters" (two spaces after the period). | observed |
 | D60-11 | Blank handling | `BlankAsZero` turns a blank number field (also through a missing parent) into 0 before anything else, so `ISBLANK(Num__c)` is false and `BLANKVALUE(Num__c, 9)` is 0. `BlankAsBlank` propagates blank through arithmetic, `MAX` and `TEXT`; a comparison with blank is false (`Num__c = 0`, `Num__c > -1`). Text: empty is blank, `Text__c = ""` is true for both, `ISNULL(text)` is always false, `Text__c & "x"` is `x`, `LEN` of blank is 0, `Text__c != "x"` is true. | observed |
-| D60-12 | Problem messages and positions | Messages are recorded verbatim, without the trailing HTML "Tell me more" link the API appends to the picklist message. The Metadata API gives no position inside the formula: its line and column point at the `<formula>` element of the deployed object file. The corpus carries no positions; SalesCompel's positions are its own (G60-05). The object name in the cycle message is written as `SC_Formula_Probe__c` (it was `Contact` in the org, G60-02). | observed |
+| D60-12 | Problem messages and positions | Messages are recorded verbatim, without the trailing HTML "Tell me more" link (which carries instance and release identifiers) that the API appends to the picklist message. The Metadata API gives no position inside the formula: its line and column point at the `<formula>` element of the deployed object file. Each problem case keeps them as `metadata_pos` and carries no formula position; SalesCompel's positions are its own (G60-05). In `want`, the cycle message's object name is normalized to `SC_Formula_Probe__c`; the text as observed (with `Account`) is kept in `observed_message`. | observed |
 | D60-13 | Picklists | A picklist is allowed in `ISPICKVAL`, `CASE` and `TEXT` only. `ISBLANK(Pick__c)` is refused with the picklist message, contrary to the spec's type table, which must drop `ISBLANK`. `ISPICKVAL(Pick__c, "")` is true for a blank picklist. | observed |
 | D60-14 | Function arity | `TRUNC` needs two arguments ("Incorrect number of parameters for function 'TRUNC()'. Expected 2, received 1"). | observed |
-| D60-15 | Cycles | A formula that refers to itself is refused by a dry run. A two-field cycle passed the dry run (both definitions in the same deploy, or one already saved) and was refused by the real deploy: "Formula cannot use another formula field that directly or indirectly refers to itself. Contact.F012__c -> Contact.F013__c -> Contact.F012__c". The engine always checks cycles. | observed |
+| D60-15 | Cycles | Both dry runs and real deploys refuse a cycle: a self-reference, a field closing a cycle with one already saved, and two fields that refer to each other in the same deploy. The message names the path from the field being saved: "Formula cannot use another formula field that directly or indirectly refers to itself. Account.F000__c -> Account.F001__c -> Account.F000__c". (The first pass reported that a dry run missed the two-field cycle. That was the attribution bug described above; fix round 1 retested with correct attribution.) The engine always checks cycles. | observed (phase 2) |
 | D60-16 | Volatile functions | `TEXT(TODAY())` and `TEXT(NOW())` were observed (2026-12-12 in Los Angeles and 2026-12-13 in Tokyo at 06:42Z) but are not corpus cases. The corpus keeps only time-independent checks (`YEAR(TODAY()) >= 2026`, `TODAY() - DATEVALUE(NOW())` = 0). | observed |
 
 ### Corpus format
@@ -144,11 +158,34 @@ As in the plan, with these rules:
   insert (a blank text field is `null`). `parent` appears only when the
   formula uses `Account__r`: `null` means no parent; otherwise it holds
   `Name` and `Acct_Num__c`.
-- Two optional keys: `field`, the API name of the formula field being
-  compiled (cycle cases), and `formulas`, other formula fields the case refers
-  to, by API name, each with `source`, `type`, `scale` and `blanks` (inlining,
-  cycle and compiled-size cases). Task 8 feeds `formulas` to
-  `Options.Formula`.
+- `inputs` includes fields read through referenced formulas (`formulas`),
+  matched as whole field names: `Num__c` doesn't match inside
+  `Account__r.Acct_Num__c`.
+- When the formula follows `Account__r.Parent`, the `parent` object also
+  holds `"Parent": null`: the probe accounts have no parent, so the chain
+  ends after the first account.
+- `captured` is the capture date the runner saved for that case.
+  `probe_host` is the object that hosted the formula (`Contact` or
+  `Account`).
+- Optional keys:
+  - `field`: the API name of the formula field being compiled (cycle
+    cases).
+  - `formulas`: other formula fields the case refers to, by API name, each
+    with `source`, `type`, `scale` and `blanks` (inlining, cycle and
+    compiled-size cases). Task 8 feeds them to `Options.Formula`.
+  - `schema`: present when the formula follows relationships beyond
+    `Account__r.Name` and `Account__r.Acct_Num__c`. It is one fixed
+    structure: per object (`SC_Formula_Probe__c`, `Account`, `User`), its
+    `fields` (name → type) and `relationships` (relationship name → target
+    object). The probe object has `Account__r`, `Owner`, `CreatedBy` and
+    `LastModifiedBy`. Account has `Name`, `Acct_Num__c`, `Parent`, `Owner`,
+    `CreatedBy` and `LastModifiedBy`. User has `Alias`, `LastName` and
+    `Manager`, and no `Owner`, which is why `span-owner-chain` fails.
+  - `metadata_pos` (problems): the Metadata API's `lineNumber` and
+    `columnNumber`, which locate the `<formula>` element and are not formula
+    positions.
+  - `observed_message` (problems): the message as observed, when `want`
+    normalizes it.
 - Problem `code`s are the plan's codes, chosen by message.
 - Left out: `1/3` at scale 17 (REST sends a double, so only 16 digits came
   back), `EXP(1000)` as a number (`Infinity` over REST), and the two volatile
@@ -158,14 +195,14 @@ As in the plan, with these rules:
 
 | File | Cases | observed | documented |
 |---|---|---|---|
-| logic.json | 77 | 77 | 0 |
+| logic.json | 87 (10 on Account) | 87 | 0 |
 | math.json | 85 | 85 | 0 |
 | text.json | 78 | 78 | 0 |
 | date.json | 89 (29 under `Asia/Tokyo`) | 89 | 0 |
 | null.json | 66 | 66 | 0 |
 | errors.json | 41 | 41 | 0 |
-| problems.json | 38 | 38 | 0 |
-| **Total** | **474** | **474** | **0** |
+| problems.json | 38 (33 on Account) | 38 | 0 |
+| **Total** | **484** | **484** | **0** |
 
 ## Gaps
 
@@ -182,7 +219,7 @@ As in the plan, with these rules:
 | G60-09 | REST returns numbers as doubles, so values with more than about 15 significant digits can't be checked through it. | open |
 | G60-10 | The relationship limit counts across all formulas on an object; `Compile` sees one formula. Plan 61 needs the object's other formulas to apply it. | open |
 | G60-11 | Only formula fields were observed, not validation rules, defaults or Flow. | open |
-| G60-12 | The 26 deleted probe fields stay in the org's deleted-fields list and count against Contact's 25-field limit until Salesforce erases them (about 15 days) or someone erases them in Setup. The API refused to purge them. | open |
+| G60-12 | The deleted probe fields stay in the org's deleted-fields list until Salesforce erases them (about 15 days) or someone erases them in Setup. The API refused to purge them. That is 25 on Contact, which fills Contact's 25-field limit, and 8 on Account (phase 1 `Acct_Num__c` plus phase 2's five inputs and two formula fields), leaving 16 free there. | open |
 
 ## Cleanup
 
@@ -192,8 +229,17 @@ and a destructive deploy (`compat/probes/plan-60/destroy/`) removed the 25
 Contact fields, `Account.Acct_Num__c` and the permission set (27
 components, Succeeded). Describe on Contact and Account lists no custom
 fields; the permission set query returns 0. The user's time zone is back to
-`America/Los_Angeles`. Open: deleted fields (G60-12) and the deleted records
-in the recycle bin.
+`America/Los_Angeles`.
+
+Phase 2 (fix round 1, same day): the precedence Account was deleted by its
+script. The permission set assignment was deleted. A destructive deploy
+(`compat/probes/plan-60/phase2/p5_cleanup.py`) removed the five Account
+inputs, `F000__c`, `F001__c` and the permission set (8 components,
+Succeeded). Describe on Account lists no custom fields, and
+`SELECT COUNT()` returns 0 for both the permission set and Accounts named
+`SC Probe%`.
+
+Open: deleted fields (G60-12) and the deleted records in the recycle bin.
 
 ## Sources
 
