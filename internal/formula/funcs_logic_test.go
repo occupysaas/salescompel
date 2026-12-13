@@ -161,6 +161,8 @@ func TestFuncsLogicBranches(t *testing.T) {
 		{"true || 1/0 > 0", TBool, BlankAsBlank, "true", false},
 		{"1/0 > 0 && false", TBool, BlankAsBlank, "NULL", true},
 		{"CASE(2,1,1/0)", TNumber, BlankAsBlank, "NULL", false},
+		{"CASE(NULL,NULL,1,2)", TNumber, BlankAsBlank, "2", false},
+		{"CASE(Num__c,NULL,1,0)", TNumber, BlankAsBlank, "0", false},
 		{"CASE(NULL,1,3,2,4,5)", TNumber, BlankAsBlank, "5", false},
 		{"CASE(1,1,2,1/0,3)", TNumber, BlankAsBlank, "2", false},
 		{"ISNULL(NULL)", TBool, BlankAsBlank, "true", false},

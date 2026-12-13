@@ -30,7 +30,14 @@ func TestFuncsMathGuards(t *testing.T) {
 		{"EXP(10^100)", TNumber, BlankAsBlank, "NULL", true},
 		{"ROUND(1,10^100)", TNumber, BlankAsBlank, "NULL", true},
 		{"TRUNC(1,-10^100)", TNumber, BlankAsBlank, "NULL", true},
-		{"SQRT(0)", TNumber, BlankAsBlank, "NULL", true},
+		{"SQRT(0)", TNumber, BlankAsBlank, "0", false},
+		{"EXP(-2302.6)", TNumber, BlankAsBlank, "0", false},
+		{"EXP(-2302.5)>0", TBool, BlankAsBlank, "true", false},
+		{"EXP(1000)", TNumber, BlankAsBlank, "197007111401704699388887935224332312531693798532384578995280299138506385078244119347497807656302688993096381798752022693598298173054461289923262783660152825232320535169584566756192271567602788071422466826314006855168508653497941660316045367817938092905299728580132869945856470286534375900456564355589156220422320260518826112288638358372248724725214506150418881937494100871264232248436315760560377439930623959705844189509050047074217568", false},
+		{"ROUND(SQRT(2),39)", TNumber, BlankAsBlank, "1.414213562373095048801688724209698078570", false},
+		{"ROUND(LN(2),39)", TNumber, BlankAsBlank, "0.693147180559945309417232121458176568076", false},
+		{"ROUND(LOG(2),39)", TNumber, BlankAsBlank, "0.301029995663981195213738894724493026768", false},
+		{"ROUND(EXP(0.5),39)", TNumber, BlankAsBlank, "1.648721270700128146848650787814163571654", false},
 		{"MIN(1,NULL)", TNumber, BlankAsBlank, "NULL", false},
 	})
 }
@@ -59,4 +66,12 @@ func TestFuncsMathInputs(t *testing.T) {
 		}
 	}
 	checkDBValues(t, cases)
+}
+
+func TestVariadicArityReportsMinimum(t *testing.T) {
+	check := sameArgs("TEST", atLeast(3), TNumber, TNumber)
+	_, err := check([]Type{TNumber, TNumber})
+	if err == nil || err.Error() != "Incorrect number of parameters for function 'TEST()'. Expected at least 3, received 2" {
+		t.Fatal(err)
+	}
 }

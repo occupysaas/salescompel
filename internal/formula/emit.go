@@ -244,10 +244,14 @@ func powerSQL(a, b, failed string) (string, string) {
 	// Keep guard digits below the decimal point for small ordinary results.
 	scale := "40+greatest(0,-floor(" + magnitude + ")::integer)"
 	normal := "power(" + a + "*round(1::numeric," + scale + ")," + b + ")"
-	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 THEN CASE WHEN abs(" + power + ")<1e-1000 THEN 0 ELSE trim_scale(" + power + ") END WHEN " + magnitude + ">=999 THEN trim_scale(" + power + ") ELSE trim_scale(" + normal + ") END"
+	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 THEN " + floorUnderflow(power) + " WHEN " + magnitude + ">=999 THEN trim_scale(" + power + ") ELSE trim_scale(" + normal + ") END"
 	return value, failed + " OR " + guard
 }
 
 func guarded(failed, guard string) string {
 	return failed + " OR COALESCE(" + guard + ",false)"
+}
+
+func floorUnderflow(expr string) string {
+	return "CASE WHEN abs(" + expr + ")<1e-1000 THEN 0 ELSE trim_scale(" + expr + ") END"
 }
