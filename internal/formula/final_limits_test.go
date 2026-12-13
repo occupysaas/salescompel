@@ -89,9 +89,12 @@ func recordsFormulaTx(t *testing.T) pgx.Tx {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	// CI names the records login per run, so check its privileges, not its name.
 	var role string
-	if err := tx.QueryRow(t.Context(), "SELECT current_user").Scan(&role); err != nil || role != "rt_records" {
-		t.Fatal(role, err)
+	var super, bypass bool
+	err = tx.QueryRow(t.Context(), "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user").Scan(&role, &super, &bypass)
+	if err != nil || super || bypass {
+		t.Fatal(role, super, bypass, err)
 	}
 	return tx
 }
