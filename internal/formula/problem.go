@@ -26,3 +26,5 @@ const (
 	CodeTooManyRelationships = "too-many-relationships"
 	CodeCurrencyCrossObject  = "currency-cross-object"
 )
+
+func (p *Problem) Error() string { return p.Code + ": " + p.Message }

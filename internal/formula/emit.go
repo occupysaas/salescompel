@@ -28,6 +28,10 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 	switch x := n.node.(type) {
 	case *Number:
 		v = r.Arg(x.Text) + "::numeric"
+		integer, _, _ := strings.Cut(x.Text, ".")
+		if len(strings.TrimLeft(integer, "0")) > 1000 {
+			e = "true"
+		}
 	case *String:
 		v = r.Arg(x.Value) + "::text"
 	case *Bool:
@@ -42,6 +46,10 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		v = col
 		if n.ref.Field.Kind() == fieldtype.Percent {
 			v = "(" + v + " * 0.01::numeric)"
+		}
+		if typ == TDate || typ == TDateTime {
+			lo, hi := dateLimits(typ)
+			e = "COALESCE(" + v + " < " + lo + " OR " + v + " >= " + hi + ",false)"
 		}
 		if typ == TNumber && blanks == BlankAsZero {
 			v = "COALESCE(" + v + ",0)"
@@ -92,7 +100,7 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		sql = "(SELECT " + sql + from + ")"
 	}
 	if len(sql) > maxSQLBytes {
-		return "", fmt.Errorf("%s: generated formula SQL exceeds %d bytes", CodeTooComplex, maxSQLBytes)
+		return "", &Problem{Code: CodeTooComplex, Message: fmt.Sprintf("generated formula SQL exceeds %d bytes", maxSQLBytes), Pos: n.node.Pos()}
 	}
 	return sql, nil
 }
@@ -143,21 +151,77 @@ func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 			return "COALESCE(" + a + ",'') || COALESCE(" + b + ",'')", failed
 		}
 	case "/":
-		// PostgreSQL division preserves the input scale. Add guard digits for
+		// PostgreSQL division preserves the input scale. Include guard digits for
 		// every integer digit of the divisor, even when the quotient is tiny.
-		return "(" + a + "*round(1::numeric,40+length(trunc(" + b + ")::text)))/NULLIF(" + b + ",0)", failed + " OR COALESCE(" + b + "=0,false)"
+		// A divisor that underflows numeric is reported as division by zero.
+		return "(" + a + "*round(1::numeric,40+length(trunc(" + b + ")::text)))/NULLIF(" + b + ",0)", failed + " OR COALESCE(" + b + "=0 OR abs(" + a + ")>=1e1000*abs(" + b + "),false)"
 	case "^":
-		domain := "(" + a + "=0 AND " + b + "<0 OR " + a + "<0 AND trunc(" + b + ")<>" + b + ")"
-		return "power(" + a + "*round(1::numeric,40)," + b + ")", failed + " OR COALESCE(" + domain + ",false)"
+		return powerSQL(a, b, failed)
 	}
-	if n.typ == TDate {
-		return a + op + "trunc(" + b + ")::integer", failed
+	if n.typ == TDate || n.typ == TDateTime {
+		return offsetSQL(n.typ, op, a, b, failed)
 	}
-	if n.typ == TDateTime {
-		return a + op + "((" + b + "*86400)::text || ' seconds')::interval", failed
+	if n.typ == TNumber && n.children[0].typ != TDate && n.children[0].typ != TDateTime {
+		var guard string
+		switch op {
+		case "+", "-":
+			// Compare the second operand with the remaining headroom.
+			delta := b
+			if op == "-" {
+				delta = "(-" + b + ")"
+			}
+			guard = delta + ">=1e1000-" + a + " OR " + delta + "<= -1e1000-" + a
+		case "*":
+			// More than 1000 combined integer digits can only fit at the
+			// borderline (1001 digits). There the trial product is PG-safe.
+			digits := "length(trunc(abs(" + a + "))::text)+length(trunc(abs(" + b + "))::text)"
+			guard = "CASE WHEN abs(" + a + ")<1 OR abs(" + b + ")<1 THEN false WHEN " + digits + ">1001 THEN true WHEN " + digits + "=1001 THEN abs(" + a + "*" + b + ")>=1e1000 ELSE false END"
+		}
+		if guard != "" {
+			failed += " OR COALESCE(" + guard + ",false)"
+		}
 	}
 	if op == "-" && n.children[0].typ == TDateTime {
 		return "extract(epoch FROM (" + a + "-" + b + "))*round(1::numeric,40)/86400", failed
 	}
 	return a + op + b, failed
+}
+
+func dateLimits(t Type) (string, string) {
+	if t == TDate {
+		return "date '1700-01-01'", "date '4001-01-01'"
+	}
+	return "timestamptz '1700-01-01 UTC'", "timestamptz '4001-01-01 UTC'"
+}
+
+func offsetSQL(t Type, op, a, b, failed string) (string, string) {
+	lo, hi := dateLimits(t)
+	delta := b
+	if op == "-" {
+		delta = "(-" + b + ")"
+	}
+	offset := "trunc(" + delta + ")"
+	lower, upper := "("+lo+"-"+a+")", "("+hi+"-"+a+")"
+	value := a + "+" + offset + "::integer"
+	if t == TDateTime {
+		// Compare in whole microseconds, the resolution of a stored timestamp.
+		offset = "round(" + delta + "*86400000000)"
+		lower = "extract(epoch FROM " + lower + ")*1000000"
+		upper = "extract(epoch FROM " + upper + ")*1000000"
+		value = a + "+((" + offset + ")::text || ' microseconds')::interval"
+	}
+	return value, failed + " OR COALESCE(" + offset + "<" + lower + " OR " + offset + ">=" + upper + ",false)"
+}
+
+func powerSQL(a, b, failed string) (string, string) {
+	base := "abs(" + a + ")"
+	domain := a + "=0 AND " + b + "<0 OR " + a + "<0 AND trunc(" + b + ")<>" + b
+	// NULLIF keeps log in its domain even for a zero base.
+	magnitude := b + "*log(NULLIF(" + base + ",0)*round(1::numeric,80))"
+	// Use the logarithm for early rejection. Near either boundary use the
+	// numeric result itself, since logarithms round even for exact powers.
+	power := "power(" + a + "*round(1::numeric,1040)," + b + ")"
+	guard := "CASE WHEN " + domain + " OR " + magnitude + ">1001 THEN true WHEN " + magnitude + ">=999 THEN abs(" + power + ")>=1e1000 ELSE false END"
+	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 AND abs(" + power + ")<1e-1000 THEN 0 ELSE " + power + " END"
+	return value, failed + " OR " + guard
 }

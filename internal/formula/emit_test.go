@@ -1,6 +1,7 @@
 package formula
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -44,31 +45,38 @@ func TestEmitInjection(t *testing.T) {
 }
 func checkDBValues(t *testing.T, cases []emitCase) {
 	t.Helper()
-	p, _, s := newProbeTenant(t)
+	tx, tenant, s := newProbeTenant(t)
 	ctx := t.Context()
-	tx, err := p.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
+	obj, _ := s.Object(probeObject)
+	var cols []string
+	for _, name := range []string{"Pick__c", "Date__c", "DateTime__c", "Text__c"} {
+		f, _ := s.Field(probeObject, name)
+		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
 	}
-	defer tx.Rollback(ctx)
-	field, _ := s.Field(probeObject, "Num__c")
-	pick, _ := s.Field(probeObject, "Pick__c")
-	columns := "NULL::numeric AS " + pgx.Identifier{field.Column}.Sanitize() + ", 'A'::text AS " + pgx.Identifier{pick.Column}.Sanitize()
-	for _, c := range cases {
-		sql, args := emitTest(t, s, probeObject, c.src, c.typ, c.blanks)
-		var got *string
-		var failed bool
-		err = tx.QueryRow(ctx, "SELECT (x).v::text,(x).e FROM (SELECT "+sql+" AS x FROM (SELECT "+columns+") r OFFSET 0) q", args...).Scan(&got, &failed)
+	for _, txt := range []any{nil, ""} {
+		_, err := tx.Exec(ctx, "INSERT INTO "+obj.TableSQL()+"(tenant_id,id,name,"+strings.Join(cols, ",")+") VALUES($1,$2,'probe','A','2000-01-01','2000-01-01 UTC',$3)", tenant, obj.Prefix+"000000000001AAA", txt)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if failed != c.failed || (got == nil) != (c.want == "NULL") || got != nil && *got != c.want {
-			t.Fatalf("%s: got %v (null=%v), error %v", c.src, got, got == nil, failed)
+		for _, c := range cases {
+			sql, args := emitTest(t, s, probeObject, c.src, c.typ, c.blanks)
+			var got *string
+			var failed bool
+			err = tx.QueryRow(ctx, "SELECT (x).v::text,(x).e FROM (SELECT "+sql+" AS x FROM "+obj.TableSQL()+" r OFFSET 0) q", args...).Scan(&got, &failed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failed != c.failed || (got == nil) != (c.want == "NULL") || got != nil && *got != c.want {
+				t.Fatalf("%s: got %v (null=%v), error %v", c.src, got, got == nil, failed)
+			}
 		}
-	}
-	var one int
-	if err = tx.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil || one != 1 {
-		t.Fatal(one, err)
+		if _, err = tx.Exec(ctx, "DELETE FROM "+obj.TableSQL()+" WHERE tenant_id=$1", tenant); err != nil {
+			t.Fatal(err)
+		}
+		var one int
+		if err = tx.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil || one != 1 {
+			t.Fatal(one, err)
+		}
 	}
 }
 
@@ -92,6 +100,12 @@ func TestEmitBlanks(t *testing.T) {
 	checkDBValues(t, []emitCase{
 		{"Num__c+1", TNumber, BlankAsZero, "1", false},
 		{"Num__c+1", TNumber, BlankAsBlank, "NULL", false},
+		{"Num__c=0", TBool, BlankAsBlank, "false", false},
+		{"Num__c > -1", TBool, BlankAsBlank, "false", false},
+		{"Text__c = ''", TBool, BlankAsBlank, "true", false},
+		{"Text__c & 'x'", TText, BlankAsBlank, "x", false},
+		{"Text__c != 'x'", TBool, BlankAsBlank, "true", false},
+		{"ISBLANK(Text__c)", TBool, BlankAsBlank, "true", false},
 		{"Num__c!=0", TBool, BlankAsBlank, "false", false},
 	})
 }
@@ -151,8 +165,39 @@ func TestEmitLimits(t *testing.T) {
 		if len(p) > 0 {
 			t.Fatal(p)
 		}
-		if _, err := c.SQL(new(rootResolver)); err == nil || !strings.Contains(err.Error(), tc.message) {
+		_, err := c.SQL(new(rootResolver))
+		if tc.message == CodeTooComplex {
+			var problem *Problem
+			if !errors.As(err, &problem) || problem.Code != CodeTooComplex {
+				t.Fatalf("expected typed complexity error, got %T: %v", err, err)
+			}
+		}
+		if err == nil || !strings.Contains(err.Error(), tc.message) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestEmitArithmeticBounds(t *testing.T) {
+	checkDBValues(t, []emitCase{
+		{"(9*10^999)+(10^999)", TNumber, BlankAsBlank, "NULL", true},
+		{"(-9*10^999)-(10^999)", TNumber, BlankAsBlank, "NULL", true},
+		{"10^999 * 10", TNumber, BlankAsBlank, "NULL", true},
+		{"10^999 / 0.1", TNumber, BlankAsBlank, "NULL", true},
+		{"1/(10^-200000)", TNumber, BlankAsBlank, "NULL", true},
+		{"10^-1000 > 0", TBool, BlankAsBlank, "true", false},
+		{"Date__c - 109572", TDate, BlankAsBlank, "1700-01-01", false},
+		{"Date__c - 109573", TDate, BlankAsBlank, "NULL", true},
+		{"DateTime__c - 109573", TDateTime, BlankAsBlank, "NULL", true},
+		{"DateTime__c + 0.5 > DateTime__c", TBool, BlankAsBlank, "true", false},
+		{"10^200000", TNumber, BlankAsBlank, "NULL", true},
+		{"10^-200000", TNumber, BlankAsBlank, "0", false},
+		{"10^999 * 10^999", TNumber, BlankAsBlank, "NULL", true},
+		{"(-8)^(1/3)", TNumber, BlankAsBlank, "NULL", true},
+		{"0^-1", TNumber, BlankAsBlank, "NULL", true},
+		{"10^20 = 100000000000000000000", TBool, BlankAsBlank, "true", false},
+		{"Date__c + 3000000000", TDate, BlankAsBlank, "NULL", true},
+		{"Date__c - 3000000000", TDate, BlankAsBlank, "NULL", true},
+		{"DateTime__c + 1000000000000", TDateTime, BlankAsBlank, "NULL", true},
+	})
 }

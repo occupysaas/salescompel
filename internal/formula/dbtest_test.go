@@ -2,6 +2,7 @@ package formula
 
 import (
 	"context"
+
 	"fmt"
 	"os"
 	"testing"
@@ -30,7 +31,7 @@ func (r *rootResolver) Arg(v any) string {
 func (r *rootResolver) Now() string  { return r.Arg(time.Unix(0, 0)) + "::timestamptz" }
 func (r *rootResolver) Zone() string { return r.Arg("UTC") + "::text" }
 
-func newProbeTenant(t *testing.T) (*pgxpool.Pool, string, *metadata.Snapshot) {
+func newProbeTenant(t *testing.T) (pgx.Tx, string, *metadata.Snapshot) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("database test")
@@ -50,7 +51,7 @@ func newProbeTenant(t *testing.T) (*pgxpool.Pool, string, *metadata.Snapshot) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx)
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
 	if _, err = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1)", tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func newProbeTenant(t *testing.T) (*pgxpool.Pool, string, *metadata.Snapshot) {
 	if _, err = metadata.SeedTenant(ctx, tx, tenant); err != nil {
 		t.Fatal(err)
 	}
-	obj, err := metadata.CreateObjectTx(ctx, tx, tenant, metadata.ObjectInput{Name: probeObject, Label: "Formula Probe", PluralLabel: "Formula Probes"})
+	_, err = metadata.CreateObjectTx(ctx, tx, tenant, metadata.ObjectInput{Name: probeObject, Label: "Formula Probe", PluralLabel: "Formula Probes"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,20 +94,5 @@ func newProbeTenant(t *testing.T) (*pgxpool.Pool, string, *metadata.Snapshot) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, _ := snap.Object("Account")
-	field, _ := snap.Field("Account", "Acct_Num__c")
-	if err = tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		for _, q := range []string{"DROP TABLE " + obj.TableSQL(), "ALTER TABLE " + account.TableSQL() + " DROP COLUMN " + pgx.Identifier{field.Column}.Sanitize()} {
-			if _, err := pool.Exec(context.Background(), q); err != nil {
-				t.Error(err)
-			}
-		}
-		if _, err := pool.Exec(context.Background(), "DELETE FROM tenants WHERE id=$1", tenant); err != nil {
-			t.Error(err)
-		}
-	})
-	return pool, tenant, &snap
+	return tx, tenant, &snap
 }
