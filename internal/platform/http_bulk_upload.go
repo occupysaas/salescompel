@@ -23,6 +23,10 @@ func bulkUploadRoute(r *http.Request, path string) bool {
 // bulkBodyLimit leaves room for multipart framing over the upload limit.
 const bulkBodyLimit = bulk.MaxUploadBytes + 1<<20
 
+// jobPartLimit bounds the job part of a multipart create, as readJobBody
+// bounds the body of a plain create.
+const jobPartLimit = 1 << 20
+
 // streamLimit bounds an upload or a result download.
 const streamLimit = 10 * time.Minute
 
@@ -83,7 +87,11 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 			// The client may be gone; the job is still closed.
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancel()
-			_, _ = svc.SetState(cleanup, p, bulk.KindIngest, job.ID, bulk.StateAborted)
+			if ae := svc.AbortCreate(cleanup, p, job.ID); ae != nil {
+				// The job may still be open with its upload: say so, not e.
+				fail(ae)
+				return
+			}
 		}
 		fail(uploadFault(e))
 	}
@@ -102,9 +110,15 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 				abort(bulkErr(400, "API_ERROR", "A multipart request creates one job"))
 				return
 			}
-			data, e := io.ReadAll(io.LimitReader(part, 1<<20))
+			// One byte over the limit shows a part that is too long; a
+			// prefix of it is never decoded as the job.
+			data, e := io.ReadAll(io.LimitReader(part, jobPartLimit+1))
 			if e != nil {
 				abort(uploadFault(e))
+				return
+			}
+			if len(data) > jobPartLimit {
+				abort(invalid("JSON_PARSER_ERROR", "Request body too large"))
 				return
 			}
 			b, e := decodeJobBody(data, false)

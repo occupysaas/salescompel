@@ -281,6 +281,35 @@ func TestBulkHTTPMultipartOneJob(t *testing.T) {
 		if states != "Aborted" {
 			t.Errorf("%s: job states %q, want one Aborted", name, states)
 		}
+		// The refused request keeps no upload, also when its content part was stored.
+		var stored int
+		f.sqlScan(&stored, "SELECT coalesce(sum(length(data)), 0)::int + count(*)::int FROM sc_bulk.files WHERE tenant_id=$1", f.tenant)
+		if stored != 0 {
+			t.Errorf("%s: %d bytes and rows of the upload are left", name, stored)
+		}
+	}
+}
+
+// A job part over 1 MiB is refused as a whole; its first 1 MiB is not taken
+// for the job.
+func TestBulkHTTPMultipartJobPartLimit(t *testing.T) {
+	part := func(body string) string {
+		return "------B\r\nContent-Disposition: form-data; name=\"job\"\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n------B--\r\n"
+	}
+	f := newReadFixture(t)
+	for name, tc := range map[string]struct {
+		pad  int
+		want string
+	}{"at the limit": {1<<20 - len(bulkIngestJob), `"errorCode":"INVALIDJOB"`}, "one byte over": {1<<20 - len(bulkIngestJob) + 1, `"errorCode":"JSON_PARSER_ERROR"`}} {
+		w := f.bulkReq("POST", "jobs/ingest", "multipart/form-data; boundary=----B", strings.NewReader(part(bulkIngestJob+strings.Repeat(" ", tc.pad))))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	var open int
+	f.sqlScan(&open, "SELECT count(*)::int FROM sc_bulk.jobs WHERE tenant_id=$1 AND state<>'Aborted'", f.tenant)
+	if open != 0 {
+		t.Errorf("%d jobs left open", open)
 	}
 }
 
