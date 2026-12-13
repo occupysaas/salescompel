@@ -8,6 +8,7 @@ import {
   type GateContext,
 } from "./candidate-acceptance-preflight.ts";
 import { candidateRequest } from "./candidate-acceptance-fixtures.ts";
+import { defaultsStep } from "./candidate-limits-steps.ts";
 export type OwnedService = ReturnType<typeof spawnOwned>;
 export async function prepareCandidate(c: GateContext) {
   const run = async (executable: string, argv: string[], env = c.env) => {
@@ -109,6 +110,22 @@ const outputs = new WeakMap<GateContext, CandidateOutput[]>();
 /** The output files of every candidate process of the run, in start order. */
 export const candidateOutputs = (c: GateContext): CandidateOutput[] =>
   outputs.get(c) ?? [];
+/**
+ * The cleanup gate's steps: fixtures and processes cleaned up, then the check
+ * that the default throttles refused no client of the run.
+ */
+export async function cleanupSteps(
+  c: GateContext,
+  cleanup: { verified: boolean; processesStopped: boolean },
+  serverStarted: boolean,
+): Promise<string[]> {
+  if (!cleanup.verified || !cleanup.processesStopped) return [];
+  return [
+    "cleanup/records",
+    "cleanup/processes",
+    ...(await defaultsStep(candidateOutputs(c), serverStarted)),
+  ];
+}
 /** Starts `serve` with its defaults, plus `flags` when a step needs others. */
 export async function startCandidate(
   c: GateContext,

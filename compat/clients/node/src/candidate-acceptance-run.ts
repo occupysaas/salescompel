@@ -46,7 +46,7 @@ import {
   digest,
 } from "./candidate-acceptance-results.ts";
 import {
-  candidateOutputs,
+  cleanupSteps,
   prepareCandidate,
   startCandidate,
   restartCandidate,
@@ -54,7 +54,6 @@ import {
   type OwnedService,
 } from "./candidate-acceptance-service.ts";
 import { cleanupFixtures } from "./candidate-acceptance-fixtures.ts";
-import { defaultsStep } from "./candidate-limits-steps.ts";
 import {
   stepResult,
   runNativeCLI,
@@ -472,16 +471,7 @@ export async function runAcceptance(
         stepResult(
           c,
           "cleanup",
-          report.cleanup.verified && report.cleanup.processesStopped
-            ? [
-                "cleanup/records",
-                "cleanup/processes",
-                ...(await defaultsStep(
-                  candidateOutputs(c),
-                  service !== undefined,
-                )),
-              ]
-            : [],
+          await cleanupSteps(c, report.cleanup, service !== undefined),
         ),
       );
       report.gates[report.gates.findIndex((g) => g.id === "cleanup")] = cleanup;
