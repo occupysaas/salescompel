@@ -51,7 +51,7 @@ A refused save SHALL return HTTP 400 with one `FIELD_CUSTOM_VALIDATION_EXCEPTION
 
 ### Requirement: Partial success and all-or-none
 
-Collections SHALL report rule errors per row with HTTP 200. With `allOrNone` true, nothing SHALL be saved, failing rows SHALL keep their rule errors and passing rows SHALL report `ALL_OR_NONE_OPERATION_ROLLED_BACK`. Bulk results SHALL put each error in `sf__Error` as `CODE:message:field --`.
+Collections SHALL report rule errors per row with HTTP 200. With `allOrNone` false, passing rows SHALL be saved and failing rows SHALL report their rule errors. Only when `allOrNone` is true and at least one row fails SHALL nothing be saved, with failing rows keeping their rule errors and passing rows reporting `ALL_OR_NONE_OPERATION_ROLLED_BACK`; when every row passes, all rows SHALL be saved. Bulk results SHALL put each error in `sf__Error` as `CODE:message:field --`.
 
 #### Scenario: all-or-none with one failing row
 
@@ -79,12 +79,17 @@ Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax o
 
 ### Requirement: Protect fields that rules read
 
-Deleting a field that any rule references, or changing its type so that a rule no longer compiles, SHALL be refused with an error naming each rule as `Object.Rule`. Compatible changes SHALL be allowed.
+Deleting a field that any rule references, or changing its type so that a rule no longer compiles, SHALL be refused, for active and inactive rules alike. Compatible changes, such as a number scale change, SHALL be allowed. The admin API SHALL refuse with `FIELD_INTEGRITY_EXCEPTION` and name each rule as `Object.Rule`. A Metadata deploy SHALL fail the component with Salesforce's observed texts: a deletion names the rule ("This custom field is referenced elsewhere in salesforce.com. : Validation Rule - <Rule>."), and a type change says "Cannot change type due to existing data" without naming it.
 
 #### Scenario: deleting a referenced field
 
 - **WHEN** a destructive deploy deletes a field an inactive rule reads
 - **THEN** the deploy fails and names the rule.
+
+#### Scenario: retyping a referenced field through deploy
+
+- **WHEN** a deploy changes a Number field that a rule compares with a number to Text
+- **THEN** the component fails with "Cannot change type due to existing data".
 
 ### Requirement: Manage rules on an admin page
 

@@ -1,10 +1,32 @@
 # Remove everything the probe created (from the state file), then print the
 # org state: record counts, validation rules and live custom fields on the
 # three probe objects. Run after every script, or after a script stops early.
+import csv
+import io
 import json
 import subprocess
 
 import common as c
+
+JOBS = "/services/data/%s/jobs/ingest/" % c.API
+
+# Bulk jobs first: a job may have inserted rows the probe never tracked (if
+# it stopped before downloading results). Delete those rows, then the job.
+for jid in list(c.load_state()["jobs"]):
+    st, info = c.rest("GET", JOBS + jid)
+    if st == 404:
+        c.untrack("jobs", jid)
+        continue
+    if info.get("state") in ("Open", "UploadComplete", "InProgress"):
+        c.rest("PATCH", JOBS + jid, {"state": "Aborted"})
+    st, ok_csv = c.rest("GET", JOBS + jid + "/successfulResults")
+    if st == 200 and isinstance(ok_csv, str):
+        for r in csv.DictReader(io.StringIO(ok_csv)):
+            c.track("records", [info.get("object", "Contact"), r["sf__Id"]])
+    st, _ = c.rest("DELETE", JOBS + jid)
+    if st not in (204, 404):
+        raise SystemExit("could not delete job %s: %s" % (jid, st))
+    c.untrack("jobs", jid)
 
 s = c.load_state()
 for obj, rid in list(s["records"]):

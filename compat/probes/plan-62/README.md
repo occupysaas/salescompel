@@ -37,8 +37,10 @@ From this directory, with `export P62_CAPTURES=<private dir>`:
 4. `python3 s4_blank_runtime.py`: `blank-*` on Opportunity (twelve rules at
    once; each message names its rule) and `runtime-*`.
 5. `python3 s5_batch.py`: `collections-allornone-{true,false}-{create,update}`
-   and `bulk-insert-one-failing` (a Bulk 2.0 insert job; failed and
-   successful result CSVs).
+   and `bulk-insert-two-failing` (a Bulk 2.0 insert job with one passing
+   and two failing rows; failed and successful result CSVs). The
+   2026-12-13 raw capture is named `bulk-insert-one-failing`; the exporter
+   renames it.
 6. `python3 s6_cross.py`: `crossobject-parent-field` and `blank-lookup`.
 7. `python3 s7_deploy.py`: `deploy-*` invalid rules, `isnew-in-field*`
    (check-only deploys of formula fields on Opportunity),
@@ -71,7 +73,20 @@ when it prints a body).
 
 Each case has `id`, `kind` (`rest`, `bulk`, `deploy`, `retrieve`), `object`,
 `rules` (name, formula, message, `displayField`, active), `request`
-(method, path, body), `status` (HTTP status; 0 for deploy and retrieve),
-`body` (the response; for deploys `{status, success, componentFailures}`),
-`captured`, and optionally `setup` (stored values before an update) and
-`note`.
+(method, path, body), `status`, `outcome`, `body` (the response; for
+deploys `{status, success, componentFailures}`), `captured`, and optionally
+`setup` (stored values before an update) and `note`.
+
+`status` depends on the kind:
+
+- `rest` (sObject rows and Collections): the HTTP status.
+- `bulk`: null. The HTTP statuses of the result downloads are in
+  `body.resultStatus` (`failedResults`, `successfulResults`). The
+  2026-12-13 capture predates that field, so the exported case says so in
+  its note.
+- `deploy` and `retrieve`: null. `outcome` holds the Metadata API result,
+  `Succeeded` or `Failed` (for deploys, the same as `body.status`).
+
+`state.json` also lists Bulk job ids from the moment a job is created.
+`cleanup.py` deletes the rows each job inserted (from its successful
+results) and then the job.

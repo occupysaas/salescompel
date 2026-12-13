@@ -1,6 +1,7 @@
 # Items 3 (compile error in a formula field) and 7 (deploy-time errors),
 # a referenced custom field, and the order of rules on retrieve.
 import glob
+import json
 import os
 import re
 import shutil
@@ -18,7 +19,7 @@ def deploy_case(case_id, obj, rules=(), fields=(), dry=False, note=None):
     req = {"method": "DEPLOY" + (" (check only)" if dry else ""),
            "path": "ValidationRule" if rules else "CustomField",
            "body": "".join(c.rule_xml(r) for r in rules) + "".join(x for _, x in fields)}
-    c.capture(case_id, obj, c.rule_view(rules), req, 0,
+    c.capture(case_id, obj, c.rule_view(rules), req, None,
               {"status": st, "success": ok, "componentFailures": c.deploy_failures(out)},
               kind="deploy", note=note)
     return ok
@@ -69,7 +70,7 @@ if c.deploy_status(ok)[1]:
     out = c.destroy([("CustomField", "Opportunity.P62_Ref__c")], check=False)
     c.capture("deploy-delete-referenced", O, c.rule_view([ref]),
               {"method": "DEPLOY", "path": "destructiveChanges",
-               "body": "CustomField: Opportunity.P62_Ref__c"}, 0,
+               "body": "CustomField: Opportunity.P62_Ref__c"}, None,
               {"status": c.deploy_status(out)[0], "success": c.deploy_status(out)[1],
                "componentFailures": c.deploy_failures(out)}, kind="deploy")
     deploy_case("deploy-retype-referenced", O, fields=[("P62_Ref__c", TXT)],
@@ -78,7 +79,7 @@ if c.deploy_status(ok)[1]:
     c.destroy([("CustomField", "Opportunity.P62_Ref__c")])
 else:
     c.capture("deploy-delete-referenced", O, [],
-              {"method": "DEPLOY", "path": "CustomField", "body": NUM}, 0,
+              {"method": "DEPLOY", "path": "CustomField", "body": NUM}, None,
               {"status": c.deploy_status(ok)[0], "success": False,
                "componentFailures": c.deploy_failures(ok)}, kind="deploy",
               note="unobserved: the custom field could not be created")
@@ -91,9 +92,10 @@ for r in (zeta, alpha, mid):
     c.deploy_ok(C, [r])
 d = os.path.join(c.WORK, "retrieve")
 shutil.rmtree(d, ignore_errors=True)
-subprocess.run(["sf", "project", "retrieve", "start", "-o", c.ALIAS, "--json",
-                "-m", "CustomObject:Contact", "--target-metadata-dir", d, "--unzip"],
-               capture_output=True, text=True, cwd=c.WORK, check=True)
+rp = subprocess.run(["sf", "project", "retrieve", "start", "-o", c.ALIAS, "--json",
+                     "-m", "CustomObject:Contact", "--target-metadata-dir", d, "--unzip"],
+                    capture_output=True, text=True, cwd=c.WORK, check=True)
+retrieved = (json.loads(rp.stdout).get("result") or {}).get("status")
 objs = glob.glob(os.path.join(d, "**", "Contact.object"), recursive=True)
 xml = open(objs[0]).read()
 blocks = re.findall(r"<validationRules>(.*?)</validationRules>", xml, re.S)
@@ -104,9 +106,9 @@ for m in re.finditer(r"^    <([A-Za-z]+)>", xml, re.M):
     if not child_order or child_order[-1] != m.group(1):
         child_order.append(m.group(1))
 c.capture("retrieve-order", C, c.rule_view([zeta, alpha, mid]),
-          {"method": "RETRIEVE", "path": "CustomObject:Contact", "body": None}, 0,
+          {"method": "RETRIEVE", "path": "CustomObject:Contact", "body": None}, None,
           {"validationRules": order,
            "childElementOrder": child_order,
            "midOrderXml": "<validationRules>" + mid_xml + "</validationRules>"},
-          kind="retrieve", note="rules created in the order Zeta, Alpha, Mid")
+          kind="retrieve", outcome=retrieved, note="rules created in the order Zeta, Alpha, Mid")
 c.destroy_rules(C, [zeta, alpha, mid])

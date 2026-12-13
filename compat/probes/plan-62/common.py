@@ -30,8 +30,12 @@ os.makedirs(WORK, exist_ok=True)
 def load_state():
     if os.path.exists(STATE):
         with open(STATE) as f:
-            return json.load(f)
-    return {"records": [], "rules": [], "fields": []}
+            s = json.load(f)
+    else:
+        s = {}
+    for k in ("records", "rules", "fields", "jobs"):
+        s.setdefault(k, [])
+    return s
 
 
 def save_state(s):
@@ -67,7 +71,15 @@ def rest(method, path, body=None, content_type="application/json", raw_body=None
         data = json.dumps(body)
     cmd = ["sf", "api", "request", "rest", path, "-X", method, "-i", "-o", ALIAS,
            "-H", "Accept: application/json"]
-    if data is not None:
+    if method == "DELETE":
+        # This CLI version refuses -X DELETE without a body entry; a request
+        # file with an empty raw body works.
+        fn = os.path.join(WORK, "request.json")
+        with open(fn, "w") as f:
+            json.dump({"url": path, "method": "DELETE", "header": [],
+                       "body": {"mode": "raw", "raw": ""}}, f)
+        cmd = ["sf", "api", "request", "rest", "-f", fn, "-i", "-o", ALIAS]
+    elif data is not None:
         fn = os.path.join(WORK, "body.tmp")
         with open(fn, "w") as f:
             f.write(data)
@@ -125,7 +137,20 @@ def note_created(obj, status, body):
 
 # ---------- capture ----------
 
-def capture(case_id, obj, rules, request, status, body, kind="rest", setup=None, note=None):
+def capture(case_id, obj, rules, request, status, body, kind="rest", setup=None, note=None,
+            outcome=None):
+    """Write one raw case.
+
+    status: the HTTP status for rest cases; for bulk, null at the top level
+    with the result downloads' HTTP statuses in body.resultStatus; for
+    deploy and retrieve, null, with the Metadata API outcome
+    ("Succeeded"/"Failed") in outcome."""
+    if kind == "deploy":
+        status, outcome = None, (body or {}).get("status")
+    elif kind == "retrieve":
+        status = None
+    elif kind == "bulk":
+        status = None
     c = {
         "id": case_id,
         "kind": kind,
@@ -136,6 +161,8 @@ def capture(case_id, obj, rules, request, status, body, kind="rest", setup=None,
         "body": body,
         "captured": datetime.date.today().isoformat(),
     }
+    if outcome is not None:
+        c["outcome"] = outcome
     if setup is not None:
         c["setup"] = setup
     if note is not None:

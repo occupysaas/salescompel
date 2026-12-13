@@ -22,7 +22,7 @@ CLI commands. No CLI, plugin or library source was read.
 | Client | `@salesforce/cli` 2.160.6: `sf project deploy start` (source format, API 65.0), `sf project retrieve start` (metadata format), `sf api request rest -i` (REST and Bulk 2.0 at `/services/data/v65.0`), `sf data delete record` |
 | Running user | System Administrator profile |
 | Probe | [`compat/probes/plan-62/`](../../compat/probes/plan-62/): scripts `s1`–`s8`, `cleanup.py`, `export.py` |
-| Cases | 75, in `observed.json` (scrubbed; the raw captures stay private) |
+| Cases | 75, in `observed.json` (scrubbed; the raw captures stay private). `status` is the HTTP status for REST and Collections cases and null for deploy, retrieve and Bulk cases; deploy and retrieve cases carry the Metadata API result in `outcome` (`Succeeded`/`Failed`). The Bulk case's result-download statuses were not saved in this capture; the probe now records them in `body.resultStatus`. |
 
 Each scenario deployed its rules as
 `objects/<Object>/validationRules/<Name>.validationRule-meta.xml`, ran its
@@ -53,7 +53,7 @@ cases (Contact has no free custom-field slot after Plan 60, G60-12).
 | Reasons seen: `Division by zero`; for `SQRT(-4)`, `Character N is neither a decimal digit number, decimal point, nor "e" notation exponential mark.`; for `VALUE("abc")`, `The value 'null' is not a valid number.` Division by a blank number is blank, so the rule passes. `1/0 > 0` deploys and fails every save. | runtime-* |
 | Collections, `allOrNone: false`: HTTP 200; each row reports alone; failing rows carry `errors[]` with `statusCode` (not `errorCode`), `message`, `fields`, in the same order as REST; a failing create row has no `id`, a failing update row keeps its `id`. | collections-allornone-false-create, collections-allornone-false-update |
 | Collections, `allOrNone: true`: HTTP 200; failing rows keep their rule errors; every passing row gets `ALL_OR_NONE_OPERATION_ROLLED_BACK`, "Record rolled back because not all records were valid and the request was using AllOrNone header", `fields: []`. Nothing is saved. | collections-allornone-true-create, collections-allornone-true-update |
-| Bulk 2.0: the job completes (`JobComplete`, 3 processed, 2 failed). `sf__Error` holds each error as `CODE:message:field --`, concatenated with no separator; a top-of-page error has an empty field (`CODE:message:--`). | bulk-insert-one-failing |
+| Bulk 2.0: the job completes (`JobComplete`, 3 processed, 2 failed). `sf__Error` holds each error as `CODE:message:field --`, concatenated with no separator; a top-of-page error has an empty field (`CODE:message:--`). | bulk-insert-two-failing |
 | Deploy errors are component failures with problem type `Error` and verbatim text: "Syntax error.  Missing ')'" (two spaces), "Syntax error. Extra ')'", "Field NoSuchField__c does not exist. Check spelling.", "Unknown function FOO. Check spelling.", "Formula result is data type (Text), incompatible with expected data type (true or false).", "Incorrect parameter type for operator '>'. Expected Text, received Number", "Incorrect parameter type for function 'ISPICKVAL()'. Expected Picklist, received Text", the picklist message, and "In field: fieldName - no CustomField named Contact.NoSuchField__c found" for a bad error field. Line and column point at the metadata element (3:22), not into the formula. | deploy-* |
 | An inactive rule with a syntax error is refused the same way. A rule using `$User` deploys. | deploy-inactive-invalid, deploy-global-user |
 | Deleting a custom field a rule reads is refused: "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - P62_Ref_Rule." No error code. | deploy-delete-referenced |
@@ -66,7 +66,7 @@ cases (Contact has no free custom-field slot after Plan 60, G60-12).
 |---|---|---|---|
 | D62-01 | Error body | HTTP 400, array of `{message, errorCode: "FIELD_CUSTOM_VALIDATION_EXCEPTION", fields}`. `fields` is `[display field]`, or `[]` for top of page (never omitted). Same on create and update. Collections use `statusCode` in place of `errorCode`. | observed (error-field, error-top) |
 | D62-02 | Several failing rules | Report all of them. Order: rules with an error field, then top-of-page rules; each group sorted by rule name. The sort is by name only; case and non-ASCII ordering are G62-07. | observed (multi-*) |
-| D62-03 | Message text | REST bodies (and Collections) carry the message HTML-escaped: `&`, `<`, `>`, `"` become `&amp;`, `&lt;`, `&gt;`, `&quot;`. Storage, retrieve and the rules page keep it raw. Plan Task 4's `TestMessageVerbatim` must expect the escaped form on the wire. | observed (error-message-markup, retrieve-order) |
+| D62-03 | Message text | The REST sObject body carries the message HTML-escaped: `&`, `<`, `>`, `"` become `&amp;`, `&lt;`, `&gt;`, `&quot;` (observed). Storage and retrieve keep it raw (observed). Collections, Bulk and the other composite APIs escape it the same way, and the rules page shows it raw as text (both assumed; only plain messages went through Collections and Bulk, G62-11). Plan Task 4's `TestMessageVerbatim` must expect the escaped form on the REST wire. | observed (error-message-markup, retrieve-order); Collections, Bulk and page assumed |
 | D62-04 | `ISNEW`, `ISCHANGED` | `ISNEW()` is true only on create. `ISCHANGED` is false on create; on update it compares old and new with blank and empty text equal and text case-sensitive; picklists compare directly. | observed |
 | D62-05 | `PRIORVALUE` on create | Returns the new value (as if nothing changed). | observed (priorvalue-on-create, priorvalue-on-create-blank) |
 | D62-06 | `PRIORVALUE` on a picklist | Accepted in `TEXT()` and `ISPICKVAL()`. A bare `PRIORVALUE(picklist) = "x"` deploys on Salesforce but never fired; SalesCompel refuses it with the picklist message, so a rule that never fires can't be written by mistake. A deployed one is stored but not enforced, and the dry run reports it. | observed; refusal assumed (G62-08) |
@@ -75,16 +75,16 @@ cases (Contact has no free custom-field slot after Plan 60, G60-12).
 | D62-09 | Runtime error | The rule fails. Message `Validation Formula "<RuleName>" Invalid (<reason>)`, the rule's error field, its normal place in the order; other rules still run. `<reason>` is `Division by zero` for division by zero; other engine errors use the engine's reason text (G62-13). Not a 500, and the transaction survives. | observed (runtime-*) |
 | D62-10 | No-op updates | Rules run on every update, including an empty body and unchanged values. | observed (noop-update, noop-update-empty) |
 | D62-11 | Collections | Per-row results with HTTP 200. With `allOrNone: true`, passing rows get `ALL_OR_NONE_OPERATION_ROLLED_BACK` with the observed message and `fields: []`; failing rows keep their rule errors. Failing create rows have no `id`; update rows keep theirs. | observed (collections-allornone-*) |
-| D62-12 | Bulk 2.0 | Failing rows go to `failedResults`; `sf__Error` is each error as `CODE:message:field --` joined with nothing between, the field empty for top of page. | observed (bulk-insert-one-failing) |
+| D62-12 | Bulk 2.0 | Failing rows go to `failedResults`; `sf__Error` is each error as `CODE:message:field --` joined with nothing between, the field empty for top of page. | observed (bulk-insert-two-failing) |
 | D62-13 | Deploy errors | Rule syntax and type errors fail the component with problem type `Error`, the engine's message where it matches the observed texts above, and nothing is stored. Inactive rules are checked too. A bad error field fails with "In field: fieldName - no CustomField named <Object>.<Field> found". Positions are SalesCompel's own (G62-06). Globals deploy on Salesforce; SalesCompel stores the rule but doesn't enforce it until Plan 64 (G62-01). | observed (deploy-*) |
-| D62-14 | Field changes under a rule | Deleting a referenced field is refused. Deploy uses the observed text, "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - <Rule>." (one rule observed; several are listed comma-separated, assumed). The admin API returns `FIELD_INTEGRITY_EXCEPTION` with the rules as `Object.Rule`, since the deploy carries no code. A type change that breaks the rule is refused; deploy uses the observed text "Cannot change type due to existing data". A compatible change (scale) is allowed. | observed (deploy-delete-referenced, deploy-retype-*) |
+| D62-14 | Field changes under a rule | Deleting a referenced field is refused. Deploy uses the observed text, "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - <Rule>." (one rule observed; several are listed comma-separated, assumed). The Metadata deploy returns no error code. The admin API's `FIELD_INTEGRITY_EXCEPTION`, with the rules named as `Object.Rule`, is SalesCompel's own choice, not observed behavior. A type change that breaks the rule is refused; deploy uses the observed text "Cannot change type due to existing data". A compatible change (scale) is allowed. | observed (deploy-delete-referenced, deploy-retype-*); admin API code is SalesCompel's choice |
 | D62-15 | Retrieve order | `validationRules` children sorted by full name; children of each rule in the order `fullName`, `active`, `description` (assumed, G62-14), `errorConditionFormula`, `errorDisplayField`, `errorMessage`. | observed (retrieve-order) |
 
 ## Gaps
 
 | ID | Gap | Status |
 |---|---|---|
-| G62-01 | Global variables (`$User`, `$Profile`, `$Permission`, `$Setup`, …) wait for Plan 64. Salesforce deploys and enforces such rules; SalesCompel stores them, doesn't enforce them, and the dry run reports them as blockers. Bypass rules like `$Profile.Name <> "System Administrator"` are common. | open (Plan 64) |
+| G62-01 | Global variables (`$User`, `$Profile`, `$Permission`, `$Setup`, …) wait for Plan 64. Salesforce deploys such a rule (observed, deploy-global-user); that it enforces it at save time is general knowledge, not observed here (assumed); SalesCompel stores them, doesn't enforce them, and the dry run reports them as blockers. Bypass rules like `$Profile.Name <> "System Administrator"` are common. | open (Plan 64) |
 | G62-02 | No Customize Application permission. Rules are managed by users with Modify All Data. Adding it needs a migration, permission-set and profile deploy and retrieve, and describe output. | open |
 | G62-03 | The org setting "Require Validation for Converted Leads" is missing. Lead convert never runs rules (Salesforce's default, setting off). Lead convert was not probed. | open |
 | G62-04 | Formula fields wait for Plan 61. A rule that reads a formula field is refused until Plan 61 stores them. | open (Plan 61) |
@@ -107,8 +107,10 @@ tracked record, rule and field and printed the org state. Final state:
 the state file lists no records, rules or fields; `SELECT COUNT()` is 0 for
 Contact, Opportunity and Account; the Tooling query
 `SELECT ValidationName FROM ValidationRule` returns no rows; no live custom
-field exists on Contact, Account or Opportunity. Deleted records sit in the
-recycle bin. The two deleted Opportunity fields are G62-12. The probe
+field exists on Contact, Account or Opportunity. The probe's Bulk ingest job was
+deleted (a later `GET` gives 404); the jobs list shows no ingest job created
+on 2026-12-13, and no Contact, Opportunity or Account created that day
+remains. Deleted records sit in the recycle bin. The two deleted Opportunity fields are G62-12. The probe
 created no permission set and changed no org setting.
 
 ## Sources

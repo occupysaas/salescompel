@@ -19,14 +19,14 @@ for cid, xml, note in (
 ):
     out = c.deploy(O, fields=[("P62_Ref2__c", xml)])
     st, ok = c.deploy_status(out)
-    c.capture(cid, O, c.rule_view([ref]), {"method": "DEPLOY", "path": "CustomField", "body": xml}, 0,
+    c.capture(cid, O, c.rule_view([ref]), {"method": "DEPLOY", "path": "CustomField", "body": xml}, None,
               {"status": st, "success": ok, "componentFailures": c.deploy_failures(out)},
               kind="deploy", note=note)
 # Retype after the rule is gone, as a control for the first case.
 c.destroy_rules(O, [ref])
 out = c.deploy(O, fields=[("P62_Ref2__c", TXT)])
 st, ok = c.deploy_status(out)
-c.capture("deploy-retype-unreferenced", O, [], {"method": "DEPLOY", "path": "CustomField", "body": TXT}, 0,
+c.capture("deploy-retype-unreferenced", O, [], {"method": "DEPLOY", "path": "CustomField", "body": TXT}, None,
           {"status": st, "success": ok, "componentFailures": c.deploy_failures(out)},
           kind="deploy", note="control: same change with no rule")
 c.destroy([("CustomField", "Opportunity.P62_Ref2__c")])

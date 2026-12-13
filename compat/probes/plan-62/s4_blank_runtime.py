@@ -55,7 +55,7 @@ out = c.deploy(O, [lit])
 st, ok = c.deploy_status(out)
 c.capture("runtime-literal-deploy", O, c.rule_view([lit]),
           {"method": "DEPLOY", "path": "ValidationRule", "body": c.rule_xml(lit)},
-          0, {"status": st, "success": ok, "componentFailures": c.deploy_failures(out)},
+          None, {"status": st, "success": ok, "componentFailures": c.deploy_failures(out)},
           kind="deploy")
 if ok:
     c.case("runtime-literal", O, c.rule_view([lit]), "POST", P, opp(Amount=5))

@@ -51,6 +51,7 @@ st, job = c.rest("POST", JOBS, {"object": C, "operation": "insert", "contentType
                                 "lineEnding": "LF", "columnDelimiter": "COMMA"})
 assert st == 200, (st, job)
 jid = job["id"]
+c.track("jobs", jid)  # cleanup.py deletes the job and any rows it inserted
 st, up = c.rest("PUT", JOBS + "/" + jid + "/batches", content_type="text/csv", raw_body=CSV)
 assert st == 201, (st, up)
 st, _ = c.rest("PATCH", JOBS + "/" + jid, {"state": "UploadComplete"})
@@ -66,9 +67,10 @@ for r in csv.DictReader(io.StringIO(succeeded or "")):
     c.track("records", [C, r["sf__Id"]])
 keep = ("object", "operation", "state", "numberRecordsProcessed", "numberRecordsFailed",
         "contentType", "lineEnding", "columnDelimiter")
-c.capture("bulk-insert-one-failing", C, v,
+c.capture("bulk-insert-two-failing", C, v,
           {"method": "BULK2", "path": JOBS, "body": {"operation": "insert", "csv": CSV}},
-          200, {"job": {k: info.get(k) for k in keep}, "jobId": jid,
-                "failedResults": failed, "successfulResults": succeeded},
+          None, {"job": {k: info.get(k) for k in keep}, "jobId": jid,
+                "failedResults": failed, "successfulResults": succeeded,
+                "resultStatus": {"failedResults": st_f, "successfulResults": st_s}},
           kind="bulk", note="three rows: passes, breaks the field rule, breaks both rules")
 c.destroy_rules(C, [phone, title])

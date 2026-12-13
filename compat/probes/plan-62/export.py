@@ -21,7 +21,16 @@ SOURCE = {
     "client": "Salesforce CLI 2.160.6 (sf api request rest, sf project deploy start, sf project retrieve start)",
     "probe": "compat/probes/plan-62",
     "record": "docs/compat/plan-62-validation-rules.md",
+    "fields": {
+        "status": "rest: the HTTP status. bulk: null; the result downloads' HTTP statuses are in body.resultStatus when captured. deploy and retrieve: null.",
+        "outcome": "deploy and retrieve only: the Metadata API outcome, Succeeded or Failed.",
+    },
 }
+
+# Case ids renamed after capture (raw file id -> exported id).
+RENAMES = {"bulk-insert-one-failing": "bulk-insert-two-failing"}
+NO_RESULT_STATUS = ("the HTTP statuses of the result downloads were not saved in "
+                    "this capture; both downloads returned CSV bodies")
 
 ID_RE = re.compile(r"\b(00D|005|001|003|006|750|03d|0Af)([A-Za-z0-9]{12})([A-Za-z0-9]{3})?\b")
 SESSION_RE = re.compile(r"\b00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]+")
@@ -70,15 +79,32 @@ def main():
         if name.endswith(".json"):
             with open(os.path.join(raw, name)) as f:
                 cases.append(json.load(f))
-    cases.sort(key=lambda c: c["id"])
     sc = Scrubber()
     result = []
     for c in cases:
-        if c.get("kind") == "bulk":
+        c["id"] = RENAMES.get(c["id"], c["id"])
+    cases.sort(key=lambda c: c["id"])
+    for c in cases:
+        kind = c.get("kind")
+        if kind in ("deploy", "retrieve", "bulk"):
+            c["status"] = None
+        if kind == "deploy":
+            c["outcome"] = c["body"].get("status")
+        elif kind == "retrieve" and "outcome" not in c:
+            # s7 ran the retrieve with check=True, so a capture exists only
+            # if the command succeeded.
+            c["outcome"] = "Succeeded"
+        if kind == "bulk" and "resultStatus" not in c["body"]:
+            c["note"] = c.get("note", "") + "; " + NO_RESULT_STATUS
+        if kind == "bulk":
             for k in ("failedResults", "successfulResults"):
                 if isinstance(c["body"].get(k), str):
                     c["body"][k] = c["body"][k].rstrip("\n") + "\n"
-        e = {k: c[k] for k in ("id", "kind", "object", "rules", "request", "status", "body", "captured")}
+        e = {k: c[k] for k in ("id", "kind", "object", "rules", "request", "status")}
+        if "outcome" in c:
+            e["outcome"] = c["outcome"]
+        e["body"] = c["body"]
+        e["captured"] = c["captured"]
         for k in ("setup", "note"):
             if k in c:
                 e[k] = c[k]
