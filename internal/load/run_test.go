@@ -185,3 +185,13 @@ func TestSourceOrgFallbacks(t *testing.T) {
 		t.Fatalf("no source: %s %v", got, warned)
 	}
 }
+
+func TestLoadValidationRulesPrincipal(t *testing.T) {
+	for _, run := range []bool{false, true} {
+		l := New(nil, nil, Options{Tenant: "t", ValidationRules: run})
+		l.actor = &actingUser{id: "u"}
+		if p := l.principal(); !p.Load || p.LoadValidationRules != run {
+			t.Fatalf("ValidationRules %v: principal %+v", run, p)
+		}
+	}
+}

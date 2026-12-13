@@ -34,6 +34,8 @@ type Item struct {
 	Code           string   `json:"code"`
 	Message        string   `json:"message"`
 	Rows           *int     `json:"rows"`
+	ExampleIDs     []string `json:"exampleIds,omitempty"`
+	NotEvaluated   int      `json:"notEvaluated,omitempty"`
 	Lines          []int    `json:"lines"`
 	Line           *int     `json:"line"`
 	Column         *int     `json:"column"`

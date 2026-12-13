@@ -179,8 +179,9 @@ Final table, as built (Task 13). It follows `internal/dryrun/rules.go`,
 | Flow not active | stored not enforced | warning | `flow-stored` |
 | WorkflowRule, ApprovalProcess, AssignmentRules, AutoResponseRules, EscalationRules with an active entry | stored not enforced | blocker | `automation-inactive` |
 | The same, none active | stored not enforced | warning | `automation-stored` |
-| ValidationRule with `<active>true</active>` | stored not enforced | blocker | `validation-rule-inactive` |
-| ValidationRule not active | stored not enforced | warning | `config-stored` |
+| ValidationRule with an unsupported formula | unsupported | blocker | `validation-rule-unsupported` |
+| ValidationRule that refuses exported rows | supported | warning | `validation-rule-rejects-rows` |
+| ValidationRule not active | supported | info | `config-stored` |
 | CustomField with `<formula>` | stored not enforced | blocker | `formula-not-live` |
 | CustomField of type Summary | stored not enforced | blocker | `rollup-not-live` |
 | Other CustomField types Plan 35 stores | stored not enforced | blocker | `field-type-stored` |
@@ -258,7 +259,7 @@ The Go tests cover the same ground without a binary:
 | `TestKnownTypesCovered`, `TestRuleRows`, `TestProfileStoredElements` | Every known metadata type has a rule row and a fixture |
 | `TestEveryCodeHasMessageAndDoc` | Every reason code has a message and a section in `docs/migration/dry-run-codes.md` |
 | `TestVerdict`, `TestDeterministic`, `TestShareable`, `TestNoValuesLeak` | Verdict rules, stable output, counts-only share block, no values in reports |
-| `TestDryRunReadOnly` (`internal/platform`) | A checksum of every tenant table is the same before and after a dry run (D44-34) |
+| `TestDryRunWritesNothing` (`internal/platform`, named `TestDryRunReadOnly` until Plan 62) | A row count and checksum of every tenant table are the same before and after a dry run, including one that evaluates validation rules (D44-34) |
 | `cmd/salescompel` import tests | Flags, exit codes 0, 2, 3 and 1, refusal to overwrite, summary |
 
 See [dry-run guide](../migration/dry-run.md), [reason codes](../migration/dry-run-codes.md)

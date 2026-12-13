@@ -7,6 +7,7 @@ import (
 
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadeploy"
+	"salescompel/internal/validation"
 )
 
 // FieldSet holds an object's fields. The key is the lower-case field name.
@@ -16,6 +17,7 @@ type FieldSet map[string]FieldDef
 // every picklist value the metadata names and Inactive the ones among them
 // marked inactive.
 type FieldDef struct {
+	ReferenceTo              string
 	Name                     string // API name as written in the metadata
 	Type                     string
 	Length, Precision, Scale int
@@ -25,6 +27,7 @@ type FieldDef struct {
 
 // MetadataView is the classified metadata and what it adds to the target schema.
 type MetadataView struct {
+	rules    map[int]validation.Rule // active rules by index in Items, for EvaluateRules
 	Items    []Item
 	Objects  map[string]FieldSet // objects the metadata would create or that exist only as stored; key lower-case
 	Computed map[string]bool     // "object.field" lower-case: formula, Summary, other stored types
@@ -47,7 +50,7 @@ var childElements = map[string]string{
 // ClassifyMetadata classifies the components Check reported and the source
 // code components SplitCode took out of the ZIP.
 func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
-	v := MetadataView{Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}
+	v := MetadataView{rules: map[int]validation.Rule{}, Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}
 	if r.ErrorMessage != "" {
 		v.add(Item{Area: "metadata", Classification: Invalid, Severity: Blocker, Code: "metadata-invalid", Message: r.ErrorMessage})
 		return v
@@ -67,6 +70,11 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 		cp := c.Component
 		if c.Outcome == metadeploy.OutcomeFailed {
 			v.failed(c)
+			// An active rule that Check refused still goes to the engine, so
+			// the item can name the formula problem.
+			if cp.Type == "ValidationRule" && cp.Node != nil && cp.Node.Value("active") == "true" {
+				v.recordRule(len(v.Items)-1, cp)
+			}
 			continue
 		}
 		if ns := namespaceOf(cp); ns != "" && !strings.EqualFold(ns, namespace) {
@@ -128,7 +136,17 @@ func (v *MetadataView) failed(c metadeploy.Checked) {
 	v.add(it)
 }
 
+// recordRule keeps an active rule for EvaluateRules, keyed by its item index.
+// The item stays validation-rule-unsupported until the engine accepts the rule.
+func (v *MetadataView) recordRule(index int, cp mdapi.Component) {
+	obj, name, _ := strings.Cut(cp.FullName, ".")
+	v.rules[index] = validation.Rule{Object: obj, Name: name, Active: true, Formula: cp.Node.Value("errorConditionFormula")}
+}
+
 func (v *MetadataView) fromRule(cp mdapi.Component, r rule, hasData func(string) bool) {
+	if cp.Type == "ValidationRule" && r.Code == "validation-rule-unsupported" {
+		v.recordRule(len(v.Items), cp)
+	}
 	sev := r.Severity
 	if sev == "" {
 		sev = Warning
@@ -141,6 +159,10 @@ func (v *MetadataView) fromRule(cp mdapi.Component, r rule, hasData func(string)
 
 func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool) {
 	cp := c.Component
+	if cp.Type == "ValidationRule" {
+		v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+		return
+	}
 	if c.Outcome == metadeploy.OutcomeApplied {
 		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: appliedMessage})
 		return
@@ -258,6 +280,7 @@ func fieldDef(n *mdapi.Node) FieldDef {
 	if n == nil {
 		return d
 	}
+	d.ReferenceTo = n.Value("referenceTo")
 	d.Type = n.Value("type")
 	d.Length, _ = strconv.Atoi(n.Value("length"))
 	d.Precision, _ = strconv.Atoi(n.Value("precision"))
