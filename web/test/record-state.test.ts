@@ -236,6 +236,17 @@ test('related refresh reloads the first page in place, keeping the rows on scree
   release(Response.json({ records: rows })); await pending;
   assert.deepEqual(state.rows.map(r => r.Id), ['first', 'added']); assert.equal(state.loading, false);
 });
+test('a failed related refresh drops the old rows, so only the error and Retry show', async () => {
+  let fail = false;
+  await setup(url => {
+    if (!url.includes('FROM Child__c')) return undefined;
+    return fail ? new Response(null, { status: 500 }) : Response.json({ records: [{ Id: 'first' }], nextRecordsUrl: '/services/data/v65.0/query/01gNEXT-2000' });
+  });
+  const state = new RelatedState(); await state.open('Thing__c', id, 'Children');
+  assert.deepEqual(state.rows.map(r => r.Id), ['first']); assert.equal(state.hasMore, true);
+  fail = true; await state.refresh();
+  assert.ok(state.error); assert.deepEqual(state.rows, []); assert.equal(state.hasMore, false); assert.equal(state.loading, false);
+});
 test('a failed record refresh drops the loaded record, so no stale actions remain', async () => {
   let fail = false;
   await setup(url => fail && url.endsWith(id) ? new Response(null, { status: 500 }) : undefined);

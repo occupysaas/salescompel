@@ -12,6 +12,7 @@ import { TABBABLE, tabStops } from '../app/focus-trap.ts';
 import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
 import AppModal from '../app/AppModal.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ object: string; id?: string }>();
 const router = useRouter();
 // This modal's own route (from its RouterView), so a closing form doesn't react to the route it closes to.
@@ -83,7 +84,7 @@ function cancel() { void discard(); }
   <AppModal ref="modal" size="standard" :title="title" :title-detail="titleDetail" :dirty="state.dirty && !ended" :busy="state.saving" :error="topError" :error-code="special ? undefined : state.error || undefined" open-on-mount @close="closed">
     <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
     <section v-else :aria-busy="state.loading || state.saving">
-      <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+      <LoadingSpinner v-if="state.loading" />
       <p v-if="state.error && !state.description"><button :disabled="state.loading" @click="load">{{ t('app.retry') }}</button></p>
       <p role="status" aria-atomic="true" class="p-sr-only">{{ state.errorCount ? t('a11y.formErrors', { count: state.errorCount }) : '' }}</p>
       <RecordTypePicker v-if="state.needsRecordType" :key="state.object" :options="state.recordTypeOptions" @choose="chooseType" @cancel="cancel" />
