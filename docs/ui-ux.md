@@ -139,10 +139,19 @@ for data from a GET request shows a spinner while it waits.
   `aria-busy="true"` until its data arrives.
 - **First load:** the spinner takes the place of the area's content, at a
   steady height so the layout doesn't jump when the data arrives.
-- **Refresh and "Load more":** after a modal closes or the user retries, the
-  spinner replaces the stale rows (see the rulings above: never leave old
-  data next to an error). "Load more" keeps the rows already shown and puts
-  the spinner where the button was.
+- **Retry and re-query:** a retry, a new sort or a new view replaces the
+  stale rows with the spinner (see the rulings above: never leave old data
+  next to an error).
+- **Refresh after a modal closes:** the rows stay, so focus returns to the
+  control that opened the modal and the scroll position holds. The inline
+  spinner sits where "Load more" goes. If the refresh fails, the rows are
+  replaced by the error, as above. (Ruling, 2026-12-12: replacing the rows
+  here would break the focus-return rule. The maintainer accepts this for
+  now. The preferred design, to revisit later, has the dialog write its
+  result to the Pinia store so only the affected row changes and no refetch
+  is needed.)
+- **"Load more":** keeps the rows already shown and puts the spinner where
+  the button was.
 - **Reduced motion:** under `prefers-reduced-motion: reduce` the spinner
   does not rotate. The "Loading…" text carries the meaning.
 - **When it shows:** as soon as the request starts, with no delay timer.
@@ -177,6 +186,6 @@ The web app follows this guide as of the modals and sidebar plan. Report and
 dashboard views and the related-list page are pages by design: they are
 destinations like a list, not detail over one. Only the builders are modals.
 
-Loading (2026-12-12): most areas show a "Loading…" text status, and about
-15 set `aria-busy`, but there is no spinner component yet. Moving them to
-the spinner described in "Loading" is open work.
+Loading: the shared spinner, `web/src/app/LoadingSpinner.vue`, is in place
+across the loading areas, and a unit test keeps one-off "Loading…" statuses
+from coming back.

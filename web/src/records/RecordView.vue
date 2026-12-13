@@ -16,6 +16,7 @@ import { activityParents } from './activity-state.ts';
 import RelatedList from './RelatedList.vue';
 import NotesAttachmentsList from './NotesAttachmentsList.vue';
 import DeleteDialog from './DeleteDialog.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
 const { close, closeToPage } = useRouteModal();
 const path = ref<InstanceType<typeof SalesPath>>();
@@ -41,6 +42,9 @@ async function remove() {
   // The deleted record's row leaves the list, so focus goes to the page heading.
   if (deleted) await closeToPage({ focusPage: true });
 }
+// First load and retry clear the record, so the spinner is the body. A refresh (after a save or a modal
+// close) keeps the fields on screen with the inline spinner after them, so nothing shifts and the path
+// can restore focus into them.
 </script>
 <template>
   <AppModal size="full" :title="title" open-on-mount @close="close()">
@@ -52,7 +56,7 @@ async function remove() {
     </template>
     <template v-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
     <section v-else :aria-busy="state.loading">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="state.loading && !state.description" />
     <p v-if="state.error" class="p-error" role="alert"><template v-if="state.error === 'record.deleteDenied'">{{ t(state.error) }}</template>
       <template v-else><RequestError :code="state.error" /></template>
       <button :disabled="state.loading" @click="state.open(state.object, state.id)">{{ t('app.retry') }}</button>
@@ -71,6 +75,7 @@ async function remove() {
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>
     </template>
+    <LoadingSpinner v-if="state.loading && state.description" inline />
     </section>
     <DeleteDialog v-if="state.description?.deletable" ref="dialog" :busy="state.deleting" @confirm="remove" />
   </AppModal>

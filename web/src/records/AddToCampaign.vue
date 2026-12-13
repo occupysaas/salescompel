@@ -7,6 +7,7 @@ import { addMember, statusOptions } from './campaign-member.ts';
 import { errorCode, limitMessage } from './errors.ts';
 import { announceAction } from '../app/announcements.ts';
 import AppModal from '../app/AppModal.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 
 const props = defineProps<{ object: 'Lead' | 'Contact'; id: string }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -16,14 +17,18 @@ const uid = useId();
 const campaigns = ref<{ Id: string; Name: string }[]>([]);
 const campaign = ref(''), status = ref(''), labels = ref<string[]>([]);
 const lookupError = ref(''), error = ref(''), saving = ref(false);
+// The campaign suggestions and a campaign's statuses load while the form stays usable.
+const loadingCampaigns = ref(false), loadingStatuses = ref(false);
 async function open() {
   campaign.value = ''; status.value = ''; labels.value = [];
   lookupError.value = ''; error.value = '';
   modal.value?.open();
+  loadingCampaigns.value = true;
   try {
     const q = 'SELECT Id,Name FROM Campaign ORDER BY Name LIMIT 200';
     campaigns.value = (await api<{records: typeof campaigns.value}>(`query?q=${encodeURIComponent(q)}`)).records;
   } catch (e) { lookupError.value = errorCode(e); }
+  finally { loadingCampaigns.value = false; }
 }
 function close() {
   if (saving.value) return;
@@ -32,11 +37,12 @@ function close() {
 watch(campaign, async (value, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
-  status.value = ''; labels.value = []; error.value = '';
+  status.value = ''; labels.value = []; error.value = ''; loadingStatuses.value = !!value;
   try {
     const choices = await statusOptions(value);
     if (current) { labels.value = choices.labels; status.value = choices.selected; }
   } catch (e) { if (current) error.value = errorCode(e); }
+  finally { if (current) loadingStatuses.value = false; }
 }, { flush: 'sync' });
 async function save() {
   if (!status.value || saving.value) return;
@@ -54,17 +60,19 @@ async function save() {
 <template>
   <button @click="open">{{ t('campaign.add') }}</button>
   <AppModal ref="modal" :title="t('campaign.add')" :busy="saving" initial-focus="[data-initial]" @close="close">
-    <form :id="uid + '-form'" @submit.prevent="save">
+    <form :id="uid + '-form'" :aria-busy="loadingCampaigns || loadingStatuses" @submit.prevent="save">
       <fieldset :disabled="saving">
         <!-- Separate labels: a label wrapping a select adds the selected option to its accessible name. -->
         <label :for="uid + '-campaign'">{{ t('campaign.campaign') }}</label>
         <input :id="uid + '-campaign'" v-model.trim="campaign" data-initial :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
+        <LoadingSpinner v-if="loadingCampaigns" inline />
         <datalist :id="uid + '-campaigns'"><option v-for="c in campaigns" :key="c.Id" :value="c.Id">{{ c.Name }}</option></datalist>
         <label :for="uid + '-status'">{{ t('campaign.status') }}</label>
         <select :id="uid + '-status'" v-model="status" required :disabled="!labels.length">
           <option value="">{{ t('field.none') }}</option>
           <option v-for="label in labels" :key="label">{{ label }}</option>
         </select>
+        <LoadingSpinner v-if="loadingStatuses" inline />
         <p v-if="error || lookupError" role="alert" class="p-error"><RequestError v-if="limitMessage(error || lookupError)" :code="error || lookupError" /><template v-else><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></template></p>
       </fieldset>
     </form>

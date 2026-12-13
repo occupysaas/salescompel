@@ -59,8 +59,9 @@ experience.
 
 - Take roadmap items in order and follow the spec, plan, implement steps
   below.
-- Keep one pull request open per plan. Push the finished `plan-*` branch
-  after all implementation tasks, focused local checks and final review.
+- Keep one pull request open per plan. Open the pull request for the
+  finished `plan-*` branch after all implementation tasks, focused local
+  checks and final review. Opening it starts CI.
 - Split a file before it reaches the limit, in its own pull request, rather
   than inside a feature.
 
@@ -75,8 +76,7 @@ experience.
 
 ### How review works
 
-- CI must be green: the platform candidate, the compatibility laboratory and
-  the file-size check.
+- Check that tier 1 passed `gate` and all required checks are green.
 - Post the pull request link in [Discord][discord]
   `#contributing-coordination` so reviewers see it.
 - A maintainer reviews against this list: one plan or bug, a claim, tests,
@@ -165,7 +165,7 @@ required. Either option is fine:
 
 ## Workflow
 
-Contributors work from a fork. Nobody pushes directly to this repository.
+Contributors work on a branch in their fork.
 
 1. Fork the repository and create a branch from `main`.
 2. Claim the plan or bug (see above), then make your change. Keep each pull
@@ -180,21 +180,35 @@ Contributors work from a fork. Nobody pushes directly to this repository.
    `CLEAN_ROOM.md`, and cite the public source or recorded evidence for any
    new or changed compatibility behavior.
 
-The [Platform candidate workflow](.github/workflows/platform.yml) runs acceptance
-on pushes to `plan-*` branches, on pull requests (including contributors'
-pull requests), and on manual dispatch. Pushes to `main` do not trigger it.
-Its matrix discovers seven groups with `--json`: `database`, `platform`, `lab`, `web`,
-`clients`, `api` and `browser`. Each group runs independently; the `combine`
-job merges their reports into the plan verdict and uploads
-`candidate-acceptance-summary` containing `candidate-acceptance.json`.
+### CI and flaky tests
 
-For a manual recheck, choose the plan branch in Actions and set the optional
-`group` input to one of those names. Leave it empty for all seven groups and
-the combined verdict. A single-group dispatch skips `combine` and cannot
-establish full-plan acceptance. See the [acceptance guide](docs/compat/plan-15-candidate-acceptance.md#group-acceptance-in-ci)
-for the group gates, `--list`, `--json` and `--group` options. The compatibility
-laboratory also runs on `plan-*` pushes and pull requests; its manual dispatch
-retains separate live-capture inputs.
+Code reaches `main` only through a pull request that passes `gate`. The
+maintainer may push docs-only changes directly. Opening a pull request starts
+tier 1. It has no push trigger. Updates to an open pull request run it again.
+The `select` job chooses affected acceptance groups. The `core` job runs
+the shared checks, including the Go tests in `ci/core-tests.txt`. The
+`gate` job checks the results of `select`, `core` and `acceptance`.
+Add the `full-ci` label for risky changes to select all groups. A manual
+dispatch also selects all groups unless you choose a single group.
+
+Tier 2 runs the full suite nightly at 07:17 UTC when `main` has moved
+since the last completed full run. You can also dispatch it from Actions.
+Every release requires a full pass on its commit. The release workflow can
+reuse a green run on that exact commit. A tier 2 failure opens or updates
+one `ci-full-failure` issue.
+
+Give each flaky test its own issue. Add one line to `ci/quarantine.txt`
+using the Go package import path or the quoted Playwright test title:
+
+```text
+go <package> <TestName> #<issue> YYYY-MM-DD
+playwright "<test title>" #<issue> YYYY-MM-DD
+```
+
+The date is the review deadline. Tier 1 skips quarantined tests and fails
+selection once the deadline has passed. Fix the test and remove its entry,
+or explain any extension in the issue. Tier 2 still runs quarantined tests.
+A failure there can block a release.
 
 **Migration numbers.** Several plans run at once, so a new migration in
 `internal/migration/migrations/` takes its number when your branch merges:

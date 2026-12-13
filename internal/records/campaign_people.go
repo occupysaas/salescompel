@@ -85,6 +85,9 @@ func campaignPersonHook(person string) Hook {
 		table, col := "public.leads", "lead_id"
 		if person == "Contact" {
 			table, col = "public.contacts", "contact_id"
+			if err := lockContactAccounts(ctx, db, p, id); err != nil {
+				return nil, err
+			}
 			// Opportunity before Contact, as an Opportunity or Account delete
 			// takes them: this serializes with Opportunity deletes before
 			// either side locks a shared child or rechecks a shared FK.

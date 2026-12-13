@@ -220,7 +220,6 @@
   "search.recent": "נצפו לאחרונה",
   "search.tooShort": "יש להזין לפחות שני תווים.",
   "search.failed": "החיפוש אינו זמין. יש לנסות שוב.",
-  "search.loading": "מתבצע חיפוש…",
   "search.empty": "לא נמצאו רשומות.",
   "search.showAll": "הצגת כל התוצאות עבור ״{q}״",
   "search.results": "תוצאות חיפוש עבור ״{q}״",

@@ -6,6 +6,7 @@ import { t, language, languages } from '../i18n';
 import { sessionDateFormat } from '../session.ts';
 import { loadActivities, type ActivityAction, type ActivityRow } from './activity-state.ts';
 import { errorCode } from './errors.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 
 const props = defineProps<{ object: string; id: string }>();
 const router = useRouter();
@@ -49,7 +50,7 @@ function create(action: ActivityAction) {
     <div class="p-title"><h3>{{ t('activity.' + group) }}</h3>
       <div v-if="group === 'open'"><button v-for="action in actions" :key="action" @click="create(action)">{{ t('activity.' + action) }}</button></div>
     </div>
-    <p v-if="loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="loading" />
     <div v-else-if="lists[group].length" class="p-table-wrap"><table>
       <caption>{{ t('activity.' + group) }}</caption>
       <thead><tr><th v-for="col in columns" :key="col" scope="col">{{ t(col === 'owner' ? 'notes.owner' : 'activity.' + col) }}</th></tr></thead>

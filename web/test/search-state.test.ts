@@ -167,3 +167,13 @@ test('refresh keeps the current results and limits until the new results arrive'
   release({ searchRecords: [record('New')] }); await pending;
   assert.equal(s.rows[0]?.Name, 'New');
 });
+
+test('a failed refresh or Show more drops the old results, so only the message shows', async () => {
+  let fail = false;
+  const s = new SearchState({ objects: async () => objects, request: async () => { if (fail) throw new Error('down'); return { searchRecords: [record('Old')] }; } });
+  await s.search('acme'); assert.equal(s.rows.length, 1);
+  fail = true; await s.refresh();
+  assert.equal(s.message, 'search.failed'); assert.deepEqual(s.rows, []); assert.equal(s.groups.length, 0);
+  fail = false; await s.search('acme'); fail = true; await s.more('Account');
+  assert.equal(s.message, 'search.failed'); assert.deepEqual(s.rows, []);
+});

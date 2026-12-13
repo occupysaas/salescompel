@@ -266,7 +266,7 @@ This is the starting order, adjusted using blocker counts that people share from
 | --- | --- | --- |
 | 1 | Formulas, validation rules, rollups | Likely to unlock the most existing orgs for the least work. Also a dependency for Flow and Apex. |
 | 2 | Common Flow: order of execution, record-triggered automation | Flow is available below Enterprise, so it affects small orgs. Resume Plan 20 first. |
-| 3 | Remaining Flow, approvals, legacy Workflow Rules and Process Builder, assignment and escalation rules | The rest of declarative automation |
+| 3 | Remaining Flow, approvals, legacy Workflow Rules and Process Builder, assignment rules | The rest of declarative automation. Escalation rules moved to item 14 on 2026-12-12, because they need Case. |
 | 4 | Multi-currency, Person Accounts, email sending and deliverability, forecasting, territories | Sales features that some orgs need, if not already shipped |
 | 5 | Deltas and cutover rehearsal | Needed for live migrations of busy orgs |
 | 6 | Apex | Largest technical uncertainty. Plan 19 is the starting point. |
@@ -278,9 +278,9 @@ This is the starting order, adjusted using blocker counts that people share from
 | 12 | CLI matrix: installer and Docker channels, plugin runner, routing proxy | Build the proxy sooner if a pinned client hardcodes a host |
 | 12a | Third-party clients as black-box acceptance clients, starting with Jetstream | Real admin tools exercise describe, queries, loads and metadata the way people do. Its OAuth and Metadata API prerequisites (Plans 26, 35) have merged, so it can start right after the first release. [Details](../../plans/2026-12-12-parity-roadmap-and-estimates.md#third-party-clients-new-roadmap-item) |
 | 13 | Full M1R archive, full M0 profile, M9 certification | Certification against a named profile, with all original gates |
-| 14 | M10 tracks: Service Cloud and others | Each with its own inventory |
+| 14 | M10 tracks: Service Cloud and others | Each with its own inventory. Includes Case escalation and assignment rules (moved from item 3). |
 
-**Parked now:** Plan 20 keeps its number, design and plan, and is not executed until item 2.
+**Scheduled early (2026-12-12):** items 1–3 are Plans 60–77 in [the parallel paths](../../paths/README.md), by maintainer decision ahead of the first release, which they never hold up. Plan 20's design is the starting point for Plan 67.
 
 **Not planned:** a SalesCompel-specific CLI plugin as a substitute for compatibility; proxying to real Salesforce; paid tiers.
 
@@ -347,6 +347,6 @@ Automation is deferred, not ignored. Plans 27 and 29–33 must keep these seams,
 ## 10. Maintainer decisions (2026-11-04)
 
 1. **Version label:** the first release is a `0.x` early preview, not `1.0`. Far more of the product is still missing than at zeroauthy's 1.0.
-2. **Branch policy:** the rule that all work stays on `main` until M0–M10 finish is replaced. Direct work on `main` continues until Plan 49 adds the release branch. From then on, publishing happens only from that branch. How day-to-day work reaches `main` after that is settled in Plan 49.
+2. **Branch policy.** Plan 49 is implemented on `plan-49-release-pipeline`, pending CI and merge. Once it merges, code reaches `main` only through a PR that passes `gate`. The maintainer may push docs-only changes directly. Publish from `release` or a `release/**` patch branch with maintainer approval. The first release waits for Plans 48 and 50.
 3. **Older roadmaps:** both older roadmaps and the README point to this document for the current order of work.
 4. **Optional items and later work (2026-12-05):** the "if ready, never waited for" items in §4 are open to contributors now, as Plans 51–55 in [docs/paths](../../paths/README.md). Formulas, Flow and the rest of §5 stay after the first `0.x` release.

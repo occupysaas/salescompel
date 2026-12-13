@@ -63,7 +63,7 @@ export class RelatedState {
     else if (this.embedded) await this.openEmbedded(this.embedded, this.id, this.currency);
     else await this.open(this.object, this.id, this.relationship, this.limit);
   }
-  // Reloads the first page in place: the rows on screen stay until the new ones arrive.
+  // Reloads the first page in place: the rows on screen stay until the new ones arrive. A failed reload drops them.
   async refresh(): Promise<void> {
     const rl = this.resolved, d = this.description;
     if (!rl || !d) { await this.retry(); return; }
@@ -72,7 +72,10 @@ export class RelatedState {
     try {
       this.buffered = []; this.next = '';
       await this.first(rl, d, this.id, this.limit, version);
-    } catch (e) { if (version === this.version) this.error = errorCode(e); }
+    } catch (e) {
+      // Never leave old rows next to an error: they may hold a record that was just deleted or changed.
+      if (version === this.version) { this.rows = []; this.buffered = []; this.next = ''; this.error = errorCode(e); }
+    }
     finally { if (version === this.version) this.loading = false; }
   }
   private async fetchPage(path: string, version: number): Promise<void> {

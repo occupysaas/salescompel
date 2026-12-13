@@ -2,7 +2,7 @@
 
 Several people work on SalesCompel at once. This page splits the rest of the
 [first-release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
-(Plans 30–50) into items you can claim, so two people never build the same
+(Plans 30–50), the optional Plans 51–59 and the declarative-logic Plans 60–77 into items you can claim, so two people never build the same
 thing or start something before what it needs has merged.
 
 Each item has a one-page brief in this folder and an open GitHub issue labeled
@@ -10,6 +10,11 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
 ## Free today
+
+Plans 60–77 (roadmap §5 items 1–3: formulas, validation rules and roll-ups; common Flow and the order of execution; the remaining declarative automation) were added on 2026-12-12 by maintainer decision, ahead of the first release. They never hold up the release. Plans 60, 63 and 66 need nothing open and can start in parallel. Escalation rules moved to roadmap item 14, because they need Case. [Design](../superpowers/specs/2026-12-12-declarative-logic-paths-design.md).
+
+Plan 49 (two-tier CI and release pipeline) merged on 2026-12-12 ([#104](https://github.com/occupysaas/salescompel/pull/104), closing [#39](https://github.com/occupysaas/salescompel/issues/39); CI run [48980882932](https://github.com/occupysaas/salescompel/actions/runs/48980882932)). Code now reaches `main` only through a pull request that passes `gate`. The maintainer may still push docs-only changes directly. The first release
+waits for Plans 48 and 50. See the [pipeline record](../compat/plan-49-release-pipeline.md).
 
 Plans 31, 33, 34 and 36 have landed. Plan 30 has landed (merged in [#67](https://github.com/occupysaas/salescompel/pull/67), closing [#20](https://github.com/occupysaas/salescompel/issues/20)); its [compatibility record](../compat/plan-30-record-lifecycle.md) holds the decisions, gaps and operator guide. Plan 32 (Bulk API 2.0) has landed (merged in [#68](https://github.com/occupysaas/salescompel/pull/68), closing [#22](https://github.com/occupysaas/salescompel/issues/22)); its [compatibility record](../compat/plan-32-bulk-api.md) holds the decisions, gaps and operator guide. Plans 45 and 46 follow Plan 32 and the dry run in track D; this note does not change any claim. Plan 35 is claimed by the maintainer and in progress on branch `plan-35-metadata-subset`; its [compatibility record](../compat/plan-35-metadata-subset.md) holds the observation. Plan 44 is implemented on branch `plan-44-dry-run-report`, pending CI and maintainer merge; its [compatibility record](../compat/plan-44-dry-run-report.md) holds the decisions and gaps.
 Plans **37**, **38**, **40** and **42** become unblocked by Plan 36 once
@@ -86,6 +91,9 @@ except for items marked *independent*.
 | C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes; Plan 57 Account hierarchy | standard sales objects and their pages |
 | D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
+| F — Formulas | Plan 60 Formula engine → Plan 64 Default values, globals and remaining functions; Plans 61 Formula fields, 62 Validation rules and 63 Roll-up summary fields (independent) | `internal/formula`, field reads, write-path validation, roll-ups |
+| G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage and 71 Subflows and actions (independent) | the save pipeline in `internal/records`, `internal/flow` |
+| H — Other automation (each item independent) | Plan 72 Screen flows; Plan 73 Workflow Rules; Plan 74 Process Builder; Plan 75 Approval processes; Plan 76 Lead assignment rules; Plan 77 Duplicate and matching rules | varies; see each brief |
 | O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
 | Plan | Track | Needs | Brief | Issue |
@@ -120,12 +128,30 @@ except for items marked *independent*.
 | 57 Account hierarchy | C | 38, 45 | [brief](plan-57-account-hierarchy.md) | [#74](https://github.com/occupysaas/salescompel/issues/74) |
 | 58 Recently viewed | O | 30, 42 | [brief](plan-58-recently-viewed.md) | [#75](https://github.com/occupysaas/salescompel/issues/75) |
 | 59 Localized error messages in the app | O | 36, 55 | [brief](plan-59-localized-errors.md) | [#76](https://github.com/occupysaas/salescompel/issues/76) |
+| 60 Formula engine | F | — | [brief](plan-60-formula-engine.md) | [#108](https://github.com/occupysaas/salescompel/issues/108) |
+| 61 Formula fields calculated | F (independent) | 60 | [brief](plan-61-formula-fields.md) | [#109](https://github.com/occupysaas/salescompel/issues/109) |
+| 62 Validation rules enforced | F (independent) | 60 | [brief](plan-62-validation-rules.md) | [#110](https://github.com/occupysaas/salescompel/issues/110) |
+| 63 Roll-up summary fields | F (independent) | — | [brief](plan-63-rollup-summary-fields.md) | [#111](https://github.com/occupysaas/salescompel/issues/111) |
+| 64 Default-value formulas, globals and remaining functions | F | 61 | [brief](plan-64-formula-functions-defaults.md) | [#112](https://github.com/occupysaas/salescompel/issues/112) |
+| 65 Order of execution | G | 62, 63 | [brief](plan-65-order-of-execution.md) | [#113](https://github.com/occupysaas/salescompel/issues/113) |
+| 66 Flow storage, versions and activation | G (independent) | — | [brief](plan-66-flow-storage-activation.md) | [#114](https://github.com/occupysaas/salescompel/issues/114) |
+| 67 Flow runtime core | G | 60, 66 | [brief](plan-67-flow-runtime.md) | [#115](https://github.com/occupysaas/salescompel/issues/115) |
+| 68 Before-save record-triggered flows | G | 65, 67 | [brief](plan-68-before-save-flows.md) | [#116](https://github.com/occupysaas/salescompel/issues/116) |
+| 69 After-save record-triggered flows | G | 68 | [brief](plan-69-after-save-flows.md) | [#117](https://github.com/occupysaas/salescompel/issues/117) |
+| 70 Scheduled paths and schedule-triggered flows | G | 69 | [brief](plan-70-scheduled-flows.md) | [#118](https://github.com/occupysaas/salescompel/issues/118) |
+| 71 Subflows, core actions and flow errors | G (independent) | 69 | [brief](plan-71-subflows-actions.md) | [#119](https://github.com/occupysaas/salescompel/issues/119) |
+| 72 Screen flows | H (independent) | 67 | [brief](plan-72-screen-flows.md) | [#120](https://github.com/occupysaas/salescompel/issues/120) |
+| 73 Workflow Rules | H (independent) | 65, 70 | [brief](plan-73-workflow-rules.md) | [#121](https://github.com/occupysaas/salescompel/issues/121) |
+| 74 Process Builder | H (independent) | 69 | [brief](plan-74-process-builder.md) | [#122](https://github.com/occupysaas/salescompel/issues/122) |
+| 75 Approval processes | H (independent) | 65 | [brief](plan-75-approval-processes.md) | [#123](https://github.com/occupysaas/salescompel/issues/123) |
+| 76 Lead assignment rules | H (independent) | 65 | [brief](plan-76-lead-assignment-rules.md) | [#124](https://github.com/occupysaas/salescompel/issues/124) |
+| 77 Duplicate and matching rules | H (independent) | 65 | [brief](plan-77-duplicate-rules.md) | [#125](https://github.com/occupysaas/salescompel/issues/125) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
-Formulas, Flow, Apex and the rest of roadmap §5 come after the first release.
+Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12. Like the optional plans, they never hold up the first release. Apex and the rest of §5 come after it.
 
 ## Claiming
 
@@ -162,8 +188,8 @@ An item is **free** when all of these hold:
 - no other item in its track is claimed or claim requested
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
-Independent items (Plans 31, 51 and 56, every track C and track O item, and
-Plan 47) ignore the track
+Independent items (Plans 31, 51 and 56, every track C, H and O item, Plans
+61, 62, 63, 66 and 71, and Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 

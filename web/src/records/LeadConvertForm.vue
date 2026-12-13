@@ -7,6 +7,7 @@ import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import AppModal from '../app/AppModal.vue';
 import FieldInput from './FieldInput.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ state: Pick<LeadConvertState, keyof LeadConvertState> }>();
 const { close } = useRouteModal();
 const modal = ref<InstanceType<typeof AppModal>>();
@@ -24,7 +25,7 @@ const lookup = (name: string, object: string): Field => ({ name, type: 'referenc
 <template>
   <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" :error="error" open-on-mount @close="closed">
     <section :aria-busy="state.loading || state.saving">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="state.loading" />
     <form v-if="state.canConvert && !converted" :id="formId" @submit.prevent="submit">
       <fieldset :disabled="state.loading || state.saving">
         <legend>{{ t('lead.account') }}</legend>

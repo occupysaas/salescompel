@@ -15,6 +15,7 @@ import MeasureRow from './MeasureRow.vue';
 import ReportTable from './ReportTable.vue';
 import { BuilderState, filterField } from './builder-state.ts';
 import type { Definition } from './api.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ id?: string; state?: BuilderState }>();
 const router = useRouter();
 const { close } = useRouteModal();
@@ -49,7 +50,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
 <template>
   <AppModal ref="modal" size="full" :title="t('analytics.builder')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
+    <LoadingSpinner v-if="state.loading" />
     <p v-if="state.error" role="alert"><RequestError :code="state.error" bare /><button type="button" @click="load">{{ t('app.retry') }}</button></p>
     <label v-if="!id && !state.id">{{ t('analytics.object') }}
       <select :aria-label="t('analytics.object')" :value="state.definition.object" :disabled="state.loading || state.saving" @change="state.load(undefined, ($event.target as HTMLSelectElement).value)">
@@ -122,9 +123,11 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
       </form>
       <p v-if="state.hiddenPaths.length">{{ t('analytics.hiddenCopy') }}</p>
       <h2>{{ t('analytics.preview') }}</h2>
-      <p v-if="state.previewing" role="status">{{ t('state.loading') }}</p>
+      <div :aria-busy="state.previewing">
+      <LoadingSpinner v-if="state.previewing" />
       <p v-if="state.previewError" role="alert"><RequestError :code="state.previewError" bare /></p>
-      <ReportTable v-if="state.result" :result="state.result" :fields="state.fields" :measures="state.definition.measures ?? []" :locale="locale" :currency="currency" />
+      <ReportTable v-if="state.result && !state.previewing" :result="state.result" :fields="state.fields" :measures="state.definition.measures ?? []" :locale="locale" :currency="currency" />
+      </div>
     </template>
   </section>
   <template #footer>

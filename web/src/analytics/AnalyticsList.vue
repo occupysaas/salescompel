@@ -6,6 +6,7 @@ import { AnalyticsListState } from './state.ts';
 import { formatMeasure } from './format.ts';
 import type { Kind } from './api.ts';
 import { onModalClosed } from '../app/route-modal.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ kind: Kind; state?: AnalyticsListState }>();
 const state = reactive(props.state ?? new AnalyticsListState(props.kind));
 onMounted(() => { void state.load(); });
@@ -29,11 +30,11 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
       <label>{{ t('analytics.search') }}<input v-model="state.query" type="search" /></label>
       <button type="submit">{{ t('analytics.search') }}</button>
     </form>
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><RequestError :code="state.error" />
       <button @click="state.load()">{{ t('app.retry') }}</button>
     </p>
-    <div v-if="state.rows.length" class="p-table-wrap">
+    <LoadingSpinner v-if="state.loading" />
+    <div v-else-if="state.rows.length" class="p-table-wrap">
       <table>
         <caption>{{ t(`analytics.${kind}`) }}</caption>
         <thead><tr><th scope="col">{{ t('analytics.name') }}</th><th scope="col">{{ t('analytics.folder') }}</th><th scope="col">{{ t('analytics.modified') }}</th><th scope="col">{{ t('analytics.actions') }}</th></tr></thead>

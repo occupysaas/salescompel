@@ -5,7 +5,8 @@ import { t, languages } from "../i18n";
 import { usePreferencesStore, type Theme } from "../stores/preferences";
 import { sessionEndedRedirect } from './routing';
 import { signOut } from "../session";
-import { objects } from "./catalog";
+import { objects, catalogLoading } from "./catalog";
+import LoadingSpinner from "./LoadingSpinner.vue";
 import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
@@ -132,7 +133,8 @@ async function logout() {
             @click="setSidebar(true)"
           >‹</button>
         </div>
-        <nav :aria-label="t('preview.navigation')">
+        <nav :aria-label="t('preview.navigation')" :aria-busy="catalogLoading">
+          <LoadingSpinner v-if="catalogLoading" inline />
           <ul class="p-nav-items">
             <NavItem
               v-for="item in navigation"
