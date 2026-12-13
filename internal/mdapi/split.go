@@ -39,13 +39,7 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 		name := strings.TrimSuffix(base, ext)
 		d, known := directories[dir]
 		kind := d.kind
-		parent := ""
-		parts := strings.Split(base, "/")
-		if dir == "objects" && len(parts) == 3 && parts[1] == "validationRules" && strings.HasSuffix(parts[2], ".validationRule-meta.xml") {
-			kind = "ValidationRule"
-			parent = parts[0]
-			name = parent + "." + strings.TrimSuffix(parts[2], ".validationRule-meta.xml")
-		} else if known && ext != "."+d.suffix {
+		if known && ext != "."+d.suffix {
 			msgs = append(msgs, DeployMessage{FileName: file, FullName: name, ComponentType: kind, ProblemType: "Error", Problem: fmt.Sprintf("Expected suffix .%s for files in %s", d.suffix, dir)})
 			continue
 		}
@@ -80,7 +74,7 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 		if kind == "" {
 			continue
 		}
-		out = append(out, Component{Type: kind, FullName: name, FileName: file, Parent: parent, Node: n})
+		out = append(out, Component{Type: kind, FullName: name, FileName: file, Node: n})
 		if kind != "CustomObject" {
 			continue
 		}

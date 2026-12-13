@@ -16,8 +16,7 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		propertyQuery := "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=$2"
 		args := []any{tenant, kind}
 		if kind == "ValidationRule" {
-			propertyQuery = "select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
-			args = args[:1]
+			propertyQuery += " union all select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
 		}
 		rows, err := q.Query(ctx, propertyQuery, args...)
 		if err != nil {

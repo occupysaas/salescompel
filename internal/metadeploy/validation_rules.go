@@ -3,7 +3,7 @@ package metadeploy
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
@@ -21,17 +21,17 @@ func validationRule(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 		Formula: n.Value("errorConditionFormula"), Message: n.Value("errorMessage"),
 		Description: n.Value("description"), DisplayField: n.Value("errorDisplayField"),
 	}
-	o, err := s.Object(obj)
-	if err != nil {
+	if missingStandard(s, obj) {
+		return keep(c)
+	}
+	if _, err := s.Object(obj); err != nil {
 		return failure(c, "In field: object - no CustomObject named "+obj+" found")
 	}
-	r.Object = o.Name
-	if r.DisplayField != "" {
-		f, err := s.Field(obj, r.DisplayField)
-		if err != nil {
-			return failure(c, fmt.Sprintf("In field: fieldName - no CustomField named %s.%s found", obj, r.DisplayField))
-		}
-		r.DisplayField = f.Name
+	if n.Child("active") == nil {
+		return failure(c, "active is required")
+	}
+	if err := validation.Validate(&s.Snapshot, &r); err != nil {
+		return failure(c, err.Error())
 	}
 	_, problems := validation.Check(&s.Snapshot, r)
 	var ms []mdapi.DeployMessage
@@ -55,11 +55,14 @@ func validationRule(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 		if !created && old == r {
 			return false, false, nil
 		}
-		snap, err := metadata.LoadSnapshot(ctx, tx, s.Tenant)
-		if err != nil {
-			return false, false, err
+		if s.ruleApplySnapshot == nil {
+			snap, err := metadata.LoadSnapshot(ctx, tx, s.Tenant)
+			if err != nil {
+				return false, false, err
+			}
+			s.ruleApplySnapshot = &snap
 		}
-		problems, err := validation.Save(ctx, tx, &snap, s.Tenant, s.User, r)
+		problems, err := validation.Save(ctx, tx, s.ruleApplySnapshot, s.Tenant, s.User, r)
 		if err != nil {
 			return false, false, err
 		}

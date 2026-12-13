@@ -35,34 +35,42 @@ func Get(ctx context.Context, tx pgx.Tx, tenant, fullName string) (Rule, error) 
 	return scanRule(tx.QueryRow(ctx, `SELECT `+columns+` FROM sc_catalog.validation_rules`+byName, tenant, object, name))
 }
 
-// Save and Delete run inside the caller's owner transaction.
-func Save(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, tenant, user string, r Rule) ([]formula.Problem, error) {
+// Validate checks stored rule attributes and resolves object and field names.
+func Validate(snap *metadata.Snapshot, r *Rule) error {
 	object, err := snap.Object(r.Object)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	r.Object = object.Name
 	if !metadata.ValidAPIName(r.Name + "__c") {
-		return nil, errors.New("invalid validation rule API name")
+		return errors.New("invalid validation rule API name")
 	}
 	if strings.TrimSpace(r.Message) == "" || utf8.RuneCountInString(r.Message) > 255 {
-		return nil, errors.New("validation rule message must contain 1 to 255 characters")
+		return errors.New("validation rule message must contain 1 to 255 characters")
 	}
 	if utf8.RuneCountInString(r.Description) > 1000 {
-		return nil, errors.New("validation rule description exceeds 1000 characters")
+		return errors.New("validation rule description exceeds 1000 characters")
 	}
 	if utf8.RuneCountInString(r.Formula) > 3900 {
-		return nil, errors.New("validation rule formula exceeds 3900 characters")
+		return errors.New("validation rule formula exceeds 3900 characters")
 	}
 	if r.DisplayField != "" {
 		f, err := snap.Field(r.Object, r.DisplayField)
 		if err != nil {
-			return nil, fmt.Errorf("In field: fieldName - no CustomField named %s.%s found", r.Object, r.DisplayField)
+			return fmt.Errorf("In field: fieldName - no CustomField named %s.%s found", r.Object, r.DisplayField)
 		}
 		r.DisplayField = f.Name
 	}
+	return nil
+}
+
+// Save and Delete run inside the caller's owner transaction.
+func Save(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, tenant, user string, r Rule) ([]formula.Problem, error) {
+	if err := Validate(snap, &r); err != nil {
+		return nil, err
+	}
 	_, problems := Check(snap, r)
-	_, err = tx.Exec(ctx, `INSERT INTO sc_catalog.validation_rules
+	_, err := tx.Exec(ctx, `INSERT INTO sc_catalog.validation_rules
  (tenant_id,object,name,active,description,formula,error_message,error_display_field,modified_by)
  VALUES($1,$2,$3,$4,$5,$6,$7,nullif($8,''),$9)
  ON CONFLICT(tenant_id,lower(object COLLATE "C"),lower(name COLLATE "C")) DO UPDATE SET

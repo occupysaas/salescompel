@@ -31,7 +31,8 @@ BEGIN
  FOR tenant IN SELECT id FROM public.tenants LOOP
   PERFORM set_config('salescompel.tenant_id', tenant, true);
   FOR component IN SELECT * FROM sc_setup.metadata_components
-    WHERE tenant_id=tenant AND type='ValidationRule' AND full_name ~ '^[^.]+\.[^.]+$' LOOP
+    WHERE tenant_id=tenant AND type='ValidationRule' AND full_name ~ '^[^.]+\.[^.]+$'
+     AND EXISTS (SELECT FROM sc_catalog.objects o WHERE o.tenant_id=tenant AND o.api_name=split_part(full_name,'.',1)) LOOP
    BEGIN
     doc := xmlparse(document convert_from(component.content,'UTF8'));
     IF cardinality(xpath('/m:validationRules',doc,ARRAY[ARRAY['m',ns]]))=0 THEN

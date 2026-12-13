@@ -43,6 +43,9 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if childTags[kind] != "" {
 		kind = "CustomObject"
 		name, _, _ = strings.Cut(name, ".")
+		if p.Type == "ValidationRule" && raw != nil && !scope["CustomObject"][name] {
+			return storedRuleMembers(ctx, tx, tenant, name, scope)
+		}
 		// A child of a stored-whole object (Case, __mdt, custom settings) has no
 		// catalog object; return the stored object content as is.
 		var stored []byte

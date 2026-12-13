@@ -12,12 +12,14 @@ import (
 
 type Snapshot struct {
 	metadata.Snapshot
-	User        string
-	Tx          pgx.Tx
-	Files       map[string][]byte
-	whole       map[string]bool
-	layouts     map[string]bool
-	RecordTypes map[string]string
+	User              string
+	Tx                pgx.Tx
+	Files             map[string][]byte
+	ruleApplySnapshot *metadata.Snapshot
+	ruleExists        map[string]bool // Overrides from earlier operations in this deploy.
+	whole             map[string]bool
+	layouts           map[string]bool
+	RecordTypes       map[string]string
 	// storedElements holds, per Profile or PermissionSet (storedKey), the
 	// top-level elements kept in the remainder. Only Check reads it.
 	storedElements map[string][]string
@@ -69,11 +71,12 @@ func failure(c mdapi.Component, text string) ([]mdapi.DeployMessage, *Step) {
 }
 
 type operation struct {
-	c        mdapi.Component
-	step     *Step
-	index    int
-	deletion bool
-	xml      string
+	c            mdapi.Component
+	step         *Step
+	index        int
+	deletion     bool
+	storedObject bool
+	xml          string
 }
 
 // Components splits a, keeps what the manifest names and orders it for

@@ -13,6 +13,7 @@ func TestValidationRulesMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('a'),('b')")
+	productExec(t, p, "INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) VALUES('account','a','Account','Account','Accounts',true,'public','accounts','001')")
 	const source = `<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><validationRules><fullName>Limit</fullName><active>true</active><description>A &amp; B</description><errorConditionFormula>Name &lt;&gt; ""</errorConditionFormula><errorMessage>Required</errorMessage><errorDisplayField>Name</errorDisplayField></validationRules></CustomObject>`
 	component := func(source string) string {
 		n, err := mdapi.ParseTree("objects/Account.object", []byte(source))
@@ -22,7 +23,7 @@ func TestValidationRulesMigration(t *testing.T) {
 		return string(n.Children[0].Marshal())
 	}
 	doc := component(source)
-	for name, content := range map[string]string{"Account.Limit": doc, "Account.LIMIT": doc, "Account.Broken": "<", "Account": doc, "Account.a.b": doc,
+	for name, content := range map[string]string{"Case.Stored": doc, "Account.Limit": doc, "Account.LIMIT": doc, "Account.Broken": "<", "Account": doc, "Account.a.b": doc,
 		"Account.Invalid": component(strings.Replace(source, "<active>true", "<active>maybe", 1)),
 		"Account.Double":  component(strings.Replace(source, "</active>", "</active><active>true</active>", 1))} {
 		_, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('a','ValidationRule',$1,'path',$2,'digest','actor')`, name, []byte(content))
@@ -38,7 +39,7 @@ func TestValidationRulesMigration(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	var left string
-	if err := p.QueryRow(ctx, `SELECT string_agg(full_name, ',' ORDER BY full_name COLLATE "C") FROM sc_setup.metadata_components`).Scan(&left); err != nil || (left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.LIMIT,Account.a.b" && left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.Limit,Account.a.b") {
+	if err := p.QueryRow(ctx, `SELECT string_agg(full_name, ',' ORDER BY full_name COLLATE "C") FROM sc_setup.metadata_components`).Scan(&left); err != nil || (left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.LIMIT,Account.a.b,Case.Stored" && left != "Account,Account.Broken,Account.Double,Account.Invalid,Account.Limit,Account.a.b,Case.Stored") {
 		t.Fatal(left, err)
 	}
 	tx, err := p.Begin(ctx)

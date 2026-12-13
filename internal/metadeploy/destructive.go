@@ -76,13 +76,25 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			}
 		}
 	case "ValidationRule":
-		return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-			err := validation.Delete(ctx, tx, s.Tenant, c.FullName)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return false, false, nil
+		exists, known := s.ruleExists[strings.ToLower(c.FullName)]
+		if known && !exists {
+			return missingComponent(c)
+		}
+		if known && missingStandard(s, obj) {
+			return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+				return writeStoredRule(ctx, tx, job{tenant: s.Tenant, user: s.User}, c, true)
+			}}
+		}
+		if !known {
+			_, err := validation.Get(ctx, s.Tx, s.Tenant, c.FullName)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return failure(c, err.Error())
 			}
-			return err == nil, false, err
-		}}
+			exists = err == nil
+		}
+		if exists {
+			remove = func(ctx context.Context, tx pgx.Tx) error { return validation.Delete(ctx, tx, s.Tenant, c.FullName) }
+		}
 	case "RecordType":
 		if id, ok := s.RecordTypes[c.FullName]; ok {
 			if f, err := s.Field(obj, "RecordTypeId"); err == nil {
@@ -112,12 +124,13 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			return failure(c, err.Error())
 		}
 		if !exists {
-			m := message(c)
-			m.ProblemType = "Warning"
-			m.Problem = "No " + c.Type + " named: " + c.FullName + " found"
-			return []mdapi.DeployMessage{m}, nil
+			return missingComponent(c)
 		}
 		remove = func(ctx context.Context, tx pgx.Tx) error {
+			if c.Type == "ValidationRule" {
+				_, _, err := writeStoredRule(ctx, tx, job{tenant: s.Tenant, user: s.User}, c, true)
+				return err
+			}
 			_, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", s.Tenant, c.Type, c.FullName)
 			return err
 		}
@@ -143,4 +156,11 @@ func deleteProblem(err error) string {
 		return api.Message
 	}
 	return err.Error()
+}
+
+func missingComponent(c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	m := message(c)
+	m.ProblemType = "Warning"
+	m.Problem = "No " + c.Type + " named: " + c.FullName + " found"
+	return []mdapi.DeployMessage{m}, nil
 }

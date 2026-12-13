@@ -81,8 +81,14 @@ func TestDeployIsAdditive(t *testing.T) {
 func TestDestructiveDeletesRule(t *testing.T) {
 	f := setup(t)
 	f.deployRule("First")
-	for range 2 {
+	for i := range 2 {
 		r := f.destroy("ValidationRule", "Contact.First")
+		if i == 1 {
+			m := r.Details.ComponentSuccesses[0]
+			if m.ProblemType != "Warning" || m.Problem != "No ValidationRule named: Contact.First found" || m.Deleted || *r.NumberComponentsDeployed != 0 {
+				t.Fatal(m)
+			}
+		}
 		if !r.Success || f.count(ruleCount) != 0 {
 			t.Fatal(r.Details)
 		}
@@ -90,7 +96,14 @@ func TestDestructiveDeletesRule(t *testing.T) {
 }
 func (f fixture) observedDeploy(object string, c ruleObservation) mdapi.DeployResult {
 	p := mdapi.Package{Types: []mdapi.PackageType{member("ValidationRule", object+".P62_Bad")}, Version: "65.0"}
-	return f.files(map[string]string{"package.xml": string(p.Marshal()), "objects/" + object + "/validationRules/P62_Bad.validationRule-meta.xml": c.Request.Body})
+	n, err := mdapi.ParseTree(c.ID, []byte(c.Request.Body))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	n.Name = "validationRules"
+	parent := node("CustomObject")
+	parent.Children = append(parent.Children, n)
+	return f.files(map[string]string{"package.xml": string(p.Marshal()), "objects/" + object + ".object": string(parent.Marshal())})
 }
 func TestDeploySyntaxErrorObserved(t *testing.T) {
 	f := setup(t)
@@ -218,5 +231,97 @@ func TestValidationRuleMemberFromObjectFile(t *testing.T) {
 	v := props[0]
 	if v.FullName != "Contact.First" || v.Type != "ValidationRule" || v.FileName != "objects/Contact.object" || v.LastModifiedByID != "fixture" || v.LastModifiedDate == "" {
 		t.Fatal(v)
+	}
+}
+
+func TestDeployRuleLimitsPerComponent(t *testing.T) {
+	good := embeddedRule("Good")
+	for _, tc := range []struct{ from, to string }{
+		{"Good", "Bad Name"}, {"New</errorMessage>", "</errorMessage>"}, {"New</errorMessage>", strings.Repeat("x", 256) + "</errorMessage>"},
+		{"<errorMessage>New</errorMessage>", ""}, {"<active>true</active>", ""}, {"<active>", "<description>" + strings.Repeat("x", 1001) + "</description><active>"}, {"ISNEW()", strings.Repeat("x", 3901)},
+	} {
+		f := setup(t)
+		bad := strings.Replace(strings.Replace(good, tc.from, tc.to, 1), ">Good<", ">Invalid<", 1)
+		r := f.deploy(archive(t, map[string]string{"objects/Contact.object": "<CustomObject>" + bad + good + "</CustomObject>"}), mdapi.DeployOptions{})
+		if r.Status != "SucceededPartial" || len(r.Details.ComponentFailures) != 1 || r.Details.ComponentFailures[0].ComponentType != "ValidationRule" || r.Details.ComponentFailures[0].ProblemType != "Error" || f.count(ruleCount) != 1 || f.count(ruleCount+" and name='Good'") != 1 {
+			t.Fatal(r.ErrorMessage, r.Details)
+		}
+	}
+}
+
+func TestDeployRuleObservationOutcomes(t *testing.T) {
+
+	for _, tc := range []struct {
+		id, obj   string
+		wantCount int
+	}{{"deploy-isnew-in-rule", "Contact", 1}, {"deploy-priorvalue-picklist-bare", "Lead", 0}} {
+		t.Run(tc.id, func(t *testing.T) {
+			f := setup(t)
+			for _, c := range ruleObservations(t) {
+				if c.ID == tc.id {
+					r := f.observedDeploy(tc.obj, c)
+					// D62-06/G62-08: the engine rejects a bare prior picklist comparison that Salesforce accepts.
+					if r.Success != (tc.wantCount == 1) || (tc.wantCount == 0 && (len(r.Details.ComponentFailures) != 1 || !strings.Contains(r.Details.ComponentFailures[0].Problem, "picklist"))) || f.count(ruleCount) != tc.wantCount {
+						t.Fatal(r.ErrorMessage, r.Details)
+					}
+					return
+				}
+			}
+			t.Fatal("missing observation")
+		})
+	}
+}
+
+func TestStoredCaseValidationRule(t *testing.T) {
+	for _, whole := range []bool{false, true} {
+		f := setup(t)
+		files := map[string]string{"objects/Case.object": "<CustomObject>" + embeddedRule("Stored") + embeddedRule("Sibling") + "</CustomObject>"}
+		if !whole {
+			p := mdapi.Package{Types: []mdapi.PackageType{member("ValidationRule", "Case.Stored")}}
+			files["package.xml"] = string(p.Marshal())
+		}
+		r := f.files(files)
+		if !r.Success || f.count(ruleCount) != 0 {
+			t.Fatal(r.ErrorMessage, r.Details)
+		}
+		props, err := ListMetadata(f.ctx, f.Pool, f.tenant, []mdapi.ListQuery{{Type: "ValidationRule"}})
+		want := 1
+		if whole {
+			want = 2
+		}
+		if err != nil || len(props) != want {
+			t.Fatal(props, err)
+		}
+		a, _ := f.retrieve(member("ValidationRule", "Case.Stored"))
+		if body := string(a.Files["objects/Case.object"]); !strings.Contains(body, "<fullName>Stored</fullName>") || strings.Contains(body, "<fullName>Sibling</fullName>") {
+			t.Fatal(body)
+		}
+		r = f.destroy("ValidationRule", "Case.Stored")
+		if !r.Success || !r.Details.ComponentSuccesses[0].Deleted {
+			t.Fatal(r.Details)
+		}
+		a, _ = f.retrieve(member("CustomObject", "Case"))
+		body := string(a.Files["objects/Case.object"])
+		if strings.Contains(body, "<fullName>Stored</fullName>") || strings.Contains(body, "<fullName>Sibling</fullName>") != whole {
+			t.Fatal(body)
+		}
+		props, err = ListMetadata(f.ctx, f.Pool, f.tenant, []mdapi.ListQuery{{Type: "ValidationRule"}})
+		if err != nil || len(props) != want-1 {
+			t.Fatal(props, err)
+		}
+	}
+}
+
+func TestPostDestructiveRemovesNewRule(t *testing.T) {
+	for _, object := range []string{"Contact", "Case"} {
+		t.Run(object, func(t *testing.T) {
+			f := setup(t)
+			manifest := mdapi.Package{Types: []mdapi.PackageType{member("ValidationRule", object+".Transient")}}
+			r := f.files(map[string]string{"objects/" + object + ".object": "<CustomObject>" + embeddedRule("Transient") + "</CustomObject>", "destructiveChangesPost.xml": string(manifest.Marshal())})
+			props, err := ListMetadata(f.ctx, f.Pool, f.tenant, []mdapi.ListQuery{{Type: "ValidationRule"}})
+			if !r.Success || err != nil || len(props) != 0 {
+				t.Fatal(r.Details, props, err)
+			}
+		})
 	}
 }
