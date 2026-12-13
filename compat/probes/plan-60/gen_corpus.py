@@ -8,6 +8,8 @@ OUT = sys.argv[1]
 S = json.load(open('state.json'))
 st, inputs = S['done'], S['inputs']
 disc = json.load(open('disc_state.json'))['done']
+_missing = [c['group'] + ':' + c['id'] for c in cases.C if c['group'] + ':' + c['id'] not in st]
+if _missing: raise SystemExit('probe run incomplete, missing from state.json: ' + ', '.join(_missing))
 tok = json.load(open('tokyo_state.json'))['done']
 INPUT_FIELDS = ['Num__c', 'Cur__c', 'Pct__c', 'Text__c', 'Date__c', 'DateTime__c', 'Check__c', 'Pick__c']
 EXCLUDE = {'math:div-third-s17', 'errors:exp-huge', 'date:text-today', 'date:text-now'}

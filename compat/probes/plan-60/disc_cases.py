@@ -3,7 +3,8 @@ import json, cases as base
 st = json.load(open('state.json'))
 C = []
 for c in base.C:
-    d = st['done'][c['group'] + ':' + c['id']]
+    d = st['done'].get(c['group'] + ':' + c['id'])
+    if d is None: continue   # not run yet (e.g. helper cases before step 7)
     if d['status'] != 'ok': continue
     recs = c['recs'] or ['typ']
     vals = [d['values'][r] for r in recs]
