@@ -227,6 +227,7 @@ func lineItemAfterDelete(ctx context.Context, db database, p Principal, _ string
 // caller holds the opportunity's lock. It is a direct write because an ordinary
 // update would refuse the flag and ignore the Amount.
 func rollUpOpportunity(ctx context.Context, db database, p Principal, id string) error {
+	ctx = withoutRules(ctx)
 	o, err := p.Catalog.Object("Opportunity")
 	if err != nil {
 		return err

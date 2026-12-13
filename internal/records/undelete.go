@@ -58,7 +58,7 @@ func (t *Tx) Undelete(ctx context.Context, ids []string) ([]BinResult, error) {
 		case !r.owner:
 			return errInsufficientAccess
 		}
-		return restoreRoot(ctx, db, t.principal, r)
+		return restoreRoot(withoutRules(ctx), db, t.principal, r)
 	})
 }
 

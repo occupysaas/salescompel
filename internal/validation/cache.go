@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jackc/pgx/v5"
+	"salescompel/internal/formula"
 	"salescompel/internal/metadata"
 )
 
@@ -28,7 +28,7 @@ var cache = struct {
 // Active must not be called inside a transaction that writes the catalog.
 // Read through the caller's transaction even on a compile-cache hit: two
 // transactions can see different rows for a revision that hasn't committed.
-func Active(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, object string) ([]Compiled, error) {
+func Active(ctx context.Context, tx formula.Querier, snap *metadata.Snapshot, object string) ([]Compiled, error) {
 	obj, err := snap.Object(object)
 	if err != nil {
 		return nil, err

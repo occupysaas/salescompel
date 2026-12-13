@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"salescompel/internal/contract"
 	"salescompel/internal/records"
 	soqleng "salescompel/internal/soql"
 )
@@ -179,22 +180,30 @@ func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it col
 	return nil, problem(404, "NOT_FOUND", "Resource not implemented by this candidate")
 }
 
-func itemFailure(api *APIError) map[string]any {
+func itemFailure(api *APIError, id string) map[string]any {
 	var entries []any
 	for _, e := range api.List() {
 		fields := e.Fields
 		if fields == nil {
 			fields = []string{}
 		}
-		entries = append(entries, map[string]any{"statusCode": e.Code, "message": e.Message, "fields": fields})
+		entries = append(entries, map[string]any{"statusCode": e.Code, "message": e.WireMessage(), "fields": fields})
 	}
-	return map[string]any{"success": false, "errors": entries}
+	out := map[string]any{"success": false, "errors": entries}
+	if api.Code == contract.ValidationException && id != "" {
+		out["id"] = id
+	}
+	return out
 }
 
-func rolledBack(id string) map[string]any {
+func rolledBack(id string, validation bool) map[string]any {
+	message := "Record rolled back because not all records were valid"
+	if validation {
+		message += " and the request was using AllOrNone header"
+	}
 	out := map[string]any{"success": false, "errors": []any{map[string]any{
 		"statusCode": "ALL_OR_NONE_OPERATION_ROLLED_BACK",
-		"message":    "Record rolled back because not all records were valid",
+		"message":    message,
 		"fields":     []string{},
 	}}}
 	if id != "" {
@@ -214,7 +223,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 				return 0, nil, err
 			}
 			if api != nil {
-				results[i] = itemFailure(api)
+				results[i] = itemFailure(api, it.id)
 			} else {
 				results[i] = res
 			}
@@ -227,24 +236,58 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	}
 	inner := *s
 	inner.tx = sp
+	failed := false
+	validationFailed := false
 	written := make([]string, len(items))
+	refused := make([]bool, len(items))
 	for i, it := range items {
-		res, runErr := inner.runItem(ctx, p, kind, it)
-		if runErr == nil {
+		// Only writes that can fail a rule need a per-row savepoint to
+		// continue reporting failures inside the outer rollback boundary.
+		obj, _ := p.Catalog.Object(it.object)
+		var res map[string]any
+		var api *APIError
+		var err error
+		if obj.HasActiveValidationRules || validationFailed {
+			res, api, err = inner.itemInSavepoint(ctx, p, kind, it)
+		} else {
+			res, err = inner.runItem(ctx, p, kind, it)
+			if err != nil {
+				api, err = itemError(ctx, err)
+			}
+		}
+		if err != nil {
+			sp.Rollback(ctx)
+			return 0, nil, err
+		}
+		if api == nil {
 			written[i], _ = res["id"].(string)
 			results[i] = res
 			continue
 		}
-		api, storage := itemError(ctx, runErr)
-		if rbErr := sp.Rollback(ctx); rbErr != nil || storage != nil {
+		failed = true
+		refused[i] = true
+		results[i] = itemFailure(api, it.id)
+		if api.Code == contract.ValidationException {
+			validationFailed = true
+			continue
+		}
+		if !validationFailed {
+			break
+		}
+	}
+	if failed {
+		if err := sp.Rollback(ctx); err != nil {
 			return 0, nil, errStorage
 		}
-		for j := range items {
-			if j == i {
-				results[j] = itemFailure(api)
-			} else {
-				results[j] = rolledBack(written[j])
+		for i, it := range items {
+			if refused[i] {
+				continue
 			}
+			id := written[i]
+			if validationFailed {
+				id = it.id
+			}
+			results[i] = rolledBack(id, validationFailed)
 		}
 		if force {
 			return 400, results, errCollectionsFailed

@@ -19,7 +19,7 @@ func scanRule(row pgx.Row) (Rule, error) {
 	err := row.Scan(&r.Object, &r.Name, &r.Description, &r.Formula, &r.Message, &r.DisplayField, &r.Active, &r.ModifiedBy, &r.ModifiedAt)
 	return r, err
 }
-func List(ctx context.Context, tx pgx.Tx, tenant, object string) ([]Rule, error) {
+func List(ctx context.Context, tx formula.Querier, tenant, object string) ([]Rule, error) {
 	rows, err := tx.Query(ctx, `SELECT `+columns+` FROM sc_catalog.validation_rules WHERE tenant_id=$1
  AND ($2='' OR lower(object COLLATE "C")=lower($2 COLLATE "C")) ORDER BY lower(name COLLATE "C") COLLATE "C",name COLLATE "C",lower(object COLLATE "C") COLLATE "C",object COLLATE "C"`, tenant, object)
 	if err != nil {
