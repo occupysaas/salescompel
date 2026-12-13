@@ -44,9 +44,9 @@ func dateSQL(name string) func([]string, []string, callContext) (string, string)
 			if r.first == TDate {
 				return a + "::timestamp AT TIME ZONE 'UTC'", failed
 			}
-			pattern := "'^[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2}:[0-9]{2})?$'"
+			pattern := "'^[0-9]{4}-[0-9]{2}-[0-9]{2}( ([01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2})?$'"
 			if name == "DATETIMEVALUE" {
-				pattern = "'^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$'"
+				pattern = "'^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2}$'"
 			}
 			bad := a + " !~ " + pattern + " OR NOT pg_input_is_valid(" + a + ",'timestamp')"
 			ts := "(" + a + "::timestamp)"
@@ -63,7 +63,8 @@ func dateSQL(name string) func([]string, []string, callContext) (string, string)
 			end := "date_trunc('month'," + a + "::timestamp)+interval '1 month -1 day'"
 			value := "(CASE WHEN " + a + "=" + end + " THEN date_trunc('month'," + shifted + ")+interval '1 month -1 day' ELSE " + shifted + " END)::date"
 			lo, hi := dateLimits(TDate)
-			guard := "CASE WHEN abs(" + m + ")>27612 THEN true ELSE " + value + "<" + lo + " OR " + value + ">=" + hi + " END"
+			value = "CASE WHEN " + a + " IS NULL THEN NULL ELSE " + value + " END"
+			guard := "CASE WHEN " + a + " IS NULL THEN false WHEN abs(" + m + ")>27612 THEN true ELSE " + value + "<" + lo + " OR " + value + ">=" + hi + " END"
 			return value, guarded(failed, guard)
 		case "FROMUNIXTIME":
 			lo, hi := dateLimits(TDateTime)
@@ -72,7 +73,7 @@ func dateSQL(name string) func([]string, []string, callContext) (string, string)
 			value := "((date '1970-01-01'+div(" + sec + ",86400)::int)::timestamp + (mod(" + sec + ",86400)::text || ' seconds')::interval) AT TIME ZONE 'UTC'"
 			return value, guarded(failed, sec+"<extract(epoch from "+lo+") OR "+sec+">=extract(epoch from "+hi+")")
 		case "UNIXTIMESTAMP":
-			return "extract(epoch from " + a + ")", failed
+			return "trim_scale(extract(epoch from " + a + "))", failed
 		case "WEEKDAY":
 			return "extract(dow from " + a + ")+1", failed
 		case "DAYOFYEAR":

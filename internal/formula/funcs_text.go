@@ -64,6 +64,7 @@ func textSQL(name string) func([]string, []string, callContext) (string, string)
 		case "CONTAINS":
 			return "strpos(" + empty(a) + "," + empty(v[1]) + ")>0", failed
 		case "FIND":
+			// Empty search returns start (unobserved).
 			start := "1"
 			if len(v) == 3 {
 				start = "greatest(1," + index(v[2]) + ")"
@@ -81,15 +82,25 @@ func textSQL(name string) func([]string, []string, callContext) (string, string)
 			}
 			// Bound padding before PostgreSQL allocates the result.
 			width := index(v[1])
-			value := "CASE WHEN " + pad + "='' THEN left(" + a + "," + width + ") ELSE " + name + "(" + a + "," + width + "," + pad + ") END"
-			// lpad/rpad reserve up to four bytes per UTF-8 code point under MaxAllocSize.
-			return value, guarded(failed, width+">268435454 AND "+pad+"<>''")
+			value := "CASE WHEN " + pad + "='' THEN left(" + empty(a) + "," + width + ") ELSE " + name + "(" + empty(a) + "," + width + "," + pad + ") END"
+			return value, textLengthGuard(failed, width)
 		case "TRIM":
 			return "btrim(" + a + ", E' \t\r\n')", failed
 		case "LOWER", "UPPER":
-			return name + "(" + a + " COLLATE \"und-x-icu\")", failed
+			convert := func(input string) string { return name + "(" + input + " COLLATE \"und-x-icu\")" }
+			// Unicode case mappings expand a character to at most three. For long
+			// inputs, measure bounded chunks before converting the full string.
+			size := "length(" + a + ")"
+			chunk := "substr(" + a + ",i,32768)"
+			length := "CASE WHEN " + size + "<=43690 THEN 0 ELSE (SELECT sum(length(" + convert(chunk) + ")) FROM generate_series(1," + size + ",32768) i) END"
+			return convert(a), textLengthGuard(failed, length)
 		case "SUBSTITUTE":
-			return "replace(" + a + "," + v[1] + "," + empty(v[2]) + ")", failed
+			old, replacement := empty(v[1]), empty(v[2])
+			size := "length(" + a + ")"
+			// Count non-overlapping matches by removing them. A blank search has zero matches.
+			matches := "coalesce((" + size + "-length(replace(" + a + "," + old + ",'')))/nullif(length(" + old + "),0),0)"
+			length := size + "+" + matches + "::bigint*(length(" + replacement + ")-length(" + old + "))"
+			return "replace(" + a + "," + old + "," + replacement + ")", textLengthGuard(failed, length)
 		case "VALUE":
 			valid, _ := isNumberSQL(v, e, r)
 			bad := "CASE WHEN " + a + " IS NULL THEN false WHEN NOT (" + valid + ") OR NOT pg_input_is_valid(" + a + ",'numeric') THEN true ELSE abs(" + a + "::numeric)>=1e1000 END"

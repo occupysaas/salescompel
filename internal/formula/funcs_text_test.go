@@ -2,6 +2,7 @@ package formula
 
 import (
 	"salescompel/internal/recordid"
+	"strings"
 	"testing"
 )
 
@@ -30,4 +31,22 @@ math-value-field-big math-date-diff math-text-pow-20 math-value-exp
 math-value-neg math-value-leading-plus math-text-pct-times-typ math-text-pct-times-uni`)
 	testFunctionCorpus(t, "logic", `logic-text-pick-typ logic-text-pick-null logic-le-date-typ logic-le-date-zero
 logic-le-date-neg logic-len-source-3900`)
+}
+
+func TestTextBoundsAndBlanks(t *testing.T) {
+	word := "'" + strings.Repeat("a", 100) + "'"
+	nested := "'a'"
+	for i := 0; i < 3; i++ {
+		nested = "SUBSTITUTE(" + nested + ",'a'," + word + ")"
+	}
+	checkDBValues(t, []emitCase{
+		{"UPPER(RPAD('ß',65537,'ß'))", TText, BlankAsBlank, "NULL", true},
+		{nested, TText, BlankAsBlank, "NULL", true},
+		{"RPAD('a',200000,'x')", TText, BlankAsBlank, "NULL", true},
+		{"RPAD('a',131072,'x') & 'a'", TText, BlankAsBlank, "NULL", true},
+		{"LEN(RPAD('a',131072,'é') & '')", TNumber, BlankAsBlank, "131072", false},
+		{"SUBSTITUTE('abc','','x')", TText, BlankAsBlank, "abc", false},
+		{"SUBSTITUTE('abc',Text__c,'x')", TText, BlankAsBlank, "abc", false},
+		{"LPAD(NULL,3,'0')", TText, BlankAsBlank, "000", false},
+	})
 }

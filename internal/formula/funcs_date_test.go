@@ -5,6 +5,10 @@ import "testing"
 func TestDateEdges(t *testing.T) {
 	testFunctionCorpus(t, "date", "*")
 	checkDBValues(t, []emitCase{
+		{"ADDMONTHS(NULL,10^100)", TDate, BlankAsBlank, "NULL", false},
+		{"DATEVALUE('2024-01-01 24:00:00')", TDate, BlankAsBlank, "NULL", true},
+		{"DATETIMEVALUE('2024-01-01 24:00:00')", TDateTime, BlankAsBlank, "NULL", true},
+		{"UNIXTIMESTAMP(FROMUNIXTIME(1))", TNumber, BlankAsBlank, "1", false},
 		{"DATE(2023,2,29)", TDate, BlankAsBlank, "NULL", true},
 		{"FROMUNIXTIME(10^100)", TDateTime, BlankAsBlank, "NULL", true},
 		{"ADDMONTHS(DATE(4000,12,31),1)", TDate, BlankAsBlank, "NULL", true},

@@ -151,6 +151,12 @@ func operandType(n *typedNode, i int, result Type) Type {
 func textCompare(op, a, b string) string {
 	return "COALESCE(" + a + ",'') COLLATE pg_c_utf8 " + op + " COALESCE(" + b + ",'')"
 }
+
+// Guard the predicted character count before evaluating the text expression.
+func textLengthGuard(failed, length string) string {
+	return guarded(failed, "("+length+")>131072")
+}
+
 func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 	a, b := v[0], v[1]
 	failed := strings.Join(e, " OR ")
@@ -166,7 +172,8 @@ func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 		return logicalSQL("OR", v, e)
 	case "&", "+":
 		if n.typ == TText {
-			return "COALESCE(" + a + ",'') || COALESCE(" + b + ",'')", failed
+			length := "coalesce(length(" + a + "),0)+coalesce(length(" + b + "),0)"
+			return "COALESCE(" + a + ",'') || COALESCE(" + b + ",'')", textLengthGuard(failed, length)
 		}
 	case "/":
 		// PostgreSQL division preserves the input scale. Include guard digits for

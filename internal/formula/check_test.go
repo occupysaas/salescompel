@@ -41,7 +41,7 @@ func TestUnknownAndObservedProblems(t *testing.T) {
 	}
 	ids := strings.Fields(`unknown-field unknown-field-parent unknown-relationship unknown-field-line2
  wrong-arg-type-plus wrong-arg-type-if-branches wrong-arg-type-text-checkbox wrong-arg-type-eq wrong-arg-type-ispickval
- wrong-arg-count-if unknown-function picklist-eq picklist-concat isblank-pick return-type-number return-type-checkbox
+ wrong-arg-type-len wrong-arg-type-date wrong-arg-count-len wrong-arg-count-if unknown-function picklist-eq picklist-concat isblank-pick return-type-number return-type-checkbox
  return-type-date return-type-text too-long too-long-expression span-parent-16 span-parent-25 span-owner-chain relationships-16
  cycle-self cycle-pair too-big-expr-5`)
 	for _, id := range ids {
