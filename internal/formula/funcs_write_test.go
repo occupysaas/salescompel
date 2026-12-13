@@ -62,3 +62,15 @@ func TestWriteFunctions(t *testing.T) {
 		}
 	}
 }
+
+func TestWriteFunctionsRejectFormulaField(t *testing.T) {
+	opts := Options{Context: ContextValidation, Type: TAny, Formula: func(object, field string) (Definition, bool) {
+		return Definition{Source: "Num__c*2", Type: TNumber}, object == "Probe__c" && field == "F__c"
+	}}
+	for _, source := range []string{"PRIORVALUE(F__c)", "ISCHANGED(F__c)"} {
+		c, problems := Compile(probeSnapshot(), "Probe__c", source, opts)
+		if c != nil || len(problems) != 1 || problems[0].Code != CodeWrongArgType {
+			t.Errorf("%s: %v", source, problems)
+		}
+	}
+}

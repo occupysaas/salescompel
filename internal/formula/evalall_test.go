@@ -16,7 +16,7 @@ func TestEvalAllOneQuery(t *testing.T) {
 		t.Fatal(got, q.queries, err)
 	}
 }
-func TestEvalAllRecordsDatabase(t *testing.T) {
+func TestEvalAllSavepointTx(t *testing.T) {
 	tx, _, s := newProbeTenant(t)
 	sub, err := tx.Begin(t.Context())
 	if err != nil {
@@ -27,6 +27,21 @@ func TestEvalAllRecordsDatabase(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	if err = sub.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEvalAllRejectsTooManyParameters(t *testing.T) {
+	s := probeSnapshot()
+	check := checkedFor(t, s, "Probe__c", "Num__c + 1", TNumber)
+	// Each check binds one literal. The field array and three fixed binds
+	// bring the total to 65536.
+	checks := make([]*Checked, 65532)
+	for i := range checks {
+		checks[i] = check
+	}
+	_, err := EvalAll(t.Context(), nil, s, checks, "Probe__c", Env{}, []WriteRow{{}})
+	if err == nil || err.Error() != "formula batch has too many parameters" {
 		t.Fatal(err)
 	}
 }

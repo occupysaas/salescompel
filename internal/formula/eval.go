@@ -43,10 +43,10 @@ func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, o
 	return results, nil
 }
 
-func evalFields(c *Checked) []metadata.Field {
+func evalFields(reads []FieldRef) []metadata.Field {
 	var fields []metadata.Field
 	seen := map[string]bool{}
-	for _, ref := range c.Reads {
+	for _, ref := range reads {
 		f := ref.Field
 		if len(ref.Path) > 0 {
 			f = ref.Path[0]
@@ -59,9 +59,11 @@ func evalFields(c *Checked) []metadata.Field {
 	return fields
 }
 
+const writeNewColumn = `"write new"`
+
 // batchSource binds one array per field. The ordinal array also drives batches
 // for constant expressions that read no fields.
-func batchSource(initial []any, tenant string, fields []metadata.Field, rows []map[string]*string, isNew ...[]bool) (string, []any) {
+func batchSource(initial []any, tenant string, fields []metadata.Field, rows []map[string]*string, isNew []bool) (string, []any) {
 	args := append(slices.Clone(initial), tenant)
 	tenantArg := fmt.Sprintf("$%d::text", len(args))
 	ord := make([]int32, len(rows))
@@ -71,11 +73,9 @@ func batchSource(initial []any, tenant string, fields []metadata.Field, rows []m
 	args = append(args, ord)
 	arrays := []string{fmt.Sprintf("$%d::integer[]", len(args))}
 	cols := []string{"ord"}
-	if len(isNew) > 0 {
-		args = append(args, isNew[0])
-		arrays = append(arrays, fmt.Sprintf("$%d::boolean[]", len(args)))
-		cols = append(cols, `"write new"`)
-	}
+	args = append(args, isNew)
+	arrays = append(arrays, fmt.Sprintf("$%d::boolean[]", len(args)))
+	cols = append(cols, writeNewColumn)
 	for _, f := range fields {
 		values := make([]*string, len(rows))
 		for i, row := range rows {

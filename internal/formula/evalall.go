@@ -10,9 +10,12 @@ import (
 	"time"
 )
 
+// Querier runs a formula batch in the caller's database context.
 type Querier interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
+
+// WriteRow holds current and prior record values. EvalAll reads Old only for fields in Checked.Prior.
 type WriteRow struct {
 	New, Old map[string]any
 	IsNew    bool
@@ -30,7 +33,7 @@ func (r batchResolver) PriorColumn(path []metadata.Field, f metadata.Field) (str
 	}
 	return r.rootSQL + "." + pgx.Identifier{alias}.Sanitize(), nil
 }
-func (r batchResolver) IsNewColumn() string { return r.rootSQL + `."write new"` }
+func (r batchResolver) IsNewColumn() string { return r.rootSQL + "." + writeNewColumn }
 
 func normalizeCells(i int, row map[string]any, fields []metadata.Field, prefix string, cells map[string]*string) error {
 	for name, v := range row {
@@ -54,9 +57,9 @@ func normalizeCells(i int, row map[string]any, fields []metadata.Field, prefix s
 	return nil
 }
 
-// EvalAll returns results in input row order and then in check order.
+// EvalAll returns a matrix indexed by input row and then by check (results[row][check]).
 func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*Checked, object string, env Env, rows []WriteRow) ([][]Result, error) {
-	var dependencies Checked
+	var reads []FieldRef
 	var prior []metadata.Field
 	r := batchResolver{NewTableResolver(snap, "r", env.Now, env.Zone, 1), map[string]string{}}
 	for _, c := range checks {
@@ -66,7 +69,7 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 		if !strings.EqualFold(c.Object, object) {
 			return nil, fmt.Errorf("formula compiled for %s, cannot evaluate on %s", c.Object, object)
 		}
-		dependencies.Reads = append(dependencies.Reads, c.Reads...)
+		reads = append(reads, c.Reads...)
 		for _, f := range c.Prior {
 			if _, ok := r.prior[f.Name]; !ok {
 				r.prior[f.Name] = fmt.Sprintf("prior %d", len(prior))
@@ -85,7 +88,7 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 	if err != nil {
 		return nil, err
 	}
-	fields := evalFields(&dependencies)
+	fields := evalFields(reads)
 	for _, f := range prior {
 		f.Column = r.prior[f.Name]
 		f.Name = "prior " + f.Name
@@ -127,6 +130,10 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 			value = "to_char(" + value + ",'YYYY-MM-DD')"
 		}
 		outputs = append(outputs, value, "("+alias+").e")
+	}
+	// batchSource binds the tenant, ordinals, create flags, and one array per field.
+	if len(r.Args())+3+len(fields) > 65535 {
+		return nil, fmt.Errorf("formula batch has too many parameters")
 	}
 	for batch := range slices.Chunk(normalized, 500) {
 		source, args := batchSource(r.Args(), snap.Tenant, fields, batch, flags[:len(batch)])

@@ -28,6 +28,10 @@ func (f *frame) writeCall(x *Call, t *typedNode, depth int, pick bool) {
 	if child == nil {
 		return
 	}
+	if child.definition != nil || child.ref.Field.Column == "" {
+		f.fail(ref.Pos(), CodeWrongArgType, "Incorrect parameter type for function '%s()'. Expected a stored field reference", x.Name)
+		return
+	}
 	t.children = []*typedNode{child}
 	if x.Name == "PRIORVALUE" {
 		t.typ = child.typ
@@ -49,4 +53,4 @@ type writeResolver interface {
 func (r sizeResolver) PriorColumn(path []metadata.Field, f metadata.Field) (string, error) {
 	return r.Column(path, f)
 }
-func (sizeResolver) IsNewColumn() string { return "r.is_new" }
+func (sizeResolver) IsNewColumn() string { return `"r".` + writeNewColumn }
