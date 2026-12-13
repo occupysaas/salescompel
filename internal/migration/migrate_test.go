@@ -306,3 +306,26 @@ func jsonSubset(t *testing.T, before, after string) bool {
 	}
 	return true
 }
+
+func TestFormulaTypesMigration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("database test")
+	}
+	p := testPool(t)
+	ctx := t.Context()
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	records := recordsPool(t, p)
+	for name, typ := range map[string]string{"num": "numeric", "txt": "text", "bool": "boolean", "date": "date", "ts": "timestamp with time zone"} {
+		var got string
+		err := records.QueryRow(ctx, "SELECT pg_typeof((ROW(NULL,false)::sc_formula."+name+").v)::text").Scan(&got)
+		if err != nil || got != typ {
+			t.Fatal(name, got, err)
+		}
+	}
+	var one int
+	if err := records.QueryRow(ctx, "SELECT (ROW(1,false)::sc_formula.num).v").Scan(&one); err != nil || one != 1 {
+		t.Fatal(one, err)
+	}
+}
