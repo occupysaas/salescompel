@@ -27,9 +27,11 @@ def deploy():
     fs = r.get('details', {}).get('componentFailures', [])
     return r.get('status'), (fs if isinstance(fs, list) else [fs])
 def tag(c): return c['group'] + ':' + c['id']
-pending = [i for i, c in enumerate(cases.C) if tag(c) not in st['done']]
+HELPERS = os.environ.get('HELPERS') == '1'   # 1: run only the cases that need the helper slots 12-15
+pending = [i for i, c in enumerate(cases.C) if tag(c) not in st['done'] and bool(c.get('helpers')) == HELPERS]
+BATCH = 12 if HELPERS else slots.NSLOT          # never overwrite the helper slots 12-15
 while pending:
-    batch = pending[:slots.NSLOT]
+    batch = pending[:BATCH]
     assign = list(enumerate(batch))
     slots.write([(k, cases.C[i]) for k, i in assign])
     status, fails = deploy()

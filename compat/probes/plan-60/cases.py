@@ -313,3 +313,7 @@ add('logic', 'field-name-case', 'num__C + 1', 'Number', 4, recs=['typ'])
 add('null', 'span-15-missing-parent', 'Account__r' + '.Parent' * 14 + '.Name', 'Text', recs=['typ', 'null'])
 add('logic', 'inline-ref', 'F013__c * 10', 'Number', recs=['typ'])
 add('math', 'inline-ref-expr-3', 'F014__c + F014__c + F014__c', 'Number', 2, recs=['typ', 'neg'])
+# The five boundary cases above need the helper formulas from setup_helpers2.py in slots 12-15.
+# run.py skips them unless HELPERS=1 (see README.md).
+for c in C[-5:]:
+    c['helpers'] = True

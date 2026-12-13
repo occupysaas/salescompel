@@ -24,7 +24,10 @@ custom-field slots left after phase 1.
    Contacts from `records.py` and writes `ids.json`.
 3. **Value cases.** Run `python3 run.py cases state.json`. The runner
    redeploys the 16 formula slots `F000__c`–`F015__c` with the next 16
-   cases, queries the 7 Contacts, and records each value. A case that fails
+   cases, queries the 7 Contacts, and records each value. This first
+   invocation skips the five boundary cases at the end of `cases.py`
+   (marked `helpers`). They need the helper formulas of step 6 and run in
+   step 7 with `HELPERS=1`. A case that fails
    to compile is recorded as a problem, taken out, and the batch is
    redeployed. The run resumes from `state.json`.
 4. **Errors and blanks.** Run `python3 run.py disc_cases disc_state.json`.
@@ -50,10 +53,12 @@ custom-field slots left after phase 1.
 
    Do not run `run.py` between `setup_helpers*.py` and the dry runs that
    need the helpers. `run.py` overwrites slots 0–15.
-7. **Boundary value cases.** These are the last five entries of `cases.py`,
-   which need the helpers in slots 12–14. Run `python3 setup_helpers2.py`
-   first. Then run `python3 run.py cases state.json` (it places them in
-   slots 0–4), and then `python3 run.py disc_cases disc_state.json`.
+7. **Boundary value cases.** These are the five `helpers` entries at the
+   end of `cases.py`, which need the helpers in slots 12–14. Run
+   `python3 setup_helpers2.py` first. Then run
+   `HELPERS=1 python3 run.py cases state.json`. It runs only those cases and
+   uses only slots 0–11. Then run
+   `python3 run.py disc_cases disc_state.json`.
 8. **Portable relationship limit.** Reset every slot to `1` with a real
    deploy. The relationship chains left in the slots would otherwise count
    toward the object's relationship limit. Then run
@@ -88,10 +93,12 @@ Run from `phase2/`:
    cases.
 4. Assign the permission set with
    `sf org assign permset -n SC_Formula_Probe_Access -o salescompel-reference-admin-fresh`.
-   Then run `python3 p4_precedence.py`. It creates the Account
-   `SC Probe Prec`, redeploys `F000__c` and `F001__c` with two precedence
-   cases at a time, reads them over REST, deletes the Account, and writes
-   `p4_precedence.json`.
+   Then run `python3 p4_precedence.py`. It creates a new Account
+   `SC Probe Prec` and redeploys `F000__c` and `F001__c` with two
+   precedence cases at a time. It reads them over REST and writes
+   `p4_precedence.json`. Finally it deletes only the Account ID it created,
+   even when a step fails, and stops with an error if that delete fails. It
+   never touches an existing Account with the same name.
 5. Run `python3 p5_cleanup.py`. It deletes the permission set assignment,
    then removes the five inputs, `F000__c`, `F001__c` and the permission
    set in a destructive deploy.
