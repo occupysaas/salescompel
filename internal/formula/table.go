@@ -2,7 +2,6 @@ package formula
 
 import (
 	"fmt"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -47,13 +46,36 @@ func NewTableResolver(snap *metadata.Snapshot, root string, now time.Time, zone 
 		if zone != time.UTC {
 			name := zone.String()
 			loaded, err := time.LoadLocation(name)
-			if name == "" || name == "Local" || err != nil || !reflect.DeepEqual(zone, loaded) {
+			if name == "" || name == "Local" || err != nil || !sameZone(zone, loaded) {
 				r.err = fmt.Errorf("invalid IANA time zone %q", name)
 			}
 		}
 	}
 	return r
 }
+
+// zoneProbes are fixed instants spanning DST rules in both hemispheres and
+// several eras; a zone agrees with its loaded IANA namesake when every probe
+// has the same offset and abbreviation. Location's own fields include a cache
+// that depends on when it was loaded, so the structs are never compared.
+var zoneProbes = []time.Time{
+	time.Date(1950, 1, 15, 12, 0, 0, 0, time.UTC), time.Date(1990, 7, 15, 12, 0, 0, 0, time.UTC),
+	time.Date(2007, 3, 11, 9, 30, 0, 0, time.UTC), time.Date(2024, 1, 15, 12, 0, 0, 0, time.UTC),
+	time.Date(2024, 7, 15, 12, 0, 0, 0, time.UTC), time.Date(2024, 11, 3, 8, 30, 0, 0, time.UTC),
+	time.Date(2038, 1, 15, 12, 0, 0, 0, time.UTC), time.Date(2038, 7, 15, 12, 0, 0, 0, time.UTC),
+}
+
+func sameZone(a, b *time.Location) bool {
+	for _, p := range zoneProbes {
+		an, ao := p.In(a).Zone()
+		bn, bo := p.In(b).Zone()
+		if an != bn || ao != bo {
+			return false
+		}
+	}
+	return true
+}
+
 func (t *TableResolver) Joins() string { return t.joins.String() }
 func (t *TableResolver) Args() []any   { return t.args }
 func (t *TableResolver) Arg(v any) string {

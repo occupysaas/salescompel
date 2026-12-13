@@ -50,6 +50,19 @@ func TestEvalInvalidConfig(t *testing.T) {
 			t.Fatal(zone)
 		}
 	}
+	for _, name := range []string{"UTC", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney", "Etc/GMT+5"} {
+		zone, err := time.LoadLocation(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A copy has the same rules but its own lookup cache.
+		copied := *zone
+		for _, z := range []*time.Location{zone, &copied} {
+			if _, err := NewTableResolver(s, "r", time.Time{}, z, 1).Column(nil, metadata.Field{Name: "Num__c", Column: "num__c"}); err != nil && strings.Contains(err.Error(), "time zone") {
+				t.Fatalf("%s refused: %v", name, err)
+			}
+		}
+	}
 	if _, err := Eval(t.Context(), nil, s, nil, "Probe__c", Env{}, []map[string]any{{}}); err == nil {
 		t.Fatal("accepted nil formula")
 	}
