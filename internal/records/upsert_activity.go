@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"errors"
+	"maps"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -11,7 +12,9 @@ import (
 // Plan 40 record, "Locking") for an upsert that names a parent: matchKey locks
 // the activity before the update's hook would lock the parent, which can
 // deadlock with a move of that parent. recheck, called once the match is
-// locked, refuses an activity whose parent changed in between.
+// locked, refuses an activity whose parent changed in between. A parent the
+// caller can't use ends the upsert with the update's answer, before the match
+// is locked (upsertRefusal).
 func lockUpsertParent(ctx context.Context, db database, p Principal, o Object, byID bool, key Field, value, canonical string, data map[string]any) (recheck func(locked []string) error, err error) {
 	none := func([]string) error { return nil }
 	if (o.Name != "Task" && o.Name != "Event") || (byID && value == "") {
@@ -51,19 +54,26 @@ func lockUpsertParent(ctx context.Context, db database, p Principal, o Object, b
 			return nil
 		}, nil
 	}
-	if err = checkLookups(ctx, db, p, o.Name, sent); err != nil {
-		var refused *APIError
-		if errors.As(err, &refused) && refused.Status < 500 {
-			return none, nil // the hook refuses it too, before any parent lock
-		}
-		return nil, err
-	}
 	who, what := found[0].Who, found[0].What
 	if v, ok := sent["WhoId"]; ok {
 		who, _ = v.(string)
 	}
 	if v, ok := sent["WhatId"]; ok {
 		what, _ = v.(string)
+	}
+	if err = checkLookups(ctx, db, p, o.Name, sent); err != nil {
+		var refused *APIError
+		if errors.As(err, &refused) && refused.Status < 500 {
+			// The upsert ends here, before the activity is locked (F48-33):
+			// had it gone on, access granted before the update's hook would
+			// let the hook lock the parent after the activity.
+			fields := maps.Clone(data)
+			if !byID {
+				delete(fields, key.Name) // the update doesn't write the key
+			}
+			return nil, upsertRefusal(ctx, db, p, o, found[0].ID, fields, who, what, err)
+		}
+		return nil, err
 	}
 	if _, err = deriveAccountID(ctx, db, p.Tenant, who, what); err != nil {
 		return nil, err
@@ -83,4 +93,24 @@ func lockUpsertParent(ctx context.Context, db database, p Principal, o Object, b
 		}
 		return nil
 	}, nil
+}
+
+// upsertRefusal is what the update of the one readable match answers when
+// its hook refuses a parent (refusal, from checkLookups): the checks update
+// and activityBefore make before that refusal come first, in their order, and
+// the refusal is reported as update reports it. None of them locks a row.
+func upsertRefusal(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any, who, what string, refusal error) error {
+	if _, err := writeAccess(p, o.Name, "update", data); err != nil {
+		return err
+	}
+	if _, err := checkUpdate(ctx, db, p, o, id, data); err != nil {
+		return deletedLookup(ctx, db, p, o.Name, data, deletedTarget(ctx, db, p, o.Name, id, err))
+	}
+	if !p.Load && data["IsRecurrence"] == true {
+		return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Recurring activities aren't supported yet.", "IsRecurrence")
+	}
+	if err := checkWhoWhat(p, o.Name, who, what); err != nil {
+		return err
+	}
+	return deletedLookup(ctx, db, p, o.Name, data, refusal)
 }
