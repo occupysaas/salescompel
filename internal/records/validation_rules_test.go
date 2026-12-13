@@ -6,8 +6,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"os"
 	"salescompel/internal/contract"
+	"salescompel/internal/files"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
+	"salescompel/internal/recordid"
 	"salescompel/internal/validation"
 	"testing"
 )
@@ -103,13 +105,36 @@ func TestSystemWritesExempt(t *testing.T) {
 			sys := b.p.Perms.System()
 			sys.ConvertLeads = true
 			b.p.Perms = policy.Union(policy.PermissionSet{System: sys})
+			owner, err := recordid.New("005")
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			b.standardUser(owner, nil)
+			assignment, err := recordid.New("0Pa")
+			if err != nil {
+				b.t.Fatal(err)
+			}
+			b.do(func(db database) {
+				_, err := db.Exec(b.ctx, `INSERT INTO sc_setup.permission_set_assignments(id,tenant_id,assignee_id,permission_set_id)
+ SELECT $3,u.tenant_id,u.id,p.permission_set_id FROM sc_setup.users u JOIN sc_setup.profiles p ON p.tenant_id=u.tenant_id AND p.id=u.profile_id WHERE u.tenant_id=$1 AND u.id=$2`, b.p.Tenant, owner, assignment)
+				if err != nil {
+					b.t.Fatal(err)
+				}
+			})
+			account := b.create("Account", map[string]any{"Name": "Existing"})
+			contact := b.create("Contact", map[string]any{"LastName": "Existing", "AccountId": account})
+			existing := b.create("Lead", map[string]any{"Company": "Existing", "LastName": "Test", "LeadSource": "Partner"})
 			id := b.create("Lead", map[string]any{"Company": "Convert", "LastName": "Test"})
-			for _, object := range []string{"Lead", "Account", "Contact", "Opportunity"} {
+			for _, object := range []string{"Lead", "Account", "Contact", "Opportunity", "OpportunityContactRole"} {
 				b.installRule(object, "Reject", "1=1", true, false)
 			}
 			if e := b.binTx(b.p, func(tx *Tx) error {
 				tx.execution = policy.ExecutionContext{Principal: b.p, APIVersion: "65.0", SharingMode: "tenant", PrivilegeMode: "user"}
-				_, e := tx.ConvertLead(b.ctx, ConvertRequest{LeadID: id, ConvertedStatus: "Qualified"})
+				_, e := tx.ConvertLead(b.ctx, ConvertRequest{LeadID: existing, ConvertedStatus: "Qualified", AccountID: account, ContactID: contact, OverwriteLeadSource: true})
+				if e != nil {
+					return e
+				}
+				_, e = tx.ConvertLead(b.ctx, ConvertRequest{LeadID: id, ConvertedStatus: "Qualified", OwnerID: owner})
 				return e
 			}); e != nil {
 				b.t.Fatal(e)
@@ -130,11 +155,24 @@ func TestSystemWritesExempt(t *testing.T) {
 		{"campaign totals", func(b *binDB) {
 			id := b.create("Campaign", map[string]any{"Name": "Totals"})
 			b.installRule("Campaign", "Reject", "1=1", true, false)
-			b.do(func(db database) {
-				if e := recountCampaigns(b.ctx, db, b.p, id); e != nil {
-					b.t.Fatal(e)
-				}
-			})
+			contact := b.create("Contact", map[string]any{"LastName": "Member"})
+			b.create("CampaignMember", map[string]any{"CampaignId": id, "ContactId": contact})
+			if got := b.text("SELECT number_of_contacts::text FROM public.campaigns WHERE tenant_id=$1 AND id=$2", id); got != "1" {
+				b.t.Fatal(got)
+			}
+		}},
+		{"file document and links", func(b *binDB) {
+			SetBlobStore(files.NewPostgres(b.pool))
+			b.t.Cleanup(func() { SetBlobStore(nil) })
+			account := b.create("Account", map[string]any{"Name": "Publish"})
+			for _, obj := range []string{"ContentDocument", "ContentDocumentLink"} {
+				b.installRule(obj, "Reject", "1=1", true, false)
+			}
+			version := b.create("ContentVersion", map[string]any{"PathOnClient": "a.txt", "VersionData": b64("file"), "FirstPublishLocationId": account})
+			doc := b.version(version)["ContentDocumentId"]
+			if got := b.count("SELECT count(*) FROM public.content_document_links WHERE tenant_id=$1 AND content_document_id=$2", doc); got != 2 {
+				b.t.Fatal(got)
+			}
 		}},
 		{"undelete", func(b *binDB) {
 			id := b.create("Account", map[string]any{"Name": "Restore"})
@@ -192,5 +230,37 @@ func TestRuleSeesBeforeHookValues(t *testing.T) {
 	id := b.create("Opportunity", map[string]any{"Name": "Open", "StageName": "Qualify", "CloseDate": "2030-12-31"})
 	ruleFailure(t, b.attempt(func(db database) error {
 		return update(b.ctx, db, b.p, "Opportunity", id, map[string]any{"StageName": "Closed Won"})
+	}))
+}
+
+func TestRuleHookValueTypes(t *testing.T) {
+	b := ruleFixture(t)
+	SetBlobStore(files.NewPostgres(b.pool))
+	t.Cleanup(func() { SetBlobStore(nil) })
+	campaign := b.create("Campaign", map[string]any{"Name": "Types"})
+	contact := b.create("Contact", map[string]any{"LastName": "Types"})
+	for _, tc := range []struct {
+		object, formula string
+		create, update  map[string]any
+	}{
+		{"Task", "1=0", map[string]any{"Subject": "Task", "WhoId": contact}, map[string]any{"Subject": "Changed"}},
+		{"Event", "WhatCount < 0", map[string]any{"Subject": "Event", "StartDateTime": "2030-01-01T10:00:00Z", "EndDateTime": "2030-01-01T11:00:00Z"}, map[string]any{"Subject": "Changed"}},
+		{"CampaignMember", "AND(ISBLANK(FirstRespondedDate),1=0)", map[string]any{"CampaignId": campaign, "ContactId": contact}, map[string]any{"Status": "Responded"}},
+		{"CampaignMemberStatus", "SortOrder < 0", map[string]any{"CampaignId": campaign, "Label": "New"}, map[string]any{"Label": "Changed"}},
+		{"Attachment", "BodyLength < 0", map[string]any{"Name": "a.txt", "ParentId": contact, "Body": b64("body")}, map[string]any{"Body": b64("changed")}},
+		{"ContentVersion", "ContentSize < 0", map[string]any{"PathOnClient": "a.txt", "VersionData": b64("body")}, map[string]any{"Title": "Changed"}},
+	} {
+		t.Run(tc.object, func(t *testing.T) {
+			fixture := *b
+			fixture.t = t
+			fixture.installRule(tc.object, "Allow", tc.formula, true, false)
+			id := fixture.create(tc.object, tc.create)
+			fixture.update(tc.object, id, tc.update)
+		})
+	}
+	b.installRule("Task", "Refuse", "WhoCount = 1", true, false)
+	ruleFailure(t, b.attempt(func(db database) error {
+		_, err := create(b.ctx, db, b.p, "Task", map[string]any{"Subject": "Refuse", "WhoId": contact})
+		return err
 	}))
 }

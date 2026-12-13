@@ -13,7 +13,7 @@ func withoutRules(ctx context.Context) context.Context {
 	return context.WithValue(ctx, withoutRulesKey{}, true)
 }
 func enforceWrite(ctx context.Context, db database, p Principal, o Object, id string, before, data, extra map[string]any) error {
-	if !o.HasActiveValidationRules || p.Load && !p.LoadValidationRules || ctx.Value(withoutRulesKey{}) == true {
+	if !o.HasActiveValidationRules || p.Load && !p.LoadValidationRules || systemWrite(ctx) || ctx.Value(withoutRulesKey{}) == true {
 		return nil
 	}
 	if id != "" && before == nil {

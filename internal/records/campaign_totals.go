@@ -7,7 +7,6 @@ import "context"
 // Acquire all campaign locks last, in id order. The separate UPDATE takes a
 // fresh READ COMMITTED snapshot after any competing writer commits.
 func recountCampaigns(ctx context.Context, db database, p Principal, ids ...string) error {
-	ctx = withoutRules(ctx)
 	var campaigns []string
 	for _, id := range ids {
 		if id != "" {

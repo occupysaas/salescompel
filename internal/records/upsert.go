@@ -2,8 +2,10 @@ package records
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
+	"salescompel/internal/contract"
 	"sort"
 	"strings"
 
@@ -213,6 +215,10 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 		}
 	}
 	if err != nil {
+		var api *APIError
+		if !created && errors.As(err, &api) && api.Code == contract.ValidationException {
+			return id, false, err
+		}
 		return "", false, dbErrorPreserve(err)
 	}
 	return id, created, dbError(tx.Commit(ctx))

@@ -275,7 +275,7 @@ func updateRecordFrom(ctx context.Context, db database, p Principal, object, id 
 		return err
 	}
 	// After access and validation, before the write: the same order for every
-	// object (D30-23). The row lock is the UPDATE's own.
+	// object (D30-23). With active rules, enforceWrite takes the same FOR NO KEY UPDATE lock first.
 	if err = runPrecondition(ctx, db, p, object, id); err != nil {
 		return err
 	}

@@ -144,7 +144,7 @@ func deleteItem(p Principal, id string) collectionsItem {
 	return collectionsItem{object: object.Name, id: normalized}
 }
 
-func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it collectionsItem) (map[string]any, error) {
+func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it *collectionsItem) (map[string]any, error) {
 	if it.err != nil {
 		return nil, it.err
 	}
@@ -163,6 +163,9 @@ func (s *Store) runItem(ctx context.Context, p Principal, kind routeKind, it col
 		return map[string]any{"id": id, "success": true, "errors": []any{}}, nil
 	case routeCollUpsert:
 		id, created, err := s.UpsertBy(ctx, p, it.object, it.field, it.key, it.data, nil)
+		if !created {
+			it.id = id
+		}
 		var multi *records.MultipleMatchError
 		if errors.As(err, &multi) {
 			return nil, &APIError{Status: 400, Code: "DUPLICATE_EXTERNAL_ID", Message: "More than one record found for external ID field: " + it.field, Fields: []string{it.field}}
@@ -218,7 +221,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	results := make([]any, len(items))
 	if !allOrNone {
 		for i, it := range items {
-			res, api, err := s.itemInSavepoint(ctx, p, kind, it)
+			res, api, err := s.itemInSavepoint(ctx, p, kind, &it)
 			if err != nil {
 				return 0, nil, err
 			}
@@ -240,7 +243,8 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	validationFailed := false
 	written := make([]string, len(items))
 	refused := make([]bool, len(items))
-	for i, it := range items {
+	for i := range items {
+		it := &items[i]
 		// Only writes that can fail a rule need a per-row savepoint to
 		// continue reporting failures inside the outer rollback boundary.
 		obj, _ := p.Catalog.Object(it.object)
@@ -300,7 +304,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	return 200, results, nil
 }
 
-func (s *Store) itemInSavepoint(ctx context.Context, p Principal, kind routeKind, it collectionsItem) (map[string]any, *APIError, error) {
+func (s *Store) itemInSavepoint(ctx context.Context, p Principal, kind routeKind, it *collectionsItem) (map[string]any, *APIError, error) {
 	if it.err != nil {
 		return nil, it.err, nil
 	}

@@ -29,6 +29,7 @@ func (t *Tx) ConvertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 }
 
 func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
+	ctx = withoutRules(ctx)
 	var result ConvertResult
 	p := t.principal
 	if !p.Perms.System().ConvertLeads {
@@ -76,7 +77,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		result.AccountID, err = t.conversionTarget(ctx, "Account", req.AccountID, false)
 	} else {
 		data := t.mappedLead("Account", lead)
-		result.AccountID, err = t.Create(withoutRules(ctx), "Account", t.conversionFields("Account", data))
+		result.AccountID, err = t.Create(ctx, "Account", t.conversionFields("Account", data))
 	}
 	if err != nil {
 		return result, err
@@ -96,7 +97,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	} else {
 		data := t.mappedLead("Contact", lead)
 		data["AccountId"] = result.AccountID
-		result.ContactID, err = t.Create(withoutRules(ctx), "Contact", t.conversionFields("Contact", data))
+		result.ContactID, err = t.Create(ctx, "Contact", t.conversionFields("Contact", data))
 		if err != nil {
 			return result, err
 		}
@@ -125,7 +126,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		now := time.Now().UTC()
 		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		data["StageName"], data["AccountId"] = stage, result.AccountID
-		createCtx := context.WithValue(withoutRules(ctx), conversionRecountKey{}, campaign)
+		createCtx := context.WithValue(ctx, conversionRecountKey{}, campaign)
 		opportunity, err := t.Create(createCtx, "Opportunity", t.conversionFields("Opportunity", data))
 		if err != nil {
 			return result, err
@@ -171,7 +172,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	if err := moveLeadActivities(ctx, t.db, p, id, result.ContactID, opportunityID, result.AccountID); err != nil {
 		return result, err
 	}
-	if err := markConverted(withoutRules(ctx), t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID); err != nil {
+	if err := markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID); err != nil {
 		return result, err
 	}
 	return result, recountCampaigns(ctx, t.db, p, campaigns...)

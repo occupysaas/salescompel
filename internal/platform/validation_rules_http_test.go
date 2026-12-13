@@ -194,3 +194,41 @@ func TestRuleRuntimeResponses(t *testing.T) {
 		t.Run(id, func(t *testing.T) { exerciseRule(t, id) })
 	}
 }
+
+func TestTreeRuleMessage(t *testing.T) {
+	c := observation(t, "error-message-markup")
+	f := newWriteFixture(t).readFixture
+	c.install(t, f)
+	c.Request.Body["attributes"] = map[string]any{"type": "Contact", "referenceId": "contact"}
+	code, got := f.do("POST", "composite/tree/Contact", probeJSON(t, map[string]any{"records": []any{c.Request.Body}}), false)
+	var observed []map[string]any
+	if err := json.Unmarshal(c.Body, &observed); err != nil {
+		t.Fatal(err)
+	}
+	e := observed[0]
+	e["statusCode"] = e["errorCode"]
+	delete(e, "errorCode")
+	want := map[string]any{"hasErrors": true, "results": []any{map[string]any{"referenceId": "contact", "errors": []any{e}}}}
+	if code != 400 || !reflect.DeepEqual(got, want) {
+		t.Fatal(code, got)
+	}
+}
+
+func TestCollectionsRuleUpsertFailure(t *testing.T) {
+	f := newWriteFixture(t).readFixture
+	code, record := f.do("POST", "sobjects/Account", `{"Name":"Existing","Compat_Key__c":"rule-existing"}`, false)
+	if code != 201 {
+		t.Fatal(code, record)
+	}
+	id := record.(map[string]any)["id"]
+	ruleObservation{Object: "Account", Rules: []validation.Rule{{Name: "Reject", Formula: "1=1", Message: "refused", Active: true}}}.install(t, f)
+	for _, atomic := range []bool{false, true} {
+		body := fmt.Sprintf(`{"allOrNone":%t,"records":[{"attributes":{"type":"Account"},"Compat_Key__c":"rule-existing","Name":"Update"},{"attributes":{"type":"Account"},"Compat_Key__c":"rule-new","Name":"Insert"}]}`, atomic)
+		code, got := f.do("PATCH", "composite/sobjects/Account/Compat_Key__c", body, false)
+		errors := []any{map[string]any{"statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION", "message": "refused", "fields": []any{}}}
+		want := []any{map[string]any{"id": id, "success": false, "errors": errors}, map[string]any{"success": false, "errors": errors}}
+		if code != 200 || !reflect.DeepEqual(got, want) {
+			t.Fatal(code, got)
+		}
+	}
+}
