@@ -224,7 +224,7 @@ func offsetSQL(t Type, op, a, b, failed string) (string, string) {
 
 func powerSQL(a, b, failed string) (string, string) {
 	base := "abs(" + a + ")"
-	domain := a + "=0 AND " + b + "<0 OR " + a + "<0 AND trunc(" + b + ")<>" + b
+	domain := a + "=0 AND " + b + "<0 OR trunc(" + b + ")<>" + b
 	// NULLIF keeps log in its domain even for a zero base.
 	magnitude := b + "*log(NULLIF(" + base + ",0)*round(1::numeric,80))"
 	// Use the logarithm for early rejection. Near either boundary use the

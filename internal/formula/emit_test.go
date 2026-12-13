@@ -199,6 +199,8 @@ func TestEmitArithmeticBounds(t *testing.T) {
 			{"10^200000", TNumber, BlankAsBlank, "NULL", true},
 			{"10^-200000", TNumber, BlankAsBlank, "0", false},
 			{"10^999 * 10^999", TNumber, BlankAsBlank, "NULL", true},
+			{"4^0.5", TNumber, BlankAsBlank, "NULL", true},
+			{"2^(1/2)", TNumber, BlankAsBlank, "NULL", true},
 			{"(-8)^(1/3)", TNumber, BlankAsBlank, "NULL", true},
 			{"0^-1", TNumber, BlankAsBlank, "NULL", true},
 			{"10^20 = 100000000000000000000", TBool, BlankAsBlank, "true", false},
@@ -236,8 +238,8 @@ func TestEmitPowerScale(t *testing.T) {
 		src, prefix string
 		maxLength   int
 	}{
-		{"2^0.5", "1.4142135623730950488016887242096980785697", 42},
-		{strings.Repeat("(2^0.5)*", 17) + "(2^0.5)", "", 199},
+		{"1.1^50", "117.3908528796953165066664959903583199389821", 45},
+		{strings.Repeat("(1.1^50)*", 17) + "(1.1^50)", "17923245042372923208852974977513205539.", 235},
 	} {
 		sql, args := emitTest(t, s, probeObject, tc.src, TNumber, BlankAsBlank)
 		var value string
