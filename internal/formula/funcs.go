@@ -25,7 +25,7 @@ var functions = map[string]fn{
 	"TODAY":     noArgs("TODAY", TDate),
 	"NOW":       noArgs("NOW", TDateTime),
 	"IF":        {name: "IF", args: ifArgs, sql: ifSQL},
-	"CASE":      {name: "CASE", args: caseArgs},
+	"CASE":      {name: "CASE", args: caseArgs, sql: caseSQL},
 	"TEXT":      {name: "TEXT", args: textArgs},
 	"ISPICKVAL": {name: "ISPICKVAL", args: pickArgs, sql: pickSQL},
 }
@@ -60,8 +60,8 @@ func ifArgs(a []Type) (Type, error) {
 	return unified(a[1], a[2]), requireType("IF", a, 2, a[1])
 }
 func caseArgs(a []Type) (Type, error) {
-	if len(a) < 4 || len(a)%2 != 0 {
-		return TAny, countError("CASE", "an even number of at least 4", len(a))
+	if len(a) < 3 {
+		return TAny, countError("CASE", "at least 3", len(a))
 	}
 	key, result := a[0], TAny
 	if key == TPicklist {
@@ -76,6 +76,9 @@ func caseArgs(a []Type) (Type, error) {
 			return TAny, err
 		}
 		result = unified(result, a[i+1])
+	}
+	if len(a)%2 == 1 {
+		return result, nil
 	}
 	last := len(a) - 1
 	return unified(result, a[last]), requireType("CASE", a, last, result)

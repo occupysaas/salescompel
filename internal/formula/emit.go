@@ -115,7 +115,17 @@ func operandType(n *typedNode, i int, result Type) Type {
 				return TBool
 			}
 			return result
-		case "ISPICKVAL", "ISBLANK":
+		case "CASE":
+			if i == 0 || i%2 == 1 && i+1 < len(n.children) {
+				key := n.children[0].typ
+				for j := 1; j+1 < len(n.children) && key == TAny; j += 2 {
+					key = n.children[j].typ
+				}
+				return unified(key, TText)
+			}
+		case "ISNULL":
+			return TNumber
+		case "ISPICKVAL", "ISBLANK", "ISNUMBER":
 			return TText
 		}
 	case *Binary:
@@ -178,7 +188,7 @@ func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 			guard = "CASE WHEN abs(" + a + ")<1 OR abs(" + b + ")<1 THEN false WHEN " + digits + ">1001 THEN true WHEN " + digits + "=1001 THEN abs(" + a + "*" + b + ")>=1e1000 ELSE false END"
 		}
 		if guard != "" {
-			failed += " OR COALESCE(" + guard + ",false)"
+			failed = guarded(failed, guard)
 		}
 	}
 	if op == "-" && n.children[0].typ == TDateTime {
@@ -224,4 +234,8 @@ func powerSQL(a, b, failed string) (string, string) {
 	guard := "CASE WHEN " + domain + " OR " + magnitude + ">1001 THEN true WHEN " + magnitude + ">=999 THEN abs(" + power + ")>=1e1000 ELSE false END"
 	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 AND abs(" + power + ")<1e-1000 THEN 0 ELSE " + power + " END"
 	return value, failed + " OR " + guard
+}
+
+func guarded(failed, guard string) string {
+	return failed + " OR COALESCE(" + guard + ",false)"
 }
