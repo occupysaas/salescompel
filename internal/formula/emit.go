@@ -189,6 +189,13 @@ func binarySQL(n *typedNode, op string, v, e []string) (string, string) {
 		}
 		if guard != "" {
 			failed = guarded(failed, guard)
+			if op == "*" {
+				// Bound accumulated fractional scale while retaining at least 80
+				// significant digits for small products and every integer digit.
+				product := "(" + a + "*" + b + ")"
+				scale := "80+greatest(0,-floor(log(NULLIF(abs(" + product + "),0)))::integer)"
+				return "CASE WHEN scale(" + product + ")>80 THEN trim_scale(round(" + product + "," + scale + ")) ELSE " + product + " END", failed
+			}
 		}
 	}
 	if op == "-" && n.children[0].typ == TDateTime {
@@ -220,7 +227,9 @@ func offsetSQL(t Type, op, a, b, failed string) (string, string) {
 		upper = "extract(epoch FROM " + upper + ")*1000000"
 		value = a + "+((" + offset + ")::text || ' microseconds')::interval"
 	}
-	return value, failed + " OR COALESCE(" + offset + "<" + lower + " OR " + offset + ">=" + upper + ",false)"
+	span := "(date '4000-12-31' - date '1700-01-01')"
+	value = "CASE WHEN " + a + " IS NULL THEN NULL ELSE " + value + " END"
+	return value, failed + " OR COALESCE(abs(" + b + ")>" + span + " OR " + offset + "<" + lower + " OR " + offset + ">=" + upper + ",false)"
 }
 
 func powerSQL(a, b, failed string) (string, string) {
@@ -232,7 +241,10 @@ func powerSQL(a, b, failed string) (string, string) {
 	// numeric result itself, since logarithms round even for exact powers.
 	power := "power(" + a + "*round(1::numeric,1040)," + b + ")"
 	guard := "CASE WHEN " + domain + " OR " + magnitude + ">1001 THEN true WHEN " + magnitude + ">=999 THEN abs(" + power + ")>=1e1000 ELSE false END"
-	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 AND abs(" + power + ")<1e-1000 THEN 0 ELSE " + power + " END"
+	// Keep guard digits below the decimal point for small ordinary results.
+	scale := "40+greatest(0,-floor(" + magnitude + ")::integer)"
+	normal := "power(" + a + "*round(1::numeric," + scale + ")," + b + ")"
+	value := "CASE WHEN " + magnitude + " < -1001 THEN 0 WHEN " + magnitude + " <= -999 THEN CASE WHEN abs(" + power + ")<1e-1000 THEN 0 ELSE trim_scale(" + power + ") END WHEN " + magnitude + ">=999 THEN trim_scale(" + power + ") ELSE trim_scale(" + normal + ") END"
 	return value, failed + " OR " + guard
 }
 
