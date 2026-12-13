@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"salescompel/internal/ratelimit"
@@ -33,6 +34,8 @@ type Options struct {
 	// turns that off.
 	UserLimiter *ratelimit.Limiter
 	throttleLog *ratelimit.Limiter
+	// forwardedIgnored guards the one log line of logForwardedIgnored.
+	forwardedIgnored *sync.Once
 }
 
 func (o Options) now() time.Time {

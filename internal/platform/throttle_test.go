@@ -199,3 +199,38 @@ func TestThrottleLogNamesNoClient(t *testing.T) {
 		t.Fatalf("%d lines:\n%s", got, out.String())
 	}
 }
+
+func TestIgnoredForwardedHeaderIsLoggedOnce(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	now := func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) }
+	h := NewHandlerWithOptions(&Store{}, "", Options{PublicURL: sessionOrigin, Now: now,
+		AuthLimiter: ratelimit.New(1, 100, 100, now), TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}})
+	call := func(remote, forwarded string) {
+		r := httptest.NewRequest("POST", "/services/oauth2/token", nil)
+		r.RemoteAddr = remote
+		if forwarded != "" {
+			r.Header.Set("X-Forwarded-For", forwarded)
+		}
+		answer(h, r)
+	}
+	lines := func() int { return strings.Count(out.String(), "ignored X-Forwarded-For") }
+	call("203.0.113.7:5000", "")
+	call("127.0.0.1:5000", "198.51.100.1")
+	if lines() != 0 {
+		t.Fatalf("logged without an ignored header:\n%s", out.String())
+	}
+	for range 3 {
+		call("203.0.113.7:5000", "198.51.100.1")
+		call("203.0.113.8:5000", "198.51.100.2")
+	}
+	if lines() != 1 || !strings.Contains(out.String(), "--trusted-proxy") {
+		t.Fatalf("%d lines:\n%s", lines(), out.String())
+	}
+	for _, addr := range []string{"203.0.113", "198.51.100"} {
+		if strings.Contains(out.String(), addr) {
+			t.Fatalf("the line names an address:\n%s", out.String())
+		}
+	}
+}

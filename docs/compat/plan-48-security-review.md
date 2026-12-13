@@ -175,7 +175,7 @@ request.
 | D48-06 | Requests made with the web app client's token are neither counted nor refused by the daily allowance; scripting with such a token is held by the per-user throttle only (G48-02) | Decision 6 |
 | D48-07 | Throttle answers: 429 with `Retry-After`; `REQUEST_LIMIT_EXCEEDED` under `/services/`; `temporarily_unavailable` on the OAuth endpoints; the existing error page or object on authorize and the session routes; on SOAP a fault with `REQUEST_LIMIT_EXCEEDED` and `Retry-After`, with the status SOAP faults have (500), not 429 | Decision 7 |
 | D48-08 | Throttle scope and defaults: by client address on the unauthenticated routes that check a credential or store a row, 300 per minute with a burst of 100; by user after authentication, 50 per second with a burst of 100; both on by default, `0` turns one off | Decision 8 |
-| D48-09 | The client address is the connection's, unless it lies in a `--trusted-proxy` range; then the rightmost untrusted `X-Forwarded-For` entry. IPv6 is keyed by its /64 | Decision 9 |
+| D48-09 | The client address is the connection's, unless it lies in a `--trusted-proxy` range; then the rightmost untrusted `X-Forwarded-For` entry, with or without a port (`198.51.100.1:5678`, `[2001:db8::1]:443`; review of #127). IPv6 is keyed by its /64 | Decision 9 |
 | D48-10 | Throttles are per process; daily allowances are shared through the database (G48-03) | Decision 10 |
 | D48-11 | `DailyBulkApiBatches` and `DailyBulkV2QueryJobs` are enforced at job creation; both maxima become tenant settings | Decision 11 |
 | D48-12 | No cap on concurrent requests per tenant and no throttle on failed bearer-token or SOAP session lookups, unless the review shows a cheap request with a high cost (G48-04) | Decision 12 |
@@ -289,9 +289,15 @@ request, before the scope check (D48-22).
 **Shared addresses.** Clients behind one NAT, or one office address, share an
 address bucket; IPv6 clients share one per /64. Behind a reverse proxy
 without `--trusted-proxy`, every client has the proxy's address and shares a
-single bucket: `serve` prints a warning at start when it listens on loopback
-for a public URL without `--trusted-proxy`. Raise `--auth-rate` and
-`--auth-burst` where many users sign in from one address.
+single bucket, which a few junk requests per second keep empty: sign-ins and
+token refreshes of every tenant then answer 429. `serve` prints a warning at
+start when it listens on loopback for a public URL without `--trusted-proxy`.
+It can't see a proxy in front of another listen address (the image's
+`--addr :8443`), so it also logs one line, once per process, when an address
+outside `--trusted-proxy` sends `X-Forwarded-For` (review of #127); a client
+may send that header too, so the line is a hint, and the header is never
+believed. Raise `--auth-rate` and `--auth-burst` where many users sign in from
+one address.
 
 **Daily allowances (per tenant, shared through the database).** `salescompel org
 set` reads `SALESCOMPEL_TENANT` and any of:

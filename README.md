@@ -164,6 +164,18 @@ per tenant in arrival order, and marks a job it finds left in progress as
 Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
 The acceptance harness starts the worker beside the candidate server.
 
+## Behind a reverse proxy
+
+`salescompel serve` throttles sign-in and token requests by client address
+(`--auth-rate`, `--auth-burst`). Behind a reverse proxy or load balancer it
+sees only the proxy's address, so all clients share one bucket, and a few junk
+requests per second can keep every tenant from signing in. Name the proxy's
+range with `--trusted-proxy` (repeatable), for example
+`--trusted-proxy 10.0.0.5/32`: the server then takes the client from the
+proxy's `X-Forwarded-For`. The range must hold only your proxies, never
+clients, because whoever is in it chooses the address it is counted as. See
+the [operator guide](docs/compat/plan-48-security-review.md#operator-guide).
+
 ## Bulk API worker
 
 `salescompel serve` runs Bulk API 2.0 workers itself: `--bulk-workers=N` sets

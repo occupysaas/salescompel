@@ -12,6 +12,7 @@ import (
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	apicontract "salescompel/api"
@@ -95,6 +96,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 	}
 	o.throttleLog = newThrottleLog(o.now)
+	o.forwardedIgnored = new(sync.Once)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.

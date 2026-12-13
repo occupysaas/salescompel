@@ -39,7 +39,11 @@ func (o Options) refuseAuth(w http.ResponseWriter, r *http.Request, requestPath 
 	if o.AuthLimiter == nil || !authThrottled(requestPath) {
 		return false
 	}
-	ok, retryAfter := o.AuthLimiter.Allow(clientAddr(r, o.TrustedProxies))
+	addr, ignored := clientAddr(r, o.TrustedProxies)
+	if ignored {
+		o.forwardedIgnored.Do(logForwardedIgnored)
+	}
+	ok, retryAfter := o.AuthLimiter.Allow(addr)
 	if ok {
 		return false
 	}
@@ -53,6 +57,16 @@ func (o Options) refuseAuth(w http.ResponseWriter, r *http.Request, requestPath 
 		writeJSON(w, http.StatusTooManyRequests, throttledOAuthError)
 	}
 	return true
+}
+
+// logForwardedIgnored is the one line about a peer outside --trusted-proxy
+// that sent X-Forwarded-For. Behind an unnamed proxy every client shares the
+// proxy's bucket, and a start-up check can't see that. Any client may send
+// the header, so the line names no address and comes once per process.
+func logForwardedIgnored() {
+	log.Printf("throttle: ignored X-Forwarded-For from an address outside --trusted-proxy. " +
+		"If a reverse proxy or load balancer stands in front of serve, name its range with --trusted-proxy; " +
+		"until then all its clients share one sign-in throttle (--auth-rate)")
 }
 
 // announceThrottle sets Retry-After and logs which throttle refused, without

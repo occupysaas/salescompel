@@ -10,29 +10,35 @@ import (
 // address throttle. It is the connection's remote address, unless that is a
 // trusted proxy: then it is the rightmost X-Forwarded-For entry that is not
 // itself trusted. Entries further left are whatever the client sent.
-func clientAddr(r *http.Request, trusted []netip.Prefix) string {
+//
+// ignored reports an X-Forwarded-For header from a peer that is not trusted.
+// The header is not believed; it may show a proxy nobody named.
+func clientAddr(r *http.Request, trusted []netip.Prefix) (key string, ignored bool) {
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		// No address to tell clients apart by: they share one bucket.
-		return r.RemoteAddr
+		return r.RemoteAddr, false
 	}
 	addr := plainAddr(remote.Addr())
-	if trustedAddr(addr, trusted) {
-		if forwarded, ok := forwardedAddr(r.Header.Values("X-Forwarded-For"), trusted); ok {
-			addr = forwarded
-		}
+	lines := r.Header.Values("X-Forwarded-For")
+	if !trustedAddr(addr, trusted) {
+		return addrKey(addr), len(lines) > 0
 	}
-	return addrKey(addr)
+	if forwarded, ok := forwardedAddr(lines, trusted); ok {
+		addr = forwarded
+	}
+	return addrKey(addr), false
 }
 
 // forwardedAddr walks the header from the right. An entry that is not an
 // address ends the walk without a result: what stands left of it can't be
-// trusted either.
+// trusted either. Some gateways add the client's port, as 198.51.100.1:5678
+// or [2001:db8::1]:443; the port is dropped.
 func forwardedAddr(lines []string, trusted []netip.Prefix) (netip.Addr, bool) {
 	rest := strings.Join(lines, ",")
 	for rest != "" {
 		i := strings.LastIndexByte(rest, ',')
-		addr, err := netip.ParseAddr(strings.TrimSpace(rest[i+1:]))
+		addr, err := forwardedEntry(strings.TrimSpace(rest[i+1:]))
 		if err != nil {
 			return netip.Addr{}, false
 		}
@@ -42,6 +48,14 @@ func forwardedAddr(lines []string, trusted []netip.Prefix) (netip.Addr, bool) {
 		rest = rest[:max(i, 0)]
 	}
 	return netip.Addr{}, false
+}
+
+func forwardedEntry(entry string) (netip.Addr, error) {
+	if addr, err := netip.ParseAddr(entry); err == nil {
+		return addr, nil
+	}
+	withPort, err := netip.ParseAddrPort(entry)
+	return withPort.Addr(), err
 }
 
 // plainAddr drops what would give one host several names: the IPv4-mapped
