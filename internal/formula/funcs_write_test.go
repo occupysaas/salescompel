@@ -1,9 +1,12 @@
 package formula
 
 import (
+	"encoding/json"
+	"os"
 	"reflect"
-	"salescompel/internal/metadata"
 	"testing"
+
+	"salescompel/internal/metadata"
 )
 
 func validationChecks(t *testing.T, s *metadata.Snapshot, sources ...string) []*Checked {
@@ -20,11 +23,47 @@ func validationChecks(t *testing.T, s *metadata.Snapshot, sources ...string) []*
 }
 
 func TestWriteFunctionsNeedValidationContext(t *testing.T) {
-	for _, name := range []string{"ISNEW", "ISCHANGED", "PRIORVALUE"} {
-		p := Check(probeSnapshot(), "Probe__c", name+"()", Options{Context: ContextField})
-		if len(p) != 1 || p[0].Code != CodeUnknownFunction || p[0].Message != "Unknown function "+name+". Check spelling." {
-			t.Error(name, p)
+	data, err := os.ReadFile("../validation/testdata/observed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var observations struct {
+		Cases []struct {
+			ID   string
+			Body json.RawMessage
 		}
+	}
+	if err := json.Unmarshal(data, &observations); err != nil {
+		t.Fatal(err)
+	}
+	sources := map[string]string{
+		"isnew-in-field":            "ISNEW()",
+		"isnew-in-field-ischanged":  "ISCHANGED(Name)",
+		"isnew-in-field-priorvalue": "PRIORVALUE(Name)",
+	}
+	for _, observation := range observations.Cases {
+		source, ok := sources[observation.ID]
+		if !ok {
+			continue
+		}
+		var body struct {
+			ComponentFailures []struct{ Problem string }
+		}
+		if err := json.Unmarshal(observation.Body, &body); err != nil {
+			t.Fatal(observation.ID, err)
+		}
+		if len(body.ComponentFailures) != 1 || body.ComponentFailures[0].Problem == "" {
+			t.Fatal(observation.ID, "missing observed problem")
+		}
+		want := body.ComponentFailures[0].Problem
+		p := Check(probeSnapshot(), probeObject, source, Options{Context: ContextField})
+		if len(p) != 1 || p[0].Code != CodeFunctionContext || p[0].Message != want {
+			t.Errorf("%s: got %v, want %s: %s", observation.ID, p, CodeFunctionContext, want)
+		}
+		delete(sources, observation.ID)
+	}
+	if len(sources) != 0 {
+		t.Fatalf("missing observations for %v", sources)
 	}
 	for source, code := range map[string]string{"ISCHANGED(Account__r.Name)": CodeWrongArgType, "PRIORVALUE(1+2)": CodeWrongArgType, "ISNEW(1)": CodeWrongArgCount, "ISCHANGED()": CodeWrongArgCount, "PRIORVALUE(Pick__c)": CodePicklistUsage} {
 		p := Check(probeSnapshot(), "Probe__c", source, Options{Context: ContextValidation, Type: TAny})
@@ -40,11 +79,11 @@ func TestWriteFunctions(t *testing.T) {
 	type record = map[string]any
 	rows := []WriteRow{
 		{IsNew: true, New: record{"Num__c": "2", "Text__c": "new", "Pick__c": "A"}},
-		{Old: record{"Num__c": "1", "Text__c": "old", "Pick__c": "A"}, New: record{"Num__c": "2", "Text__c": "new", "Pick__c": "B"}},
+		{Old: record{"Num__c": "1", "Text__c": "NEW", "Pick__c": "A"}, New: record{"Num__c": "2", "Text__c": "new", "Pick__c": "B"}},
 		{Old: record{"Num__c": "1", "Text__c": ""}, New: record{"Num__c": "1"}},
 		{}, {New: record{"Num__c": "1"}},
 	}
-	want := [][]any{{true, false, false, "new", false, "A", true}, {false, true, true, "old", true, "A", true}, {false, false, false, nil, false, nil, false}, {false, false, false, nil, false, nil, false}, {false, true, false, nil, false, nil, false}}
+	want := [][]any{{true, false, false, "new", false, "A", true}, {false, true, true, "NEW", true, "A", true}, {false, false, false, nil, false, nil, false}, {false, false, false, nil, false, nil, false}, {false, true, false, nil, false, nil, false}}
 	got, err := EvalAll(t.Context(), tx, s, checks, probeObject, Env{}, rows)
 	if err != nil || len(got) != len(want) {
 		t.Fatal(got, err)
