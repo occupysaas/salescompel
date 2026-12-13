@@ -48,7 +48,7 @@ request they were then read in a browser session (Claude in Chrome) on
 | C3a | Creating a Bulk job over either allowance answers `403` `REQUEST_LIMIT_EXCEEDED`; jobs already accepted finish | assumed: f3 does not say what job creation answers (G48-01) | f3 |
 | C4 | A SOAP call over the org's request limit gets the exception code `REQUEST_LIMIT_EXCEEDED`, which f4 ties to the concurrent request limit or the request rate limit | documented | f4 |
 | C4a | Above a number of concurrent requests that each run 20 seconds or longer, new requests get `REQUEST_LIMIT_EXCEEDED` until fewer run | documented; not implemented (G48-04) | f2 |
-| C5 | A request over a throttle answers `429` with `Retry-After` in whole seconds | documented (status and header); the thresholds are the candidate's (D48-08) | s1, s2 |
+| C5 | A request over a throttle answers `429` with `Retry-After` in whole seconds; a SOAP call keeps the status of a SOAP fault (500) and carries `Retry-After` | documented (status and header); the thresholds are the candidate's (D48-08) | s1, s2 |
 | C6 | On the token, revoke and introspect endpoints a throttle refusal carries `error` `temporarily_unavailable` | assumed: §5.2 defines no code for it, the name comes from §4.1.2.1 (D48-07) | s3 |
 | C7 | A 429 answer is not stored by caches | documented | s1 |
 
@@ -162,7 +162,7 @@ request.
 | D48-04 | A request whose count fails answers `503 SERVER_UNAVAILABLE` | Decision 4 |
 | D48-05 | The request counter has 16 rows per tenant and day, one picked at random, summed on read. D30-27 becomes "never decreases for requests sent one after another". The total is exact, but requests that overlap may not see each other, so once the allowance is enforced as many as overlap at the maximum can pass it together | Decision 5 |
 | D48-06 | Requests made with the web app client's token are neither counted nor refused by the daily allowance; scripting with such a token is held by the per-user throttle only (G48-02) | Decision 6 |
-| D48-07 | Throttle answers: 429 with `Retry-After`; `REQUEST_LIMIT_EXCEEDED` under `/services/`; `temporarily_unavailable` on the OAuth endpoints; the existing error page or object on authorize and the session routes; a SOAP fault on SOAP | Decision 7 |
+| D48-07 | Throttle answers: 429 with `Retry-After`; `REQUEST_LIMIT_EXCEEDED` under `/services/`; `temporarily_unavailable` on the OAuth endpoints; the existing error page or object on authorize and the session routes; on SOAP a fault with `REQUEST_LIMIT_EXCEEDED` and `Retry-After`, with the status SOAP faults have (500), not 429 | Decision 7 |
 | D48-08 | Throttle scope and defaults: by client address on the unauthenticated routes that check a credential or store a row, 300 per minute with a burst of 100; by user after authentication, 50 per second with a burst of 100; both on by default, `0` turns one off | Decision 8 |
 | D48-09 | The client address is the connection's, unless it lies in a `--trusted-proxy` range; then the rightmost untrusted `X-Forwarded-For` entry. IPv6 is keyed by its /64 | Decision 9 |
 | D48-10 | Throttles are per process; daily allowances are shared through the database (G48-03) | Decision 10 |
@@ -300,7 +300,9 @@ the value with `org set` lets the next request through.
 **What a refused client sees.** A throttle answers `429` with `Retry-After`
 in whole seconds; the body is `REQUEST_LIMIT_EXCEEDED` under `/services/`,
 `temporarily_unavailable` on the OAuth endpoints, the existing error page or
-object on authorize and the session routes, and a SOAP fault on SOAP (D48-07).
+object on authorize and the session routes. A SOAP call gets a fault with
+`REQUEST_LIMIT_EXCEEDED` and `Retry-After` under the status SOAP faults have,
+500, not 429 (D48-07).
 A used-up daily allowance answers `403` `REQUEST_LIMIT_EXCEEDED` (C1, D48-23);
 a Bulk job over its allowance as well (D48-25). The web app shows either as a
 message and keeps the user signed in (D48-26). The server log says
