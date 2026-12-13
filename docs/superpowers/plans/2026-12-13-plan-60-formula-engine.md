@@ -93,10 +93,10 @@
   - `TestParseOperatorsAliases`: `=` and `==`; `!=` and `<>`.
   - `TestParseCaseInsensitiveNames`: `if(` and `IF(` give the same `Call.Name` (upper-cased); `TRUE`, `false` and `NULL` are literals.
   - `TestParseErrors`: an unclosed paren, a stray `,` and an unterminated string each give code `syntax` with the right `Pos`.
-  - `FuzzParse` asserts that `Parse` never panics on arbitrary input under 4 KiB.
+  - `FuzzFormulaParse` asserts that `Parse` never panics on arbitrary input under 4 KiB.
 - [ ] **Step 2:** Run `go test ./internal/formula -run 'TestParse' -v`. Expected: FAIL (undefined).
 - [ ] **Step 3:** Implement a hand-written lexer and a precedence-climbing parser. Depth is counted during parsing; past 64 the parser returns `too-complex` without recursing further.
-- [ ] **Step 4:** Run `go test ./internal/formula -run 'TestParse|FuzzParse' -v`. Expected: PASS. Also run `go test ./internal/formula -fuzz FuzzParse -fuzztime 30s`: no failures.
+- [ ] **Step 4:** Run `go test ./internal/formula -run 'TestParse|FuzzFormulaParse' -v`. Expected: PASS. Also run `go test ./internal/formula -fuzz FuzzFormulaParse -fuzztime 30s`: no failures.
 - [ ] **Step 5:** Commit (`formula: lex and parse formulas`).
 
 ### Task 3: Types, binding and compile-time checks

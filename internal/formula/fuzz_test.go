@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func FuzzParse(f *testing.F) {
+func FuzzFormulaParse(f *testing.F) {
 	for _, s := range []string{strings.Repeat("(", 65) + "1" + strings.Repeat(")", 65), "", "IF(x.y, 1, -2^3)", "/*", "'abc\\", "\xff"} {
 		f.Add(s)
 	}
