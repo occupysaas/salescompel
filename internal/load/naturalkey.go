@@ -65,7 +65,7 @@ func (u *userPhase) match(source, object, query string, args ...any) (bool, erro
 func (u *userPhase) profiles() error {
 	rows, err := u.rows("Profile")
 	for _, r := range rows {
-		ok, err := u.match(r["id"], "Profile", "SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND lower(name)=lower($2)", r["name"])
+		ok, err := u.match(r["id"], "Profile", "SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND lower(name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)", r["name"])
 		if err != nil {
 			return err
 		}
@@ -102,7 +102,7 @@ func (u *userPhase) roles() error {
 			}
 			continue
 		}
-		ok, err := u.match(r["id"], "UserRole", "SELECT id FROM sc_setup.user_roles WHERE tenant_id=$1 AND lower(developer_name)=lower($2)", r["developername"])
+		ok, err := u.match(r["id"], "UserRole", "SELECT id FROM sc_setup.user_roles WHERE tenant_id=$1 AND lower(developer_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)", r["developername"])
 		if err != nil || ok {
 			if err != nil {
 				return err
@@ -159,7 +159,7 @@ func (u *userPhase) groups() error {
 			err = u.queue(r["id"])
 			ok = true
 		case "Regular":
-			ok, err = u.match(r["id"], "Group", "SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND type='Regular' AND lower(developer_name)=lower($2)", r["developername"])
+			ok, err = u.match(r["id"], "Group", "SELECT id FROM sc_setup.groups WHERE tenant_id=$1 AND type='Regular' AND lower(developer_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)", r["developername"])
 			if err == nil && !ok && r["developername"] != "" {
 				var id string
 				id, err = u.ops.Create(u.ctx, "Group", map[string]any{"Name": clip(firstNonEmpty(r["name"], r["developername"]), 40), "DeveloperName": r["developername"]})
@@ -193,7 +193,7 @@ func (u *userPhase) recordTypes() error {
 	rows, err := u.rows("RecordType")
 	for _, r := range rows {
 		if _, err := u.match(r["id"], "RecordType", `SELECT id FROM sc_setup.record_types WHERE tenant_id=$1
-			AND lower(sobject_type)=lower($2) AND lower(developer_name)=lower($3)`, r["sobjecttype"], r["developername"]); err != nil {
+			AND lower(sobject_type COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) AND lower(developer_name COLLATE pg_c_utf8)=lower($3 COLLATE pg_c_utf8)`, r["sobjecttype"], r["developername"]); err != nil {
 			return err
 		}
 	}
@@ -221,7 +221,7 @@ func (u *userPhase) statuses(object, table string) error {
 	rows, err := u.rows(object)
 	for _, r := range rows {
 		if _, err := u.match(r["id"], object, `SELECT id FROM `+table+` WHERE tenant_id=$1
-			AND (lower(api_name)=lower($2) OR lower(master_label)=lower($3)) ORDER BY lower(api_name)=lower($2) DESC LIMIT 1`, r["apiname"], r["masterlabel"]); err != nil {
+			AND (lower(api_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) OR lower(master_label COLLATE pg_c_utf8)=lower($3 COLLATE pg_c_utf8)) ORDER BY lower(api_name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) DESC LIMIT 1`, r["apiname"], r["masterlabel"]); err != nil {
 			return err
 		}
 	}
