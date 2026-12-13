@@ -13,38 +13,35 @@ func Check(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem
 	return formula.Compile(snap, r.Object, r.Formula, formula.Options{Type: formula.TBool, Blanks: formula.BlankAsBlank, Context: formula.ContextValidation})
 }
 
-var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+var referencePath = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*(?:[[:space:]]*\.[[:space:]]*[A-Za-z_][A-Za-z0-9_]*)*`)
 
-// Uncompiled rules have no bound reads. As a best effort, scan same-object
-// identifiers and qualified names whose relationship can reach the target.
+// Uncompiled rules have no bound reads. Follow each possible relationship
+// path from the owner, including every target of a polymorphic lookup.
 func textReferences(snap *metadata.Snapshot, r Rule, object, field string) bool {
-	tokens := identifier.FindAllStringIndex(r.Formula, -1)
-	for i, token := range tokens {
-		if !strings.EqualFold(r.Formula[token[0]:token[1]], field) {
-			continue
-		}
-		if strings.EqualFold(r.Object, object) {
-			return true
-		}
-		if i == 0 {
-			continue
-		}
-		prev := tokens[i-1]
-		if strings.TrimSpace(r.Formula[prev[1]:token[0]]) != "." {
-			continue
-		}
-		rel := r.Formula[prev[0]:prev[1]]
-		for _, obj := range snap.Objects {
-			for _, f := range obj.Fields {
-				if f.RelationshipName == nil || !strings.EqualFold(*f.RelationshipName, rel) {
+	for _, path := range referencePath.FindAllString(r.Formula, -1) {
+		owners := []string{r.Object}
+		parts := strings.Split(path, ".")
+		for i, part := range parts {
+			name := strings.TrimSpace(part)
+			var targets []string
+			for _, owner := range owners {
+				if i == len(parts)-1 {
+					if strings.EqualFold(owner, object) && strings.EqualFold(name, field) {
+						return true
+					}
 					continue
 				}
-				for _, target := range f.ReferenceTo {
-					if strings.EqualFold(target, object) {
-						return true
+				o, _ := snap.Object(owner)
+				for _, f := range o.Fields {
+					if f.RelationshipName != nil && strings.EqualFold(*f.RelationshipName, name) {
+						if strings.EqualFold(owner, object) && strings.EqualFold(f.Name, field) {
+							return true
+						}
+						targets = append(targets, f.ReferenceTo...)
 					}
 				}
 			}
+			owners = targets
 		}
 	}
 	return false

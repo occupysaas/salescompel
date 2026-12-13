@@ -208,7 +208,7 @@ func TestValidationRelationshipReferences(t *testing.T) {
 			t.Fatal(name, p, e)
 		}
 	}
-	for _, tc := range [][3]string{{"Account", "Foo__c", "Contact.Parent"}, {"Contact", "Foo__c", ""}, {"Account", "Name", "Contact.Broken,Contact.ParentName"}, {"Contact", "Name", "Contact.Broken"}, {"Contact", "AccountId", "Contact.Parent,Contact.ParentName"}} {
+	for _, tc := range [][3]string{{"Account", "Foo__c", "Contact.Parent"}, {"Contact", "Foo__c", ""}, {"Account", "Name", "Contact.Broken,Contact.ParentName"}, {"Contact", "Name", ""}, {"Contact", "AccountId", "Contact.Broken,Contact.Parent,Contact.ParentName"}} {
 		got, e := Referencing(t.Context(), tx, s, tc[0], tc[1])
 		if e != nil || strings.Join(got, ",") != tc[2] {
 			t.Errorf("%v: got %v, %v", tc, got, e)

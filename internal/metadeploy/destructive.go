@@ -15,6 +15,7 @@ import (
 func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
 	obj, name, _ := strings.Cut(c.FullName, ".")
 	o, _ := s.Object(obj)
+	var guard func(context.Context, pgx.Tx, *metadata.Snapshot) error
 	var remove func(context.Context, pgx.Tx) error
 	switch c.Type {
 	case "CustomObject":
@@ -22,7 +23,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			if o.Standard {
 				return failure(c, "only custom objects can be deleted")
 			}
-			if err := validation.GuardObjectDelete(ctx, s.Tx, &s.Snapshot, o.Name); err != nil {
+			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
+				return validation.GuardObjectDelete(ctx, tx, snap, obj)
+			}
+			if err := guard(ctx, s.Tx, &s.Snapshot); err != nil {
 				return failure(c, deleteProblem(err))
 			}
 			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
@@ -39,11 +43,18 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			}
 		}
 	case "CustomField":
-		if f, err := s.Field(obj, name); err == nil {
+		stored := slices.IndexFunc(s.Stored, func(f metadata.StoredField) bool { return f.Object == obj && f.Name == name })
+		f, err := s.Field(obj, name)
+		if err == nil || stored >= 0 {
+			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
+				return validation.GuardFieldDelete(ctx, tx, snap, obj, name)
+			}
+		}
+		if err == nil {
 			if !strings.HasSuffix(f.Name, "__c") {
 				return failure(c, "only custom fields can be deleted")
 			}
-			if err := validation.GuardFieldDelete(ctx, s.Tx, &s.Snapshot, o.Name, f.Name); err != nil {
+			if err := guard(ctx, s.Tx, &s.Snapshot); err != nil {
 				return failure(c, deleteProblem(err))
 			}
 			for i := range s.Objects {
@@ -54,8 +65,11 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			remove = func(ctx context.Context, tx pgx.Tx) error {
 				return metadata.DeleteFieldTx(ctx, tx, s.Tenant, obj, name)
 			}
-		} else if i := slices.IndexFunc(s.Stored, func(f metadata.StoredField) bool { return f.Object == obj && f.Name == name }); i >= 0 {
-			s.Stored = slices.Delete(s.Stored, i, i+1)
+		} else if stored >= 0 {
+			if err := guard(ctx, s.Tx, &s.Snapshot); err != nil {
+				return failure(c, deleteProblem(err))
+			}
+			s.Stored = slices.Delete(s.Stored, stored, stored+1)
 			remove = func(ctx context.Context, tx pgx.Tx) error {
 				_, err := tx.Exec(ctx, "delete from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and api_name=$3 and not active", s.Tenant, o.ID, name)
 				return err
@@ -101,6 +115,15 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		}
 	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		if guard != nil {
+			snap, err := metadata.LoadSnapshot(ctx, tx, s.Tenant)
+			if err != nil {
+				return false, false, err
+			}
+			if err := guard(ctx, tx, &snap); err != nil {
+				return false, false, err
+			}
+		}
 		err := remove(ctx, tx)
 		return err == nil, false, err
 	}}
