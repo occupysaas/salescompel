@@ -2,8 +2,8 @@ package metadeploy
 
 import (
 	"context"
-	"crypto/sha256"
-	"fmt"
+	"salescompel/internal/mdapi"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -11,7 +11,7 @@ import (
 // files so records-role discovery can list them without opening a remainder.
 func indexChildren(ctx context.Context, tx pgx.Tx, j job, op operation) error {
 	for kind, tag := range childTags {
-		if kind == "CustomField" || kind == "RecordType" {
+		if kind == "CustomField" || kind == "RecordType" || kind == "ValidationRule" && !op.storedObject && !op.deletion {
 			continue
 		}
 		var names []string
@@ -19,8 +19,8 @@ func indexChildren(ctx context.Context, tx pgx.Tx, j job, op operation) error {
 			for _, n := range named(op.c.Node, tag) {
 				name := op.c.FullName + "." + n.Value("fullName")
 				names = append(names, name)
-				content := n.Marshal()
-				_, err := tx.Exec(ctx, `insert into sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) values($1,$2,$3,$4,$5,$6,$7) on conflict(tenant_id,type,full_name) do update set content=excluded.content,sha256=excluded.sha256,modified_by=excluded.modified_by,modified_at=now() where metadata_components.sha256<>excluded.sha256`, j.tenant, kind, name, op.c.FileName, content, fmt.Sprintf("%x", sha256.Sum256(content)), j.user)
+				child := mdapi.Component{Type: kind, FullName: name, FileName: op.c.FileName}
+				_, _, err := storeBytes(ctx, tx, j.tenant, j.user, child, n.Marshal())
 				if err != nil {
 					return err
 				}

@@ -13,7 +13,7 @@ import (
 	"salescompel/internal/platform"
 )
 
-const wantLoadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
+const wantLoadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
 
 type fakeLoad struct {
 	got       platform.LoadOptions
@@ -173,5 +173,23 @@ func TestImportLoadStopped(t *testing.T) {
 	code, err := loadWith(ctx, &fakeLoad{err: context.Canceled, res: load.Result{Exit: 1}}, a, &out, &errw)
 	if code != 1 || err == nil || !strings.Contains(errw.String(), "stopped") {
 		t.Fatalf("code %d err %v stderr %q", code, err, errw.String())
+	}
+}
+
+func TestLoadFlag(t *testing.T) {
+	if a, err := parseLoad([]string{"import", "load", "--tenant", "t", "in"}); err != nil || a.opts.ValidationRules {
+		t.Fatal("default must skip rules", err)
+	}
+	for _, v := range []string{"skip", "run", "bogus"} {
+		a, err := parseLoad([]string{"import", "load", "--tenant", "t", "--validation-rules=" + v, "in"})
+		if v == "bogus" {
+			if err == nil || err.Error() != wantLoadUsage {
+				t.Fatal(v, err)
+			}
+			continue
+		}
+		if err != nil || a.opts.ValidationRules != (v == "run") {
+			t.Fatal(v, err)
+		}
 	}
 }

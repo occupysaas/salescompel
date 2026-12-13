@@ -198,13 +198,21 @@ The same kinds of automation, with no active entry.
 
 **To remove it:** Nothing is needed.
 
-## validation-rule-inactive
+## validation-rule-unsupported
 
-The metadata holds a validation rule with `active` set to true.
+The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Profile` or a field that does not exist.
 
-**After a load:** The rule is stored but not enforced. After a load, records that Salesforce would have refused are accepted. This is a blocker.
+**After a load:** The rule is stored but not enforced, so records that Salesforce would have refused are accepted. This is a blocker. The message names the engine's problem with the formula.
 
-**To remove it:** Enforce the rule some other way, or accept the looser checks. An inactive rule is `config-stored`.
+**To remove it:** Rewrite the formula so the engine accepts it, or deactivate the rule and accept the looser checks. A rule that is not active is `config-stored`.
+
+## validation-rule-rejects-rows
+
+An active validation rule that the engine accepts would refuse some of the exported rows. The dry run evaluates each such rule against the export as if every row were new; rows with a value the field cannot take are not evaluated and are counted separately.
+
+**After a load:** `salescompel import load` skips validation rules by default, so these rows load. With `--validation-rules=run`, the load refuses them and lists them in its report. This is a warning. The item gives the number of rows and up to five example source record IDs.
+
+**To remove it:** Fix the rows in the source org, or load without running the rules. A rule that uses `ISCHANGED` or `PRIORVALUE` cannot be tested against the export; its item is supported with a note that says so.
 
 ## formula-not-live
 
@@ -298,7 +306,7 @@ The metadata holds static resources, documents or content assets.
 
 The metadata holds configuration that is stored and has no effect: value sets, custom permissions, quick actions, paths, business processes, sharing reasons, record types, queues, Lightning pages without custom components, inactive validation rules and inactive duplicate rules.
 
-**After a load:** It comes back on retrieve but changes nothing. This is a warning.
+**After a load:** It comes back on retrieve but changes nothing. This is a warning, except for an inactive validation rule: SalesCompel stores it in its rule table just as Salesforce keeps it, inactive, so it is reported as supported with severity info.
 
 **To remove it:** Nothing is needed.
 

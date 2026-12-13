@@ -351,7 +351,16 @@ func rowFault(e error, keyField string) *RowError {
 	}
 	var api *contract.APIError
 	if errors.As(e, &api) && api.Status < 500 {
-		return &RowError{Code: api.Code, Message: api.Message, Fields: api.Fields}
+		fault := &RowError{Code: api.Code, Message: api.WireMessage(), Fields: api.Fields}
+		if api.Code == contract.ValidationException {
+			var more strings.Builder
+			for _, e := range api.Additional {
+				part := RowError{Code: e.Code, Message: e.WireMessage(), Fields: e.Fields}
+				more.WriteString(part.Text())
+			}
+			fault.additional = more.String()
+		}
+		return fault
 	}
 	return nil
 }

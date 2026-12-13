@@ -279,3 +279,10 @@ compatibility laboratory and the file-size check. The acceptance steps are the
 data load, crash, rerun and file steps added in Task 16. Earlier runs on the
 branch failed on a describe contract that left out the file objects and on a
 wall-clock ceiling in `TestDeployConcurrentTenants`; both are fixed.
+
+### Validation rules
+
+Migration loads skip validation rules by default. Check the dry run's
+`validation-rule-rejects-rows` items for counts and example source record IDs.
+Pass `--validation-rules=run` to `salescompel import load` to enforce the rules
+and include refused rows in the load report.

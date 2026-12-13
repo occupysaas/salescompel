@@ -1,0 +1,3401 @@
+{
+  "source": {
+    "org": "reference org, Base Edition trial (standard objects only)",
+    "apiVersion": "v65.0",
+    "client": "Salesforce CLI 2.160.6 (sf api request rest, sf project deploy start, sf project retrieve start)",
+    "probe": "compat/probes/plan-62",
+    "record": "docs/compat/plan-62-validation-rules.md",
+    "fields": {
+      "status": "rest: the HTTP status. bulk: null; the result downloads' HTTP statuses are in body.resultStatus when captured. deploy and retrieve: null.",
+      "outcome": "deploy and retrieve only: the Metadata API outcome, Succeeded or Failed."
+    }
+  },
+  "cases": [
+    {
+      "id": "blank-amount-blank",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "B01_Lt_Zero",
+          "formula": "Amount < 0",
+          "message": "B01 Amount < 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B02_Not_Ge_Zero",
+          "formula": "NOT(Amount >= 0)",
+          "message": "B02 NOT(Amount >= 0)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B03_IsBlank",
+          "formula": "ISBLANK(Amount)",
+          "message": "B03 ISBLANK(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B04_IsNull",
+          "formula": "ISNULL(Amount)",
+          "message": "B04 ISNULL(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B05_Eq_Zero",
+          "formula": "Amount = 0",
+          "message": "B05 Amount = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B06_Plus_One",
+          "formula": "Amount + 1 = 1",
+          "message": "B06 Amount + 1 = 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B07_Ne_Five",
+          "formula": "Amount <> 5",
+          "message": "B07 Amount <> 5",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B08_Text_Eq_Empty",
+          "formula": "NextStep = \"\"",
+          "message": "B08 NextStep = \"\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B09_Len_Zero",
+          "formula": "LEN(NextStep) = 0",
+          "message": "B09 LEN(NextStep) = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B10_Text_Ne_X",
+          "formula": "NextStep <> \"x\"",
+          "message": "B10 NextStep <> \"x\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B11_Closed_Won_No_Step",
+          "formula": "AND(ISPICKVAL(StageName, \"Closed Won\"), ISBLANK(NextStep))",
+          "message": "B11 Closed Won needs a next step",
+          "displayField": "NextStep",
+          "active": true
+        },
+        {
+          "name": "B12_Blankvalue",
+          "formula": "BLANKVALUE(Amount, -1) < 0",
+          "message": "B12 BLANKVALUE(Amount, -1) < 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "B03 ISBLANK(Amount)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B04 ISNULL(Amount)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B08 NextStep = &quot;&quot;",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B09 LEN(NextStep) = 0",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B10 NextStep &lt;&gt; &quot;x&quot;",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B12 BLANKVALUE(Amount, -1) &lt; 0",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "Amount and NextStep blank"
+    },
+    {
+      "id": "blank-amount-five",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "B01_Lt_Zero",
+          "formula": "Amount < 0",
+          "message": "B01 Amount < 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B02_Not_Ge_Zero",
+          "formula": "NOT(Amount >= 0)",
+          "message": "B02 NOT(Amount >= 0)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B03_IsBlank",
+          "formula": "ISBLANK(Amount)",
+          "message": "B03 ISBLANK(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B04_IsNull",
+          "formula": "ISNULL(Amount)",
+          "message": "B04 ISNULL(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B05_Eq_Zero",
+          "formula": "Amount = 0",
+          "message": "B05 Amount = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B06_Plus_One",
+          "formula": "Amount + 1 = 1",
+          "message": "B06 Amount + 1 = 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B07_Ne_Five",
+          "formula": "Amount <> 5",
+          "message": "B07 Amount <> 5",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B08_Text_Eq_Empty",
+          "formula": "NextStep = \"\"",
+          "message": "B08 NextStep = \"\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B09_Len_Zero",
+          "formula": "LEN(NextStep) = 0",
+          "message": "B09 LEN(NextStep) = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B10_Text_Ne_X",
+          "formula": "NextStep <> \"x\"",
+          "message": "B10 NextStep <> \"x\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B11_Closed_Won_No_Step",
+          "formula": "AND(ISPICKVAL(StageName, \"Closed Won\"), ISBLANK(NextStep))",
+          "message": "B11 Closed Won needs a next step",
+          "displayField": "NextStep",
+          "active": true
+        },
+        {
+          "name": "B12_Blankvalue",
+          "formula": "BLANKVALUE(Amount, -1) < 0",
+          "message": "B12 BLANKVALUE(Amount, -1) < 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 5,
+          "NextStep": "x"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "006000000000001AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13",
+      "note": "control: no rule should fire"
+    },
+    {
+      "id": "blank-amount-zero",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "B01_Lt_Zero",
+          "formula": "Amount < 0",
+          "message": "B01 Amount < 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B02_Not_Ge_Zero",
+          "formula": "NOT(Amount >= 0)",
+          "message": "B02 NOT(Amount >= 0)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B03_IsBlank",
+          "formula": "ISBLANK(Amount)",
+          "message": "B03 ISBLANK(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B04_IsNull",
+          "formula": "ISNULL(Amount)",
+          "message": "B04 ISNULL(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B05_Eq_Zero",
+          "formula": "Amount = 0",
+          "message": "B05 Amount = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B06_Plus_One",
+          "formula": "Amount + 1 = 1",
+          "message": "B06 Amount + 1 = 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B07_Ne_Five",
+          "formula": "Amount <> 5",
+          "message": "B07 Amount <> 5",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B08_Text_Eq_Empty",
+          "formula": "NextStep = \"\"",
+          "message": "B08 NextStep = \"\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B09_Len_Zero",
+          "formula": "LEN(NextStep) = 0",
+          "message": "B09 LEN(NextStep) = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B10_Text_Ne_X",
+          "formula": "NextStep <> \"x\"",
+          "message": "B10 NextStep <> \"x\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B11_Closed_Won_No_Step",
+          "formula": "AND(ISPICKVAL(StageName, \"Closed Won\"), ISBLANK(NextStep))",
+          "message": "B11 Closed Won needs a next step",
+          "displayField": "NextStep",
+          "active": true
+        },
+        {
+          "name": "B12_Blankvalue",
+          "formula": "BLANKVALUE(Amount, -1) < 0",
+          "message": "B12 BLANKVALUE(Amount, -1) < 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 0,
+          "NextStep": "x"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "B05 Amount = 0",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B06 Amount + 1 = 1",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B07 Amount &lt;&gt; 5",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "blank-closed-won",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "B01_Lt_Zero",
+          "formula": "Amount < 0",
+          "message": "B01 Amount < 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B02_Not_Ge_Zero",
+          "formula": "NOT(Amount >= 0)",
+          "message": "B02 NOT(Amount >= 0)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B03_IsBlank",
+          "formula": "ISBLANK(Amount)",
+          "message": "B03 ISBLANK(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B04_IsNull",
+          "formula": "ISNULL(Amount)",
+          "message": "B04 ISNULL(Amount)",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B05_Eq_Zero",
+          "formula": "Amount = 0",
+          "message": "B05 Amount = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B06_Plus_One",
+          "formula": "Amount + 1 = 1",
+          "message": "B06 Amount + 1 = 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B07_Ne_Five",
+          "formula": "Amount <> 5",
+          "message": "B07 Amount <> 5",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B08_Text_Eq_Empty",
+          "formula": "NextStep = \"\"",
+          "message": "B08 NextStep = \"\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B09_Len_Zero",
+          "formula": "LEN(NextStep) = 0",
+          "message": "B09 LEN(NextStep) = 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B10_Text_Ne_X",
+          "formula": "NextStep <> \"x\"",
+          "message": "B10 NextStep <> \"x\"",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "B11_Closed_Won_No_Step",
+          "formula": "AND(ISPICKVAL(StageName, \"Closed Won\"), ISBLANK(NextStep))",
+          "message": "B11 Closed Won needs a next step",
+          "displayField": "NextStep",
+          "active": true
+        },
+        {
+          "name": "B12_Blankvalue",
+          "formula": "BLANKVALUE(Amount, -1) < 0",
+          "message": "B12 BLANKVALUE(Amount, -1) < 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Closed Won",
+          "CloseDate": "2027-01-31",
+          "Amount": 5
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "B11 Closed Won needs a next step",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "NextStep"
+          ]
+        },
+        {
+          "message": "B08 NextStep = &quot;&quot;",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B09 LEN(NextStep) = 0",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "B10 NextStep &lt;&gt; &quot;x&quot;",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "B11 and the NextStep text rules"
+    },
+    {
+      "id": "blank-lookup",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Bank_Contacts",
+          "formula": "ISPICKVAL(Account.Industry, \"Banking\")",
+          "message": "No contacts at banks.",
+          "displayField": "AccountId",
+          "active": true
+        },
+        {
+          "name": "Account_Name_Blank",
+          "formula": "ISBLANK(Account.Name)",
+          "message": "Account name is blank (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 No Account"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Account name is blank (top).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "no AccountId: parent fields read blank"
+    },
+    {
+      "id": "bulk-insert-two-failing",
+      "kind": "bulk",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Title_Required",
+          "formula": "ISBLANK(Title)",
+          "message": "Title is required (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "BULK2",
+        "path": "/services/data/v65.0/jobs/ingest",
+        "body": {
+          "operation": "insert",
+          "csv": "LastName,Phone,Title\nP62 Bulk OK,555-0104,Buyer\nP62 Bulk No Phone,,Buyer\nP62 Bulk Neither,,\n"
+        }
+      },
+      "status": null,
+      "body": {
+        "job": {
+          "object": "Contact",
+          "operation": "insert",
+          "state": "JobComplete",
+          "numberRecordsProcessed": 3,
+          "numberRecordsFailed": 2,
+          "contentType": "CSV",
+          "lineEnding": "LF",
+          "columnDelimiter": "COMMA"
+        },
+        "jobId": "750000000000001AAA",
+        "failedResults": "\"sf__Id\",\"sf__Error\",LastName,Phone,Title\n\"\",\"FIELD_CUSTOM_VALIDATION_EXCEPTION:Phone is required.:Phone --\",\"P62 Bulk No Phone\",\"\",\"Buyer\"\n\"\",\"FIELD_CUSTOM_VALIDATION_EXCEPTION:Phone is required.:Phone --FIELD_CUSTOM_VALIDATION_EXCEPTION:Title is required (top).:--\",\"P62 Bulk Neither\",\"\",\"\"\n",
+        "successfulResults": "\"sf__Id\",\"sf__Created\",LastName,Phone,Title\n\"003000000000001AAA\",\"true\",\"P62 Bulk OK\",\"555-0104\",\"Buyer\"\n"
+      },
+      "captured": "2026-12-13",
+      "note": "three rows: passes, breaks the field rule, breaks both rules; the HTTP statuses of the result downloads were not saved in this capture; both downloads returned CSV bodies"
+    },
+    {
+      "id": "collections-allornone-false-create",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Title_Required",
+          "formula": "ISBLANK(Title)",
+          "message": "Title is required (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/composite/sobjects",
+        "body": {
+          "allOrNone": false,
+          "records": [
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll False OK",
+              "Phone": "555-0100",
+              "Title": "Buyer"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll False No Phone",
+              "Title": "Buyer"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll False Neither"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "body": [
+        {
+          "id": "003000000000002AAA",
+          "success": true,
+          "errors": []
+        },
+        {
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            }
+          ]
+        },
+        {
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            },
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Title is required (top).",
+              "fields": []
+            }
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "collections-allornone-false-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Title_Required",
+          "formula": "ISBLANK(Title)",
+          "message": "Title is required (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/composite/sobjects",
+        "body": {
+          "allOrNone": false,
+          "records": [
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "id": "003000000000003AAA",
+              "Department": "Ops"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "id": "003000000000004AAA",
+              "Phone": null
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "body": [
+        {
+          "id": "003000000000003AAA",
+          "success": true,
+          "errors": []
+        },
+        {
+          "id": "003000000000004AAA",
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            }
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "collections-allornone-true-create",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Title_Required",
+          "formula": "ISBLANK(Title)",
+          "message": "Title is required (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/composite/sobjects",
+        "body": {
+          "allOrNone": true,
+          "records": [
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll True OK",
+              "Phone": "555-0100",
+              "Title": "Buyer"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll True No Phone",
+              "Title": "Buyer"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "LastName": "P62 Coll True Neither"
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "body": [
+        {
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "ALL_OR_NONE_OPERATION_ROLLED_BACK",
+              "message": "Record rolled back because not all records were valid and the request was using AllOrNone header",
+              "fields": []
+            }
+          ]
+        },
+        {
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            }
+          ]
+        },
+        {
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            },
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Title is required (top).",
+              "fields": []
+            }
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "collections-allornone-true-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Title_Required",
+          "formula": "ISBLANK(Title)",
+          "message": "Title is required (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/composite/sobjects",
+        "body": {
+          "allOrNone": true,
+          "records": [
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "id": "003000000000003AAA",
+              "Department": "Ops"
+            },
+            {
+              "attributes": {
+                "type": "Contact"
+              },
+              "id": "003000000000004AAA",
+              "Phone": null
+            }
+          ]
+        }
+      },
+      "status": 200,
+      "body": [
+        {
+          "id": "003000000000003AAA",
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "ALL_OR_NONE_OPERATION_ROLLED_BACK",
+              "message": "Record rolled back because not all records were valid and the request was using AllOrNone header",
+              "fields": []
+            }
+          ]
+        },
+        {
+          "id": "003000000000004AAA",
+          "success": false,
+          "errors": [
+            {
+              "statusCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+              "message": "Phone is required.",
+              "fields": [
+                "Phone"
+              ]
+            }
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "crossobject-parent-field",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Bank_Contacts",
+          "formula": "ISPICKVAL(Account.Industry, \"Banking\")",
+          "message": "No contacts at banks.",
+          "displayField": "AccountId",
+          "active": true
+        },
+        {
+          "name": "Account_Name_Blank",
+          "formula": "ISBLANK(Account.Name)",
+          "message": "Account name is blank (top).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Bank Contact",
+          "AccountId": "001000000000001AAA"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "No contacts at banks.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "AccountId"
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-bad-display-field",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "ISBLANK(Phone)",
+          "message": "Bad rule.",
+          "displayField": "NoSuchField__c",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>ISBLANK(Phone)</errorConditionFormula>\n    <errorDisplayField>NoSuchField__c</errorDisplayField>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "In field: fieldName - no CustomField named Contact.NoSuchField__c found",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-delete-referenced",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "P62_Ref_Rule",
+          "formula": "P62_Ref__c < 0",
+          "message": "Ref must not be negative.",
+          "displayField": "P62_Ref__c",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "destructiveChanges",
+        "body": "CustomField: Opportunity.P62_Ref__c"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_Ref__c",
+            "problem": "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - P62_Ref_Rule.",
+            "problemType": "Error",
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-global-user",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "$User.Username = \"nobody@example.invalid\"",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>$User.Username = &quot;nobody@example.invalid&quot;</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13",
+      "note": "globals are Plan 64; recorded to show the deploy is accepted"
+    },
+    {
+      "id": "deploy-inactive-invalid",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "AND(ISBLANK(Phone)",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": false
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>false</active>\n    <errorConditionFormula>AND(ISBLANK(Phone)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Syntax error.  Missing ')'",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "inactive rule with a syntax error"
+    },
+    {
+      "id": "deploy-isnew-in-rule",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "AND(ISNEW(), ISBLANK(Phone))",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>AND(ISNEW(), ISBLANK(Phone))</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13",
+      "note": "control: valid in a rule"
+    },
+    {
+      "id": "deploy-picklist-bare",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "LeadSource = \"Web\"",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>LeadSource = &quot;Web&quot;</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Field LeadSource is a picklist field. Picklist fields are only supported in certain functions. <a href=\"javascript:openPopupFocusEscapePounds('https://help.salesforce.com/apex/htdoor?loc=help&target=tips_on_building_formulas.htm%23picklists_and_msps&section=Customizing&language=en_US&release=RELEASE&instance=INSTANCE', 'Help', 700, 600, 'width=700,height=600,resizable=yes,toolbar=yes,status=no,scrollbars=yes,menubar=yes,directories=no,location=no,dependant=no', false, false);\">Tell me more</a>",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-priorvalue-picklist-bare",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "PRIORVALUE(LeadSource) = \"Web\"",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>PRIORVALUE(LeadSource) = &quot;Web&quot;</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-rescale-referenced",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "P62_Ref2_Rule",
+          "formula": "P62_Ref2__c < 0",
+          "message": "Ref2 must not be negative.",
+          "displayField": "P62_Ref2__c",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Ref2__c</fullName>\n    <label>P62 Ref2</label>\n    <precision>12</precision>\n    <scale>2</scale>\n    <type>Number</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13",
+      "note": "Number(10,0) to Number(12,2) while the rule reads it"
+    },
+    {
+      "id": "deploy-retype-referenced",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [],
+      "request": {
+        "method": "DEPLOY",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Ref__c</fullName>\n    <label>P62 Ref</label>\n    <length>40</length>\n    <type>Text</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_Ref__c",
+            "problem": "Cannot change type due to existing data",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 13,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "Number to Text while P62_Ref_Rule reads it"
+    },
+    {
+      "id": "deploy-retype-referenced-empty",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "P62_Ref2_Rule",
+          "formula": "P62_Ref2__c < 0",
+          "message": "Ref2 must not be negative.",
+          "displayField": "P62_Ref2__c",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Ref2__c</fullName>\n    <label>P62 Ref2</label>\n    <length>40</length>\n    <type>Text</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_Ref2__c",
+            "problem": "Cannot change type due to existing data",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 13,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "Number to Text; no Opportunity records exist"
+    },
+    {
+      "id": "deploy-retype-unreferenced",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [],
+      "request": {
+        "method": "DEPLOY",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Ref2__c</fullName>\n    <label>P62 Ref2</label>\n    <length>40</length>\n    <type>Text</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13",
+      "note": "control: same change with no rule"
+    },
+    {
+      "id": "deploy-syntax-extra-paren",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "ISBLANK(Phone))",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>ISBLANK(Phone))</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Syntax error. Extra ')'",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-syntax-missing-paren",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "AND(ISBLANK(Phone)",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>AND(ISBLANK(Phone)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Syntax error.  Missing ')'",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-unknown-field",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "ISBLANK(NoSuchField__c)",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>ISBLANK(NoSuchField__c)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Field NoSuchField__c does not exist. Check spelling.",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-unknown-function",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "FOO(Phone)",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>FOO(Phone)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Unknown function FOO. Check spelling.",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-unknown-standard-field",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "ISBLANK(Phonee)",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>ISBLANK(Phonee)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Field Phonee does not exist. Check spelling.",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-wrong-type-argument",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "ISPICKVAL(Title, \"x\")",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>ISPICKVAL(Title, &quot;x&quot;)</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Incorrect parameter type for function 'ISPICKVAL()'. Expected Picklist, received Text",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-wrong-type-operand",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "Phone > 5",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>Phone &gt; 5</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Incorrect parameter type for operator '>'. Expected Text, received Number",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "deploy-wrong-type-result",
+      "kind": "deploy",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "P62_Bad",
+          "formula": "Phone",
+          "message": "Bad rule.",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Bad</fullName>\n    <active>true</active>\n    <errorConditionFormula>Phone</errorConditionFormula>\n    <errorMessage>Bad rule.</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "ValidationRule",
+            "fullName": "Contact.P62_Bad",
+            "problem": "Formula result is data type (Text), incompatible with expected data type (true or false).",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 22,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "formula is Text, rule needs a Boolean"
+    },
+    {
+      "id": "error-field",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required for every contact.",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Error Field"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required for every contact.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "error-field-pass",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required for every contact.",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Error Field Pass",
+          "Phone": "555-0100"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "003000000000005AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "error-field-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required for every contact.",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {
+          "Title": "Buyer"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required for every contact.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      }
+    },
+    {
+      "id": "error-message-markup",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Markup_Message",
+          "formula": "ISBLANK(Phone)",
+          "message": "<b>Close</b> & date \"quoted\"",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Markup"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "&lt;b&gt;Close&lt;/b&gt; &amp; date &quot;quoted&quot;",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "error-top",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required_Top",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required (top of page).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Error Top"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required (top of page).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "error-top-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required_Top",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required (top of page).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {
+          "Title": "Buyer"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required (top of page).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-blank-to-blank",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000007AAA",
+        "body": {
+          "Title": null
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-blank-to-empty",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000007AAA",
+        "body": {
+          "Title": ""
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": null,
+          "Department": null
+        }
+      },
+      "note": "empty string sent for a blank field"
+    },
+    {
+      "id": "ischanged-blank-to-value",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000007AAA",
+        "body": {
+          "Title": "Buyer"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title can't change.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-case",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000008AAA",
+        "body": {
+          "Title": "BUYER"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title can't change.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": "Buyer",
+          "LeadSource": null,
+          "Department": null
+        }
+      },
+      "note": "only letter case differs"
+    },
+    {
+      "id": "ischanged-create",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 IsChanged",
+          "Title": "Buyer"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "003000000000009AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13",
+      "note": "ISCHANGED on create"
+    },
+    {
+      "id": "ischanged-picklist-same",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Source_Locked",
+          "formula": "ISCHANGED(LeadSource)",
+          "message": "Lead Source can't change.",
+          "displayField": "LeadSource",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000010AAA",
+        "body": {
+          "LeadSource": "Web"
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": "Web",
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-picklist-value",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Source_Locked",
+          "formula": "ISCHANGED(LeadSource)",
+          "message": "Lead Source can't change.",
+          "displayField": "LeadSource",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000010AAA",
+        "body": {
+          "LeadSource": "Other"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Lead Source can't change.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "LeadSource"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": "Web",
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-same",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000008AAA",
+        "body": {
+          "Title": "Buyer"
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": "Buyer",
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-to-blank",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000008AAA",
+        "body": {
+          "Title": null
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title can't change.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": "Buyer",
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "ischanged-value",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000008AAA",
+        "body": {
+          "Title": "Seller"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title can't change.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": "Buyer",
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "isnew-create",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "IsNew_Title",
+          "formula": "AND(ISNEW(), ISBLANK(Title))",
+          "message": "New contacts need a Title.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 IsNew"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "New contacts need a Title.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "isnew-in-field",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [],
+      "request": {
+        "method": "DEPLOY (check only)",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_IsNew__c</fullName>\n    <formula>ISNEW()</formula>\n    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>\n    <label>P62 IsNew</label>\n    <type>Checkbox</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_IsNew__c",
+            "problem": "Function ISNEW may not be used in this type of formula",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 13,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "formula field, check-only deploy on Opportunity"
+    },
+    {
+      "id": "isnew-in-field-ischanged",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [],
+      "request": {
+        "method": "DEPLOY (check only)",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_IsChg__c</fullName>\n    <formula>ISCHANGED(Name)</formula>\n    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>\n    <label>P62 IsChg</label>\n    <type>Checkbox</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_IsChg__c",
+            "problem": "Function ISCHANGED may not be used in this type of formula",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 13,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "formula field, check-only deploy on Opportunity"
+    },
+    {
+      "id": "isnew-in-field-priorvalue",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [],
+      "request": {
+        "method": "DEPLOY (check only)",
+        "path": "CustomField",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CustomField xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>P62_Prior__c</fullName>\n    <formula>PRIORVALUE(Name)</formula>\n    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>\n    <label>P62 Prior</label>\n    <type>Text</type>\n</CustomField>\n"
+      },
+      "status": null,
+      "outcome": "Failed",
+      "body": {
+        "status": "Failed",
+        "success": false,
+        "componentFailures": [
+          {
+            "componentType": "CustomField",
+            "fullName": "Opportunity.P62_Prior__c",
+            "problem": "Function PRIORVALUE may not be used in this type of formula",
+            "problemType": "Error",
+            "lineNumber": 3,
+            "columnNumber": 13,
+            "success": false
+          }
+        ]
+      },
+      "captured": "2026-12-13",
+      "note": "formula field, check-only deploy on Opportunity"
+    },
+    {
+      "id": "isnew-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "IsNew_Title",
+          "formula": "AND(ISNEW(), ISBLANK(Title))",
+          "message": "New contacts need a Title.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000011AAA",
+        "body": {
+          "Department": "Ops"
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": null,
+          "Department": null
+        }
+      },
+      "note": "existing row has blank Title; ISNEW() is false on update"
+    },
+    {
+      "id": "multi-all-fail",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Zeta_Title",
+          "formula": "ISBLANK(Title)",
+          "message": "Zeta: Title is required.",
+          "displayField": "Title",
+          "active": true
+        },
+        {
+          "name": "Alpha_Top",
+          "formula": "ISBLANK(Department)",
+          "message": "Alpha: Department is required (top).",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "Mid_Phone",
+          "formula": "ISBLANK(Phone)",
+          "message": "Mid: Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Beta_Title_Too",
+          "formula": "ISBLANK(Title)",
+          "message": "Beta: Title again.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Multi All"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Beta: Title again.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Mid: Phone is required.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        },
+        {
+          "message": "Zeta: Title is required.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Alpha: Department is required (top).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "multi-order",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "E_Field",
+          "formula": "ISBLANK(Phone)",
+          "message": "z: Phone (E).",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "M_Top",
+          "formula": "ISBLANK(Email)",
+          "message": "b: top (M).",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "C_Field",
+          "formula": "ISBLANK(Title)",
+          "message": "m: Title (C).",
+          "displayField": "Title",
+          "active": true
+        },
+        {
+          "name": "Q_Top",
+          "formula": "ISBLANK(Email)",
+          "message": "a: top (Q).",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "K_Field",
+          "formula": "ISBLANK(Department)",
+          "message": "a: Department (K).",
+          "displayField": "Department",
+          "active": true
+        },
+        {
+          "name": "A_Top",
+          "formula": "ISBLANK(Email)",
+          "message": "y: top (A).",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Multi Order"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "m: Title (C).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "z: Phone (E).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        },
+        {
+          "message": "a: Department (K).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Department"
+          ]
+        },
+        {
+          "message": "y: top (A).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "b: top (M).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "a: top (Q).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "rules created one per deploy in the listed order"
+    },
+    {
+      "id": "multi-some-fail",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Zeta_Title",
+          "formula": "ISBLANK(Title)",
+          "message": "Zeta: Title is required.",
+          "displayField": "Title",
+          "active": true
+        },
+        {
+          "name": "Alpha_Top",
+          "formula": "ISBLANK(Department)",
+          "message": "Alpha: Department is required (top).",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "Mid_Phone",
+          "formula": "ISBLANK(Phone)",
+          "message": "Mid: Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Beta_Title_Too",
+          "formula": "ISBLANK(Title)",
+          "message": "Beta: Title again.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Multi Some",
+          "Phone": "555-0101"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Beta: Title again.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Zeta: Title is required.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Alpha: Department is required (top).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "Phone set, so Mid_Phone passes"
+    },
+    {
+      "id": "multi-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Zeta_Title",
+          "formula": "ISBLANK(Title)",
+          "message": "Zeta: Title is required.",
+          "displayField": "Title",
+          "active": true
+        },
+        {
+          "name": "Alpha_Top",
+          "formula": "ISBLANK(Department)",
+          "message": "Alpha: Department is required (top).",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "Mid_Phone",
+          "formula": "ISBLANK(Phone)",
+          "message": "Mid: Phone is required.",
+          "displayField": "Phone",
+          "active": true
+        },
+        {
+          "name": "Beta_Title_Too",
+          "formula": "ISBLANK(Title)",
+          "message": "Beta: Title again.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {
+          "Email": "p62.fixture@example.com"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Beta: Title again.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Mid: Phone is required.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        },
+        {
+          "message": "Zeta: Title is required.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        },
+        {
+          "message": "Alpha: Department is required (top).",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      }
+    },
+    {
+      "id": "noop-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required for every contact.",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {
+          "LastName": "P62 Fixture One"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required for every contact.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      },
+      "note": "same value as stored; the existing row already breaks the rule"
+    },
+    {
+      "id": "noop-update-empty",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Phone_Required",
+          "formula": "ISBLANK(Phone)",
+          "message": "Phone is required for every contact.",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {}
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Phone is required for every contact.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Phone"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      },
+      "note": "empty body"
+    },
+    {
+      "id": "noop-update-ischanged",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Title_Locked",
+          "formula": "ISCHANGED(Title)",
+          "message": "Title can't change.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000006AAA",
+        "body": {
+          "Title": null
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Fixture One",
+          "Phone": null,
+          "Title": null
+        }
+      },
+      "note": "Title stays blank"
+    },
+    {
+      "id": "priorvalue-on-create",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Title_X",
+          "formula": "PRIORVALUE(Title) = \"X\"",
+          "message": "Title was X.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Prior Create",
+          "Title": "X"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title was X.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "fails only if PRIORVALUE returns the new value on create"
+    },
+    {
+      "id": "priorvalue-on-create-blank",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Title_Blank",
+          "formula": "ISBLANK(PRIORVALUE(Title))",
+          "message": "Prior Title was blank.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Prior Blank",
+          "Title": "X"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "003000000000012AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13",
+      "note": "fails only if PRIORVALUE returns blank on create"
+    },
+    {
+      "id": "priorvalue-on-create-other",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Title_X",
+          "formula": "PRIORVALUE(Title) = \"X\"",
+          "message": "Title was X.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Contact",
+        "body": {
+          "LastName": "P62 Prior Create 2",
+          "Title": "Y"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "003000000000013AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "priorvalue-picklist",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Source",
+          "formula": "TEXT(PRIORVALUE(LeadSource)) = \"Web\"",
+          "message": "Lead Source was Web.",
+          "displayField": "LeadSource",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000010AAA",
+        "body": {
+          "LeadSource": "Other"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Lead Source was Web.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "LeadSource"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": "Web",
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "priorvalue-picklist-bare",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Pick_Bare",
+          "formula": "PRIORVALUE(LeadSource) = \"Web\"",
+          "message": "Bare prior picklist was Web.",
+          "displayField": "LeadSource",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000014AAA",
+        "body": {
+          "LeadSource": "Other"
+        }
+      },
+      "status": 204,
+      "body": null,
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Prior Pick",
+          "LeadSource": "Web"
+        }
+      }
+    },
+    {
+      "id": "priorvalue-picklist-ispickval",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Source_Pick",
+          "formula": "ISPICKVAL(PRIORVALUE(LeadSource), \"Web\")",
+          "message": "Lead Source was Web.",
+          "displayField": "LeadSource",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000010AAA",
+        "body": {
+          "LeadSource": "Partner Referral"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Lead Source was Web.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "LeadSource"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": "Web",
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "priorvalue-update",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Title_X",
+          "formula": "PRIORVALUE(Title) = \"X\"",
+          "message": "Title was X.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000015AAA",
+        "body": {
+          "Title": "Y"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Title was X.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": "X",
+          "LeadSource": null,
+          "Department": null
+        }
+      },
+      "note": "prior value X"
+    },
+    {
+      "id": "priorvalue-update-from-blank",
+      "kind": "rest",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Prior_Title_Blank",
+          "formula": "ISBLANK(PRIORVALUE(Title))",
+          "message": "Prior Title was blank.",
+          "displayField": "Title",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "path": "/services/data/v65.0/sobjects/Contact/003000000000007AAA",
+        "body": {
+          "Title": "Z"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Prior Title was blank.",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Title"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "setup": {
+        "existing": {
+          "LastName": "P62 Write Fixture",
+          "Title": null,
+          "LeadSource": null,
+          "Department": null
+        }
+      }
+    },
+    {
+      "id": "retrieve-order",
+      "kind": "retrieve",
+      "object": "Contact",
+      "rules": [
+        {
+          "name": "Zeta_Order",
+          "formula": "ISBLANK(Title)",
+          "message": "Zeta.",
+          "displayField": "Title",
+          "active": true
+        },
+        {
+          "name": "Alpha_Order",
+          "formula": "ISBLANK(Email)",
+          "message": "Alpha.",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "Mid_Order",
+          "formula": "ISBLANK(Phone)",
+          "message": "<b>Mid</b> & co",
+          "displayField": "Phone",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "RETRIEVE",
+        "path": "CustomObject:Contact",
+        "body": null
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "validationRules": [
+          "Alpha_Order",
+          "Mid_Order",
+          "Zeta_Order"
+        ],
+        "childElementOrder": [
+          "actionOverrides",
+          "compactLayoutAssignment",
+          "compactLayouts",
+          "enableHistory",
+          "externalSharingModel",
+          "fields",
+          "listViews",
+          "searchLayouts",
+          "sharingModel",
+          "validationRules",
+          "webLinks"
+        ],
+        "midOrderXml": "<validationRules>\n        <fullName>Mid_Order</fullName>\n        <active>true</active>\n        <errorConditionFormula>ISBLANK(Phone)</errorConditionFormula>\n        <errorDisplayField>Phone</errorDisplayField>\n        <errorMessage>&lt;b&gt;Mid&lt;/b&gt; &amp; co</errorMessage>\n    </validationRules>"
+      },
+      "captured": "2026-12-13",
+      "note": "rules created in the order Zeta, Alpha, Mid"
+    },
+    {
+      "id": "runtime-div-blank",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Amount",
+          "formula": "100 / Amount > 1",
+          "message": "R: 100 / Amount > 1",
+          "displayField": "Amount",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31"
+        }
+      },
+      "status": 201,
+      "body": {
+        "id": "006000000000002AAA",
+        "success": true,
+        "errors": []
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "runtime-div-control",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Amount",
+          "formula": "100 / Amount > 1",
+          "message": "R: 100 / Amount > 1",
+          "displayField": "Amount",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 50
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "R: 100 / Amount &gt; 1",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Amount"
+          ]
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "100/50 = 2 > 1, fires"
+    },
+    {
+      "id": "runtime-div-zero",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Amount",
+          "formula": "100 / Amount > 1",
+          "message": "R: 100 / Amount > 1",
+          "displayField": "Amount",
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 0
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Validation Formula \"R_Div_Amount\" Invalid (Division by zero)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Amount"
+          ]
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "runtime-literal",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Literal",
+          "formula": "1/0 > 0",
+          "message": "R: 1/0 > 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 5
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Validation Formula \"R_Div_Literal\" Invalid (Division by zero)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "runtime-literal-deploy",
+      "kind": "deploy",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Literal",
+          "formula": "1/0 > 0",
+          "message": "R: 1/0 > 0",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "DEPLOY",
+        "path": "ValidationRule",
+        "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ValidationRule xmlns=\"http://soap.sforce.com/2006/04/metadata\">\n    <fullName>R_Div_Literal</fullName>\n    <active>true</active>\n    <errorConditionFormula>1/0 &gt; 0</errorConditionFormula>\n    <errorMessage>R: 1/0 &gt; 0</errorMessage>\n</ValidationRule>\n"
+      },
+      "status": null,
+      "outcome": "Succeeded",
+      "body": {
+        "status": "Succeeded",
+        "success": true,
+        "componentFailures": []
+      },
+      "captured": "2026-12-13"
+    },
+    {
+      "id": "runtime-sqrt-negative",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Sqrt",
+          "formula": "SQRT(Amount) > 1",
+          "message": "R: SQRT(Amount) > 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "R_Value",
+          "formula": "VALUE(NextStep) > 0",
+          "message": "R: VALUE(NextStep) > 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "R_Other",
+          "formula": "Amount < 0",
+          "message": "R: Amount < 0 (plain)",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": -4,
+          "NextStep": "7"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "R: Amount &lt; 0 (plain)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "Validation Formula \"R_Sqrt\" Invalid (Character N is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark.)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "R: VALUE(NextStep) &gt; 0",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "SQRT of a negative; R_Other also true"
+    },
+    {
+      "id": "runtime-value-text",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Sqrt",
+          "formula": "SQRT(Amount) > 1",
+          "message": "R: SQRT(Amount) > 1",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "R_Value",
+          "formula": "VALUE(NextStep) > 0",
+          "message": "R: VALUE(NextStep) > 0",
+          "displayField": null,
+          "active": true
+        },
+        {
+          "name": "R_Other",
+          "formula": "Amount < 0",
+          "message": "R: Amount < 0 (plain)",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 4,
+          "NextStep": "abc"
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "R: SQRT(Amount) &gt; 1",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        },
+        {
+          "message": "Validation Formula \"R_Value\" Invalid (The value 'null' is not a valid number.)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "VALUE of non-numeric text; SQRT(4) = 2 > 1 also true"
+    },
+    {
+      "id": "runtime-with-other-rule",
+      "kind": "rest",
+      "object": "Opportunity",
+      "rules": [
+        {
+          "name": "R_Div_Amount",
+          "formula": "100 / Amount > 1",
+          "message": "R: 100 / Amount > 1",
+          "displayField": "Amount",
+          "active": true
+        },
+        {
+          "name": "R_Plain_Top",
+          "formula": "ISBLANK(NextStep)",
+          "message": "R: NextStep blank (plain)",
+          "displayField": null,
+          "active": true
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/services/data/v65.0/sobjects/Opportunity",
+        "body": {
+          "Name": "P62 Opp",
+          "StageName": "Prospecting",
+          "CloseDate": "2027-01-31",
+          "Amount": 0
+        }
+      },
+      "status": 400,
+      "body": [
+        {
+          "message": "Validation Formula \"R_Div_Amount\" Invalid (Division by zero)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": [
+            "Amount"
+          ]
+        },
+        {
+          "message": "R: NextStep blank (plain)",
+          "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",
+          "fields": []
+        }
+      ],
+      "captured": "2026-12-13",
+      "note": "division by zero in one rule while another plain rule is true"
+    }
+  ]
+}

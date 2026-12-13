@@ -34,11 +34,15 @@ func (m members) includes(c mdapi.Component) bool {
 	return false
 }
 func (m members) includesFile(msg mdapi.DeployMessage) bool {
-	if m.includes(mdapi.Component{Type: msg.ComponentType, FullName: msg.FullName}) {
+	parent := ""
+	if msg.ComponentType == "ValidationRule" {
+		parent, _, _ = strings.Cut(msg.FullName, ".")
+	}
+	if m.includes(mdapi.Component{Type: msg.ComponentType, FullName: msg.FullName, Parent: parent}) {
 		return true
 	}
 	if msg.ComponentType == "CustomObject" {
-		for _, typ := range []string{"CustomField", "RecordType"} {
+		for _, typ := range []string{"CustomField", "RecordType", "ValidationRule"} {
 			for name := range m[typ] {
 				if name == "*" || strings.HasPrefix(name, msg.FullName+".") {
 					return true

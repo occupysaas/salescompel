@@ -178,8 +178,8 @@ func TestBatchSourceParameterCount(t *testing.T) {
 		fields[i].Column = fmt.Sprintf("field_%d", i)
 	}
 	for _, size := range []int{1, 500} {
-		source, args := batchSource(nil, "tenant", fields, make([]map[string]*string, size))
-		if len(args) != 152 || strings.Count(source, "$") != 152 {
+		source, args := batchSource(nil, "tenant", fields, make([]map[string]*string, size), make([]bool, size))
+		if len(args) != 153 || strings.Count(source, "$") != 153 {
 			t.Fatalf("%d rows: %d parameters in %s", size, len(args), source)
 		}
 	}

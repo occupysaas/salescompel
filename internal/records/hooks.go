@@ -131,7 +131,7 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	if op == "create" {
 		id, err = insertRecord(ctx, db, p, object, data, id, extra)
 	} else {
-		err = updateRecord(ctx, db, p, object, id, data, extra)
+		err = updateRecordFrom(ctx, db, p, object, id, data, extra, before)
 	}
 	if err != nil {
 		return "", err

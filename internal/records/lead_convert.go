@@ -29,6 +29,7 @@ func (t *Tx) ConvertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 }
 
 func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
+	ctx = withoutRules(ctx)
 	var result ConvertResult
 	p := t.principal
 	if !p.Perms.System().ConvertLeads {

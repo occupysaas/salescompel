@@ -31,7 +31,7 @@ func writeLineMirror(ctx context.Context, db database, p Principal, target, pare
 	if err := db.QueryRow(ctx, sql, p.Tenant, source).Scan(&v.exact, &v.total, &v.subtotal); err != nil {
 		return dbError(err)
 	}
-	ctx = context.WithValue(ctx, mirroringKey{}, v)
+	ctx = context.WithValue(withoutRules(ctx), mirroringKey{}, v)
 	data := map[string]any{}
 	for _, field := range []string{"Quantity", "UnitPrice", "Discount", "ServiceDate", "SortOrder"} {
 		data[field] = row[field]

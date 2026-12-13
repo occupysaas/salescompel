@@ -117,7 +117,7 @@ func TestChildrenOfExistingObject(t *testing.T) {
 	c := stored(t, "CustomObject", "Account", accountObject)
 	c.Outcome = metadeploy.OutcomeApplied
 	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)
-	if n := count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker); n != 1 {
+	if n := count(v.Items, "ValidationRule", "validation-rule-unsupported", Blocker); n != 1 {
 		t.Fatalf("items = %v", codes(v.Items))
 	}
 	if n := count(v.Items, "ListView", "presentation-stored", Warning); n != 1 {
@@ -144,12 +144,12 @@ func TestChildrenOfStoredObjectAreNotDuplicated(t *testing.T) {
 	c := stored(t, "CustomObject", "Case", `<CustomObject><validationRules><fullName>R</fullName><active>true</active></validationRules></CustomObject>`)
 	embedded := stored(t, "ValidationRule", "Case.R", `<validationRules><fullName>R</fullName><active>true</active></validationRules>`)
 	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c, embedded}}, nil, "", func(string) bool { return true })
-	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Warning) != 1 || len(v.Items) != 2 {
+	if count(v.Items, "ValidationRule", "validation-rule-unsupported", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Warning) != 1 || len(v.Items) != 2 {
 		t.Fatalf("items = %v", codes(v.Items))
 	}
 	// Without Check's embedded entry the walk reports the rule itself.
 	v = ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)
-	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Warning) != 1 {
+	if count(v.Items, "ValidationRule", "validation-rule-unsupported", Blocker) != 1 || count(v.Items, "CustomObject", "object-absent", Warning) != 1 {
 		t.Fatalf("items = %v", codes(v.Items))
 	}
 }
@@ -233,7 +233,7 @@ func TestNarrowManifestDoesNotHideFiles(t *testing.T) {
 		"package.xml":            narrowManifest("ValidationRule"),
 		"objects/Account.object": accountObject,
 	})
-	if count(v.Items, "ValidationRule", "validation-rule-inactive", Blocker) != 1 {
+	if count(v.Items, "ValidationRule", "validation-rule-unsupported", Blocker) != 1 {
 		t.Fatalf("items = %v", codes(v.Items))
 	}
 	v = classifyZip(t, map[string]string{
