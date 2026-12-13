@@ -7,7 +7,7 @@ COPY web/ ./
 # CI type-checks the web app; the image needs only the Vite bundle (web/test imports files outside web/).
 RUN npm exec -- vite build
 
-FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
+FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
