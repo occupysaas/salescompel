@@ -49,7 +49,15 @@ type Definition struct {
 	Scale  int // The caller rounds the final value to the field scale.
 	Blanks Blanks
 }
+type Context int
+
+const (
+	ContextField Context = iota
+	ContextValidation
+)
+
 type Options struct {
+	Context Context
 	Type    Type
 	Scale   int
 	Blanks  Blanks
@@ -63,6 +71,7 @@ type Checked struct {
 	Object   string
 	Type     Type
 	Reads    []FieldRef
+	Prior    []metadata.Field
 	Spans    []string
 	Size     int
 	Volatile bool
