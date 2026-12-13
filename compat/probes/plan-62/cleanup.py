@@ -19,34 +19,47 @@ JOBS = "/services/data/%s/jobs/ingest/" % c.API
 FINAL = ("JobComplete", "Failed", "Aborted")
 
 
+def fail(jid, why):
+    raise SystemExit("job %s: %s; job kept in the state file, rerun cleanup" % (jid, why))
+
+
 def reconcile(jid):
     st, info = c.rest("GET", JOBS + jid)
     if st == 404:
-        return  # already gone
+        if jid in c.load_state()["reconciled"]:
+            return  # rows already deleted; only the job delete was left
+        raise SystemExit("job %s: not found, and its results were never reconciled; check the "
+                         "org by hand for rows it inserted, then remove it from the state file" % jid)
     if st != 200 or not isinstance(info, dict):
-        raise SystemExit("job %s: status read failed (%s); job kept, rerun cleanup" % (jid, st))
+        fail(jid, "status read returned %s" % st)
     if info.get("state") not in FINAL:
-        c.rest("PATCH", JOBS + jid, {"state": "Aborted"})
+        st, _ = c.rest("PATCH", JOBS + jid, {"state": "Aborted"})
+        if st != 200:
+            fail(jid, "abort returned %s" % st)
         for _ in range(60):
             time.sleep(5)
             st, info = c.rest("GET", JOBS + jid)
-            if st == 200 and info.get("state") in FINAL:
+            if st != 200 or not isinstance(info, dict):
+                fail(jid, "status poll returned %s" % st)
+            if info.get("state") in FINAL:
                 break
         else:
-            raise SystemExit("job %s: not finished; job kept, rerun cleanup" % jid)
-    st, ok_csv = c.rest("GET", JOBS + jid + "/successfulResults")
-    if st != 200 or not isinstance(ok_csv, str):
-        raise SystemExit("job %s: successfulResults download failed (%s); job kept, rerun cleanup"
-                         % (jid, st))
-    obj = info.get("object") or "Contact"
-    for r in csv.DictReader(io.StringIO(ok_csv)):
-        if r.get("sf__Id"):
+            fail(jid, "not finished after abort")
+    if jid not in c.load_state()["reconciled"]:
+        st, ok_csv = c.rest("GET", JOBS + jid + "/successfulResults")
+        if st != 200 or not isinstance(ok_csv, str):
+            fail(jid, "successfulResults download returned %s" % st)
+        obj = info.get("object") or "Contact"
+        rows = list(csv.DictReader(io.StringIO(ok_csv)))
+        if any(not (r.get("sf__Id") or "").strip() for r in rows):
+            fail(jid, "a successful-results row has no sf__Id")
+        for r in rows:
             c.track("records", [obj, r["sf__Id"]])
-            c.delete(obj, r["sf__Id"])  # raises on failure; the job stays tracked
+            c.delete(obj, r["sf__Id"])  # raises on failure
+        c.track("reconciled", jid)
     st, _ = c.rest("DELETE", JOBS + jid)
     if st not in (204, 404):
-        raise SystemExit("job %s: delete failed (%s); rows removed, job kept, rerun cleanup"
-                         % (jid, st))
+        fail(jid, "rows removed, but the job delete returned %s" % st)
 
 
 for jid in list(c.load_state()["jobs"]):
@@ -55,8 +68,9 @@ for jid in list(c.load_state()["jobs"]):
     except SystemExit:
         raise
     except Exception as e:  # noqa: BLE001 - report and keep the job tracked
-        raise SystemExit("job %s: %s; job kept, rerun cleanup" % (jid, e))
+        raise SystemExit("job %s: %s; job kept in the state file, rerun cleanup" % (jid, e))
     c.untrack("jobs", jid)
+    c.untrack("reconciled", jid)
 
 s = c.load_state()
 for obj, rid in list(s["records"]):

@@ -33,7 +33,7 @@ def load_state():
             s = json.load(f)
     else:
         s = {}
-    for k in ("records", "rules", "fields", "jobs"):
+    for k in ("records", "rules", "fields", "jobs", "reconciled"):
         s.setdefault(k, [])
     return s
 
