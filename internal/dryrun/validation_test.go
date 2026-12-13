@@ -1,6 +1,7 @@
 package dryrun
 
 import (
+	"strings"
 	"testing"
 
 	"salescompel/internal/fieldtype"
@@ -54,6 +55,19 @@ func TestDryRunRuleClearsDeployPosition(t *testing.T) {
 	target.compileRules(&snap)
 	it := target.Meta.Items[0]
 	if it.Code != "validation-rule-unsupported" || it.Line != nil || it.Column != nil || it.Message == "deploy refused" {
+		t.Fatalf("item = %+v", it)
+	}
+}
+
+func TestDryRunSetupObjectRuleUnsupported(t *testing.T) {
+	c := stored(t, "ValidationRule", "User.R", "<validationRules><fullName>R</fullName><active>true</active><errorConditionFormula>ISNEW()</errorConditionFormula><errorMessage>New</errorMessage></validationRules>")
+	catalog := loadSnapshot(t)
+	catalog.Objects = append(catalog.Objects, metadata.Object{Name: "User", Fields: []metadata.Field{{Name: "Id", Column: "id", Options: metadata.Options{Kind: fieldtype.Id}}}})
+	target := Target{Catalog: catalog, Meta: ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)}
+	snap := target.ruleSnapshot()
+	target.compileRules(&snap)
+	it := target.Meta.Items[0]
+	if it.Code != "validation-rule-unsupported" || it.Severity != Blocker || it.Classification != Unsupported || !strings.HasSuffix(it.Message, " Validation rules on setup objects aren't enforced yet.") {
 		t.Fatalf("item = %+v", it)
 	}
 }

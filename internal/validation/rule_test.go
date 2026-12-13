@@ -225,3 +225,27 @@ func TestDeferredFeature(t *testing.T) {
 		t.Fatal("unknown field deferred", unknown)
 	}
 }
+func TestSetupObjectRuleDeferred(t *testing.T) {
+	user := metadata.Object{Name: "User", Fields: []metadata.Field{{Name: "Title", Column: "title", Options: metadata.Options{Kind: fieldtype.Text}}}}
+	s := snapshot()
+	s.Objects = append(s.Objects, user)
+	r := Rule{Object: "User", Name: "NoTitle", Formula: "ISBLANK(Title)", Message: "Title", Active: true}
+	c, p := Check(s, r)
+	if c == nil || len(p) != 1 || p[0].Code != CodeSetupObject || p[0].Message != "Validation rules on setup objects aren't enforced yet." || !DeferredFeature(p[0].Code) {
+		t.Fatal(c, p)
+	}
+	if _, p = Check(s, Rule{Object: "Account", Formula: "ISNEW()"}); len(p) != 0 {
+		t.Fatal(p)
+	}
+	tx, db := ruleDB(t)
+	db.Objects = append(db.Objects, user)
+	if got, e := Save(t.Context(), tx, db, db.Tenant, "actor", r); e != nil || len(got) != 1 {
+		t.Fatal(got, e)
+	}
+	if a, e := Active(t.Context(), tx, db, "User"); e != nil || len(a) != 0 {
+		t.Fatal("setup rule loaded", a, e)
+	}
+	if names, e := Referencing(t.Context(), tx, db, "User", "Title"); e != nil || strings.Join(names, ",") != "User.NoTitle" {
+		t.Fatal(names, e)
+	}
+}

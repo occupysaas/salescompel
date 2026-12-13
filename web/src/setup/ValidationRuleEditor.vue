@@ -31,7 +31,7 @@ async function save() { if (await state.save()) await discard(); }
           <input :id="`${id}-name`" v-model="state.form.name" required maxlength="40" :aria-describedby="`${id}-name-hint`" />
           <p :id="`${id}-name-hint`" class="hint">{{ t('setup.nameHint') }}</p>
           <label :for="`${id}-description`">{{ t('setup.description') }}</label>
-          <input :id="`${id}-description`" v-model="state.form.description" maxlength="500" />
+          <input :id="`${id}-description`" v-model="state.form.description" maxlength="1000" />
           <label :for="`${id}-formula`">{{ t('setup.formula') }}</label>
           <textarea :id="`${id}-formula`" v-model="state.form.formula" class="formula" rows="8" dir="ltr" spellcheck="false" required :aria-describedby="`${id}-formula-hint ${id}-syntax`" @input="state.formulaChanged()"></textarea>
           <p :id="`${id}-formula-hint`" class="hint">{{ t('setup.formulaHint') }}</p>

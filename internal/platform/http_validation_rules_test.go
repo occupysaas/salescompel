@@ -298,3 +298,15 @@ func TestRulesAPITestClientCancel(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
+
+func TestRulesAPISetupObjectNotAccepted(t *testing.T) {
+	f := newReadFixture(t)
+	const msg = "Validation rules on setup objects aren't enforced yet."
+	out := ruleRequest(t, f, "POST", "", `{"object":"User","name":"Always","formula":"TRUE","active":true,"errorMessage":"m"}`, 201).(map[string]any)
+	if out["fullName"] != "User.Always" || out["accepted"] != false || out["problem"] != msg {
+		t.Fatal(out)
+	}
+	if got := ruleRequest(t, f, "GET", "/User.Always", "", 200).(map[string]any); got["accepted"] != false || got["problem"] != msg {
+		t.Fatal(got)
+	}
+}

@@ -65,7 +65,7 @@ Collections SHALL report rule errors per row with HTTP 200, with the message esc
 
 ### Requirement: Deploy and retrieve rules
 
-Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax or type error SHALL fail the component with the observed message, whether the rule is active or not, and store nothing. A rule the engine refuses only for a feature a later plan adds (a global variable, a formula field, a missing function) SHALL be stored but not enforced, with an informational message. Deploy SHALL be additive; destructive changes SHALL delete rules. Retrieve SHALL return every stored rule, including rules created on the page, sorted by full name, with the message unescaped. Rules on standard objects SalesCompel does not model SHALL be stored as text and not enforced.
+Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax or type error SHALL fail the component with the observed message, whether the rule is active or not, and store nothing. A rule the engine refuses only for a feature a later plan adds (a global variable, a formula field, a missing function) SHALL be stored but not enforced, with an informational message. A rule on a setup object (User, Group, PermissionSet, CurrencyType, …) SHALL also be stored but not enforced, with the informational message "Validation rules on setup objects aren't enforced yet.", because setup writes don't run rules; the API SHALL report it as not accepted and the dry run as a blocker. Deploy SHALL be additive; destructive changes SHALL delete rules. Retrieve SHALL return every stored rule, including rules created on the page, sorted by full name, with the message unescaped. Rules on standard objects SalesCompel does not model SHALL be stored as text and not enforced.
 
 #### Scenario: a rule left out of a later deploy
 
@@ -76,6 +76,11 @@ Deploying a `ValidationRule` SHALL check its formula with the engine. A syntax o
 
 - **WHEN** a rule using `$User` is deployed
 - **THEN** it is stored, not enforced, and the dry run reports it.
+
+#### Scenario: a rule on a setup object
+
+- **WHEN** a rule on User is deployed
+- **THEN** it is stored with an informational message, not enforced, and the dry run reports it as a blocker.
 
 ### Requirement: Protect fields that rules read
 

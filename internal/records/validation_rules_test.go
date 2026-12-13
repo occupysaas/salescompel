@@ -183,7 +183,8 @@ func TestSystemWritesExempt(t *testing.T) {
 			}
 		}},
 		{"setup", func(b *binDB) {
-			b.installRule("Group", "Reject", "1=1", true, false)
+			// The rule is stored with the deferred setup-object problem (G62-22).
+			b.installRule("Group", "Reject", "1=1", true, true)
 			id := b.create("Group", map[string]any{"Name": "Exempt", "DeveloperName": "Exempt", "Type": "Regular"})
 			b.update("Group", id, map[string]any{"Name": "Updated"})
 		}},

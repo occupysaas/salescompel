@@ -325,3 +325,19 @@ func TestPostDestructiveRemovesNewRule(t *testing.T) {
 		})
 	}
 }
+func TestDeploySetupObjectRuleStoredWithInfo(t *testing.T) {
+	f := setup(t)
+	r := f.files(map[string]string{"objects/User.object": "<CustomObject>" + embeddedRule("NoTitle") + "</CustomObject>"})
+	if !r.Success || len(r.Details.ComponentSuccesses) == 0 || f.count(ruleCount) != 1 {
+		t.Fatal(r.ErrorMessage, r.Details)
+	}
+	for _, m := range r.Details.ComponentSuccesses {
+		if m.FullName == "User.NoTitle" {
+			if m.ProblemType != "Info" || m.Problem != "Validation rules on setup objects aren't enforced yet." {
+				t.Fatal(m)
+			}
+			return
+		}
+	}
+	t.Fatal("no rule message", r.Details.ComponentSuccesses)
+}

@@ -9,7 +9,21 @@ import (
 	"salescompel/internal/metadata"
 )
 
+// CodeSetupObject marks a rule on a setup object (User, Group, ...). Setup
+// writes don't run validation rules yet, so such a rule is stored but never
+// enforced.
+const CodeSetupObject = "setup-object"
+
+// Check compiles the rule and adds a deferred problem for setup objects.
 func Check(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem) {
+	c, problems := compile(snap, r)
+	if metadata.IsSetupObject(r.Object) {
+		problems = append(problems, formula.Problem{Code: CodeSetupObject, Message: "Validation rules on setup objects aren't enforced yet.", Pos: formula.Pos{Line: 1, Col: 1}})
+	}
+	return c, problems
+}
+
+func compile(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem) {
 	return formula.Compile(snap, r.Object, r.Formula, formula.Options{Type: formula.TBool, Blanks: formula.BlankAsBlank, Context: formula.ContextValidation})
 }
 
@@ -48,7 +62,7 @@ func textReferences(snap *metadata.Snapshot, r Rule, object, field string) bool 
 }
 
 func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
-	c, p := Check(snap, r)
+	c, p := compile(snap, r)
 	if len(p) > 0 {
 		if field != "" {
 			return textReferences(snap, r, object, field)
@@ -70,6 +84,9 @@ func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
 			if matches(owner, hop.Name) {
 				return true
 			}
+			// Compile binds only single-target relationships (formula
+			// relationship() requires len(ReferenceTo) == 1), so a compiled
+			// path never crosses a polymorphic lookup.
 			owner = hop.ReferenceTo[0]
 		}
 		if matches(owner, read.Field.Name) {
@@ -106,11 +123,11 @@ func Referencing(ctx context.Context, tx formula.Querier, snap *metadata.Snapsho
 
 // DeferredFeature reports whether a problem code marks a feature a later plan
 // adds: unsupported-function (including globals), unsupported-field-type
-// (including formula fields), and currency-cross-object. Rules refused only
-// for these are stored but not enforced.
+// (including formula fields), currency-cross-object, and setup-object.
+// Rules refused only for these are stored but not enforced.
 func DeferredFeature(code string) bool {
 	switch code {
-	case formula.CodeUnsupportedFunction, formula.CodeUnsupportedFieldType, formula.CodeCurrencyCrossObject:
+	case formula.CodeUnsupportedFunction, formula.CodeUnsupportedFieldType, formula.CodeCurrencyCrossObject, CodeSetupObject:
 		return true
 	default:
 		return false

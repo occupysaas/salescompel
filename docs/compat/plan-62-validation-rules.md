@@ -118,6 +118,7 @@ cases (Contact has no free custom-field slot after Plan 60, G60-12).
 | G62-19 | Rules on standard objects SalesCompel doesn't model (Case, …) are stored as metadata text, like those objects' fields, and are listed, retrieved and deleted, but never enforced (the object has no records). The dry run reports each active one as a `validation-rule-unsupported` blocker naming the missing object. Migration 0026 moves only rules whose object is in the catalog. | open |
 | G62-20 | The dry run can't test two kinds of accepted rule against the export: rules using `ISCHANGED` or `PRIORVALUE` (there is no prior row), and rules that read a parent field (exported lookups hold source-org ids, so a parent read is always blank). Both are reported as Supported/Info, "This rule can't be tested against the export". A row the rule errors on counts as rejected. | open |
 | G62-21 | The rule test on the Setup page stops after 30 s for the whole run and answers 503 `REQUEST_RUNNING_TOO_LONG`; very large objects can't be tested in one go. | open |
+| G62-22 | Rules on setup objects (User, Group, PermissionSet, CurrencyType and the rest of `metadata.IsSetupObject`) aren't enforced, because setup writes are exempt from rules. `validation.Check` adds the deferred problem `setup-object`, "Validation rules on setup objects aren't enforced yet.": deploy stores the rule with that `Info` message, the rules API reports `accepted: false` with it, enforcement never loads the rule, and the dry run reports `validation-rule-unsupported` (Blocker). Salesforce runs rules on User; that is unobserved here. | open |
 
 ## Deviations from the plan and the spec
 
@@ -152,6 +153,12 @@ cases (Contact has no free custom-field slot after Plan 60, G60-12).
 11. **Setup visibility** is a 200/403 probe of the rules list (D62-26).
 12. **Messages in the rules API are raw**; D62-03 escaping applies only to
     record-save errors.
+13. **Acceptance step placement.** The acceptance step
+    `validation-rules/enforced` is registered in the oauth gate (it runs at
+    the end of `metadataFlows`), not the api gate the plan named, because
+    `candidate-oauth-worker.ts` is at the 500-line limit.
+14. **Setup objects.** Rules on setup objects are stored but not enforced
+    (G62-22); the spec's exemption of setup writes is kept and made visible.
 
 ## Tests
 
