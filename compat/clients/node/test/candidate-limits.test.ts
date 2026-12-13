@@ -14,10 +14,13 @@ import {
   DEFAULTS_STEP,
   defaultsStep,
   limitSteps,
+  RUN_SIGN_IN_BUDGET,
+  serveFlags,
   throttleLines,
 } from "../src/candidate-limits-steps.ts";
 import {
   authThrottled,
+  throttleFlags,
   userThrottled,
   useUpAllowance,
 } from "../src/candidate-limits.ts";
@@ -29,6 +32,26 @@ test("limit steps are required coverage", () => {
   for (const step of limitSteps)
     assert.ok(requiredCoverage.oauth.includes(step));
   assert.ok(requiredCoverage.cleanup.includes(DEFAULTS_STEP));
+});
+
+test("the run has its own sign-in budget, and a step's flags win", () => {
+  // Go's flag package keeps the last value of a flag that is given twice.
+  const last = (argv: string[], name: string) =>
+    argv.filter((a) => a.startsWith(`${name}=`)).at(-1);
+  assert.equal(RUN_SIGN_IN_BUDGET, "--auth-burst=10000");
+  assert.deepEqual(serveFlags([]), [RUN_SIGN_IN_BUDGET]);
+  assert.equal(last(serveFlags([]), "--auth-burst"), "--auth-burst=10000");
+  // Only the address burst: the rate and the user throttle keep their defaults.
+  for (const name of ["--auth-rate", "--user-rate", "--user-burst"])
+    assert.equal(last(serveFlags([]), name), undefined);
+  assert.equal(
+    last(serveFlags(throttleFlags), "--auth-burst"),
+    "--auth-burst=3",
+  );
+  assert.deepEqual(serveFlags(["--bulk-workers=0"]), [
+    RUN_SIGN_IN_BUDGET,
+    "--bulk-workers=0",
+  ]);
 });
 
 test("a default throttle that refused a client fails the run", async (t) => {

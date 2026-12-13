@@ -13,6 +13,25 @@ export const limitSteps = [
 /** Checked in the cleanup gate, after the last candidate process stopped. */
 export const DEFAULTS_STEP = "limits/defaults-do-not-trip";
 
+/**
+ * The run's own sign-in budget. Every client of the run signs in from
+ * 127.0.0.1, so with the default burst of 100 a fast runner could be refused
+ * by the address throttle. The budget gives the run a burst it cannot use
+ * up; the rate and the user throttle keep their defaults, and
+ * limits/auth-throttle shows the address refusal itself.
+ */
+export const RUN_SIGN_IN_BUDGET = "--auth-burst=10000";
+
+/**
+ * The flags of one `serve` process of the run: the run's budget first, so
+ * that a step's own flags, which come later, win (the last value of a flag
+ * counts).
+ */
+export const serveFlags = (flags: readonly string[]): string[] => [
+  RUN_SIGN_IN_BUDGET,
+  ...flags,
+];
+
 /** The `throttle: <kind>` lines of the processes that ran with the defaults. */
 export async function throttleLines(
   outputs: readonly CandidateOutput[],

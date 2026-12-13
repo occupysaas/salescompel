@@ -8,7 +8,7 @@ import {
   type GateContext,
 } from "./candidate-acceptance-preflight.ts";
 import { candidateRequest } from "./candidate-acceptance-fixtures.ts";
-import { defaultsStep } from "./candidate-limits-steps.ts";
+import { defaultsStep, serveFlags } from "./candidate-limits-steps.ts";
 export type OwnedService = ReturnType<typeof spawnOwned>;
 export async function prepareCandidate(c: GateContext) {
   const run = async (executable: string, argv: string[], env = c.env) => {
@@ -126,7 +126,7 @@ export async function cleanupSteps(
     ...(await defaultsStep(candidateOutputs(c), serverStarted)),
   ];
 }
-/** Starts `serve` with its defaults, plus `flags` when a step needs others. */
+/** Starts `serve` with its defaults and the run's sign-in budget, plus `flags`. */
 export async function startCandidate(
   c: GateContext,
   flags: string[] = [],
@@ -139,7 +139,7 @@ export async function startCandidate(
       executable: c.binary,
       argv: [
         "serve",
-        ...flags,
+        ...serveFlags(flags),
         "--public-url",
         c.url,
         "-addr",
