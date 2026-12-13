@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -8,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/formula"
 	"salescompel/internal/jsonstrict"
 	"salescompel/internal/metadata"
@@ -92,6 +92,11 @@ func serveValidationRules(s *Store, p Principal, w http.ResponseWriter, r *http.
 		}
 	}
 	ctx := r.Context()
+	if name == "test" {
+		var cancel context.CancelFunc
+		ctx, cancel = ruleTestContext(ctx, w)
+		defer cancel()
+	}
 	var out any
 	status := 200
 	var err error
@@ -164,6 +169,10 @@ func serveValidationRules(s *Store, p Principal, w http.ResponseWriter, r *http.
 			}
 			row := validation.Rule{Object: fields.Object, Name: fields.Name, Active: fields.Active, Description: fields.Description, Formula: fields.Formula, Message: fields.Message, DisplayField: fields.DisplayField}
 			if e = validation.Validate(&snap, &row); e != nil {
+				var api *APIError
+				if errors.As(e, &api) {
+					return e
+				}
 				return invalid("INVALID_FIELD", e.Error())
 			}
 			_, ps := validation.Check(&snap, row)
@@ -205,9 +214,8 @@ func serveValidationRules(s *Store, p Principal, w http.ResponseWriter, r *http.
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = problem(404, "NOT_FOUND", "Validation rule not found")
 	}
-	var pgErr *pgconn.PgError
-	if name == "test" && errors.As(err, &pgErr) && pgErr.Code == "57014" {
-		err = problem(503, "REQUEST_RUNNING_TOO_LONG", "Validation rule test timed out")
+	if name == "test" {
+		err = ruleTestFault(r.Context(), ctx, err)
 	}
 	if err != nil {
 		writeError(w, err)

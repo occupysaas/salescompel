@@ -2,8 +2,12 @@ package platform
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"salescompel/internal/policy"
 	"strings"
 	"testing"
+	"time"
 )
 
 const rulesPath = "candidate/validationRules"
@@ -94,6 +98,8 @@ func TestRulesAPICRUD(t *testing.T) {
 	}
 	ruleRequest(t, f, "POST", "", `{"object":"Account","name":"Bad","formula":"TRUE","errorMessage":"m","errorDisplayField":"NoSuchField__c"}`, 400)
 	ruleRequest(t, f, "GET", "/Account.Bad", "", 404)
+	code, unknown := f.do("POST", rulesPath, `{"object":"Nope__c","name":"X","formula":"TRUE","errorMessage":"m"}`, false)
+	wantFailure(t, "unknown object", code, unknown, 400, "INVALID_TYPE")
 	ruleRequest(t, f, "DELETE", "/Account.Renamed", "", 204)
 	ruleRequest(t, f, "DELETE", "/Account.Renamed", "", 404)
 	ruleRequest(t, f, "GET", "/Account.Renamed", "", 404)
@@ -167,6 +173,12 @@ func TestRulesAPITestCountsVisibleOnly(t *testing.T) {
 		if result.Total != 2 || result.Failing != 1 || len(result.Records) != 1 || result.Records[0] != (ruleRecord{mine, "Mine"}) {
 			t.Fatal(result)
 		}
+		// Without read access to the object, nothing is evaluated.
+		denied := p
+		denied.Perms = policy.Permissions{}
+		if _, err := evaluateRule(t.Context(), s.tx, denied, c); err == nil || !strings.Contains(err.Error(), "INSUFFICIENT_ACCESS") {
+			t.Fatal("unreadable object evaluated", err)
+		}
 		var timeout string
 		if err = s.tx.QueryRow(t.Context(), "SHOW statement_timeout").Scan(&timeout); err != nil || timeout != "30s" {
 			t.Fatal(timeout, err)
@@ -209,15 +221,80 @@ func TestRulesAPITestTimeout(t *testing.T) {
 	f := newWriteFixture(t)
 	ruleTestTimeout = "200ms"
 	t.Cleanup(func() { ruleTestTimeout = "30s" })
+	// The held lock stalls the evaluation until its statement timeout ends it.
+	lockAccounts(t, f)
+	code, out := f.do("POST", rulesPath+"/test", `{"object":"Account","formula":"TRUE"}`, false)
+	wantFailure(t, "test", code, out, 503, "REQUEST_RUNNING_TOO_LONG")
+}
+
+func TestRulesAPIRenameCaseAndObject(t *testing.T) {
+	f := newReadFixture(t)
+	ruleRequest(t, f, "POST", "", ruleBody, 201)
+	// A case-only rename keeps one rule under the new spelling.
+	out := ruleRequest(t, f, "PATCH", "/Account.Verify", `{"name":"VERIFY"}`, 200).(map[string]any)
+	if out["fullName"] != "Account.VERIFY" || out["name"] != "VERIFY" {
+		t.Fatal(out)
+	}
+	if list := ruleRequest(t, f, "GET", "", "", 200).([]any); len(list) != 1 || list[0].(map[string]any)["name"] != "VERIFY" {
+		t.Fatal(list)
+	}
+	// Changing the object moves the rule.
+	moved := ruleRequest(t, f, "PATCH", "/Account.VERIFY", `{"object":"Contact"}`, 200).(map[string]any)
+	if moved["fullName"] != "Contact.VERIFY" || moved["object"] != "Contact" || moved["accepted"] != true || moved["errorMessage"] != "raw <message>" {
+		t.Fatal(moved)
+	}
+	ruleRequest(t, f, "GET", "/Account.VERIFY", "", 404)
+	ruleRequest(t, f, "GET", "/Contact.VERIFY", "", 200)
+	if list := ruleRequest(t, f, "GET", "", "", 200).([]any); len(list) != 1 {
+		t.Fatal(list)
+	}
+}
+
+// lockAccounts holds an exclusive lock on the accounts table until the test
+// ends, so a rule test over Account waits until its deadline ends it.
+func lockAccounts(t *testing.T, f writeFixture) {
+	t.Helper()
 	lock, err := f.s.pool.Begin(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = lock.Rollback(context.Background()) }()
-	// The held lock stalls the evaluation until its statement timeout ends it.
+	t.Cleanup(func() { _ = lock.Rollback(context.Background()) })
 	if _, err = lock.Exec(context.Background(), "LOCK TABLE accounts IN ACCESS EXCLUSIVE MODE"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestRulesAPITestRunDeadline(t *testing.T) {
+	f := newWriteFixture(t)
+	// The request's own bound ends as soon as the run starts; the run keeps
+	// its deadline, and running out of it is a 503.
+	var endBound context.CancelFunc
+	oldBound := boundRequest
+	boundRequest = func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, endBound = context.WithCancel(ctx)
+		return ctx, endBound
+	}
+	testHookRuleTest = func() { endBound() }
+	ruleTestLimit = 300 * time.Millisecond
+	t.Cleanup(func() { boundRequest, testHookRuleTest, ruleTestLimit = oldBound, nil, 30*time.Second })
+	lockAccounts(t, f)
 	code, out := f.do("POST", rulesPath+"/test", `{"object":"Account","formula":"TRUE"}`, false)
 	wantFailure(t, "test", code, out, 503, "REQUEST_RUNNING_TOO_LONG")
+}
+
+func TestRulesAPITestClientCancel(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	testHookRuleTest = cancel
+	t.Cleanup(func() { testHookRuleTest = nil })
+	lockAccounts(t, f)
+	r := httptest.NewRequestWithContext(ctx, "POST", apiBase+rulesPath+"/test", strings.NewReader(`{"object":"Account","formula":"TRUE"}`))
+	r.Header.Set("Authorization", "Bearer "+f.token)
+	w := httptest.NewRecorder()
+	f.h.ServeHTTP(w, r)
+	// A client that went away gets no timeout answer.
+	if w.Code == http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "REQUEST_RUNNING_TOO_LONG") {
+		t.Fatal(w.Code, w.Body.String())
+	}
 }
