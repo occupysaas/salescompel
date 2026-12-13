@@ -21,7 +21,7 @@ type TableResolver struct {
 	snap     *metadata.Snapshot
 	prefix   string
 	err      error
-	root     string
+	rootSQL  string
 	aliases  map[string]string
 	joins    strings.Builder
 	args     []any
@@ -36,13 +36,14 @@ func NewTableResolver(snap *metadata.Snapshot, root string, now time.Time, zone 
 	if zone == nil {
 		zone = time.UTC
 	}
-	r := &TableResolver{snap: snap, root: root, now: now, zone: zone, firstArg: firstArg, aliases: make(map[string]string)}
+	r := &TableResolver{snap: snap, now: now, zone: zone, firstArg: firstArg, aliases: make(map[string]string)}
 	switch {
 	case snap == nil:
 		r.err = fmt.Errorf("table resolver requires a snapshot")
 	case !rootIdentifier.MatchString(root):
 		r.err = fmt.Errorf("invalid root alias %q", root)
 	default:
+		r.rootSQL = pgx.Identifier{root}.Sanitize()
 		r.prefix = fmt.Sprintf("%.24s_j%d_", root, resolverID.Add(1))
 	}
 	return r
@@ -60,7 +61,7 @@ func (t *TableResolver) Column(path []metadata.Field, f metadata.Field) (string,
 	if t.err != nil {
 		return "", t.err
 	}
-	root := t.root
+	root := t.rootSQL
 	prev := root
 	key := ""
 	for _, step := range path {

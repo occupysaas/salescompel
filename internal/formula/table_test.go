@@ -87,6 +87,14 @@ func TestResolverConfiguration(t *testing.T) {
 		t.Fatal("accepted nil snapshot")
 	}
 	path := []metadata.Field{{Name: "AccountId", Column: "account_id", ReferenceTo: []string{"Account"}}}
+	reserved := NewTableResolver(s, "select", time.Time{}, nil, 1)
+	field := metadata.Field{Column: "name"}
+	if col, err := reserved.Column(nil, field); err != nil || col != `"select"."name"` {
+		t.Fatal(col, err)
+	}
+	if _, err := reserved.Column(path, field); err != nil || !strings.Contains(reserved.Joins(), ` = "select".tenant_id`) || !strings.Contains(reserved.Joins(), ` = "select"."account_id"`) {
+		t.Fatal(reserved.Joins(), err)
+	}
 	seen := map[string]bool{}
 	for range 2 {
 		r := NewTableResolver(s, "r", time.Time{}, nil, 1)

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
@@ -74,7 +75,7 @@ func Eval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, c *Checked, o
 	results := make([]Result, 0, len(rows))
 	for batch := range slices.Chunk(normalized, 500) {
 		source, args := batchSource(r.Args(), snap.Tenant, fields, batch)
-		query := "SELECT " + value + ",(x).e FROM (SELECT r.ord," + expr + " AS x FROM " + source + r.Joins() + " OFFSET 0) q ORDER BY ord"
+		query := "SELECT " + value + ",(x).e FROM (SELECT " + r.rootSQL + ".ord," + expr + " AS x FROM " + source + " AS " + r.rootSQL + r.Joins() + " OFFSET 0) q ORDER BY ord"
 		data, err := tx.Query(ctx, query, append([]any{pgx.QueryExecModeExec}, args...)...)
 		if err != nil {
 			return nil, err
@@ -131,10 +132,10 @@ func batchSource(initial []any, tenant string, fields []metadata.Field, rows []m
 		arrays = append(arrays, fmt.Sprintf("$%d::text[]::%s[]", len(args), scalarTypes[fieldTypes[f.Kind()]]))
 		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
 	}
-	return "(SELECT " + tenantArg + " AS tenant_id,u.* FROM unnest(" + strings.Join(arrays, ",") + ") AS u(" + strings.Join(cols, ",") + ")) AS r", args
+	return "(SELECT " + tenantArg + " AS tenant_id,u.* FROM unnest(" + strings.Join(arrays, ",") + ") AS u(" + strings.Join(cols, ",") + "))", args
 }
 
-var decimalCell = regexp.MustCompile(`^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$`)
+var decimalCell = regexp.MustCompile(`^[+-]?([0-9]{1,40}(\.[0-9]{0,40})?|\.[0-9]{1,40})$`)
 
 func cellText(typ Type, value any) (*string, bool) {
 	var text string
@@ -142,6 +143,9 @@ func cellText(typ Type, value any) (*string, bool) {
 	case nil:
 		return nil, true
 	case string:
+		if !utf8.ValidString(v) || strings.IndexByte(v, 0) >= 0 {
+			return nil, false
+		}
 		text = v
 		switch typ {
 		case TNumber:

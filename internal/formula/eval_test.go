@@ -141,12 +141,14 @@ func TestEvalRejectsInvalidCells(t *testing.T) {
 	c := checkedFor(t, s, probeObject, "Num__c", TNumber)
 	for _, tc := range []struct{ field, value string }{
 		{"Num__c", "abc"}, {"Cur__c", "NaN"}, {"Pct__c", "Infinity"}, {"num__c", " 1e3 "},
+		{"Num__c", strings.Repeat("9", 131073)}, {"Cur__c", strings.Repeat("0", 41)},
+		{"Pct__c", "." + strings.Repeat("9", 41)}, {"Text__c", "a\x00b"}, {"Text__c", "\xff"},
 		{"Date__c", "2026-02-30"}, {"Date__c", "today"}, {"Date__c", "epoch"}, {"Date__c", "infinity"},
 		{"DateTime__c", "today"}, {"DateTime__c", "2026-02-30T00:00:00Z"},
 	} {
 		_, err := Eval(t.Context(), q, s, c, probeObject, Env{}, []map[string]any{{tc.field: tc.value}})
 		if err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(tc.field)) || q.queries != 0 {
-			t.Fatalf("%s=%q: queries=%d err=%v", tc.field, tc.value, q.queries, err)
+			t.Fatalf("%s: queries=%d err=%v", tc.field, q.queries, err)
 		}
 		if _, err := tx.Exec(t.Context(), "SELECT 1"); err != nil {
 			t.Fatal(err)
