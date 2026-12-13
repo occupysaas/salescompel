@@ -160,8 +160,7 @@ func (f *frame) call(x *Call, t *typedNode, depth int) {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "Function %s is not supported yet", x.Name)
 		return
 	}
-	// ISBLANK still diagnoses its disallowed picklist argument before its signature is registered.
-	if !ok && x.Name != "ISBLANK" {
+	if !ok {
 		f.fail(x.Pos(), CodeUnknownFunction, "Unknown function %s. Check spelling.", x.Name)
 		return
 	}
@@ -174,10 +173,6 @@ func (f *frame) call(x *Call, t *typedNode, depth int) {
 		}
 		args = append(args, child.typ)
 		t.children = append(t.children, child)
-	}
-	if !ok {
-		f.fail(x.Pos(), CodeUnknownFunction, "Unknown function %s. Check spelling.", x.Name)
-		return
 	}
 	typ, err := entry.args(args)
 	if err != nil {

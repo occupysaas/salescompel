@@ -1,4 +1,11 @@
 package formula
 
-// Resolver is a placeholder for the SQL resolver defined by Task 4.
-type Resolver interface{}
+import "salescompel/internal/metadata"
+
+// Resolver supplies trusted SQL identifiers and binds evaluation inputs.
+type Resolver interface {
+	Column(path []metadata.Field, f metadata.Field) (string, error)
+	Arg(v any) string
+	Now() string
+	Zone() string
+}

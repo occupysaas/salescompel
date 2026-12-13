@@ -21,9 +21,13 @@ func noArgs(name string, result Type) fn {
 }
 
 var functions = map[string]fn{
-	"TODAY": noArgs("TODAY", TDate),
-	"NOW":   noArgs("NOW", TDateTime),
-	"IF":    {name: "IF", args: ifArgs}, "CASE": {name: "CASE", args: caseArgs}, "TEXT": {name: "TEXT", args: textArgs}, "ISPICKVAL": {name: "ISPICKVAL", args: pickArgs},
+	"ISBLANK":   {name: "ISBLANK", args: blankArgs, sql: blankSQL},
+	"TODAY":     noArgs("TODAY", TDate),
+	"NOW":       noArgs("NOW", TDateTime),
+	"IF":        {name: "IF", args: ifArgs, sql: ifSQL},
+	"CASE":      {name: "CASE", args: caseArgs},
+	"TEXT":      {name: "TEXT", args: textArgs},
+	"ISPICKVAL": {name: "ISPICKVAL", args: pickArgs, sql: pickSQL},
 }
 var unsupported = map[string]bool{"VLOOKUP": true, "REGEX": true, "INCLUDES": true, "HYPERLINK": true, "IMAGE": true, "GEOLOCATION": true, "DISTANCE": true, "CURRENCYRATE": true, "TIMEVALUE": true, "PRIORVALUE": true, "ISCHANGED": true, "ISNEW": true, "GETSESSIONID": true}
 
@@ -90,4 +94,19 @@ func pickArgs(a []Type) (Type, error) {
 		return TAny, err
 	}
 	return TBool, requireType("ISPICKVAL", a, 1, TText)
+}
+
+func blankArgs(args []Type) (Type, error) {
+	if len(args) != 1 {
+		return TAny, countError("ISBLANK", 1, len(args))
+	}
+	return TBool, requireType("ISBLANK", args, 0, TNumber, TText, TDate, TDateTime, TBool)
+}
+func ifSQL(v, e []string, _ Resolver) (string, string) {
+	choose := func(a, b string) string { return "CASE WHEN " + v[0] + " THEN " + a + " ELSE " + b + " END" }
+	return choose(v[1], v[2]), e[0] + " OR " + choose(e[1], e[2])
+}
+func blankSQL(v, e []string, _ Resolver) (string, string) { return v[0] + " IS NULL", e[0] }
+func pickSQL(v, e []string, _ Resolver) (string, string) {
+	return textCompare("=", v[0], v[1]), strings.Join(e, " OR ")
 }
