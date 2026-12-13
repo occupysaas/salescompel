@@ -24,7 +24,7 @@ func (l *lexer) take() rune {
 	return r
 }
 func digit(r rune) bool     { return r >= '0' && r <= '9' }
-func nameStart(r rune) bool { return unicode.IsLetter(r) || r == '_' }
+func nameStart(r rune) bool { return r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '_' }
 func (l *lexer) next() token {
 	for {
 		for unicode.IsSpace(l.peek()) {

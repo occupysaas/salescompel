@@ -1,14 +1,18 @@
 package formula
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func FuzzParse(f *testing.F) {
-	for _, s := range []string{"", "IF(x.y, 1, -2^3)", "/*", "'abc\\", "\xff"} {
+	for _, s := range []string{strings.Repeat("(", 65) + "1" + strings.Repeat(")", 65), "", "IF(x.y, 1, -2^3)", "/*", "'abc\\", "\xff"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		if len(s) < 4096 {
-			Parse(s)
+		n, problems := Parse(s)
+		if (n == nil) != (len(problems) > 0) {
+			t.Fatalf("Parse(%q) returned %T and %d problems", s, n, len(problems))
 		}
 	})
 }

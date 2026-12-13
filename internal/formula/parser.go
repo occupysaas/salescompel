@@ -1,14 +1,15 @@
 package formula
 
-import "strings"
-
 const maxDepth = 64
 
-// Prefix operators use the "prefix" row. A higher value binds more tightly.
-var precedence = map[string]int{
-	"||": 1, "&&": 2,
-	"=": 3, "==": 3, "!=": 3, "<>": 3, "<": 3, "<=": 3, ">": 3, ">=": 3,
-	"&": 4, "+": 5, "-": 5, "*": 6, "/": 6, "prefix": 7, "^": 8,
+const prefixPrecedence = 8
+
+// Each binary operator specifies the minimum binding power on its left and right.
+// A higher right binding power groups equal-precedence operators from the left.
+var precedence = map[string]struct{ left, right int }{
+	"||": {1, 2}, "&&": {2, 3},
+	"=": {3, 4}, "==": {3, 4}, "!=": {3, 4}, "<>": {3, 4}, "<": {3, 4}, "<=": {3, 4}, ">": {3, 4}, ">=": {3, 4},
+	"&": {4, 5}, "+": {5, 6}, "-": {5, 6}, "*": {6, 7}, "/": {6, 7}, "^": {7, 8},
 }
 
 type parser struct {
@@ -45,24 +46,23 @@ func (p *parser) consume(mark string) bool {
 	return true
 }
 
-// nested checks the limit before entering another recursive expression.
-func (p *parser) nested(min, depth int) Node {
-	if depth >= maxDepth {
-		p.problems = []Problem{{CodeTooComplex, "Formula nesting exceeds 64", p.tok.pos}}
-		return nil
+func (p *parser) canNest(depth int) bool {
+	if depth < maxDepth {
+		return true
 	}
-	return p.expr(min, depth+1)
+	p.problems = []Problem{{CodeTooComplex, "Formula nesting exceeds 64", p.tok.pos}}
+	return false
 }
 func (p *parser) expr(min, depth int) Node {
 	left := p.primary(depth)
-	for left != nil && p.tok.kind == operator && precedence[p.tok.text] >= min {
+	for left != nil && p.tok.kind == operator {
+		binding := precedence[p.tok.text]
+		if binding.left < min {
+			break
+		}
 		op := p.tok
 		p.advance()
-		next := precedence[op.text] + 1
-		if op.text == "^" {
-			next--
-		} // Exponentiation groups from the right.
-		right := p.nested(next, depth)
+		right := p.expr(binding.right, depth)
 		if right == nil {
 			return nil
 		}
@@ -91,8 +91,11 @@ func (p *parser) primary(depth int) Node {
 		return p.name(t, depth)
 	case operator:
 		if t.text == "-" || t.text == "!" {
+			if !p.canNest(depth) {
+				return nil
+			}
 			p.advance()
-			x := p.nested(precedence["prefix"], depth)
+			x := p.expr(prefixPrecedence, depth+1)
 			if x == nil {
 				return nil
 			}
@@ -100,7 +103,10 @@ func (p *parser) primary(depth int) Node {
 		}
 	case punctuation:
 		if p.consume("(") {
-			x := p.nested(1, depth)
+			if !p.canNest(depth) {
+				return nil
+			}
+			x := p.expr(1, depth+1)
 			if x == nil {
 				return nil
 			}
@@ -114,14 +120,17 @@ func (p *parser) primary(depth int) Node {
 }
 func (p *parser) name(t token, depth int) Node {
 	loc := location{t.pos}
-	name := strings.ToUpper(t.text)
+	name := upperIdentifier(t.text)
 	if p.consume("(") {
+		if !p.canNest(depth) {
+			return nil
+		}
 		c := &Call{location: loc, Name: name}
 		if p.consume(")") {
 			return c
 		}
 		for {
-			arg := p.nested(1, depth)
+			arg := p.expr(1, depth+1)
 			if arg == nil {
 				return nil
 			}
@@ -149,4 +158,14 @@ func (p *parser) name(t token, depth int) Node {
 		p.advance()
 	}
 	return &Ref{loc, parts}
+}
+
+func upperIdentifier(name string) string {
+	b := []byte(name)
+	for i, c := range b {
+		if c >= 'a' && c <= 'z' {
+			b[i] = c - 'a' + 'A'
+		}
+	}
+	return string(b)
 }
