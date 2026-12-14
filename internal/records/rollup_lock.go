@@ -74,6 +74,9 @@ func lockBefore(a, b masterRef) bool {
 	return a.ID < b.ID
 }
 
+// rollupLockTrace sees each statement lockRollupMasters issues; only tests set it.
+var rollupLockTrace func(table, strength string, ids []string)
+
 // rollupLock is one row to lock and whether it is the delete's root.
 type rollupLock struct {
 	masterRef
@@ -124,6 +127,9 @@ func lockRollupMasters(ctx context.Context, db database, p Principal, masters ma
 		strength := "FOR NO KEY UPDATE"
 		if strong {
 			strength = "FOR UPDATE"
+		}
+		if rollupLockTrace != nil {
+			rollupLockTrace(table, strength, ids)
 		}
 		if _, err := db.Exec(ctx, "SELECT id FROM "+table+` WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id COLLATE "C" `+strength, p.Tenant, ids); err != nil {
 			return dbError(err)

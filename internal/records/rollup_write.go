@@ -29,7 +29,7 @@ var errRollupMasterMoved = &APIError{Status: 409, Code: "UNABLE_TO_LOCK_ROW",
 	Message: "The record's master record changed while this write was waiting for it. Retry the write."}
 
 // rollupAfterRead runs between the unlocked read of a row's masters and their
-// locks, in beginRollupUpdate and lockUpsertRollup. It is nil in production;
+// locks, in beginRollupUpdate, lockUpsertRollup and beginRollupDelete. It is nil in production;
 // only tests set it, to change the row from another connection in between.
 var rollupAfterRead func()
 

@@ -49,9 +49,14 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 	if err != nil {
 		return err
 	}
-	// checkDelete only reads. The delete hook takes the first locks, before
-	// the cascade set below, so the lock order holds (Plan 39). Lookups the
-	// hook clears itself are kept for undelete like SetNull ones.
+	// checkDelete only reads. The roll-up lock step takes the first locks (the
+	// masters, then the root), then the delete hook, then the cascade set
+	// below, so the lock order holds (Plan 39, Plan 63). Lookups the hook
+	// clears itself are kept for undelete like SetNull ones.
+	rd, err := beginRollupDelete(ctx, db, p, o, nid)
+	if err != nil {
+		return err
+	}
 	cleared := &hookLinks{}
 	after, err := hookDelete(context.WithValue(ctx, hookLinksKey{}, cleared), db, p, o, id)
 	if err != nil {
@@ -65,7 +70,7 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 		return err
 	}
 	*checked = true
-	fx, err := prepareCascade(ctx, db, p, o.Name, nid, set)
+	fx, err := prepareCascade(ctx, db, p, o.Name, nid, set, rd)
 	if err != nil {
 		return err
 	}
