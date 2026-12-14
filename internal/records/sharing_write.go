@@ -72,10 +72,17 @@ func ownerChange(ctx context.Context, db database, p Principal, o Object, id str
 	return "", "", false, nil
 }
 
+// followsParent reports whether o has no owner field yet takes its write
+// access from a parent record (or, for an EmailMessage, its Task or creator),
+// where delete needs Edit.
+func followsParent(o Object) bool {
+	return policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" || o.Name == "ContentDocumentLink" || metadata.IsEmailObject(o.Name)
+}
+
 // checkUpdate guards an update: Edit access, and owner-level access for a
 // transfer (owner, above the owner, Modify All; D34-09).
 func checkUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (transfer func() error, err error) {
-	if policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" || o.Name == "ContentDocumentLink" {
+	if followsParent(o) {
 		nid, e := normalizeID(p, o.Name, id)
 		if e != nil {
 			return nil, dbError(pgx.ErrNoRows)
@@ -161,7 +168,7 @@ func afterTransfer(ctx context.Context, db database, p Principal, o Object, id, 
 // checkDelete requires owner-level access (shr-11).
 func checkDelete(ctx context.Context, db database, p Principal, o Object, id string) (string, error) {
 	nid, err := normalizeID(p, o.Name, id)
-	if err == nil && (policy.CampaignChild(o.Name) || o.Name == "Quote" || o.Name == "QuoteLineItem" || o.Name == "ContentDocumentLink") {
+	if err == nil && followsParent(o) {
 		return nid, requireAccess(ctx, db, p, o, nid, soql.LevelEdit)
 	}
 	if err != nil || !hasOwner(o) {
