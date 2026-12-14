@@ -20,7 +20,7 @@ func TestPanickingValidatorFailsOnlyItsJob(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ran, e := f.RunOnce(f.ctx)
+	ran, e := f.RunOnceDeploy(f.ctx)
 	if !ran || e != nil {
 		t.Fatal("a panic must not stop the worker", ran, e)
 	}
