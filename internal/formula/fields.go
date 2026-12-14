@@ -3,7 +3,7 @@ package formula
 import (
 	"encoding/json"
 	"encoding/xml"
-	"hash/fnv"
+	"crypto/sha256"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,19 +182,20 @@ type liveResult struct {
 }
 
 // liveCache keeps the outcome of Live per catalog content, so a catalog
-// that is loaded for every request compiles its formulas once. The key
-// covers everything a formula's outcome depends on.
+// that is loaded for every request compiles its formulas once. The key is
+// a SHA-256 over the tenant and everything a formula's outcome depends on,
+// so one tenant can't craft a catalog that reads another's entry.
 var liveCache = struct {
 	sync.Mutex
-	entries map[uint64][]liveResult
-}{entries: map[uint64][]liveResult{}}
+	entries map[[sha256.Size]byte][]liveResult
+}{entries: map[[sha256.Size]byte][]liveResult{}}
 
-func liveKey(snap *metadata.Snapshot) uint64 {
-	h := fnv.New64a()
+func liveKey(snap *metadata.Snapshot) [sha256.Size]byte {
+	h := sha256.New()
 	w := func(parts ...string) {
 		for _, p := range parts {
-			h.Write([]byte(p))
-			h.Write([]byte{0})
+			// Length-prefixed, so no two part lists share an encoding.
+			h.Write([]byte(strconv.Itoa(len(p)) + ":" + p))
 		}
 	}
 	w(snap.Tenant, strconv.FormatBool(snap.MultiCurrency))
@@ -205,15 +206,13 @@ func liveKey(snap *metadata.Snapshot) uint64 {
 			if f.RelationshipName != nil {
 				rel = *f.RelationshipName
 			}
-			w(f.Name, string(f.Kind()), f.Column, rel, strconv.Itoa(f.Scale), strings.Join(f.ReferenceTo, ","))
+			w(f.Name, string(f.Kind()), f.Type, f.Column, rel, strconv.Itoa(f.Scale), strconv.Itoa(f.Precision), strconv.Itoa(len(f.ReferenceTo)), strings.Join(f.ReferenceTo, ","))
 		}
 	}
 	for _, sf := range snap.Stored {
-		w("s", sf.Object, sf.Name, sf.Kind)
-		h.Write(sf.Definition)
-		h.Write([]byte{0})
+		w("s", sf.Object, sf.Name, sf.Kind, string(sf.Definition))
 	}
-	return h.Sum64()
+	return [sha256.Size]byte(h.Sum(nil))
 }
 
 // Live adds every accepted formula definition in snap.Stored to its object.
