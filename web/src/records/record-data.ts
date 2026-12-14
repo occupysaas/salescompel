@@ -2,6 +2,7 @@ import { api, ApiError, type Field, type Description } from '../api.ts';
 import { describe, sobjects, type RelatedList } from './metadata.ts';
 export interface ResolvedRelatedList extends RelatedList { description: Description; columnFields?: Field[] }
 export interface StoredField { name: string; label: string; type: string }
+export interface RollupInfo { name: string; status: 'ready' | 'calculating' | 'failed' }
 export { errorCode } from './errors.ts';
 export async function readableRelated(lists: RelatedList[]): Promise<ResolvedRelatedList[]> {
   if (!lists.length) return [];
