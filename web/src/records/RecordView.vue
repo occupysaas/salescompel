@@ -68,7 +68,7 @@ async function remove() {
       <SalesPath ref="path" v-if="state.object === 'Lead'" mode="lead" :stages="[]" :statuses="state.statuses" :current="String(state.record.Status ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'Status')?.picklistValues" @save="saveStage" />
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" />
-      <ActivityLists v-if="activityParents.includes(state.object)" :key="`activities:${state.reloadKey}`" :object="state.object" :id="state.id" />
+      <ActivityLists v-if="activityParents.includes(state.object)" :key="`activities:${state.reloadKey}`" :object="state.object" :id="state.id" :email="String(state.record.Email ?? '')" />
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
       <NotesAttachmentsList v-if="showNotes" :key="`${state.reloadKey}:notes`" :id="state.id" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h3>{{ t('record.storedHeading') }}</h3><p>{{ t('field.storedHint') }}</p>
