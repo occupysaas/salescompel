@@ -29,6 +29,7 @@ func (t *Tx) ConvertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 }
 
 func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult, error) {
+	ctx = withoutRules(ctx)
 	var result ConvertResult
 	p := t.principal
 	if !p.Perms.System().ConvertLeads {
@@ -163,6 +164,13 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 				return result, err
 			}
 		}
+	}
+	opportunityID := ""
+	if result.OpportunityID != nil {
+		opportunityID = *result.OpportunityID
+	}
+	if err := moveLeadActivities(ctx, t.db, p, id, result.ContactID, opportunityID, result.AccountID); err != nil {
+		return result, err
 	}
 	if err := markConverted(ctx, t.db, p, id, req.ConvertedStatus, result.AccountID, result.ContactID, result.OpportunityID); err != nil {
 		return result, err

@@ -66,7 +66,7 @@ func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatch
 		}
 		entry := CompositeBatchResult{StatusCode: status, Result: body}
 		if api != nil {
-			entry.Result = []*APIError{api}
+			entry.Result = api.List()
 		}
 		if status >= 400 {
 			out.HasErrors = true

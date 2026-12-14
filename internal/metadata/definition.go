@@ -26,11 +26,13 @@ var defaultLength = map[fieldtype.Kind]int{
 // so seeds, schema commands and migrations agree.
 func Complete(f Field) Field {
 	k := f.Options.Kind
-	if !(k == fieldtype.Number && f.Type == "int") {
-		f.Type = k.DescribeType()
-		f.SoapType = k.SoapType()
-	} else {
+	switch {
+	case k == fieldtype.Number && f.Type == "int":
 		f.SoapType = "xsd:int"
+	case k == fieldtype.Text && f.Type == "combobox":
+		f.SoapType = k.SoapType()
+	default:
+		f.Type, f.SoapType = k.DescribeType(), k.SoapType()
 	}
 	if f.Label == "" {
 		f.Label = f.Name
@@ -83,6 +85,9 @@ func DecodeDefinition(raw []byte) (Field, error) {
 	want := k.DescribeType()
 	if k == fieldtype.Number && d.Field.Type == "int" {
 		want = "int"
+	}
+	if k == fieldtype.Text && d.Field.Type == "combobox" {
+		want = "combobox"
 	}
 	if d.Field.Type != want {
 		return Field{}, errors.New("field type does not match its kind")

@@ -8,6 +8,7 @@ import AppModal from '../app/AppModal.vue';
 import { t } from '../i18n';
 import { DashboardEditorState } from './dashboard-state.ts';
 import type { DashboardComponent } from './api.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ id?: string; state?: DashboardEditorState }>();
 const state = reactive(props.state ?? new DashboardEditorState());
 const router = useRouter();
@@ -26,9 +27,9 @@ async function save() { const id = await state.save(); if (id) void router.push(
 <template>
   <AppModal ref="modal" size="full" :title="t('analytics.dashboardEditor')" :dirty="state.dirty" :busy="state.saving" open-on-mount @close="closed">
   <section :aria-busy="state.loading || state.saving">
-    <p v-if="state.loading" role="status">{{ t('state.loading') }}</p>
     <p v-if="state.error" role="alert"><ErrorText :code="state.error" /><button type="button" @click="state.load(id)">{{ t('app.retry') }}</button></p>
-    <form :id="formId" @submit.prevent="save">
+    <LoadingSpinner v-if="state.loading" />
+    <form v-else :id="formId" @submit.prevent="save">
       <fieldset :disabled="locked">
         <legend>{{ t('analytics.definition') }}</legend>
         <label>{{ t('analytics.name') }}<input v-model="state.label" required maxlength="80" /></label>

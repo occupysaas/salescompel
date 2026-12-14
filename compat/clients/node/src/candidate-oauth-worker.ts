@@ -1,7 +1,6 @@
 // Run in a fresh Node process so NODE_EXTRA_CA_CERTS is loaded before JSforce.
 // Credentials and protocol exchanges stay in memory; child output is private.
-// This entry orchestrates the OAuth acceptance motion; helper modules own the
-// HTTP exchanges, provisioning, and Salesforce/JSforce client flows.
+// Helper modules own the public protocol exchanges and client flows.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:http";
@@ -23,6 +22,7 @@ import { reportsFlows } from "./candidate-reports.ts";
 import { searchFlows } from "./candidate-search.ts";
 import { opportunityFlows } from "./candidate-opportunities.ts";
 import { campaignFlows } from "./candidate-campaigns.ts";
+import { activityFlows } from "./candidate-activities.ts";
 import { quoteFlows } from "./candidate-quotes.ts";
 import { metadataFlows } from "./candidate-metadata.ts";
 import { dryRunFlows } from "./candidate-dry-run.ts";
@@ -404,6 +404,7 @@ async function main(c: GateContext) {
     await layoutFlows(c, flows);
     await opportunityFlows(c, { ...flows, sfEnv });
     await campaignFlows(c, { ...flows, sfEnv });
+    await activityFlows(c, flows);
     await quoteFlows(c, { ...flows, sfEnv });
     await metadataFlows(c, { ...flows, sfEnv });
     await dryRunFlows(c, flows);

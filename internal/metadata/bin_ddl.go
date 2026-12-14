@@ -22,10 +22,12 @@ const BinSchema = "sc_bin"
 const recordKeySQL = "tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,id varchar(18) NOT NULL"
 
 // auditColumnsSQL ends every record table. The user columns stay nullable
-// until the write path stamps them.
+// until the write path stamps them. currency_iso_code is the record currency,
+// shown only in multi-currency tenants (0023_multi_currency.sql).
 const auditColumnsSQL = "created_date timestamptz NOT NULL DEFAULT now(),created_by_id varchar(18)," +
 	"last_modified_date timestamptz NOT NULL DEFAULT now(),last_modified_by_id varchar(18)," +
-	"system_modstamp timestamptz NOT NULL DEFAULT now(),is_deleted boolean NOT NULL DEFAULT false CHECK(is_deleted=false)"
+	"system_modstamp timestamptz NOT NULL DEFAULT now(),is_deleted boolean NOT NULL DEFAULT false CHECK(is_deleted=false)," +
+	"currency_iso_code varchar(3)"
 
 // binColumnsSQL are the columns only bin rows carry.
 const binColumnsSQL = "ADD COLUMN deleted_date timestamptz NOT NULL,ADD COLUMN deleted_by_id varchar(18) NOT NULL," +

@@ -347,7 +347,7 @@ export const expected = [
         ]
       : []),
   ]),
-  // Plans 38, 39 and 41: writable standard objects and two read-only objects.
+  // Standard object operations, including the read-only catalogs and history.
   ...[
     "Opportunity",
     "OpportunityContactRole",
@@ -360,6 +360,9 @@ export const expected = [
     "Pricebook2",
     "PricebookEntry",
     "OpportunityLineItem",
+    "Task",
+    "Event",
+    "Note",
     "Campaign",
     "CampaignMemberStatus",
     "CampaignMember",
@@ -376,21 +379,7 @@ export const expected = [
       "get",
       `candidateRead${o}`,
     ],
-    ...([
-      "Opportunity",
-      "OpportunityContactRole",
-      "OpportunityShare",
-      "Lead",
-      "Product2",
-      "Pricebook2",
-      "PricebookEntry",
-      "OpportunityLineItem",
-      "Campaign",
-      "CampaignMemberStatus",
-      "CampaignMember",
-      "Quote",
-      "QuoteLineItem",
-    ].includes(o)
+    ...(!["OpportunityHistory", "OpportunityStage", "LeadStatus"].includes(o)
       ? [
           [`/services/data/v65.0/sobjects/${o}`, "post", `candidateCreate${o}`],
           [

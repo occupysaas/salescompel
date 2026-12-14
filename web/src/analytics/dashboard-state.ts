@@ -40,6 +40,8 @@ export class DashboardState {
     try {
       const dashboard = await this.request(dashboardPath(id)) as Dashboard;
       if (version !== this.version) return;
+      // The layout shows now; each component keeps its own spinner until the run arrives.
+      this.dashboard = dashboard;
       const [result, currency] = await Promise.all([this.request(`${dashboardPath(id)}/run`, 'POST') as Promise<DashboardRun>, this.loadCurrency().catch(() => 'USD')]);
       if (version !== this.version) return;
       this.dashboard = dashboard; this.result = result; this.currency = currency;
@@ -53,7 +55,7 @@ export class DashboardState {
         } catch { /* Component errors come from the run response. */ }
       }));
       if (version === this.version) this.formats = formats;
-    } catch (e) { if (version === this.version) this.error = message(e); }
+    } catch (e) { if (version === this.version) { this.dashboard = null; this.error = message(e); } }
     finally { if (version === this.version) this.loading = false; }
   }
 }

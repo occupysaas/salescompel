@@ -36,6 +36,9 @@ type Result struct {
 	Total         Totals     `json:"total"`
 	Rows          [][]any    `json:"rows"`
 	Truncated     bool       `json:"truncated"`
+	// CurrencyIsoCode is the currency of the currency totals in a
+	// multi-currency tenant: the running user's (Plan 54).
+	CurrencyIsoCode string `json:"currencyIsoCode,omitempty"`
 }
 type RunOptions struct {
 	DetailLimit int
@@ -103,6 +106,7 @@ func Run(ctx context.Context, tx pgx.Tx, exec policy.ExecutionContext, snap meta
 	if e != nil {
 		return Result{}, e
 	}
+	convertTotals(snap, visible, exec.Principal, &out)
 	out.Columns = columns
 	out.HiddenColumns = hidden
 	if opt.TotalsOnly || (d.Format == "Summary" && !d.ShowDetails) {

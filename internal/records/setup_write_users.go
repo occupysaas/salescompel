@@ -55,6 +55,9 @@ func (w setupWriter) createUser(data map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if _, sent := data["DefaultCurrencyIsoCode"]; !sent && w.p.Catalog.MultiCurrency {
+		data["DefaultCurrencyIsoCode"] = UserCurrency(Principal{Catalog: w.p.Catalog}).Code // corporate (D54-16)
+	}
 	if err = Validate(w.p, "User", data, true); err != nil {
 		return "", err
 	}

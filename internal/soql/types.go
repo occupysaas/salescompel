@@ -51,16 +51,24 @@ type BoundValue struct {
 	Func  string // toLabel or a documented date function
 	Label bool   // Func is toLabel
 	Key   string
+	// To is convertCurrency's target currency (the running user's). Corporate
+	// marks a currency value compared or aggregated in the corporate currency:
+	// a prefixed literal's left side, or SUM/AVG/MIN/MAX in a multi-currency
+	// tenant (docs/compat D54-19, D54-20).
+	To        string
+	Corporate bool
 }
 
 // BoundColumn is one SELECT item with its result key.
 type BoundColumn struct {
-	Key   string
-	Path  []PathStep
-	Field metadata.Field
-	Agg   string
-	Label bool
-	Func  string
+	Key       string
+	Path      []PathStep
+	Field     metadata.Field
+	Agg       string
+	Label     bool
+	Func      string
+	To        string
+	Corporate bool
 }
 
 // BoundOrder is one ORDER BY key.

@@ -114,7 +114,7 @@ func dryTenant(t *testing.T, s *Store) Principal {
 	return p
 }
 
-func TestDryRunReadOnly(t *testing.T) {
+func TestDryRunWritesNothing(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 	p := dryTenant(t, s)
@@ -170,12 +170,13 @@ func TestDryRunReadOnly(t *testing.T) {
 		rows.Close()
 		for _, n := range tables {
 			var sum *string
-			if err = tx.QueryRow(ctx, fmt.Sprintf("SELECT md5(string_agg(t::text, '' ORDER BY t::text)) FROM %s t WHERE t.tenant_id=$1", n), p.Tenant).Scan(&sum); err != nil {
+			var count int
+			if err = tx.QueryRow(ctx, fmt.Sprintf("SELECT count(*),md5(string_agg(t::text, '' ORDER BY t::text)) FROM %s t WHERE t.tenant_id=$1", n), p.Tenant).Scan(&count, &sum); err != nil {
 				t.Fatal(n, err)
 			}
 			out[n] = "<empty>"
 			if sum != nil {
-				out[n] = *sum
+				out[n] = fmt.Sprintf("%d %s", count, *sum)
 			}
 		}
 		return out
@@ -186,7 +187,7 @@ func TestDryRunReadOnly(t *testing.T) {
 			t.Fatalf("%s not checksummed; covered %d tables", want, len(before))
 		}
 	}
-	for _, name := range []string{"clean-export", "apex"} {
+	for _, name := range []string{"clean-export", "apex", "validation-rule"} {
 		f := loadDryFixture(t, name)
 		r, err := s.DryRun(ctx, DryRunOptions{Tenant: p.Tenant, Inputs: f.Inputs, Metadata: f.Metadata, Namespace: f.Args.Namespace, Now: time.Unix(0, 0)})
 		if err != nil {

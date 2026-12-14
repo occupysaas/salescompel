@@ -47,6 +47,7 @@ function apiReport() {
 test("every gate except bindings and cleanup is in exactly one group", () => {
   assert.deepEqual(acceptanceGroups, {
     database: ["database"],
+    platform: ["platform"],
     lab: ["lab"],
     web: ["web", "preview"],
     clients: ["jsforce", "python", "cli"],
@@ -155,7 +156,9 @@ test("group selection includes only its members and starts only needed servers",
   assert.deepEqual(scopeGates("full"), gateIDs);
   assert.deepEqual(
     scopeGates("candidate-only"),
-    gateIDs.filter((id) => !["database", "lab", "web", "preview"].includes(id)),
+    gateIDs.filter(
+      (id) => !["database", "platform", "lab", "web", "preview"].includes(id),
+    ),
   );
 });
 test("command --json prints the group ids", async (t) => {

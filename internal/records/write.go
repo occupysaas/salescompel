@@ -82,7 +82,7 @@ func create(ctx context.Context, db database, p Principal, object string, data m
 		return "", err
 	}
 	if metadata.IsSetupObject(o.Name) {
-		return setupWrite(ctx, db, p, "create", o.Name, "", data)
+		return setupWrite(withoutRules(ctx), db, p, "create", o.Name, "", data)
 	}
 	caller := data
 	data = maps.Clone(data)
@@ -118,6 +118,9 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 		return "", err
 	}
 	hidden := defaultsFor(p, o, data)
+	if extra, err = createCurrency(ctx, db, p, o, data, extra); err != nil {
+		return "", err
+	}
 	if err := Validate(p, object, data, true); err != nil {
 		return "", err
 	}
@@ -150,6 +153,9 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	}
 	cols, values, casts, err := columns(p, object, data)
 	if err != nil {
+		return "", err
+	}
+	if err := enforceWrite(ctx, db, p, o, "", nil, data, extra); err != nil {
 		return "", err
 	}
 	numbers, err := allocateAutoNumbers(ctx, db, p, object, time.Now())
@@ -192,7 +198,7 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 		return err
 	}
 	if metadata.IsSetupObject(o.Name) {
-		_, err = setupWrite(ctx, db, p, "update", o.Name, id, data)
+		_, err = setupWrite(withoutRules(ctx), db, p, "update", o.Name, id, data)
 		return err
 	}
 	if _, ok := metadata.BlobField(o.Name); ok {
@@ -214,6 +220,10 @@ func update(ctx context.Context, db database, p Principal, object, id string, da
 
 // updateRecord changes one row; extra is as for insertRecord.
 func updateRecord(ctx context.Context, db database, p Principal, object, id string, data map[string]any, extra map[string]any) error {
+	return updateRecordFrom(ctx, db, p, object, id, data, extra, nil)
+}
+
+func updateRecordFrom(ctx context.Context, db database, p Principal, object, id string, data map[string]any, extra, before map[string]any) error {
 	var err error
 	id, err = normalizeID(p, object, id)
 	if err != nil {
@@ -241,8 +251,15 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err := checkLookups(ctx, db, p, object, data); err != nil {
 		return err
 	}
+	o, err := p.Catalog.Object(object)
+	if err != nil {
+		return err
+	}
+	if err := updateCurrency(ctx, db, p, o, id, data); err != nil {
+		return err
+	}
 	var stamps []string
-	if o, e := p.Catalog.Object(object); e == nil && metadata.Recyclable(o) {
+	if metadata.Recyclable(o) {
 		user, e := auditUser(ctx, db, p)
 		if e != nil {
 			return e
@@ -258,8 +275,11 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 		return err
 	}
 	// After access and validation, before the write: the same order for every
-	// object (D30-23). The row lock is the UPDATE's own.
+	// object (D30-23). With active rules, enforceWrite takes the same FOR NO KEY UPDATE lock first.
 	if err = runPrecondition(ctx, db, p, object, id); err != nil {
+		return err
+	}
+	if err = enforceWrite(ctx, db, p, o, id, before, data, extra); err != nil {
 		return err
 	}
 	cols, values, casts = appendExtra(cols, values, casts, extra)

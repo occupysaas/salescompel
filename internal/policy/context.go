@@ -15,14 +15,19 @@ import (
 type Principal struct {
 	Tenant, User, Role, Username, Scope string
 	ProfileID                           string
-	Perms                               Permissions        `json:"-"`
-	Location                            *time.Location     `json:"-"`
-	Catalog                             *metadata.Snapshot `json:"-"`
+	Perms                               Permissions    `json:"-"`
+	Location                            *time.Location `json:"-"`
+	// Currency is the user's DefaultCurrencyIsoCode in a multi-currency
+	// tenant (Plan 54); empty means the corporate currency.
+	Currency string             `json:"-"`
+	Catalog  *metadata.Snapshot `json:"-"`
 	// Sharing holds the org-wide defaults (Plan 34); nil means defaults.
 	Sharing *Sharing `json:"-"`
 	// Load is data-load mode (Plan 45): internal/records relaxes the rules
 	// a migration needs. Only internal/load sets it; no request can.
 	Load bool `json:"-"`
+	// LoadValidationRules opts a data load into record validation rules.
+	LoadValidationRules bool `json:"-"`
 }
 type ExecutionContext struct {
 	Principal                              Principal

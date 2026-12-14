@@ -49,7 +49,7 @@ func (w setupWriter) uniqueSetName(data map[string]any, id string) error {
 	if !ok {
 		return nil
 	}
-	return w.duplicate("SELECT id FROM sc_setup.permission_sets WHERE tenant_id=$1 AND lower(name)=lower($2) AND id<>$3", name, id)
+	return w.duplicate("SELECT id FROM sc_setup.permission_sets WHERE tenant_id=$1 AND lower(name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) AND id<>$3", name, id)
 }
 
 // grantObject resolves a grant's SobjectType. Unknown names and the setup

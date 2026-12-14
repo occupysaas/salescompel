@@ -11,6 +11,7 @@ import { renderToString } from 'vue/server-renderer';
 const PARENT = '001000000000001AAA';
 const query = async (path: string) => {
   const q = decodeURIComponent(path.replace('query?q=', ''));
+  if (q.includes('FROM Note WHERE')) return { records: [{ Id: '002000000000001AAA', Title: 'Classic memo', Owner: { Name: 'Di' }, LastModifiedDate: '2025-12-01' }] };
   if (q.includes('FROM Attachment')) return { records: [{ Id: '00P000000000001AAA', Name: 'logo.png', ContentType: 'image/png', BodyLength: 1536, Owner: { Name: 'Ada' }, LastModifiedDate: '2026-01-03T10:00:00.000+0000' }] };
   if (q.includes('FROM ContentDocumentLink')) return { records: [{ ContentDocumentId: '069000000000001AAA' }, { ContentDocumentId: '069000000000002AAA' }] };
   assert.match(q, /FROM ContentDocument WHERE Id IN \('069000000000001AAA','069000000000002AAA'\)/);
@@ -28,8 +29,8 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     const fetched: string[] = [];
     const state = new NotesState(query, async (path: string) => { fetched.push(path); return new Blob(['<script>x</script> hello']); });
     await state.open(PARENT);
-    assert.equal(state.error, ''); assert.equal(state.items.length, 3);
-    assert.deepEqual(state.items.map((i: { kind: string }) => i.kind), ['attachment', 'file', 'note']);
+    assert.equal(state.error, ''); assert.equal(state.items.length, 4);
+    assert.deepEqual(state.items.map((i: { kind: string }) => i.kind), ['attachment', 'file', 'note', 'classic']);
     assert.equal(formatSize(1536), '1.5 KB'); assert.equal(formatSize(2097152), '2 MB'); assert.equal(formatSize(20), '20 B');
     for (const code of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       const messages = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
@@ -39,11 +40,14 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     i18n.global.locale.value = 'en_US';
     const render = async (s: object) => renderToString(createSSRApp({ render: () => h(List, { id: PARENT, state: s }) }).use(i18n));
     const html = await render(state);
-    assert.equal(html.match(/<tr>/g)?.length, 4);
+    assert.equal(html.match(/<tr>/g)?.length, 5);
+    assert.equal(state.items[3].modified, '2025-12-01');
+    assert.match(html, /href="#\/r\/Note\/002000000000001AAA"/);
+    assert.match(html, /Classic memo/);
     assert.match(html, /href="\/services\/data\/v65\.0\/sobjects\/Attachment\/00P000000000001AAA\/Body"/);
     assert.match(html, /href="\/services\/data\/v65\.0\/sobjects\/ContentVersion\/068000000000001AAA\/VersionData"/);
     assert.match(html, /1\.5 KB/); assert.match(html, /2 MB/); assert.match(html, /20 B/);
-    for (const owner of ['Ada', 'Bo', 'Cy']) assert.ok(html.includes(owner));
+    for (const owner of ['Ada', 'Bo', 'Cy', 'Di']) assert.ok(html.includes(owner));
     assert.match(html, /Notes &amp; Attachments/); assert.doesNotMatch(html, /<b>notes<\/b>/);
     // Clicking the note loads its text and opens the dialog; the text is never markup.
     await state.openNote(state.items[2]);
@@ -66,7 +70,14 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     // A failed download shows inline and leaves the list and its error alone.
     const dl = new NotesState(query, async () => { throw new Error('x'); });
     await dl.open(PARENT); await dl.download(dl.items[0]);
-    assert.equal(dl.error, ''); assert.ok(dl.downloadError); assert.equal(dl.items.length, 3);
+    assert.equal(dl.error, ''); assert.ok(dl.downloadError); assert.equal(dl.items.length, 4);
+    const restricted = new NotesState(async (path: string) => {
+      if (decodeURIComponent(path).includes('FROM Note WHERE')) throw new Error('INVALID_TYPE');
+      return query(path);
+    });
+    await restricted.open(PARENT);
+    assert.equal(restricted.error, '');
+    assert.deepEqual(restricted.items.map((item: { kind: string }) => item.kind), ['attachment', 'file', 'note']);
     // Empty state.
     const empty = new NotesState(async () => ({ records: [] }), async () => new Blob([]));
     await empty.open(PARENT);

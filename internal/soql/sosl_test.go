@@ -14,12 +14,12 @@ func TestParseSearch(t *testing.T) {
 	if q.Terms != "acme*" || q.In != "NAME" || len(q.Returning) != 2 || *q.Limit != 20 || string(a.From) != "Account" || len(a.Select) != 2 || a.Where == nil || *a.Limit != 5 || *a.Offset != 2 || !a.OrderBy[0].Desc || a.OrderBy[0].Nulls != NullLast {
 		t.Fatalf("%+v %+v", q, a)
 	}
-	for _, text := range []string{`FIND {acme}`, `find {acme\}corp} in all fields`, `FIND {acme} WITH SNIPPET WITH HIGHLIGHT`, `FIND {acme} RETURNING Account(Name ORDER BY Name NULLS FIRST) WITH SNIPPET LIMIT 10`} {
+	for _, text := range []string{`FIND {acme}`, `find {acme\}corp} in all fields`, `FIND {acme} WITH SNIPPET WITH HIGHLIGHT`, `FIND {acme} RETURNING Account(Name ORDER BY Name NULLS FIRST) WITH SNIPPET LIMIT 10`, `FIND {acme} RETURNING Opportunity(Name, convertCurrency(Amount) Converted, convertCurrency(Amount))`} {
 		if _, e := ParseSearch(text); e != nil {
 			t.Errorf("%s: %v", text, e)
 		}
 	}
-	for _, clause := range []string{"WITH DIVISION", "WITH DATA CATEGORY", "WITH NETWORK", "WITH PricebookId", "WITH METADATA", "WITH SPELL_CORRECTION", "USING ListView", "UPDATE TRACKING", "UPDATE VIEWSTAT", "IN SIDEBAR FIELDS", "toLabel(", "convertCurrency(", "FORMAT("} {
+	for _, clause := range []string{"WITH DIVISION", "WITH DATA CATEGORY", "WITH NETWORK", "WITH PricebookId", "WITH METADATA", "WITH SPELL_CORRECTION", "USING ListView", "UPDATE TRACKING", "UPDATE VIEWSTAT", "IN SIDEBAR FIELDS", "toLabel(", "FORMAT("} {
 		_, e := ParseSearch("FIND {privatephrase} RETURNING Account(Name) " + clause)
 		name := strings.TrimSuffix(clause, "(")
 		if e == nil || !strings.Contains(e.Error(), "MALFORMED_SEARCH") || !strings.Contains(e.Error(), name) || strings.Contains(e.Error(), "privatephrase") {

@@ -113,6 +113,15 @@ func (s *Store) SetCurrency(ctx context.Context, tenant, code string) error {
 	return metadata.SetCurrency(ctx, s.pool, tenant, code)
 }
 
+// EnableMultiCurrency turns on multiple currencies for a tenant (Plan 54,
+// operator store only). It can't be undone.
+func (s *Store) EnableMultiCurrency(ctx context.Context, tenant string) error {
+	if tenant == "" {
+		return errors.New("tenant required")
+	}
+	return metadata.EnableMultiCurrency(ctx, s.pool, tenant)
+}
+
 // SetOrgDefaults changes a tenant's default time zone, locale and language
 // (operator store only).
 func (s *Store) SetOrgDefaults(ctx context.Context, tenant string, d metadata.OrgDefaults) error {

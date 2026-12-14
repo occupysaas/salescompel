@@ -17,17 +17,33 @@
     },
     "group": {
       "type": "string",
-      "enum": ["database", "lab", "web", "clients", "api", "browser"]
+      "enum": [
+        "database",
+        "platform",
+        "lab",
+        "web",
+        "clients",
+        "api",
+        "browser"
+      ]
     },
     "groups": {
       "type": "array",
-      "maxItems": 6,
+      "maxItems": 7,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "group": {
-            "enum": ["database", "lab", "web", "clients", "api", "browser"]
+            "enum": [
+              "database",
+              "platform",
+              "lab",
+              "web",
+              "clients",
+              "api",
+              "browser"
+            ]
           },
           "runId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
           "outcome": { "enum": ["passed", "failed", "blocked"] }
@@ -105,6 +121,7 @@
             "enum": [
               "bindings",
               "database",
+              "platform",
               "lab",
               "web",
               "jsforce",
@@ -259,6 +276,7 @@
             "enum": [
               "bindings",
               "database",
+              "platform",
               "lab",
               "web",
               "jsforce",

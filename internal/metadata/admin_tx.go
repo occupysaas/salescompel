@@ -288,6 +288,7 @@ func createStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, 
 	return out, nil
 }
 
+// DeleteFieldTx: callers that delete in production must call validation.GuardFieldDelete first (Plan 62).
 func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string) error {
 	snapshot, e := Load(ctx, tx, tenant)
 	if e != nil {
@@ -322,6 +323,7 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	return nil
 }
 
+// DeleteObjectTx: callers that delete in production must call validation.GuardObjectDelete first (Plan 62).
 func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error {
 	snapshot, e := Load(ctx, tx, tenant)
 	if e != nil {

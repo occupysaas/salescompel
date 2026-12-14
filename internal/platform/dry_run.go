@@ -63,13 +63,23 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	}
 	metadataGiven := len(data) > 0 || invalid != ""
 
-	snap, check, err := s.dryRunRead(ctx, o.Tenant, rest, invalid, len(data) > 0)
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return dryrun.Report{}, err
 	}
-	// The transaction is closed: everything below reads the inputs and the
-	// in-memory snapshot and check result only.
+	defer tx.Rollback(ctx)
+	snap, check, err := s.dryRunRead(ctx, tx, o.Tenant, rest, invalid, len(data) > 0)
+	if err != nil {
+		return dryrun.Report{}, err
+	}
 	view := dryrun.ClassifyMetadata(check, code, namespace, recordsExist(in))
+	target := dryrun.Target{Catalog: snap, Meta: view}
+	if err := target.EvaluateRules(ctx, tx, in, o.Now); err != nil {
+		return dryrun.Report{}, err
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		return dryrun.Report{}, err
+	}
 	items := append([]dryrun.Item{}, view.Items...)
 	items = append(items, dryrun.ClassifyData(in, dryrun.Target{Catalog: snap, Meta: view}, metadataGiven)...)
 	items = append(items, dryrun.ClassifyFiles(in)...)
@@ -77,16 +87,10 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	return dryrun.Build(items, dryrun.Meta{Now: o.Now, Version: o.Version, Commit: o.Commit, Tenant: o.Tenant, Inputs: in.Sources, MetadataGiven: metadataGiven}), nil
 }
 
-// dryRunRead loads the tenant's catalog and checks the metadata in one
-// read-only transaction, which it rolls back before returning, so the long
-// data scan that follows holds no snapshot open.
-func (s *Store) dryRunRead(ctx context.Context, tenant string, rest []byte, invalid string, haveData bool) (metadata.Snapshot, metadeploy.CheckResult, error) {
+// dryRunRead loads the catalog and checks the metadata in the caller’s read-only transaction.
+func (s *Store) dryRunRead(ctx context.Context, tx pgx.Tx, tenant string, rest []byte, invalid string, haveData bool) (metadata.Snapshot, metadeploy.CheckResult, error) {
 	check := metadeploy.CheckResult{ErrorMessage: invalid}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return metadata.Snapshot{}, check, err
-	}
-	defer tx.Rollback(ctx)
+	var err error
 	if _, err = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
 		return metadata.Snapshot{}, check, err
 	}

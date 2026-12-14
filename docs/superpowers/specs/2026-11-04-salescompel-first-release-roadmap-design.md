@@ -231,11 +231,15 @@ Implementation record, 2026-12-08: Plan 47 adds `salescompel extract`. It signs 
 
 **Must ship:** Plans 25–50.
 
+Implementation record, 2026-12-12: Plan 40 adds Tasks, Events and classic Notes, parent-based sharing, one-hop polymorphic SOQL, activity cascades and lead conversion. Record pages support logging calls, scheduling events and viewing activity history. Implemented on `plan-40-activities-notes`, pending CI. [Decisions, gaps and evidence](../../compat/plan-40-activities-notes.md).
+
 **If ready, never waited for:** Composite Graph and Batch; outbound email from activities; quotes; multi-currency; more complete translations in existing catalogs.
 
 Implementation record, 2026-12-11: Plan 51 adds Composite Graph (`composite/graph`: up to 75 graphs and 500 nodes, each graph all or nothing in its own savepoint, later graphs halted after the 15th failure) and Composite Batch (`composite/batch`: up to 25 independent subrequests with `haltOnError`, one savepoint each), on Plan 31's planner and executor. Every node and subrequest takes the single-call record path, permissions and sharing; a Graph counts as one API request and a Batch as one per subrequest. Contributed by @dneidig (#72). Full acceptance passed in CI ([run 48708411401](https://github.com/occupysaas/salescompel/actions/runs/48708411401)). [Decisions, gaps and sources](../../compat/plan-51-composite-graph-batch.md).
 
 Implementation record, 2026-12-06: Plan 53 adds quotes, discounted quote lines, totals and bidirectional opportunity product sync. The app’s New Quote action copies opportunity products. API quote creation starts with an empty line list. Full acceptance passed in CI ([run 47746471668](https://github.com/occupysaas/salescompel/actions/runs/47746471668)). [Guide, decisions, gaps and evidence](../../compat/plan-53-quotes.md).
+
+Implementation record, 2026-12-11: Plan 54 adds multi-currency, enabled per tenant with `salescompel currency enable` (irreversible). It adds CurrencyType, record and user currencies, parent-currency rules for products and quotes, conversion on currency change, `convertCurrency()` in SOQL and SOSL, ISO-prefixed literals, corporate-currency aggregates, and report totals in the viewer's currency. The setup page, a layout currency picker and client acceptance steps are open gaps. Contributed by @product-manager2 (#70); merged before its last database CI run finished, and the next CI run on main confirms it. [Guide, decisions, gaps and evidence](../../compat/plan-54-multi-currency.md).
 
 Implementation record, 2026-12-10: Plan 55 fills the German, French, Brazilian Portuguese and Hebrew catalogs so each has every en_US key, makes object terms consistent within each language, and marks the four languages complete so the existing validator and a new web test fail on a missing key. No fluent speaker has reviewed the strings yet. [Observation, decisions and gaps](../../compat/plan-55-translations.md).
 
@@ -256,13 +260,13 @@ Implementation record, 2026-12-11: Plan 59 localizes the app's error messages. A
 
 ## 5. After the first release
 
-This is the starting order, adjusted using blocker counts that people share from their dry-run reports. The first release adds no telemetry. Numbers are assigned when each is scheduled.
+This is the starting order, adjusted using blocker counts that people share from their dry-run reports and votes on each item's `roadmap-vote` issue ([how demand sets the order](../../plans/2026-12-12-parity-roadmap-and-estimates.md#how-demand-sets-the-order)). The first release adds no telemetry. Numbers are assigned when each is scheduled. Budgets and calendar estimates for these items are in the [parity roadmap and estimates](../../plans/2026-12-12-parity-roadmap-and-estimates.md).
 
 | Order | Work | Why here |
 | --- | --- | --- |
 | 1 | Formulas, validation rules, rollups | Likely to unlock the most existing orgs for the least work. Also a dependency for Flow and Apex. |
 | 2 | Common Flow: order of execution, record-triggered automation | Flow is available below Enterprise, so it affects small orgs. Resume Plan 20 first. |
-| 3 | Remaining Flow, approvals, legacy Workflow Rules and Process Builder, assignment and escalation rules | The rest of declarative automation |
+| 3 | Remaining Flow, approvals, legacy Workflow Rules and Process Builder, assignment rules | The rest of declarative automation. Escalation rules moved to item 14 on 2026-12-12, because they need Case. |
 | 4 | Multi-currency, Person Accounts, email sending and deliverability, forecasting, territories | Sales features that some orgs need, if not already shipped |
 | 5 | Deltas and cutover rehearsal | Needed for live migrations of busy orgs |
 | 6 | Apex | Largest technical uncertainty. Plan 19 is the starting point. |
@@ -272,10 +276,11 @@ This is the starting order, adjusted using blocker counts that people share from
 | 10 | Development lifecycle: source tracking, scratch orgs, sandboxes, packages | CLI and team workflows |
 | 11 | LWC, Aura, Visualforce, managed packages | Plans 21–22 are the starting point. Real-package execution remains unproven. |
 | 12 | CLI matrix: installer and Docker channels, plugin runner, routing proxy | Build the proxy sooner if a pinned client hardcodes a host |
+| 12a | Third-party clients as black-box acceptance clients, starting with Jetstream | Real admin tools exercise describe, queries, loads and metadata the way people do. Its OAuth and Metadata API prerequisites (Plans 26, 35) have merged, so it can start right after the first release. [Details](../../plans/2026-12-12-parity-roadmap-and-estimates.md#third-party-clients-new-roadmap-item) |
 | 13 | Full M1R archive, full M0 profile, M9 certification | Certification against a named profile, with all original gates |
-| 14 | M10 tracks: Service Cloud and others | Each with its own inventory |
+| 14 | M10 tracks: Service Cloud and others | Each with its own inventory. Includes Case escalation and assignment rules (moved from item 3). |
 
-**Parked now:** Plan 20 keeps its number, design and plan, and is not executed until item 2.
+**Scheduled early (2026-12-12):** items 1–3 are Plans 60–77 in [the parallel paths](../../paths/README.md), by maintainer decision ahead of the first release, which they never hold up. Plan 20's design is the starting point for Plan 67.
 
 **Not planned:** a SalesCompel-specific CLI plugin as a substitute for compatibility; proxying to real Salesforce; paid tiers.
 
@@ -342,6 +347,6 @@ Automation is deferred, not ignored. Plans 27 and 29–33 must keep these seams,
 ## 10. Maintainer decisions (2026-11-04)
 
 1. **Version label:** the first release is a `0.x` early preview, not `1.0`. Far more of the product is still missing than at zeroauthy's 1.0.
-2. **Branch policy:** the rule that all work stays on `main` until M0–M10 finish is replaced. Direct work on `main` continues until Plan 49 adds the release branch. From then on, publishing happens only from that branch. How day-to-day work reaches `main` after that is settled in Plan 49.
+2. **Branch policy.** Plan 49 is implemented on `plan-49-release-pipeline`, pending CI and merge. Once it merges, code reaches `main` only through a PR that passes `gate`. The maintainer may push docs-only changes directly. Publish from `release` or a `release/**` patch branch with maintainer approval. The first release waits for Plans 48 and 50.
 3. **Older roadmaps:** both older roadmaps and the README point to this document for the current order of work.
 4. **Optional items and later work (2026-12-05):** the "if ready, never waited for" items in §4 are open to contributors now, as Plans 51–55 in [docs/paths](../../paths/README.md). Formulas, Flow and the rest of §5 stay after the first `0.x` release.

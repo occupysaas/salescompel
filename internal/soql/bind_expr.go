@@ -95,6 +95,14 @@ func (b *binder) bindCompare(c *Compare, obj metadata.Object, ctx *bindCtx) (Bou
 		}
 		return &BoundCmp{Left: left, Op: op, Right: right}, nil
 	}
+	if c.Right.Kind == LitCurrency {
+		right, err := b.currencyParam(left, c.Right)
+		if err != nil {
+			return nil, err
+		}
+		left.Corporate = true
+		return &BoundCmp{Left: left, Op: op, Right: right}, nil
+	}
 	right, err := b.typeLiteral(fieldOwner(obj, left), left.Field, c.Right)
 	if err != nil {
 		return nil, err
@@ -199,12 +207,30 @@ func (b *binder) bindIn(in *In, obj metadata.Object, ctx *bindCtx) (BoundExpr, e
 		}
 	}
 	vals := make([]Param, 0, len(in.Values))
+	prefixed := 0
 	for _, lit := range in.Values {
-		p, err := b.typeLiteral(owner, left.Field, lit)
+		if lit.Kind == LitCurrency {
+			prefixed++
+		}
+	}
+	if prefixed > 0 && prefixed < len(in.Values) {
+		return nil, malformed("an IN list can't mix currency-prefixed and plain values")
+	}
+	for _, lit := range in.Values {
+		var p Param
+		var err error
+		if prefixed > 0 {
+			p, err = b.currencyParam(left, lit)
+		} else {
+			p, err = b.typeLiteral(owner, left.Field, lit)
+		}
 		if err != nil {
 			return nil, err
 		}
 		vals = append(vals, p)
+	}
+	if prefixed > 0 {
+		left.Corporate = true
 	}
 	return &BoundIn{Left: left, Not: in.Not, Values: vals}, nil
 }
@@ -359,6 +385,8 @@ func (b *binder) typeLiteral(owner metadata.Object, f metadata.Field, lit Litera
 	// spec: soql-03
 	k := f.Kind()
 	switch lit.Kind {
+	case LitCurrency:
+		return Param{}, malformed("a currency-prefixed value is only valid in a comparison with a currency field")
 	case LitNull:
 		return Param{Value: nil}, nil
 	case LitBool:
@@ -433,68 +461,4 @@ func (b *binder) idParam(owner metadata.Object, f metadata.Field, input string) 
 		return Param{}, contract.FieldProblem("INVALID_QUERY_FILTER_OPERATOR", "Invalid ID filter", f.Name)
 	}
 	return Param{Value: id, Cast: "text"}, nil
-}
-
-// filterValue binds a WHERE or HAVING operand. Aggregates are refused outside
-// HAVING so the compiler never sees one in WHERE. spec: soql-03
-func (b *binder) filterValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (BoundValue, error) {
-	left, err := b.resolveValue(v, obj, ctx)
-	if err != nil {
-		return BoundValue{}, err
-	}
-	if left.Agg != "" && !ctx.having {
-		return BoundValue{}, malformed("aggregates are not allowed in WHERE")
-	}
-	return left, nil
-}
-
-// resolveValue binds a group/having/order operand without assigning select keys.
-func (b *binder) resolveValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (BoundValue, error) {
-	switch t := v.(type) {
-	case *FieldRef:
-		path, f, err := b.resolveFilterPath(obj, t.Path)
-		if err != nil {
-			return BoundValue{}, err
-		}
-		return BoundValue{Path: path, Field: f, Key: f.Name}, nil
-	case *Aggregate:
-		fn := strings.ToUpper(t.Func)
-		var path []PathStep
-		var f metadata.Field
-		if t.Arg != nil {
-			p, fl, err := b.resolveFilterPath(obj, t.Arg.Path)
-			if err != nil {
-				return BoundValue{}, err
-			}
-			path, f = p, fl
-			if err := checkAggKind(fn, f); err != nil {
-				return BoundValue{}, err
-			}
-		} else if fn != "COUNT" {
-			return BoundValue{}, malformed("expected field argument for " + fn)
-		}
-		return BoundValue{Path: path, Field: f, Agg: fn}, nil
-	case *Call:
-		path, f, fn, label, err := b.callArg(obj, t)
-		if err != nil {
-			return BoundValue{}, err
-		}
-		return BoundValue{Path: path, Field: f, Func: fn, Label: label}, nil
-	}
-	return BoundValue{}, malformed("expected field or function")
-}
-
-// bindOrderValue resolves an ORDER BY key. Unqualified names resolve against
-// the object's fields first, then select aliases.
-// spec: soql-05
-func (b *binder) bindOrderValue(v ValueExpr, obj metadata.Object, ctx *bindCtx) (BoundValue, error) {
-	if ref, ok := v.(*FieldRef); ok && len(ref.Path) == 1 {
-		if _, err := b.snap.Field(obj.Name, ref.Path[0]); err == nil {
-			return b.resolveValue(v, obj, ctx)
-		}
-		if av, ok := ctx.aliases[strings.ToLower(ref.Path[0])]; ok {
-			return av, nil
-		}
-	}
-	return b.resolveValue(v, obj, ctx)
 }

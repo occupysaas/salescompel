@@ -40,8 +40,8 @@ test("application acceptance requires every locale, security check and accessibi
 
 test("acceptance database tests serialize packages", async () => {
   const { databaseTestArgs } =
-    await import("../src/candidate-acceptance-run.ts");
-  const args = databaseTestArgs();
+    await import("../src/candidate-acceptance-database.ts");
+  const args = databaseTestArgs(["."]);
   assert.equal(args[args.indexOf("-p") + 1], "1");
 });
 

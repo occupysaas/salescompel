@@ -5,6 +5,8 @@ export class ApiError extends Error {
   code: string;
   fields: string[];
   filterIndex?: number;
+  /** Formula problems from candidate/validationRules ({message, problems} bodies). */
+  problems?: { message: string; line: number; col: number }[];
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
     this.name = "ApiError";
@@ -89,10 +91,16 @@ export async function api<T>(
         let fields: string[] = [];
         let filterIndex: number | undefined;
         let reportMessage: string | undefined;
+        let problems: ApiError['problems'];
         try {
           const errors = await response.json();
+          // Validation rule saves and tests answer a formula error with {message, problems}.
+          if (/^candidate\/validationRules(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.message === 'string') {
+            code = 'INVALID_FORMULA'; reportMessage = errors.message;
+            problems = Array.isArray(errors.problems) ? errors.problems : [];
+          }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           if (path === 'sobjects/CampaignMember' && method === 'POST' && code === 'DUPLICATE_VALUE' && errors[0]?.message === 'Already a campaign member.') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
           // Other routes can include private values; their raw messages stay here.
@@ -103,6 +111,7 @@ export async function api<T>(
         } catch {}
         const error = new ApiError(response.status, code, fields, filterIndex);
         if (reportMessage) error.message = reportMessage;
+        if (problems) error.problems = problems;
         throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;

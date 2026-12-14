@@ -2,6 +2,8 @@ package records
 
 import "context"
 
+// Opportunity amounts are converted into each campaign's currency in a
+// multi-currency tenant (D54-15); without currencies the factor is 1.
 // Acquire all campaign locks last, in id order. The separate UPDATE takes a
 // fresh READ COMMITTED snapshot after any competing writer commits.
 func recountCampaigns(ctx context.Context, db database, p Principal, ids ...string) error {
@@ -24,8 +26,12 @@ func recountCampaigns(ctx context.Context, db database, p Principal, ids ...stri
  FROM public.campaign_members m LEFT JOIN public.leads l ON l.tenant_id=m.tenant_id AND l.id=m.lead_id
  WHERE m.tenant_id=c.tenant_id AND m.campaign_id=c.id),
  (number_of_opportunities, number_of_won_opportunities, amount_all_opportunities, amount_won_opportunities)=
- (SELECT count(*),count(*) FILTER (WHERE is_won),coalesce(sum(amount),0),coalesce(sum(amount) FILTER (WHERE is_won),0)
- FROM public.opportunities WHERE tenant_id=c.tenant_id AND campaign_id=c.id),
+ (SELECT count(*),count(*) FILTER (WHERE o.is_won),coalesce(sum(o.amount*coalesce(cr.conversion_rate,1)/coalesce(r.conversion_rate,1)),0),
+  coalesce(sum(o.amount*coalesce(cr.conversion_rate,1)/coalesce(r.conversion_rate,1)) FILTER (WHERE o.is_won),0)
+ FROM public.opportunities o
+ LEFT JOIN sc_setup.currency_types r ON r.tenant_id=o.tenant_id AND r.iso_code=o.currency_iso_code
+ LEFT JOIN sc_setup.currency_types cr ON cr.tenant_id=c.tenant_id AND cr.iso_code=c.currency_iso_code
+ WHERE o.tenant_id=c.tenant_id AND o.campaign_id=c.id),
  system_modstamp=now()
  WHERE c.tenant_id=$1 AND c.id=ANY($2)`, p.Tenant, campaigns)
 	return dbError(err)

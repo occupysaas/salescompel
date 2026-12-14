@@ -4,6 +4,7 @@ import { filePolicy } from "./candidate-openapi-files.ts";
 import { bulkPolicy } from "./candidate-openapi-bulk.ts";
 import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
+import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -153,6 +154,7 @@ export function operationPolicy(
   if (
     candidateListViewSource(path, id) ||
     candidateAnalyticsSource(path, id) ||
+    candidateValidationRuleSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
@@ -163,6 +165,12 @@ export function operationPolicy(
     )
   ) {
     if (source !== "documented") throw 0;
+  } else if (
+    /^\/services\/data\/v65\.0\/sobjects\/(?:Task|Event|Note)(?:\/describe|\/\{recordId\})?$/.test(
+      path,
+    )
+  ) {
+    if (source !== "docs/compat/plan-40-activities-notes.md") throw 0;
   } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
       path,

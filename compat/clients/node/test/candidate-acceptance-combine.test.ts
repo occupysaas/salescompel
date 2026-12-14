@@ -50,10 +50,10 @@ function passingGroup(group: GroupID, revision = "a".repeat(40)) {
   r.evidence = [{ gate: groupGates(group)[1], sha256: "f".repeat(64) }];
   return aggregateReport(r);
 }
-const sixGroups = () => groupIDs.map((g) => passingGroup(g));
+const allGroups = () => groupIDs.map((g) => passingGroup(g));
 
-test("six passing groups combine to a passed, eligible full report", () => {
-  const inputs = sixGroups();
+test("all passing groups combine to a passed, eligible full report", () => {
+  const inputs = allGroups();
   inputs[1].startedAt = "2026-12-02T09:59:00.000Z";
   inputs[2].finishedAt = "2026-12-02T10:02:00.000Z";
   const before = structuredClone(inputs);
@@ -85,7 +85,7 @@ test("six passing groups combine to a passed, eligible full report", () => {
 test("a missing group yields blocked with that group's gates not-run", () => {
   for (const missing of groupIDs) {
     const r = combineGroupReports(
-      sixGroups().filter((i) => i.group !== missing),
+      allGroups().filter((i) => i.group !== missing),
     );
     assert.equal(r.outcome, "blocked");
     assert.equal(r.acceptanceEligible, false);
@@ -153,7 +153,7 @@ test("source, cleanliness, tools, binary and asset mismatches are rejected", () 
 });
 
 test("tools equality ignores object key order", () => {
-  const inputs = sixGroups();
+  const inputs = allGroups();
   inputs[1].bindings.tools = { go: "go1.25.0", node: "v24.0.0" };
   assert.equal(combineGroupReports(inputs).outcome, "passed");
 });
@@ -175,9 +175,12 @@ test("invalid reports, unknown groups and non-group scopes are rejected", () => 
 });
 
 test("a failed gate in one group makes the combined outcome failed", () => {
-  const inputs = sixGroups();
-  inputs[4].gates.find((g) => g.id === "oauth")!.outcome = "failed";
-  inputs[4] = aggregateReport(inputs[4]);
+  const inputs = allGroups();
+  inputs[groupIDs.indexOf("api")].gates.find((g) => g.id === "oauth")!.outcome =
+    "failed";
+  inputs[groupIDs.indexOf("api")] = aggregateReport(
+    inputs[groupIDs.indexOf("api")],
+  );
   const r = combineGroupReports(inputs);
   assert.equal(r.outcome, "failed");
   assert.equal(r.acceptanceEligible, false);
@@ -185,11 +188,14 @@ test("a failed gate in one group makes the combined outcome failed", () => {
 });
 
 test("only the owning group's results supply a gate", () => {
-  const inputs = sixGroups();
+  const inputs = allGroups();
   inputs[0].gates.find((g) => g.id === "oauth")!.outcome = "failed";
   assert.equal(combineGroupReports(inputs).outcome, "passed");
-  inputs[4].gates.find((g) => g.id === "oauth")!.outcome = "not-run";
-  inputs[4] = aggregateReport(inputs[4]);
+  inputs[groupIDs.indexOf("api")].gates.find((g) => g.id === "oauth")!.outcome =
+    "not-run";
+  inputs[groupIDs.indexOf("api")] = aggregateReport(
+    inputs[groupIDs.indexOf("api")],
+  );
   const r = combineGroupReports(inputs);
   assert.equal(r.outcome, "blocked");
   assert.equal(r.gates.find((g) => g.id === "oauth")!.outcome, "not-run");
@@ -198,7 +204,7 @@ test("only the owning group's results supply a gate", () => {
 test("bindings and cleanup pass only when every input passes them", () => {
   for (const id of ["bindings", "cleanup"] as const) {
     for (const outcome of ["failed", "blocked", "not-run"] as const) {
-      const inputs = sixGroups();
+      const inputs = allGroups();
       inputs[1].gates.find((g) => g.id === id)!.outcome = outcome;
       inputs[1] = aggregateReport(inputs[1]);
       const r = combineGroupReports(inputs);
@@ -209,7 +215,7 @@ test("bindings and cleanup pass only when every input passes them", () => {
 });
 
 test("combined cleanup requires all verifications and sums counts", () => {
-  const inputs = sixGroups();
+  const inputs = allGroups();
   inputs[0].cleanup.records = 2;
   inputs[1].cleanup.records = 3;
   inputs[1].cleanup.unknownIntents = 1;
@@ -227,7 +233,7 @@ test("combined cleanup requires all verifications and sums counts", () => {
 });
 
 test("combined report validates against the schema", () => {
-  const r = combineGroupReports(sixGroups());
+  const r = combineGroupReports(allGroups());
   validateAcceptanceReport(r);
   assert.throws(
     () =>
@@ -251,7 +257,7 @@ test("combine CLI publishes passed, failed and blocked reports with correct exit
   const dir = await mkdtemp(join(tmpdir(), "acceptance-combine-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const outcome of ["passed", "failed", "blocked"] as const) {
-    let inputs = sixGroups();
+    let inputs = allGroups();
     if (outcome === "blocked") inputs = inputs.slice(1);
     if (outcome === "failed") {
       inputs[0].gates.find((g) => g.id === "database")!.outcome = "failed";
@@ -310,7 +316,7 @@ test("preflight-blocked groups remain present without supplying identity", async
   const blocked = (group: GroupID) =>
     aggregateReport(newReport(randomBytes(12).toString("hex"), "group", group));
   for (const index of [0, 5, -1]) {
-    const inputs = sixGroups().map((r, i) =>
+    const inputs = allGroups().map((r, i) =>
       index === -1 || i === index ? blocked(r.group!) : r,
     );
     const before = structuredClone(inputs);
@@ -328,7 +334,7 @@ test("preflight-blocked groups remain present without supplying identity", async
     assert.equal(combined.outcome, "blocked");
     assert.equal(combined.acceptanceEligible, false);
     assert.ok(combined.groups);
-    assert.equal(combined.groups.length, 6);
+    assert.equal(combined.groups.length, groupIDs.length);
     assert.deepEqual(
       combined.bindings,
       index === -1
@@ -402,7 +408,7 @@ test("combine CLI explains rejections without exposing untrusted values", async 
 });
 
 test("empty preflight bindings cannot promote passed gates into full acceptance", () => {
-  const inputs = sixGroups();
+  const inputs = allGroups();
   inputs[0].bindings = newReport("a".repeat(24), "group", "database").bindings;
   inputs[0] = aggregateReport(inputs[0]);
   assert.equal(inputs[0].outcome, "blocked");

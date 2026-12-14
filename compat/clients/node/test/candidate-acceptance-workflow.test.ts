@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -19,19 +19,21 @@ interface Step {
   with?: Record<string, unknown>;
 }
 interface Job {
-  needs?: string;
+  needs?: string | string[];
   if?: string;
   outputs?: Record<string, string>;
   strategy?: { "fail-fast": boolean; matrix: Record<string, string> };
-  "timeout-minutes"?: number;
+  "timeout-minutes"?: number | string;
   services?: { postgres: { image: string } };
   steps: Step[];
 }
 interface Workflow {
   on: {
-    push: { branches: string[] };
-    pull_request: null;
-    workflow_dispatch: { inputs: Record<string, unknown> };
+    push?: { branches: string[] };
+    pull_request?: unknown;
+    schedule?: unknown;
+    workflow_call?: unknown;
+    workflow_dispatch: { inputs: Record<string, unknown> } | null;
   };
   permissions: Record<string, string>;
   concurrency: Record<string, unknown>;
@@ -45,49 +47,45 @@ const load = (name: string): Workflow =>
     ),
   );
 const platform = load("platform");
+const full = load("full");
+const usesAction = (step: Step, action: string) =>
+  step.uses?.startsWith(`${action}@`) ?? false;
 
-test("platform workflow runs only on plan branches, pull requests and dispatch", () => {
+test("platform workflow runs only on pull requests and dispatch", () => {
   assert.deepEqual(Object.keys(platform.on).sort(), [
     "pull_request",
-    "push",
     "workflow_dispatch",
   ]);
-  assert.deepEqual(platform.on.push, { branches: ["plan-*"] });
-  assert.deepEqual(platform.on.workflow_dispatch.inputs.group, {
-    description: "Optional acceptance group (empty runs all groups)",
-    type: "string",
+  assert.ok(!("push" in platform.on));
+  assert.deepEqual(platform.on.workflow_dispatch?.inputs.group, {
+    description: "Run only this acceptance group (empty runs all)",
     required: false,
     default: "",
   });
   assert.deepEqual(platform.permissions, { contents: "read" });
-  assert.deepEqual(platform.concurrency, {
-    group: "platform-${{ github.ref }}-${{ inputs.group }}",
-    "cancel-in-progress": true,
-  });
+  assert.equal(platform.concurrency["cancel-in-progress"], true);
 });
 
-test("platform matrix comes from the groups job", () => {
-  const groups = platform.jobs.groups;
-  assert.ok(groups);
-  assert.equal(groups["timeout-minutes"], 10);
-  const discovery = groups.steps.find((step) => step.id === "groups")!;
-  assert.match(
-    discovery.run!,
-    /scripts\/check-candidate-acceptance\.sh --json/,
-  );
-  assert.match(discovery.run!, /GITHUB_OUTPUT/);
-  assert.deepEqual(groups.outputs, {
-    jobs: "${{ steps.groups.outputs.jobs }}",
+test("platform matrix comes from the select job", () => {
+  const select = platform.jobs.select;
+  assert.ok(select);
+  const step = select.steps.find((s) => s.id === "select")!;
+  assert.match(step.run!, /go run \.\/cmd\/ci-select/);
+  assert.match(step.run!, /GITHUB_OUTPUT/);
+  assert.deepEqual(select.outputs, {
+    selection: "${{ steps.select.outputs.selection }}",
   });
   const acceptance = platform.jobs.acceptance;
-  assert.equal(acceptance.needs, "groups");
+  assert.equal(acceptance.needs, "select");
   assert.deepEqual(acceptance.strategy, {
     "fail-fast": false,
-    matrix: { group: "${{ fromJSON(needs.groups.outputs.jobs) }}" },
+    matrix: {
+      group: "${{ fromJSON(needs.select.outputs.selection).Groups }}",
+    },
   });
   assert.equal(
     acceptance["timeout-minutes"],
-    "${{ matrix.group == 'database' && 75 || 45 }}",
+    "${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}",
   );
   assert.equal(acceptance.services?.postgres.image, "postgres:17");
   const run = acceptance.steps.find((step) => step.run?.includes("--group"))!;
@@ -96,8 +94,8 @@ test("platform matrix comes from the groups job", () => {
     run.run,
     'scripts/check-candidate-acceptance.sh --group "$GROUP" --out "$RUNNER_TEMP/acceptance-$GROUP.json"',
   );
-  const upload = acceptance.steps.find(
-    (step) => step.uses === "actions/upload-artifact@v4",
+  const upload = acceptance.steps.find((step) =>
+    usesAction(step, "actions/upload-artifact"),
   )!;
   assert.equal(upload.if, "always()");
   assert.equal(upload.with?.name, "acceptance-${{ matrix.group }}");
@@ -105,12 +103,15 @@ test("platform matrix comes from the groups job", () => {
     upload.with?.path,
     "${{ runner.temp }}/acceptance-${{ matrix.group }}.json",
   );
+  const gate = platform.jobs.gate;
+  assert.equal(gate.if, "always()");
+  assert.deepEqual(gate.needs, ["select", "core", "acceptance"]);
 });
 
 test("workflow run strings reject all GitHub expression interpolation", () => {
-  for (const name of ["platform", "compat"]) {
+  for (const name of ["platform", "compat", "full", "release"]) {
     for (const [id, job] of Object.entries(load(name).jobs)) {
-      for (const step of job.steps) {
+      for (const step of job.steps ?? []) {
         assert.doesNotMatch(step.run ?? "", /\$\{\{/, `${name}.${id}`);
       }
     }
@@ -118,25 +119,27 @@ test("workflow run strings reject all GitHub expression interpolation", () => {
 });
 
 test("dispatch group input reaches the shell only through env", () => {
-  const select = platform.jobs.groups.steps.find(
-    (step) => step.id === "groups",
+  const select = platform.jobs.select.steps.find(
+    (step) => step.id === "select",
   )!;
-  assert.equal(select.env?.GROUP, "${{ inputs.group }}");
-  assert.match(select.run!, /groups\.includes\(selected\)/);
-  assert.match(select.run!, /selected \? \[selected\] : groups/);
+  assert.equal(select.env?.GROUP, "${{ github.event.inputs.group }}");
+  assert.doesNotMatch(select.run!, /inputs\.group/);
+  assert.match(select.run!, /jq -c --arg g "\$GROUP"/);
 });
 
 test("group selection accepts registered groups and rejects shell payloads", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "acceptance-selection-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const select = platform.jobs.groups.steps.find(
-    (step) => step.id === "groups",
+  const select = platform.jobs.select.steps.find(
+    (step) => step.id === "select",
   )!;
-  // Substitute discovery output only; never execute the acceptance script locally.
+  // Substitute the selector output only; never run the acceptance script locally.
   const script = select.run!.replace(
-    "scripts/check-candidate-acceptance.sh --json",
-    "printf '%s' \"$TEST_GROUPS_JSON\"",
+    /go run \.\/cmd\/ci-select [^)]*/,
+    "printf '%s' \"$TEST_SELECTION_JSON\"",
   );
+  assert.notEqual(script, select.run);
+  const selection = { Full: true, Groups: groupIDs, SkipGo: "" };
   for (const [index, group] of [
     "",
     ...groupIDs,
@@ -146,21 +149,27 @@ test("group selection accepts registered groups and rejects shell payloads", asy
     "api\njobs=[]",
   ].entries()) {
     const output = join(dir, `output-${index}`);
+    await writeFile(output, "");
     const result = spawnSync("bash", ["-eo", "pipefail", "-c", script], {
       env: {
         ...process.env,
+        BASE: "main",
+        FULL: "true",
         GROUP: group,
         GITHUB_OUTPUT: output,
-        TEST_GROUPS_JSON: JSON.stringify(groupIDs),
+        TEST_SELECTION_JSON: JSON.stringify(selection),
       },
       encoding: "utf8",
     });
     const content = await readFile(output, "utf8");
+    assert.doesNotMatch(result.stdout + result.stderr, /^injected$/m);
     if (!group || groupIDs.includes(group as (typeof groupIDs)[number])) {
       assert.equal(result.status, 0, result.stderr);
-      assert.equal(
-        content,
-        `jobs=${JSON.stringify(group ? [group] : groupIDs)}\n`,
+      const written = content.match(/^selection=(.*)\n$/);
+      assert.ok(written, content);
+      assert.deepEqual(
+        JSON.parse(written[1]!).Groups,
+        group ? [group] : groupIDs,
       );
     } else {
       assert.notEqual(result.status, 0);
@@ -169,14 +178,18 @@ test("group selection accepts registered groups and rejects shell payloads", asy
   }
 });
 
-test("combine job runs even when a group fails", () => {
-  const combine = platform.jobs.combine;
+test("full suite combine job runs even when a group fails", () => {
+  const combine = full.jobs.combine;
   assert.ok(combine);
   assert.equal(combine["timeout-minutes"], 10);
-  assert.equal(combine.needs, "acceptance");
-  assert.equal(combine.if, "${{ !cancelled() && inputs.group == '' }}");
-  const download = combine.steps.find(
-    (step) => step.uses === "actions/download-artifact@v4",
+  assert.deepEqual(combine.needs, ["check", "acceptance"]);
+  assert.equal(
+    combine.if,
+    "${{ !cancelled() && needs.check.outputs.run == 'true' }}",
+  );
+  assert.doesNotMatch(combine.if!, /success\(\)/);
+  const download = combine.steps.find((step) =>
+    usesAction(step, "actions/download-artifact"),
   )!;
   assert.equal(download.with?.pattern, "acceptance-*");
   assert.equal(download.with?.["merge-multiple"], true);
@@ -197,8 +210,8 @@ test("combine job runs even when a group fails", () => {
     /--combine --out "\$RUNNER_TEMP\/candidate-acceptance.json" "\$\{reports\[@\]\}"/,
   );
   assert.doesNotMatch(run.run!, /\|\| true|continue-on-error|set \+e/);
-  const upload = combine.steps.find(
-    (step) => step.uses === "actions/upload-artifact@v4",
+  const upload = combine.steps.find((step) =>
+    usesAction(step, "actions/upload-artifact"),
   )!;
   assert.equal(upload.if, "always()");
   assert.equal(upload.with?.name, "candidate-acceptance-summary");
@@ -208,11 +221,30 @@ test("combine job runs even when a group fails", () => {
   );
 });
 
+test("full suite checks out the requested commit and restores no caches", () => {
+  for (const [id, job] of Object.entries(full.jobs)) {
+    for (const step of job.steps) {
+      if (usesAction(step, "actions/checkout")) {
+        assert.equal(step.with?.ref, "${{ inputs.sha || github.sha }}", id);
+      }
+      if (
+        usesAction(step, "actions/setup-node") ||
+        usesAction(step, "actions/setup-python")
+      ) {
+        assert.ok(!("cache" in (step.with ?? {})), `${id} ${step.uses}`);
+      }
+      if (usesAction(step, "actions/setup-go")) {
+        assert.equal(step.with?.cache, false, id);
+      }
+    }
+  }
+});
+
 test("compat workflow no longer runs on every push", () => {
   const compat = load("compat");
-  assert.deepEqual(compat.on.push, { branches: ["plan-*"] });
+  assert.ok(!("push" in compat.on));
   assert.ok("pull_request" in compat.on);
-  assert.deepEqual(Object.keys(compat.on.workflow_dispatch.inputs), [
+  assert.deepEqual(Object.keys(compat.on.workflow_dispatch!.inputs), [
     "target",
     "api_version",
     "disposable",

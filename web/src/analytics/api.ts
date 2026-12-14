@@ -21,6 +21,8 @@ export interface Group extends Totals { key: string[]; label: string[]; groups: 
 export interface Result {
   columns: Column[]; hiddenColumns: string[]; groupings: Grouping[] | null;
   groups: Group[]; rows: Cell[][] | null; total: Totals; truncated: boolean;
+  /** Multi-currency orgs: the currency of the currency totals (the viewer's). */
+  currencyIsoCode?: string;
 }
 export type Kind = 'reports' | 'dashboards';
 export function listPath(kind: Kind, folder: Folder, query: string): string {

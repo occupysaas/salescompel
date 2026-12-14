@@ -104,6 +104,8 @@ func TestRetrieveRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	objectFile := "objects/Compat_P35_Obj__c.object"
+	files[objectFile] = strings.Replace(files[objectFile], "</CustomObject>", embeddedRule("RoundTrip")+"</CustomObject>", 1)
 	files["package.xml"] = string(b)
 	r = f.files(files)
 	if !r.Success {

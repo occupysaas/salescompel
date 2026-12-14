@@ -1,0 +1,14 @@
+salescompel/internal/platform TestDescribeEveryKind
+salescompel/cmd/salescompel TestLayoutCommands
+salescompel/api TestCandidateOpenAPIMatchesSource
+salescompel/api TestCandidateLayoutsOpenAPI
+salescompel/api TestCandidateSystemPermissionsMatchCatalog
+salescompel/internal/platform TestHTTPServedOpenAPI
+salescompel/internal/metadata TestSchemaInputRules
+salescompel/internal/metadata TestSearchableFlag
+salescompel/internal/records TestSearchableDescribe
+salescompel/internal/platform TestAccessMatrixNoUnexpectedGrants
+salescompel/internal/migration TestFreshMigration
+salescompel/internal/dryrun TestEveryCodeHasMessageAndDoc
+salescompel/internal/demand TestMapCoversEveryCode
+salescompel/internal/platform TestActivityCatalogMatchesPhysicalColumns

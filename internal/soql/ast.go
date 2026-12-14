@@ -8,6 +8,7 @@ const (
 	LitString LiteralKind = iota
 	LitNumber
 	LitBool
+	LitCurrency // ISO-prefixed number (USD5000); Currency holds the code
 	LitNull
 	LitDate
 	LitDateTime
@@ -55,6 +56,8 @@ type Literal struct {
 	// backslashes are doubled and \% / \_ stay escaped. Text is the decoded
 	// value used by every non-LIKE operand. spec: soql-03
 	Pattern string
+	// Currency is a LitCurrency literal's ISO code.
+	Currency string
 }
 
 type SelectItem interface{ selectItem() }
@@ -181,6 +184,8 @@ func (k LiteralKind) String() string {
 		return "dateTime"
 	case LitDateLiteral:
 		return "dateLiteral"
+	case LitCurrency:
+		return "currency"
 	}
 	return "string"
 }

@@ -140,6 +140,9 @@ func quoteLineReferences(ctx context.Context, db database, p Principal, data map
 	if entryBook != *book {
 		return lineProblem("The price book entry is not in the quote's price book", field)
 	}
+	if err := sameCurrency(ctx, db, p, "public.quotes", quote, entry.(string), field); err != nil {
+		return err
+	}
 	data["ListPrice"], data["Product2Id"] = price, product
 	if _, ok := data["UnitPrice"]; !ok {
 		data["UnitPrice"] = price

@@ -207,7 +207,7 @@ func TestMasterDetailRequiresEmpty(t *testing.T) {
 	}
 	var n int
 	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
-	if n != 4+len(AuditFields()) || revision(t, p, "md") != before {
+	if n != 5+len(AuditFields()) || revision(t, p, "md") != before { // 5 counts currency_iso_code (Plan 54)
 		t.Fatalf("partial change: %d columns, revision %d→%d", n, before, revision(t, p, "md"))
 	}
 }
@@ -312,7 +312,7 @@ func TestStoredFieldReservesName(t *testing.T) {
 	}
 	var n int
 	p.QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='sc_records' AND table_name=$1", o.Table).Scan(&n)
-	if n != 4+len(AuditFields()) {
+	if n != 5+len(AuditFields()) { // 5 counts currency_iso_code (Plan 54)
 		t.Fatalf("stored definition created a column: %d", n)
 	}
 	var source []byte
@@ -418,7 +418,7 @@ func TestChildRelationshipDefaults(t *testing.T) {
 			Options: Options{Kind: fieldtype.Lookup, DeleteBehavior: "Restrict", ChildRelationshipName: "Typeditems__r"}}),
 	}}
 	s2 := Snapshot{Tenant: "t", Objects: append(StandardObjects(), typed)}
-	if got := s2.ChildRelationships("Account"); len(got) != 7 { // 4 standard, Attachments, ContentDocumentLinks, custom
+	if got := s2.ChildRelationships("Account"); len(got) != 10 { // 4 standard, 3 activity/note, 2 file, 1 custom
 		t.Fatalf("children %#v", got)
 	}
 	o, fld, err := s2.ChildRelationship("account", "typeditems__r")

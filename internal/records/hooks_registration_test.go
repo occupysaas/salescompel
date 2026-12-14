@@ -31,3 +31,9 @@ func TestRegisterHookNeedsLoadBehavior(t *testing.T) {
 	}()
 	registerHook("unclassified", Hook{BeforeDelete: campaignStatusDelete})
 }
+
+func TestTaskHookRegistration(t *testing.T) {
+	if hook := hooks["Task"]; hook.Before == nil || hook.Load != LoadSkip {
+		t.Fatal("Task requires a Before hook with LoadSkip")
+	}
+}
