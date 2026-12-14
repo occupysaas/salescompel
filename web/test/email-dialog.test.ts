@@ -100,3 +100,51 @@ test('a refusal shows the server message inside the open dialog', async t => {
   assert.equal(m.dialog.open, true);
   assert.equal(m.sent.mock.callCount(), 0);
 });
+
+for (const outcome of ['succeeds', 'fails'] as const) {
+  test(`a refresh after sending keeps the rows with an inline spinner, then ${outcome === 'succeeds' ? 'shows the new rows' : 'replaces them with the error'}`, async t => {
+    const server = await startServer(t);
+    const session = await server.ssrLoadModule('/src/session.ts');
+    const saved = globalThis.fetch;
+    let sent = false, release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    globalThis.fetch = async path => {
+      const p = decodeURIComponent(String(path));
+      if (p.endsWith('/session/token')) return Response.json({ accessToken: 'mock', expiresIn: 300, user: {} });
+      if (p.endsWith('candidate/email/settings')) return Response.json({ enabled: true, sendEmail: true });
+      if (p.endsWith('emailSimple')) { sent = true; return ok(); }
+      if (!sent) return Response.json({ records: p.includes('FROM Task') ? [{ Id: 'old', Subject: 'Old', IsClosed: true }] : [] });
+      await held;
+      if (!p.includes('FROM Task')) return outcome === 'succeeds' ? Response.json({ records: [] }) : Response.json([{ errorCode: 'SERVER_UNAVAILABLE' }], { status: 503 });
+      return outcome === 'succeeds' ? Response.json({ records: [{ Id: 'old', Subject: 'Old', IsClosed: true }, { Id: 'new', Subject: 'Email: Hi', IsClosed: true }] })
+        : Response.json([{ errorCode: 'SERVER_UNAVAILABLE' }], { status: 503 });
+    };
+    t.after(() => { session.endSession(); globalThis.fetch = saved; });
+    await session.bootstrap();
+    const { createMemoryHistory, createRouter } = await import('vue-router');
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)', component: { render: () => null } }] });
+    const { root, focused } = await mountSfc('/src/records/ActivityLists.vue', { object: 'Contact', id, email: 'ada@example.com' }, t, server, app => app.use(router));
+    await settle(); await Vue.nextTick();
+    const rows = () => root.find('tr').filter(tr => tr.find('td').length).length;
+    const inline = () => root.findAll(el => String(el.props.class ?? '').includes('p-loading-inline')).length;
+    assert.equal(rows(), 1);
+    const email = root.find('button').find(b => b.text === 'activity.email')!;
+    email.focus(); await email.props.onClick(); await Vue.nextTick();
+    const dialog = root.find('dialog')[0]!;
+    await dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} }); await settle(); await Vue.nextTick();
+    assert.equal(dialog.open, false);
+    assert.equal(focused(), email, 'focus returns to the Email button');
+    assert.equal(rows(), 1, 'the rows stay while refreshing');
+    assert.ok(inline() > 0, 'an inline spinner shows');
+    assert.equal(root.findAll(el => el.props.role === 'alert').length, 0);
+    release(); await settle(); await settle(); await Vue.nextTick();
+    assert.equal(inline(), 0);
+    if (outcome === 'succeeds') {
+      assert.equal(rows(), 2);
+      assert.equal(root.findAll(el => el.props.role === 'alert').length, 0);
+    } else {
+      assert.equal(rows(), 0, 'a failed refresh replaces the rows');
+      assert.equal(root.findAll(el => el.props.role === 'alert').length, 1);
+    }
+  });
+}
