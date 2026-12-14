@@ -81,6 +81,7 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		"display format":          (in.DisplayFormat != "" || in.StartingNumber != 0) && k != fieldtype.AutoNumber,
 		"required":                in.Required && (k == fieldtype.Checkbox || k == fieldtype.AutoNumber || k == fieldtype.MasterDetail || k == fieldtype.TextArea || k == fieldtype.LongTextArea || k == fieldtype.MultiselectPicklist),
 		"negative starting":       in.StartingNumber < 0,
+		"summary":                 in.Summary != nil,
 	}
 	keyable := k == fieldtype.Text || k == fieldtype.Number || k == fieldtype.Email
 	if in.Unique && !keyable {

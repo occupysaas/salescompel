@@ -78,6 +78,8 @@ func TestRollupDefinitionChecks(t *testing.T) {
 		{"multi-select filter", project, filtered("Tags__c"), "filter field Tags__c cannot be a MultiselectPicklist field"},
 		{"lookup filter", project, filtered("Owner__c"), "filter field Owner__c cannot be a Lookup field"},
 		{"master-detail filter", project, filtered("Project__c"), "filter field Project__c cannot be a MasterDetail field"},
+		{"summary on another type", project, with(func(in *FieldInput) { in.Type = "Number" }), "summary does not apply to Number"},
+		{"value field filter", project, rollupInput("count", "", SummaryFilter{Field: "Name__c", Operation: "equals", ValueField: "Other__c"}), "compares with another field"},
 	}
 	for _, audit := range []string{"CreatedDate", "CreatedById", "LastModifiedDate", "LastModifiedById", "SystemModstamp", "IsDeleted"} {
 		checks = append(checks,

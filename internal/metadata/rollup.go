@@ -21,11 +21,14 @@ type Summary struct {
 }
 
 // SummaryFilter limits the detail rows a roll-up aggregates. Its operation
-// and value are checked by internal/rollup, not here.
+// and value are checked by internal/rollup, not here. ValueField names a
+// field to compare with instead of a value; a live roll-up refuses it, so a
+// stored definition never carries it.
 type SummaryFilter struct {
-	Field     string `json:"field"`
-	Operation string `json:"operation"`
-	Value     string `json:"value"`
+	Field      string `json:"field"`
+	Operation  string `json:"operation"`
+	Value      string `json:"value"`
+	ValueField string `json:"valueField,omitempty"`
 }
 
 // MaxRollupsPerObject caps the live roll-up summary fields on one object.
@@ -157,6 +160,9 @@ func buildRollup(in FieldInput, target Object, snapshot Snapshot) (Field, Column
 	}
 	var filters []SummaryFilter
 	for _, item := range def.Filters {
+		if item.ValueField != "" {
+			return Field{}, ddl, fail("filter on %s compares with another field, which a roll-up does not support", item.Field)
+		}
 		ff, err := filterField(detail, item.Field)
 		if err != nil {
 			return Field{}, ddl, err

@@ -92,6 +92,13 @@ func DecodeDefinition(raw []byte) (Field, error) {
 	if d.Field.Type != want {
 		return Field{}, errors.New("field type does not match its kind")
 	}
+	if s := d.Options.Summary; s != nil {
+		for _, item := range s.Filters {
+			if item.ValueField != "" {
+				return Field{}, errors.New("roll-up filter compares with another field")
+			}
+		}
+	}
 	f := d.Field
 	f.Options = d.Options
 	return f, nil

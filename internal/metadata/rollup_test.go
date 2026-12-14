@@ -230,6 +230,14 @@ func TestRollupDefinitionRoundTrip(t *testing.T) {
 	if _, err := DecodeDefinition([]byte(bad)); err == nil {
 		t.Fatal("unknown summary key accepted")
 	}
+	// A stored filter that compares with another field fails the load.
+	compare := strings.Replace(string(raw), `"value":"x"`, `"value":"x","valueField":"Qty__c"`, 1)
+	if compare == string(raw) {
+		t.Fatalf("no filter value in %s", raw)
+	}
+	if _, err := DecodeDefinition([]byte(compare)); err == nil || !strings.Contains(err.Error(), "compares with another field") {
+		t.Fatalf("stored valueField: %v", err)
+	}
 }
 
 func TestRollupBinAlongReaches(t *testing.T) {
