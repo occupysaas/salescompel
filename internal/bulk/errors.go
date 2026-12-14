@@ -2,6 +2,7 @@ package bulk
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 )
 
@@ -76,6 +77,18 @@ func errUploadTooLarge(limit int64) *Error {
 
 func errDeleteNotFinished() *Error {
 	return apiError("Error encountered when deleting the job because the job is not terminated")
+}
+
+// errAllowanceUsed: what Salesforce answers here was not seen (C3a of the
+// Plan 48 record); the text is the candidate's own.
+func errAllowanceUsed(what string) *Error {
+	return fault(http.StatusForbidden, "REQUEST_LIMIT_EXCEEDED", "The organization has used up its Bulk API "+what+" for the last 24 hours.")
+}
+
+// errUsageUnknown answers a create whose allowance cannot be read.
+func errUsageUnknown(e error) *Error {
+	log.Printf("bulk usage check failed: %v", e)
+	return fault(http.StatusServiceUnavailable, "SERVER_UNAVAILABLE", "Request failed")
 }
 
 func errBadListLocator() *Error {

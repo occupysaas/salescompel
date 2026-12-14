@@ -47,6 +47,7 @@ import { runCommand } from "./candidate-acceptance-process.ts";
 import { ROOT } from "./versions.ts";
 import { stepResult } from "./candidate-acceptance-clients.ts";
 import { standaloneWorkerStep } from "./candidate-bulk-standalone.ts";
+import { throttleSteps } from "./candidate-limits.ts";
 const evidenceSecrets = new WeakMap<GateContext, string[]>();
 const restartState = new WeakMap<
   GateContext,
@@ -96,11 +97,17 @@ export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
     }
     restartState.set(c, data.restart);
     evidenceSecrets.set(c, data.secrets);
-    // Restarts the candidate, which only this process owns.
-    const standalone = await standaloneWorkerStep(c);
+    // These restart the candidate, which only this process owns.
+    const restarted = [
+      await standaloneWorkerStep(c),
+      ...(await throttleSteps(c)),
+    ];
     return {
       ...data.result,
-      tests: [...data.result.tests, { id: standalone, outcome: "passed" }],
+      tests: [
+        ...data.result.tests,
+        ...restarted.map((id) => ({ id, outcome: "passed" as const })),
+      ],
     };
   } finally {
     await rm(input, { force: true });

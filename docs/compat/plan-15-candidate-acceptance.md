@@ -73,7 +73,7 @@ historical results below remain evidence for their recorded revisions.
 
 ## Setup and invocation
 
-Use a dedicated disposable PostgreSQL 17 database, Go matching `go.mod` (module baseline 1.25), Node >=22.12, Python >=3.12 and OpenSSL. Install dependencies/browser separately; acceptance does not install them:
+Use a dedicated disposable PostgreSQL 17 database, Go matching `go.mod` (1.26.12 or later), Node >=22.12, Python >=3.12 and OpenSSL. Install dependencies/browser separately; acceptance does not install them:
 
 ```sh
 go mod download

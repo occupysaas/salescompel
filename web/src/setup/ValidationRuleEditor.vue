@@ -6,6 +6,7 @@ import { useRouteModal } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import RequestError from '../app/RequestError.vue';
 import { RuleEditorState } from './rule-state.ts';
 const props = defineProps<{ object: string; name?: string; state?: RuleEditorState }>();
 const state = reactive(props.state ?? new RuleEditorState(t));
@@ -22,7 +23,7 @@ async function save() { if (await state.save()) await discard(); }
 <template>
   <AppModal ref="modal" size="full" :title="t(name ? 'setup.editRule' : 'setup.newRule')" :title-detail="name" :dirty="state.dirty" :busy="state.saving" :error="state.saveError" open-on-mount @close="closed">
     <section :aria-busy="state.loading">
-      <p v-if="state.loadError" role="alert" class="p-error"><bdi>{{ state.loadError }}</bdi>
+      <p v-if="state.loadError" role="alert" class="p-error"><RequestError :code="state.loadError" bare />
         <button type="button" @click="state.load(object, name ? `${object}.${name}` : '')">{{ t('app.retry') }}</button></p>
       <LoadingSpinner v-if="state.loading" />
       <form v-else :id="`${id}-form`" class="rule-form" @submit.prevent="save">
@@ -62,7 +63,7 @@ async function save() { if (await state.save()) await discard(); }
                   <RouterLink :to="`/r/${encodeURIComponent(object)}/${encodeURIComponent(record.id)}`"><bdi>{{ record.name || record.id }}</bdi></RouterLink></li></ul>
               </template>
             </div>
-            <div v-if="state.testError" role="alert" class="p-error"><p><bdi>{{ state.testError }}</bdi></p>
+            <div v-if="state.testError" role="alert" class="p-error"><p><RequestError :code="state.testError" bare /></p>
               <ul v-if="state.testProblems.length"><li v-for="(message, i) in state.testProblemMessages()" :key="i"><bdi>{{ message }}</bdi></li></ul></div>
           </div>
           <ul v-if="state.saveProblems.length" class="p-error"><li v-for="(message, i) in state.saveProblemMessages()" :key="i"><bdi>{{ message }}</bdi></li></ul>

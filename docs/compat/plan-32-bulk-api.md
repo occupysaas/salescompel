@@ -284,6 +284,7 @@ query job is the `FROM` object. `queryAll` jobs have `operation` `queryAll`.
 | row longer than the header | row | same text with `row = 3` |
 | unclosed quote | job | `InvalidBatch : Failed to parse CSV. EOF reached before closing an opened quote`; no row loaded |
 | UTF-8 BOM | job | `InvalidBatch : Field name not found : <BOM>Name` (the BOM is part of the name) |
+| field over 131,072 characters, row over 400,000 characters or 5,000 fields, header over 32,000 characters (Plan 48, D48-19) | job | SalesCompel's own text, for example `InvalidBatch : Row 3 has a field with more than 131072 characters`; not observed |
 | header only | none | `JobComplete`, 0 processed |
 | empty body | none | `JobComplete`, 0 processed; the success and failed files are empty, `unprocessedrecords` is a single newline |
 | wrong delimiter | job | `Field name not found : Name|Description` |
@@ -415,7 +416,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-24 | Duplicate external id in a file | Every row carrying the repeated key fails `DUPLICATE_VALUE` | observed |
 | D32-25 | `hardDelete` | A user without Modify All Data gets `400 FEATURENOTENABLED` at create. A user with it may run it (SalesCompel has no separate permission, spec). Whether a permitted run works was not observed | observed (refusal); assumed (permitted) |
 | D32-26 | Query CSV | All header names and cells quoted, `SELECT` order, `Rel.Field` columns, null empty, ISO date-times with milliseconds and `Z`, doubles as `1000.0`, header-only when empty, `Sforce-Locator` `null` on the last page, `Sforce-NumberOfRecords` | observed |
-| D32-27 | `DailyBulkApiBatches` | One batch per 10,000 rows of a job that was closed with an upload, rounded up, minimum 1; a job that failed before processing counts 1 too (the org's 4-batch gap is unexplained). `DailyBulkV2QueryJobs`: one per accepted query job. Reported only; enforcement is Plan 48 | observed (query); documented (search summary) for 10,000 per batch |
+| D32-27 | `DailyBulkApiBatches` | One batch per 10,000 rows of a job that was closed with an upload, rounded up, minimum 1; a job that failed before processing counts 1 too (the org's 4-batch gap is unexplained). `DailyBulkV2QueryJobs`: one per accepted query job. Plan 32 only reported them; Plan 48 enforces both when a job is created ([D48-25](plan-48-security-review.md#decisions)) | observed (query); documented (search summary) for 10,000 per batch |
 | D32-28 | Locators | The locator is opaque base64; with `maxRecords` the next call must pass it back. A bad one `400 INVALID_QUERY_VALUE`. `maxRecords` below 1 `400` | observed |
 | D32-29 | `isPkChunkingSupported` | Always `false` (Salesforce varies it without a visible rule; clients ignore it) | observed (variable); choice |
 | D32-30 | Result row order | Rows in upload order. Salesforce's failed-row order was not stable; tests must not depend on it | observed |
@@ -433,7 +434,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-42 | SalesCompel's own texts | The inactive-creator failure message, `UNABLE_TO_LOCK_ROW` for a row that stays locked after retries, the blank-`Id` delete message, the retry-limit text `InternalServerError : Retried more than 10 times`, and `InternalServerError : The job failed because of an internal error` for a job whose run hit an internal fault (a panic; the job fails at once instead of being retried) | SalesCompel choice; not observed |
 | D32-43 | Query job result errors | Results of an unfinished query job answer `400 INVALIDJOBSTATE`; a non-numeric `maxRecords` answers `400 INVALID_QUERY_VALUE`. A `Failed` query job with no pages answers `200` with an empty body | not observed |
 | D32-44 | Compound fields in query jobs | Written as a JSON cell. Salesforce refuses compound fields in Bulk query (G32-23) | SalesCompel choice |
-| D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Limits are counted, not enforced (Plan 48) | SalesCompel choice |
+| D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Since Plan 48 the same counts decide whether a new job is refused (D48-25) | SalesCompel choice |
 | D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
 | D32-47 | Housekeeping | Aborts `Open` jobs after 24 hours and deletes finished jobs after 7 days, with no Deleted event | SalesCompel choice |
 
@@ -444,7 +445,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-01 | S3-compatible storage behind `bulkstore.Files` (maintainer follow-up) | a later plan |
 | G32-02 | The "Bulk Data Load Jobs" setup page in the web app | a later plan |
 | G32-03 | Assignment rules: an invalid `assignmentRuleId` is `400 INVALIDJOB` in Salesforce; SalesCompel accepts any value and ignores it | assignment rules in the product |
-| G32-04 | Enforcement of Bulk daily limits (refusing jobs over the counts) | Plan 48 |
+| G32-04 | Narrowed by Plan 48: new jobs over the daily counts are refused (D48-25); what can still pass is G48-12 and G48-13 | see those rows |
 | G32-05 | An events publisher reading `sc_bulk.job_events` | an events plan |
 | G32-06 | Aborting a running job was not observed (jobs finished in seconds): the exact `numberRecords*`, the contents of the three result files and the time to reach `Aborted` are assumed | a job large enough to be caught `InProgress`; for example 200,000 rows |
 | G32-07 | Open-job expiry and 7-day retention were not observed (the clock) | a day-old job in the org |
@@ -466,7 +467,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | G32-23 | Compound fields (address, geolocation) in query jobs are a JSON cell; Salesforce refuses them | a decision to refuse |
 | G32-24 | Relationship columns by external ID in ingest (`Account.Ext__c`) are not supported | a later plan |
 | G32-25 | Every idle worker polls each tenant once a second (a claim query per tenant), so idle load grows with the number of tenants | a wake-up signal (for example `LISTEN`/`NOTIFY`) or a queue table across tenants |
-| G32-26 | The duplicate-key first pass of an upsert keeps a count per distinct key (R16): a 100 MB upload of distinct keys can hold millions of entries | a spill to disk or a database-side duplicate check |
+| G32-26 | The duplicate-key first pass of an upsert keeps a hash per distinct key (R16; since Plan 48, F48-16, about ten bytes each instead of the key's text): a 100 MB upload of nothing but short distinct keys can still hold about 170 MB (measured with 21 million keys; about 960 MB before) | a spill to disk or a database-side duplicate check |
 | G32-27 | A job failed at the reclaim limit still serves the result pages (query) or result rows (ingest) its attempts committed | a decision to drop partial results of failed jobs |
 | G32-28 | The Bulk routes, like every route, are served under v65.0 only (R3); `sf` defaults to v68.0, so it must pin `--api-version 65.0` | platform-wide version routing |
 | G32-29 | Collections upsert by `Id` (`PATCH .../composite/sobjects/{object}/Id`) is refused as an invalid request | a client that needs it |
@@ -523,7 +524,7 @@ deleted and sits in the deleted-fields list for 15 days.
 ## Follow-ups
 
 S3-compatible storage behind `bulkstore.Files` (G32-01), a bulk jobs setup page
-(G32-02), assignment rules (G32-03), limit enforcement (Plan 48), and an events
+(G32-02), assignment rules (G32-03), limit enforcement (done in Plan 48), and an events
 publisher reading `sc_bulk.job_events` (G32-05).
 
 ## Test evidence

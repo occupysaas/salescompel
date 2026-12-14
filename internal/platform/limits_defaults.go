@@ -1,8 +1,11 @@
 package platform
 
+import "salescompel/internal/bulk"
+
 // limitDefaults are the Max values of every /limits key other than
-// DailyApiRequests (D30-26), as observed in a Base-reporting org. Remaining
-// equals Max: nothing else is measured (G30-07).
+// DailyApiRequests (D30-26), as observed in a Base-reporting org. A tenant can
+// have its own for two Bulk keys (D48-11). Remaining equals Max but for the
+// three Bulk keys: nothing else is measured (G30-07).
 var limitDefaults = []struct {
 	name string
 	max  int64
@@ -24,9 +27,9 @@ var limitDefaults = []struct {
 	{"DailyApiRequests", 15000},
 	{"DailyAsyncApexExecutions", 250000},
 	{"DailyAsyncApexTests", 500},
-	{"DailyBulkApiBatches", 15000},
+	{"DailyBulkApiBatches", bulk.DefaultDailyBatches},
 	{"DailyBulkV2QueryFileStorageMB", 976562},
-	{"DailyBulkV2QueryJobs", 10000},
+	{"DailyBulkV2QueryJobs", bulk.DefaultDailyQueryJobs},
 	{"DailyDataCloudCursorLimit", 10000},
 	{"DailyDataCloudCursorRowsLimit", 100000000},
 	{"DailyDataCloudFlexCredits", 2147483647},

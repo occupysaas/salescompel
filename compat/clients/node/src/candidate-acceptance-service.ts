@@ -8,6 +8,7 @@ import {
   type GateContext,
 } from "./candidate-acceptance-preflight.ts";
 import { candidateRequest } from "./candidate-acceptance-fixtures.ts";
+import { defaultsStep, serveFlags } from "./candidate-limits-steps.ts";
 export type OwnedService = ReturnType<typeof spawnOwned>;
 export async function prepareCandidate(c: GateContext) {
   const run = async (executable: string, argv: string[], env = c.env) => {
@@ -94,14 +95,42 @@ function startMetadataWorker(c: GateContext): OwnedService {
   metadataWorkers.set(c, worker);
   return worker;
 }
-// A step can replace the running candidate (see withoutBulkWorkers). The run
+// A step can replace the running candidate (see withCandidateFlags). The run
 // keeps the handle it first got, so a replaced handle points to its successor
 // and stopCandidate always stops the one that is running.
 const successors = new WeakMap<OwnedService, OwnedService>();
 const running = new WeakMap<GateContext, OwnedService>();
+/** The output files of one candidate process. */
+export interface CandidateOutput {
+  paths: string[];
+  /** Started with small throttles on purpose, so its refusals are expected. */
+  throttled: boolean;
+}
+const outputs = new WeakMap<GateContext, CandidateOutput[]>();
+/** The output files of every candidate process of the run, in start order. */
+export const candidateOutputs = (c: GateContext): CandidateOutput[] =>
+  outputs.get(c) ?? [];
+/**
+ * The cleanup gate's steps: fixtures and processes cleaned up, then the check
+ * that the default throttles refused no client of the run.
+ */
+export async function cleanupSteps(
+  c: GateContext,
+  cleanup: { verified: boolean; processesStopped: boolean },
+  serverStarted: boolean,
+): Promise<string[]> {
+  if (!cleanup.verified || !cleanup.processesStopped) return [];
+  return [
+    "cleanup/records",
+    "cleanup/processes",
+    ...(await defaultsStep(candidateOutputs(c), serverStarted)),
+  ];
+}
+/** Starts `serve` with its defaults and the run's sign-in budget, plus `flags`. */
 export async function startCandidate(
   c: GateContext,
-  bulkWorkers?: number,
+  flags: string[] = [],
+  throttled = false,
 ): Promise<OwnedService> {
   await availablePort(c.port);
   const worker = startMetadataWorker(c);
@@ -110,7 +139,7 @@ export async function startCandidate(
       executable: c.binary,
       argv: [
         "serve",
-        ...(bulkWorkers === undefined ? [] : [`--bulk-workers=${bulkWorkers}`]),
+        ...serveFlags(flags),
         "--public-url",
         c.url,
         "-addr",
@@ -128,6 +157,7 @@ export async function startCandidate(
     c.processes,
     "bindings",
   );
+  outputs.set(c, [...candidateOutputs(c), { paths: owned.outputs, throttled }]);
   for (let i = 0; i < 100; i++) {
     // A worker that exited would otherwise surface as a 120 s deploy timeout.
     if (
@@ -172,25 +202,29 @@ export async function restartCandidate(c: GateContext, s: OwnedService) {
   return next;
 }
 /**
- * Runs `work` with the candidate restarted as `serve --bulk-workers=0`, then
+ * Runs `work` with the candidate restarted with extra `serve` flags, then
  * restores the default candidate, so later steps are unaffected.
  */
-export async function withoutBulkWorkers<T>(
+export async function withCandidateFlags<T>(
   c: GateContext,
+  flags: string[],
   work: () => Promise<T>,
+  throttled = false,
 ): Promise<T> {
   const before = running.get(c);
   if (!before) throw new Error("PREREQUISITE");
   await stopCandidate(before);
-  const bare = await startCandidate(c, 0);
-  successors.set(before, bare);
+  const changed = await startCandidate(c, flags, throttled);
+  successors.set(before, changed);
   try {
     return await work();
   } finally {
-    await stopCandidate(bare);
-    successors.set(bare, await startCandidate(c));
+    await stopCandidate(changed);
+    successors.set(changed, await startCandidate(c));
   }
 }
+export const withoutBulkWorkers = <T>(c: GateContext, work: () => Promise<T>) =>
+  withCandidateFlags(c, ["--bulk-workers=0"], work);
 /** `salescompel bulk worker`, started as an owned process. Stop it with stopBulkWorker. */
 export function startBulkWorker(c: GateContext, workers = 1): OwnedService {
   return spawnOwned(

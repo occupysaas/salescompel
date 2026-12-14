@@ -10,7 +10,12 @@ export const bulkBase = "/services/data/v65.0/jobs";
 export const JOB_DEADLINE_MS = 180_000;
 
 /** The note printed when a step fails: static labels and codes only. */
-export function failureNote(step: string, check: string, error: unknown) {
+export function failureNote(
+  step: string,
+  check: string,
+  error: unknown,
+  area = "Bulk",
+) {
   const e = (error ?? {}) as Row;
   const safe = (v: unknown) =>
     typeof v === "number" ||
@@ -26,7 +31,7 @@ export function failureNote(step: string, check: string, error: unknown) {
   const codes = [e.errorCode, e.statusCode, e.code, e.exit, word]
     .map(safe)
     .filter(Boolean);
-  return `Bulk ${step} check ${check}: ${codes.join(" ") || "failed"}`;
+  return `${area} ${step} check ${check}: ${codes.join(" ") || "failed"}`;
 }
 
 const quoted = /[",\n\r]/;

@@ -85,7 +85,9 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 		o.tokenIssued(tokens.Access)
 	}
 	const origin = "http://salescompel.internal"
-	h := NewHandlerWithOptions(s, "", Options{PublicURL: origin})
+	reader := *s
+	reader.uncounted = true
+	h := NewHandlerWithOptions(&reader, "", Options{PublicURL: origin})
 	if o.Extract.APIVersion == "" {
 		o.Extract.APIVersion = "65.0"
 	}

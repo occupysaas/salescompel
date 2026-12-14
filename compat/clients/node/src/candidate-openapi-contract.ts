@@ -5,6 +5,10 @@ import { validateOpenApi } from "./openapi.ts";
 
 import { candidateOperations } from "./candidate-openapi-operations.ts";
 import {
+  limitPolicy,
+  throttleResponsesPolicy,
+} from "./candidate-openapi-limits.ts";
+import {
   compatibilityPaths,
   operationPolicy,
 } from "./candidate-openapi-shell.ts";
@@ -36,6 +40,7 @@ export async function validateCandidateOpenAPI(
           };
         };
         schemas?: Record<string, any>;
+        responses?: Record<string, any>;
       };
       paths?: Record<string, any>;
     };
@@ -69,6 +74,7 @@ export async function validateCandidateOpenAPI(
         if (!expected || operation.operationId !== expected[2]) throw 0;
         operationPolicy(path, operation, sourceUrls);
         const responses = operation.responses as Record<string, any>;
+        limitPolicy(path, responses);
         const statuses = Object.keys(responses);
         if (
           statuses.some(
@@ -84,6 +90,9 @@ export async function validateCandidateOpenAPI(
                 // Conditional requests (D30-22, D30-23).
                 "304",
                 "412",
+                // Limits (D48-04, D48-07); limitPolicy says where.
+                "429",
+                "503",
               ].includes(s),
           ) ||
           expected[3].some((s) => !statuses.includes(s))
@@ -98,6 +107,7 @@ export async function validateCandidateOpenAPI(
       }
     }
     if (actual.length !== candidateOperations.length) throw 0;
+    throttleResponsesPolicy(d.components?.responses ?? {}, d.paths ?? {});
     const compositeEmptyHeaders = d.components?.schemas?.CompositeEmptyHeaders;
     function schemas(s: unknown): void {
       if (

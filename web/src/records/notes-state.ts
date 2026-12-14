@@ -1,6 +1,7 @@
 import { api, apiBlob, apiBase, ApiError } from '../api.ts';
 import { recordId } from './layout.ts';
 import { errorCode } from './record-data.ts';
+import { limitCode } from './errors.ts';
 import { rows, type Query } from './query-rows.ts';
 type Row = Record<string, unknown>;
 export interface NoteItem {
@@ -15,7 +16,7 @@ export async function loadNotes(parentId: string, query: Query = api): Promise<N
   if (!recordId.test(parentId)) throw new ApiError(404, 'NOT_FOUND');
   const [attachments, classic, links] = await Promise.all([
     rows(`SELECT Id, Name, ContentType, BodyLength, OwnerId, Owner.Name, LastModifiedDate FROM Attachment WHERE ParentId = '${parentId}' ORDER BY LastModifiedDate DESC, Id`, query),
-    rows(`SELECT Id, Title, OwnerId, Owner.Name, LastModifiedDate FROM Note WHERE ParentId = '${parentId}' ORDER BY LastModifiedDate DESC, Id`, query).catch(() => []),
+    rows(`SELECT Id, Title, OwnerId, Owner.Name, LastModifiedDate FROM Note WHERE ParentId = '${parentId}' ORDER BY LastModifiedDate DESC, Id`, query).catch(e => { if (limitCode(e)) throw e; return []; }), // a refusal for volume is not "no notes"
     rows(`SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = '${parentId}' ORDER BY Id`, query)]);
   const ids = [...new Set(links.map(l => str(l.ContentDocumentId)).filter(id => recordId.test(id)))];
   const docs: Row[] = [];

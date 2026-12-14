@@ -120,6 +120,31 @@ func (s *Service) Upload(ctx context.Context, p policy.Principal, id string, bod
 	return e
 }
 
+// AbortCreate ends an ingest job whose multipart create failed: an Open job
+// becomes Aborted and its upload is deleted in the same transaction, so a
+// refused request keeps no bytes. A job that has left Open another way (it
+// was closed and may be running, or has finished) is left as it is, so a
+// worker never loses the upload it reads; one that is already Aborted only
+// loses its upload.
+func (s *Service) AbortCreate(ctx context.Context, p policy.Principal, id string) error {
+	return s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
+		j, e := s.load(ctx, tx, p, KindIngest, id, true)
+		if e != nil {
+			return e
+		}
+		switch j.State {
+		case StateOpen:
+			if e = transition(ctx, tx, &j, StateAborted, s.now()); e != nil {
+				return e
+			}
+		case StateAborted:
+		default:
+			return nil
+		}
+		return s.Files.Delete(ctx, tx, uploadKey(j.Tenant, j.ID))
+	})
+}
+
 // stage writes body to k a chunk per transaction, up to the upload limit.
 func (s *Service) stage(ctx context.Context, k bulkstore.Key, body io.Reader) error {
 	limit := s.uploadLimit()

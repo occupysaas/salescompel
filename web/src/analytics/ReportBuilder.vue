@@ -125,7 +125,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
       <h2>{{ t('analytics.preview') }}</h2>
       <div :aria-busy="state.previewing">
       <LoadingSpinner v-if="state.previewing" />
-      <p v-if="state.previewError" role="alert"><bdi>{{ state.previewError }}</bdi></p>
+      <p v-if="state.previewError" role="alert"><ErrorText :code="state.previewError" /></p>
       <ReportTable v-if="state.result && !state.previewing" :result="state.result" :fields="state.fields" :measures="state.definition.measures ?? []" :locale="locale" :currency="currency" />
       </div>
     </template>

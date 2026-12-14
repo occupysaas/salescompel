@@ -69,6 +69,8 @@ paths:
                 $ref: "#/components/schemas/BrowserSessionError"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequestsPage"
   /candidate/session/token:
     x-candidate-extension: true
     post:
@@ -100,8 +102,10 @@ paths:
                 $ref: "#/components/schemas/BrowserSessionError"
         "405":
           $ref: "#/components/responses/MethodError"
-        "500":
-          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/SessionTooManyRequests"
+        "503":
+          $ref: "#/components/responses/SessionUnavailable"
   /candidate/session/logout:
     x-candidate-extension: true
     post:
@@ -124,6 +128,8 @@ paths:
                 $ref: "#/components/schemas/BrowserSessionError"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/SessionTooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
   /services/data:
@@ -148,8 +154,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0:
     get:
       operationId: candidateResources
@@ -173,8 +183,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/oauth2/userinfo:
     get:
       operationId: candidateUserInfo
@@ -197,6 +211,8 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
   /services/data/v51.0/sobjects/User/{userId}:
@@ -221,8 +237,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: userId
           in: path
@@ -256,8 +276,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       description: The caller's own User is the CLI discovery shape; any other User is the Plan 33 record.
       parameters:
         - name: userId
@@ -285,8 +309,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -341,8 +369,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/queryAll:
     get:
       operationId: candidateQueryAll
@@ -372,8 +404,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: q
           in: query
@@ -413,8 +449,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: locator
           in: path
@@ -454,8 +494,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: object
           in: path
@@ -512,8 +556,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: object
           in: path
@@ -545,7 +593,7 @@ paths:
     get:
       operationId: candidateLimits
       x-source: observed
-      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, not enforced (D30-26). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27)."
+      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
       responses:
         "200":
           description: Current candidate response
@@ -570,13 +618,17 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest:
     post:
       operationId: candidateBulkIngestCreate
       x-source: observed
-      description: "Creates an ingest job, Open. A multipart body (parts job as application/json, then content as text/csv) creates it with its upload and returns UploadComplete (D32-01)."
+      description: "Creates an ingest job, Open. A multipart body (parts job as application/json, then content as text/csv) creates it with its upload and returns UploadComplete (D32-01). A second job part is refused with 400 API_ERROR and no job stays open (F48-28, assumed)."
       requestBody:
         required: true
         content:
@@ -603,8 +655,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     get:
       operationId: candidateBulkIngestList
       x-source: observed
@@ -655,8 +711,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest/{jobId}:
     get:
       operationId: candidateBulkIngestInfo
@@ -688,8 +748,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: candidateBulkIngestSetState
       x-source: observed
@@ -726,8 +790,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: candidateBulkIngestDelete
       x-source: observed
@@ -754,8 +822,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest/{jobId}/batches:
     put:
       operationId: candidateBulkIngestUpload
@@ -793,8 +865,12 @@ paths:
           $ref: "#/components/responses/Error"
         "413":
           $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest/{jobId}/successfulResults:
     get:
       operationId: candidateBulkIngestSuccessful
@@ -828,8 +904,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest/{jobId}/failedResults:
     get:
       operationId: candidateBulkIngestFailed
@@ -863,8 +943,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/ingest/{jobId}/unprocessedrecords:
     get:
       operationId: candidateBulkIngestUnprocessed
@@ -898,8 +982,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/query:
     post:
       operationId: candidateBulkQueryCreate
@@ -928,8 +1016,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     get:
       operationId: candidateBulkQueryList
       x-source: observed
@@ -980,8 +1072,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/query/{jobId}:
     get:
       operationId: candidateBulkQueryInfo
@@ -1013,8 +1109,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: candidateBulkQuerySetState
       x-source: observed
@@ -1051,8 +1151,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: candidateBulkQueryDelete
       x-source: observed
@@ -1079,8 +1183,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/jobs/query/{jobId}/results:
     get:
       operationId: candidateBulkQueryResults
@@ -1139,8 +1247,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Attachment/{recordId}/Body:
     get:
       operationId: candidateDownloadAttachmentBody
@@ -1172,8 +1284,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ContentVersion/{recordId}/VersionData:
     get:
       operationId: candidateDownloadContentVersionData
@@ -1205,8 +1321,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Attachment:
     post:
       operationId: candidateCreateAttachment
@@ -1229,8 +1349,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1259,8 +1383,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1306,8 +1434,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Attachment/{recordId}:
     get:
       operationId: candidateReadAttachment
@@ -1330,8 +1462,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: fields
           in: query
@@ -1367,8 +1503,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1401,8 +1541,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -1452,8 +1596,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ContentDocument/{recordId}:
     get:
       operationId: candidateReadContentDocument
@@ -1476,8 +1624,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: fields
           in: query
@@ -1513,8 +1665,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1547,8 +1703,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -1598,8 +1758,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ContentVersion/{recordId}:
     get:
       operationId: candidateReadContentVersion
@@ -1622,8 +1786,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: fields
           in: query
@@ -1659,8 +1827,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1693,8 +1865,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -1744,8 +1920,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ContentDocumentLink/{recordId}:
     get:
       operationId: candidateReadContentDocumentLink
@@ -1768,8 +1948,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: fields
           in: query
@@ -1805,8 +1989,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1839,8 +2027,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -1873,8 +2065,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -1916,7 +2112,14 @@ paths:
         "405":
           $ref: "#/components/responses/MethodError"
         "500":
-          description: SOAP fault envelope
+          description: "SOAP fault envelope. Fault code REQUEST_LIMIT_EXCEEDED: the calling user sent too many requests at once (then with Retry-After) or the tenant has used up its DailyApiRequests; SERVER_UNAVAILABLE: the request could not be counted. The first code is documented for the org's limits (C4); its use for the throttle, Retry-After and the second code are assumed (D48-07, D48-23)."
+          headers:
+            Retry-After:
+              schema:
+                type: string
+                pattern: "^[1-9][0-9]*$"
+                x-source: candidate
+              description: Seconds to wait, a whole number. Only on the per-user throttle's fault.
           content:
             text/xml:
               schema:
@@ -1952,6 +2155,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     post:
       operationId: candidateValidationRulesCreate
       x-source: candidate
@@ -1989,6 +2196,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/{fullName}:
     get:
       operationId: candidateValidationRulesGet
@@ -2019,6 +2230,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     patch:
       operationId: candidateValidationRulesUpdate
       x-source: candidate
@@ -2062,6 +2277,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     delete:
       operationId: candidateValidationRulesDelete
       x-source: candidate
@@ -2087,6 +2306,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/check:
     post:
       operationId: candidateValidationRulesCheck
@@ -2117,6 +2340,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/test:
     post:
       operationId: candidateValidationRulesTest
@@ -2155,8 +2382,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/recyclebin:
     get:
       operationId: candidateRecycleBinList
@@ -2179,8 +2408,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: after
           in: query
@@ -2219,8 +2452,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/recyclebin/empty:
     post:
       operationId: candidateRecycleBinEmpty
@@ -2249,8 +2486,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Account/describe:
     get:
       operationId: candidateDescribeAccount
@@ -2291,8 +2532,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Account:
     post:
       operationId: candidateCreateAccount
@@ -2315,8 +2560,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -2362,8 +2611,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
         - $ref: "#/components/parameters/IfModifiedSince"
@@ -2404,8 +2657,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -2442,8 +2699,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -2494,8 +2755,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Contact:
     post:
       operationId: candidateCreateContact
@@ -2518,8 +2783,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -2565,8 +2834,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
         - $ref: "#/components/parameters/IfModifiedSince"
@@ -2607,8 +2880,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -2645,8 +2922,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix. Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
@@ -2696,8 +2977,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Organization/{recordId}:
     get:
       operationId: candidateReadOrganization
@@ -2720,8 +3005,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -2770,8 +3059,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/User:
     post:
       operationId: candidateCreateUser
@@ -2794,8 +3087,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -2842,8 +3139,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Profile/{recordId}:
     get:
       operationId: candidateReadProfile
@@ -2866,8 +3167,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -2916,8 +3221,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/RecordType/{recordId}:
     get:
       operationId: candidateReadRecordType
@@ -2940,8 +3249,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -2990,8 +3303,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/PermissionSet:
     post:
       operationId: candidateCreatePermissionSet
@@ -3014,8 +3331,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3045,8 +3366,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3073,8 +3398,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3107,8 +3436,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3157,8 +3490,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ObjectPermissions:
     post:
       operationId: candidateCreateObjectPermissions
@@ -3181,8 +3518,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3212,8 +3553,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3240,8 +3585,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3274,8 +3623,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3324,8 +3677,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/FieldPermissions:
     post:
       operationId: candidateCreateFieldPermissions
@@ -3348,8 +3705,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3379,8 +3740,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3407,8 +3772,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3441,8 +3810,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3491,8 +3864,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/PermissionSetAssignment:
     post:
       operationId: candidateCreatePermissionSetAssignment
@@ -3515,8 +3892,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3546,8 +3927,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3574,8 +3959,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -3615,8 +4004,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -3685,8 +4078,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/search:
     get:
       operationId: candidateSearch
@@ -3720,8 +4117,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/parameterizedSearch:
     get:
       operationId: candidateParameterizedSearch
@@ -3835,8 +4236,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/query:
     get:
       operationId: candidateQuery
@@ -3860,8 +4265,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: q
           in: query
@@ -3905,8 +4314,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: locator
           in: path
@@ -3941,8 +4354,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite:
     post:
       operationId: candidateCompositeAtomic
@@ -3975,8 +4392,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/tree/{sObject}:
     post:
       operationId: candidateCompositeTree
@@ -4020,8 +4441,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/graph:
     post:
       operationId: candidateCompositeGraph
@@ -4050,8 +4475,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/batch:
     post:
       operationId: candidateCompositeBatch
@@ -4080,8 +4509,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/sobjects:
     post:
       operationId: candidateCollectionsCreate
@@ -4112,8 +4545,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: candidateCollectionsUpdate
       description: "Update up to 200 records; each record carries attributes.type and one id. allOrNone as for create."
@@ -4143,8 +4580,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: candidateCollectionsDelete
       description: "Delete up to 200 records of any objects, found by key prefix. Malformed or unknown IDs report MALFORMED_ID."
@@ -4189,8 +4630,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/sobjects/{object}:
     get:
       operationId: candidateCollectionsRetrieve
@@ -4242,8 +4687,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     post:
       operationId: candidateCollectionsRetrievePost
       description: "Read up to 2,000 records of one object; results as for GET."
@@ -4282,8 +4731,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/composite/sobjects/Account/Compat_Key__c:
     patch:
       operationId: candidateCollectionsUpsertAccount
@@ -4314,8 +4767,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/oauth2/token:
     post:
       operationId: candidateOAuthToken
@@ -4340,6 +4797,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OAuthError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequests"
         "500":
           description: Candidate OAuth response
           content:
@@ -4373,6 +4832,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OAuthError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequests"
         "500":
           description: Candidate OAuth response
           content:
@@ -4410,6 +4871,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OAuthError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequests"
         "500":
           description: Candidate OAuth response
           content:
@@ -4447,6 +4910,8 @@ paths:
             text/html:
               schema:
                 $ref: "#/components/schemas/OAuthHTML"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequestsPage"
       security: []
       parameters:
         - name: client_id
@@ -4474,6 +4939,7 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 2048
         - name: code_challenge
           in: query
           required: false
@@ -4511,6 +4977,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OAuthError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequestsPage"
         "500":
           description: Candidate OAuth response
           content:
@@ -4557,6 +5025,8 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
       parameters:
         - name: orgId
           in: path
@@ -4591,8 +5061,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: object
           in: path
@@ -4641,8 +5115,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/UserRole:
     post:
       operationId: candidateCreateUserRole
@@ -4665,8 +5143,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -4696,8 +5178,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -4724,8 +5210,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -4758,8 +5248,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -4808,8 +5302,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Group:
     post:
       operationId: candidateCreateGroup
@@ -4832,8 +5330,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -4863,8 +5365,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -4891,8 +5397,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -4925,8 +5435,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -4975,8 +5489,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/GroupMember:
     post:
       operationId: candidateCreateGroupMember
@@ -4999,8 +5517,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5030,8 +5552,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5058,8 +5584,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5108,8 +5638,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/AccountShare:
     post:
       operationId: candidateCreateAccountShare
@@ -5132,8 +5666,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5163,8 +5701,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5191,8 +5733,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5225,8 +5771,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5275,8 +5825,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/ContactShare:
     post:
       operationId: candidateCreateContactShare
@@ -5299,8 +5853,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5330,8 +5888,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5358,8 +5920,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5392,8 +5958,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5442,8 +6012,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/OpportunityShare:
     post:
       operationId: candidateCreateOpportunityShare
@@ -5466,8 +6040,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5497,8 +6075,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5525,8 +6107,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5559,8 +6145,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: recordId
           in: path
@@ -5600,7 +6190,14 @@ paths:
         "405":
           $ref: "#/components/responses/MethodError"
         "500":
-          description: SOAP fault envelope
+          description: "SOAP fault envelope. Fault code REQUEST_LIMIT_EXCEEDED: the calling user sent too many requests at once (then with Retry-After) or the tenant has used up its DailyApiRequests; SERVER_UNAVAILABLE: the request could not be counted. The first code is documented for the org's limits (C4); its use for the throttle, Retry-After and the second code are assumed (D48-07, D48-23)."
+          headers:
+            Retry-After:
+              schema:
+                type: string
+                pattern: "^[1-9][0-9]*$"
+                x-source: candidate
+              description: Seconds to wait, a whole number. Only on the per-user throttle's fault.
           content:
             text/xml:
               schema:
@@ -5637,8 +6234,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/metadata/deployRequest/{id}:
     get:
       operationId: candidateDeployRequestStatus
@@ -5673,8 +6274,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/describe/layouts:
     get:
       operationId: candidateDescribeLayouts
@@ -5717,8 +6322,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/describe/layouts/{recordTypeId}:
     get:
       operationId: candidateDescribeLayoutRecordType
@@ -5766,8 +6375,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/describe:
     get:
       operationId: candidateDescribeDynamic
@@ -5806,8 +6419,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       description: "Candidate default: tenant-defined objects and typed fields. Describe and server-side validation enforce the tenant catalog; schema writes are operator-only."
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -5841,8 +6458,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5898,8 +6519,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
         - $ref: "#/components/parameters/IfModifiedSince"
@@ -5949,8 +6574,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -5996,8 +6625,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
         - name: object
           in: path
@@ -6059,6 +6692,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Lead/{recordId}:
     get:
       operationId: candidateReadLead
@@ -6101,6 +6738,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -6146,6 +6787,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6186,6 +6831,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -6222,6 +6871,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6270,6 +6923,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/LeadStatus/{recordId}:
     get:
       operationId: candidateReadLeadStatus
@@ -6297,6 +6954,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: fields
         in: query
@@ -6360,6 +7021,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Opportunity/{recordId}:
     get:
       operationId: candidateReadOpportunity
@@ -6402,6 +7067,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -6447,6 +7116,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6487,6 +7160,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -6523,6 +7200,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6571,6 +7252,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/OpportunityContactRole/{recordId}:
     get:
       operationId: candidateReadOpportunityContactRole
@@ -6613,6 +7298,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -6658,6 +7347,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6698,6 +7391,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -6734,6 +7431,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6781,6 +7482,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Product2/{recordId}:
     get:
       operationId: candidateReadProduct2
@@ -6822,6 +7527,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -6866,6 +7575,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6905,6 +7618,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -6940,6 +7657,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -6988,6 +7709,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Pricebook2/{recordId}:
     get:
       operationId: candidateReadPricebook2
@@ -7030,6 +7755,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -7075,6 +7804,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7115,6 +7848,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -7151,6 +7888,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7199,6 +7940,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/PricebookEntry/{recordId}:
     get:
       operationId: candidateReadPricebookEntry
@@ -7241,6 +7986,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -7286,6 +8035,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7326,6 +8079,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -7362,6 +8119,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7408,6 +8169,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Quote/{recordId}:
     get:
       operationId: candidateReadQuote
@@ -7448,6 +8213,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -7491,6 +8260,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7529,6 +8302,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -7564,6 +8341,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7610,6 +8391,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/QuoteLineItem/{recordId}:
     get:
       operationId: candidateReadQuoteLineItem
@@ -7650,6 +8435,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -7693,6 +8482,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7731,6 +8524,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -7765,6 +8562,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7812,6 +8613,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Task/{recordId}:
     get:
       operationId: candidateReadTask
@@ -7852,6 +8657,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -7896,6 +8705,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -7934,6 +8747,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -7969,6 +8786,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8016,6 +8837,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Event/{recordId}:
     get:
       operationId: candidateReadEvent
@@ -8056,6 +8881,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -8100,6 +8929,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8138,6 +8971,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -8173,6 +9010,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8220,6 +9061,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Note/{recordId}:
     get:
       operationId: candidateReadNote
@@ -8260,6 +9105,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -8303,6 +9152,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8341,6 +9194,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -8375,6 +9232,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8421,6 +9282,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/Campaign/{recordId}:
     get:
       operationId: candidateReadCampaign
@@ -8461,6 +9326,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -8504,6 +9373,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8542,6 +9415,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -8576,6 +9453,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8622,6 +9503,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/CampaignMemberStatus/{recordId}:
     get:
       operationId: candidateReadCampaignMemberStatus
@@ -8662,6 +9547,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -8705,6 +9594,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8743,6 +9636,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -8777,6 +9674,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8823,6 +9724,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/CampaignMember/{recordId}:
     get:
       operationId: candidateReadCampaignMember
@@ -8863,6 +9768,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -8906,6 +9815,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -8944,6 +9857,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -8978,6 +9895,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -9025,6 +9946,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/OpportunityLineItem/{recordId}:
     get:
       operationId: candidateReadOpportunityLineItem
@@ -9066,6 +9991,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -9110,6 +10039,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -9149,6 +10082,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: recordId
         description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
@@ -9184,6 +10121,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       requestBody:
         required: true
         content:
@@ -9232,6 +10173,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/OpportunityHistory/{recordId}:
     get:
       operationId: candidateReadOpportunityHistory
@@ -9274,6 +10219,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - $ref: '#/components/parameters/IfNoneMatch'
       - $ref: '#/components/parameters/IfModifiedSince'
@@ -9339,6 +10288,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/OpportunityStage/{recordId}:
     get:
       operationId: candidateReadOpportunityStage
@@ -9366,6 +10319,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
       parameters:
       - name: fields
         in: query
@@ -9414,8 +10371,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/listviews/{id}:
     get:
       operationId: getListView
@@ -9447,8 +10408,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/listviews/{id}/describe:
     get:
       operationId: describeListView
@@ -9480,8 +10445,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/sobjects/{object}/listviews/{id}/results:
     get:
       operationId: listViewResults
@@ -9520,8 +10489,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/sobjects/{object}/listviews:
     get:
       operationId: candidateListViewDefinitions
@@ -9548,8 +10521,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     post:
       operationId: createListView
       x-source: candidate
@@ -9581,8 +10558,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/sobjects/{object}/listviews/{id}:
     get:
       operationId: candidateListViewDefinition
@@ -9613,8 +10594,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: updateListView
       x-source: candidate
@@ -9646,8 +10631,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: deleteListView
       x-source: candidate
@@ -9673,8 +10662,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/sobjects/{object}/listviews/{id}/soql:
     get:
       operationId: listViewSOQL
@@ -9711,8 +10704,12 @@ paths:
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/leads/permissions:
     get:
       operationId: candidateLeadPermissions
@@ -9736,6 +10733,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/analytics/permissions:
     get:
       operationId: candidateAnalyticsPermissions
@@ -9764,6 +10765,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/reports:
     get:
       operationId: candidateListReports
@@ -9798,6 +10803,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     post:
       operationId: candidateCreateReport
       x-source: candidate
@@ -9826,6 +10835,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/reports/{id}:
     get:
       operationId: candidateGetReport
@@ -9855,6 +10868,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: candidateUpdateReport
       x-source: candidate
@@ -9885,6 +10902,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: candidateDeleteReport
       x-source: candidate
@@ -9909,6 +10930,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/leads/{id}/convert:
     post:
       operationId: candidateConvertLead
@@ -9944,6 +10969,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/reports/{id}/run:
     post:
       operationId: candidateRunReport
@@ -9973,6 +11002,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/dashboards:
     get:
       operationId: candidateListDashboards
@@ -10007,6 +11040,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     post:
       operationId: candidateCreateDashboard
       x-source: candidate
@@ -10035,6 +11072,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/dashboards/{id}:
     get:
       operationId: candidateGetDashboard
@@ -10064,6 +11105,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     patch:
       operationId: candidateUpdateDashboard
       x-source: candidate
@@ -10094,6 +11139,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
     delete:
       operationId: candidateDeleteDashboard
       x-source: candidate
@@ -10118,6 +11167,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/dashboards/{id}/run:
     post:
       operationId: candidateRunDashboard
@@ -10147,6 +11200,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/reports/run:
     post:
       operationId: candidatePreviewReport
@@ -10176,6 +11233,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/reports/fields:
     get:
       operationId: candidateReportFields
@@ -10207,6 +11268,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
 components:
   parameters:
     IfNoneMatch:
@@ -11427,7 +12492,7 @@ components:
       properties:
         error:
           type: string
-          enum: [no_session, forbidden, invalid_request]
+          enum: [no_session, forbidden, invalid_request, temporarily_unavailable]
     BrowserSessionToken:
       type: object
       additionalProperties: false
@@ -21580,6 +22645,12 @@ components:
         message "Unable to create/update fields: IsClosed. Please check the security settings of this field and verify that it is read/write for your profile or permission set.",
         fields ["IsClosed"]. Other read-only fields use their own name; when
         several are supplied, the first in sorted validation order is reported.
+        Under /services/data a 403 with errorCode REQUEST_LIMIT_EXCEEDED means
+        that the tenant has used up its DailyApiRequests (documented, C1 of
+        docs/compat/plan-48-security-review.md; that the refusal carries
+        Sforce-Limit-Info is assumed, D48-23) or, on a Bulk job create, its
+        DailyBulkApiBatches or DailyBulkV2QueryJobs (assumed, C3a, D48-25). A
+        429 with the same code is the per-user throttle (TooManyRequests).
       content:
         application/json:
           schema:
@@ -21615,6 +22686,74 @@ components:
     PreconditionFailed:
       description: |
         A PATCH condition failed and nothing was written (D30-23). If-Match or If-None-Match: MATCH_PRECONDITION_FAILED, message "entity failed If-Match test on update" or "entity failed If-None-Match test on update", fields []. If-Unmodified-Since older than LastModifiedDate: ENTITY_FAILED_IFLASTMODIFIED_ON_UPDATE, message "entity failed If-Unmodified-Since test on update". An If-Unmodified-Since that is in the future or not a date returns 400 BAD_HEADER instead. DELETE ignores all four headers (D30-24).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Errors"
+    TooManyRequests:
+      description: "The calling user sent too many requests at once (D48-08, D48-22). Status and Retry-After are documented (C5); errorCode REQUEST_LIMIT_EXCEEDED is assumed (D48-07). The request was not counted toward DailyApiRequests, and the answer carries no Sforce-Limit-Info."
+      headers:
+        Retry-After:
+          required: true
+          schema:
+            type: string
+            pattern: "^[1-9][0-9]*$"
+            x-source: candidate
+          description: Seconds to wait, a whole number.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Errors"
+    CountUnavailable:
+      description: "The request could not be counted toward the tenant's allowance, or its Bulk usage not read, so it was not served (D48-04, D48-25; assumed). errorCode is SERVER_UNAVAILABLE."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Errors"
+    OAuthTooManyRequests:
+      description: "Too many sign-in requests from this client address (D48-08). Status and Retry-After are documented (C5); error temporarily_unavailable is assumed (C6, D48-07): RFC 6749 defines no code for it on this endpoint."
+      headers:
+        Retry-After:
+          required: true
+          schema:
+            type: string
+            pattern: "^[1-9][0-9]*$"
+            x-source: candidate
+          description: Seconds to wait, a whole number.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/OAuthError"
+    OAuthTooManyRequestsPage:
+      description: "Too many sign-in requests from this client address (D48-08). Status and Retry-After are documented (C5); the page is the candidate's own (D48-07)."
+      headers:
+        Retry-After:
+          required: true
+          schema:
+            type: string
+            pattern: "^[1-9][0-9]*$"
+            x-source: candidate
+          description: Seconds to wait, a whole number.
+      content:
+        text/html:
+          schema:
+            $ref: "#/components/schemas/OAuthHTML"
+    SessionTooManyRequests:
+      description: "Too many sign-in requests from this client address (D48-08). Status and Retry-After are documented (C5); error temporarily_unavailable is the candidate's own (D48-07). The session cookie is kept."
+      headers:
+        Retry-After:
+          required: true
+          schema:
+            type: string
+            pattern: "^[1-9][0-9]*$"
+            x-source: candidate
+          description: Seconds to wait, a whole number.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BrowserSessionError"
+    SessionUnavailable:
+      description: The session could not be checked or renewed. errorCode is SERVER_UNAVAILABLE. The session cookie is kept.
       content:
         application/json:
           schema:

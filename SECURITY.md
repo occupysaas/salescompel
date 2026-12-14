@@ -74,8 +74,23 @@ Out of scope:
   `scripts/`, unless they ship in a release;
 - features the README or roadmap lists as not yet supported, or as stored
   but not enforced;
-- denial of service by sheer traffic volume. Single requests that cost far more
-  to process than to send are in scope.
+- denial of service by traffic that stays below the throttles, for example
+  from many addresses at once. Sign-in and token requests are throttled per
+  client address and API requests per user; single requests that cost far
+  more to process than to send, and traffic that passes a throttle it should
+  meet, are in scope.
+
+Two limits are by design. The throttles are per server process, so several
+processes behind a balancer let several times the rates through. The daily
+API allowance belongs to the tenant, as the limit it mirrors does: any user
+or integration can use it up, and that stops the tenant's other API clients
+until the day ends. The operator raises it with `salescompel org set`.
 
 Behaviour that differs from Salesforce's documentation but is not a security
 problem is a normal bug: please open a public issue.
+
+## Last review
+
+The last security review is [Plan 48](docs/compat/plan-48-security-review.md)
+(2026-12-13): its findings register, its gaps and the operator guide for the
+throttles and allowances.

@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  SalesCompel is a public Salesforce-compatible CRM (Go 1.25, PostgreSQL 17,
+  SalesCompel is a public Salesforce-compatible CRM (Go 1.26, PostgreSQL 17,
   pgx v5, Vue 3 web client). Narrative specs live in docs/superpowers/specs/
   and implementation plans in docs/superpowers/plans/; OpenSpec change packages
   formalize roadmap items as requirement deltas with WHEN/THEN scenarios.

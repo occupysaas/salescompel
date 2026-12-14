@@ -26,7 +26,10 @@ import {
 
 export const STANDALONE_STEP = "bulk/standalone-worker";
 
-/** The BulkHttp shape over node:https, pinned to the run's certificate. */
+/**
+ * The BulkHttp shape over node:https, pinned to the run's certificate. An
+ * empty token sends no Authorization header.
+ */
 export function pinnedBulkHttp(c: GateContext, token: string): BulkHttp {
   const base = new URL(c.url);
   let ca: Promise<Buffer> | undefined;
@@ -49,7 +52,7 @@ export function pinnedBulkHttp(c: GateContext, token: string): BulkHttp {
           ca: await ca,
           timeout: 60000,
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(payload === undefined
               ? {}
               : { "Content-Type": text ? "text/csv" : "application/json" }),
