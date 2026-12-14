@@ -78,7 +78,12 @@ warning means something visible changes but behavior and data are kept.
 
 `report.json` holds every item. Each has an area (`bundle`, `metadata`, `data`
 or `file`), a type, a name, a classification, a severity, a reason code, a
-message and, where it fits, a row count and up to five row numbers. The
+message and, where it fits, a row count and up to five row numbers. Every
+item also has `exampleIds` and `notEvaluated`, which only validation rules
+fill: for `validation-rule-rejects-rows`, `exampleIds` lists up to five source
+record IDs of the refused rows (null otherwise), and `notEvaluated` counts the
+rows skipped because a column the rule reads holds a value the field cannot
+take (0 otherwise). The
 classifications are supported, storedNotEnforced, absent, inaccessible,
 unsupported and invalid. The format is `salescompel-dry-run-report`, version 1.
 Two runs on the same input differ only in `generatedAt`.
@@ -89,7 +94,8 @@ blockers and the report paths.
 ## Privacy
 
 Neither report holds a record value, file content or cell. Rows are named by
-number and counted. Names of objects, fields and metadata components do appear in
+number and counted. The one exception is `validation-rule-rejects-rows`, which
+names up to five refused rows by their source record ID. Names of objects, fields and metadata components do appear in
 the reports, so don't post the full report publicly if those names are private.
 
 The **Share this summary** block, and the `shareable` and `shareableNames` keys

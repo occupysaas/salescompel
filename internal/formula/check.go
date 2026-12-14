@@ -136,7 +136,7 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 	case *Ref:
 		f.bind(x, t, depth, pick)
 	case *Call:
-		f.call(x, t, depth)
+		f.call(x, t, depth, pick)
 	case *Unary:
 		child := f.visit(x.X, depth+1, false)
 		if child == nil {
@@ -165,7 +165,15 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 	}
 	return t
 }
-func (f *frame) call(x *Call, t *typedNode, depth int) {
+func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
+	if isWriteFunction(x.Name) {
+		if f.opts.Context != ContextValidation || len(f.stack) != 0 {
+			f.fail(x.Pos(), CodeFunctionContext, functionContextMessage, x.Name)
+			return
+		}
+		f.writeCall(x, t, depth, pickResult)
+		return
+	}
 	entry, ok := functions[x.Name]
 	if unsupported[x.Name] {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "Function %s is not supported yet", x.Name)

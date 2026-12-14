@@ -317,6 +317,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
 			return
 		}
+		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "validationRules" {
+			serveValidationRules(s, p, w, r, parts[2:])
+			return
+		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {
 			serveRecycleBin(s, ctx, p, w, r, parts)
 			return

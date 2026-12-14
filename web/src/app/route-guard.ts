@@ -40,7 +40,8 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
             if (!canonical) return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, replace: true };
             if (canonical !== to.params.object) {
               const parts = to.path.split('/');
-              parts[2] = encodeURIComponent(canonical);
+              // /o/<object>, /r/<object>, and /setup/objects/<object>/...
+              parts[parts[1] === 'setup' ? 3 : 2] = encodeURIComponent(canonical);
               return { path: parts.join('/'), query: to.query, hash: to.hash, replace: true };
             }
           }

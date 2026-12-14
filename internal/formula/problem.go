@@ -5,6 +5,8 @@ const (
 	CodeTooComplex = "too-complex"
 )
 
+const functionContextMessage = "Function %s may not be used in this type of formula"
+
 type Problem struct {
 	Code, Message string
 	Pos           Pos
@@ -13,6 +15,7 @@ type Problem struct {
 
 const (
 	CodeUnknownField         = "unknown-field"
+	CodeFunctionContext      = "function-context"
 	CodeUnknownFunction      = "unknown-function"
 	CodeUnsupportedFunction  = "unsupported-function"
 	CodeUnsupportedFieldType = "unsupported-field-type"

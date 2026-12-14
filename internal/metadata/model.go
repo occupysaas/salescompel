@@ -114,6 +114,7 @@ type RecordTypeInfo struct {
 	URLs          map[string]string `json:"urls"`
 }
 type Object struct {
+	HasActiveValidationRules          bool                `json:"-"`
 	RecordTypeInfos                   []RecordTypeInfo    `json:"recordTypeInfos,omitempty"`
 	ID, Tenant, Schema, Table, Prefix string              `json:"-"`
 	PluralLabel                       string              `json:"labelPlural"`

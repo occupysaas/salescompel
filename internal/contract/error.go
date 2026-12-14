@@ -8,6 +8,8 @@ type APIError struct {
 	Message    string      `json:"message"`
 	Fields     []string    `json:"fields,omitempty"`
 	Additional []*APIError `json:"-"`
+	// FormulaRuntime marks a generated diagnostic whose quotation marks are literal.
+	FormulaRuntime bool `json:"-"`
 	// Cause is the storage failure behind a 5xx answer, kept for callers
 	// that retry on it (Bulk API lock conflicts). It is never written out.
 	Cause error `json:"-"`

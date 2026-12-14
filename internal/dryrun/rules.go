@@ -116,7 +116,7 @@ func fieldTypeIs(t string) func(string, *mdapi.Node) bool {
 	return valueIs(t, "type")
 }
 
-func formula(_ string, n *mdapi.Node) bool { return n != nil && n.Value("formula") != "" }
+func formulaField(_ string, n *mdapi.Node) bool { return n != nil && n.Value("formula") != "" }
 
 func loginRestricted(_ string, n *mdapi.Node) bool { return has(n, loginElements...) }
 
@@ -157,9 +157,9 @@ var rules = slices.Concat(
 	activeSplit("automation-inactive", "automation-stored", "WorkflowRule", "ApprovalProcess", "AssignmentRules", "AutoResponseRules", "EscalationRules"),
 	activeSplitWhen(workflowActive, "automation-inactive", "automation-stored", "Workflow"),
 	[]rule{
-		{Type: "ValidationRule", When: valueIs("true", "active"), Class: StoredNotEnforced, Severity: Blocker, Code: "validation-rule-inactive"},
-		{Type: "ValidationRule", Class: StoredNotEnforced, Severity: Warning, Code: "config-stored"},
-		{Type: "CustomField", When: formula, Class: StoredNotEnforced, Severity: Blocker, Code: "formula-not-live"},
+		{Type: "ValidationRule", When: valueIs("true", "active"), Class: Unsupported, Severity: Blocker, Code: "validation-rule-unsupported"},
+		{Type: "ValidationRule", Class: Supported, Severity: Info, Code: "config-stored"},
+		{Type: "CustomField", When: formulaField, Class: StoredNotEnforced, Severity: Blocker, Code: "formula-not-live"},
 		{Type: "CustomField", When: fieldTypeIs("Summary"), Class: StoredNotEnforced, Severity: Blocker, Code: "rollup-not-live"},
 		{Type: "CustomField", Class: StoredNotEnforced, Severity: Blocker, Code: "field-type-stored"},
 	},

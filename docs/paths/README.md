@@ -52,6 +52,13 @@ Plan 40 (activities and notes, track C) merged on 2026-12-12
 [48955833253](https://github.com/occupysaas/salescompel/actions/runs/48955833253)). Plan 52
 ([#59](https://github.com/occupysaas/salescompel/issues/59)) is now unblocked. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
 
+Plan 62 (validation rules, track F) merged on 2026-12-13
+([#132](https://github.com/occupysaas/salescompel/pull/132), closing [#110](https://github.com/occupysaas/salescompel/issues/110); CI run
+[49168263287](https://github.com/occupysaas/salescompel/actions/runs/49168263287)). Plan 65
+([#113](https://github.com/occupysaas/salescompel/issues/113)) now waits only on Plan 63
+([#111](https://github.com/occupysaas/salescompel/issues/111)). Active rules run on every user write; the
+web app has its first Setup page. [Decisions, gaps and deviations](../compat/plan-62-validation-rules.md).
+
 Plan 60 (formula engine, track F) merged on 2026-12-13
 ([#126](https://github.com/occupysaas/salescompel/pull/126), closing [#108](https://github.com/occupysaas/salescompel/issues/108); CI run
 [49114913317](https://github.com/occupysaas/salescompel/actions/runs/49114913317)). Plans 61

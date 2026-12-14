@@ -47,7 +47,7 @@ func (s *Store) CompositeTree(ctx context.Context, p Principal, object string, r
 					if fields == nil {
 						fields = []string{}
 					}
-					r.Errors = append(r.Errors, treeError{problem.Code, problem.Message, fields})
+					r.Errors = append(r.Errors, treeError{problem.Code, problem.WireMessage(), fields})
 				}
 				out = CompositeTreeResponse{HasErrors: true, Results: []treeResult{r}}
 				status = http.StatusBadRequest

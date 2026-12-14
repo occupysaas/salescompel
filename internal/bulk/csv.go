@@ -30,6 +30,7 @@ func Delimiter(name string) (rune, error) {
 type RowError struct {
 	Code, Message string
 	Fields        []string
+	additional    string
 }
 
 func (e *RowError) Error() string { return e.Code + ": " + e.Message }
@@ -38,9 +39,9 @@ func (e *RowError) Error() string { return e.Code + ": " + e.Message }
 // CODE:message:-- when no field is involved (D32-11).
 func (e *RowError) Text() string {
 	if len(e.Fields) == 0 {
-		return e.Code + ":" + e.Message + ":--"
+		return e.Code + ":" + e.Message + ":--" + e.additional
 	}
-	return e.Code + ":" + e.Message + ":" + strings.Join(e.Fields, ",") + " --"
+	return e.Code + ":" + e.Message + ":" + strings.Join(e.Fields, ",") + " --" + e.additional
 }
 
 // FileError is a fault for the rest of the file; the job fails with Message

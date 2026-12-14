@@ -5,6 +5,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"strings"
 )
 
 func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails) ([]operation, error) {
@@ -30,7 +31,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}}
+		s := &Snapshot{Snapshot: catalog, ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}}
 		rows, err := tx.Query(ctx, "select sobject_type||'.'||developer_name,id from sc_setup.record_types where tenant_id=$1", j.tenant)
 		if err != nil {
 			return err
@@ -95,12 +96,36 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 			}
 			if step != nil {
 				op := operation{c: c, step: step, index: index, deletion: del}
-				if !del && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {
+					_, catalogErr := s.Object(c.FullName)
+					op.storedObject = catalogErr != nil
+					// Split detached the validation rules. Index the children of the stored wire document.
+					op.c.Node, err = mdapi.ParseTree(c.FileName, s.Files[c.FileName])
+					if err != nil {
+						return err
+					}
+				}
+				if op.storedObject {
+					object := op.c
+					for _, rule := range named(object.Node, "validationRules") {
+						s.ruleExists[strings.ToLower(c.FullName+"."+rule.Value("fullName"))] = true
+					}
+					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+						return storeObjectRules(ctx, tx, j, object, s.Files[c.FileName])
+					}}
+				}
+				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
+					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
+				}
+				if !del && c.Type != "ValidationRule" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {
 						op.xml = string(c.Node.Marshal())
 					}
+				}
+				if c.Type == "ValidationRule" {
+					s.ruleExists[strings.ToLower(c.FullName)] = !del
 				}
 				ops = append(ops, op)
 			}

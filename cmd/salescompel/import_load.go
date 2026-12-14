@@ -17,7 +17,7 @@ import (
 	"salescompel/internal/platform"
 )
 
-const loadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
+const loadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
 
 // loadStore is the part of the platform store the command uses.
 type loadStore interface {
@@ -42,6 +42,7 @@ func parseLoad(args []string) (loadArgs, error) {
 	users := fs.String("users", "", "user mapping CSV")
 	sourceOrg := fs.String("source-org", "", "source org ID")
 	accept := fs.Bool("accept-blockers", false, "load although the dry run is blocked")
+	rules := fs.String("validation-rules", "skip", "validation rules: skip or run")
 	skip := fs.Bool("skip-metadata", false, "do not deploy the metadata")
 	outDir := fs.String("out", "./load-report", "report directory")
 	force := fs.Bool("force", false, "overwrite an existing report")
@@ -49,7 +50,7 @@ func parseLoad(args []string) (loadArgs, error) {
 	maxEntry := fs.Int64("max-entry-size", bundle.DefaultLimits.MaxEntry, "largest data entry in bytes")
 	status := fs.Bool("status", false, "print the latest run")
 	abandon := fs.Bool("abandon", false, "abandon the unfinished run")
-	if err := fs.Parse(args[2:]); err != nil || *tenant == "" || *maxEntry <= 0 || (*status && *abandon) {
+	if err := fs.Parse(args[2:]); err != nil || (*rules != "skip" && *rules != "run") || *tenant == "" || *maxEntry <= 0 || (*status && *abandon) {
 		return a, errors.New(loadUsage)
 	}
 	if inputs := fs.NArg(); (*status || *abandon) == (inputs > 0) {
@@ -58,7 +59,7 @@ func parseLoad(args []string) (loadArgs, error) {
 	limits := bundle.DefaultLimits
 	limits.MaxEntry = *maxEntry
 	a.opts = platform.LoadOptions{Tenant: *tenant, ActingUser: *as, Metadata: *metadataPath, UsersFile: *users, SourceOrg: *sourceOrg,
-		AcceptBlockers: *accept, SkipMetadata: *skip, Out: *outDir, Namespace: *namespace, Inputs: fs.Args(), Limits: limits}
+		ValidationRules: *rules == "run", AcceptBlockers: *accept, SkipMetadata: *skip, Out: *outDir, Namespace: *namespace, Inputs: fs.Args(), Limits: limits}
 	a.force, a.status, a.abandon = *force, *status, *abandon
 	return a, nil
 }
