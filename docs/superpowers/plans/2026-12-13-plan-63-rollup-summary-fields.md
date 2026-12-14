@@ -186,7 +186,7 @@ Safety-critical: no.
 - The relative-date test applies only to a Date or DateTime filter field, the same test `listviews/filter.go` applies: the value matches the date-literal form `^[A-Z_]+(:[0-9]+)?$` and `soql.Parse` reads it as a `LitDateLiteral` (`TODAY`, `LAST_N_DAYS:5`). That form is unexported in `listviews`, so `internal/rollup` writes its own. A Text or Picklist value such as `WON` is an ordinary value.
 
 - [ ] **Step 1: Failing tests:**
-  - `TestRollupClassifySupported`: the four operations, with and without filters; a Text and a Picklist filter field with `equals` `WON` are supported.
+  - `TestRollupClassifySupported`: the four operations, with and without filters; a Text and a Picklist filter field with `equals` `WON` are supported; a filter item's `field` as a bare `Field__c` and as `Detail__c.Field__c` gives the same definition (G63-18).
   - `TestRollupClassifyUnsupported`: one row per reason above, each with its reason text; `TODAY` and `LAST_N_DAYS:5` on a Date and a DateTime filter field; a junction detail with a master-detail field to `PricebookEntry` and a roll-up on its other master; a detail one level further down (its master-detail parent has one to `PricebookEntry`).
   - `TestRollupClassifyRedeploy`: an unchanged and a changed definition of a live roll-up classify as supported; on a master with 25 roll-ups, a change of one is supported and a 26th is invalid.
   - `TestRollupClassifyInvalid`: `within`; an unknown operation; a non-number value on a number field; a `summarizedField` with another object's prefix; a structural failure that surfaces `BuildField`'s message.
@@ -285,6 +285,7 @@ Safety-critical: yes (`internal/records`).
   - `TestRollupCalcEmptySet`: no matching detail gives count 0, sum 0, min null, max null (D63-03).
   - `TestRollupCalcKeepsLastModified`: `LastModifiedDate` and `LastModifiedById` do not move; `SystemModstamp` moves only when a value changes (D63-08, G63-06).
   - `TestRollupCalcHiddenFieldCounted`: a principal without read access to the summarized field still gets the full sum (G63-07).
+  - `TestRollupCalcHiddenRowCounted`: a detail row the principal cannot see through sharing is still counted and summed (G63-07).
   - `TestRollupCalcMultiCurrency`: an EUR master over USD and EUR details sums converted, rounded to scale.
   - `TestRollupCalcOverflow` (Review Focus 5): a sum past `numeric(18,0)` returns `*APIError` 400 `NUMBER_OUTSIDE_VALID_RANGE`.
   - `TestRollupCalcBatch`: `RollupBatch` over 450 masters with limit 200 returns `done` on the third call; `last` is the last id done.
@@ -451,6 +452,7 @@ Safety-critical: yes (`internal/metadata`).
   - `TestRollupJobNoExclusiveCatalogLock` (Review Focus 4): with another session holding `pg_advisory_lock_shared(739102)`, a batch completes under a 30 s deadline.
   - `TestRollupJobWriterBesideBatch` (Review Focus 4): a batch transaction holds its masters; a detail insert under one of them waits; the batch commits, the insert commits; the value is right.
   - `TestRollupJobTenantRotation`: two tenants with open jobs; `RunNext` alternates between them; `ResetRunning` sets a `Running` job back to `Pending` in both.
+  - `TestRollupJobSkipsMasterRule`: a batch moves a value that breaks an active validation rule of the master; the batch ends `Done` and the value is stored (a mass recalculation runs no validation, H1).
   - `TestRollupJobStatus`: `Pending` and `Running` give `calculating`; `Done` gives no entry.
 - [ ] **Step 2:** Run `go test -p 1 ./internal/metadata -run RollupJob -count=1` and `go test -p 1 ./internal/rollup -run RollupJob -count=1`. Expected: FAIL. Implement.
 - [ ] **Step 3:** Run them again, then `go test -p 1 ./internal/metadata ./internal/rollup -count=1`. Expected: PASS.

@@ -1,11 +1,27 @@
 # Plan 63 — Roll-up summary fields: sources, decisions and gaps
 
-Status: 2026-12-14 (UTC), started; the plan file is not written yet. Documentation only: no Salesforce org was
-contacted, because no org is authorized for this plan. The decisions
-(D63-01…14) are in the
+Status: 2026-12-14 (UTC), planned: the
+[implementation plan](../superpowers/plans/2026-12-13-plan-63-rollup-summary-fields.md)
+is written; implementation has not started. Documentation only: no
+Salesforce org was contacted, because no org is authorized for this plan.
+The decisions (D63-01…14) are in the
 [spec](../superpowers/specs/2026-12-13-plan-63-rollup-summary-fields-design.md),
-"Calls made in this design"; they move here when the plan is built. Tests,
-counts and deviations follow with the implementation.
+"Calls made in this design"; they move here in the plan's last task
+(Task 18). Final test names, counts and deviations follow with the
+implementation.
+
+## Plan-time corrections
+
+Two points of the spec were corrected while the plan was written. First,
+`IsDeleted` is a system audit field too: the spec names five audit fields
+that cannot be summarized or filtered on, but `metadata.IsAuditField` lists
+six, `CreatedDate`, `CreatedById`, `LastModifiedDate`, `LastModifiedById`,
+`SystemModstamp` and `IsDeleted`, and every record object carries
+`IsDeleted`. The checks use `IsAuditField`, so all six are refused (D63-10,
+G63-13). Second, the wording of G63-08: validation rules are enforced since
+Plan 62, but the roll-up value is a direct write, so a detail write runs no
+rule of the master; a test pins that. Where roll-ups sit in the order of
+execution is left to Plan 65.
 
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). Every statement comes from
 public Salesforce documentation. No Salesforce code, client source, template
@@ -81,7 +97,7 @@ Documented and not built:
 | G63-05 | Describe: the result's type, `calculated: true`, `createable: false`, `updateable: false`, `nillable: true`. | An authorized org: describe of each of the four types. |
 | G63-06 | A changed value leaves the master's `LastModifiedDate` and `LastModifiedById` and moves `SystemModstamp`. | An authorized org. |
 | G63-07 | Detail records the user cannot see are counted. H1 says it only for hidden fields. | An authorized org with a restricted user. |
-| G63-08 | The master's validation rules and automation do not run when a roll-up value changes, although H1 says a master's rule can refuse the detail write. | Plan 65 places roll-ups and validation in the order of execution. Until then a master rule that reads a roll-up is skipped by the detail write and refuses the next edit of the master whose value breaks it. |
+| G63-08 | The master's validation rules (enforced since Plan 62) and automation do not run when a roll-up value changes: the value is a direct write, so a detail write runs no rule of the master, although H1 says a master's rule can refuse the detail write. | Plan 65 places roll-ups and validation in the order of execution. Until then a master rule that reads a roll-up is skipped by the detail write and refuses the next edit of the master whose value breaks it. |
 | G63-09 | A filter value that is a relative date (`TODAY`, `LAST_N_DAYS:n`) is unsupported: a stored value cannot follow the calendar. | A scheduled recalculation, in a later plan. |
 | G63-10 | Two transactions that write detail rows of two different masters in opposite order can deadlock. | Accepted; Bulk retries, the other paths report it. |
 | G63-11 | Every detail write aggregates all detail rows of its master. | A measurement on a dedicated server; delta arithmetic was refused (D63-02). |
@@ -91,6 +107,45 @@ Documented and not built:
 | G63-15 | The limit of 25 comes from an extract; raising it to 40 is not built. | K1 read in full; a setting, if it is ever needed. |
 | G63-16 | The spelling of `summaryOperation` in a file: M1 lists `Count`, `Min`, `Max`, `Sum` and writes `count` in running text. Deploy reads any case, retrieve writes lower case. | A retrieve from an authorized org. |
 | G63-17 | One paragraph of H1 says a lookup field must forbid deleting its target "to be used in" a COUNT or SUM roll-up. H1 and H2 otherwise define roll-ups only over master-detail; the paragraph is not understood and nothing is built from it. | An authorized org, or a clearer page. |
+| G63-18 | The form of a `FilterItem`'s `field` in a roll-up: M1 does not show it. Deploy accepts `Detail__c.Field__c` or a bare `Field__c`; retrieve writes the qualified form, as for `summarizedField`. | A retrieve from an authorized org. |
+
+## Test map
+
+Planned names; Task 18 fills in the final names and counts. None of these tests exists yet.
+
+| Statement or gap | Task | Planned tests |
+|---|---|---|
+| A roll-up sits on the master and shows a value calculated from the detail records. | 2, 5 | `TestRollupCreateFieldColumn`, `TestRollupCalcOperations` |
+| COUNT, SUM, MIN and MAX and the field kinds each takes. | 2, 5 | `TestRollupDefinitionKinds`, `TestRollupDefinitionChecks` (sum of Date, min of Text), `TestRollupCalcOperations` |
+| An auto number field cannot be aggregated. | 2 | `TestRollupDefinitionChecks` (auto number row) |
+| Filter criteria select the detail records that count. | 3, 5 | `TestRollupClassifySupported`, `TestRollupFilterSQL`, `TestRollupCalcOperations`, `TestRollupFilterMatchesListView` |
+| Kinds not allowed as a filter field; system audit fields refused. | 2, 3 | `TestRollupDefinitionChecks` (LongTextArea, MultiselectPicklist, Lookup, MasterDetail, the six audit fields), `TestRollupClassifyUnsupported` (formula filter field) |
+| A master can be a custom object, or a standard object over a custom detail. | 2, 3, 6, 8 | `TestRollupDefinitionChecks` (setup-object master, detail not custom), `TestRollupClassifyUnsupported` (standard detail, Q63-01), `TestRollupWriteTenantIsolation` (roll-up on Account), `TestRollupLoadOpportunityMaster` |
+| The detail object cannot change and no field the definition names can be deleted. | 13, 14 | `TestRollupGuardFieldDelete`, `TestRollupGuardObjectDelete`, `TestRollupGuardDestructiveDeploy`, `TestRollupUpdateTx`, `TestRollupDeployRefusedChange` |
+| The master-detail field cannot become a lookup (holds today; the new part is the delete guard). | 13 | `TestRollupGuardFieldDelete` |
+| A changed definition, and a request, cause a mass recalculation. | 9, 11, 13, 14 | `TestRollupJobQueuedOnCreate`, `TestRollupJobRunsToEnd`, `TestRollupJobSuperseded`, `TestRollupUpdateTx`, `TestRollupDeployChange`, `TestSchemaRollupRecalculate` |
+| A mass recalculation runs no validation: the value is a direct write. | 6, 9 | `TestRollupWriteSkipsMasterRule` (detail write), `TestRollupJobSkipsMasterRule` (job batch) |
+| With multiple currencies the value is in the master's currency. | 5, 6 | `TestRollupCalcMultiCurrency`, `TestRollupWriteCurrency` |
+| A detail field hidden by field-level security is still calculated. | 5 | `TestRollupCalcHiddenFieldCounted` |
+| Edit pages (differs): the edit form shows the roll-up read-only. | 16, 17 | `web/test/rollup-calculating.test.ts` (edit form case), Playwright `connected/rollup-read-only` |
+| The four summary members of a `CustomField`; `summarizedField` null only for count. | 2, 11, 14 | `TestRollupDefinitionChecks` (count with a field, sum without), `TestSchemaRollupDefinition`, `TestRollupDeploy`, `TestRollupRetrieveRoundTrip` |
+| A `FilterItem` without `valueField` and `within` (D63-14). | 3, 14, 15 | `TestRollupClassifyUnsupported` (`valueField`), `TestRollupClassifyInvalid` (`within`), `TestRollupDeployUnsupported`, `TestRollupDeployInvalid`, `TestDryRunRollupInvalid` |
+| 25 roll-ups per object (also G63-15). | 2, 3 | `TestRollupDefinitionLimit`, `TestRollupDefinitionReplace`, `TestRollupClassifyRedeploy` |
+| G63-01 filters combine with AND, with the list view's meaning. | 3, 5 | `TestRollupClassifyFilterOperations`, `TestRollupFilterSQL`, `TestRollupFilterMatchesListView` |
+| G63-02 empty set: COUNT and SUM 0, MIN and MAX null. | 2, 5, 6 | `TestRollupDefinitionColumnDefault`, `TestRollupCreateFieldColumn`, `TestRollupCalcEmptySet`, `TestRollupWriteNewMasterZero` |
+| G63-03 a formula operand stays stored. | 3, 11, 14, 15 | `TestRollupClassifyUnsupported`, `TestSchemaRollupUnsupported`, `TestRollupDeployUnsupported`, `TestDryRunRollupUnsupported` |
+| G63-04 a roll-up operand stays stored. | 3, 14 | `TestRollupClassifyUnsupported`, `TestRollupDeployUnsupported` |
+| G63-05 describe flags. | 2, 12 | `TestRollupDefinitionKinds`, `TestRollupCreateFieldColumn`, `TestRollupPathsRead` |
+| G63-06 `LastModifiedDate` and `LastModifiedById` stay; `SystemModstamp` moves. | 5 | `TestRollupCalcKeepsLastModified` |
+| G63-07 detail data the caller cannot see is counted. | 5 | `TestRollupCalcHiddenFieldCounted` (a hidden field), `TestRollupCalcHiddenRowCounted` (a row hidden by sharing) |
+| G63-08 a detail write runs no rule of the master. | 6 | `TestRollupWriteSkipsMasterRule` |
+| G63-09 a relative date filter value stays stored. | 3, 14 | `TestRollupClassifyUnsupported`, `TestRollupDeployUnsupported` |
+| G63-10 accepted; the lock order outside its exceptions, and `UNABLE_TO_LOCK_ROW` for a row that moved. | 5, 6, 7 | `TestRollupLockSortOrder`, `TestRollupWriteConcurrentSameMaster`, `TestRollupWriteUpsertConcurrent`, `TestRollupWriteUpsertMoved`, `TestRollupWriteReparentRace`, `TestRollupDeleteJunctionConcurrent`, `TestRollupDeleteJunctionChanged`, `TestRollupDeleteUpdateSameRow`, `TestRollupDeleteLockOrder`, `TestRollupDeleteRootMoved` |
+| G63-12 a changed conversion rate recalculates nothing. | 6 | `TestRollupWriteCurrency` |
+| G63-13 system audit fields cannot be summarized or filtered on. | 2 | `TestRollupDefinitionChecks` (the six `IsAuditField` names) |
+| G63-14 an overflowing sum fails with `NUMBER_OUTSIDE_VALID_RANGE` (400). | 5, 9, 12 | `TestRollupCalcOverflow`, `TestRollupJobFailed`, `TestRollupPathsWrite` (overflow case) |
+| G63-16 `summaryOperation` read in any case, written lower case. | 2, 11, 14 | `TestRollupDefinitionKinds`, `TestSchemaRollupDefinition`, `TestRollupDeployRedeployUnchanged`, `TestRollupRetrieveRoundTrip` |
+| G63-18 a filter item's `field`, qualified on retrieve. | 3, 14 | `TestRollupClassifySupported` (bare and qualified forms), `TestRollupClassifyInvalid` (another object's prefix), `TestRollupRetrieveRoundTrip` |
 
 ## Open questions for the maintainer
 
