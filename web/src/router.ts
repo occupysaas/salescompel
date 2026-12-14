@@ -18,6 +18,8 @@ import RecycleBin from "./records/RecycleBin.vue";
 import SetupHome from "./setup/SetupHome.vue";
 import ValidationRules from "./setup/ValidationRules.vue";
 import ValidationRuleEditor from "./setup/ValidationRuleEditor.vue";
+import FormulaFields from "./setup/FormulaFields.vue";
+import FormulaFieldEditor from "./setup/FormulaFieldEditor.vue";
 import ObjectList from "./records/ObjectList.vue";
 import RecordPage from "./records/RecordPage.vue";
 import RelatedListPage from "./records/RelatedListPage.vue";
@@ -34,7 +36,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, notFound: AppNotFound, unavailable: Unavailable }),
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
   scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },
