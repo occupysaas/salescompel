@@ -55,6 +55,17 @@ test('a failed Event query preserves Tasks and inaccessible objects produce no e
   assert.deepEqual(await loadActivities('Account', id, async () => { throw new ApiError(400, 'INVALID_TYPE'); }), { open: [], history: [] });
 });
 
+test('a refusal for volume of one activity query is an error, not a shorter list', async () => {
+  const { ApiError } = await import('../src/api.ts');
+  for (const object of ['FROM Task', 'FROM Event']) {
+    const refusal = new ApiError(403, 'REQUEST_LIMIT_EXCEEDED');
+    await assert.rejects(loadActivities('Account', id, async path => {
+      if (decodeURIComponent(path).includes(object)) throw refusal;
+      return { records: [] };
+    }), e => e === refusal);
+  }
+});
+
 test('two failed activity queries render a single alert and Retry control', async t => {
   const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
   const server = await startServer(t);

@@ -223,3 +223,42 @@ func TestReadFileNoticesRemoval(t *testing.T) {
 		t.Fatalf("read after removal: %v", e)
 	}
 }
+
+// AbortCreate closes an open job and drops its upload; a job that left Open
+// another way keeps its state and its files.
+func TestAbortCreate(t *testing.T) {
+	f := setup(t)
+	stored := func(id string) (n int) {
+		if e := f.owner.QueryRow(f.ctx, "SELECT count(*)::int FROM sc_bulk.files WHERE tenant_id=$1 AND job_id=$2", f.tenant, id).Scan(&n); e != nil {
+			t.Fatal(e)
+		}
+		return n
+	}
+	open := f.ingest(f.a)
+	f.upload(f.a, open.ID, "Name\nA\n")
+	// Another user's job is unknown, and stays as it is.
+	if e := f.svc.AbortCreate(f.ctx, f.b, open.ID); e == nil || stored(open.ID) == 0 {
+		t.Fatalf("%v, %d file rows", e, stored(open.ID))
+	}
+	// A second call finds nothing left to do.
+	for range 2 {
+		if e := f.svc.AbortCreate(f.ctx, f.a, open.ID); e != nil {
+			t.Fatal(e)
+		}
+		if j, e := f.svc.Get(f.ctx, f.a, KindIngest, open.ID); e != nil || j.State != StateAborted || stored(open.ID) != 0 {
+			t.Fatalf("%v %s, %d file rows", e, j.State, stored(open.ID))
+		}
+	}
+	// A job that was closed, runs or has finished keeps its state and its upload.
+	later := f.ingest(f.a)
+	f.upload(f.a, later.ID, "Name\nB\n")
+	for _, to := range []State{StateUploadComplete, StateInProgress, StateJobComplete} {
+		f.move(later.ID, to)
+		if e := f.svc.AbortCreate(f.ctx, f.a, later.ID); e != nil || stored(later.ID) == 0 {
+			t.Fatalf("%s: %v, %d file rows", to, e, stored(later.ID))
+		}
+		if j, e := f.svc.Get(f.ctx, f.a, KindIngest, later.ID); e != nil || j.State != to {
+			t.Fatalf("%v %s, want %s", e, j.State, to)
+		}
+	}
+}

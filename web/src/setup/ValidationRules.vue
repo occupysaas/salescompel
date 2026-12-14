@@ -7,6 +7,7 @@ import type { Rule } from './rules-api.ts';
 import { onModalClosed } from '../app/route-modal.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import RequestError from '../app/RequestError.vue';
 const props = defineProps<{ object: string; state?: RuleListState }>();
 const state = reactive(props.state ?? new RuleListState(t));
 watch(() => props.object, object => { if (!props.state) void state.load(object); }, { immediate: true });
@@ -34,7 +35,7 @@ async function confirmDelete() {
       <RouterLink class="p-primary" :to="`${base()}/new`">{{ t('setup.newRule') }}</RouterLink>
     </div>
     <p>{{ t('setup.rulesHint') }}</p>
-    <p v-if="state.error" class="p-error" role="alert"><bdi>{{ state.error }}</bdi>
+    <p v-if="state.error" class="p-error" role="alert"><RequestError :code="state.error" bare />
       <button type="button" @click="state.load(object)">{{ t('app.retry') }}</button>
     </p>
     <LoadingSpinner v-if="state.loading && !state.rules.length" />

@@ -183,7 +183,8 @@ export function spawnOwned(spec: CommandSpec, c: ProcessContext, gate: GateID) {
       }
     });
   });
-  return { child, done, terminate };
+  // Known from the start, so a caller can name the files of every process.
+  return { child, done, terminate, outputs: [path, errPath] };
 }
 export async function runCommand(
   spec: CommandSpec,

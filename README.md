@@ -91,12 +91,12 @@ Recycle Bin (delete, `undelete` and `emptyRecycleBin` through a partner SOAP
 endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
 `queryAll`, `updated` and `deleted`, 15- and 18-character IDs, `/limits` and
 `Sforce-Limit-Info`, and conditional headers with `ETag`. It passed CI acceptance
-and is merged. Not yet supported: parent paths and subqueries in `queryAll` over deleted
-rows, enforcing request limits (they are counted and reported only), a
+and is merged. Plan 48 adds the refusal of requests over `DailyApiRequests`.
+Not yet supported: parent paths and subqueries in `queryAll` over deleted rows, a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
 on describe, conditional headers in Composite and Collections, and `hardDelete`.
 See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
-Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It passed CI acceptance and is merged. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)), limit enforcement. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
+Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It passed CI acceptance and is merged. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)). Plan 48 refuses new jobs over the daily Bulk allowances. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
 [Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
 now define the bounded REST, query and external-ID defaults and remaining gaps. See the
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
@@ -163,6 +163,18 @@ the `sc_metadata_jobs` channel, polls every second as a fallback, applies jobs
 per tenant in arrival order, and marks a job it finds left in progress as
 Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
 The acceptance harness starts the worker beside the candidate server.
+
+## Behind a reverse proxy
+
+`salescompel serve` throttles sign-in and token requests by client address
+(`--auth-rate`, `--auth-burst`). Behind a reverse proxy or load balancer it
+sees only the proxy's address, so all clients share one bucket, and a few junk
+requests per second can keep every tenant from signing in. Name the proxy's
+range with `--trusted-proxy` (repeatable), for example
+`--trusted-proxy 10.0.0.5/32`: the server then takes the client from the
+proxy's `X-Forwarded-For`. The range must hold only your proxies, never
+clients, because whoever is in it chooses the address it is counted as. See
+the [operator guide](docs/compat/plan-48-security-review.md#operator-guide).
 
 ## Bulk API worker
 

@@ -55,13 +55,18 @@ func (s *sharer) document(alias string, level Level, depth int) string {
 
 // anyParent admits alias when the record its polymorphic lookup f names is
 // admitted at level, for the target its key prefix gives. A target object
-// the caller can't read admits nothing.
+// the caller can't read admits nothing, and above Read neither does one the
+// caller can't edit: the parent's sharing clause alone is empty, so true, for
+// an ownerless or Public Read/Write parent.
 func (s *sharer) anyParent(alias string, f metadata.Field, level Level, depth int) string {
 	col := pgx.Identifier{f.Column}.Sanitize()
 	var parts []string
 	for _, name := range f.ReferenceTo {
 		o, ok := s.object(name)
 		if !ok || o.Prefix == "" || metadata.IsSetupObject(o.Name) || !s.p.Perms.Object(o.Name).Read {
+			continue
+		}
+		if level != LevelRead && !s.p.Perms.Object(o.Name).Edit {
 			continue
 		}
 		c := s.parent(alias, col, o, level, depth)

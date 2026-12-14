@@ -23,6 +23,10 @@ func bulkUploadRoute(r *http.Request, path string) bool {
 // bulkBodyLimit leaves room for multipart framing over the upload limit.
 const bulkBodyLimit = bulk.MaxUploadBytes + 1<<20
 
+// jobPartLimit bounds the job part of a multipart create, as readJobBody
+// bounds the body of a plain create.
+const jobPartLimit = 1 << 20
+
 // streamLimit bounds an upload or a result download.
 const streamLimit = 10 * time.Minute
 
@@ -67,7 +71,8 @@ func uploadBatch(svc *bulk.Service, ctx context.Context, p Principal, w http.Res
 }
 
 // createWithUpload is the multipart create (D32-01): a `job` JSON part, then
-// a `content` text/csv part. The job comes back UploadComplete.
+// a `content` text/csv part. The job comes back UploadComplete. A second job
+// part is refused and the first job aborted, so one request makes one job.
 func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, fail func(error)) {
 	ctx, cancel := uploadContext(ctx, w)
 	defer cancel()
@@ -79,7 +84,14 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 	var job *bulk.Job
 	abort := func(e error) {
 		if job != nil {
-			_, _ = svc.SetState(ctx, p, bulk.KindIngest, job.ID, bulk.StateAborted)
+			// The client may be gone; the job is still closed.
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			defer cancel()
+			if ae := svc.AbortCreate(cleanup, p, job.ID); ae != nil {
+				// The job may still be open with its upload: say so, not e.
+				fail(ae)
+				return
+			}
 		}
 		fail(uploadFault(e))
 	}
@@ -94,9 +106,19 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 		}
 		switch part.FormName() {
 		case "job":
-			data, e := io.ReadAll(io.LimitReader(part, 1<<20))
+			if job != nil {
+				abort(bulkErr(400, "API_ERROR", "A multipart request creates one job"))
+				return
+			}
+			// One byte over the limit shows a part that is too long; a
+			// prefix of it is never decoded as the job.
+			data, e := io.ReadAll(io.LimitReader(part, jobPartLimit+1))
 			if e != nil {
 				abort(uploadFault(e))
+				return
+			}
+			if len(data) > jobPartLimit {
+				abort(invalid("JSON_PARSER_ERROR", "Request body too large"))
 				return
 			}
 			b, e := decodeJobBody(data, false)

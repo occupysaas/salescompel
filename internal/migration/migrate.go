@@ -201,12 +201,24 @@ func manifest() []change {
 	}
 	sum26 := sha256.Sum256(sql26)
 	m = append(m, change{Entry{26, "validation rules", hex.EncodeToString(sum26[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql26)); return e }})
-	sql27, err := sources.ReadFile("migrations/0027_recently_viewed.sql")
+	sql27, err := sources.ReadFile("migrations/0027_token_expiry_indexes.sql")
 	if err != nil {
-		panic("migration: embedded 0027_recently_viewed.sql unreadable")
+		panic("migration: embedded 0027_token_expiry_indexes.sql unreadable")
 	}
 	sum27 := sha256.Sum256(sql27)
-	m = append(m, change{Entry{27, "recently viewed", hex.EncodeToString(sum27[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql27)); return e }})
+	m = append(m, change{Entry{27, "token expiry indexes", hex.EncodeToString(sum27[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql27)); return e }})
+	sql28, err := sources.ReadFile("migrations/0028_usage_limits.sql")
+	if err != nil {
+		panic("migration: embedded 0028_usage_limits.sql unreadable")
+	}
+	sum28 := sha256.Sum256(sql28)
+	m = append(m, change{Entry{28, "usage limits", hex.EncodeToString(sum28[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql28)); return e }})
+	sql30, err := sources.ReadFile("migrations/0030_recently_viewed.sql")
+	if err != nil {
+		panic("migration: embedded 0030_recently_viewed.sql unreadable")
+	}
+	sum30 := sha256.Sum256(sql30)
+	m = append(m, change{Entry{30, "recently viewed", hex.EncodeToString(sum30[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql30)); return e }})
 	return m
 
 }

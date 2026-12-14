@@ -84,6 +84,17 @@ func setActivityDerived(p Principal, data, extra map[string]any, name, column st
 	}
 }
 
+// sentRefs are the parents data names.
+func sentRefs(data map[string]any) map[string]any {
+	refs := map[string]any{}
+	for _, name := range []string{"WhoId", "WhatId"} {
+		if v, ok := data[name]; ok {
+			refs[name] = v
+		}
+	}
+	return refs
+}
+
 func activityBefore(ctx context.Context, db database, p Principal, objectName, op, id string, data, extra map[string]any) (map[string]any, error) {
 	if !p.Load && data["IsRecurrence"] == true {
 		return nil, fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Recurring activities aren't supported yet.", "IsRecurrence")
@@ -112,6 +123,11 @@ func activityBefore(ctx context.Context, db database, p Principal, objectName, o
 		return nil, err
 	}
 	if op == "create" || patchRefs {
+		// Refuse a parent the caller can't read before locking it: waiting for
+		// its lock would tell that it exists. The write checks again after.
+		if err := checkLookups(ctx, db, p, objectName, sentRefs(data)); err != nil {
+			return nil, err
+		}
 		account, err := deriveAccountID(ctx, db, p.Tenant, who, what)
 		if err != nil {
 			return nil, err

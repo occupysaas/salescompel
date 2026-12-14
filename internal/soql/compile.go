@@ -446,7 +446,8 @@ func (c *compiler) ensureJoin(root string, path []PathStep) (string, error) {
 		// A parent the user can't read joins as null (D34-26).
 		var table string
 		if step.Object.Name == "Name" {
-			table = c.polySource(step.Via)
+			table = "LATERAL " + c.polySource(step.Via, root+".tenant_id", prev+"."+refCol)
+			on = "TRUE" // each branch holds the condition
 		} else {
 			table = c.source(step.Object)
 			on += c.shareAnd(alias, step.Object)

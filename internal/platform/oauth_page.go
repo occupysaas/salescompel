@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/text/language"
 	"salescompel/locales"
@@ -25,6 +26,10 @@ var oauthPageCSS string
 var oauthPageTemplate = template.Must(template.New("oauth").Parse(oauthPageHTML))
 
 const authCookie = "salescompel_oauth_request"
+
+// maxAuthState is the longest state, in characters, that authorize takes:
+// it is stored for ten minutes for a caller who has not signed in.
+const maxAuthState = 2048
 
 type AuthRequest struct{ ClientID, RedirectURI, Scope, State, Challenge string }
 
@@ -231,6 +236,10 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 	}
 	in := AuthRequest{ClientID: app.ClientID, RedirectURI: q.Get("redirect_uri"), State: q.Get("state"), Challenge: q.Get("code_challenge"), Scope: strings.Join(app.Scopes, " ")}
 	reject := func(code string) { oauthRedirect(w, r, in, "error", code) }
+	if utf8.RuneCountInString(in.State) > maxAuthState {
+		reject("invalid_request")
+		return
+	}
 	if q.Get("response_type") != "code" {
 		reject("unsupported_response_type")
 		return
@@ -254,11 +263,14 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 		return
 	}
 	if q.Has("scope") {
-		scopes := strings.Fields(q.Get("scope"))
-		for _, scope := range scopes {
+		var scopes []string // each once: a repeated scope adds nothing but length
+		for _, scope := range strings.Fields(q.Get("scope")) {
 			if !slices.Contains(app.Scopes, scope) {
 				reject("invalid_scope")
 				return
+			}
+			if !slices.Contains(scopes, scope) {
+				scopes = append(scopes, scope)
 			}
 		}
 		in.Scope = strings.Join(scopes, " ")

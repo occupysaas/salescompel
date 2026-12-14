@@ -22,3 +22,6 @@ web/playwright-report/
 .github/workflows/devgate.yml
 .plan28-local.md
 /dist/
+
+# The binary go build writes at the repository root.
+/salescompel

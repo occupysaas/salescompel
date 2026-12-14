@@ -15,7 +15,7 @@ Product translations are drafts requiring human review.
 
 ## Local setup
 
-Requires Go 1.25+, Node 22.12+, PostgreSQL 17, Python 3.12+, OpenSSL and curl.
+Requires Go 1.26.12+, Node 22.12+, PostgreSQL 17, Python 3.12+, OpenSSL and curl.
 
 ```sh
 docker run -d --name salescompel-db -e POSTGRES_PASSWORD=local-only \

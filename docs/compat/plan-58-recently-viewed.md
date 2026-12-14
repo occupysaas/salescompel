@@ -53,7 +53,7 @@ appear in the recent items without `FOR VIEW` (D42-06).
 
 ## Operator guide
 
-Nothing to configure. After migration 27 (`0027_recently_viewed.sql`), `listviews/recent` starts empty and
+Nothing to configure. After migration 30 (`0030_recently_viewed.sql`), `listviews/recent` starts empty and
 fills as users open list views. The dates and `RecentlyViewed` reflect views
 already recorded since Plan 42.
 

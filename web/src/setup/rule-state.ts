@@ -2,7 +2,7 @@
 // Every message here is plain text: the components render it with {{ }}, never as HTML.
 import { ApiError, type Field } from '../api.ts';
 import { describe as liveDescribe } from '../records/metadata.ts';
-import { errorCode } from '../records/errors.ts';
+import { errorCode, limitCode } from '../records/errors.ts';
 import { errorKey, isErrorCode, knownError } from '../error-messages.ts';
 import { rulesApi, type Problem, type Rule, type RuleFields, type RulesApi, type TestResult } from './rules-api.ts';
 
@@ -38,6 +38,9 @@ export function errorLocation(rule: Pick<Rule, 'errorDisplayField'>, fields: Fie
 
 /** The message a failed request shows: the server's own text for rule errors, else a code. */
 function failure(e: unknown, t: Translate): string {
+  // A refusal for volume stays a limit code, which RequestError and the modal put in words (Plan 48).
+  const limit = limitCode(e);
+  if (limit) return limit;
   if (e instanceof ApiError && e.status === 403) return t('setup.noAccess');
   if (e instanceof ApiError && e.message && e.message !== e.code) return e.message;
   const code = errorCode(e);
@@ -169,7 +172,7 @@ export class RuleEditorState {
       if (version === this.testVersion) this.testResult = { ...result, records: (result.records ?? []).slice(0, 20) };
     } catch (e) {
       if (version !== this.testVersion) return;
-      this.testError = e instanceof ApiError && e.status === 503 ? this.t('setup.testTimeout') : failure(e, this.t);
+      this.testError = e instanceof ApiError && e.status === 503 && e.code === 'REQUEST_RUNNING_TOO_LONG' ? this.t('setup.testTimeout') : failure(e, this.t);
       this.testProblems = e instanceof ApiError ? e.problems ?? [] : [];
     } finally { if (version === this.testVersion) this.testing = false; }
   }

@@ -1,10 +1,12 @@
 import { parseBody, serializeBody } from "./records/fields.ts";
-import { accessToken, refreshAfterUnauthorized, endSession, SessionError } from "./session.ts";
+import { accessToken, refreshAfterUnauthorized, endSession, SessionError, ThrottledError } from "./session.ts";
 export class ApiError extends Error {
   status: number;
   code: string;
   fields: string[];
   filterIndex?: number;
+  /** Seconds to wait, on a 429 only. */
+  retryAfter?: number;
   /** Formula problems from candidate/validationRules ({message, problems} bodies). */
   problems?: { message: string; line: number; col: number }[];
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
@@ -15,6 +17,11 @@ export class ApiError extends Error {
     this.fields = fields;
     this.filterIndex = filterIndex;
   }
+}
+function throttled(refusal: ThrottledError): ApiError {
+  const error = new ApiError(429, "REQUEST_LIMIT_EXCEEDED");
+  error.retryAfter = refusal.retryAfter;
+  return error;
 }
 export interface ObjectSummary {
   name: string;
@@ -85,6 +92,7 @@ export async function api<T>(
         token = await refreshAfterUnauthorized(token);
         continue;
       }
+      if (response.status === 429) throw new ThrottledError(response);
       if (!response.ok) {
         if (response.status === 401) endSession();
         let code = "REQUEST_FAILED";
@@ -119,6 +127,7 @@ export async function api<T>(
     throw new ApiError(401, "SESSION_EXPIRED");
   } catch (error) {
     if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    if (error instanceof ThrottledError) throw throttled(error);
     throw error;
   }
 }
@@ -130,6 +139,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetch(`${apiBase}${path}`, { headers: { Authorization: `Bearer ${token}` } });
       if (response.status === 401 && attempt === 0) { token = await refreshAfterUnauthorized(token); continue; }
+      if (response.status === 429) throw new ThrottledError(response);
       if (!response.ok) {
         if (response.status === 401) endSession();
         throw new ApiError(response.status, "REQUEST_FAILED");
@@ -139,6 +149,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     throw new ApiError(401, "SESSION_EXPIRED");
   } catch (error) {
     if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    if (error instanceof ThrottledError) throw throttled(error);
     throw error;
   }
 }

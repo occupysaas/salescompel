@@ -1,3 +1,4 @@
+import { limitCode } from '../records/errors.ts';
 import { api, ApiError, type Field } from '../api.ts';
 import { operators } from '../records/list-view-state.ts';
 import { permissionsPath, type AnalyticsPermissions, reportPath, type Definition, type Report, type ReportField, type Result, type Grouping, type Measure } from './api.ts';
@@ -9,7 +10,7 @@ export function filterField(field: ReportField): Field {
 }
 const fresh = (object = ''): Definition => ({ object, format: 'Tabular', columns: [], scope: 'Everything', filters: [], groupings: [], measures: [], showDetails: false, sortPath: '', sortDirection: '' });
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const message = (e: unknown) => e instanceof ApiError ? e.message : 'REQUEST_FAILED';
+const message = (e: unknown) => limitCode(e) ?? (e instanceof ApiError ? e.message : 'REQUEST_FAILED');
 export class BuilderState {
   definition: Definition = fresh(); fields: ReportField[] = [];
   id = ''; label = ''; developerName = ''; description = ''; folder: 'Private' | 'Public' = 'Private';

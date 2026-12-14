@@ -1,8 +1,9 @@
 import { api, ApiError } from '../api.ts';
+import { limitCode } from '../records/errors.ts';
 import { corporateCurrency } from '../records/record-data.ts';
 import { dashboardPath, permissionsPath, type AnalyticsPermissions, type Dashboard, type DashboardComponent, type DashboardRun, type ComponentRow, type Report, type ReportField } from './api.ts';
 type Request = (path: string, method?: string, body?: unknown) => Promise<unknown>;
-const message = (e: unknown) => e instanceof ApiError ? e.message : 'REQUEST_FAILED';
+const message = (e: unknown) => limitCode(e) ?? (e instanceof ApiError ? e.message : 'REQUEST_FAILED');
 
 // Only chart geometry uses approximate numbers. Labels retain decimal strings.
 // Normalize decimal magnitudes before converting, avoiding overflow/underflow.

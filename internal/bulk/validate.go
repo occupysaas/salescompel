@@ -154,13 +154,17 @@ func (s *Service) validateQuery(ctx context.Context, p policy.Principal, spec Jo
 // statement's first word (the observed bad-soql case); otherwise the
 // parser's construct-only message follows the same prefix.
 func parseFault(text string, e error) error {
+	var ae *contract.APIError
+	// Parse refuses oversized text unread; it is not read here either.
+	if errors.As(e, &ae) && ae.Code == "QUERY_TOO_COMPLICATED" {
+		return invalidJob("Query parsing error: %s", ae.Message)
+	}
 	if toks, lexErr := soql.Lex(text); lexErr == nil && len(toks) > 0 {
 		t := toks[0]
 		if (t.Kind == soql.Ident || t.Kind == soql.Keyword) && !strings.EqualFold(t.Text, "select") {
 			return invalidJob("Query parsing error: unexpected token: '%s'", t.Text)
 		}
 	}
-	var ae *contract.APIError
 	if errors.As(e, &ae) {
 		return invalidJob("Query parsing error: %s", ae.Message)
 	}

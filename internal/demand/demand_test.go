@@ -131,3 +131,25 @@ func TestMarkdown(t *testing.T) {
 		}
 	}
 }
+
+// Report bodies are public input: a name in one must not add Markdown, a table
+// row or terminal codes to the output.
+func TestMarkdownKeepsHostileNamesPlain(t *testing.T) {
+	m, _ := LoadMap()
+	name := "X` | 9 |\\n\\n[open](https://example.invalid) \\u001b[2J"
+	long := strings.Repeat("a", 5000)
+	out := m.Markdown([]Issue{{Number: 1, Body: "```json\n{\"shareable\":{\"object-absent\":2},\"shareableNames\":{\"object-absent\":{\"" +
+		name + "\":1,\"" + long + "\":1,\"My_Obj__c\":1}}}\n```"}}, nil)
+	_, needs, found := strings.Cut(out, "## Needs with no roadmap item")
+	if !found {
+		t.Fatalf("no needs in:\n%s", out)
+	}
+	for _, want := range []string{"| `object-absent:X????9?????open??https:??example.invalid????2J` | 1 |\n", "| `object-absent:My_Obj__c` | 1 |\n"} {
+		if !strings.Contains(needs, want) {
+			t.Errorf("missing %q in:\n%s", want, needs)
+		}
+	}
+	if strings.ContainsAny(needs, "[]()\x1b") || strings.Contains(needs, strings.Repeat("a", 101)) {
+		t.Errorf("unescaped name in:\n%s", needs)
+	}
+}

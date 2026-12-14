@@ -31,6 +31,9 @@ type Store struct {
 	tx           pgx.Tx
 	passwordWork chan struct{}
 	perms        *policy.Cache // effective permissions by revision
+	// uncounted is set only on the copy that the operator's export reads
+	// through in-process: its requests use no daily allowance (D48-24).
+	uncounted bool
 }
 
 func OpenOperator(ctx context.Context, url string) (*Store, error) {
