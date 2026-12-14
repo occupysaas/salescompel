@@ -90,7 +90,7 @@ test("describe rejects unknown field types and properties", async () => {
     ["response-schema"],
   );
   const extra = structuredClone(g.Item__c);
-  extra.Num__c.calculatedFormula = "1+1";
+  extra.Num__c.formulaTreatNullNumberAsZero = true;
   assert.deepEqual(
     v.validate(
       exchange(
