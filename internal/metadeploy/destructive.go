@@ -24,7 +24,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, "only custom objects can be deleted")
 			}
 			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
-				return validation.GuardObjectDelete(ctx, tx, snap, obj)
+				if err := validation.GuardObjectDelete(ctx, tx, snap, obj); err != nil {
+					return err
+				}
+				return metadata.GuardRollupObjectDelete(*snap, obj)
 			}
 			if err := guard(ctx, s.Tx, &s.Snapshot); err != nil {
 				return failure(c, deleteProblem(err))
@@ -47,7 +50,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		f, err := s.Field(obj, name)
 		if err == nil || stored >= 0 {
 			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
-				return validation.GuardFieldDelete(ctx, tx, snap, obj, name)
+				if err := validation.GuardFieldDelete(ctx, tx, snap, obj, name); err != nil {
+					return err
+				}
+				return metadata.GuardRollupFieldDelete(*snap, obj, name)
 			}
 		}
 		if err == nil {

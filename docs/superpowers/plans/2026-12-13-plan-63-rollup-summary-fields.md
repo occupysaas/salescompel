@@ -47,6 +47,7 @@
 27. **The Node OpenAPI contract registers the endpoint.** The spec names only `api/candidate-openapi.yaml`. The Node contract refuses an unregistered candidate path, so Task 12 adds `compat/clients/node/src/candidate-openapi-rollups.ts` and an inventory file, as Plan 62 did.
 28. **Migration number and the job's field key (implementation).** Upstream took 0029 and 0030 while this plan was in progress, so the migration is `0031_rollup_jobs.sql`, manifest entry `{31, "roll-up jobs"}`; where Task 4 says 0029 it means this. The job names its field by `(tenant_id, field_id)`, so the database keeps a job in its field's tenant: foreign key checks and cascades pass row-level security, and a key on `id` alone would let a job point at another tenant's field. The migration adds `UNIQUE (tenant_id, id)` to `sc_catalog.fields` for that key.
 29. **A load's derived phase runs an object's own arm before its roll-ups** (implementation of Task 8). The Quote arm (`lockQuote`) locks the quote's opportunity before the quote; roll-ups first would lock the quote first, against every quote-line writer. The Campaign and Opportunity arms lock the same rows at the same strength, so the roll-up step after them waits for nothing. `TestRollupLoadQuoteLockOrder` pins it.
+30. **GuardRollupReference takes the object name** (implementation of Task 13): `Field` carries no object, so the signature is `GuardRollupReference(s Snapshot, object string, f Field) error`.
 
 ## Global Constraints
 

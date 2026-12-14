@@ -168,6 +168,9 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	if f, ddl, e = BuildField(in, o, snapshot, hasRecords); e != nil {
 		return f, e
 	}
+	if e = GuardRollupReference(snapshot, o.Name, f); e != nil {
+		return f, e
+	}
 	col := pgx.Identifier{f.Column}.Sanitize()
 	// The bin column takes the bare type; NOT NULL, DEFAULT and the
 	// constraints stay on the live column.
@@ -307,6 +310,9 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	if schemaFixed(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
+	if e = GuardRollupFieldDelete(snapshot, o.Name, f.Name); e != nil {
+		return e
+	}
 	if e = AlterRecordColumn(ctx, tx, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
 		return e
 	}
@@ -340,6 +346,9 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	}
 	if o.Standard || o.Schema != "sc_records" || !customTable.MatchString(o.Table) {
 		return errors.New("only custom objects can be deleted")
+	}
+	if e = GuardRollupObjectDelete(snapshot, o.Name); e != nil {
+		return e
 	}
 	// Lock order: revision before table/report locks, as in DeleteField.
 	// The revision lock serializes schema repair for this tenant.

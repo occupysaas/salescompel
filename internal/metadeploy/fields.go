@@ -97,6 +97,10 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if err != nil {
 		return failure(c, err.Error())
 	}
+	// As createFieldTx checks at the step, so the deploy names the component.
+	if err := metadata.GuardRollupReference(s.Snapshot, o.Name, f); err != nil {
+		return failure(c, err.Error())
+	}
 	for i := range s.Objects {
 		if s.Objects[i].Name == o.Name {
 			s.Objects[i].Fields = append(s.Objects[i].Fields, f)
