@@ -41,13 +41,15 @@ func (r *rollupDB) expectValues(id string, want map[string]string) {
 func TestRollupCalcOperations(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(append(fourRollups("Won", wonOnly), fourRollups("All")...)...)
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
 	other := r.create("Rm__c", map[string]any{"Name": "other"})
 	for _, d := range []struct{ amount, stage string }{{"10", "Open"}, {"20", "Won"}, {"30", "Won"}} {
 		r.detailRow("Rd__c", m, map[string]any{"Amount__c": json.Number(d.amount), "Stage__c": d.stage})
 	}
 	r.detailRow("Rd__c", other, map[string]any{"Amount__c": json.Number("1000"), "Stage__c": "Won"})
+	// The roll-ups come after the rows, so a detail write calculates nothing
+	// here and only the calculation below sets the values.
+	r.rollups(append(fourRollups("Won", wonOnly), fourRollups("All")...)...)
 	// calculateMasters finds every roll-up of the master itself.
 	if err := r.attempt(func(db database) error {
 		masters := map[string][]string{"Rm__c": {m, other}}
@@ -63,8 +65,14 @@ func TestRollupCalcOperations(t *testing.T) {
 		"CountAll__c": "3", "SumAll__c": "60", "MinAll__c": "10", "MaxAll__c": "30",
 	})
 	r.expectValues(other, map[string]string{"CountWon__c": "1", "SumWon__c": "1000", "CountAll__c": "1", "MaxAll__c": "1000"})
-	// A detail name that matches no roll-up calculates nothing.
+	// A detail name that matches no roll-up calculates nothing. The new row
+	// is calculated live, so the stored values are put back to the ones
+	// above: only a calculation can move them again.
 	r.detailRow("Rd__c", m, map[string]any{"Amount__c": json.Number("5"), "Stage__c": "Won"})
+	r.setStored("Rm__c", m, map[string]string{
+		"CountWon__c": "2", "SumWon__c": "50", "MinWon__c": "20", "MaxWon__c": "30",
+		"CountAll__c": "3", "SumAll__c": "60", "MinAll__c": "10", "MaxAll__c": "30",
+	})
 	if err := r.attempt(func(db database) error {
 		masters := map[string][]string{"Rm__c": {m}}
 		if err := lockRollupMasters(r.ctx, db, r.p, masters, nil); err != nil {
@@ -113,11 +121,12 @@ func TestRollupCalcEmptySet(t *testing.T) {
 func TestRollupCalcKeepsLastModified(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
+	r.detailRow("Rd__c", m, nil)
+	// The roll-up comes after the row, so only the calculation below sets it.
+	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
 	table := r.object("Rm__c").TableSQL()
 	before := readAudit(t, r.ctx, r.pool, r.p, table, m)
-	r.detailRow("Rd__c", m, nil)
 	// Another user runs the calculation: it must not become LastModifiedById.
 	other := r.p
 	other.User = "005000000000009AAA"
@@ -148,11 +157,12 @@ func limitedPrincipal(p Principal, objects map[string]policy.ObjectAccess, field
 func TestRollupCalcHiddenFieldCounted(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
 	for _, a := range []string{"4", "5"} {
 		r.detailRow("Rd__c", m, map[string]any{"Amount__c": json.Number(a)})
 	}
+	// The roll-up comes after the rows, so only the calculation below sets it.
+	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
 	hidden := limitedPrincipal(r.p, map[string]policy.ObjectAccess{"Rm__c": {Read: true, Edit: true}, "Rd__c": {Read: true}},
 		map[string]policy.FieldAccess{"Rm__c.Sum__c": {Read: true}})
 	if policy.Allowed(hidden, "Rd__c", r.field("Rd__c", "Amount__c")) {
@@ -171,11 +181,12 @@ func TestRollupCalcHiddenFieldCounted(t *testing.T) {
 func TestRollupCalcHiddenRowCounted(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""), rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
 	for _, a := range []string{"4", "5", "6"} {
 		r.detailRow("Rd__c", m, map[string]any{"Amount__c": json.Number(a)})
 	}
+	// The roll-ups come after the rows, so only the calculation below sets them.
+	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""), rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
 	hidden := limitedPrincipal(r.p, map[string]policy.ObjectAccess{"Rm__c": {Read: true}}, nil)
 	if hidden.Perms.Object("Rd__c").Read {
 		t.Fatal("the principal can read the detail rows")
@@ -189,7 +200,6 @@ func TestRollupCalcHiddenRowCounted(t *testing.T) {
 func TestRollupCalcMultiCurrency(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Price__c"), rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
 	if err := metadata.EnableMultiCurrency(r.ctx, r.pool, r.p.Tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -202,12 +212,14 @@ func TestRollupCalcMultiCurrency(t *testing.T) {
 	}
 	r.create("CurrencyType", map[string]any{"IsoCode": "EUR", "ConversionRate": json.Number("0.9"), "DecimalPlaces": json.Number("2"), "IsActive": true})
 	r.customObjects(nil, nil)
-	if sum := r.field("Rm__c", "Sum__c"); sum.Scale != 2 {
-		t.Fatalf("roll-up scale %d, want 2", sum.Scale)
-	}
 	m := r.create("Rm__c", map[string]any{"Name": "m", "CurrencyIsoCode": "EUR"})
 	r.detailRow("Rd__c", m, map[string]any{"Price__c": json.Number("10.01"), "CurrencyIsoCode": "USD"})
 	r.detailRow("Rd__c", m, map[string]any{"Price__c": json.Number("5.00"), "CurrencyIsoCode": "EUR"})
+	// The roll-ups come after the rows, so only the calculation below sets them.
+	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Price__c"), rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
+	if sum := r.field("Rm__c", "Sum__c"); sum.Scale != 2 {
+		t.Fatalf("roll-up scale %d, want 2", sum.Scale)
+	}
 	r.mustCalculate(r.p, "Rm__c", []string{"Sum__c", "Count__c"}, m)
 	// 10.01 USD × 0.9 / 1 = 9.009 EUR; 5.00 EUR × 0.9 / 0.9 = 5.00 EUR;
 	// 14.009 rounds to the roll-up's two places. A count is not converted.
@@ -219,11 +231,16 @@ func TestRollupCalcMultiCurrency(t *testing.T) {
 func TestRollupCalcOverflow(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
-	r.mustCalculate(r.p, "Rm__c", []string{"Sum__c"}, m)
 	for range 2 {
 		r.detailRow("Rd__c", m, map[string]any{"Amount__c": json.Number("900000000000000000")})
+	}
+	// The roll-up comes after the rows, or their own writes would overflow
+	// it. The new column starts at its default 0 (D63-03), which the earlier
+	// calculation of the empty master gave.
+	r.rollups(rollupInput("Rm__c", "Sum__c", "Rd__c", "sum", "Amount__c"))
+	if got := r.textOf("Rm__c", "Sum__c", m); got != "0" {
+		t.Fatalf("stored sum %s before the calculation, want 0", got)
 	}
 	err := r.calculate(r.p, "Rm__c", []string{"Sum__c"}, m)
 	var api *APIError
@@ -238,7 +255,6 @@ func TestRollupCalcOverflow(t *testing.T) {
 func TestRollupCalcBatch(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("Rm__c", "Rd__c")
-	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
 	var ids []string
 	r.do(func(db database) {
 		for range 450 {
@@ -252,6 +268,8 @@ func TestRollupCalcBatch(t *testing.T) {
 			ids = append(ids, id)
 		}
 	})
+	// The roll-up comes after the rows, so only the batches set it.
+	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
 	sort.Strings(ids)
 	column := pgx.Identifier{r.field("Rm__c", "Count__c").Column}.Sanitize()
 	table := r.object("Rm__c").TableSQL()

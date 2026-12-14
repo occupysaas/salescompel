@@ -49,7 +49,6 @@ func TestRollupLockSortOrder(t *testing.T) {
 	r := newRollupDB(t)
 	r.masterDetail("LockA__c", "LockD__c")
 	r.customObjects([]string{"LockB__c"}, nil)
-	r.rollups(rollupInput("LockA__c", "Count__c", "LockD__c", "count", ""))
 	objA, objB := r.object("LockA__c"), r.object("LockB__c")
 
 	// Fixed ids make upper- and lower-case ids certain: in byte order
@@ -76,6 +75,8 @@ func TestRollupLockSortOrder(t *testing.T) {
 	for _, id := range idsA {
 		r.detailRow("LockD__c", id, nil)
 	}
+	// The roll-up comes after the rows, so only the batches below set it.
+	r.rollups(rollupInput("LockA__c", "Count__c", "LockD__c", "count", ""))
 
 	type ref struct{ table, id string }
 	var want []ref
