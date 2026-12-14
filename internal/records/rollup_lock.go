@@ -1,0 +1,134 @@
+package records
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+
+	"salescompel/internal/recordid"
+)
+
+// This file holds the only code that takes roll-up locks. The order is the
+// plan's "Lock order": the string Object.TableSQL(), then the record id, both
+// in byte order (sort.Strings). Ids are mixed case and a plain ORDER BY id
+// follows the database collation, so every statement here orders by
+// id COLLATE "C", which is byte order.
+
+// masterRef is one master record: its object and id.
+type masterRef struct {
+	Object Object
+	ID     string
+}
+
+// sortedMasters orders masters by the string Object.TableSQL(), then id,
+// in byte order, and drops empty and duplicate ids. Keys are object names in
+// any case, resolved through p.Catalog. Each id is normalized to its stored
+// 18-character form with the object's prefix; an id that is not one fails,
+// so no master is ever left unlocked by its spelling.
+func sortedMasters(p Principal, masters map[string][]string) ([]masterRef, error) {
+	if len(masters) == 0 {
+		return nil, nil
+	}
+	if p.Catalog == nil {
+		return nil, errors.New("roll-up masters need the tenant catalog")
+	}
+	seen := map[[2]string]bool{}
+	var out []masterRef
+	for name, ids := range masters {
+		o, err := p.Catalog.Object(name)
+		if err != nil {
+			return nil, fmt.Errorf("roll-up master object %q: %w", name, err)
+		}
+		table := o.TableSQL()
+		for _, id := range ids {
+			if id == "" {
+				continue
+			}
+			if id, err = recordid.Normalize(o.Prefix, id); err != nil {
+				return nil, fmt.Errorf("roll-up master id of %s: %w", o.Name, err)
+			}
+			key := [2]string{table, id}
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, masterRef{Object: o, ID: id})
+		}
+	}
+	sortMasterRefs(out)
+	return out, nil
+}
+
+// sortMasterRefs sorts refs in lock order.
+func sortMasterRefs(refs []masterRef) {
+	sort.Slice(refs, func(i, j int) bool { return lockBefore(refs[i], refs[j]) })
+}
+
+// lockBefore reports whether a comes before b in lock order.
+func lockBefore(a, b masterRef) bool {
+	ta, tb := a.Object.TableSQL(), b.Object.TableSQL()
+	if ta != tb {
+		return ta < tb
+	}
+	return a.ID < b.ID
+}
+
+// rollupLock is one row to lock and whether it is the delete's root.
+type rollupLock struct {
+	masterRef
+	root bool
+}
+
+// lockRollupMasters locks masters in lock order, each table's ids with
+// ORDER BY id COLLATE "C": masters FOR NO KEY UPDATE, and root, when not nil,
+// FOR UPDATE at its sorted place (the delete's lock step). A root id that is
+// also listed as a master is locked once, FOR UPDATE. Each run of
+// consecutive rows of one table and one strength is one statement, so a root
+// in the middle of its table splits that table into three statements.
+// Missing rows are not an error.
+func lockRollupMasters(ctx context.Context, db database, p Principal, masters map[string][]string, root *masterRef) error {
+	refs, err := sortedMasters(p, masters)
+	if err != nil {
+		return err
+	}
+	list := make([]rollupLock, 0, len(refs)+1)
+	for _, r := range refs {
+		list = append(list, rollupLock{masterRef: r})
+	}
+	if root != nil && root.ID != "" {
+		id, err := recordid.Normalize(root.Object.Prefix, root.ID)
+		if err != nil {
+			return fmt.Errorf("roll-up root id of %s: %w", root.Object.Name, err)
+		}
+		root = &masterRef{Object: root.Object, ID: id}
+		table, merged := root.Object.TableSQL(), false
+		for i := range list {
+			if list[i].Object.TableSQL() == table && list[i].ID == root.ID {
+				list[i].root, merged = true, true
+				break
+			}
+		}
+		if !merged {
+			list = append(list, rollupLock{masterRef: *root, root: true})
+			sort.Slice(list, func(i, j int) bool { return lockBefore(list[i].masterRef, list[j].masterRef) })
+		}
+	}
+	for i := 0; i < len(list); {
+		table, strong := list[i].Object.TableSQL(), list[i].root
+		ids := []string{}
+		j := i
+		for ; j < len(list) && list[j].Object.TableSQL() == table && list[j].root == strong; j++ {
+			ids = append(ids, list[j].ID)
+		}
+		strength := "FOR NO KEY UPDATE"
+		if strong {
+			strength = "FOR UPDATE"
+		}
+		if _, err := db.Exec(ctx, "SELECT id FROM "+table+` WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id COLLATE "C" `+strength, p.Tenant, ids); err != nil {
+			return dbError(err)
+		}
+		i = j
+	}
+	return nil
+}
