@@ -115,6 +115,23 @@ test('a test timeout says so', async () => {
   await state.test(); assert.equal(state.testError, 'setup.testTimeout');
 });
 
+test('a refusal for volume stays its code for RequestError and the modal; only the test\'s own 503 is a timeout', async () => {
+  const throttled = new ApiError(429, 'REQUEST_LIMIT_EXCEEDED'); throttled.retryAfter = 12;
+  const daily = new ApiError(403, 'REQUEST_LIMIT_EXCEEDED');
+  const list = new RuleListState(t, fakeApi({ list: async () => { throw daily; }, remove: async () => { throw throttled; } }), describe);
+  await list.load('Opportunity'); assert.equal(list.error, 'REQUEST_LIMIT_EXCEEDED');
+  assert.equal(await list.remove('Opportunity.Zeta'), false); assert.equal(list.deleteError, 'REQUEST_LIMIT_EXCEEDED:12');
+  const failing = new RuleEditorState(t, fakeApi({ get: async () => { throw throttled; } }), describe, manualTimers());
+  await failing.load('Opportunity', 'Opportunity.Zeta'); assert.equal(failing.loadError, 'REQUEST_LIMIT_EXCEEDED:12');
+  const state = new RuleEditorState(t, fakeApi({ create: async () => { throw throttled; }, test: async () => { throw new ApiError(503, 'SERVER_UNAVAILABLE'); } }), describe, manualTimers());
+  await state.load('Opportunity'); Object.assign(state.form, { name: 'R', formula: 'true', errorMessage: 'Bad' });
+  assert.equal(await state.save(), null); assert.equal(state.saveError, 'REQUEST_LIMIT_EXCEEDED:12');
+  await state.test(); assert.equal(state.testError, 'state.error SERVER_UNAVAILABLE');
+  for (const file of ['ValidationRules.vue', 'ValidationRuleEditor.vue']) {
+    const source = await readFile(new URL(`../src/setup/${file}`, import.meta.url), 'utf8');
+    assert.equal(source.match(/<RequestError :code="state\.\w+" bare \/>/g)?.length, file === 'ValidationRules.vue' ? 1 : 2, file);
+  }
+});
 test('save errors show inline with their problems, and the editor stays dirty', async () => {
   const error = new ApiError(400, 'INVALID_FORMULA'); error.message = 'Unknown field Foo'; error.problems = [{ message: 'Unknown field Foo', line: 2, col: 3 }];
   const state = new RuleEditorState(t, fakeApi({ create: async () => { throw error; } }), describe, manualTimers());

@@ -169,7 +169,7 @@ export class RuleEditorState {
       if (version === this.testVersion) this.testResult = { ...result, records: (result.records ?? []).slice(0, 20) };
     } catch (e) {
       if (version !== this.testVersion) return;
-      this.testError = e instanceof ApiError && e.status === 503 ? this.t('setup.testTimeout') : failure(e, this.t);
+      this.testError = e instanceof ApiError && e.status === 503 && e.code === 'REQUEST_RUNNING_TOO_LONG' ? this.t('setup.testTimeout') : failure(e, this.t);
       this.testProblems = e instanceof ApiError ? e.problems ?? [] : [];
     } finally { if (version === this.testVersion) this.testing = false; }
   }
