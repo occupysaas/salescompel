@@ -29,6 +29,8 @@ var skipNames = map[string]bool{
 	"LoginGeo": true, "LoginIp": true, "MobileSecurityUserMetric": true,
 	"PackageLicense": true, "PermissionSetLicense": true, "SetupAuditTrail": true,
 	"TenantUsageEntitlement": true, "UserLicense": true,
+	// The running user's recently viewed list: per user, not data to move.
+	"RecentlyViewed": true,
 }
 
 func skipped(name string) bool {

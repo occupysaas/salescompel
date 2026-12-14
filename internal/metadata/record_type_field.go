@@ -36,7 +36,7 @@ func AddRecordTypeFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string)
 	if e != nil {
 		return false, e
 	}
-	if IsSetupObject(o.Name) {
+	if schemaFixed(o.Name) {
 		return false, errSetupSchema
 	}
 	if _, e = s.Field(object, "RecordTypeId"); e == nil {

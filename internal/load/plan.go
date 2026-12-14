@@ -35,7 +35,7 @@ var (
 	naturalKeyObjects = []string{"RecordType", "Profile", "UserRole", "Group", "Pricebook2", "LeadStatus", "OpportunityStage"}
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
-	skipObjects = []string{"Organization", "User", "ContentDocument"}
+	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed"}
 	setupFirst  = []string{"CampaignMemberStatus"}
 	priority    = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
 	// extraEdges are ordering rules no lookup expresses: {before, after}.

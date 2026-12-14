@@ -13,6 +13,11 @@ import (
 // RecordUse notes that p opened v. It serializes per user and object, as
 // recentviews.RecordViews does, so concurrent prunes can't exceed the cap.
 func RecordUse(ctx context.Context, db search.DB, p records.Principal, v View) error {
+	// Only a user id fits user_id varchar(18); a provisioned-token principal
+	// has a longer name and keeps no recent list views, as records.touched.
+	if p.User == "" || len(p.User) > 18 {
+		return nil
+	}
 	o, e := object(p, v.Object)
 	if e != nil {
 		return e
