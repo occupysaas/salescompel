@@ -5,6 +5,6 @@
         <label>Display</label>
         <type>Text</type>
         <length>80</length>
-        <formula>Name &amp; " Ltd"</formula>
+        <formula>Name &amp; " " &amp; $User.Alias</formula>
     </fields>
 </CustomObject>

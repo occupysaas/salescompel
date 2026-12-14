@@ -1,9 +1,12 @@
 package metadata
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // Formula fields (Plan 61). A formula field is kept as a stored definition
@@ -34,3 +37,31 @@ func FormulaColumn(name string) string {
 // Computed reports a field whose column exists only in a query's source: a
 // formula field or a view date. The object's table has no such column.
 func (f Field) Computed() bool { return f.Formula != nil || IsViewDateField(f.Name) }
+
+// DeleteFormulaFieldTx removes a formula field's stored definition, with
+// the report columns, list view columns and field permissions that name
+// it. Callers that delete in production must call
+// validation.GuardFieldDelete first. It reports pgx.ErrNoRows when object
+// has no formula field of that name.
+func DeleteFormulaFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, name string) error {
+	snapshot, e := Load(ctx, tx, tenant)
+	if e != nil {
+		return e
+	}
+	o, e := snapshot.Object(object)
+	if e != nil {
+		return e
+	}
+	var stored string
+	e = tx.QueryRow(ctx, "DELETE FROM sc_catalog.artifacts WHERE tenant_id=$1 AND object_id=$2 AND lower(api_name)=lower($3) AND kind='Formula' AND NOT active RETURNING api_name", tenant, o.ID, name).Scan(&stored)
+	if e != nil {
+		return e
+	}
+	if e = repairReportsField(ctx, tx, tenant, o, stored); e != nil {
+		return e
+	}
+	if e = repairListViews(ctx, tx, tenant, o, stored); e != nil {
+		return e
+	}
+	return dropGrants(ctx, tx, tenant, "field", o.Name+"."+stored, "field_permissions")
+}

@@ -1,12 +1,16 @@
 package metadeploy
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -19,6 +23,20 @@ import (
 // the formula error, as Salesforce does.
 
 const liveFormulaText = "Calculated by SalesCompel."
+
+// StoredReason is why a checked formula field is stored and not calculated,
+// or "" when the component is not one.
+func StoredReason(c Checked) string {
+	if c.Component.Type != "CustomField" || c.Component.Node == nil || c.Component.Node.Child("formula") == nil {
+		return ""
+	}
+	for _, m := range c.Messages {
+		if reason, ok := strings.CutPrefix(m.Problem, storedText+" "); ok && m.ProblemType == "Info" {
+			return reason
+		}
+	}
+	return ""
+}
 
 // formulaDefinition reads the formula field a CustomField component defines.
 func formulaDefinition(n *mdapi.Node) formula.FieldDefinition {
@@ -129,4 +147,86 @@ func orderFormulaFields(cs []mdapi.Component) {
 		}
 		pending = next
 	}
+}
+
+var formulaReturnTypes = map[string]string{"number": "Number", "currency": "Currency", "percent": "Percent", "text": "Text", "date": "Date", "datetime": "DateTime", "checkbox": "Checkbox"}
+
+// SaveFormulaField writes a formula field's definition for the Setup page,
+// in the form a deploy stores, so retrieve returns it. An edit keeps the
+// elements of the stored definition that the page doesn't show. The caller
+// has checked the formula. It reports pgx.ErrNoRows for an edit of a
+// formula field that doesn't exist.
+func SaveFormulaField(ctx context.Context, tx pgx.Tx, tenant, object string, d formula.FieldDefinition, create bool) error {
+	snap, err := metadata.Load(ctx, tx, tenant)
+	if err != nil {
+		return err
+	}
+	o, err := snap.Object(object)
+	if err != nil {
+		return err
+	}
+	typ, ok := formulaReturnTypes[strings.ToLower(d.ReturnType)]
+	if !ok {
+		return errors.New("unsupported formula return type")
+	}
+	full := o.Name + "." + d.Name
+	n := node("fields", "fullName", d.Name)
+	if !create {
+		var stored string
+		if err = tx.QueryRow(ctx, "select api_name from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and lower(api_name)=lower($3) and kind='Formula' and not active", tenant, o.ID, d.Name).Scan(&stored); err != nil {
+			return err
+		}
+		d.Name, full = stored, o.Name+"."+stored
+		n = node("fields", "fullName", d.Name)
+		if old, err := remainder(ctx, tx, tenant, "CustomField", full); err != nil {
+			return err
+		} else if old != nil {
+			n = old
+		}
+	}
+	set := func(name, value string) {
+		if c := n.Child(name); c != nil {
+			c.Text = value
+			return
+		}
+		n.Children = append(n.Children, &mdapi.Node{Name: name, Text: value})
+	}
+	unset := func(name string) {
+		n.Children = slices.DeleteFunc(n.Children, func(c *mdapi.Node) bool { return c.Name == name })
+	}
+	set("formula", d.Source)
+	blanks := "BlankAsZero"
+	if !d.BlankAsZero {
+		blanks = "BlankAsBlank"
+	}
+	set("formulaTreatBlanksAs", blanks)
+	set("label", d.Label)
+	unset("precision")
+	unset("scale")
+	if typ == "Number" || typ == "Currency" || typ == "Percent" {
+		set("precision", strconv.Itoa(d.Precision))
+		set("scale", strconv.Itoa(d.Scale))
+	}
+	set("type", typ)
+	xml := string(n.Marshal())
+	raw, _ := json.Marshal(map[string]string{"name": d.Name, "label": d.Label, "type": "Formula", "xml": xml})
+	if create {
+		if _, err = metadata.CreateMetadataStoredFieldTx(ctx, tx, tenant, o.Name, raw); err != nil {
+			return err
+		}
+	} else if _, err = tx.Exec(ctx, "update sc_catalog.artifacts set source=$4 where tenant_id=$1 and object_id=$2 and api_name=$3 and kind='Formula' and not active", tenant, o.ID, d.Name, raw); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `insert into sc_setup.metadata_remainders values($1,'CustomField',$2,$3) on conflict(tenant_id,type,full_name) do update set xml=excluded.xml`, tenant, full, xml)
+	return err
+}
+
+// DeleteFormulaField removes a formula field's definition and its stored
+// metadata text. The caller runs the delete guard first.
+func DeleteFormulaField(ctx context.Context, tx pgx.Tx, tenant, object, name string) error {
+	if err := metadata.DeleteFormulaFieldTx(ctx, tx, tenant, object, name); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type='CustomField' and lower(full_name)=lower($2)", tenant, object+"."+name)
+	return err
 }

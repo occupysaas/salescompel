@@ -185,6 +185,11 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 		return
 	}
 	v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+	if reason := metadeploy.StoredReason(c); reason != "" {
+		// A formula the engine doesn't calculate yet: say why.
+		last := &v.Items[len(v.Items)-1]
+		last.Message = Codes[last.Code] + " " + reason
+	}
 }
 
 // children classifies what an object file keeps inside itself, whether the

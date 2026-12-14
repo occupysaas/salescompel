@@ -81,6 +81,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				}
 			}
 			remove = func(ctx context.Context, tx pgx.Tx) error {
+				if formulaField {
+					return metadata.DeleteFormulaFieldTx(ctx, tx, s.Tenant, obj, name)
+				}
 				_, err := tx.Exec(ctx, "delete from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and api_name=$3 and not active", s.Tenant, o.ID, name)
 				return err
 			}

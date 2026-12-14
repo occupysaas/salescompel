@@ -65,3 +65,138 @@ func TestFormulaFieldsRead(t *testing.T) {
 		t.Fatalf("parent %v", rows)
 	}
 }
+
+// A formula field is described as calculated and read-only, refuses writes,
+// and takes its own field permission, not that of the fields it reads.
+func TestFormulaFieldDescribeWriteAndSecurity(t *testing.T) {
+	f := newReadFixture(t)
+	f.formulaField("Account", map[string]any{"name": "Shout__c", "label": "Shout", "formula": `UPPER(Compat_Text__c)`, "returnType": "Text"})
+	f.formulaField("Account", map[string]any{"name": "Later__c", "label": "Later", "formula": `$User.Alias`, "returnType": "Text"})
+
+	_, body := f.do("GET", "sobjects/Account/describe", "", false)
+	var described map[string]any
+	for _, raw := range body.(map[string]any)["fields"].([]any) {
+		field := raw.(map[string]any)
+		if field["name"] == "Later__c" {
+			t.Fatal("a formula the engine refuses is described")
+		}
+		if field["name"] == "Shout__c" {
+			described = field
+		}
+	}
+	if described == nil || described["calculated"] != true || described["calculatedFormula"] != "UPPER(Compat_Text__c)" || described["type"] != "string" ||
+		described["createable"] != false || described["updateable"] != false || described["nillable"] != true {
+		t.Fatalf("describe %v", described)
+	}
+	code, body := f.do("GET", "candidate/sobjects/Account/storedFields", "", false)
+	stored := body.(map[string]any)["storedFields"].([]any)
+	if code != 200 || len(stored) != 1 || stored[0].(map[string]any)["name"] != "Later__c" || stored[0].(map[string]any)["reason"] == nil {
+		t.Fatalf("stored %d %v", code, body)
+	}
+	for _, write := range [][2]string{{"POST", "sobjects/Account"}, {"PATCH", "sobjects/Account/" + f.account}} {
+		code, body = f.do(write[0], write[1], `{"Name":"Write","Shout__c":"x"}`, false)
+		errs, _ := body.([]any)
+		if code != 400 || len(errs) != 1 || errs[0].(map[string]any)["errorCode"] != "INVALID_FIELD_FOR_INSERT_UPDATE" {
+			t.Fatalf("%s %d %v", write[0], code, body)
+		}
+	}
+
+	f.profile("Standard User")
+	if code, body = f.query("SELECT Shout__c FROM Account"); code != 400 {
+		t.Fatalf("ungranted formula field read: %d %v", code, body)
+	}
+	// Grant the formula field and take away the field it reads.
+	f.sqlAs(`INSERT INTO sc_setup.field_permissions(id,tenant_id,parent_id,sobject_type,field,permissions_read,permissions_edit)
+		SELECT 'fp-formula',p.tenant_id,p.permission_set_id,'Account','Account.Shout__c',true,false FROM sc_setup.profiles p WHERE p.tenant_id=$1 AND p.name='Standard User'`, f.tenant)
+	f.sqlAs(`UPDATE sc_setup.field_permissions SET permissions_read=false,permissions_edit=false WHERE tenant_id=$1 AND field='Account.Compat_Text__c'`, f.tenant)
+	f.sqlAs(`UPDATE sc_setup.revisions SET revision=revision+1 WHERE tenant_id=$1`, f.tenant)
+	if code, body = f.query("SELECT Compat_Text__c FROM Account"); code != 400 {
+		t.Fatalf("source field still readable: %d %v", code, body)
+	}
+	rows := f.rows("SELECT Shout__c FROM Account WHERE Id = '" + f.account + "'")
+	if len(rows) != 1 || rows[0].(map[string]any)["Shout__c"] != "SECRET" {
+		t.Fatalf("granted formula field: %v", rows)
+	}
+}
+
+// The Setup endpoints check, create, change and delete formula fields.
+func TestFormulaFieldEndpoints(t *testing.T) {
+	f := newReadFixture(t)
+	const base = "candidate/formulaFields"
+	code, body := f.do("POST", base+"/check", `{"object":"Account","formula":"LEN(Name","returnType":"Number"}`, false)
+	if check, _ := body.(map[string]any); code != 200 || check["ok"] != false || len(check["problems"].([]any)) != 1 {
+		t.Fatalf("check %d %v", code, body)
+	}
+	code, body = f.do("POST", base, `{"object":"Account","name":"Len__c","label":"Length","formula":"LEN(Nope__c)","returnType":"Number","precision":18,"scale":0}`, false)
+	if refused, _ := body.(map[string]any); code != 400 || refused["message"] != "Field Nope__c does not exist. Check spelling." {
+		t.Fatalf("bad formula %d %v", code, body)
+	}
+	code, body = f.do("POST", base, `{"object":"Account","name":"Len__c","label":"Length","formula":"LEN(Name)","returnType":"number","precision":18,"scale":0}`, false)
+	created, _ := body.(map[string]any)
+	if code != 201 || created["fullName"] != "Account.Len__c" || created["calculated"] != true || created["returnType"] != "Number" || created["blankAsZero"] != true {
+		t.Fatalf("create %d %v", code, body)
+	}
+	if code, body = f.do("POST", base, `{"object":"Account","name":"Len__c","label":"Again","formula":"1","returnType":"Number","precision":18,"scale":0}`, false); code != 400 {
+		t.Fatalf("duplicate %d %v", code, body)
+	}
+	if rows := f.rows("SELECT Len__c FROM Account WHERE Id = '" + f.account + "'"); rows[0].(map[string]any)["Len__c"] != float64(12) {
+		t.Fatal(rows)
+	}
+	code, body = f.do("PATCH", base+"/Account.Len__c", `{"formula":"LEN(Name) * 2","label":"Double length"}`, false)
+	if changed, _ := body.(map[string]any); code != 200 || changed["formula"] != "LEN(Name) * 2" || changed["label"] != "Double length" || changed["precision"] != float64(18) {
+		t.Fatalf("patch %d %v", code, body)
+	}
+	if rows := f.rows("SELECT Len__c FROM Account WHERE Id = '" + f.account + "'"); rows[0].(map[string]any)["Len__c"] != float64(24) {
+		t.Fatal(rows)
+	}
+	code, body = f.do("POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$User.Alias","returnType":"Text"}`, false)
+	if later, _ := body.(map[string]any); code != 201 || later["calculated"] != false || later["reason"] == "" {
+		t.Fatalf("deferred %d %v", code, body)
+	}
+	code, body = f.do("GET", base+"?object=account", "", false)
+	if list, _ := body.([]any); code != 200 || len(list) != 2 {
+		t.Fatalf("list %d %v", code, body)
+	}
+	// A validation rule that reads the formula field keeps it from being deleted.
+	if code, body = f.do("POST", "candidate/validationRules", `{"object":"Account","name":"Short","active":true,"formula":"Len__c > 100","errorMessage":"Too long"}`, false); code != 201 {
+		t.Fatalf("rule %d %v", code, body)
+	}
+	if code, body = f.do("POST", "sobjects/Account", `{"Name":"This account name is long enough to break the fifty character rule"}`, false); code != 400 {
+		t.Fatalf("rule over a formula field: %d %v", code, body)
+	}
+	if code, body = f.do("DELETE", base+"/Account.Len__c", "", false); code != 400 {
+		t.Fatalf("guarded delete %d %v", code, body)
+	}
+	if code, body = f.do("DELETE", "candidate/validationRules/Account.Short", "", false); code != 204 {
+		t.Fatalf("rule delete %d %v", code, body)
+	}
+	if code, body = f.do("DELETE", base+"/Account.Len__c", "", false); code != 204 {
+		t.Fatalf("delete %d %v", code, body)
+	}
+	if code, body = f.query("SELECT Len__c FROM Account"); code != 400 {
+		t.Fatalf("deleted field still queryable: %d %v", code, body)
+	}
+	f.profile("Standard User")
+	if code, _ = f.do("GET", base, "", false); code != 403 {
+		t.Fatal("formula fields open without Modify All Data", code)
+	}
+}
+
+// Search and Bulk query results carry the calculated value.
+func TestFormulaFieldSearchAndBulk(t *testing.T) {
+	f := newReadFixture(t)
+	f.formulaField("Account", map[string]any{"name": "Shout__c", "label": "Shout", "formula": `UPPER(Name)`, "returnType": "Text"})
+	if code, body := f.do("POST", "sobjects/Account", `{"Name":"Formulamarker"}`, false); code != 201 {
+		t.Fatal(code, body)
+	}
+	rows := searchRows(t, f, "search?q="+url.QueryEscape("FIND {formulamarker} RETURNING Account(Name, Shout__c)"))
+	if len(rows) != 1 || rows[0].(map[string]any)["Shout__c"] != "FORMULAMARKER" {
+		t.Fatalf("search %v", rows)
+	}
+	id := f.bulkMap(f.bulkJSON("POST", "jobs/query", `{"operation":"query","query":"SELECT Name, Shout__c FROM Account WHERE Shout__c = 'FORMULAMARKER'"}`), 200)["id"].(string)
+	f.runBulkQuery(id)
+	w := f.bulkReq("GET", "jobs/query/"+id+"/results", "", nil)
+	if w.Code != 200 || w.Body.String() != "\"Name\",\"Shout__c\"\n\"Formulamarker\",\"FORMULAMARKER\"\n" {
+		t.Fatalf("bulk %d %q", w.Code, w.Body.String())
+	}
+}
