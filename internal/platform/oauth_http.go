@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"salescompel/internal/mail"
 	"salescompel/internal/ratelimit"
 )
 
@@ -33,6 +34,8 @@ type Options struct {
 	// UserLimiter throttles authenticated requests by tenant and user; nil
 	// turns that off.
 	UserLimiter *ratelimit.Limiter
+	// Mailer sends emailSimple mail; nil means sending is off.
+	Mailer      mail.Sender
 	throttleLog *ratelimit.Limiter
 	// forwardedIgnored guards the one log line of logForwardedIgnored.
 	forwardedIgnored *sync.Once
