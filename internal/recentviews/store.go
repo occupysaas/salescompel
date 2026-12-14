@@ -43,11 +43,15 @@ func RecordTouch(ctx context.Context, db search.DB, tenant, user, objectID, id s
 	// The rows past the cap are chosen without a lock, and only they are
 	// locked: FOR UPDATE beside OFFSET would lock the 200 kept rows too,
 	// since Postgres applies the lock below the OFFSET, and two writes of one
-	// user could then deadlock on each other's kept rows.
-	_, err := db.Exec(ctx, `DELETE FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3
-		AND record_id IN (SELECT v.record_id FROM sc_ui.recent_views v
-		WHERE v.tenant_id=$1 AND v.user_id=$2 AND v.object_id=$3 AND v.record_id IN (SELECT record_id FROM sc_ui.recent_views
-		WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3 ORDER BY viewed_at DESC,record_id OFFSET 200)
-		FOR UPDATE OF v SKIP LOCKED)`, tenant, user, objectID)
+	// user could then deadlock on each other's kept rows. Each step is
+	// materialized, so the OFFSET scan runs once per prune.
+	_, err := db.Exec(ctx, `WITH stale AS MATERIALIZED (
+		SELECT record_id FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3
+		ORDER BY viewed_at DESC,record_id OFFSET 200
+	), locked AS MATERIALIZED (
+		SELECT v.record_id FROM sc_ui.recent_views v JOIN stale USING (record_id)
+		WHERE v.tenant_id=$1 AND v.user_id=$2 FOR UPDATE OF v SKIP LOCKED
+	) DELETE FROM sc_ui.recent_views r USING locked
+		WHERE r.tenant_id=$1 AND r.user_id=$2 AND r.record_id=locked.record_id`, tenant, user, objectID)
 	return err
 }
