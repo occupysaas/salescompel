@@ -5,13 +5,15 @@ import { extractLoadFlows } from "./candidate-load.ts";
 import { lifecycleFlows } from "./candidate-lifecycle.ts";
 import { bulkFlows } from "./candidate-bulk.ts";
 import { accountHierarchyFlows } from "./candidate-account-hierarchy.ts";
+import { formulaFieldFlows } from "./candidate-formula-fields.ts";
 
 type Options = Parameters<typeof metadataFlows>[1] &
   Parameters<typeof dryRunFlows>[1] &
   Parameters<typeof extractLoadFlows>[1] &
   Parameters<typeof lifecycleFlows>[1] &
   Parameters<typeof bulkFlows>[1] &
-  Parameters<typeof accountHierarchyFlows>[1];
+  Parameters<typeof accountHierarchyFlows>[1] &
+  Parameters<typeof formulaFieldFlows>[1];
 
 /** The flows behind laterOauthSteps (candidate-acceptance-oauth-steps.ts), in run order. */
 export async function laterOauthFlows(c: GateContext, o: Options) {
@@ -21,4 +23,5 @@ export async function laterOauthFlows(c: GateContext, o: Options) {
   await lifecycleFlows(c, o);
   await bulkFlows(c, o);
   await accountHierarchyFlows(c, o);
+  await formulaFieldFlows(c, o);
 }

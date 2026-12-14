@@ -43,10 +43,75 @@ func hasFormulas(o metadata.Object) bool {
 	return false
 }
 
+func formulaKey(object, field string) string { return strings.ToLower(object + "." + field) }
+
+// usedFormulaFields lists the formula fields a bound statement names, in
+// its select list, filters, grouping, ordering, child subqueries and
+// semi-joins, as object.field keys.
+func usedFormulaFields(b *Bound) map[string]bool {
+	used := map[string]bool{}
+	var walk func(*Bound)
+	value := func(b *Bound, path []PathStep, f metadata.Field) {
+		if f.Formula == nil {
+			return
+		}
+		object := b.Object.Name
+		if len(path) > 0 {
+			object = path[len(path)-1].Object.Name
+		}
+		used[formulaKey(object, f.Name)] = true
+	}
+	var expr func(*Bound, BoundExpr)
+	expr = func(b *Bound, e BoundExpr) {
+		switch x := e.(type) {
+		case *BoundAnd:
+			for _, item := range x.Items {
+				expr(b, item)
+			}
+		case *BoundOr:
+			for _, item := range x.Items {
+				expr(b, item)
+			}
+		case *BoundNot:
+			expr(b, x.Expr)
+		case *BoundCmp:
+			value(b, x.Left.Path, x.Left.Field)
+		case *BoundIn:
+			value(b, x.Left.Path, x.Left.Field)
+			walk(x.Semi)
+		case *BoundIncludes:
+			value(b, x.Left.Path, x.Left.Field)
+		}
+	}
+	walk = func(b *Bound) {
+		if b == nil {
+			return
+		}
+		for _, col := range b.Columns {
+			value(b, col.Path, col.Field)
+		}
+		for _, v := range b.GroupBy {
+			value(b, v.Path, v.Field)
+		}
+		for _, o := range b.Order {
+			value(b, o.Value.Path, o.Value.Field)
+		}
+		expr(b, b.Where)
+		expr(b, b.Having)
+		for _, child := range b.Children {
+			walk(child.Query)
+		}
+	}
+	walk(b)
+	return used
+}
+
 // formulaSource wraps base with the calculated columns of o's formula
-// fields. A formula that can't be compiled here reads as null: the catalog
-// only lists formulas the engine accepted, so that is a query compiled
-// without a formula environment.
+// fields. Only the fields the statement names are calculated; the others
+// are null columns, so a query pays for the formulas it uses. A formula
+// that can't be compiled here also reads as null: the catalog only lists
+// formulas the engine accepted, so that is a query compiled without a
+// formula environment.
 func (c *compiler) formulaSource(o metadata.Object, base string) string {
 	r := &formulaResolver{c: c, aliases: map[string]string{}}
 	cols := []string{"sc_f.*"}
@@ -54,7 +119,11 @@ func (c *compiler) formulaSource(o metadata.Object, base string) string {
 		if f.Formula == nil {
 			continue
 		}
-		cols = append(cols, r.value(o, f)+" AS "+pgx.Identifier{f.Column}.Sanitize())
+		value := formulaNull[f.Kind()]
+		if c.usedFormulas == nil || c.usedFormulas[formulaKey(o.Name, f.Name)] {
+			value = r.value(o, f)
+		}
+		cols = append(cols, value+" AS "+pgx.Identifier{f.Column}.Sanitize())
 	}
 	return "(SELECT " + strings.Join(cols, ",") + " FROM " + base + " sc_f" + r.joins.String() + ")"
 }

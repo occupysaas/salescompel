@@ -102,6 +102,8 @@ func (d FieldDefinition) Field() (metadata.Field, bool) {
 	source := d.Source
 	f.Calculated, f.CalculatedFormula = true, &source
 	f.DefaultValue, f.DefaultedOnCreate = nil, false
+	// A formula field can be filtered and sorted on, not grouped by (G61-03).
+	f.Groupable = false
 	f.Column = metadata.FormulaColumn(d.Name)
 	f.Formula = &metadata.FormulaSpec{Source: d.Source, BlankAsZero: d.BlankAsZero}
 	return f, true

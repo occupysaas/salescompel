@@ -46,6 +46,9 @@ type compiler struct {
 	// formulas is nil for a query bound without a catalog: its formula
 	// fields read as null (source_formula.go).
 	formulas *FormulaEnv
+	// usedFormulas are the formula fields the statement names; nil
+	// calculates every formula field of each object read.
+	usedFormulas map[string]bool
 }
 
 // Compile turns a bound query into a parameterized SQL statement.
@@ -54,7 +57,7 @@ func Compile(b *Bound) (*Plan, error) {
 	if b == nil {
 		return nil, malformed("empty bound query")
 	}
-	c := &compiler{joinMap: map[string]string{}, access: b.Access, formulas: b.Formulas}
+	c := &compiler{joinMap: map[string]string{}, access: b.Access, formulas: b.Formulas, usedFormulas: usedFormulaFields(b)}
 	return c.compile(b)
 }
 
@@ -245,7 +248,7 @@ func compileChildPlan(child BoundChild, parentIDs []string) (*childPlan, error) 
 		return nil, contract.FieldProblem("INVALID_FIELD", "Field is unavailable", child.Relationship.Field)
 	}
 	root := "r"
-	c := &compiler{joinMap: map[string]string{}, access: b.Access, formulas: b.Formulas}
+	c := &compiler{joinMap: map[string]string{}, access: b.Access, formulas: b.Formulas, usedFormulas: usedFormulaFields(b)}
 	tenantArg := c.addArg(b.Object.Tenant)
 	parentsArg := c.addArg(parentIDs)
 	ref := root + "." + pgx.Identifier{refField.Column}.Sanitize()

@@ -67,6 +67,13 @@ Plan 60 (formula engine, track F) merged on 2026-12-13
 `formula.Compile`, `NewTableResolver(snap, root, now, zone, firstArg)` and `Eval`. [Decisions, gaps,
 unobserved assumptions and deviations from the plan](../compat/plan-60-formula-engine.md).
 
+Plan 61 (formula fields calculated, independent in track F) is implemented on
+branch `plan-61-formula-fields` and awaits review. A formula field the engine
+accepts is calculated on every read; the others stay stored with a reason.
+Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
+it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
+to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)

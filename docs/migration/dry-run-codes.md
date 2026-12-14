@@ -216,7 +216,7 @@ An active validation rule that the engine accepts would refuse some of the expor
 
 ## formula-not-live
 
-A custom field has a formula.
+A custom field has a formula that SalesCompel does not calculate yet. The item's message gives the reason, for example a function or a return type a later release adds. A formula the engine accepts is calculated and has no such item.
 
 **After a load:** The field definition is stored, but the value is not calculated and its column is not loaded. This is a blocker. The data column, if any, shows as `computed-value-dropped`.
 
@@ -370,7 +370,7 @@ The column is one the load sets itself or keeps as history: `Id`, the created an
 
 The column holds the value of a formula or roll-up field.
 
-**After a load:** The value is not loaded, because SalesCompel does not calculate or store it. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. The blocker is on the field's metadata item (`formula-not-live` or `rollup-not-live`).
+**After a load:** The value is not loaded. A formula field that SalesCompel calculates gets its value from its formula, not from the export; other calculated fields are not calculated or stored. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. A field that is not calculated has the blocker on its metadata item (`formula-not-live` or `rollup-not-live`).
 
 **To remove it:** Nothing is needed for the data. See the field's own code.
 
