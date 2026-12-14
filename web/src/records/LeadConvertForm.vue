@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { errorKey, isErrorCode } from '../error-messages.ts';
+import { errorKey, isErrorCode, unknownCode } from '../error-messages.ts';
 import { computed, ref, useId } from 'vue';
 import { t, language } from '../i18n';
 import type { Field } from '../api';
@@ -15,6 +15,8 @@ const modal = ref<InstanceType<typeof AppModal>>();
 const formId = useId();
 // A code becomes its catalog sentence; a sentence the server sent for this conversion stays.
 const error = computed(() => props.state.error === 'lead.unavailable' ? t(props.state.error) : isErrorCode(props.state.error) ? t(errorKey(props.state.error)) : props.state.error);
+// D59-03: an unknown code shows the generic sentence and then the code.
+const errorCodeShown = computed(() => unknownCode(props.state.error));
 const converted = computed(() => !!props.state.result || !!props.state.lead.IsConverted);
 const dirty = computed(() => props.state.dirty && !props.state.result);
 const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? false, dirty: () => dirty.value, close });
@@ -25,7 +27,7 @@ async function submit() {
 const lookup = (name: string, object: string): Field => ({ name, type: 'reference', referenceTo: [object], nillable: true, createable: true, updateable: true, length: 18 });
 </script>
 <template>
-  <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" :error="error" open-on-mount @close="closed">
+  <AppModal ref="modal" size="full" :title="t('lead.convert')" :dirty="dirty" :busy="state.saving" :error="error" :error-code="errorCodeShown" open-on-mount @close="closed">
     <section :aria-busy="state.loading || state.saving">
     <LoadingSpinner v-if="state.loading" />
     <form v-if="state.canConvert && !converted" :id="formId" @submit.prevent="submit">

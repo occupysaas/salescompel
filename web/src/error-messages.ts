@@ -32,3 +32,8 @@ export function isErrorCode(value: string): boolean { return /^[A-Z][A-Z0-9]*(_[
 
 /** The catalog key for a code. An unknown code gets the generic message, never a blank banner. */
 export function errorKey(code: string): string { return known.has(code) ? `error.${code}` : 'error.unknown'; }
+
+/** The code shown after the generic sentence (D59-03): an error code the catalogs don't know, else nothing. */
+export function unknownCode(value: string | undefined): string | undefined {
+  return value && isErrorCode(value) && !knownError(value) ? value : undefined;
+}

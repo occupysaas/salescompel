@@ -6,6 +6,7 @@ import {
   errorKey,
   isErrorCode,
   knownError,
+  unknownCode,
 } from "../src/error-messages.ts";
 
 const catalog = async (code: string): Promise<Record<string, string>> =>
@@ -72,4 +73,30 @@ test("the catalogs have no error key the app can't show", async () => {
     keys.sort(),
     ["error.unknown", ...errorCodes.map(errorKey)].sort(),
   );
+});
+
+test("only a code the catalogs don't know is shown after the sentence", () => {
+  assert.equal(unknownCode("UNKNOWN_EXCEPTION"), "UNKNOWN_EXCEPTION");
+  assert.equal(unknownCode("SERVER_ERROR"), "SERVER_ERROR");
+  for (const value of ["FIELD_INTEGRITY_EXCEPTION", "Already a campaign member.", "record.editDenied", "", undefined])
+    assert.equal(unknownCode(value), undefined, String(value));
+});
+
+// D59-03 in modals: a modal that turns a code into its sentence must also pass
+// the unknown code, or the dialog shows only "Something went wrong".
+test("every modal that maps an error code also shows an unknown code", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const root = new URL("../src/", import.meta.url);
+  const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith(".vue"));
+  let checked = 0;
+  for (const file of files) {
+    const source = await readFile(new URL(file, root), "utf8");
+    if (!source.includes("errorKey(")) continue;
+    for (const tag of source.match(/<AppModal\b[^>]*>/g) ?? []) {
+      if (!/\s:error="/.test(tag)) continue;
+      checked++;
+      assert.match(tag, /\s:error-code="/, `${file}: AppModal maps codes without :error-code`);
+    }
+  }
+  assert.ok(checked >= 3, `expected the record form, close-stage and lead-convert modals, saw ${checked}`);
 });
