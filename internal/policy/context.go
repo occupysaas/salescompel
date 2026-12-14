@@ -26,6 +26,8 @@ type Principal struct {
 	// Load is data-load mode (Plan 45): internal/records relaxes the rules
 	// a migration needs. Only internal/load sets it; no request can.
 	Load bool `json:"-"`
+	// LoadValidationRules opts a data load into record validation rules.
+	LoadValidationRules bool `json:"-"`
 }
 type ExecutionContext struct {
 	Principal                              Principal

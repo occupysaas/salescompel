@@ -1373,11 +1373,27 @@
     "restrictedDelete": false
    },
    {
+    "cascadeDelete": true,
+    "childSObject": "Event",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Events",
+    "restrictedDelete": false
+   },
+   {
     "cascadeDelete": false,
     "childSObject": "Lead",
     "deprecatedAndHidden": false,
     "field": "ConvertedAccountId",
     "relationshipName": "ConvertedLeads",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Note",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Notes",
     "restrictedDelete": false
    },
    {
@@ -1394,6 +1410,14 @@
     "deprecatedAndHidden": false,
     "field": "AccountId",
     "relationshipName": "Quotes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Task",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Tasks",
     "restrictedDelete": false
    }
   ]
@@ -1862,6 +1886,7 @@
     "CampaignMemberStatus",
     "Child__c",
     "Contact",
+    "Event",
     "Grandchild__c",
     "Item__c",
     "Lead",
@@ -1873,7 +1898,8 @@
     "PricebookEntry",
     "Product2",
     "Quote",
-    "QuoteLineItem"
+    "QuoteLineItem",
+    "Task"
    ],
    "relationshipName": null,
    "relationshipOrder": null,
@@ -2279,10 +2305,34 @@
    },
    {
     "cascadeDelete": true,
+    "childSObject": "Event",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Events",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
     "childSObject": "Grandchild__c",
     "deprecatedAndHidden": false,
     "field": "Child__c",
     "relationshipName": "Grandchildren__r",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Note",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Notes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Task",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Tasks",
     "restrictedDelete": false
    }
   ]
@@ -3223,11 +3273,27 @@
     "restrictedDelete": false
    },
    {
+    "cascadeDelete": true,
+    "childSObject": "Event",
+    "deprecatedAndHidden": false,
+    "field": "WhoId",
+    "relationshipName": "Events",
+    "restrictedDelete": false
+   },
+   {
     "cascadeDelete": false,
     "childSObject": "Lead",
     "deprecatedAndHidden": false,
     "field": "ConvertedContactId",
     "relationshipName": "ConvertedLeads",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Note",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Notes",
     "restrictedDelete": false
    },
    {
@@ -3244,6 +3310,14 @@
     "deprecatedAndHidden": false,
     "field": "ContactId",
     "relationshipName": "Quotes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Task",
+    "deprecatedAndHidden": false,
+    "field": "WhoId",
+    "relationshipName": "Tasks",
     "restrictedDelete": false
    }
   ]
@@ -4004,6 +4078,7 @@
     "CampaignMemberStatus",
     "Child__c",
     "Contact",
+    "Event",
     "Grandchild__c",
     "Item__c",
     "Lead",
@@ -4016,6 +4091,7 @@
     "Product2",
     "Quote",
     "QuoteLineItem",
+    "Task",
     "User"
    ],
    "relationshipName": null,
@@ -4471,6 +4547,7 @@
     "CampaignMemberStatus",
     "Child__c",
     "Contact",
+    "Event",
     "Grandchild__c",
     "Item__c",
     "Lead",
@@ -4483,6 +4560,7 @@
     "Product2",
     "Quote",
     "QuoteLineItem",
+    "Task",
     "User"
    ],
    "relationshipName": null,
@@ -5893,6 +5971,30 @@
     "deprecatedAndHidden": false,
     "field": "LinkedEntityId",
     "relationshipName": "ContentDocumentLinks",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Event",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Events",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Note",
+    "deprecatedAndHidden": false,
+    "field": "ParentId",
+    "relationshipName": "Notes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
+    "childSObject": "Task",
+    "deprecatedAndHidden": false,
+    "field": "WhatId",
+    "relationshipName": "Tasks",
     "restrictedDelete": false
    }
   ]

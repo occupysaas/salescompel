@@ -32,7 +32,7 @@ func writeError(w http.ResponseWriter, err error) {
 	if !errors.As(err, &api) {
 		api = &APIError{Status: 500, Code: "SERVER_UNAVAILABLE", Message: "Request failed"}
 	}
-	writeJSON(w, api.Status, []*APIError{api})
+	writeJSON(w, api.Status, api.List())
 }
 func body(r *http.Request) (map[string]any, error) {
 	data := map[string]any{}
@@ -330,6 +330,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
+			return
+		}
+		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "validationRules" {
+			serveValidationRules(s, p, w, r, parts[2:])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {

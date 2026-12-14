@@ -27,6 +27,10 @@ func Ensure(ctx context.Context, db searchindex.DB, tenant, objectID, object, pl
 		if builtin == "Mine" {
 			prefix, label, scope = "My", "My", "Mine"
 		}
+		if object == "Task" && builtin == "Mine" {
+			prefix, label = "MyOpen", "My Open"
+			filters = `[{"field":"IsClosed","operation":"equals","value":"false"}]`
+		}
 		if object == "Campaign" && builtin == "Mine" {
 			prefix, label = "MyActive", "My Active"
 			filters = `[{"field":"IsActive","operation":"equals","value":"true"}]`

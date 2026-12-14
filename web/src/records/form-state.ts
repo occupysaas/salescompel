@@ -1,3 +1,4 @@
+import { lookupOptions } from './lookup-options.ts';
 import { api, ApiError, type Description, type Field, type RecordData } from '../api.ts';
 import { describe, layouts } from './metadata.ts';
 import { recordId, type ViewSection } from './layout.ts';
@@ -16,9 +17,11 @@ export class FormState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = [];
   values: Record<string, ControlValue> = {}; original: Record<string, ControlValue> = {};
+  lookupTargets: Record<string, string> = {};
   lookupOptions: Record<string, LookupOption[]> = {};
   fieldErrors: Record<string, string> = {};
   currency = 'USD'; loading = false; saving = false; error = ''; notFound = false;
+  private createDefaults: Record<string, string> = {};
   private version = 0; private entryVersion = 0;
   get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
@@ -48,11 +51,11 @@ export class FormState {
     const options = await this.productEntries();
     if (version === this.version && entries === this.entryVersion) this.lookupOptions.PricebookEntryId = options;
   }
-  async open(object: string, id = '', parent = ''): Promise<void> {
+  async open(object: string, id = '', parent = '', defaults: Record<string, string> = {}): Promise<void> {
     const version = ++this.version;
     this.recordTypeOptions = []; this.recordTypeId = '';
     this.object = object; this.id = id; this.description = null; this.sections = []; this.record = {};
-    this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {};
+    this.lookupTargets = {}; this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {};
     this.currency = 'USD'; this.error = ''; this.notFound = false; this.loading = true; this.saving = false;
     try {
       if (id && !recordId.test(id)) { this.notFound = true; return; }
@@ -61,6 +64,10 @@ export class FormState {
       ]);
       if (version !== this.version) return;
       this.description = d; this.sections = formSections(l, d); this.record = record; this.currency = currency;
+      // Keep action defaults for createable fields omitted by the edit layout.
+      const visible = new Set(this.fields.map(f => f.name));
+      this.createDefaults = Object.fromEntries(Object.entries(defaults).filter(([key]) =>
+        !visible.has(key) && d.fields.some(f => f.name === key && f.createable)));
       this.recordTypeOptions = id ? [] : availableTypes(d);
       if (this.recordTypeOptions.length === 1) this.recordTypeId = this.recordTypeOptions[0].recordTypeId;
       const prefill = !id ? parentPrefill(parent, d) : null;
@@ -68,18 +75,25 @@ export class FormState {
         const defaultValue = f.defaultValue ?? (f.type === 'multipicklist'
           ? f.picklistValues?.filter(p => p.active && p.defaultValue).map(p => p.value).join(';')
           : f.picklistValues?.find(p => p.active && p.defaultValue)?.value);
-        this.values[f.name] = fromApiValue(f, id ? record[f.name] : prefill?.[f.name] ?? defaultValue);
+        this.values[f.name] = fromApiValue(f, id ? record[f.name] : defaults[f.name] ?? prefill?.[f.name] ?? defaultValue);
       }
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
-      const options = await Promise.all(this.fields.filter(f => this.writable(f) && f.type === 'reference').map(async f => {
+      if (id && (object === 'Task' || object === 'Event')) {
+        const relationships = ['Who', 'What'].filter(key => record[key + 'Id'] && d.fields.some(f => f.relationshipName === key));
+        if (relationships.length) {
+          const q = `SELECT ${relationships.map(key => key + '.Type').join(',')} FROM ${object} WHERE Id = '${id}'`;
+          const page = await api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(q)}`);
+          if (version !== this.version) return;
+          for (const key of relationships) {
+            const type = (page.records[0]?.[key] as RecordData | null)?.Type;
+            if (typeof type === 'string') this.lookupTargets[key + 'Id'] = type;
+          }
+        }
+      }
+      const options = await Promise.all(this.fields.filter(f => this.writable(f) && f.type === 'reference' && (f.referenceTo?.length ?? 0) <= 1).map(async f => {
         if (isLineItem(object) && f.name === 'PricebookEntryId') return [f.name, await this.productEntries()] as const;
         const target = f.referenceTo?.[0];
-        if (!target || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(target)) return [f.name, []] as const;
-        try {
-          const q = `SELECT Id,Name FROM ${target} ORDER BY Name LIMIT 200`;
-          const result = await api<{ records: { Id: string; Name?: unknown }[] }>(`query?q=${encodeURIComponent(q)}`);
-          return [f.name, result.records.map(r => ({ id: r.Id, name: String(r.Name ?? r.Id) }))] as const;
-        } catch { return [f.name, []] as const; }
+        return [f.name, await lookupOptions(target)] as const;
       }));
       if (version === this.version) this.lookupOptions = Object.fromEntries(options);
     } catch (e) {
@@ -94,7 +108,7 @@ export class FormState {
     this.saving = true; this.error = ''; this.fieldErrors = {};
     try {
       const changed = new Set(changedFields(this.fields, this.original, this.values));
-      const data: Record<string, unknown> = {};
+      const data: Record<string, unknown> = this.id ? {} : { ...this.createDefaults };
       for (const f of this.fields) {
         if (!this.writable(f) || (this.id && !changed.has(f.name))) continue;
         const value = this.values[f.name] ?? '';

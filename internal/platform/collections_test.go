@@ -106,7 +106,7 @@ func TestCollectionsCreateUpdateDelete(t *testing.T) {
 	}
 }
 
-func TestCollectionsAllOrNone(t *testing.T) {
+func TestCollectionsAllOrNoneInvalidField(t *testing.T) {
 	c := newColl(t)
 	records := []string{}
 	for i := 0; i < 5; i++ {

@@ -183,12 +183,30 @@ func manifest() []change {
 	}
 	sum23 := sha256.Sum256(sql23)
 	m = append(m, change{Entry{23, "multi-currency", hex.EncodeToString(sum23[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql23)); return e }})
-	sql24, err := sources.ReadFile("migrations/0024_account_hierarchy.sql")
+	sql24, err := sources.ReadFile("migrations/0024_activities.sql")
 	if err != nil {
-		panic("migration: embedded 0024_account_hierarchy.sql unreadable")
+		panic("migration: embedded 0024_activities.sql unreadable")
 	}
 	sum24 := sha256.Sum256(sql24)
-	m = append(m, change{Entry{24, "account hierarchy", hex.EncodeToString(sum24[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql24)); return e }})
+	m = append(m, change{Entry{24, "activities and notes", hex.EncodeToString(sum24[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql24)); return e }})
+	sql25, err := sources.ReadFile("migrations/0025_formula_types.sql")
+	if err != nil {
+		panic("migration: embedded 0025_formula_types.sql unreadable")
+	}
+	sum25 := sha256.Sum256(sql25)
+	m = append(m, change{Entry{25, "formula result types", hex.EncodeToString(sum25[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql25)); return e }})
+	sql26, err := sources.ReadFile("migrations/0026_validation_rules.sql")
+	if err != nil {
+		panic("migration: embedded 0026_validation_rules.sql unreadable")
+	}
+	sum26 := sha256.Sum256(sql26)
+	m = append(m, change{Entry{26, "validation rules", hex.EncodeToString(sum26[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql26)); return e }})
+	sql27, err := sources.ReadFile("migrations/0027_account_hierarchy.sql")
+	if err != nil {
+		panic("migration: embedded 0027_account_hierarchy.sql unreadable")
+	}
+	sum27 := sha256.Sum256(sql27)
+	m = append(m, change{Entry{27, "account hierarchy", hex.EncodeToString(sum27[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql27)); return e }})
 	return m
 
 }

@@ -186,6 +186,7 @@ func dropGrants(ctx context.Context, tx pgx.Tx, tenant, column, value string, ta
 
 // DeleteField drops a custom field made by CreateField, with its column and
 // field permissions, in one transaction.
+// DeleteField: callers that delete in production must call validation.GuardFieldDelete first (Plan 62).
 func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field string) error {
 	return OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		if err := DeleteFieldTx(ctx, tx, tenant, object, field); err != nil {
@@ -198,6 +199,7 @@ func DeleteField(ctx context.Context, p *pgxpool.Pool, tenant, object, field str
 // DeleteObject drops a custom object made by CreateObject, with its table,
 // fields and object and field permissions, in one transaction. A table that
 // another object's lookup still references is not dropped.
+// DeleteObject: callers that delete in production must call validation.GuardObjectDelete first (Plan 62).
 func DeleteObject(ctx context.Context, p *pgxpool.Pool, tenant, object string) error {
 	return OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
 		if err := DeleteObjectTx(ctx, tx, tenant, object); err != nil {

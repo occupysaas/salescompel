@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PolyLookupInput from './PolyLookupInput.vue';
 import { valueDirection } from './direction.ts';
 import { computed, useId, watch, ref } from "vue";
 import type { Field } from "../api";
@@ -13,10 +14,12 @@ import {
 import { t } from "../i18n";
 
 import { statusOptions } from './campaign-member.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { errorCode } from './errors.ts';
 
 const props = defineProps<{
   field: Field;
+  initialTarget?: string;
   statusCampaign?: string;
   label: string;
   modelValue: ControlValue;
@@ -49,14 +52,17 @@ function toggle(value: string, on: boolean) {
 }
 const statuses = ref<string[]>([]);
 const statusError = ref('');
+const statusLoading = ref(false);
 watch(() => props.statusCampaign, async (campaign, _, onCleanup) => {
   let current = true;
   onCleanup(() => { current = false; });
   statuses.value = [];
   statusError.value = '';
+  statusLoading.value = false;
   if (props.readonly || campaign === undefined) return;
   if (props.creating) text.value = '';
   if (!campaign) return;
+  statusLoading.value = true;
   try {
     const result = await statusOptions(campaign);
     if (!current) return;
@@ -64,7 +70,7 @@ watch(() => props.statusCampaign, async (campaign, _, onCleanup) => {
     if (props.creating) text.value = result.selected;
   } catch (error) {
     if (current) statusError.value = errorCode(error);
-  }
+  } finally { if (current) statusLoading.value = false; }
 }, { immediate: true });
 const options = computed(() => {
   const list = props.statusCampaign !== undefined
@@ -169,6 +175,7 @@ function checkDecimal(event: Event) {
       v-model="text"
       :required="required"
       :disabled="disabled || (statusCampaign !== undefined && !statuses.length)"
+      :aria-busy="statusLoading || undefined"
     >
       <option v-if="field.nillable" value="">{{ t("field.none") }}</option>
       <option
@@ -179,7 +186,11 @@ function checkDecimal(event: Event) {
         {{ option.label }}
       </option>
     </select>
+    <LoadingSpinner v-if="statusLoading" inline />
   </template>
+  <PolyLookupInput v-else-if="field.type === 'reference' && field.referenceTo && field.referenceTo.length > 1"
+    v-model="text" :targets="field.referenceTo" :initial-target="initialTarget" :label="label" :disabled="disabled"
+    :required="required" :field-name="field.name" :error-id="error ? errorId : undefined" />
   <template v-else-if="field.type === 'reference'">
     <label :for="uid">{{ label }}</label>
     <input :id="uid" v-bind="errorAttrs"

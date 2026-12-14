@@ -78,7 +78,7 @@ func startQuoteSync(ctx context.Context, db database, p Principal, opportunityID
 	if err != nil {
 		return dbError(err)
 	}
-	guarded := context.WithValue(ctx, mirroringKey{}, mirrorValues{})
+	guarded := context.WithValue(withoutRules(ctx), mirroringKey{}, mirrorValues{})
 	// The opportunity row lock serializes writers of both sets of lines during replacement.
 	for _, id := range previous {
 		if err := deleteRecord(guarded, db, p, "OpportunityLineItem", id); err != nil {

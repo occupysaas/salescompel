@@ -100,7 +100,7 @@ func expectedGrants(profile string) []string {
 	}
 	out := []string{system[profile]}
 	writable := map[string]bool{"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true, "Quote": true, "QuoteLineItem": true, "Campaign": true, "CampaignMember": true, "CampaignMemberStatus": true,
-		"Product2": false, "Pricebook2": false, "PricebookEntry": false}
+		"Task": true, "Event": true, "Note": true, "Product2": false, "Pricebook2": false, "PricebookEntry": false}
 	if profile == "Standard User" || profile == "Read Only" {
 		for _, o := range metadata.StandardObjects() {
 			write, granted := writable[o.Name]

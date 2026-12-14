@@ -23,11 +23,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	}
 	defer rows.Close()
 	recordTables := map[string]bool{"accounts": true, "contacts": true, "opportunities": true, "opportunity_contact_roles": true, "leads": true,
+		"tasks": true, "events": true, "notes": true,
 		"quotes": true, "quote_line_items": true,
 		"campaigns": true, "campaign_members": true, "campaign_member_statuses": true,
 		"products": true, "pricebooks": true, "pricebook_entries": true, "opportunity_line_items": true,
 		"attachments": true, "content_documents": true, "content_versions": true, "content_document_links": true}
-	catalog := map[string]bool{"objects": true, "fields": true, "revisions": true, "artifacts": true, "settings": true, "auto_numbers": true}
+	catalog := map[string]bool{"objects": true, "fields": true, "revisions": true, "artifacts": true, "settings": true, "auto_numbers": true, "validation_rules": true}
 	identityRead := map[string]bool{"principals": true, "oauth_apps": true, "oauth_app_jwt_users": true}
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,

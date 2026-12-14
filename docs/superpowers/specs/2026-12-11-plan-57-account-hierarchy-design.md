@@ -33,7 +33,7 @@ repeat as a cycle.
 
 ## Storage and catalog
 
-Migration 24:
+Migration 27:
 
 - `public.accounts.parent_id`, a foreign key to the same table that a delete
   of the parent sets to null, and an index on `(tenant_id, parent_id)`.

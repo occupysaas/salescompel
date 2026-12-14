@@ -14,11 +14,13 @@ import (
 type Options struct {
 	Tenant, ActingUser, SourceOrg, UsersFile, Metadata, Namespace string
 	// Out is the report folder; Run writes no reports without one.
-	Out                          string
-	Inputs                       []string
-	AcceptBlockers, SkipMetadata bool
-	Chunk                        int
-	Progress                     io.Writer
+	Out    string
+	Inputs []string
+	// ValidationRules runs validation rules on the loaded rows
+	// (--validation-rules=run); loads skip them by default.
+	AcceptBlockers, SkipMetadata, ValidationRules bool
+	Chunk                                         int
+	Progress                                      io.Writer
 	// Version and Commit stamp the dry-run report the load writes.
 	Version, Commit string
 	Limits          bundle.Limits
@@ -58,5 +60,5 @@ func (l *Loader) idMap() *IDMap {
 
 // principal is the load-mode principal acting as the --as user.
 func (l *Loader) principal() policy.Principal {
-	return policy.Principal{Tenant: l.opts.Tenant, User: l.actor.id, Username: l.actor.username, ProfileID: l.actor.profile, Load: true}
+	return policy.Principal{Tenant: l.opts.Tenant, User: l.actor.id, Username: l.actor.username, ProfileID: l.actor.profile, Load: true, LoadValidationRules: l.opts.ValidationRules}
 }

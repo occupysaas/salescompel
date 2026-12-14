@@ -37,6 +37,9 @@ var cascadeDeletes = map[string]cascadeFunc{
 	// links. Lead is never a cascade child, but shares the hook.
 	"Contact": insideSet,
 	"Lead":    insideSet,
+	"Task":    insideSet,
+	"Event":   insideSet,
+	"Note":    insideSet,
 	// A status leaves only with its campaign. Line items, quotes and quote
 	// lines leave only with their opportunity or quote, which holds the
 	// totals and the sync pair they would update. A price leaves with its

@@ -65,7 +65,7 @@ export class SearchState {
     if (!this.valid) { this.message = 'search.tooShort'; return; }
     await this.run(this.version, 25);
   }
-  /** Searches again for the same text, keeping the current results and limits until new ones arrive. */
+  /** Searches again for the same text, keeping the current results and limits until new ones arrive; a failure drops them. */
   async refresh(): Promise<void> {
     if (!this.valid) return;
     this.cancel(); await this.run(this.version, 25);
@@ -91,6 +91,8 @@ export class SearchState {
       const result = await this.deps.request(`parameterizedSearch?${params}`) as { searchRecords: SearchRecord[] };
       if (version === this.version) this.rows = result.searchRecords;
     } catch (error) {
+      // Never leave old results next to the error (a failed refresh or "Show more").
+      if (version === this.version) this.rows = [];
       if (version === this.version) this.message = error instanceof ApiError && error.status === 400 && error.code === 'INVALID_SEARCH'
         ? 'search.tooShort' : 'search.failed';
     }
