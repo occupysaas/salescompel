@@ -45,6 +45,7 @@
 25. **Data loads run deploy jobs only.** `Store.deployMetadata` (`internal/platform/load.go`) calls a new `Engine.RunOnceDeploy`, so a load does not run other tenants' roll-up batches. `load.go` is not an OAuth, session, HTTP, sharing or privilege file, so this is not a safety-critical change.
 26. **The job retries passing errors.** A batch that fails with SQLSTATE `40P01`, `40001` or `55P03` rolls back and is tried again, as Bulk ingest does. Only other errors mark the job `Failed`. `Done` job rows are deleted after 30 days, beside the `metadata_jobs` cleanup.
 27. **The Node OpenAPI contract registers the endpoint.** The spec names only `api/candidate-openapi.yaml`. The Node contract refuses an unregistered candidate path, so Task 12 adds `compat/clients/node/src/candidate-openapi-rollups.ts` and an inventory file, as Plan 62 did.
+28. **Migration number and the job's field key (implementation).** Upstream took 0029 and 0030 while this plan was in progress, so the migration is `0031_rollup_jobs.sql`, manifest entry `{31, "roll-up jobs"}`; where Task 4 says 0029 it means this. The job names its field by `(tenant_id, field_id)`, so the database keeps a job in its field's tenant: foreign key checks and cascades pass row-level security, and a key on `id` alone would let a job point at another tenant's field. The migration adds `UNIQUE (tenant_id, id)` to `sc_catalog.fields` for that key.
 
 ## Global Constraints
 
