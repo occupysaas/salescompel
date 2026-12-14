@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RequestError from '../app/RequestError.vue';
+import ErrorText from '../app/ErrorText.vue';
 import { reactive, ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
 import { objects } from '../app/catalog';
@@ -37,7 +37,7 @@ async function run(action: 'undelete' | 'empty') {
       <button type="button" :disabled="none || state.busy" @click="run('undelete')">{{ t('recycleBin.restore') }}</button>
       <button type="button" class="p-danger" :disabled="none || state.busy" @click="dialog?.open()">{{ t('recycleBin.empty') }}</button>
     </div>
-    <p v-if="state.error" class="p-error" role="alert"><RequestError :code="state.error" />
+    <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
       <button :disabled="state.loading" @click="state.load()">{{ t('app.retry') }}</button>
     </p>
     <p v-if="state.outcome" :role="state.outcome.failed ? 'alert' : 'status'">{{ t('recycleBin.result', { done: state.outcome.done, failed: state.outcome.failed }) }}</p>

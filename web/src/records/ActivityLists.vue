@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RequestError from '../app/RequestError.vue';
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { t, language, languages } from '../i18n';
@@ -7,6 +6,7 @@ import { sessionDateFormat } from '../session.ts';
 import { loadActivities, type ActivityAction, type ActivityRow } from './activity-state.ts';
 import { errorCode } from './errors.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
+import ErrorText from '../app/ErrorText.vue';
 
 const props = defineProps<{ object: string; id: string }>();
 const router = useRouter();
@@ -44,7 +44,7 @@ function create(action: ActivityAction) {
 }
 </script>
 <template>
-  <p v-if="error" role="alert" class="p-error"><RequestError :code="error" />
+  <p v-if="error" role="alert" class="p-error"><ErrorText :code="error" />
     <button @click="retry++">{{ t('app.retry') }}</button></p>
   <section v-for="group in groups" :key="group" class="p-panel" :aria-busy="loading">
     <div class="p-title"><h3>{{ t('activity.' + group) }}</h3>

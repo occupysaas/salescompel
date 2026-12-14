@@ -3,6 +3,7 @@
 import { ApiError, type Field } from '../api.ts';
 import { describe as liveDescribe } from '../records/metadata.ts';
 import { errorCode, limitCode } from '../records/errors.ts';
+import { errorKey, isErrorCode, knownError } from '../error-messages.ts';
 import { rulesApi, type Problem, type Rule, type RuleFields, type RulesApi, type TestResult } from './rules-api.ts';
 
 export const CHECK_DELAY = 400;
@@ -42,7 +43,9 @@ function failure(e: unknown, t: Translate): string {
   if (limit) return limit;
   if (e instanceof ApiError && e.status === 403) return t('setup.noAccess');
   if (e instanceof ApiError && e.message && e.message !== e.code) return e.message;
-  return `${t('state.error')} ${errorCode(e)}`;
+  const code = errorCode(e);
+  if (!isErrorCode(code)) return code;
+  return knownError(code) ? t(errorKey(code)) : `${t(errorKey(code))} ${code}`;
 }
 
 export class RuleListState {

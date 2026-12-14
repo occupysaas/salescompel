@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RequestError from '../app/RequestError.vue';
+import ErrorText from '../app/ErrorText.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ListViewPicker from './ListViewPicker.vue';
@@ -93,7 +93,7 @@ defineExpose({
       <button :disabled="state.loading || !canEditView(state.views.selected)" @click="open(false)">{{ t(state.views.selected?.builtin ? 'listView.editColumns' : 'listView.edit') }}</button>
     </div>
     <ListViewEditor v-if="editing" ref="editor" :key="`${state.object}:${editing.id}`" :object="state.object" :view="editing" :fields="state.description?.fields ?? []" @saved="emit('editorSaved', $event)" @cancel="emit('editorCancel')" />
-    <p v-if="state.error" class="p-error" role="alert"><RequestError :code="state.error" />
+    <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
       <button :disabled="state.loading" @click="state.hasMore ? more() : state.open(state.object)">{{ t('app.retry') }}</button>
     </p>
     <LoadingSpinner v-if="replacing" />

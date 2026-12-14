@@ -124,7 +124,7 @@ test('screens and dialogs show both refusals in words in every locale', async ()
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
   try {
     const load = async (path: string) => (await server.ssrLoadModule(path)).default as Component;
-    const RequestError = await load('/src/app/RequestError.vue'), Modal = await load('/src/app/ModalShell.vue');
+    const RequestError = await load('/src/app/RequestError.vue'), ErrorText = await load('/src/app/ErrorText.vue'), Modal = await load('/src/app/ModalShell.vue');
     const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
     const render = async (component: Component, props: Record<string, unknown>) => (await renderToString(createSSRApp({ render: () => h(component, props) }).use(i18n))).replace(/<!--.*?-->/g, '').replaceAll('&#39;', "'");
     for (const code of ['en_US', 'de', 'fr', 'pt_BR', 'iw']) {
@@ -132,7 +132,7 @@ test('screens and dialogs show both refusals in words in every locale', async ()
       i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code;
       const throttled = messages['state.throttled'].replace('{seconds}', '12');
       for (const [limit, text] of [['REQUEST_LIMIT_EXCEEDED:12', throttled], ['REQUEST_LIMIT_EXCEEDED', messages['state.dailyLimit']]]) {
-        for (const html of [await render(RequestError, { code: limit }), await render(RequestError, { code: limit, bare: true }),
+        for (const html of [await render(RequestError, { code: limit }), await render(RequestError, { code: limit, bare: true }), await render(ErrorText, { code: limit }),
           await render(Modal, { title: 'x', error: messages['state.error'], errorCode: limit }), await render(Modal, { title: 'x', error: limit })]) {
           assert.ok(html.includes(text), `${code}: ${html}`); assert.doesNotMatch(html, /REQUEST_LIMIT/); assert.ok(!html.includes(messages['state.error']));
         }

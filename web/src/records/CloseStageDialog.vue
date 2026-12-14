@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { errorKey, isErrorCode, unknownCode } from '../error-messages.ts';
 import { computed, ref, useId, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';
@@ -12,7 +13,9 @@ const modal = ref<InstanceType<typeof AppModal>>();
 const titleId = useId();
 let opener: HTMLElement | null = null;
 const dialogError = computed(() => stageErrorLocation(props.error ?? '', isOpen.value) === 'dialog'
-  ? (props.error === 'record.editDenied' ? t(props.error) : props.error) : undefined);
+  ? (props.error === 'record.editDenied' ? t(props.error) : isErrorCode(props.error ?? '') ? t(errorKey(props.error ?? '')) : props.error) : undefined);
+// D59-03: an unknown code shows the generic sentence and then the code.
+const dialogCode = computed(() => dialogError.value === undefined ? undefined : unknownCode(props.error));
 function open() {
   selected.value = choices.value[0]?.ApiName ?? '';
   opener = document.activeElement as HTMLElement;
@@ -32,7 +35,7 @@ onBeforeUnmount(() => {
 defineExpose({ open, close });
 </script>
 <template>
-  <AppModal ref="modal" :title="t('path.closeTitle')" :busy="busy" :error="dialogError" initial-focus="[data-initial]" @close="close">
+  <AppModal ref="modal" :title="t('path.closeTitle')" :busy="busy" :error="dialogError" :error-code="dialogCode" initial-focus="[data-initial]" @close="close">
     <form :id="titleId" @submit.prevent="emit('confirm', selected)">
       <label v-for="stage in choices" :key="stage.ApiName">
         <input v-model="selected" type="radio" :name="titleId" :value="stage.ApiName" :disabled="busy" />

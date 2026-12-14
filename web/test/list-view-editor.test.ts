@@ -383,7 +383,7 @@ test('the editor root is a standard modal titled for a new view', async () => {
   }
 });
 
-test('a failed save shows the localized message with the error code isolated', async (t) => {
+test('a failed save shows the sentence for its error code', async (t) => {
   const { mountSfc, startServer } = await import('./support/sfc-renderer.ts');
   const server = await startServer(t);
   const fetchBefore = globalThis.fetch;
@@ -407,7 +407,6 @@ test('a failed save shows the localized message with the error code isolated', a
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
   const alert = root.find('p').find((p) => p.props.role === 'alert')!;
   const [message, code] = alert.find('bdi');
-  assert.equal(message!.text, 'listView.saveError');
-  assert.equal(code!.text, 'INVALID_FIELD');
-  assert.equal(code!.props.dir, 'ltr');
+  assert.equal(message!.text, 'error.INVALID_FIELD');
+  assert.equal(code, undefined);
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RequestError from '../app/RequestError.vue';
+import ErrorText from '../app/ErrorText.vue';
 import { computed, ref } from 'vue';
 import { t } from '../i18n';
 import type { RelatedState } from './related-state.ts';
@@ -24,7 +24,7 @@ const more = () => loadMore(root.value, { items: 'tbody tr', button: '[data-load
 </script>
 <template>
   <div ref="root" :aria-busy="state.loading">
-    <p v-if="state.error" class="p-error" role="alert"><RequestError :code="state.error" />
+    <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
       <button :disabled="state.loading" @click="state.retry()">{{ t('app.retry') }}</button>
     </p>
     <LoadingSpinner v-if="replacing" />

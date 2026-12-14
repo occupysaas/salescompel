@@ -126,7 +126,7 @@ test('a refusal for volume stays its code for RequestError and the modal; only t
   const state = new RuleEditorState(t, fakeApi({ create: async () => { throw throttled; }, test: async () => { throw new ApiError(503, 'SERVER_UNAVAILABLE'); } }), describe, manualTimers());
   await state.load('Opportunity'); Object.assign(state.form, { name: 'R', formula: 'true', errorMessage: 'Bad' });
   assert.equal(await state.save(), null); assert.equal(state.saveError, 'REQUEST_LIMIT_EXCEEDED:12');
-  await state.test(); assert.equal(state.testError, 'state.error SERVER_UNAVAILABLE');
+  await state.test(); assert.equal(state.testError, 'error.SERVER_UNAVAILABLE'); // Plan 59: a known code is its sentence
   for (const file of ['ValidationRules.vue', 'ValidationRuleEditor.vue']) {
     const source = await readFile(new URL(`../src/setup/${file}`, import.meta.url), 'utf8');
     assert.equal(source.match(/<RequestError :code="state\.\w+" bare \/>/g)?.length, file === 'ValidationRules.vue' ? 1 : 2, file);
