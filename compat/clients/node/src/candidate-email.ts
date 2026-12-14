@@ -41,11 +41,10 @@ export async function emailFlows(
     cleanup.push([object, row.id]);
     return row.id;
   };
-  const forget = (id: string) =>
-    cleanup.splice(
-      cleanup.findIndex(([, known]) => known === id),
-      1,
-    );
+  const forget = (id: string) => {
+    const at = cleanup.findIndex(([, known]) => known === id);
+    if (at >= 0) cleanup.splice(at, 1);
+  };
   const rows = async (soql: string, scanAll = false) =>
     (await conn.query<Row>(soql, { scanAll })).records.map((record) => {
       const fields: Row = { ...record };
@@ -211,7 +210,11 @@ export async function emailFlows(
         RelationId: id,
         RelationObjectType: id ? "Contact" : null,
       });
-      const order = (list: Row[]) => list.map((r) => JSON.stringify(r)).sort();
+      // Query rows carry no order and their keys arrive in any order, so
+      // rows are sorted by type and address and compared as objects.
+      const key = (r: Row) => `${r.RelationType} ${r.RelationAddress}`;
+      const order = (list: Row[]) =>
+        [...list].sort((a, b) => key(a).localeCompare(key(b)));
       assert.deepEqual(
         order(relations),
         order([
