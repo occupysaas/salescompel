@@ -9,6 +9,7 @@ import {
 } from "./candidate-acceptance-preflight.ts";
 import { candidateRequest } from "./candidate-acceptance-fixtures.ts";
 import { defaultsStep, serveFlags } from "./candidate-limits-steps.ts";
+import { startSmtpSink, type SmtpSink } from "./smtp-sink.ts";
 export type OwnedService = ReturnType<typeof spawnOwned>;
 export async function prepareCandidate(c: GateContext) {
   const run = async (executable: string, argv: string[], env = c.env) => {
@@ -126,6 +127,23 @@ export async function cleanupSteps(
     ...(await defaultsStep(candidateOutputs(c), serverStarted)),
   ];
 }
+// One SMTP sink per run receives the candidate's mail (Plan 52). It outlives
+// server restarts; flows and browser specs read its directory from
+// SALESCOMPEL_ACCEPTANCE_SMTP_DIR.
+const sinks = new WeakMap<GateContext, SmtpSink>();
+export async function acceptanceSmtpSink(c: GateContext): Promise<SmtpSink> {
+  let sink = sinks.get(c);
+  if (!sink) {
+    sink = await startSmtpSink(join(c.scratch, "smtp"));
+    sinks.set(c, sink);
+    c.env.SALESCOMPEL_ACCEPTANCE_SMTP_DIR = sink.dir;
+  }
+  return sink;
+}
+export async function stopAcceptanceSmtpSink(c: GateContext) {
+  await sinks.get(c)?.close();
+  sinks.delete(c);
+}
 /** Starts `serve` with its defaults and the run's sign-in budget, plus `flags`. */
 export async function startCandidate(
   c: GateContext,
@@ -134,6 +152,7 @@ export async function startCandidate(
 ): Promise<OwnedService> {
   await availablePort(c.port);
   const worker = startMetadataWorker(c);
+  const sink = await acceptanceSmtpSink(c);
   const owned = spawnOwned(
     {
       executable: c.binary,
@@ -152,7 +171,7 @@ export async function startCandidate(
         join(ROOT, "web/dist"),
       ],
       cwd: ROOT,
-      env: recordRuntimeEnvironment(c),
+      env: { ...recordRuntimeEnvironment(c), SALESCOMPEL_SMTP_URL: sink.url },
     },
     c.processes,
     "bindings",

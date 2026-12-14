@@ -336,6 +336,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "campaigns/cli-attribution",
     "campaigns/python-totals",
     "activities/jsforce-activities",
+    "email/jsforce-email",
     "quotes/jsforce-lines",
     "quotes/cli-sync",
     "quotes/python-mirror",
