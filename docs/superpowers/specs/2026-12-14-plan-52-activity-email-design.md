@@ -183,9 +183,10 @@ counters are. Upgrade test as every migration.
 - Input parsing follows D52-02 and D52-06: unknown names ignored, type
   errors per input. Address inputs merge comma lists and collections,
   trimmed, at most 150 per field kind (to, cc, bcc).
-- Validation order per input, matching the observations: sender type →
-  template/attachment refusals → subject → body → recipients and addresses
-  → allowance → log targets (D52-13) → permissions.
+- Validation order per input, matching the observations: input types →
+  sender type → template/attachment refusals → subject → body → recipients
+  and addresses; then transport off → Send Email permission → allowance →
+  log targets (D52-13). The permission order is unobserved (G52-02).
 - Each input runs on its own: its own transaction and send. Results keep
   input order (D52-02).
 - Allowance: each address (to, cc and bcc) counts one toward
