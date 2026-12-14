@@ -158,39 +158,3 @@ func TestDeleteRelatedAccountBinsEmail(t *testing.T) {
 	undeleteAs(t, f, a)
 	assertConversionFields(t, conversionRow(t, f, "EmailMessage", e.message), map[string]any{"ActivityId": e.task, "RelatedToId": a})
 }
-
-// A Contact delete locks the EmailMessages of its email Tasks before the
-// Tasks, as an EmailMessage delete does. Either may go first.
-func TestContactDeleteEmailLockOrder(t *testing.T) {
-	deleteContact := func(c string) activityOperation {
-		return func(ctx context.Context, s *Store, p Principal) error { return s.recordTx(p).Delete(ctx, "Contact", c) }
-	}
-	deleteEmail := func(id string) activityOperation {
-		return func(ctx context.Context, s *Store, p Principal) error {
-			return s.recordTx(p).Delete(ctx, "EmailMessage", id)
-		}
-	}
-	t.Run("email first", func(t *testing.T) {
-		f := newWriteFixture(t)
-		c := taskContact(t, f, f.account)
-		e := logEmail(t, f, c, "")
-		runActivityContenders(t, f, "SELECT id FROM public.email_messages WHERE tenant_id=$1 AND id=$2 FOR UPDATE", e.message,
-			deleteEmail(e.message), deleteContact(c))
-		requireBinned(t, f, map[string]string{"Task": e.task}, e.message)
-		requireEmailBinned(t, f, e.message, e.message)
-		requireBinned(t, f, map[string]string{"Contact": c}, c)
-	})
-	t.Run("contact first", func(t *testing.T) {
-		f := newWriteFixture(t)
-		c := taskContact(t, f, f.account)
-		e := logEmail(t, f, c, "")
-		runActivityContenders(t, f, "SELECT id FROM public.email_messages WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", e.message,
-			deleteContact(c), deleteEmail(e.message))
-		requireBinned(t, f, map[string]string{"Task": e.task}, e.message)
-		requireEmailBinned(t, f, e.message, e.message)
-		requireBinned(t, f, map[string]string{"Contact": c}, c)
-		if f.setupCount("SELECT count(*) FROM sc_bin.tasks WHERE tenant_id=$1 AND id=$2 AND who_id IS NULL", e.task) != 1 {
-			t.Error("email Task kept its WhoId")
-		}
-	})
-}

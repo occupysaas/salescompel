@@ -10,9 +10,11 @@ import (
 // EmailMessage and EmailMessageRelation writes and deletes (Plan 52, spec
 // "EmailMessage writes and cascades", D52-15 and D52-16).
 //
-// Lock order: an EmailMessage before its Task. The EmailMessage delete locks
-// the message, then its Task; the Contact or Lead delete locks the
-// EmailMessages of its email Tasks, then those Tasks, after the person.
+// Lock order: a Task before the EmailMessages naming it, as every delete
+// whose set holds a Task takes them (cascadeSet, then restoreLinks and the
+// ActivityId foreign key). The EmailMessage delete takes its RelatedTo
+// record, then its Task, then itself. The Contact or Lead delete takes the
+// person's Events, then Tasks, and no email.
 
 // emailDraft is the Draft status (D52-18).
 const emailDraft = "5"
@@ -64,25 +66,53 @@ func emailRelationBefore(_ context.Context, _ database, p Principal, op, _ strin
 	return nil
 }
 
-// emailMessageDelete locks the message and then its Task, and bins the Task
-// with the message once the message is gone (D52-15). A Task that another
-// email also names stays.
+// emailMessageDelete bins the message's Task with it once the message is
+// gone (D52-15). A Task that another email also names stays. It takes its
+// RelatedTo record FOR KEY SHARE first: a RelatedTo delete's cascade locks
+// that record, then the email, then (same level, API-name order) the Task,
+// so the two serialize on the record before either takes the Task. Then the
+// Task, then the message. A Task deleted meanwhile leaves ActivityId null; a
+// link that changed otherwise answers 409, as Plan 40 does for activities.
 func emailMessageDelete(ctx context.Context, db database, p Principal, id string) (func() error, error) {
-	var task *string
-	if err := db.QueryRow(ctx, "SELECT activity_id FROM public.email_messages WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&task); err != nil {
+	var task, related *string
+	if err := db.QueryRow(ctx, "SELECT activity_id,related_to_id FROM public.email_messages WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&task, &related); err != nil {
 		return nil, dbError(err)
 	}
-	if task == nil {
+	if related != nil {
+		f, err := p.Catalog.Field("EmailMessage", "RelatedToId")
+		if err != nil {
+			return nil, err
+		}
+		if o, ok := p.Catalog.ReferenceTarget(f, *related); ok {
+			if _, err = db.Exec(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE", p.Tenant, *related); err != nil {
+				return nil, dbError(err)
+			}
+		}
+	}
+	if task != nil {
+		if _, err := db.Exec(ctx, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, *task); err != nil {
+			return nil, dbError(err)
+		}
+	}
+	var nowTask, nowRelated *string
+	if err := db.QueryRow(ctx, "SELECT activity_id,related_to_id FROM public.email_messages WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&nowTask, &nowRelated); err != nil {
+		return nil, dbError(err)
+	}
+	if nowTask != nil && (task == nil || *nowTask != *task) || !samePtr(related, nowRelated) {
+		return nil, &APIError{Status: 409, Code: "UNABLE_TO_LOCK_ROW", Message: "Email references changed concurrently. Retry the delete."}
+	}
+	if nowTask == nil {
 		return nil, nil
 	}
 	var shared bool
-	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.email_messages WHERE tenant_id=$1 AND activity_id=$2 AND id<>$3)", p.Tenant, *task, id).Scan(&shared); err != nil || shared {
+	if err := db.QueryRow(ctx, "SELECT EXISTS(SELECT FROM public.email_messages WHERE tenant_id=$1 AND activity_id=$2 AND id<>$3)", p.Tenant, *nowTask, id).Scan(&shared); err != nil || shared {
 		return nil, dbError(err)
 	}
-	if _, err := db.Exec(ctx, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, *task); err != nil {
-		return nil, dbError(err)
-	}
-	return func() error { return binAlong(ctx, db, p, id, "Task", []string{*task}) }, nil
+	return func() error { return binAlong(ctx, db, p, id, "Task", []string{*nowTask}) }, nil
+}
+
+func samePtr(a, b *string) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
 }
 
 // isEmailTask reports which of the Task ids an EmailMessage's ActivityId
@@ -106,18 +136,22 @@ func isEmailTask(ctx context.Context, db database, tenant string, ids []string) 
 // keepEmailTasks runs in the Contact or Lead delete, after the person is
 // locked: its email Tasks stay, with WhoId null, instead of the D40-10
 // cascade that bins every Task of the person (D52-15). It locks the
-// EmailMessages of those Tasks by id, then the Tasks by id. Undelete sets
-// WhoId back (restore_links) and rederives the account (restoredTasks).
+// person's Events, then Tasks, by id FOR UPDATE, as the cascade will (Event
+// before Task, the order of every cascade that also reaches them). A locked
+// Task can't gain an email (the insert takes KEY SHARE on it), so the
+// emails are read without a lock: a RelatedTo delete holds them before
+// their Task. Undelete sets WhoId back (restore_links) and rederives the
+// account (restoredTasks).
 func keepEmailTasks(ctx context.Context, db database, p Principal, person string) error {
-	rows, err := db.Query(ctx, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND who_id=$2 ORDER BY id", p.Tenant, person)
+	if _, err := db.Exec(ctx, "SELECT id FROM public.events WHERE tenant_id=$1 AND who_id=$2 ORDER BY id FOR UPDATE", p.Tenant, person); err != nil {
+		return dbError(err)
+	}
+	rows, err := db.Query(ctx, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND who_id=$2 ORDER BY id FOR UPDATE", p.Tenant, person)
 	if err != nil {
 		return dbError(err)
 	}
 	tasks, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil || len(tasks) == 0 {
-		return dbError(err)
-	}
-	if _, err = db.Exec(ctx, "SELECT id FROM public.email_messages WHERE tenant_id=$1 AND activity_id=ANY($2) ORDER BY id FOR NO KEY UPDATE", p.Tenant, tasks); err != nil {
 		return dbError(err)
 	}
 	email, err := isEmailTask(ctx, db, p.Tenant, tasks)
@@ -130,8 +164,7 @@ func keepEmailTasks(ctx context.Context, db database, p Principal, person string
 	}
 	rows, err = db.Query(ctx, `UPDATE public.tasks SET who_id=NULL,who_count=0,
  account_id=CASE WHEN `+whatSuppliesAccount+` THEN account_id END,system_modstamp=now()
- WHERE tenant_id=$1 AND id IN (SELECT id FROM public.tasks WHERE tenant_id=$1 AND id=ANY($2) AND who_id=$3 ORDER BY id FOR NO KEY UPDATE) RETURNING id`,
-		p.Tenant, tasks, person)
+ WHERE tenant_id=$1 AND id=ANY($2) AND who_id=$3 RETURNING id`, p.Tenant, tasks, person)
 	if err != nil {
 		return dbError(err)
 	}

@@ -142,6 +142,7 @@ func campaignPersonHook(person string) Hook {
 			}
 		}
 		// Email Tasks stay with WhoId null (Plan 52); the rest cascade.
+		// Events, then Tasks, are locked here.
 		if err := keepEmailTasks(ctx, db, p, id); err != nil {
 			return nil, err
 		}
