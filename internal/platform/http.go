@@ -270,7 +270,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if parts[0] == "limits" && len(parts) == 1 {
-			serveLimits(s, w, r, p.Tenant)
+			serveLimits(s, o, w, r, p.Tenant)
 			return
 		}
 		catalog, e := s.Catalog(ctx, p)

@@ -46,7 +46,13 @@ func serveActions(s *Store, ctx context.Context, p Principal, o Options, w http.
 		results, status := make([]map[string]any, 0, len(inputs)), 200
 		for _, raw := range inputs {
 			in, failure := parseEmailInput(raw)
-			if failure == nil {
+			switch {
+			case failure != nil:
+			case ctx.Err() != nil:
+				// The request bound is spent or the client left: fail the
+				// rest without a transaction or a reservation.
+				failure = errEmailNotSent
+			default:
 				failure = s.SendEmail(ctx, p, o.mailer(), in, o.now())
 			}
 			if failure != nil {

@@ -2,7 +2,6 @@ package platform
 
 import (
 	"net/http"
-	"time"
 
 	"salescompel/internal/bulk"
 )
@@ -45,7 +44,7 @@ func max64(a, b int64) int64 {
 	return a
 }
 
-func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string) {
+func serveLimits(s *Store, o Options, w http.ResponseWriter, r *http.Request, tenant string) {
 	if !method(w, r, "GET") {
 		return
 	}
@@ -59,7 +58,7 @@ func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string
 		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return
 	}
-	emailsUsed, emailsMax, e := emailUsage(r.Context(), s, tenant, time.Now())
+	emailsUsed, emailsMax, e := emailUsage(r.Context(), s, tenant, o.now())
 	if e != nil {
 		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return

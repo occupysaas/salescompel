@@ -117,6 +117,9 @@ func TestEmailAllowanceConcurrentReserve(t *testing.T) {
 
 func TestLimitsSingleEmail(t *testing.T) {
 	f := newWriteFixture(t)
+	// The handler's clock, not the wall clock, picks the day.
+	day := time.Date(2026, 3, 9, 12, 0, 0, 0, time.UTC)
+	f.h = NewHandlerWithOptions(f.s, "", Options{Now: func() time.Time { return day }})
 	single := func() map[string]any {
 		code, _, body := f.getWithHeader("limits")
 		if code != 200 {
@@ -130,7 +133,7 @@ func TestLimitsSingleEmail(t *testing.T) {
 		t.Fatal(s)
 	}
 	f.emailMax(4)
-	f.reserve(3, time.Now())
+	f.reserve(3, day)
 	if s := single(); s["Max"] != float64(4) || s["Remaining"] != float64(1) {
 		t.Fatal(s)
 	}

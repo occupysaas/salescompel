@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"html"
+	"log"
 	"strings"
 	"time"
 
@@ -18,13 +19,24 @@ var (
 	errEmailAllowance  = &actionError{"EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR", "Probably Limit Exceeded or 0 recipients"}
 	// errEmailNotSent never carries the transport's error text.
 	errEmailNotSent = &actionError{"UNKNOWN_EXCEPTION", "The email could not be sent."}
+	// errEmailUnlogged: the relay accepted the mail but the log's commit
+	// failed. The allowance stays charged; a retry would send it again.
+	errEmailUnlogged = &actionError{"UNKNOWN_EXCEPTION", "The email was sent, but it could not be logged."}
 )
+
+// emailCommitBound bounds the logging transaction, which runs detached from
+// the request so a client that leaves after the send can't stop the commit.
+const emailCommitBound = 10 * time.Second
+
+// testHookEmailSent, when set, runs in the logging transaction after a
+// successful send; an error stands for a failed commit.
+var testHookEmailSent func() error
 
 // SendEmail sends one emailSimple input and, with Log, records it, in the
 // spec's order: transport, permission, allowance, then one records
 // transaction that checks the log targets, writes the log, sends and
 // commits. Any failure before the send completes rolls the log back and
-// refunds the allowance.
+// refunds the allowance; a failure after it reports errEmailUnlogged.
 func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, in emailInput, now time.Time) *actionError {
 	if sender == nil || !sender.Enabled() {
 		return errEmailOff
@@ -46,30 +58,41 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 	if !reserved {
 		return errEmailAllowance
 	}
+	// The transaction outlives the request; the send itself still ends with
+	// the request (client gone or the request bound spent).
+	txCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), emailCommitBound)
+	defer cancel()
 	sent := false
-	err = s.within(ctx, p, func(s *Store, p Principal) error {
-		msg, err := s.emailMessage(ctx, p, in)
+	err = s.within(txCtx, p, func(s *Store, p Principal) error {
+		msg, err := s.emailMessage(txCtx, p, in)
 		if err != nil {
 			return err
 		}
 		if in.Log {
-			if err = s.logEmail(ctx, p, in, msg, now); err != nil {
+			if err = s.logEmail(txCtx, p, in, msg, now); err != nil {
 				return err
 			}
 		}
 		if err = sender.Send(ctx, msg); err != nil {
+			// Only the category: never the relay, addresses or reply text.
+			log.Printf("email: send failed: %s", mail.Category(err))
 			return errEmailNotSent
 		}
 		sent = true
+		if testHookEmailSent != nil {
+			return testHookEmailSent()
+		}
 		return nil
 	})
-	if err == nil {
+	switch {
+	case err == nil:
 		return nil
+	case sent:
+		// The mail went out: keep it counted and say so, so the caller
+		// doesn't retry as if nothing was sent.
+		return errEmailUnlogged
 	}
-	// A commit that fails after the send leaves the mail counted.
-	if !sent {
-		_ = refundEmails(context.WithoutCancel(ctx), s, p.Tenant, n, now)
-	}
+	_ = refundEmails(context.WithoutCancel(ctx), s, p.Tenant, n, now)
 	return asActionError(err)
 }
 
