@@ -2155,6 +2155,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     post:
       operationId: candidateValidationRulesCreate
       x-source: candidate
@@ -2192,6 +2196,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/{fullName}:
     get:
       operationId: candidateValidationRulesGet
@@ -2222,6 +2230,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     patch:
       operationId: candidateValidationRulesUpdate
       x-source: candidate
@@ -2265,6 +2277,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     delete:
       operationId: candidateValidationRulesDelete
       x-source: candidate
@@ -2290,6 +2306,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/check:
     post:
       operationId: candidateValidationRulesCheck
@@ -2320,6 +2340,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/validationRules/test:
     post:
       operationId: candidateValidationRulesTest
@@ -2358,8 +2382,10 @@ paths:
           $ref: '#/components/responses/MethodError'
         '500':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/recyclebin:
     get:
       operationId: candidateRecycleBinList
