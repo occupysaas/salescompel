@@ -12871,6 +12871,12 @@ components:
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        ParentId:
+          type:
+            - string
+            - "null"
+          maxLength: 18
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
         Name:
           type: string
           maxLength: 255
@@ -12987,6 +12993,12 @@ components:
       properties:
         OwnerId:
           type: string
+          pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+        ParentId:
+          type:
+            - string
+            - "null"
+          maxLength: 18
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
         Name:
           type: string
@@ -13363,6 +13375,11 @@ components:
             - type: string
               pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
             - type: "null"
+        ParentId:
+          anyOf:
+            - type: string
+              pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+            - type: "null"
         attributes:
           $ref: "#/components/schemas/AccountAttributes"
         Id:
@@ -13604,6 +13621,19 @@ components:
             - type: string
               pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
             - type: "null"
+        ParentId:
+          anyOf:
+            - type: string
+              pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
+            - type: "null"
+        Parent:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ParentObject1"
+        ChildAccounts:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ChildResult"
         attributes:
           $ref: "#/components/schemas/AccountAttributes"
         Id:

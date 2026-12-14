@@ -33,7 +33,7 @@ func TestDescribeLayoutsShape(t *testing.T) {
 	}
 	sections := l["detailLayoutSections"].([]any)
 	section := sections[0].(map[string]any)
-	if section["heading"] != "Account Information" || section["columns"] != float64(2) || section["rows"] != float64(6) || section["useHeading"] != true {
+	if section["heading"] != "Account Information" || section["columns"] != float64(2) || section["rows"] != float64(7) || section["useHeading"] != true {
 		t.Fatal(section)
 	}
 	item := section["layoutRows"].([]any)[0].(map[string]any)["layoutItems"].([]any)[0].(map[string]any)
@@ -132,7 +132,7 @@ func TestLayoutSkipsMissingAndUnreadableItems(t *testing.T) {
 	}
 	// Hidden child objects cannot leak through related-list metadata.
 	f.revoke("Standard User", "Contact")
-	if related := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)["relatedLists"].([]any); len(related) != 1 || related[0].(map[string]any)["name"] != "Opportunities" {
+	if related := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)["relatedLists"].([]any); len(related) != 2 || related[0].(map[string]any)["name"] != "Opportunities" || related[1].(map[string]any)["name"] != "ChildAccounts" {
 		t.Fatal(related)
 	}
 }
@@ -204,7 +204,7 @@ func TestDescribeLayoutsRuntimeIsolation(t *testing.T) {
 	f.h = NewHandler(runtime, "")
 	l := layoutResponse(t, f)["layouts"].([]any)[0].(map[string]any)
 	related := l["relatedLists"].([]any)
-	if len(related) != 2 || related[0].(map[string]any)["name"] != "Contacts" || related[1].(map[string]any)["name"] != "Opportunities" {
+	if len(related) != 3 || related[0].(map[string]any)["name"] != "Contacts" || related[1].(map[string]any)["name"] != "Opportunities" || related[2].(map[string]any)["name"] != "ChildAccounts" {
 		t.Fatal(l)
 	}
 	f.profile("Read Only")

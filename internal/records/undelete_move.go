@@ -30,6 +30,9 @@ func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error 
 	if err != nil {
 		return err
 	}
+	if err = lockRestoredHierarchies(ctx, db, p, set, links); err != nil {
+		return err
+	}
 	if err = lockRestoreAccounts(ctx, db, p, roots, set, links); err != nil {
 		return err
 	}
