@@ -9,8 +9,9 @@ import (
 
 // hierarchy is a self-lookup (ParentId) that must stay acyclic: Campaign
 // (campaign.go, at most five levels) and Account (account_hierarchy.go, any
-// depth). Its writes take one advisory lock per tenant and object, shared by
-// child inserts and exclusive for reparents and restores.
+// depth). Its writes take one advisory lock per tenant and object, before any
+// row lock: shared by child inserts under a depth limit and by Account
+// deletes, exclusive for reparents and restores.
 type hierarchy struct {
 	object, table string
 	lock          string // advisory lock name, joined with the tenant
@@ -32,6 +33,13 @@ func (h hierarchy) before(ctx context.Context, db database, p Principal, op, id 
 	}
 	if err := checkLookups(ctx, db, p, h.object, map[string]any{"ParentId": parent}); err != nil {
 		return err
+	}
+	if op == "create" && h.levels == 0 {
+		// A new record has no descendants, so it can't close a cycle, and
+		// with no depth limit there is no path to keep stable: the foreign
+		// key holds the parent. Locking ancestors here would deadlock with
+		// a delete above them, whose ON DELETE SET NULL updates their rows.
+		return nil
 	}
 	hierarchyLock := "pg_advisory_xact_lock_shared"
 	rowLock := "FOR SHARE"
@@ -89,6 +97,40 @@ func (h hierarchy) before(ctx context.Context, db database, p Principal, op, id 
 		}
 		if depth+deepest > h.levels {
 			return h.deep()
+		}
+	}
+	return nil
+}
+
+// beforeDelete takes the shared hierarchy lock before a delete locks any
+// row. Deleting a record clears ParentId on its children (ON DELETE SET NULL),
+// and a reparent row-locks the record as an ancestor after taking the
+// exclusive lock; taking the lock first orders the two. Deletes share it, so
+// they never wait on each other here.
+func (h hierarchy) beforeDelete(ctx context.Context, db database, p Principal, _ string) error {
+	if _, err := db.Exec(ctx, h.lockSQL("pg_advisory_xact_lock_shared"), p.Tenant); err != nil {
+		return dbError(err)
+	}
+	return nil
+}
+
+// lockRestoredHierarchies takes the exclusive lock of each hierarchy an
+// undelete touches, before the restore locks or writes any row: restored
+// records of the object, or a ParentId a restore link sets back. A reparent
+// takes the same lock before its ancestor row locks, so the restore can't
+// hold a child row while it waits for the lock (restored takes it again,
+// which an advisory lock allows within one transaction).
+func lockRestoredHierarchies(ctx context.Context, db database, p Principal, set binSet, links []Link) error {
+	for _, h := range []hierarchy{accountTree, campaignTree} {
+		touched := len(set[h.object]) > 0
+		for _, l := range links {
+			touched = touched || (l.Object == h.object && l.Field == "ParentId")
+		}
+		if !touched {
+			continue
+		}
+		if _, err := db.Exec(ctx, h.lockSQL("pg_advisory_xact_lock"), p.Tenant); err != nil {
+			return dbError(err)
 		}
 	}
 	return nil

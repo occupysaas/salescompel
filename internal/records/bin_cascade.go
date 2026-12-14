@@ -120,6 +120,9 @@ func init() {
 // the order the cascade locks them, so none can be won while it decides.
 // SalesCompel has no Case or Contract object, so their blockers do not apply.
 func accountBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
+	if err := accountTree.beforeDelete(ctx, db, p, id); err != nil {
+		return err
+	}
 	var name *string
 	if err := db.QueryRow(ctx, "SELECT name FROM public.accounts WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&name); err != nil {
 		return dbError(err)
