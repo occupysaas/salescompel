@@ -226,7 +226,8 @@ func checkLookups(ctx context.Context, db database, p Principal, object string, 
 		}
 		level := soql.LevelRead
 		if policy.CampaignChild(object) && k == "CampaignId" || strings.EqualFold(object, "Quote") && f.Name == "OpportunityId" || strings.EqualFold(object, "QuoteLineItem") && f.Name == "QuoteId" ||
-			strings.EqualFold(object, "ContentVersion") && f.Name == "ContentDocumentId" { // a new version edits its document
+			strings.EqualFold(object, "ContentVersion") && f.Name == "ContentDocumentId" || // a new version edits its document
+			strings.EqualFold(object, "EmailMessageRelation") && f.Name == "EmailMessageId" { // a recipient edits its email
 			level = soql.LevelEdit
 		}
 		if hasOwner(target) || p.Perms.Object(target.Name).Read {

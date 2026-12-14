@@ -82,9 +82,7 @@ func TestUnloggedEmailOwnerOnly(t *testing.T) {
 	if err := updateAs(t, f.writeFixture, f.owner, "EmailMessage", id, map[string]any{"Subject": "Edited"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := updateAs(t, f.writeFixture, f.peer, "EmailMessage", id, map[string]any{"Subject": "Peer"}); err == nil {
-		t.Fatal("peer updated another user's unlogged email")
-	}
+	wantCode(t, "peer update of unlogged email", updateAs(t, f.writeFixture, f.peer, "EmailMessage", id, map[string]any{"Subject": "Peer"}), "NOT_FOUND")
 }
 
 func TestEmailRelationFollowsMessage(t *testing.T) {
@@ -130,4 +128,22 @@ func TestEmailRelationFollowsMessage(t *testing.T) {
 		t.Errorf("peer relations: %d, want 1", res.TotalSize)
 	}
 	wantCode(t, "relation delete with message read", deleteAs(t, f.writeFixture, f.peer, "EmailMessageRelation", relation), "INSUFFICIENT_ACCESS_OR_READONLY")
+}
+
+func TestEmailRelationCreateNeedsMessageEdit(t *testing.T) {
+	f := newActivityAccessFixture(t)
+	task := mustCreate(t, f.writeFixture, f.owner, "Task", map[string]any{"Subject": "Email: Hello", "WhatId": f.parent})
+	message, _ := insertEmail(t, f, f.owner, task, "Hello")
+	create := func() error {
+		_, err := createAs(t, f.writeFixture, f.peer, "EmailMessageRelation", map[string]any{"EmailMessageId": message, "RelationType": "CcAddress", "RelationAddress": "cc@example.com"})
+		return err
+	}
+	f.share(t, "Read")
+	wantCode(t, "relation create with message read", create(), "INSUFFICIENT_ACCESS_OR_READONLY")
+	if _, e := f.s.pool.Exec(context.Background(), `UPDATE sc_sharing.shares SET access_level='Edit' WHERE tenant_id=$1 AND record_id=$2 AND user_or_group_id=$3`, f.tenant, f.parent, f.peer); e != nil {
+		t.Fatal(e)
+	}
+	if err := create(); err != nil {
+		t.Fatal(err)
+	}
 }
