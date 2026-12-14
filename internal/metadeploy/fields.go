@@ -48,7 +48,7 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	}
 	vs := n.Child("valueSet")
 	if k.Stored() || !k.Active() || (vs != nil && vs.Child("valueSetName") != nil) {
-		return storedField(s, c, kind)
+		return storedField(ctx, s, c, kind)
 	}
 	o, err := s.Object(c.Parent)
 	if err != nil {
@@ -156,7 +156,7 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 		return changed, false, nil
 	}}
 }
-func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
+func storedField(ctx context.Context, s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
 	n := c.Node
 	name := n.Value("fullName")
 	label := n.Value("label")
@@ -173,7 +173,7 @@ func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMes
 	messages := info(c)
 	if kind == "Formula" {
 		var refused string
-		if messages, refused = formulaField(s, c); refused != "" {
+		if messages, refused = formulaField(ctx, s, c); refused != "" {
 			return failure(c, refused)
 		}
 	}

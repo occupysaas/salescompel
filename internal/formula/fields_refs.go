@@ -62,3 +62,32 @@ func readsField(c *Checked, root string, matches func(owner, name string) bool) 
 	}
 	return false
 }
+
+// BrokenDependents lists the live formula fields that read object's field
+// d.Name and would stop being calculated if the field became d: a new
+// return type they can't use, or a formula the engine doesn't accept.
+func BrokenDependents(snap *metadata.Snapshot, object string, d FieldDefinition) []string {
+	dependents := ReferencingFields(snap, object, d.Name)
+	if len(dependents) == 0 {
+		return nil
+	}
+	trial := snap
+	if f, ok := d.Field(); ok && len(CheckField(snap, object, d)) == 0 {
+		trial = withField(snap, object, f)
+	} else {
+		// Not calculated any more: readers see a stored definition.
+		trial = withoutField(snap, object, d.Name)
+	}
+	var broken []string
+	for _, full := range dependents {
+		owner, name, _ := strings.Cut(full, ".")
+		f, err := trial.Field(owner, name)
+		if err != nil || f.Formula == nil {
+			continue
+		}
+		if _, problems := Compile(trial, owner, f.Formula.Source, FieldOptions(f)); len(problems) > 0 {
+			broken = append(broken, full)
+		}
+	}
+	return broken
+}

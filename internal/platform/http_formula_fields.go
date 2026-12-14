@@ -71,8 +71,8 @@ func formulaFieldViews(snap *metadata.Snapshot, object, full string) []formulaFi
 // validFormulaField checks what the engine doesn't: the names and sizes.
 func validFormulaField(snap *metadata.Snapshot, b *formulaFieldBody) error {
 	o, err := snap.Object(b.Object)
-	if err != nil {
-		return invalid("INVALID_TYPE", "Unsupported object")
+	if err != nil || metadata.IsSetupObject(o.Name) || o.ID == "" || strings.EqualFold(o.Name, metadata.RecentlyViewedObject) {
+		return invalid("INVALID_TYPE", "This object can't have formula fields")
 	}
 	b.Object = o.Name
 	known, ok := formulaReturnNames[strings.ToLower(b.ReturnType)]
@@ -161,8 +161,9 @@ func serveFormulaFields(s *Store, p Principal, w http.ResponseWriter, r *http.Re
 			return e
 		}
 		var body formulaFieldBody
+		var views []formulaFieldView
 		if name != "" {
-			views := formulaFieldViews(&snap, "", name)
+			views = formulaFieldViews(&snap, "", name)
 			if len(views) == 0 {
 				return pgx.ErrNoRows
 			}
@@ -199,12 +200,26 @@ func serveFormulaFields(s *Store, p Principal, w http.ResponseWriter, r *http.Re
 				return nil
 			}
 		}
+		if name != "" {
+			// An edit must not take other calculated fields or rules with it.
+			if !strings.EqualFold(body.ReturnType, views[0].ReturnType) {
+				if e = validation.GuardFieldDelete(r.Context(), tx, &snap, body.Object, body.Name); e != nil {
+					return invalid("FIELD_INTEGRITY_EXCEPTION", "The return type can't change while the field is used. "+e.Error())
+				}
+			}
+			if broken := formula.BrokenDependents(&snap, body.Object, body.definition()); len(broken) > 0 {
+				return invalid("FIELD_INTEGRITY_EXCEPTION", "This change would stop these formula fields from being calculated: "+strings.Join(broken, ", ")+".")
+			}
+		}
 		if e = metadeploy.SaveFormulaField(r.Context(), tx, p.Tenant, body.Object, body.definition(), name == ""); e != nil {
 			var api *APIError
 			if errors.As(e, &api) || errors.Is(e, pgx.ErrNoRows) {
 				return e
 			}
-			return invalid("DUPLICATE_VALUE", e.Error())
+			if strings.Contains(e.Error(), "already exists") {
+				return invalid("DUPLICATE_VALUE", e.Error())
+			}
+			return invalid("INVALID_FIELD", e.Error())
 		}
 		if e = metadata.BumpRevisionTx(r.Context(), tx, p.Tenant); e != nil {
 			return e
@@ -212,7 +227,7 @@ func serveFormulaFields(s *Store, p Principal, w http.ResponseWriter, r *http.Re
 		if snap, e = metadata.LoadSnapshot(r.Context(), tx, p.Tenant); e != nil {
 			return e
 		}
-		views := formulaFieldViews(&snap, "", body.Object+"."+body.Name)
+		views = formulaFieldViews(&snap, "", body.Object+"."+body.Name)
 		if len(views) == 0 {
 			return pgx.ErrNoRows
 		}

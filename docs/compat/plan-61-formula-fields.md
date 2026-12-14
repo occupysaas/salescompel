@@ -40,6 +40,8 @@ observed in Plan 60 ([record](plan-60-formula-engine.md)).
 | D61-12 | Dry run | A formula the engine accepts is a supported item. One it refuses for a later feature is `formula-not-live`, a blocker, with the reason in the message. A formula error is `metadata-invalid`. The data column is `computed-value-dropped` either way. | design |
 | D61-13 | Setup | `candidate/formulaFields` lists, checks, creates, changes and deletes formula fields for people with Modify All Data. The Setup page uses it, with the syntax check while typing. The name and object can't change. An edit keeps the XML elements the page doesn't show. | design (SalesCompel's own) |
 | D61-14 | Search index | A formula field is not indexed for search; it is returned in search results. | design |
+| D61-16 | Editing a formula field that others read | Refused when the return type changes while a validation rule or formula field reads the field, and when the new formula would stop a formula field that reads it from being calculated. Applies to deploys and the Setup page. | type refusal follows the Plan 62 observation for stored fields; the rest assumed |
+| D61-17 | Cost of the check | The outcome of D61-02 is cached in memory by the content of the catalog (objects, fields and stored definitions), so a catalog compiles its formulas once, not on every request. A tenant with no formula field does no work. A statement calculates only the formula fields it names. | design |
 | D61-15 | Reports | A report can show and filter on a formula field. Grouping by one is refused, as `groupable` is false. | assumed (G61-03) |
 
 ## Gaps

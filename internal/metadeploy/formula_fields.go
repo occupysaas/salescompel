@@ -14,6 +14,7 @@ import (
 	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/validation"
 )
 
 // Formula fields in a deploy (Plan 61). The definition is stored either way.
@@ -50,7 +51,7 @@ func formulaDefinition(n *mdapi.Node) formula.FieldDefinition {
 
 // formulaField checks a formula field against the deploy's catalog and, when
 // the engine accepts it, adds it there so later components can read it.
-func formulaField(s *Snapshot, c mdapi.Component) (messages []mdapi.DeployMessage, refused string) {
+func formulaField(ctx context.Context, s *Snapshot, c mdapi.Component) (messages []mdapi.DeployMessage, refused string) {
 	d := formulaDefinition(c.Node)
 	o, err := s.Object(c.Parent)
 	if err != nil {
@@ -67,6 +68,17 @@ func formulaField(s *Snapshot, c mdapi.Component) (messages []mdapi.DeployMessag
 	for _, p := range problems {
 		if !formula.DeferredField(p.Code) {
 			return nil, ruleProblemText(p)
+		}
+	}
+	if old, err := s.Field(o.Name, d.Name); err == nil && old.Formula != nil {
+		// An edit must not take other calculated fields or rules with it.
+		if next, ok := d.Field(); !ok || next.Kind() != old.Kind() {
+			if err := validation.GuardFieldDelete(ctx, s.Tx, &s.Snapshot, o.Name, d.Name); err != nil {
+				return nil, deleteProblem(err)
+			}
+		}
+		if broken := formula.BrokenDependents(&s.Snapshot, o.Name, d); len(broken) > 0 {
+			return nil, "This change would stop these formula fields from being calculated: " + strings.Join(broken, ", ") + "."
 		}
 	}
 	drop()

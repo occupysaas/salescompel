@@ -59,6 +59,11 @@ func TestDeployFormulaFieldsLive(t *testing.T) {
 	if double, _ = liveField(f.catalog(), "Account", "Double__c"); *double.CalculatedFormula != "Base__c * 3" {
 		t.Fatal(*double.CalculatedFormula)
 	}
+	// Base__c is read by Double__c: its return type can't change.
+	r = f.files(map[string]string{"objects/Account.object": "<CustomObject>" + formulaXML("Base__c", "Text", "Name", "") + "</CustomObject>"})
+	if r.Success || !strings.Contains(r.Details.ComponentFailures[0].Problem, "Custom Field - Account.Double__c") {
+		t.Fatal(r.Details)
+	}
 	a, _ := f.retrieve(member("CustomObject", "Account"))
 	n, err := mdapi.ParseTree("Account", a.Files["objects/Account.object"])
 	if err != nil {

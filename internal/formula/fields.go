@@ -3,9 +3,11 @@ package formula
 import (
 	"encoding/json"
 	"encoding/xml"
+	"hash/fnv"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
@@ -158,11 +160,115 @@ func withField(snap *metadata.Snapshot, object string, f metadata.Field) *metada
 	return &out
 }
 
+// withoutField returns a copy of snap in which object's live formula field
+// name is only a stored definition.
+func withoutField(snap *metadata.Snapshot, object, name string) *metadata.Snapshot {
+	out := *snap
+	out.Objects = slices.Clone(snap.Objects)
+	for i := range out.Objects {
+		o := &out.Objects[i]
+		if strings.EqualFold(o.Name, object) {
+			o.Fields = slices.DeleteFunc(slices.Clone(o.Fields), func(x metadata.Field) bool { return x.Formula != nil && strings.EqualFold(x.Name, name) })
+		}
+	}
+	return &out
+}
+
+type liveResult struct {
+	live   bool
+	reason string
+	object int
+	field  metadata.Field
+}
+
+// liveCache keeps the outcome of Live per catalog content, so a catalog
+// that is loaded for every request compiles its formulas once. The key
+// covers everything a formula's outcome depends on.
+var liveCache = struct {
+	sync.Mutex
+	entries map[uint64][]liveResult
+}{entries: map[uint64][]liveResult{}}
+
+func liveKey(snap *metadata.Snapshot) uint64 {
+	h := fnv.New64a()
+	w := func(parts ...string) {
+		for _, p := range parts {
+			h.Write([]byte(p))
+			h.Write([]byte{0})
+		}
+	}
+	w(snap.Tenant, strconv.FormatBool(snap.MultiCurrency))
+	for _, o := range snap.Objects {
+		w("o", o.Name, o.Schema, o.Table)
+		for _, f := range o.Fields {
+			rel := ""
+			if f.RelationshipName != nil {
+				rel = *f.RelationshipName
+			}
+			w(f.Name, string(f.Kind()), f.Column, rel, strconv.Itoa(f.Scale), strings.Join(f.ReferenceTo, ","))
+		}
+	}
+	for _, sf := range snap.Stored {
+		w("s", sf.Object, sf.Name, sf.Kind)
+		h.Write(sf.Definition)
+		h.Write([]byte{0})
+	}
+	return h.Sum64()
+}
+
 // Live adds every accepted formula definition in snap.Stored to its object.
 // A formula can read another formula field, so a rejected one can take
 // others with it: the pass repeats until nothing changes. The formulas of
 // one object share its limit of 15 relationships (docs/compat D60-08).
 func Live(snap *metadata.Snapshot) {
+	if !slices.ContainsFunc(snap.Stored, func(sf metadata.StoredField) bool { return sf.Kind == string(fieldtype.Formula) }) {
+		return
+	}
+	// A second pass over a catalog that already carries its formula fields
+	// starts from the stored definitions again.
+	for i := range snap.Objects {
+		if slices.ContainsFunc(snap.Objects[i].Fields, func(f metadata.Field) bool { return f.Formula != nil }) {
+			snap.Objects[i].Fields = slices.DeleteFunc(slices.Clone(snap.Objects[i].Fields), func(f metadata.Field) bool { return f.Formula != nil })
+		}
+	}
+	key := liveKey(snap)
+	liveCache.Lock()
+	cached, ok := liveCache.entries[key]
+	liveCache.Unlock()
+	if ok && len(cached) == len(snap.Stored) {
+		cloned := map[int]bool{}
+		for i, r := range cached {
+			snap.Stored[i].Live, snap.Stored[i].Reason = r.live, r.reason
+			if !r.live {
+				continue
+			}
+			if !cloned[r.object] {
+				cloned[r.object] = true
+				snap.Objects[r.object].Fields = slices.Clone(snap.Objects[r.object].Fields)
+			}
+			snap.Objects[r.object].Fields = append(snap.Objects[r.object].Fields, r.field)
+		}
+		return
+	}
+	compileLive(snap)
+	results := make([]liveResult, len(snap.Stored))
+	for i, sf := range snap.Stored {
+		results[i] = liveResult{live: sf.Live, reason: sf.Reason}
+		if !sf.Live {
+			continue
+		}
+		results[i].object = slices.IndexFunc(snap.Objects, func(o metadata.Object) bool { return o.Name == sf.Object })
+		results[i].field, _ = snap.Field(sf.Object, sf.Name)
+	}
+	liveCache.Lock()
+	if len(liveCache.entries) >= 512 {
+		clear(liveCache.entries)
+	}
+	liveCache.entries[key] = results
+	liveCache.Unlock()
+}
+
+func compileLive(snap *metadata.Snapshot) {
 	type candidate struct {
 		stored int
 		object int

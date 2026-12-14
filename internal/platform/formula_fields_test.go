@@ -157,6 +157,22 @@ func TestFormulaFieldEndpoints(t *testing.T) {
 	if list, _ := body.([]any); code != 200 || len(list) != 2 {
 		t.Fatalf("list %d %v", code, body)
 	}
+	// An edit that would break a formula field that reads this one is refused.
+	if code, body = f.do("POST", base, `{"object":"Account","name":"Half__c","label":"Half","formula":"Len__c / 2","returnType":"Number","precision":18,"scale":1}`, false); code != 201 {
+		t.Fatalf("dependent %d %v", code, body)
+	}
+	for _, edit := range []string{`{"returnType":"Text","formula":"Name"}`, `{"formula":"LEN($User.Alias)"}`} {
+		code, body = f.do("PATCH", base+"/Account.Len__c", edit, false)
+		if errs, _ := body.([]any); code != 400 || len(errs) != 1 || errs[0].(map[string]any)["errorCode"] != "FIELD_INTEGRITY_EXCEPTION" {
+			t.Fatalf("breaking edit %s: %d %v", edit, code, body)
+		}
+	}
+	if code, body = f.do("POST", base, `{"object":"User","name":"Nope__c","label":"Nope","formula":"1","returnType":"Number","precision":18,"scale":0}`, false); code != 400 {
+		t.Fatalf("setup object %d %v", code, body)
+	}
+	if code, body = f.do("DELETE", base+"/Account.Half__c", "", false); code != 204 {
+		t.Fatalf("dependent delete %d %v", code, body)
+	}
 	// A validation rule that reads the formula field keeps it from being deleted.
 	if code, body = f.do("POST", "candidate/validationRules", `{"object":"Account","name":"Short","active":true,"formula":"Len__c > 100","errorMessage":"Too long"}`, false); code != 201 {
 		t.Fatalf("rule %d %v", code, body)
