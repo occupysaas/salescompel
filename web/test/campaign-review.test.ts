@@ -58,11 +58,11 @@ test('campaign status picker renders an unlisted current value', async t => {
   assert.match(html, /<option[^>]*value="Archived"[^>]*selected[^>]*>Archived<\/option>/);
 });
 
-test('campaign errors use the localized prefix except for the duplicate message', async t => {
+test('campaign errors show the localized sentence for a code and keep the duplicate message', async t => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
   t.after(() => server.close());
   const { i18n } = await server.ssrLoadModule('/src/i18n.ts');
-  i18n.global.setLocaleMessage('en_US', { 'state.error': 'Error:', 'campaign.accessDenied': 'You need edit access to this campaign.' });
+  i18n.global.setLocaleMessage('en_US', { 'error.REQUEST_FAILED': 'The request failed.', 'error.unknown': 'Something went wrong.', 'campaign.accessDenied': 'You need edit access to this campaign.' });
   async function renderAlert(name: string, props: object, state: object) {
     const { default: component } = await server.ssrLoadModule('/src/records/' + name + '.vue');
     const app = createSSRApp({ ...component, serverPrefetch() { Object.assign(this.$.setupState, state); } }, props);
@@ -71,18 +71,23 @@ test('campaign errors use the localized prefix except for the duplicate message'
   }
   for (const key of ['error', 'lookupError']) {
     const alert = await renderAlert('AddToCampaign', { object: 'Contact', id: 'contact' }, { [key]: 'REQUEST_FAILED' });
-    assert.match(alert, /Error:.*REQUEST_FAILED/s);
+    assert.match(alert, /The request failed\./);
+    assert.doesNotMatch(alert, /REQUEST_FAILED/);
   }
+  // A code the catalogs don't know: the generic sentence, then the code.
+  const unknown = await renderAlert('AddToCampaign', { object: 'Contact', id: 'contact' }, { error: 'BRAND_NEW_CODE' });
+  assert.match(unknown, /Something went wrong\..*<bdi dir="ltr">BRAND_NEW_CODE<\/bdi>/s);
   const denied = await renderAlert("AddToCampaign", { object: "Contact", id: "contact" }, { error: "INSUFFICIENT_ACCESS_OR_READONLY" });
   assert.match(denied, /You need edit access to this campaign/);
   const duplicate = await renderAlert('AddToCampaign', { object: 'Lead', id: 'lead' }, { error: 'Already a campaign member.' });
   assert.match(duplicate, /Already a campaign member\./);
-  assert.doesNotMatch(duplicate, /Error:/);
+  assert.doesNotMatch(duplicate, /Something went wrong|The request failed/);
   const fieldAlert = await renderAlert('FieldInput', {
     field: { name: 'Status', type: 'picklist' }, label: 'Status', modelValue: '', disabled: false,
     readonly: false, display: '', locale: 'en_US', currency: 'USD', lookupOptions: [], creating: false,
   }, { statusError: 'REQUEST_FAILED' });
   assert.match(fieldAlert, /class="p-error"/);
+  assert.match(fieldAlert, /The request failed\./);
 });
 
 test('campaign dialog fields have exact accessible names', async t => {

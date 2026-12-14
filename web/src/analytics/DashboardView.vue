@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { computed, onBeforeUnmount, reactive, watch } from 'vue';
 import { t, language, languages } from '../i18n';
 import { DashboardState } from './dashboard-state.ts';
@@ -30,7 +31,7 @@ function placeholder(result?: ComponentResult) {
       <button :disabled="state.loading" @click="state.load(id)">{{ t('analytics.refresh') }}</button>
     </div>
     <LoadingSpinner v-if="state.loading && !state.dashboard?.components.length" />
-    <p v-if="state.error" role="alert"><bdi>{{ state.error }}</bdi><button @click="state.load(id)">{{ t('app.retry') }}</button></p>
+    <p v-if="state.error" role="alert"><ErrorText :code="state.error" /><button @click="state.load(id)">{{ t('app.retry') }}</button></p>
     <p v-if="state.result">{{ t('analytics.lastRan') }} <bdi>{{ formatMeasure(state.result.ranAt, 'datetime', locale) }}</bdi></p>
     <div v-if="state.dashboard" class="dashboard-grid">
       <article v-for="(component, i) in state.dashboard.components" :key="i" :aria-busy="busy">
