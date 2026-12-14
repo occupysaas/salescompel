@@ -12,6 +12,7 @@ import (
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	apicontract "salescompel/api"
@@ -94,6 +95,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			panic("session request key: " + err.Error())
 		}
 	}
+	o.throttleLog = newThrottleLog(o.now)
+	o.forwardedIgnored = new(sync.Once)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.
@@ -102,32 +105,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'")
-		if o.PublicURL != "" {
-			var oauth func(*Store, Options, http.ResponseWriter, *http.Request)
-			switch requestPath {
-			case "/candidate/session/start", "/candidate/session/callback", "/candidate/session/token", "/candidate/session/logout":
-				oauth = handleSession
-			case "/.well-known/openid-configuration":
-				oauth = handleDiscovery
-			case "/services/oauth2/authorize":
-				oauth = handleAuthorize
-			case "/services/oauth2/authorize.css":
-				oauth = handleAuthorizeCSS
-			case "/services/oauth2/token":
-				oauth = handleToken
-			case "/services/oauth2/revoke":
-				oauth = handleRevoke
-			case "/services/oauth2/introspect":
-				oauth = handleIntrospect
-			}
-			if oauth != nil {
-				ctx, cancel := timeBound(r)
-				defer cancel()
-				r = r.WithContext(ctx)
-				r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-				oauth(s, o, w, r)
-				return
-			}
+		if servePreAuth(s, o, w, r, requestPath) {
+			return
 		}
 		if r.URL.Path == "/healthz" {
 			if !method(w, r, "GET") {
@@ -191,6 +170,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeError(w, err)
 			return
 		}
+		if o.refuseUser(w, p, func(code, msg string) { writeError(w, problem(http.StatusTooManyRequests, code, msg)) }) {
+			return
+		}
 		path := strings.TrimSuffix("/"+strings.TrimLeft(r.URL.EscapedPath(), "/"), "/")
 		class := routeData
 		if path == "/services/oauth2/userinfo" || strings.HasPrefix(path, "/id/") {
@@ -204,12 +186,15 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			handleIdentity(p, o, w, r)
 			return
 		}
-		var used, maxCalls int64
-		counted := false
 		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") {
-			used, maxCalls, counted = countAndAnnounce(ctx, s, p.Tenant, w)
+			// Before the charge: a user without API access can't use up
+			// the tenant's allowance.
 			if e := requireAPIEnabled(p, r); e != nil {
 				writeError(w, e)
+				return
+			}
+			if refused := chargeRequests(ctx, s, p, w, 1); refused != nil {
+				writeError(w, refused)
 				return
 			}
 		}
@@ -285,7 +270,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if parts[0] == "limits" && len(parts) == 1 {
-			serveLimits(s, w, r, p.Tenant, used, maxCalls, counted)
+			serveLimits(s, w, r, p.Tenant)
 			return
 		}
 		catalog, e := s.Catalog(ctx, p)
@@ -330,6 +315,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
+			return
+		}
+		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "validationRules" {
+			serveValidationRules(s, p, w, r, parts[2:])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {

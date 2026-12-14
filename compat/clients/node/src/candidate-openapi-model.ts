@@ -81,6 +81,7 @@ export const responseHeaders = [
   "Allow",
   "ETag",
   "Last-Modified",
+  "Retry-After",
   "Sforce-Limit-Info",
   "Sforce-Locator",
   "Sforce-NumberOfRecords",

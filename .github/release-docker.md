@@ -28,3 +28,14 @@ docker run -d --name salescompel -p 8443:8443 \
   --tls-cert /etc/salescompel/tls/tls.crt --tls-key /etc/salescompel/tls/tls.key \
   --assets /usr/share/salescompel/web
 ```
+
+Sign-in and token requests are throttled by client address. If a reverse
+proxy or load balancer stands in front of the container, the server sees only
+that proxy's address: all clients then share one throttle, and a few junk
+requests per second keep everyone from signing in. Add `--trusted-proxy` with
+the proxy's address range (repeatable), for example
+`--trusted-proxy 10.0.0.5/32`. The server then takes the client's address from
+the proxy's `X-Forwarded-For` header. The range must hold only your proxies,
+never clients. Without the flag the server logs one line when a request
+carries that header. See the
+[operator guide](https://github.com/@REPOSITORY@/blob/@TAG@/docs/compat/plan-48-security-review.md#operator-guide).

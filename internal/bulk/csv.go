@@ -30,6 +30,7 @@ func Delimiter(name string) (rune, error) {
 type RowError struct {
 	Code, Message string
 	Fields        []string
+	additional    string
 }
 
 func (e *RowError) Error() string { return e.Code + ": " + e.Message }
@@ -38,9 +39,9 @@ func (e *RowError) Error() string { return e.Code + ": " + e.Message }
 // CODE:message:-- when no field is involved (D32-11).
 func (e *RowError) Text() string {
 	if len(e.Fields) == 0 {
-		return e.Code + ":" + e.Message + ":--"
+		return e.Code + ":" + e.Message + ":--" + e.additional
 	}
-	return e.Code + ":" + e.Message + ":" + strings.Join(e.Fields, ",") + " --"
+	return e.Code + ":" + e.Message + ":" + strings.Join(e.Fields, ",") + " --" + e.additional
 }
 
 // FileError is a fault for the rest of the file; the job fails with Message
@@ -65,6 +66,9 @@ type Reader struct {
 	hdrErr error
 	read   bool
 	err    error // sticky FileError
+
+	limited bool // see NewUploadReader
+	rows    int  // rows read so far, the header included
 }
 
 // NewReader reads r with the job's delimiter and line ending ("LF" or "CRLF").
@@ -147,12 +151,23 @@ func (r *Reader) record() ([]string, []byte, error) {
 	}
 rows:
 	for {
+		var m rowMeter
 		var cells []string
 		var raw, field []byte
 		inQuote, quoted := false, false
 		endField := func() {
 			cells = append(cells, string(field))
 			field, quoted = field[:0:0], false
+			m.field = size{}
+		}
+		add := func(c byte) {
+			field = append(field, c)
+			m.field.add(c)
+			m.row.add(c)
+		}
+		done := func() ([]string, []byte, error) {
+			r.rows++
+			return cells, raw, nil
 		}
 		for {
 			c, err := r.br.ReadByte()
@@ -163,11 +178,21 @@ rows:
 				if len(raw) == 0 {
 					return nil, nil, io.EOF
 				}
+				if e := r.tooBig(&m, len(cells)); e != nil {
+					return r.fail(e)
+				}
 				endField()
-				return cells, raw, nil
+				return done()
 			}
 			if err != nil {
 				return nil, nil, err
+			}
+			// The last byte of a line may be the CR of its ending, so a row is
+			// judged when the byte after it arrives, without that CR.
+			if c != '\n' || inQuote {
+				if e := r.tooBig(&m, len(cells)); e != nil {
+					return r.fail(e)
+				}
 			}
 			raw = append(raw, c)
 			switch {
@@ -175,12 +200,12 @@ rows:
 				if next, _ := r.br.Peek(1); len(next) == 1 && next[0] == '"' {
 					r.br.ReadByte()
 					raw = append(raw, '"')
-					field = append(field, '"')
+					add('"')
 				} else {
 					inQuote = false
 				}
 			case inQuote:
-				field = append(field, c)
+				add(c)
 			case c == r.delim:
 				endField()
 			case c == '"' && len(field) == 0 && !quoted:
@@ -193,16 +218,21 @@ rows:
 				if hadCR {
 					raw = raw[:len(raw)-2]
 					field = field[:len(field)-1]
+					m.field.drop()
+					m.row.drop()
 				} else {
 					raw = raw[:len(raw)-1]
 				}
 				if len(raw) == 0 {
 					continue rows
 				}
+				if e := r.tooBig(&m, len(cells)); e != nil {
+					return r.fail(e)
+				}
 				endField()
-				return cells, raw, nil
+				return done()
 			default:
-				field = append(field, c)
+				add(c)
 			}
 		}
 	}

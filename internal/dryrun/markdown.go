@@ -37,6 +37,12 @@ func describe(it Item, commit string) string {
 	if it.Rows != nil {
 		fmt.Fprintf(&b, " Rows: %d.", *it.Rows)
 	}
+	if it.NotEvaluated > 0 {
+		fmt.Fprintf(&b, " Not evaluated: %d.", it.NotEvaluated)
+	}
+	if len(it.ExampleIDs) > 0 {
+		fmt.Fprintf(&b, " Example IDs: %s.", strings.Join(it.ExampleIDs, ", "))
+	}
 	if len(it.Lines) > 0 {
 		parts := make([]string, len(it.Lines))
 		for i, n := range it.Lines {
@@ -116,7 +122,15 @@ func (r Report) WriteMarkdown(w io.Writer, commit string) error {
 	if len(supported) == 0 {
 		b.WriteString("None.\n")
 	}
-	collapse(&b, supported)
+	var plain []Item
+	for _, it := range supported {
+		if it.Type == "ValidationRule" {
+			b.WriteString(describe(it, commit))
+		} else {
+			plain = append(plain, it)
+		}
+	}
+	collapse(&b, plain)
 	if len(notes) > 0 {
 		b.WriteString("\n## Notes\n\n")
 		collapse(&b, notes)

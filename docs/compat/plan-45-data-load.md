@@ -246,7 +246,7 @@ Where the build differs from the spec or settles a point the spec left open
 | G45-18 | `Account` has no `ParentId` in SalesCompel's catalog, so an Account hierarchy cannot load: the column is a `field-absent` blocker. Campaign hierarchy loads | Add `Account.ParentId` in a later plan |
 | G45-19 | LeadStatus prefix `01g` differs from Salesforce `01J` (D45-13) | Migrate seeded prefixes with an ID rewrite |
 | G45-20 | SOQL polymorphic traversal (for example `Attachment.Parent.Name`) is unsupported | Polymorphic parent paths in the SOQL engine |
-| G45-21 | `Attachment.IsPrivate` is stored, not enforced. An Attachment's create needs parent Read while edit and delete need parent Edit; an owner change needs only parent Edit | Observe Salesforce's rules and enforce them |
+| G45-21 | `Attachment.IsPrivate` is stored, not enforced. An Attachment's create needs parent Read while edit and delete need parent Edit; an owner change also needs ownership, a place above the owner or Modify All (Plan 48, D48-29) | Observe Salesforce's rules and enforce them |
 | G45-22 | `User.Title` is dropped from loaded users | Add the field |
 | G45-23 | A user-supplied `ContentType` is served from the app's origin with `nosniff` only; the write path does not validate it, so an uploaded `text/html` renders | Serve user content with `Content-Disposition: attachment` or from a separate origin |
 | G45-24 | The files phase skips rows whose required parent did not resolve (D45-20) | None needed; recorded for the operator |
@@ -279,3 +279,10 @@ compatibility laboratory and the file-size check. The acceptance steps are the
 data load, crash, rerun and file steps added in Task 16. Earlier runs on the
 branch failed on a describe contract that left out the file objects and on a
 wall-clock ceiling in `TestDeployConcurrentTenants`; both are fixed.
+
+### Validation rules
+
+Migration loads skip validation rules by default. Check the dry run's
+`validation-rule-rejects-rows` items for counts and example source record IDs.
+Pass `--validation-rules=run` to `salescompel import load` to enforce the rules
+and include refused rows in the load report.

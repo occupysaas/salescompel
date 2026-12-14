@@ -52,6 +52,13 @@ Plan 40 (activities and notes, track C) merged on 2026-12-12
 [48955833253](https://github.com/occupysaas/salescompel/actions/runs/48955833253)). Plan 52
 ([#59](https://github.com/occupysaas/salescompel/issues/59)) is now unblocked. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
 
+Plan 62 (validation rules, track F) merged on 2026-12-13
+([#132](https://github.com/occupysaas/salescompel/pull/132), closing [#110](https://github.com/occupysaas/salescompel/issues/110); CI run
+[49168263287](https://github.com/occupysaas/salescompel/actions/runs/49168263287)). Plan 65
+([#113](https://github.com/occupysaas/salescompel/issues/113)) now waits only on Plan 63
+([#111](https://github.com/occupysaas/salescompel/issues/111)). Active rules run on every user write; the
+web app has its first Setup page. [Decisions, gaps and deviations](../compat/plan-62-validation-rules.md).
+
 Plan 60 (formula engine, track F) merged on 2026-12-13
 ([#126](https://github.com/occupysaas/salescompel/pull/126), closing [#108](https://github.com/occupysaas/salescompel/issues/108); CI run
 [49114913317](https://github.com/occupysaas/salescompel/actions/runs/49114913317)). Plans 61
@@ -65,6 +72,11 @@ Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
 lists the Go tests, CLI import steps and open questions.
 
+Plan 59 (localized error messages, independent in track O) is implemented on
+branch `plan-59-localized-errors` and awaits review. Its
+[record](../compat/plan-59-localized-errors.md) lists the codes, the places
+changed, decisions and gaps.
+
 Plan 55 (complete translations, independent in track O) merged on
 2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
 [compatibility record](../compat/plan-55-translations.md) holds the decisions
@@ -74,6 +86,12 @@ Plan 51 (Composite Graph and Batch, independent in track W) merged on
 2026-12-11 (#72), contributed by @dneidig. Its
 [compatibility record](../compat/plan-51-composite-graph-batch.md) holds the
 decisions and gaps. It frees nothing new.
+
+Plan 48 (security review and hardening, track E) is implemented on branch
+`plan-48-security-review`, pending CI and maintainer merge; its
+[record](../compat/plan-48-security-review.md) holds the findings, decisions,
+gaps and the operator guide for the throttles and allowances. Plan 49 needs
+it to merge and [#38](https://github.com/occupysaas/salescompel/issues/38) to close.
 
 The live status is always the issue list:
 `gh issue list --label path --state open`.

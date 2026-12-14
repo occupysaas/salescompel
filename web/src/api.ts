@@ -1,10 +1,14 @@
 import { parseBody, serializeBody } from "./records/fields.ts";
-import { accessToken, refreshAfterUnauthorized, endSession, SessionError } from "./session.ts";
+import { accessToken, refreshAfterUnauthorized, endSession, SessionError, ThrottledError } from "./session.ts";
 export class ApiError extends Error {
   status: number;
   code: string;
   fields: string[];
   filterIndex?: number;
+  /** Seconds to wait, on a 429 only. */
+  retryAfter?: number;
+  /** Formula problems from candidate/validationRules ({message, problems} bodies). */
+  problems?: { message: string; line: number; col: number }[];
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
     this.name = "ApiError";
@@ -13,6 +17,11 @@ export class ApiError extends Error {
     this.fields = fields;
     this.filterIndex = filterIndex;
   }
+}
+function throttled(refusal: ThrottledError): ApiError {
+  const error = new ApiError(429, "REQUEST_LIMIT_EXCEEDED");
+  error.retryAfter = refusal.retryAfter;
+  return error;
 }
 export interface ObjectSummary {
   name: string;
@@ -83,16 +92,23 @@ export async function api<T>(
         token = await refreshAfterUnauthorized(token);
         continue;
       }
+      if (response.status === 429) throw new ThrottledError(response);
       if (!response.ok) {
         if (response.status === 401) endSession();
         let code = "REQUEST_FAILED";
         let fields: string[] = [];
         let filterIndex: number | undefined;
         let reportMessage: string | undefined;
+        let problems: ApiError['problems'];
         try {
           const errors = await response.json();
+          // Validation rule saves and tests answer a formula error with {message, problems}.
+          if (/^candidate\/validationRules(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.message === 'string') {
+            code = 'INVALID_FORMULA'; reportMessage = errors.message;
+            problems = Array.isArray(errors.problems) ? errors.problems : [];
+          }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           if (path === 'sobjects/CampaignMember' && method === 'POST' && code === 'DUPLICATE_VALUE' && errors[0]?.message === 'Already a campaign member.') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
           // Other routes can include private values; their raw messages stay here.
@@ -103,6 +119,7 @@ export async function api<T>(
         } catch {}
         const error = new ApiError(response.status, code, fields, filterIndex);
         if (reportMessage) error.message = reportMessage;
+        if (problems) error.problems = problems;
         throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;
@@ -110,6 +127,7 @@ export async function api<T>(
     throw new ApiError(401, "SESSION_EXPIRED");
   } catch (error) {
     if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    if (error instanceof ThrottledError) throw throttled(error);
     throw error;
   }
 }
@@ -121,6 +139,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetch(`${apiBase}${path}`, { headers: { Authorization: `Bearer ${token}` } });
       if (response.status === 401 && attempt === 0) { token = await refreshAfterUnauthorized(token); continue; }
+      if (response.status === 429) throw new ThrottledError(response);
       if (!response.ok) {
         if (response.status === 401) endSession();
         throw new ApiError(response.status, "REQUEST_FAILED");
@@ -130,6 +149,7 @@ export async function apiBlob(path: string): Promise<Blob> {
     throw new ApiError(401, "SESSION_EXPIRED");
   } catch (error) {
     if (error instanceof SessionError) throw new ApiError(401, "SESSION_EXPIRED");
+    if (error instanceof ThrottledError) throw throttled(error);
     throw error;
   }
 }

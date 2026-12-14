@@ -15,8 +15,12 @@ import (
 type Principal struct {
 	Tenant, User, Role, Username, Scope string
 	ProfileID                           string
-	Perms                               Permissions    `json:"-"`
-	Location                            *time.Location `json:"-"`
+	// Client is the OAuth client the caller's token was issued to; empty for
+	// a legacy token. It decides only whether a request counts toward the
+	// daily allowance (D48-06, D48-16) and grants nothing.
+	Client   string         `json:"-"`
+	Perms    Permissions    `json:"-"`
+	Location *time.Location `json:"-"`
 	// Currency is the user's DefaultCurrencyIsoCode in a multi-currency
 	// tenant (Plan 54); empty means the corporate currency.
 	Currency string             `json:"-"`
@@ -26,6 +30,8 @@ type Principal struct {
 	// Load is data-load mode (Plan 45): internal/records relaxes the rules
 	// a migration needs. Only internal/load sets it; no request can.
 	Load bool `json:"-"`
+	// LoadValidationRules opts a data load into record validation rules.
+	LoadValidationRules bool `json:"-"`
 }
 type ExecutionContext struct {
 	Principal                              Principal

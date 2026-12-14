@@ -280,7 +280,7 @@ func loadSnapshot(t *testing.T) metadata.Snapshot {
 	for _, o := range f.Objects {
 		obj := metadata.Object{Name: o.Name}
 		for _, x := range o.Fields {
-			fd := metadata.Field{Name: x.Name, Length: x.Length, Precision: x.Precision, Scale: x.Scale, RestrictedPicklist: x.Restricted, Options: metadata.Options{Kind: x.Kind}}
+			fd := metadata.Field{Column: x.Name, Name: x.Name, Length: x.Length, Precision: x.Precision, Scale: x.Scale, RestrictedPicklist: x.Restricted, Options: metadata.Options{Kind: x.Kind}}
 			for _, v := range x.Values {
 				fd.PicklistValues = append(fd.PicklistValues, metadata.PicklistValue{Value: v, Active: true})
 			}
@@ -370,6 +370,9 @@ func runInputs(t *testing.T, inputs []string, metadataZip, namespace string, sna
 		return found
 	}
 	view := ClassifyMetadata(cr, code, namespace, hasData)
+	target := Target{Catalog: snap, Meta: view}
+	merged := target.ruleSnapshot()
+	target.compileRules(&merged)
 	items := ProblemItems(in.Problems)
 	items = append(items, view.Items...)
 	items = append(items, ClassifyData(in, Target{Catalog: snap, Meta: view}, given)...)

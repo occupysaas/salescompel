@@ -164,9 +164,24 @@ func (p *parser) expr() (Expr, error) {
 	return &Or{Items: items, Pos: pos}, nil
 }
 
+// enter counts one more nested parenthesis or NOT; the caller defers leave.
+func (p *parser) enter() error {
+	p.nest++
+	if p.nest > maxNesting {
+		return tooComplicated("query is too complicated")
+	}
+	return nil
+}
+
+func (p *parser) leave() { p.nest-- }
+
 func (p *parser) term() (Expr, error) {
 	if p.atKeyword("not") {
 		pos := p.next().Pos
+		defer p.leave()
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
 		e, err := p.term()
 		if err != nil {
 			return nil, err
@@ -180,6 +195,10 @@ func (p *parser) primary() (Expr, error) {
 	pos := p.peek().Pos
 	if p.at(LParen) {
 		p.next()
+		defer p.leave()
+		if err := p.enter(); err != nil {
+			return nil, err
+		}
 		e, err := p.expr()
 		if err != nil {
 			return nil, err

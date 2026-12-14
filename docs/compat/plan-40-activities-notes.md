@@ -79,6 +79,7 @@ The rule is Account before Opportunity before Contact, then parent root, Quote, 
 | --- | --- |
 | Activity create or reference patch | Lock the effective Contact or Opportunity `FOR SHARE`. For a Quote, lock its Opportunity first and the Quote second. An Account supplies its own ID. Lead and empty references need no derived-account lock. Then insert or lock the activity. |
 | Other activity update | Lock only the Event or Task `FOR NO KEY UPDATE`. |
+| Activity upsert that names a parent | As the reference patch: the effective parent `FOR SHARE`, then the matched activity `FOR UPDATE`. A match or parent that changed in between answers 409 `UNABLE_TO_LOCK_ROW`. |
 | Contact account move | Contact → Events → Tasks, all `FOR NO KEY UPDATE`. Skip activities whose What supplies the account. |
 | Opportunity account move | Opportunity → Quotes → Events → Tasks, all `FOR NO KEY UPDATE`. |
 | Contact delete | The Contact’s Account and Account references on SetNull rows, by ID `FOR KEY SHARE` → every Opportunity the delete can reach, found from the catalog (contact roles, Quotes, converted Leads, activity Whats, custom junctions and lookups), in one pass by ID: `FOR NO KEY UPDATE` when a SetNull lookup of the Opportunity will be cleared, `FOR KEY SHARE` otherwise → Contact `FOR UPDATE` → the same pass again for links created meanwhile → Quotes whose Contact link will be cleared `FOR NO KEY UPDATE` → CampaignMembers → child cascade in API-name order. |

@@ -3,6 +3,7 @@ import { computed, reactive, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath, handleSearchKey } from './search-state';
+import { limitMessage } from '../records/errors.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 const { t } = useI18n();
 const props = defineProps<{ state?: SearchState }>();
@@ -17,6 +18,8 @@ function key(event: KeyboardEvent) {
 }
 const statusMessage = computed(() => {
   if (!state.expanded) return '';
+  const limit = limitMessage(state.message);
+  if (limit) return t(limit.key, limit.values);
   if (state.message) return t(state.message);
   // The always-present live region announces the search; the popup's spinner is only the picture.
   if (state.loading) return t('state.loading');

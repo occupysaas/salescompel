@@ -37,7 +37,7 @@ type plan struct {
 	op, object, keyField string
 	cols                 []column
 	idCol, keyCol        int
-	dups                 map[string]bool // canonical upsert keys seen more than once
+	dups                 *keySet // canonical upsert keys seen more than once
 }
 
 // planHeader checks the header as Salesforce does before any row runs
@@ -180,7 +180,7 @@ func (pl *plan) build(cells []string) (rowWork, *RowError) {
 		return w, &RowError{Code: "MISSING_ARGUMENT", Message: "Id not specified in a delete call"}
 	case pl.op == "upsert" && pl.keyCol < 0:
 		return w, &RowError{Code: "MISSING_ARGUMENT", Message: pl.keyField + " not specified"}
-	case pl.op == "upsert" && pl.dups[dupKey(cells[pl.keyCol], pl.keyField)]:
+	case pl.op == "upsert" && pl.dups.repeated(dupKey(cells[pl.keyCol], pl.keyField)):
 		return w, &RowError{Code: "DUPLICATE_VALUE", Message: "Duplicate external id specified: " + cells[pl.keyCol], Fields: []string{pl.keyField}}
 	}
 	return w, nil

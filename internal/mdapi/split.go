@@ -86,6 +86,8 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 			switch {
 			case c.Name == "fields" && strings.HasSuffix(childName, "__c"):
 				childType = "CustomField"
+			case c.Name == "validationRules":
+				childType = "ValidationRule"
 			case c.Name == "recordTypes":
 				childType = "RecordType"
 			default:

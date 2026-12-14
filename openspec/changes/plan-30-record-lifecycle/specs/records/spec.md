@@ -85,7 +85,7 @@ Every place that accepts a record ID SHALL accept the 15-character and the 18-ch
 
 ### Requirement: Limits and usage header
 
-`GET /limits` SHALL answer the 65 keys in the compatibility record, each `{"Max", "Remaining"}` (`PermissionSets` with `CreateCustom`), with `DailyApiRequests` counted per tenant per UTC day, its `Max` set by `SALESCOMPEL_DAILY_API_REQUESTS` through `salescompel org set`. Every REST and SOAP response SHALL carry `Sforce-Limit-Info: api-usage=<used>/<max>`. No request SHALL be refused for exceeding the allowance. When counting fails, `/limits` SHALL answer 503 `SERVER_UNAVAILABLE` and other requests SHALL go on without the header.
+`GET /limits` SHALL answer the 65 keys in the compatibility record, each `{"Max", "Remaining"}` (`PermissionSets` with `CreateCustom`), with `DailyApiRequests` counted per tenant per UTC day, its `Max` set by `SALESCOMPEL_DAILY_API_REQUESTS` through `salescompel org set`. Every response to a counted REST or SOAP request SHALL carry `Sforce-Limit-Info: api-usage=<used>/<max>`. What is counted, and the answer when the allowance is passed or counting fails, SHALL be as Plan 48 requires ("Daily API allowance enforced" in `openspec/changes/plan-48-security-review/specs/security-hardening/spec.md`).
 
 #### Scenario: Usage counted
 

@@ -305,3 +305,43 @@ func TestParseForView(t *testing.T) {
 		parseErrorMessage(t, text)
 	}
 }
+
+// F48-15: nesting is bounded while parsing, so deep or oversized text is
+// refused instead of growing the parser's stack without limit.
+func TestParseNestingBound(t *testing.T) {
+	nested := func(n int) string {
+		return "SELECT Id FROM Account WHERE " + strings.Repeat("(", n) + "Name = 'x'" + strings.Repeat(")", n)
+	}
+	refused := map[string]string{
+		"oversized":   "SELECT Id FROM Account WHERE " + strings.Repeat("(", 1_000_000) + "Name = 'x'",
+		"parentheses": nested(maxNesting + 1),
+		"not":         "SELECT Id FROM Account WHERE " + strings.Repeat("NOT ", maxNesting+1) + "Name = 'x'",
+	}
+	for name, text := range refused {
+		_, err := Parse(text)
+		var ae *contract.APIError
+		if !errors.As(err, &ae) || ae.Code != "QUERY_TOO_COMPLICATED" {
+			t.Errorf("%s: error = %v, want QUERY_TOO_COMPLICATED", name, err)
+		}
+	}
+	flat := func(n int) string {
+		const from = " FROM Account"
+		return "SELECT Id" + strings.Repeat(" ", n-len("SELECT Id")-len(from)) + from
+	}
+	_, err := Parse(flat(maxQueryChars + 1))
+	var ae *contract.APIError
+	if !errors.As(err, &ae) || ae.Code != "QUERY_TOO_COMPLICATED" {
+		t.Errorf("flat oversized: error = %v, want QUERY_TOO_COMPLICATED", err)
+	}
+	accepted := map[string]string{
+		"deepest":  nested(maxNesting),
+		"longest":  flat(maxQueryChars),
+		"siblings": "SELECT Id FROM Account WHERE " + strings.Repeat("(Name = 'x') AND ", maxNesting+1) + "(Name = 'x')",
+		"nots":     "SELECT Id FROM Account WHERE " + strings.Repeat("NOT Name = 'x' AND ", maxNesting+1) + "Name = 'x'",
+	}
+	for name, text := range accepted {
+		if _, err := Parse(text); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

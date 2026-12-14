@@ -1,5 +1,6 @@
 import type { NavigationGuard } from 'vue-router';
 import type { SessionUser } from '../session.ts';
+import { limitCode } from '../records/errors.ts';
 import { canonicalObject, signedOutRedirect, sessionEndedRedirect } from './routing.ts';
 interface Services {
   bootstrap(): Promise<SessionUser | null>;
@@ -18,10 +19,13 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
       if (to.path === '/signed-out' || to.path === '/unavailable') return;
       pending++;
       try {
-        const unavailable = { path: '/unavailable', query: { return: to.fullPath }, replace: true };
+        const unavailable = (error: unknown) => {
+          const limit = limitCode(error);
+          return { path: '/unavailable', query: { return: to.fullPath, ...(limit ? { limit } : {}) }, replace: true };
+        };
         let user: SessionUser | null;
         try { user = await services.bootstrap(); }
-        catch { return unavailable; }
+        catch (error) { return unavailable(error); }
         if (!user) return signedOutRedirect(to.fullPath);
         const identity = `${user.id}:${user.language}`;
         if (identity !== languageUser) {
@@ -36,15 +40,16 @@ export function createSessionGuard(services: Services): { beforeEach: Navigation
             if (!canonical) return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') }, replace: true };
             if (canonical !== to.params.object) {
               const parts = to.path.split('/');
-              parts[2] = encodeURIComponent(canonical);
+              // /o/<object>, /r/<object>, and /setup/objects/<object>/...
+              parts[parts[1] === 'setup' ? 3 : 2] = encodeURIComponent(canonical);
               return { path: parts.join('/'), query: to.query, hash: to.hash, replace: true };
             }
           }
-        } catch {
+        } catch (error) {
           try {
             if (!(await services.bootstrap())) return { path: '/signed-out', query: { return: `#${to.fullPath}`, reason: 'expired' } };
-          } catch { return unavailable; }
-          return unavailable;
+          } catch (later) { return unavailable(later); }
+          return unavailable(error);
         }
       } finally { pending--; }
     },

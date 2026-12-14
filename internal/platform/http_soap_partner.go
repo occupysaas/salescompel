@@ -105,13 +105,20 @@ func servePartnerSOAP(s *Store, o Options, w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
+	if o.refuseUser(w, p, func(code, msg string) { writePartnerFault(w, code, msg) }) {
+		return
+	}
 	if !scopeAllows(p, routeData) {
 		invalidSession()
 		return
 	}
-	countAndAnnounce(r.Context(), s, p.Tenant, w)
+	// Before the charge, as on the REST routes.
 	if e := requireAPIEnabled(p, r); e != nil {
 		writePartnerFault(w, "API_CURRENTLY_DISABLED", "API is not enabled for this User")
+		return
+	}
+	if refused := chargeRequests(r.Context(), s, p, w, 1); refused != nil {
+		writePartnerFault(w, refused.Code, refused.Message)
 		return
 	}
 	rest, err := io.ReadAll(body)

@@ -195,6 +195,24 @@ func manifest() []change {
 	}
 	sum25 := sha256.Sum256(sql25)
 	m = append(m, change{Entry{25, "formula result types", hex.EncodeToString(sum25[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql25)); return e }})
+	sql26, err := sources.ReadFile("migrations/0026_validation_rules.sql")
+	if err != nil {
+		panic("migration: embedded 0026_validation_rules.sql unreadable")
+	}
+	sum26 := sha256.Sum256(sql26)
+	m = append(m, change{Entry{26, "validation rules", hex.EncodeToString(sum26[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql26)); return e }})
+	sql27, err := sources.ReadFile("migrations/0027_token_expiry_indexes.sql")
+	if err != nil {
+		panic("migration: embedded 0027_token_expiry_indexes.sql unreadable")
+	}
+	sum27 := sha256.Sum256(sql27)
+	m = append(m, change{Entry{27, "token expiry indexes", hex.EncodeToString(sum27[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql27)); return e }})
+	sql28, err := sources.ReadFile("migrations/0028_usage_limits.sql")
+	if err != nil {
+		panic("migration: embedded 0028_usage_limits.sql unreadable")
+	}
+	sum28 := sha256.Sum256(sql28)
+	m = append(m, change{Entry{28, "usage limits", hex.EncodeToString(sum28[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql28)); return e }})
 	return m
 
 }

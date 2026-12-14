@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
 import { ref, useId, watch } from 'vue';
 import { api, ApiError } from '../api.ts';
 import { t } from '../i18n';
@@ -72,7 +73,7 @@ async function save() {
           <option v-for="label in labels" :key="label">{{ label }}</option>
         </select>
         <LoadingSpinner v-if="loadingStatuses" inline />
-        <p v-if="error || lookupError" role="alert" class="p-error"><template v-if="error !== duplicateMessage">{{ t('state.error') }} </template><bdi>{{ (error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY' ? t('campaign.accessDenied') : error || lookupError }}</bdi></p>
+        <p v-if="error || lookupError" role="alert" class="p-error"><bdi v-if="(error || lookupError) === 'INSUFFICIENT_ACCESS_OR_READONLY'">{{ t('campaign.accessDenied') }}</bdi><ErrorText v-else :code="error || lookupError" /></p>
       </fieldset>
     </form>
     <template #footer>

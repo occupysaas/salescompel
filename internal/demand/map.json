@@ -20,7 +20,7 @@
   "codes": {
     "formula-not-live": "1",
     "rollup-not-live": "1",
-    "validation-rule-inactive": "1",
+    "validation-rule-unsupported": "1",
     "flow-inactive": "2",
     "automation-inactive": "3",
     "duplicate-rule-inactive": "3",
@@ -49,7 +49,7 @@
     "manifest-invalid", "hash-mismatch", "file-missing", "file-unlisted", "folder-unknown", "input-empty",
     "object-split-mismatch", "metadata-invalid", "metadata-missing",
     "flow-stored", "automation-stored", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
-    "value-rejected", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
+    "value-rejected", "validation-rule-rejects-rows", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
     "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
     "id-column-missing", "package-column"
   ]

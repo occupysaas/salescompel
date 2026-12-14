@@ -1,4 +1,4 @@
-import { api, type Description, type ObjectSummary } from '../api.ts';
+import { api, ApiError, type Description, type ObjectSummary } from '../api.ts';
 import { onSessionEnded } from '../session.ts';
 export interface LayoutItem {
   label?: string;
@@ -27,10 +27,20 @@ export interface DescribeLayout {
 }
 const cache = new Map<string, Promise<unknown>>();
 onSessionEnded(() => { cache.clear(); });
+/** Reads metadata; a throttled read waits as the server says, up to ten seconds, and is sent once more. */
+async function read<T>(path: string): Promise<T> {
+  try { return await api<T>(path); }
+  catch (error) {
+    const wait = error instanceof ApiError ? error.retryAfter : undefined;
+    if (!wait || wait > 10) throw error;
+    await new Promise(resolve => setTimeout(resolve, wait * 1000));
+    return api<T>(path);
+  }
+}
 function cached<T>(path: string): Promise<T> {
   const found = cache.get(path);
   if (found) return found as Promise<T>;
-  const request = api<T>(path).catch(error => {
+  const request = read<T>(path).catch(error => {
     if (cache.get(path) === request) cache.delete(path);
     throw error;
   });

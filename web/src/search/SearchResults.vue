@@ -2,6 +2,8 @@
 import { reactive, ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { SearchState, recordPath } from './search-state';
+import RequestError from '../app/RequestError.vue';
+import { limitMessage } from '../records/errors.ts';
 import { onModalClosed } from '../app/route-modal';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { loadMore } from '../app/load-more-focus.ts';
@@ -30,7 +32,7 @@ const refreshing = computed(() => state.loading && !moreFor.value && !!state.row
 <template>
   <div ref="root" class="search-results" :aria-busy="state.loading">
     <h1 tabindex="-1">{{ t('search.results', { q }) }}</h1>
-    <p v-if="state.message" role="status">{{ t(state.message) }}</p>
+    <p v-if="state.message" role="status"><RequestError v-if="limitMessage(state.message)" :code="state.message" /><template v-else>{{ t(state.message) }}</template></p>
     <LoadingSpinner v-else-if="replacing" />
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>
     <section v-for="group in state.groups" :key="group.object.name" :aria-labelledby="`search-${group.object.name}`">
