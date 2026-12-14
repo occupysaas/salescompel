@@ -123,6 +123,41 @@ Follow them in new screens.
 - Error codes inside localized text are isolated left to right
   (`<bdi dir="ltr">`) so they read correctly in right-to-left languages.
 
+## Loading
+
+Ruling (maintainer, 2026-12-12): every part of the screen that is waiting
+for data from a GET request shows a spinner while it waits.
+
+- **Where:** the spinner goes in the area being loaded: a list, the record
+  body, each related list, a report, each dashboard component, search
+  results, or a modal's body. It does not cover the whole page. Areas that
+  have already loaded, and the app frame, stay usable.
+- **One component:** use the shared spinner component everywhere. Don't
+  build one-off spinners.
+- **Accessible:** the spinner has `role="status"` with the localized
+  "Loading…" text, which can be visually hidden. The loading area has
+  `aria-busy="true"` until its data arrives.
+- **First load:** the spinner takes the place of the area's content, at a
+  steady height so the layout doesn't jump when the data arrives.
+- **Retry and re-query:** a retry, a new sort or a new view replaces the
+  stale rows with the spinner (see the rulings above: never leave old data
+  next to an error).
+- **Refresh after a modal closes:** the rows stay, so focus returns to the
+  control that opened the modal and the scroll position holds. The inline
+  spinner sits where "Load more" goes. If the refresh fails, the rows are
+  replaced by the error, as above. (Ruling, 2026-12-12: replacing the rows
+  here would break the focus-return rule. The maintainer accepts this for
+  now. The preferred design, to revisit later, has the dialog write its
+  result to the Pinia store so only the affected row changes and no refetch
+  is needed.)
+- **"Load more":** keeps the rows already shown and puts the spinner where
+  the button was.
+- **Reduced motion:** under `prefers-reduced-motion: reduce` the spinner
+  does not rotate. The "Loading…" text carries the meaning.
+- **When it shows:** as soon as the request starts, with no delay timer.
+- **Not covered:** saves and deletes (POST, PATCH, DELETE). Their buttons are
+  disabled while the request runs, as today.
+
 ## Pages
 
 - List pages and the app frame (navigation, header) stay as pages. Modals
@@ -140,6 +175,8 @@ Follow them in new screens.
 - Playwright finds a modal by role and name
   (`page.getByRole('dialog', { name: 'New Quote' })`) and its controls
   inside it. Never find them by position or CSS structure.
+- Playwright waits for a loading area by role: the `status` named
+  "Loading…" appears, then goes. It never waits a fixed time.
 - No test fails because the machine is slow: see "Timing in tests" in
   `AGENTS.md`.
 
@@ -148,3 +185,7 @@ Follow them in new screens.
 The web app follows this guide as of the modals and sidebar plan. Report and
 dashboard views and the related-list page are pages by design: they are
 destinations like a list, not detail over one. Only the builders are modals.
+
+Loading: the shared spinner, `web/src/app/LoadingSpinner.vue`, is in place
+across the loading areas, and a unit test keeps one-off "Loading…" statuses
+from coming back.

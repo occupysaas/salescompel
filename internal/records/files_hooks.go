@@ -126,7 +126,7 @@ func versionDocument(ctx context.Context, db database, p Principal, data, extra 
 		}
 		data["ContentDocumentId"] = doc
 	}
-	if _, err := insertRecord(ctx, db, p, "ContentDocument", document, doc, columns); err != nil {
+	if _, err := insertRecord(context.WithValue(ctx, systemWriteKey{}, true), db, p, "ContentDocument", document, doc, columns); err != nil {
 		return 0, err
 	}
 	return 1, nil
@@ -166,7 +166,7 @@ func versionAfter(ctx context.Context, db database, p Principal, op, id string, 
 }
 
 // systemWriteKey marks the writes a hook makes on the system's behalf, which
-// skip the writer's lookup access checks.
+// skip validation rules and the writer's lookup access checks.
 type systemWriteKey struct{}
 
 func systemWrite(ctx context.Context) bool {

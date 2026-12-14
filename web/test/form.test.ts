@@ -133,7 +133,7 @@ async function mountForm(t: TestContext, path: string, props: Record<string, unk
   const [cancel, save] = footer.find('button');
   const type = async (value: string) => { const input = form.find('input')[0]!; (input as any).value = value; input.dispatch('input'); await nextTick(); };
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
-  return { ...mounted, router, record, modal, leave, form, cancel: cancel!, save: save!, type, settle };
+  return { ...mounted, server, router, record, modal, leave, form, cancel: cancel!, save: save!, type, settle };
 }
 const leaveButtons = (leave: FakeElement) => { const [, keep, discard] = leave.find('button'); return { keep: keep!, discard: discard! }; };
 
@@ -198,4 +198,33 @@ test('form modal: Save over a page replaces the form with the new record', async
   assert.equal(router.currentRoute.value.fullPath, `/r/Account/new${id.slice(3)}`);
   router.back(); await settle();
   assert.equal(router.currentRoute.value.fullPath, '/o/Account');
+});
+
+for (const action of ['task', 'call', 'event']) test(`saving a new ${action} refreshes the parent activity list`, async t => {
+  const object = action === 'event' ? 'Event' : 'Task';
+  const posts: string[] = [];
+  const detail = `/r/Account/${id}`;
+  const path = `${detail} /o/${object}/new?activity=${action}&parent=WhatId:${id}&parentObject=Account`;
+  const { server, router, form, type, settle } = await mountForm(t, path, { object }, posts);
+  const fetchForm = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = decodeURIComponent(String(input));
+    if (url.endsWith('/storedFields')) return Response.json({ storedFields: [] });
+    if (url.includes(`FROM ${object} WHERE`)) return Response.json({ records: posts.length
+      ? [{ Id: 'new' + id.slice(3), Subject: 'Created activity', IsClosed: action === 'call' }] : [] });
+    return fetchForm(input, init);
+  };
+  await t.test('the saved row appears on the open record page', async pageTest => {
+    const parent = await mountSfc('/src/records/RecordPage.vue', { object: 'Account', id }, pageTest, server, app => app.use(router));
+    await settle();
+    const subject = () => parent.root.find('bdi').filter(el => el.text === 'Created activity');
+    assert.equal(parent.root.find('h3').filter(el => el.text === 'activity.open').length, 1);
+    assert.equal(subject().length, 0);
+    await type('Created activity');
+    await form.props.onSubmit({ preventDefault() {} });
+    await settle();
+    assert.equal(posts.length, 1);
+    assert.equal(router.currentRoute.value.path, detail);
+    assert.equal(subject().length, 1);
+  });
 });

@@ -76,8 +76,10 @@ func opportunityPricing(ctx context.Context, db database, p Principal, op, id st
 	return nil
 }
 
-// opportunityBeforeDelete takes the locks of the line items that the cascade
-// removes.
+// opportunityBeforeDelete locks the Opportunity and its lines. It takes no
+// other child locks ahead of the cascade: every writer that shares children
+// with this delete locks the Opportunity first, the Contact delete through
+// lockContactOpportunities. The cascade then visits children in catalog order.
 func opportunityBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
 	if err := lockOpportunity(ctx, db, p, id, true); err != nil {
 		return err
@@ -170,8 +172,11 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["AccountId"] != data["AccountId"] {
-		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND opportunity_id=$2", p.Tenant, id, data["AccountId"]); err != nil {
+		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id IN (SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2 ORDER BY id FOR NO KEY UPDATE)", p.Tenant, id, data["AccountId"]); err != nil {
 			return dbError(err)
+		}
+		if err := syncActivityAccounts(ctx, db, p, id); err != nil {
+			return err
 		}
 	}
 	if op == "update" && before["SyncedQuoteId"] != data["SyncedQuoteId"] && p.Load {

@@ -1,3 +1,4 @@
+import { readSelection } from "./candidate-acceptance-selection.ts";
 import { parseArgs } from "node:util";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -144,7 +145,7 @@ async function executeCandidateAcceptance(
         env,
         signals,
       );
-      await publishAcceptanceReport(out, report);
+      await publishAcceptanceReport(out, report, readSelection(env));
       return report.outcome === "passed"
         ? 0
         : report.outcome === "failed"

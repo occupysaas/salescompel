@@ -60,12 +60,18 @@ func TestFileObjectsSeeded(t *testing.T) {
 			t.Errorf("%s.%s is a catalog column", object, name)
 		}
 	}
-	// The polymorphic parents name every seeded record object.
+	// File lookups accept Task and Event alongside existing record targets.
 	parent, _ := snap.Field("Attachment", "ParentId")
 	linked, _ := snap.Field("ContentDocumentLink", "LinkedEntityId")
-	for _, target := range []string{"Account", "Contact", "Opportunity", "Lead", "Campaign", "Quote", "Product2"} {
-		if !slices.Contains(parent.ReferenceTo, target) || !slices.Contains(linked.ReferenceTo, target) {
-			t.Errorf("%s missing from %v / %v", target, parent.ReferenceTo, linked.ReferenceTo)
+	publish, _ := snap.Field("ContentVersion", "FirstPublishLocationId")
+	for _, f := range []Field{parent, linked, publish} {
+		if slices.Contains(f.ReferenceTo, "Note") {
+			t.Errorf("%s includes Note as a file target", f.Name)
+		}
+	}
+	for _, target := range []string{"Account", "Contact", "Opportunity", "Lead", "Campaign", "Quote", "Product2", "Task", "Event"} {
+		if !slices.Contains(parent.ReferenceTo, target) || !slices.Contains(linked.ReferenceTo, target) || !slices.Contains(publish.ReferenceTo, target) {
+			t.Errorf("%s missing from %v / %v / %v", target, parent.ReferenceTo, linked.ReferenceTo, publish.ReferenceTo)
 		}
 	}
 	if !slices.Contains(linked.ReferenceTo, "User") || slices.Contains(parent.ReferenceTo, "User") || slices.Contains(parent.ReferenceTo, "Attachment") {

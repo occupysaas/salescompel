@@ -25,6 +25,11 @@ import {
 } from "./candidate-openapi-inventory-plan51.ts";
 
 import {
+  plan62Expected,
+  plan62Sources,
+} from "./candidate-openapi-inventory-plan62.ts";
+
+import {
   plan45Expected,
   plan45Sources,
 } from "./candidate-openapi-inventory-plan45.ts";
@@ -35,6 +40,7 @@ const expected = [
   ...plan32Expected,
   ...plan45Expected,
   ...plan51Expected,
+  ...plan62Expected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
     "post",
@@ -129,6 +135,17 @@ test("candidateContractProvenance", async () => {
       continue;
     }
     if (
+      /^\/services\/data\/v65\.0\/sobjects\/(?:Task|Event|Note)(?:\/describe|\/\{recordId\})?$/.test(
+        path,
+      )
+    ) {
+      assert.equal(
+        d.paths[path][method]["x-source"],
+        "docs/compat/plan-40-activities-notes.md",
+      );
+      continue;
+    }
+    if (
       /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
         path,
       )
@@ -142,6 +159,10 @@ test("candidateContractProvenance", async () => {
     }
     if (plan32Sources[path]) {
       assert.equal(d.paths[path][method]["x-source"], plan32Sources[path]);
+      continue;
+    }
+    if (plan62Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan62Sources[path]);
       continue;
     }
     if (plan51Sources[path]) {

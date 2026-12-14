@@ -38,6 +38,14 @@ func (b *binder) resolvePath(obj metadata.Object, parts []string) ([]PathStep, m
 }
 
 func (b *binder) resolveField(obj metadata.Object, name string) (metadata.Field, error) {
+	if obj.Name == "Name" {
+		for _, f := range obj.Fields {
+			if strings.EqualFold(f.Name, name) {
+				return f, nil
+			}
+		}
+		return metadata.Field{}, contract.FieldProblem("INVALID_FIELD", "Field is unavailable", name)
+	}
 	// spec: soql-07
 	f, err := b.snap.Field(obj.Name, name)
 	if blob, ok := metadata.BlobQueryField(obj.Name); err != nil && ok && strings.EqualFold(blob.Name, name) {
@@ -59,6 +67,9 @@ func (b *binder) resolveRel(obj metadata.Object, name string) (metadata.Object, 
 		}
 		if !policy.Allowed(b.p, obj.Name, f) {
 			return metadata.Object{}, metadata.Field{}, contract.FieldProblem("INVALID_FIELD", "Field is unavailable", name)
+		}
+		if metadata.NameTraversable(obj.Name, f.Name) {
+			return metadata.NameObject(f), f, nil
 		}
 		if len(f.ReferenceTo) == 0 {
 			return metadata.Object{}, metadata.Field{}, contract.FieldProblem("INVALID_FIELD", "Field is unavailable", name)

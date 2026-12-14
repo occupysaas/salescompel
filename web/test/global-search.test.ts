@@ -43,7 +43,11 @@ test('rendered combobox tracks keyboard selection and safely renders results in 
       s.key('ArrowDown'); html = await render(); assert.match(html, /aria-activedescendant="global-search-option-0"/); assert.match(html, /aria-selected="true"/);
       s.key('Escape'); html = await render(); assert.match(html, /aria-expanded="false"/); assert.doesNotMatch(html, /aria-activedescendant=/);
       assert.equal((html.match(/role="status"/g) ?? []).length, 1);
-      s.expanded = true; s.loading = true; html = await render(); assert.ok(html.includes(messages['search.loading']));
+      // While searching, the always-present live region says Loading…, the popup's spinner is a quiet picture, and the listbox is busy.
+      s.expanded = true; s.loading = true; html = await render();
+      assert.match(html, new RegExp(`<p class="search-status" role="status"[^>]*>${messages['state.loading']}</p>`)); assert.match(html, /role="listbox"[^>]*aria-busy="true"/);
+      assert.match(html, /<span class="p-loading p-loading-inline" aria-hidden="true"/);
+      assert.equal((html.match(/role="status"/g) ?? []).length, 1);
       s.loading = false; s.message = 'search.tooShort'; html = await render(); assert.ok(html.includes(messages['search.tooShort']));
       s.message = '';
       s.expanded = true;

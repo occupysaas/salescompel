@@ -2,9 +2,12 @@ package metadeploy
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/contract"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"slices"
 )
 
 func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.DeployResult) error {
@@ -12,6 +15,17 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 		for _, op := range ops {
 			changed, created, err := op.step.Apply(ctx, tx)
 			if err != nil {
+				var api *contract.APIError
+				if op.deletion && errors.As(err, &api) {
+					m := r.Details.ComponentSuccesses[op.index]
+					m.Success = false
+					m.ProblemType = "Error"
+					m.Problem = api.Message
+					r.Details.ComponentFailures = append(r.Details.ComponentFailures, m)
+					r.Details.ComponentSuccesses = slices.Delete(r.Details.ComponentSuccesses, op.index, op.index+1)
+					*r.NumberComponentErrors = len(r.Details.ComponentFailures)
+					return errors.New(api.Message)
+				}
 				return err
 			}
 			if op.c.Type == "CustomObject" {

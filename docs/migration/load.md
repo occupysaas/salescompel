@@ -62,6 +62,7 @@ files or a SalesCompel bundle.
 | `--skip-metadata` | Do not deploy metadata. |
 | `--users` | A user mapping file (below). |
 | `--source-org` | The source org ID, the first part of the key that remembers loaded rows. Default: the manifest's `source.orgId`, then the `Id` of the single `Organization.csv` row, then `unknown` (warned). |
+| `--validation-rules` | `skip` (default) or `run`. `skip` loads rows without running validation rules. `run` enforces the active rules the engine accepts and lists the rows they refuse in the report. Check the dry run's [`validation-rule-rejects-rows`](dry-run-codes.md#validation-rule-rejects-rows) items first. |
 | `--accept-blockers` | Load although the dry run found blockers. Without it a blocked dry run exits 2. |
 | `--out` | The report folder. Default `./load-report`. |
 | `--force` | Overwrite an existing report that belongs to another run. |
