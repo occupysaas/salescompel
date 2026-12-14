@@ -32,7 +32,9 @@ field is read.
 
 - Roll-ups whose summarized field or filter field is a formula field. They
   need Plan 61; the definition stays stored and the dry run says why (G63-03).
-- Roll-ups over lookup relationships. Salesforce has none.
+- Roll-ups over lookup relationships. H1 and H2 define a roll-up only over
+  a master-detail relationship; one paragraph of H1 speaks of a roll-up that
+  "pulls data from" a lookup field and is not understood (G63-17).
 - A roll-up that summarizes another roll-up field (G63-04).
 - Pending Q63-01: roll-ups over the standard parent-child pairs (Account
   and Opportunity, Opportunity and its line items, Quote and its line items,
@@ -56,33 +58,39 @@ No Salesforce org was contacted: there is no authorized org for this plan
 (brief, "Risks"). On 2026-12-13 the automated reader got only a loading
 shell from the `help.salesforce.com` articles and HTTP 403 from
 `developer.salesforce.com`. That refusal was a stop; no other fetcher, proxy
-or mirror was used. The rows below marked `extract` come from search
-extracts of the named page; a page read in full later upgrades them to
-`documented` in the compatibility record. Everything else is `assumed` and
-is a gap there.
+or mirror was used. On 2026-12-14 H1, H2 and M1 were read in full in an
+ordinary browser (M1 also in its `.md` form, same address). A row marked
+`documented` is on the named page; `extract` still comes from a search
+extract of a page not read in full; everything else is `assumed` and is a
+gap in the [record](../../compat/plan-63-rollup-summary-fields.md), which
+lists what else the pages say.
 
 Sources: H1 "Roll-Up Summary Field" and H2 "Create a Roll-Up Summary Field"
 (`help.salesforce.com`, ids `platform.fields_about_roll_up_summary_fields`
 and `platform.fields_defining_summary_fields`); M1 Metadata API `CustomField`
 (`developer.salesforce.com/docs/platform/api-metadata/references/meta-types/metadata-customfield.html`);
-T1 Tooling API `FieldDefinition`.
+T1 Tooling API `FieldDefinition` (not read, no longer relied on); K1
+knowledge article 000386702 (not read).
 
 | Statement | Status |
 |---|---|
-| The four types are COUNT, SUM, MIN and MAX. COUNT counts the related records. | extract (H1) |
-| SUM takes number, currency and percent fields. MIN and MAX take those and date and date-time fields. | extract (H1) |
-| A filter narrows the detail records that count. Long text area, multi-select picklist, cross-object formula and lookup fields cannot be filter fields. | extract (H1) |
-| A changed definition is recalculated; a forced mass recalculation exists; it can take up to 30 minutes. | extract (H2) |
-| An object has 25 roll-up summary fields by default, 40 at most. | extract (knowledge article 000386702) |
-| With multiple currencies the master record's currency is the roll-up's currency. A changed conversion rate recalculates roll-ups. | extract (H1); the second half is not built (G63-12) |
-| `summaryOperation` is one of `count`, `min`, `max`, `sum`. `summarizedField` is the detail field and may be empty only for count. `summaryForeignKey` is the master-detail field on the detail object. `summaryFilterItems` are the filter conditions, each with `field`, `operation` and `value`. | extract (M1, T1) |
+| The four types are COUNT, SUM, MIN and MAX. COUNT totals the related records; MIN and MAX look at the directly related records. | documented (H1, H2) |
+| SUM takes number, currency and percent fields. MIN and MAX take those and date and date-time fields. An auto number field cannot be aggregated. | documented (H1, H2) |
+| A filter narrows the detail records that count. Long text area, multi-select picklist, Description, cross-object formula and lookup fields, and system fields "like Last Activity", cannot be filter fields. | documented (H1) |
+| A changed definition (function or aggregated field; H1 also names the object, which the next row says cannot change) causes a mass recalculation; a forced mass recalculation exists; calculating can take up to 30 minutes. A mass recalculation does not run workflow rules or field validations. | documented (H1) |
+| After creation the detail object cannot be changed, no field the definition names can be deleted, and the master-detail relationship cannot become a lookup. | documented (H1) |
+| A detail field the user cannot see because of field-level security is still calculated. | documented (H1) |
+| An object has 25 roll-up summary fields by default, 40 at most. | extract (K1; not on H1 or H2; G63-15) |
+| With multiple currencies the master record's currency is the roll-up's currency, and a detail value in another currency is converted to it. A changed conversion rate recalculates roll-ups. | documented (H1); the last sentence is not built (G63-12) |
+| `summarizedField` is the field on the detail row and may be null only for count. `summaryForeignKey` is the master-detail field on the child. `summaryFilterItems` is a `FilterItem[]`; a `FilterItem` has `field` and `operation` (required), `value` and `valueField`. | documented (M1) |
+| `summaryOperation` is a `SummaryOperations` value. M1 lists `Count`, `Min`, `Max`, `Sum` and writes `count` in the text of `summarizedField`; the spelling in a retrieved file is not shown. | documented (M1); spelling assumed lowercase (G63-16) |
+| `FilterOperation` is one of `equals`, `notEqual`, `lessThan`, `greaterThan`, `lessOrEqual`, `greaterOrEqual`, `contains`, `notContain`, `startsWith`, `includes`, `excludes`, `within` (distance criteria only). | documented (M1), for every `FilterItem`; which of them a roll-up filter takes, and their meaning there, is assumed to be the list view's (G63-01) |
 | Several filter items combine with AND. | assumed (G63-01) |
-| The filter operations are those of a list view filter: `equals`, `notEqual`, `lessThan`, `greaterThan`, `lessOrEqual`, `greaterOrEqual`, `contains`, `notContain`, `startsWith`, `includes`, `excludes`. | assumed (G63-01) |
 | With no matching detail record COUNT and SUM are 0, MIN and MAX are null. | assumed (G63-02) |
 | Describe gives the field the type of its result, `calculated: true`, `createable: false`, `updateable: false`, `nillable: true`. | assumed (G63-05) |
 | A changed roll-up value does not change the master's `LastModifiedDate` or `LastModifiedById`; it changes `SystemModstamp`. | assumed (G63-06) |
-| The roll-up counts detail records the user cannot see. | assumed (G63-07) |
-| A changed roll-up value runs the master's validation rules and automation. | not modelled: SalesCompel has neither yet (G63-08, for Plan 65) |
+| The roll-up counts detail records the user cannot see. | assumed (G63-07); H1 says it only for hidden fields |
+| A detail write that changes a roll-up runs the master's validation rules, and a rule that fails refuses the detail write. A changed roll-up can also run assignment rules. | documented (H1); not built here: the direct write runs no rule of the master (validation rules exist since Plan 62; their place after a roll-up is Plan 65's, G63-08) |
 
 ## Approaches
 
@@ -134,7 +142,8 @@ roadmap's phrase is "recalculation inside the child's transaction".
 - Structural checks in `internal/metadata`, each with its own message: the
   master is the object the field is on and is not a setup object;
   `ForeignKey` is a MasterDetail field of the detail object that points to
-  it; the operation and the summarized field's kind fit the table above;
+  it; the operation and the summarized field's kind fit the kinds named
+  for `BuildField` above;
   the summarized field and every filter field are real fields of the detail
   object, not calculated, and not a system audit field (`CreatedDate`,
   `LastModifiedDate`, `SystemModstamp`, the two `…ById`: they change
@@ -146,7 +155,8 @@ roadmap's phrase is "recalculation inside the child's transaction".
   listviews reaches it through soql). Deploy and the CLI call it before
   `metadata.CreateFieldTx`.
 - A definition this plan leaves out (formula operand, roll-up operand,
-  standard pair, relative date in a filter) is unsupported, not invalid:
+  standard pair, relative date in a filter, a filter item with `valueField`)
+  is unsupported, not invalid:
   deploy and the CLI keep it as a stored artifact of kind `RollupSummary`,
   as today, and say why. `RollupSummary` stays in `storedOnly` for that.
   Any other failed check is invalid and fails the deploy or the command.
@@ -161,7 +171,9 @@ roadmap's phrase is "recalculation inside the child's transaction".
 
 Operations and values follow `listviews.ValidFilter`; relative date values
 (`TODAY`, `LAST_N_DAYS:n`) are sorted out before it as unsupported, because
-a stored value cannot follow the calendar (G63-09). The list view code
+a stored value cannot follow the calendar (G63-09). A filter item with
+`valueField` is sorted out the same way; the operation `within` fails
+`ValidFilter` and is invalid (D63-14). The list view code
 emits SOQL, so the roll-up gets its own builder in `internal/records` that
 emits parameterized SQL over the detail alias, with the list view's
 meaning: `notEqual` also matches null, text compares without case, a
@@ -291,8 +303,8 @@ migrated from the previous version equal to a new one.
 - Deploy of a `CustomField` of type `Summary`: `field()` in
   `internal/metadeploy` stops sending every `Summary` to `storedField` and
   maps the XML onto `FieldInput` (`summaryForeignKey` `Detail__c.Master__c`,
-  `summarizedField` `Detail__c.Amount__c`, `summaryOperation`,
-  `summaryFilterItems`). Supported → a real field and a job; unsupported →
+  `summarizedField` `Detail__c.Amount__c`, `summaryOperation` read without
+  regard to case, `summaryFilterItems`). Supported → a real field and a job; unsupported →
   a stored artifact and a deploy warning with the reason; invalid → the
   deploy fails with the check's message.
 - A deploy over a stored artifact of the same name, now supported, deletes
@@ -302,16 +314,18 @@ migrated from the previous version equal to a new one.
   the operator redeploys (in the record and the upgrade notes).
 - A deploy over an existing roll-up compares definitions, not `in.Type`
   with the field's kind. Label, operation, summarized field and filters may
-  change while the result's kind, precision and scale stay the same;
+  change while the detail object, the foreign key and the result's kind,
+  precision and scale stay the same;
   anything else is refused with the existing "cannot change … on an existing
-  field yet" message.
+  field yet" message. An unsupported definition deployed over a live roll-up
+  is refused the same way; it does not replace the live field.
 - Retrieve writes a roll-up from its live definition: `type` `Summary` and
-  the four summary members, which the live side owns in the merge with the
+  the four summary members (`summaryOperation` in lower case, G63-16), which the live side owns in the merge with the
   stored remainder (a stale remainder must not bring back old filter
   items). A roll-up made with the CLI has no remainder and retrieves the
   same.
 - `salescompel schema field create` accepts the roll-up members in its JSON
-  definition.
+  definition, the operation in any case as in a deploy.
 
 ### Dry run
 
@@ -341,14 +355,18 @@ finding. A data column that maps to a roll-up keeps `computed-value-dropped`.
   reparent; undelete of a detail, of a master, and of a master whose
   roll-up changed while it was in the bin; load mode, also with an
   Opportunity master; a caller without access to the master; multi-currency;
-  overflow; tenant isolation of the values and of `sc_setup.rollup_jobs`;
+  overflow; a master's validation rule on the roll-up is not run by the
+  detail write (G63-08); tenant isolation of the values and of `sc_setup.rollup_jobs`;
   two concurrent writers on one master end with the right value, and a
   writer beside a job batch (waits use generous deadlines, no timing limit).
 - The job: resume after a stop, a definition changed mid-job, rotation with
   a deploy, no exclusive catalog lock in a batch.
-- `internal/metadeploy`: deploy, redeploy unchanged, redeploy over an
-  artifact, change, retrieve round trip with and without a remainder,
-  unsupported and invalid definitions.
+- `internal/metadeploy`: deploy, redeploy unchanged (also with the
+  operation in another case), redeploy over an artifact, change, a refused
+  change of the foreign key or the detail object, an unsupported definition
+  over a live roll-up, retrieve round trip with and without a remainder
+  (the operation in lower case), unsupported definitions (a `valueField`
+  item among them) and invalid ones (`within` among them).
 - `internal/dryrun`: the rule's two sides and an invalid definition.
 - Acceptance (CI): a client step that deploys a master, a detail and four
   roll-ups, writes detail records through REST, Collections and Bulk and
@@ -401,3 +419,5 @@ finding. A data column that maps to a roll-up keeps `computed-value-dropped`.
 - D63-10 System audit fields cannot be summarized or filtered on (G63-13).
 - D63-11 A changed conversion rate recalculates nothing, like Plan 54 (G63-12).
 - D63-12 `schema rollup recalculate` is added beyond the brief, as the way to repair or refresh values.
+- D63-13 `summaryOperation` is read without regard to case and written in lower case (G63-16).
+- D63-14 A filter item with `valueField` is unsupported and stays stored; the operation `within` is invalid.
