@@ -5076,6 +5076,43 @@ paths:
           schema:
             type: string
             pattern: ^[A-Za-z][A-Za-z0-9_]*$
+  /services/data/v65.0/candidate/sobjects/{object}/rollups:
+    get:
+      operationId: candidateRollups
+      x-source: candidate
+      description: "Candidate-only extension, not a Salesforce resource: lists the roll-up summary fields of an object that the caller can read, each with its aggregate definition and whether its values are ready, still being calculated or failed to calculate. Detail object, detail fields and filters the caller cannot read are left out. An object the caller cannot read answers 404."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rollups"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            pattern: ^[A-Za-z][A-Za-z0-9_]*$
   /services/data/v65.0/sobjects/UserRole/describe:
     get:
       operationId: candidateDescribeUserRole
@@ -14631,6 +14668,60 @@ components:
                   - EncryptedText
                   - Geolocation
                   - RichTextArea
+    Rollups:
+      type: object
+      additionalProperties: false
+      required:
+        - rollups
+      properties:
+        rollups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - name
+              - label
+              - operation
+              - status
+            properties:
+              name:
+                type: string
+              label:
+                type: string
+              operation:
+                enum:
+                  - count
+                  - sum
+                  - min
+                  - max
+              status:
+                enum:
+                  - ready
+                  - calculating
+                  - failed
+              detail:
+                type: string
+              foreignKey:
+                type: string
+              field:
+                type: string
+              filters:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - field
+                    - operation
+                    - value
+                  properties:
+                    field:
+                      type: string
+                    operation:
+                      type: string
+                    value:
+                      type: string
     ObjectDescribe:
       description: Object and field write flags reflect the current user's permissions.
       type: object
