@@ -24,14 +24,16 @@ func TestMessageRefusesHeaderInjection(t *testing.T) {
 	}
 	evil := "a\r\nBcc: x@example.com"
 	cases := map[string]func(*Message){
-		"subject":  func(m *Message) { m.Subject = evil },
-		"fromName": func(m *Message) { m.FromName = evil },
-		"from":     func(m *Message) { m.FromAddress = "x@example.com\r\nBcc: y@example.com" },
-		"to":       func(m *Message) { m.To = []string{"x@example.com\nBcc: y@example.com"} },
-		"cc":       func(m *Message) { m.Cc = []string{"x@example.com\r\n"} },
-		"bcc":      func(m *Message) { m.Bcc = []string{"x@example.com\rfoo"} },
-		"msgid":    func(m *Message) { m.MessageID = "<a>\r\nX: y" },
-		"badaddr":  func(m *Message) { m.To = []string{"not an address"} },
+		"subject":   func(m *Message) { m.Subject = evil },
+		"fromName":  func(m *Message) { m.FromName = evil },
+		"from":      func(m *Message) { m.FromAddress = "x@example.com\r\nBcc: y@example.com" },
+		"to":        func(m *Message) { m.To = []string{"x@example.com\nBcc: y@example.com"} },
+		"cc":        func(m *Message) { m.Cc = []string{"x@example.com\r\n"} },
+		"bcc":       func(m *Message) { m.Bcc = []string{"x@example.com\rfoo"} },
+		"msgid":     func(m *Message) { m.MessageID = "<a>\r\nX: y" },
+		"fromName2": func(m *Message) { m.FromAddress = "Name <rep@example.com>" },
+		"fromSpace": func(m *Message) { m.FromAddress = " rep@example.com" },
+		"badaddr":   func(m *Message) { m.To = []string{"not an address"} },
 	}
 	for name, mut := range cases {
 		m := goodMessage()

@@ -51,8 +51,10 @@ func (m Message) Validate() error {
 			return fmt.Errorf("%s contains a line break", name)
 		}
 	}
-	if _, err := parseAddr(m.FromAddress); err != nil {
+	if p, err := parseAddr(m.FromAddress); err != nil {
 		return fmt.Errorf("from address: %w", err)
+	} else if p.Name != "" || p.Address != m.FromAddress {
+		return errors.New("from address must be a bare address")
 	}
 	if len(m.To)+len(m.Cc)+len(m.Bcc) == 0 {
 		return errors.New("no recipients")
