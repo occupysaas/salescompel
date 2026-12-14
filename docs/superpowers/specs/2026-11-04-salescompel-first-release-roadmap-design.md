@@ -247,6 +247,8 @@ Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite
 
 Implementation record, 2026-12-11: Plan 57 adds the account hierarchy. `Account.ParentId` is a lookup to Account in every tenant, with `Parent` paths and the `ChildAccounts` subquery in SOQL. A write that would make an account its own ancestor is refused, at any depth. The data load sets the field after all accounts are in, which closes G45-18. Awaiting review; decisions and gaps are in the [compatibility record](../../compat/plan-57-account-hierarchy.md).
 
+Implementation record, 2026-12-11: Plan 59 localizes the app's error messages. A failed request now shows a sentence in the user's language for each of 52 error codes, in all five catalogs, in every form banner and inline field error. An unknown code shows one generic sentence with the code. This closes G36-05. Awaiting review; the codes, places and gaps are in the [record](../../compat/plan-59-localized-errors.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.
