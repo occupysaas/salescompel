@@ -1,6 +1,7 @@
 import { api, ApiError, type RecordData } from '../api.ts';
 import { recordId } from './layout.ts';
 import { rows, type Query } from './query-rows.ts';
+import { limitCode } from './errors.ts';
 
 export const activityParents = ['Account', 'Contact', 'Lead', 'Opportunity', 'Campaign'];
 export type ActivityAction = 'task' | 'call' | 'event';
@@ -32,6 +33,8 @@ export async function loadActivities(object: string, id: string, query: Query = 
     rows(`${select}, IsClosed, Status FROM Task WHERE ${filter} ORDER BY Id`, query),
     rows(`${select}, IsAllDayEvent, StartDateTime, EndDateTime, DurationInMinutes FROM Event WHERE ${filter} ORDER BY Id`, query),
   ]);
+  // A refusal for volume is shown: a list without the other half would look complete.
+  for (const result of [tasks, events]) if (result.status === 'rejected' && limitCode(result.reason)) throw result.reason;
   if (tasks.status === 'rejected' && events.status === 'rejected') {
     for (const { reason } of [tasks, events]) {
       if (!(reason instanceof ApiError && ['INVALID_TYPE', 'INSUFFICIENT_ACCESS_OR_READONLY'].includes(reason.code))) throw reason;

@@ -85,8 +85,26 @@ func (m Map) Markdown(reports, roadmap []Issue) string {
 			return keys[i] < keys[j]
 		})
 		for _, k := range keys {
-			fmt.Fprintf(&b, "| `%s` | %d |\n", k, other[k])
+			fmt.Fprintf(&b, "| `%s` | %d |\n", plainKey(k), other[k])
 		}
 	}
 	return b.String()
+}
+
+const maxKeyLength = 100
+
+// plainKey makes a need from a public issue body safe to print in a Markdown
+// code span and a terminal. Codes and API names hold only these characters, so
+// a real need is unchanged.
+func plainKey(k string) string {
+	if len(k) > maxKeyLength {
+		k = k[:maxKeyLength]
+	}
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', strings.ContainsRune("_-:.", r):
+			return r
+		}
+		return '?'
+	}, k)
 }

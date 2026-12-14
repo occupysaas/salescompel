@@ -25,6 +25,7 @@ import { campaignFlows } from "./candidate-campaigns.ts";
 import { activityFlows } from "./candidate-activities.ts";
 import { quoteFlows } from "./candidate-quotes.ts";
 import { laterOauthFlows } from "./candidate-oauth-later-flows.ts";
+import { dailyAllowanceFlow } from "./candidate-limits.ts";
 import { productFlows } from "./candidate-products.ts";
 import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
@@ -266,22 +267,18 @@ async function rawProtocolFlows(
       )
     ).status === 200,
   );
-  ensure(
-    (await request(c.url + "/.well-known/openid-configuration")).status === 200,
+  const discovery = await request(c.url + "/.well-known/openid-configuration");
+  ensure(discovery.status === 200);
+  const introspected = await request(
+    c.url + "/services/oauth2/introspect",
+    "POST",
+    new URLSearchParams({
+      token: accessToken,
+      client_id: app.client_id,
+      client_secret: app.client_secret,
+    }),
   );
-  ensure(
-    (
-      await request(
-        c.url + "/services/oauth2/introspect",
-        "POST",
-        new URLSearchParams({
-          token: accessToken,
-          client_id: app.client_id,
-          client_secret: app.client_secret,
-        }),
-      )
-    ).json?.active === true,
-  );
+  ensure(introspected.json?.active === true);
   for (const op of [
     "candidateOAuthAuthorizeForm",
     "candidateOAuthAuthorizeSubmit",
@@ -403,6 +400,7 @@ async function main(c: GateContext) {
     await activityFlows(c, flows);
     await quoteFlows(c, { ...flows, sfEnv });
     await laterOauthFlows(c, { ...flows, sfEnv });
+    await dailyAllowanceFlow(c, passed);
     await productFlows(c, { ...flows, sfEnv });
     await searchFlows(c, { ...flows, sfEnv });
     await reportsFlows(c, flows);

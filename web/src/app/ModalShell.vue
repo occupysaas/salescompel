@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { ref, onBeforeUnmount, useId, useSlots } from 'vue';
+import RequestError from './RequestError.vue';
+import { limitMessage } from '../records/errors.ts';
+import { computed, ref, onBeforeUnmount, useId, useSlots } from 'vue';
 import { t } from '../i18n';
 import { TABBABLE, tabStops, wrapFocus } from './focus-trap.ts';
 
 const props = withDefaults(defineProps<{ title: string; size?: 'standard' | 'full'; busy?: boolean; initialFocus?: string; error?: string; errorCode?: string; titleDetail?: string }>(), { size: 'standard' });
+// Some dialogs pass the code as the message itself.
+const limit = computed(() => [props.errorCode, props.error].find(code => limitMessage(code)));
 const emit = defineEmits<{ close: [] }>();
 const slots = useSlots();
 const dialog = ref<HTMLDialogElement>(), body = ref<HTMLElement>(), closeButton = ref<HTMLButtonElement>();
@@ -49,7 +53,7 @@ defineExpose({ open, close, focusClose });
       <button ref="closeButton" type="button" class="sc-modal-x" :aria-label="t('action.close')" :disabled="busy" @click="requestClose">&times;</button>
     </header>
     <div ref="body" class="sc-modal-body"><slot /></div>
-    <p v-if="error" role="alert" class="p-error"><bdi>{{ error }}</bdi><template v-if="errorCode">{{ ' ' }}<bdi dir="ltr">{{ errorCode }}</bdi></template></p>
+    <p v-if="error" role="alert" class="p-error"><bdi v-if="!limit">{{ error }}</bdi><template v-if="errorCode && !limit">{{ ' ' }}<bdi dir="ltr">{{ errorCode }}</bdi></template><RequestError v-if="limit" :code="limit" /></p>
     <footer v-if="slots.footer"><slot name="footer" /></footer>
   </dialog>
 </template>

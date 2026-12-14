@@ -30,6 +30,17 @@ const listeners = new Set<(reason: EndReason) => void>();
 export class SessionError extends Error {
   constructor() { super('SESSION_EXPIRED'); }
 }
+/** The server refused a request for its rate; retryAfter is the stated wait in seconds. */
+export class ThrottledError extends Error {
+  retryAfter: number;
+  constructor(response: Response) {
+    super('REQUEST_LIMIT_EXCEEDED');
+    const stated = Number(response.headers.get('Retry-After'));
+    this.retryAfter = Number.isInteger(stated) && stated > 0 ? stated : 1;
+  }
+}
+// A longer wait is shown instead of being sat out behind a page that does not answer.
+const longestWait = 60;
 export function onSessionEnded(cb: (reason: EndReason) => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
@@ -58,13 +69,22 @@ function schedule(delay: number): void {
   timer = setTimeout(() => { void refresh(); }, delay);
   (timer as unknown as { unref?: () => void }).unref?.();
 }
-async function refresh(): Promise<SessionUser | null> {
+/** wait: the caller has no use for the current token, so a throttled request is worth sitting out. */
+async function refresh(wait = false): Promise<SessionUser | null> {
   if (signingOut) return null;
   if (pending) return pending;
   const current = generation;
   const request = (async () => {
     try {
-      const response = await post('token');
+      let response = await post('token');
+      if (response.status === 429) {
+        const refusal = new ThrottledError(response);
+        if (refusal.retryAfter > longestWait || !wait && token && Date.now() < expiresAt) throw refusal;
+        await new Promise(resolve => setTimeout(resolve, refusal.retryAfter * 1000));
+        if (current !== generation) return null;
+        response = await post('token');
+        if (response.status === 429) throw new ThrottledError(response);
+      }
       if (response.status === 401) {
         if (current === generation) endSession();
         return null;
@@ -87,7 +107,8 @@ async function refresh(): Promise<SessionUser | null> {
       refreshError = error;
       // First-load recovery belongs to the visible Retry action, not a hidden timer.
       if (!initialized && !token) throw error;
-      const delay = [5000, 15000, 60000][Math.min(failures++, 2)]!;
+      const stated = error instanceof ThrottledError ? error.retryAfter * 1000 : 0;
+      const delay = Math.max(stated, [5000, 15000, 60000][Math.min(failures++, 2)]!);
       retryAt = Date.now() + delay;
       schedule(delay);
       return user;
@@ -127,7 +148,7 @@ export async function accessToken(): Promise<string> {
 export async function refreshAfterUnauthorized(rejectedToken: string): Promise<string> {
   if (signingOut) throw new SessionError();
   if (token === rejectedToken && token) {
-    if (Date.now() >= retryAt) await refresh();
+    if (Date.now() >= retryAt) await refresh(true);
     if (refreshError) throw refreshError;
   }
   if (!token || Date.now() >= expiresAt) throw refreshError ?? new SessionError();

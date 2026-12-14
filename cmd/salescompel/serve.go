@@ -4,22 +4,87 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"salescompel/internal/platform"
+	"salescompel/internal/ratelimit"
 )
 
 type serveFlags struct {
 	addr, publicURL, assets, cert, key string
 	accessTTL                          time.Duration
 	bulkWorkers                        int
+	authRate, authBurst                int
+	authLimiter                        *ratelimit.Limiter // nil when authRate is 0
+	trustedProxies                     []netip.Prefix
+	userRate, userBurst                int
+	userLimiter                        *ratelimit.Limiter // nil when userRate is 0
+}
+
+// maxThrottle bounds the throttle flags, so that every accepted pair is one
+// that ratelimit.New takes.
+const maxThrottle = 1_000_000
+
+// throttleKeys is how many clients a throttle remembers at once.
+const throttleKeys = 100_000
+
+// throttleClock is the clock of the throttles; a test stops it.
+var throttleClock = time.Now
+
+// newThrottle builds the limiter of one --<name>-rate and --<name>-burst
+// pair; per is the time the rate counts in.
+func newThrottle(name string, rate, burst int, per time.Duration) (*ratelimit.Limiter, error) {
+	if rate < 0 || rate > maxThrottle {
+		return nil, fmt.Errorf("%s-rate must be between 0 and %d", name, maxThrottle)
+	}
+	if burst < 1 || burst > maxThrottle {
+		return nil, fmt.Errorf("%s-burst must be between 1 and %d", name, maxThrottle)
+	}
+	if rate == 0 {
+		return nil, nil
+	}
+	return ratelimit.New(float64(rate)/per.Seconds(), burst, throttleKeys, throttleClock), nil
+}
+
+// options is what the flags say about the HTTP handler.
+func (f serveFlags) options(publicURL string) platform.Options {
+	return platform.Options{PublicURL: publicURL, AccessTokenTTL: f.accessTTL, AuthLimiter: f.authLimiter, TrustedProxies: f.trustedProxies, UserLimiter: f.userLimiter}
+}
+
+func parseTrustedProxy(v string) (netip.Prefix, error) {
+	p, err := netip.ParsePrefix(v)
+	if err != nil || p.Addr().Is4In6() || p.Bits() == 0 {
+		return netip.Prefix{}, errors.New("must be a CIDR that holds only your proxies, such as 10.0.0.5/32")
+	}
+	return p.Masked(), nil
+}
+
+// proxyHint is the start-up line for a server that looks as if it runs
+// behind a proxy nobody named: every client then shares one throttle bucket.
+func (f serveFlags) proxyHint(publicURL string) string {
+	u, err := url.Parse(publicURL)
+	if err != nil || f.authLimiter == nil || len(f.trustedProxies) > 0 || loopbackHost(u.Hostname()) {
+		return ""
+	}
+	if host, _, err := net.SplitHostPort(f.addr); err != nil || !loopbackHost(host) {
+		return ""
+	}
+	return "listening on loopback for a public URL without --trusted-proxy: all clients behind the proxy share one sign-in throttle (--auth-rate)"
+}
+
+func loopbackHost(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
 // bulkWorkersHelp documents the workers' connection budget.
@@ -36,7 +101,25 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.StringVar(&f.cert, "tls-cert", "", "TLS certificate")
 	fs.StringVar(&f.key, "tls-key", "", "TLS private key")
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
+	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
+	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
+	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")
+	fs.IntVar(&f.userBurst, "user-burst", 100, "API requests one user may send at once")
+	fs.Func("trusted-proxy", "CIDR of your reverse proxy, whose X-Forwarded-For then names the client; it must hold no clients (repeatable). Without it, clients behind a proxy share one throttle", func(v string) error {
+		p, e := parseTrustedProxy(v)
+		if e == nil {
+			f.trustedProxies = append(f.trustedProxies, p)
+		}
+		return e
+	})
 	if e := fs.Parse(args); e != nil {
+		return f, e
+	}
+	var e error
+	if f.authLimiter, e = newThrottle("auth", f.authRate, f.authBurst, time.Minute); e != nil {
+		return f, e
+	}
+	if f.userLimiter, e = newThrottle("user", f.userRate, f.userBurst, time.Second); e != nil {
 		return f, e
 	}
 	if f.bulkWorkers < 0 {
@@ -78,7 +161,7 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 	if err = s.BackfillSearch(done, out); err != nil {
 		return err
 	}
-	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, platform.Options{PublicURL: resolvedURL, AccessTokenTTL: f.accessTTL}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
+	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, f.options(resolvedURL)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// The worker pool stops with the server: a stop lets each worker's
 	// current chunk commit, then the pool returns.
 	workers, stopWorkers := context.WithCancel(done)
@@ -106,6 +189,9 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 		}
 	}()
 	log.Printf("SalesCompel candidate listening on %s", f.addr)
+	if hint := f.proxyHint(resolvedURL); hint != "" {
+		log.Print(hint)
+	}
 	select {
 	case err = <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {

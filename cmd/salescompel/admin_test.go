@@ -178,6 +178,60 @@ func TestOrgSetDailyApiRequests(t *testing.T) {
 	}
 }
 
+// org set stores the daily Bulk maxima with the same rules; each one leaves
+// the others alone, and a tenant that never set one has none of its own.
+func TestOrgSetDailyBulkLimits(t *testing.T) {
+	pool := adminFixture(t)
+	var out bytes.Buffer
+	if e := dispatch([]string{"user", "create"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	read := func() string {
+		var s string
+		if e := pool.QueryRow(context.Background(), "SELECT concat_ws(' ',daily_api_requests,coalesce(daily_bulk_batches::text,'none'),coalesce(daily_bulk_query_jobs::text,'none')) FROM sc_catalog.settings WHERE tenant_id=$1", os.Getenv("SALESCOMPEL_TENANT")).Scan(&s); e != nil {
+			t.Fatal(e)
+		}
+		return s
+	}
+	if got := read(); got != "15000 none none" {
+		t.Fatal(got)
+	}
+	for _, c := range []struct{ name, value, want string }{
+		{"SALESCOMPEL_DAILY_BULK_BATCHES", "20", "15000 20 none"},
+		{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", "30", "15000 20 30"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv(c.name, c.value)
+			if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != c.want {
+				t.Fatal(e, read())
+			}
+			for _, bad := range []string{"0", "-1", "-5", "abc", "1.5", "2147483648", "Default"} {
+				t.Setenv(c.name, bad)
+				if e := dispatch([]string{"org", "set"}, &out); e == nil || !strings.Contains(e.Error(), c.name) || read() != c.want {
+					t.Fatalf("%q: %v %s", bad, e, read())
+				}
+			}
+		})
+	}
+	// "default" takes one maximum back to none of the tenant's own and leaves the other.
+	for _, c := range []struct{ name, want string }{
+		{"SALESCOMPEL_DAILY_BULK_BATCHES", "15000 none 30"},
+		{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", "15000 none none"},
+	} {
+		t.Run(c.name+" default", func(t *testing.T) {
+			t.Setenv(c.name, "default")
+			if e := dispatch([]string{"org", "set"}, &out); e != nil || read() != c.want {
+				t.Fatal(e, read())
+			}
+		})
+	}
+	// The API request maximum has no such value: its column always holds one.
+	t.Setenv("SALESCOMPEL_DAILY_API_REQUESTS", "default")
+	if e := dispatch([]string{"org", "set"}, &out); e == nil || read() != "15000 none none" {
+		t.Fatal(e, read())
+	}
+}
+
 // SALESCOMPEL_ROLE still works when SALESCOMPEL_PROFILE is unset, with a
 // deprecation notice on stderr.
 func TestUserCreateRoleAlias(t *testing.T) {

@@ -3,12 +3,15 @@ import { ref } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';
 import { changeSync } from './quote-sync.ts';
-import { errorCode } from './errors.ts';
+import { errorCode, limitMessage } from './errors.ts';
 const props = defineProps<{ opportunity: string; quote: string; syncing: boolean; loading: boolean }>();
 const emit = defineEmits<{ saved: [] }>();
 const busy = ref(false), error = ref(''), failure = ref('');
 const modal = ref<InstanceType<typeof AppModal>>();
-function message(code: string) { return t(code === 'LIMIT_EXCEEDED' ? 'quote.limitExceeded' : props.syncing ? 'quote.stopFailed' : 'quote.syncFailed'); }
+function message(code: string) {
+  const limit = limitMessage(code);
+  return limit ? t(limit.key, limit.values) : t(code === 'LIMIT_EXCEEDED' ? 'quote.limitExceeded' : props.syncing ? 'quote.stopFailed' : 'quote.syncFailed');
+}
 async function run() {
   busy.value = true;
   try { await changeSync(props.opportunity, props.quote, props.syncing, () => true); return true; }

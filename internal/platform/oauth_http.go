@@ -9,11 +9,15 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"salescompel/internal/ratelimit"
 )
 
 type Options struct {
@@ -21,6 +25,17 @@ type Options struct {
 	PublicURL         string
 	AccessTokenTTL    time.Duration
 	Now               func() time.Time
+	// AuthLimiter throttles the routes that check a credential or store a
+	// row before sign-in, by client address; nil turns that off.
+	AuthLimiter *ratelimit.Limiter
+	// TrustedProxies are the peers whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
+	// UserLimiter throttles authenticated requests by tenant and user; nil
+	// turns that off.
+	UserLimiter *ratelimit.Limiter
+	throttleLog *ratelimit.Limiter
+	// forwardedIgnored guards the one log line of logForwardedIgnored.
+	forwardedIgnored *sync.Once
 }
 
 func (o Options) now() time.Time {

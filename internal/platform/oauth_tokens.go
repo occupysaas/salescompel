@@ -80,7 +80,7 @@ func (s *Store) AuthenticateAt(ctx context.Context, token string, now time.Time)
 	if token == "" {
 		return p, problem(401, "INVALID_SESSION_ID", "Bearer token required")
 	}
-	e := s.authPool().QueryRow(ctx, `SELECT u.tenant_id,u.id,u.username,t.scope FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.expires_at>$2 AND u.active AND (t.client_id=ANY($3) OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), now, builtInClientIDs).Scan(&p.Tenant, &p.User, &p.Username, &p.Scope)
+	e := s.authPool().QueryRow(ctx, `SELECT u.tenant_id,u.id,u.username,t.scope,t.client_id FROM oauth_access_tokens t JOIN users u ON u.id=t.user_id LEFT JOIN oauth_apps a ON a.client_id=t.client_id WHERE t.token_hash=$1 AND t.expires_at>$2 AND u.active AND (t.client_id=ANY($3) OR (a.active AND a.tenant_id=u.tenant_id))`, digest(token), now, builtInClientIDs).Scan(&p.Tenant, &p.User, &p.Username, &p.Scope, &p.Client)
 	if e == nil {
 		e = s.authorized(ctx, &p)
 		return p, e

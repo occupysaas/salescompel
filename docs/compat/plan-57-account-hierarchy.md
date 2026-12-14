@@ -43,7 +43,7 @@ on the depth of an account hierarchy.
 
 ## Operator guide
 
-Nothing to configure. After migration 27 (`0027_account_hierarchy.sql`) every tenant's Account has
+Nothing to configure. After migration 29 (`0029_account_hierarchy.sql`) every tenant's Account has
 `ParentId`. The dry run no longer reports the column as absent, and
 `salescompel load` sets it once all accounts are in.
 
@@ -51,5 +51,5 @@ Nothing to configure. After migration 27 (`0027_account_hierarchy.sql`) every te
 
 - [account_hierarchy_test.go](../../internal/platform/account_hierarchy_test.go) — `TestAccountHierarchyRules`, `TestAccountHierarchyDeleteAndUndelete`, `TestAccountHierarchyQueries`.
 - [references_test.go](../../internal/load/references_test.go) — `TestAccountHierarchyLoads`.
-- [field_types_test.go](../../internal/migration/field_types_test.go) — `TestCatalogSeedParity` covers migration 27 against a fresh seed.
+- [field_types_test.go](../../internal/migration/field_types_test.go) — `TestCatalogSeedParity` covers migration 29 against a fresh seed.
 - Acceptance step `accounts/jsforce-hierarchy` ([candidate-account-hierarchy.ts](../clients/node/src/candidate-account-hierarchy.ts)), CI only.

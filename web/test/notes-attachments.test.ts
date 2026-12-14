@@ -78,6 +78,14 @@ test('Notes & Attachments lists attachments, files and notes; a note opens read-
     await restricted.open(PARENT);
     assert.equal(restricted.error, '');
     assert.deepEqual(restricted.items.map((item: { kind: string }) => item.kind), ['attachment', 'file', 'note']);
+    // A refusal for volume is an error, not a list without classic notes.
+    const { ApiError } = await server.ssrLoadModule('/src/api.ts');
+    const refused = new NotesState(async (path: string) => {
+      if (decodeURIComponent(path).includes('FROM Note WHERE')) throw new ApiError(403, 'REQUEST_LIMIT_EXCEEDED');
+      return query(path);
+    });
+    await refused.open(PARENT);
+    assert.equal(refused.error, 'REQUEST_LIMIT_EXCEEDED');
     // Empty state.
     const empty = new NotesState(async () => ({ records: [] }), async () => new Blob([]));
     await empty.open(PARENT);

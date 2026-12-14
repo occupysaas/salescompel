@@ -50,6 +50,7 @@ import {
   digest,
 } from "./candidate-acceptance-results.ts";
 import {
+  cleanupSteps,
   prepareCandidate,
   startCandidate,
   restartCandidate,
@@ -484,9 +485,7 @@ export async function runAcceptance(
         stepResult(
           c,
           "cleanup",
-          report.cleanup.verified && report.cleanup.processesStopped
-            ? ["cleanup/records", "cleanup/processes"]
-            : [],
+          await cleanupSteps(c, report.cleanup, service !== undefined),
         ),
       );
       report.gates[report.gates.findIndex((g) => g.id === "cleanup")] = cleanup;

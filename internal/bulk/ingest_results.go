@@ -88,10 +88,10 @@ func (s *Service) outcomesAfter(ctx context.Context, j Job, outcome string, afte
 
 // writeOutcomes writes the successful or failed file: the sf__ header and
 // the uploaded names, then each committed row. An empty upload, or one whose
-// header line could not be read (wrong line ending), gives an empty file
+// header line could not be read (wrong line ending, too long), gives an empty file
 // (D32-17, D32-19).
 func (s *Service) writeOutcomes(ctx context.Context, j Job, delim rune, success bool, w io.Writer) error {
-	header, e := NewReader(s.readFile(ctx, uploadKey(j.Tenant, j.ID)), delim, j.LineEnding).Header()
+	header, e := NewUploadReader(s.readFile(ctx, uploadKey(j.Tenant, j.ID)), delim, j.LineEnding).Header()
 	var fe *FileError
 	if e == io.EOF || errors.As(e, &fe) {
 		return nil

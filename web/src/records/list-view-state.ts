@@ -1,4 +1,5 @@
 import { ApiError, type Field, type RecordData } from '../api.ts';
+import { errorCode } from './errors.ts';
 import {
   browserStorage,
   readPreference,
@@ -88,7 +89,7 @@ export function filterError(error: unknown): {
   row?: number;
   code: string;
 } {
-  const code = error instanceof ApiError ? error.code : 'REQUEST_FAILED';
+  const code = errorCode(error);
   if (
     error instanceof ApiError &&
     error.code === 'FIELD_INTEGRITY_EXCEPTION' &&

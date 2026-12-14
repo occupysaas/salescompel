@@ -33,7 +33,7 @@ func TestPolyJoinOneBranchPerReadableTarget(t *testing.T) {
 		principal := *b.Access
 		principal.Perms = policy.Union(policy.PermissionSet{Objects: map[string]policy.ObjectAccess{"Contact": {Read: readContact, ViewAll: readContact}}})
 		c := compiler{access: &principal}
-		sql := c.polySource(via)
+		sql := c.polySource(via, "r.tenant_id", "r.who_id")
 		contact, _ := f.snap.Object("Contact")
 		lead, _ := f.snap.Object("Lead")
 		if strings.Contains(sql, lead.TableSQL()) || strings.Contains(sql, contact.TableSQL()) != readContact || strings.Contains(sql, "WHERE FALSE") == readContact {

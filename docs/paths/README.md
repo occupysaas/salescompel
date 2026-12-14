@@ -91,6 +91,12 @@ Plan 51 (Composite Graph and Batch, independent in track W) merged on
 [compatibility record](../compat/plan-51-composite-graph-batch.md) holds the
 decisions and gaps. It frees nothing new.
 
+Plan 48 (security review and hardening, track E) is implemented on branch
+`plan-48-security-review`, pending CI and maintainer merge; its
+[record](../compat/plan-48-security-review.md) holds the findings, decisions,
+gaps and the operator guide for the throttles and allowances. Plan 49 needs
+it to merge and [#38](https://github.com/occupysaas/salescompel/issues/38) to close.
+
 The live status is always the issue list:
 `gh issue list --label path --state open`.
 

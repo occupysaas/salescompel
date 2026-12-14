@@ -313,3 +313,23 @@ func csvRowCount(t *testing.T, path string) int {
 	}
 	return len(rows) - 1
 }
+
+// D48-24: the operator's export neither needs nor uses the daily allowance.
+func TestExportIgnoresDailyAllowance(t *testing.T) {
+	f := newLoadFixture(t, nil)
+	for _, sql := range []string{
+		"UPDATE sc_catalog.settings SET daily_api_requests=1 WHERE tenant_id=$1",
+		"DELETE FROM sc_setup.api_usage WHERE tenant_id=$1",
+		"INSERT INTO sc_setup.api_usage(tenant_id,day,requests) SELECT $1,(now() AT TIME ZONE 'utc')::date+n,5 FROM generate_series(0,1) n",
+	} {
+		if _, e := f.s.pool.Exec(f.ctx, sql, f.p.Tenant); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if _, e := f.s.Export(f.ctx, exportOpts(f)); e != nil {
+		t.Fatal(e)
+	}
+	if n := f.count("SELECT coalesce(sum(requests),0)::int FROM sc_setup.api_usage WHERE tenant_id=$1"); n != 10 {
+		t.Fatalf("export changed the count: %d", n)
+	}
+}
