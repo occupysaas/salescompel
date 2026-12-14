@@ -2,12 +2,14 @@
 package mailtest
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"math/big"
 	"net"
 	"net/textproto"
@@ -30,18 +32,33 @@ type Option func(*Sink)
 // WithTLS offers STARTTLS with a generated test certificate.
 func WithTLS() Option { return func(s *Sink) { s.useTLS = true } }
 
+// WithImplicitTLS serves TLS from the first byte (smtps://).
+func WithImplicitTLS() Option { return func(s *Sink) { s.implicitTLS = true } }
+
+// WithAuth offers AUTH PLAIN and accepts only user and pass.
+func WithAuth(user, pass string) Option {
+	return func(s *Sink) { s.authUser, s.authPass = user, pass }
+}
+
+// DropOnQuit closes the connection on QUIT without a reply.
+func DropOnQuit() Option { return func(s *Sink) { s.dropQuit = true } }
+
 // RejectAll makes every RCPT fail with the given SMTP code.
 func RejectAll(code int) Option { return func(s *Sink) { s.reject = code } }
 
 // Sink is a minimal SMTP server.
 type Sink struct {
-	ln     net.Listener
-	useTLS bool
-	reject int
-	cert   tls.Certificate
-	pool   *x509.CertPool
-	mu     sync.Mutex
-	msgs   []Received
+	ln                 net.Listener
+	useTLS             bool
+	implicitTLS        bool
+	authUser, authPass string
+	dropQuit           bool
+	reject             int
+	cert               tls.Certificate
+	pool               *x509.CertPool
+	mu                 sync.Mutex
+	msgs               []Received
+	auths              []string
 }
 
 // Start listens on 127.0.0.1:0 and stops on cleanup.
@@ -51,12 +68,15 @@ func Start(t testing.TB, opts ...Option) *Sink {
 	for _, o := range opts {
 		o(s)
 	}
-	if s.useTLS {
+	if s.useTLS || s.implicitTLS {
 		s.cert, s.pool = testCert(t)
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if s.implicitTLS {
+		ln = tls.NewListener(ln, &tls.Config{Certificates: []tls.Certificate{s.cert}})
 	}
 	s.ln = ln
 	t.Cleanup(func() { ln.Close() })
@@ -72,8 +92,11 @@ func Start(t testing.TB, opts ...Option) *Sink {
 	return s
 }
 
-// URL is the smtp:// URL for the sink.
+// URL is the smtp:// (smtps:// with WithImplicitTLS) URL for the sink.
 func (s *Sink) URL() string {
+	if s.implicitTLS {
+		return "smtps://" + s.ln.Addr().String()
+	}
 	u := "smtp://" + s.ln.Addr().String()
 	if !s.useTLS {
 		u += "?tls=none"
@@ -81,7 +104,8 @@ func (s *Sink) URL() string {
 	return u
 }
 
-// CertPool trusts the sink's test certificate (nil without WithTLS).
+// CertPool trusts the sink's test certificate (nil without WithTLS or
+// WithImplicitTLS).
 func (s *Sink) CertPool() *x509.CertPool { return s.pool }
 
 // Messages returns the accepted messages.
@@ -89,6 +113,31 @@ func (s *Sink) Messages() []Received {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]Received(nil), s.msgs...)
+}
+
+// Auths returns each AUTH PLAIN attempt as "user:password".
+func (s *Sink) Auths() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.auths...)
+}
+
+// auth checks one AUTH PLAIN line with its initial response.
+func (s *Sink) auth(line string) bool {
+	f := strings.Fields(line)
+	if len(f) != 3 || !strings.EqualFold(f[1], "PLAIN") {
+		return false
+	}
+	raw, err := base64.StdEncoding.DecodeString(f[2])
+	parts := bytes.Split(raw, []byte{0})
+	if err != nil || len(parts) != 3 {
+		return false
+	}
+	user, pass := string(parts[1]), string(parts[2])
+	s.mu.Lock()
+	s.auths = append(s.auths, user+":"+pass)
+	s.mu.Unlock()
+	return s.authUser != "" && user == s.authUser && pass == s.authPass
 }
 
 func testCert(t testing.TB) (tls.Certificate, *x509.CertPool) {
@@ -129,11 +178,25 @@ func (s *Sink) serve(conn net.Conn) {
 		verb := strings.ToUpper(line)
 		switch {
 		case strings.HasPrefix(verb, "EHLO"):
+			lines := []string{"sink"}
 			if s.useTLS && !upgraded {
-				say("250-sink")
-				say("250 STARTTLS")
+				lines = append(lines, "STARTTLS")
+			}
+			if s.authUser != "" {
+				lines = append(lines, "AUTH PLAIN")
+			}
+			for i, l := range lines {
+				sep := "-"
+				if i == len(lines)-1 {
+					sep = " "
+				}
+				say("250%s%s", sep, l)
+			}
+		case strings.HasPrefix(verb, "AUTH "):
+			if s.auth(line) {
+				say("235 Authentication successful")
 			} else {
-				say("250 sink")
+				say("535 Authentication failed")
 			}
 		case strings.HasPrefix(verb, "HELO"):
 			say("250 sink")
@@ -174,6 +237,9 @@ func (s *Sink) serve(conn net.Conn) {
 		case verb == "NOOP":
 			say("250 OK")
 		case verb == "QUIT":
+			if s.dropQuit {
+				return
+			}
 			say("221 Bye")
 			return
 		default:

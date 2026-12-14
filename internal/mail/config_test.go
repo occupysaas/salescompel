@@ -46,3 +46,21 @@ func TestFromEnvEnabled(t *testing.T) {
 		t.Fatalf("%v %v", s, err)
 	}
 }
+
+func TestFromEnvEnvelopeFromValidated(t *testing.T) {
+	base := map[string]string{"SALESCOMPEL_SMTP_URL": "smtp://mail.example.com:587"}
+	for _, bad := range []string{"not-an-address", "a@example.com\r\nBcc: x@example.com", "Bounce <bounce@example.com>", "a@example.com\n"} {
+		e := map[string]string{"SALESCOMPEL_SMTP_ENVELOPE_FROM": bad}
+		for k, v := range base {
+			e[k] = v
+		}
+		_, err := FromEnv(env(e))
+		if err == nil || err.Error() != "SALESCOMPEL_SMTP_ENVELOPE_FROM is not a valid email address" {
+			t.Errorf("%q: got %v", bad, err)
+		}
+	}
+	base["SALESCOMPEL_SMTP_ENVELOPE_FROM"] = "bounce@example.com"
+	if s, err := FromEnv(env(base)); err != nil || !s.Enabled() {
+		t.Fatalf("%v %v", s, err)
+	}
+}

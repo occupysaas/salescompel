@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"time"
 )
@@ -71,11 +73,12 @@ func (s *SMTP) cfg() *tls.Config {
 	return &tls.Config{ServerName: s.host, MinVersion: tls.VersionTLS12}
 }
 
-// Send delivers m to To, Cc and Bcc recipients.
+// Send delivers m to To, Cc and Bcc recipients. Its errors are SendErrors
+// whose text holds no address, host, credential or server reply text.
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	data, err := m.Bytes(time.Now())
 	if err != nil {
-		return err
+		return &SendError{"invalid message"}
 	}
 	from := m.FromAddress
 	if s.envelopeFrom != "" {
@@ -90,9 +93,19 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, sendDeadline)
 	defer cancel()
+	fail := func(stage string, err error) error {
+		var reply *textproto.Error
+		switch {
+		case ctx.Err() != nil:
+			return &SendError{stage + ": timed out or cancelled"}
+		case errors.As(err, &reply):
+			return &SendError{fmt.Sprintf("%s (%d)", stage, reply.Code)}
+		}
+		return &SendError{stage}
+	}
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.addr)
 	if err != nil {
-		return errors.New("smtp: cannot connect to server")
+		return fail("cannot connect", err)
 	}
 	defer conn.Close()
 	dl, _ := ctx.Deadline()
@@ -102,48 +115,50 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if s.implicitTLS {
 		tc := tls.Client(conn, s.cfg())
 		if err := tc.HandshakeContext(ctx); err != nil {
-			return errors.New("smtp: TLS handshake failed")
+			return fail("TLS handshake failed", err)
 		}
 		conn = tc
 	}
 	c, err := smtp.NewClient(conn, s.host)
 	if err != nil {
-		return errors.New("smtp: server greeting failed")
+		return fail("server greeting failed", err)
 	}
 	defer c.Close()
 	if err := c.Hello("localhost"); err != nil {
-		return err
+		return fail("EHLO refused", err)
 	}
 	if !s.implicitTLS && !s.plain {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return errors.New("smtp: server does not offer STARTTLS")
+			return &SendError{"STARTTLS not offered"}
 		}
 		if err := c.StartTLS(s.cfg()); err != nil {
-			return errors.New("smtp: STARTTLS failed")
+			return fail("STARTTLS failed", err)
 		}
 	}
 	if s.user != "" {
 		if err := c.Auth(smtp.PlainAuth("", s.user, s.pass, s.host)); err != nil {
-			return err
+			return fail("authentication failed", err)
 		}
 	}
 	if err := c.Mail(from); err != nil {
-		return err
+		return fail("sender refused", err)
 	}
 	for _, r := range rcpts {
 		if err := c.Rcpt(r); err != nil {
-			return err
+			return fail("recipient refused", err)
 		}
 	}
 	w, err := c.Data()
 	if err != nil {
-		return err
+		return fail("DATA refused", err)
 	}
 	if _, err := w.Write(data); err != nil {
-		return err
+		return fail("message transfer failed", err)
 	}
 	if err := w.Close(); err != nil {
-		return err
+		return fail("message refused", err)
 	}
-	return c.Quit()
+	// The server accepted the message: a failed QUIT doesn't unsend it.
+	_ = c.Quit()
+	return nil
 }
