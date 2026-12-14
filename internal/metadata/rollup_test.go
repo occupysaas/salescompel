@@ -47,7 +47,7 @@ func rollupSnapshot() (Snapshot, Object) {
 		rollupPlain("Notes__c", fieldtype.LongTextArea),
 		rollupPlain("Tags__c", fieldtype.MultiselectPicklist),
 		rollupRef("Owner__c", fieldtype.Lookup, "Account", "SetNull"),
-	}, AuditFields()...)
+	}, append(AuditFields(), ViewDateFields()...)...)
 	project := rollupObject("Project__c", false)
 	s := Snapshot{Tenant: "t", Objects: append(StandardObjects(), project, rollupObject("Item__c", false, detail...), rollupObject("Other__c", false))}
 	return s, project

@@ -17,6 +17,8 @@ func TestRollupDefinitionChecks(t *testing.T) {
 	if !IsSetupObject(setup.Name) {
 		t.Fatalf("%s is not a setup object", setup.Name)
 	}
+	// RecentlyViewed is a view over sc_ui that LoadSnapshot adds (Plan 58).
+	recent := Object{Name: RecentlyViewedObject, Label: "Recently Viewed", Standard: true, Schema: "sc_ui", Table: "recent_views", Fields: RecentlyViewedFields()}
 	with := func(change func(*FieldInput)) FieldInput {
 		in := rollupInput("count", "")
 		change(&in)
@@ -56,7 +58,8 @@ func TestRollupDefinitionChecks(t *testing.T) {
 		{"bad name", project, with(func(in *FieldInput) { in.Name = "Total" }), "invalid name or label"},
 		{"bad label", project, with(func(in *FieldInput) { in.Label = " " }), "invalid name or label"},
 		{"name taken", named, rollupInput("count", ""), "field already exists"},
-		{"setup master", setup, rollupInput("count", ""), "a setup object cannot carry a roll-up summary field"},
+		{"setup master", setup, rollupInput("count", ""), setup.Name + " cannot carry a roll-up summary field"},
+		{"recently viewed master", recent, rollupInput("count", ""), "RecentlyViewed cannot carry a roll-up summary field"},
 		{"unknown detail", project, with(func(in *FieldInput) { in.Summary.Detail = "Nope__c" }), `roll-up detail object "Nope__c" does not exist`},
 		{"standard detail", project, with(func(in *FieldInput) { in.Summary.Detail = "Account" }), "roll-up detail object Account is not a custom object"},
 		{"unknown foreign key", project, with(func(in *FieldInput) { in.Summary.ForeignKey = "Nope__c" }), `roll-up foreign key "Nope__c" is not a field of Item__c`},
@@ -85,6 +88,12 @@ func TestRollupDefinitionChecks(t *testing.T) {
 		checks = append(checks,
 			check{"audit summarized " + audit, project, rollupInput("max", audit), "summarized field " + audit + " is a system audit field"},
 			check{"audit filter " + audit, project, filtered(audit), "filter field " + audit + " is a system audit field"})
+	}
+	// The view dates are per user: no detail column holds them (Plan 58).
+	for _, view := range []string{"LastViewedDate", "LastReferencedDate"} {
+		checks = append(checks,
+			check{"view date summarized " + view, project, rollupInput("max", view), "summarized field " + view + " is a per-user view date"},
+			check{"view date filter " + view, project, filtered(view), "filter field " + view + " is a per-user view date"})
 	}
 	for _, c := range checks {
 		_, _, err := BuildField(c.in, c.target, s, false)

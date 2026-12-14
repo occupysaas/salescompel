@@ -23,6 +23,15 @@ Plan 62, but the roll-up value is a direct write, so a detail write runs no
 rule of the master; a test pins that. Where roll-ups sit in the order of
 execution is left to Plan 65.
 
+A third point came during implementation, when Plan 58 was merged into
+this branch. The catalog now carries the per-user view dates
+`LastViewedDate` and `LastReferencedDate` on every searchable object, and
+the `RecentlyViewed` view. No detail column
+holds a view date, so neither can be summarized or filtered on, and
+`RecentlyViewed` has no table to alter, so it cannot be a master. A filter
+on a view date with a relative date value stays stored, as one on an audit
+date does (G63-09).
+
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). Every statement comes from
 public Salesforce documentation. No Salesforce code, client source, template
 or product text was used; the statements below are in our own words, apart
@@ -120,6 +129,7 @@ Planned names; Task 18 fills in the final names and counts. None of these tests 
 | An auto number field cannot be aggregated. | 2 | `TestRollupDefinitionChecks` (auto number row) |
 | Filter criteria select the detail records that count. | 3, 5 | `TestRollupClassifySupported`, `TestRollupFilterSQL`, `TestRollupCalcOperations`, `TestRollupFilterMatchesListView` |
 | Kinds not allowed as a filter field; system audit fields refused. | 2, 3 | `TestRollupDefinitionChecks` (LongTextArea, MultiselectPicklist, Lookup, MasterDetail, the six audit fields), `TestRollupClassifyUnsupported` (formula filter field) |
+| The per-user view dates cannot be summarized or filtered on; `RecentlyViewed` cannot be a master. | 2, 3 | `TestRollupDefinitionChecks` (view date and RecentlyViewed rows), `TestRollupClassifyViewDates` |
 | A master can be a custom object, or a standard object over a custom detail. | 2, 3, 6, 8 | `TestRollupDefinitionChecks` (setup-object master, detail not custom), `TestRollupClassifyUnsupported` (standard detail, Q63-01), `TestRollupWriteTenantIsolation` (roll-up on Account), `TestRollupLoadOpportunityMaster` |
 | The detail object cannot change and no field the definition names can be deleted. | 13, 14 | `TestRollupGuardFieldDelete`, `TestRollupGuardObjectDelete`, `TestRollupGuardDestructiveDeploy`, `TestRollupUpdateTx`, `TestRollupDeployRefusedChange` |
 | The master-detail field cannot become a lookup (holds today; the new part is the delete guard). | 13 | `TestRollupGuardFieldDelete` |

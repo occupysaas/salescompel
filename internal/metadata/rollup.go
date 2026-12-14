@@ -120,8 +120,8 @@ func buildRollup(in FieldInput, target Object, snapshot Snapshot) (Field, Column
 	if _, taken := rollupField(target, in.Name); taken {
 		return Field{}, ddl, errors.New("field already exists")
 	}
-	if IsSetupObject(target.Name) {
-		return Field{}, ddl, fail("a setup object cannot carry a roll-up summary field")
+	if schemaFixed(target.Name) {
+		return Field{}, ddl, fail("%s cannot carry a roll-up summary field: its schema can't be changed", target.Name)
 	}
 	def := in.Summary
 	detail, err := snapshot.Object(def.Detail)
@@ -213,6 +213,8 @@ func summarizedField(detail Object, name, op string, allowed []fieldtype.Kind) (
 		return Field{}, fail("summarized field %q is not a field of %s", name, detail.Name)
 	case IsAuditField(f.Name):
 		return Field{}, fail("summarized field %s is a system audit field", f.Name)
+	case IsViewDateField(f.Name):
+		return Field{}, fail("summarized field %s is a per-user view date", f.Name)
 	case f.Options.Kind == fieldtype.AutoNumber:
 		return Field{}, fail("summarized field %s is an auto number field", f.Name)
 	case f.Calculated:
@@ -234,6 +236,8 @@ func filterField(detail Object, name string) (Field, error) {
 		return Field{}, fail("filter field %q is not a field of %s", name, detail.Name)
 	case IsAuditField(f.Name):
 		return Field{}, fail("filter field %s is a system audit field", f.Name)
+	case IsViewDateField(f.Name):
+		return Field{}, fail("filter field %s is a per-user view date", f.Name)
 	case f.Calculated:
 		return Field{}, fail("filter field %s is calculated", f.Name)
 	}
