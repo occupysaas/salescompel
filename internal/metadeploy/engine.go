@@ -23,6 +23,9 @@ type Snapshot struct {
 	// storedElements holds, per Profile or PermissionSet (storedKey), the
 	// top-level elements kept in the remainder. Only Check reads it.
 	storedElements map[string][]string
+	// computed holds the bundle's formula and Summary fields, keyed by lower
+	// case "object.field", so a roll-up's check does not depend on order.
+	computed map[string]bool
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -96,10 +99,15 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 	}
 	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
 	rank := func(c mdapi.Component) int {
-		if n := ranks[c.Type]; n != 0 {
-			return n
+		// A roll-up comes after the other custom fields: its detail's fields
+		// may be in the same bundle.
+		if c.Type == "CustomField" && summaryField(c.Node) {
+			return 2*ranks["CustomField"] + 1
 		}
-		return 7
+		if n := ranks[c.Type]; n != 0 {
+			return 2 * n
+		}
+		return 14
 	}
 	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
 	return cs, failures, ""

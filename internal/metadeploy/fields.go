@@ -42,6 +42,9 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if missingStandard(s, c.Parent) {
 		return keep(c)
 	}
+	if summaryField(n) {
+		return rollupField(ctx, s, c)
+	}
 	if n.Child("formula") != nil {
 		kind = "Formula"
 		k = fieldtype.Formula
