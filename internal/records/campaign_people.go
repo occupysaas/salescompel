@@ -141,6 +141,10 @@ func campaignPersonHook(person string) Hook {
 				clearedByHook(ctx, Link{Object: "CampaignMember", ID: m, Field: "LeadId", Value: id})
 			}
 		}
+		// Email Tasks stay with WhoId null (Plan 52); the rest cascade.
+		if err := keepEmailTasks(ctx, db, p, id); err != nil {
+			return nil, err
+		}
 		return func() error { return recountCampaigns(ctx, db, p, campaigns...) }, nil
 	}}
 }

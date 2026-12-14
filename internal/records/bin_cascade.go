@@ -40,6 +40,10 @@ var cascadeDeletes = map[string]cascadeFunc{
 	"Task":    insideSet,
 	"Event":   insideSet,
 	"Note":    insideSet,
+	// An email leaves with its RelatedTo record, its relations with it. A
+	// Task it names stays, with ActivityId null by the foreign key.
+	"EmailMessage":         insideSet,
+	"EmailMessageRelation": insideSet,
 	// A status leaves only with its campaign. Line items, quotes and quote
 	// lines leave only with their opportunity or quote, which holds the
 	// totals and the sync pair they would update. A price leaves with its
