@@ -266,7 +266,7 @@ and where it would be fixed.
 | G36-02 | Changelog review incomplete | Automated release-note fetch was refused; complete the reference/changelog review alongside G36-01. |
 | G36-03 | Incomplete non-English catalogs | A key-set recount on 2026-12-02 found `fr`: 59, `de`: 59, `pt_BR`: 59, and `iw`: 52 missing `en_US` keys. Missing keys, including navigation labels, fall back to English; complete these catalogs in a localization follow-up. |
 | G36-04 | JSforce layout convenience method unavailable | JSforce 3.11 has no `describeLayout()`; Task 12a uses `conn.request()` against the documented endpoint. Revisit the acceptance adapter if a future client provides that method. |
-| G36-05 | Raw server error codes in forms | Other form banners use the existing unlocalized error-code pattern (record access denial is localized); add localized code-to-message mapping in form state/UI and catalogs in a follow-up. |
+| G36-05 | Raw server error codes in forms | Closed by Plan 59: banners and field errors show a catalog sentence for the code ([record](plan-59-localized-errors.md)). |
 | G36-06 | No browser layout editor | CLI layout management is the bounded scope; a future layout-editor plan would add browser editing, while Plan 35 adds Metadata API deploy/retrieve. |
 | G36-07 | Master record type only | Record types and per-record-type layout assignment are out of scope; future record-type work must extend resolution and `describe/layouts` beyond `012000000000000AAA`. |
 | G36-08 | Omitted layout features | Compact layouts, highlights panel, buttons, quick actions, custom links and non-Field components are outside this renderer; future layout work adds them, and Plan 35 owns stored-not-enforced extensions. See the unserved API subset above. |

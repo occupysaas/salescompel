@@ -247,6 +247,8 @@ Implementation record, 2026-12-11: Plan 56 adds Composite Tree (`POST /composite
 
 Implementation record, 2026-12-11: Plan 58 completes recently viewed. Creating or updating a record now counts as viewing it. Searchable objects have per-user `LastViewedDate` and `LastReferencedDate`, the `RecentlyViewed` object lists a user's recent records through SOQL, and `GET listviews/recent` lists the list views they opened. This closes G42-24 to G42-27. Awaiting review; decisions and gaps are in the [compatibility record](../../compat/plan-58-recently-viewed.md).
 
+Implementation record, 2026-12-11: Plan 59 localizes the app's error messages. A failed request now shows a sentence in the user's language for each of 52 error codes, in all five catalogs, in every form banner and inline field error. An unknown code shows one generic sentence with the code. This closes G36-05. Awaiting review; the codes, places and gaps are in the [record](../../compat/plan-59-localized-errors.md).
+
 **Exit criteria:**
 
 - All must-ship plans are merged.
