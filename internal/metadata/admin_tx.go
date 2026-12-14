@@ -212,6 +212,11 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	if e = indexSearchField(ctx, tx, tenant, o, f); e != nil {
 		return f, e
 	}
+	if f.Options.Summary != nil {
+		if _, e = QueueRollupJobTx(ctx, tx, tenant, f); e != nil {
+			return f, e
+		}
+	}
 	return f, nil
 }
 
