@@ -146,6 +146,17 @@ test("candidateContractProvenance", async () => {
       continue;
     }
     if (
+      /^\/services\/data\/v65\.0\/(?:sobjects\/EmailMessage(?:Relation)?(?:\/describe|\/\{recordId\})?|actions(?:\/standard(?:\/emailSimple)?)?|candidate\/email\/settings)$/.test(
+        path,
+      )
+    ) {
+      assert.equal(
+        d.paths[path][method]["x-source"],
+        "docs/compat/plan-52-activity-email.md",
+      );
+      continue;
+    }
+    if (
       /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
         path,
       )
@@ -343,6 +354,7 @@ test("candidateContractShapes", async () => {
       search: "/services/data/v65.0/search",
       parameterizedSearch: "/services/data/v65.0/parameterizedSearch",
       openapi: "/services/data/v65.0/openapi.yaml",
+      actions: "/services/data/v65.0/actions",
       composite: "/services/data/v65.0/composite",
     }),
     true,

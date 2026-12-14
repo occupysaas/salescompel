@@ -354,6 +354,8 @@ export const candidateOperations: readonly (readonly [
     "Task",
     "Event",
     "Note",
+    "EmailMessage",
+    "EmailMessageRelation",
     "Campaign",
     "CampaignMemberStatus",
     "CampaignMember",
@@ -410,4 +412,24 @@ export const candidateOperations: readonly (readonly [
   [base + "/query", "get", "candidateQuery", ["200"]],
   [base + "/query/{locator}", "get", "candidateQueryMore", ["200"]],
   [base + "/openapi.yaml", "get", "candidateOpenAPI", ["200"]],
+  [base + "/actions", "get", "candidateActionsIndex", ["200"]],
+  [base + "/actions/standard", "get", "candidateActionsStandard", ["200"]],
+  [
+    base + "/actions/standard/emailSimple",
+    "get",
+    "candidateDescribeEmailSimple",
+    ["200"],
+  ],
+  [
+    base + "/actions/standard/emailSimple",
+    "post",
+    "candidateInvokeEmailSimple",
+    ["200"],
+  ],
+  [
+    base + "/candidate/email/settings",
+    "get",
+    "candidateEmailSettings",
+    ["200"],
+  ],
 ];
