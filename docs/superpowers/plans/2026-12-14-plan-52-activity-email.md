@@ -196,7 +196,7 @@ Issue #59. Observed 2026-12-14 on the reference trial org.
   - EmailMessage delete deletes its Task (`activity_id`) into the bin with it (D52-15).
   - `func isEmailTask(ctx context.Context, db database, tenant string, ids []string) (map[string]bool, error)`: Tasks an `EmailMessage.activity_id` names.
   - Contact or Lead delete: email Tasks get `who_id` null instead of the D40-10 cascade; `EmailMessageRelation.relation_id` cleared (catalog SetNull).
-  - Lock order: Contact delete locks EmailMessages of its email Tasks by id `FOR NO KEY UPDATE` before the Tasks. Add the row to the Plan 40 lock table in the compat record in Task 12.
+  - Lock order: the Task before the EmailMessage in every path that holds both. Contact or Lead delete takes no email locks (its email Tasks keep `WhoId` null). Add the rows to the Plan 40 lock table in the compat record in Task 12.
 
 - [ ] **Step 1: Failing tests:** `TestEmailMessageDraftDefault`, `TestEmailMessageSentNotEditable`, `TestEmailMessageDraftEditable`, `TestEmailMessageNameIsSubject`, `TestDeleteTaskClearsActivityId`, `TestDeleteEmailMessageBinsTask`, `TestDeleteContactKeepsEmailTask` (WhoId null; a plain Task on the same Contact is binned), `TestDeleteRelatedAccountBinsEmail`, `TestUndeleteEmailRestoresTask`, `TestContactDeleteEmailLockOrder` (extend `activity_lock_order_test.go`'s pattern: Contact delete against an EmailMessage delete, no deadlock).
 - [ ] **Step 2:** `go test ./internal/platform -run 'EmailMessage|ActivityId|EmailTask|RelatedAccountBinsEmail|EmailRestores|EmailLockOrder'`; expect FAIL.
@@ -317,7 +317,7 @@ Issue #59. Observed 2026-12-14 on the reference trial org.
 ### Task 12: Documentation and handoffs
 
 **Files:**
-- Modify: `docs/compat/plan-52-activity-email.md` (evidence links per row, operator guide: the three SMTP variables, the daily allowance variable, the Send Email permission, what "off" looks like), the Plan 40 compat record's lock table (EmailMessage before Task), `docs/paths/README.md` and `docs/paths/plan-52-activity-email.md`, the operator configuration doc that lists `SALESCOMPEL_*` variables, `openspec/changes/plan-52-activity-email/tasks.md`; note in `docs/paths/plan-71-subflows-actions.md` that `mail.Sender` and `Store.SendEmail` are the seams for Flow's Send Email
+- Modify: `docs/compat/plan-52-activity-email.md` (evidence links per row, operator guide: the three SMTP variables, the daily allowance variable, the Send Email permission, what "off" looks like), the Plan 40 compat record's lock table (Task before EmailMessage), `docs/paths/README.md` and `docs/paths/plan-52-activity-email.md`, the operator configuration doc that lists `SALESCOMPEL_*` variables, `openspec/changes/plan-52-activity-email/tasks.md`; note in `docs/paths/plan-71-subflows-actions.md` that `mail.Sender` and `Store.SendEmail` are the seams for Flow's Send Email
 
 - [ ] **Step 1:** Update all of them; `sh scripts/check-file-size.sh`, `sh scripts/check-dco.sh`, `openspec validate plan-52-activity-email`.
 - [ ] **Step 2:** Commit `docs: record Plan 52`.

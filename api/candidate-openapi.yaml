@@ -21296,7 +21296,7 @@ components:
           type: array
           maxItems: 0
     EmailSimpleRequest:
-      description: One object per email. Input names are listed by the describe; unknown names are ignored (D52-06). The description lists only the 20 known inputs; the server ignores others, which the closed schema leaves out (the contract requires closed objects).
+      description: One object per email. Input names are listed by the describe; unknown names are ignored (D52-06). The description lists only the 20 known inputs; the server ignores others, which the closed schema leaves out (the contract requires closed objects). The 150-address cap applies to To, Cc and Bcc each, counting the comma list and the collection together, so the schema's maxItems on a collection alone doesn't guarantee acceptance.
       type: object
       additionalProperties: false
       required: [inputs]

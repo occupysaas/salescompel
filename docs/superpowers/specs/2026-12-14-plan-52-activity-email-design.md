@@ -76,7 +76,7 @@ documentation, not observed.
 | D52-06 | Unknown input names are ignored. A string for a boolean input: `INVALID_ARGUMENT_TYPE`, "Unexpected data type for logEmailOnSend: expected boolean". |
 | D52-07 | `senderType` "Nobody": `INVALID_ARGUMENT_TYPE`, "Invalid sender type: Nobody". `OrgWideEmailAddress` without an address: `INVALID_ARGUMENT_TYPE`, "Org-Wide Email provided is not valid. Please fix and try again." A missing template: `INVALID_INPUT`, "email template id not found: `<id>`". A missing attachment: `INVALID_CROSS_REFERENCE_KEY`, "invalid cross reference id". |
 | D52-08 | Without `logEmailOnSend` nothing is recorded: no `EmailMessage`, no Task. |
-| D52-09 | With `logEmailOnSend` an `EmailMessage` is created: `Status` "3" (Sent), `Incoming` false, `Subject` and `Name` the subject, `TextBody` the body, `HtmlBody` null, `FromName`/`FromAddress` the sending user's name and email, `ValidatedFromAddress` the user's email, `ToAddress`/`CcAddress`/`BccAddress` joined with "; " (null when empty), `MessageDate` the send time, `RelatedToId` the `relatedRecordId`, `ActivityId` the logged Task, `MessageIdentifier` = `ThreadIdentifier` a generated `<…@sfdc.net>` id, `IsTracked`, `IsBounced`, `IsExternallyVisible`, `HasAttachment` false. |
+| D52-09 | With `logEmailOnSend` an `EmailMessage` is created: `Status` "3" (Sent), `Incoming` false, `Subject` and `Name` the subject, `TextBody` the body, `HtmlBody` null, `FromName`/`FromAddress` the sending user's name and email, `ValidatedFromAddress` the user's email, `ToAddress`/`CcAddress`/`BccAddress` joined with "; " (null when empty), `MessageDate` the send time, `RelatedToId` the `relatedRecordId`, `ActivityId` the logged Task, `MessageIdentifier` = `ThreadIdentifier` a generated id (the reference uses `<…@sfdc.net>`; the candidate's `<32 hex digits@salescompel>` format is its own), `IsTracked`, `IsBounced`, `IsExternallyVisible`, `HasAttachment` false. |
 | D52-10 | The logged Task: `Subject` "Email: `<subject>`", `Status` Completed, `TaskSubtype` Email, `Priority` Normal, `WhoId` the `recipientId`, `WhatId` the `relatedRecordId`, `AccountId` derived as in D40-07, `ActivityDate` the send date, `CompletedDateTime` the send time, `OwnerId` the sender, and `Description` `To: <to>\nCC: <cc>\nBCC: <bcc>\nAttachment: --none--\n\nSubject: <subject>\nBody:\n<text body>`. |
 | D52-11 | Logged with neither `recipientId` nor `relatedRecordId`: the `EmailMessage` is created with `ActivityId` null, and no Task. |
 | D52-12 | `EmailMessageRelation`: one `FromAddress` row (`RelationId` null, address the sender's), one `ToAddress`, `CcAddress` or `BccAddress` row per address. The To row whose address is the `recipientId` record's gets `RelationId` = that record and `RelationObjectType` its object. Other rows have `RelationId` null. |
@@ -99,9 +99,13 @@ candidate keeps input order (gap G52-06).
    transaction, write `EmailMessage`, relations and Task, send over SMTP with
    a bounded timeout, then commit. A failed send rolls the log back, so no
    "sent" record exists for unsent mail (anti-goal). The cost: a transaction
-   stays open for the SMTP exchange, bounded at 30 seconds. A commit failure
-   after a successful send leaves sent mail unlogged; that is rare and
-   reported as an error.
+   stays open for the SMTP exchange. The exchange gives up after 30 seconds,
+   but the request's 15 second bound covers the whole `emailSimple` batch,
+   so it usually ends first, and the inputs after it fail as not sent and
+   uncharged. The commit runs detached from the request (10 second bound).
+   A commit failure after a successful send leaves sent mail unlogged; that
+   is rare and reported as "The email was sent, but it could not be
+   logged.", with the allowance still charged.
 2. *Transactional outbox with a background worker.* Records and an outbox row
    commit together and a worker delivers with retries. It never holds a
    transaction open over the network, but it adds a worker, retry state and a
@@ -295,6 +299,9 @@ SMTP), the paths README note, and the operator docs' configuration list.
 | G52-08 | No Who picker in the dialog on Account and Opportunity pages. |
 | G52-09 | `MassEmail` limit and SOAP `sendEmail`. |
 | G52-10 | `RelatedToId` stays null when `relatedRecordId` is a Task What target that `EmailMessage.RelatedToId` doesn't list. Reference behavior unobserved. |
+| G52-11 | A Contact deleted through a cascade from an Account delete still bins its email Tasks, unlike a direct Contact delete, which keeps them with `WhoId` null (D52-15). |
+| G52-12 | The compose dialog shows the server's English message. It isn't translated; Plan 59 owns that. |
+| G52-13 | The web app reads the email settings once and keeps them for the whole browser session. A change to the transport or to the user's permission shows after a reload. The server still refuses a send that is no longer allowed. |
 
 ## Constraints
 
