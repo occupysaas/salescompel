@@ -353,7 +353,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			}
 			stored := []metadata.StoredField{}
 			for _, sf := range catalog.Stored {
-				if sf.Object == definition.Name {
+				if sf.Object == definition.Name && !sf.Live { // a live formula field is described instead
 					stored = append(stored, sf)
 				}
 			}

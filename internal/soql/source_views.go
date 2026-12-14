@@ -21,14 +21,17 @@ func (c *compiler) sourceFor(o metadata.Object, includeDeleted bool) string {
 		return c.recentlyViewed()
 	}
 	base := tableSourceFor(o, includeDeleted)
-	if !hasViewDates(o) {
-		return base
+	if hasViewDates(o) {
+		// The join key is the primary key of recent_views, so the database drops
+		// the join from a query that reads neither date.
+		base = "(SELECT sc_t.*,sc_v.viewed_at AS " + metadata.ViewedColumn + ",sc_v.viewed_at AS " + metadata.ReferencedColumn +
+			" FROM " + base + " sc_t LEFT JOIN sc_ui.recent_views sc_v ON sc_v.tenant_id=sc_t.tenant_id AND sc_v.user_id=" + c.viewer() +
+			" AND sc_v.record_id=sc_t.id)"
 	}
-	// The join key is the primary key of recent_views, so the database drops
-	// the join from a query that reads neither date.
-	return "(SELECT sc_t.*,sc_v.viewed_at AS " + metadata.ViewedColumn + ",sc_v.viewed_at AS " + metadata.ReferencedColumn +
-		" FROM " + base + " sc_t LEFT JOIN sc_ui.recent_views sc_v ON sc_v.tenant_id=sc_t.tenant_id AND sc_v.user_id=" + c.viewer() +
-		" AND sc_v.record_id=sc_t.id)"
+	if hasFormulas(o) {
+		base = c.formulaSource(o, base)
+	}
+	return base
 }
 
 func hasViewDates(o metadata.Object) bool {

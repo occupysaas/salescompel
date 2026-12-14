@@ -50,6 +50,11 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return validation.GuardFieldDelete(ctx, tx, snap, obj, name)
 			}
 		}
+		formulaField := err == nil && f.Formula != nil && stored >= 0
+		if formulaField {
+			// A live formula field is a stored definition: there is no column to drop.
+			err = errors.New("formula field")
+		}
 		if err == nil {
 			if !strings.HasSuffix(f.Name, "__c") {
 				return failure(c, "only custom fields can be deleted")
@@ -70,6 +75,11 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, deleteProblem(err))
 			}
 			s.Stored = slices.Delete(s.Stored, stored, stored+1)
+			for i := range s.Objects {
+				if formulaField && s.Objects[i].Name == obj {
+					s.Objects[i].Fields = slices.DeleteFunc(slices.Clone(s.Objects[i].Fields), func(f metadata.Field) bool { return f.Name == name })
+				}
+			}
 			remove = func(ctx context.Context, tx pgx.Tx) error {
 				_, err := tx.Exec(ctx, "delete from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and api_name=$3 and not active", s.Tenant, o.ID, name)
 				return err

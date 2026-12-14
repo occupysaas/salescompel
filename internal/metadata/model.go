@@ -66,6 +66,10 @@ type Field struct {
 	Options            Options         `json:"-"`
 	Column             string          `json:"-"`
 	ID                 string          `json:"-"`
+	// CalculatedFormula is a formula field's source, as describe reports it.
+	// Formula is set for a live formula field (formula_fields.go).
+	CalculatedFormula *string      `json:"calculatedFormula,omitempty"`
+	Formula           *FormulaSpec `json:"-"`
 }
 
 // Kind is the field's logical type.
@@ -89,6 +93,12 @@ type StoredField struct {
 	Name   string `json:"name"`
 	Label  string `json:"label"`
 	Kind   string `json:"type"`
+	// Reason says why a formula field is not calculated. Live marks one that
+	// is: it is also in its object's Fields. Definition is a formula field's
+	// stored source.
+	Reason     string `json:"reason,omitempty"`
+	Live       bool   `json:"-"`
+	Definition []byte `json:"-"`
 }
 
 // ChildRelationship is one parent-to-child relationship, surfaced in describe.

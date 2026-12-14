@@ -14507,7 +14507,11 @@ components:
         autoNumber:
           type: boolean
         calculated:
-          const: false
+          type: boolean
+        calculatedFormula:
+          description: "A formula field's formula. Present only on a calculated field."
+          type: string
+          maxLength: 3900
         defaultValue:
           anyOf:
             - type: boolean
@@ -14631,6 +14635,9 @@ components:
                   - EncryptedText
                   - Geolocation
                   - RichTextArea
+              reason:
+                description: Why a formula field is not calculated.
+                type: string
     ObjectDescribe:
       description: Object and field write flags reflect the current user's permissions.
       type: object

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
 	"strings"
 )
 
@@ -102,8 +103,14 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		var head struct{ Label string }
 		json.Unmarshal(source, &head)
 		sf.Label = head.Label
+		if sf.Kind == string(fieldtype.Formula) {
+			sf.Definition = source
+		}
 		out.Stored = append(out.Stored, sf)
 	}
 	addRecentViews(&out)
-	return out, stored.Err()
+	if e = stored.Err(); e == nil && LiveFormulas != nil {
+		LiveFormulas(&out)
+	}
+	return out, e
 }
