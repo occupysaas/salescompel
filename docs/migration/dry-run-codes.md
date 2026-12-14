@@ -224,11 +224,18 @@ A custom field has a formula.
 
 ## rollup-not-live
 
-A custom field is a roll-up summary.
+A custom field is a roll-up summary that SalesCompel cannot calculate yet. SalesCompel calculates a `COUNT`, `SUM`, `MIN` or `MAX` over the rows of a custom detail object; a supported roll-up shows as applied and raises no item. The message names the reason a definition is kept instead:
 
-**After a load:** The definition is stored but the total is never calculated. This is a blocker.
+- the detail object is a standard object;
+- the summarized field or a filter field is itself a formula or a roll-up;
+- a filter uses a relative date (such as `LAST_N_DAYS:30`) or compares with another field;
+- a price book entry cascade can delete the detail rows.
 
-**To remove it:** Calculate the total outside SalesCompel, or accept that it is missing.
+A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-invalid` instead.
+
+**After a load:** The definition is stored but the total is never calculated. This is a blocker. The data column, if any, shows as `computed-value-dropped`.
+
+**To remove it:** Change the definition so none of the reasons applies (for example, summarize a plain field or use a fixed date in the filter), calculate the total outside SalesCompel, or accept that it is missing.
 
 ## field-type-stored
 
