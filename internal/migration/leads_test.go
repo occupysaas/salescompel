@@ -65,7 +65,7 @@ func TestLeadsUpgrade(t *testing.T) {
 	var rest, added []string
 	for _, line := range profileGrants(t, p, "leads-old", "Standard User") {
 		addedGrant := strings.HasPrefix(line, "field Opportunity.Pricebook2Id ") || strings.HasPrefix(line, "field Opportunity.CampaignId ") || strings.HasPrefix(line, "field Opportunity.SyncedQuoteId ") || strings.HasPrefix(line, "field Account.ParentId ")
-		for _, o := range []string{"Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "Campaign", "CampaignMember", "CampaignMemberStatus", "Quote", "QuoteLineItem", "Task", "Event", "Note"} {
+		for _, o := range []string{"Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "Campaign", "CampaignMember", "CampaignMemberStatus", "Quote", "QuoteLineItem", "Task", "Event", "Note", "EmailMessage", "EmailMessageRelation"} {
 			addedGrant = addedGrant || strings.HasPrefix(line, "object "+o+" ") || strings.HasPrefix(line, "field "+o+".")
 		}
 		if addedGrant {
