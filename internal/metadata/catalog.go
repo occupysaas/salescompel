@@ -104,5 +104,9 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		sf.Label = head.Label
 		out.Stored = append(out.Stored, sf)
 	}
-	return out, stored.Err()
+	if e = stored.Err(); e != nil {
+		return out, e
+	}
+	indexRollups(&out)
+	return out, nil
 }
