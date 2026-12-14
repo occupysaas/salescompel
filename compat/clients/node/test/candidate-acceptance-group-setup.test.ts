@@ -42,6 +42,10 @@ test("browser group plus setup provisions journaled fixtures without schema asse
   ]);
   assert.equal(c.env.CANDIDATE_CUSTOM_OBJECT, "P27_aaaaaaaaaaaa__c");
   assert.equal(c.env.CANDIDATE_FIELD_TYPES_OBJECT, "P28_aaaaaaaaaaaa_Item__c");
+  assert.equal(
+    c.env.CANDIDATE_FIELD_TYPES_PARENT,
+    "P28_aaaaaaaaaaaa_Parent__c",
+  );
   const calls = (await readFile(join(scratch, "calls"), "utf8"))
     .trim()
     .split("\n");
@@ -60,6 +64,13 @@ test("browser group plus setup provisions journaled fixtures without schema asse
   assert.ok(calls.some((s) => s.includes("--name Compat_Key__c")));
   assert.ok(calls.some((s) => s.includes("--name Markup__c")));
   assert.ok(calls.some((s) => s.includes("--name Quantity__c")));
+  assert.ok(
+    calls.some(
+      (s) =>
+        s.includes("--object P28_aaaaaaaaaaaa_Parent__c") &&
+        s.includes("--definition"),
+    ),
+  );
   const journal = (
     await readFile(join(scratch, "schema-fixtures.jsonl"), "utf8")
   )
@@ -69,6 +80,14 @@ test("browser group plus setup provisions journaled fixtures without schema asse
   assert.equal(journal.length, calls.length - 1); // Currency is tenant configuration, as before.
   assert.ok(
     journal.some((e) => e.Kind === "stored" && e.Name === "Score_Formula__c"),
+  );
+  assert.ok(
+    journal.some(
+      (e) =>
+        e.Kind === "field" &&
+        e.Object === "P28_aaaaaaaaaaaa_Parent__c" &&
+        e.Name === "Children__c",
+    ),
   );
   assert.equal(c.processes.children.size, 0);
   for (const scope of ["full", "candidate-only"] as const)
