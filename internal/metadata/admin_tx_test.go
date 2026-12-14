@@ -188,6 +188,30 @@ func TestCatalogEditGuards(t *testing.T) {
 	}
 }
 
+// RecentlyViewed is a view over sc_ui with no table to alter (review of
+// #82): its schema is refused like a setup object's.
+func TestRecentlyViewedSchemaFixed(t *testing.T) {
+	p := catalogPool(t)
+	ctx := t.Context()
+	const tenant = "recentfixed"
+	seed(t, p, tenant)
+	_, created := CreateField(ctx, p, tenant, FieldInput{Object: "RecentlyViewed", Name: "Foo__c", Label: "Foo", Type: "Text", Length: 10})
+	var labels, recordType error
+	err := OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {
+		_, labels = UpdateObjectLabelsTx(ctx, tx, tenant, "RecentlyViewed", "Recent", "Recents", "")
+		_, recordType = AddRecordTypeFieldTx(ctx, tx, tenant, "RecentlyViewed")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, e := range map[string]error{"field": created, "labels": labels, "record type": recordType} {
+		if e == nil || e.Error() != "setup objects can't be changed" {
+			t.Errorf("%s: %v", name, e)
+		}
+	}
+}
+
 func TestDeleteObjectRemovesItsRecordTypes(t *testing.T) {
 	p := catalogPool(t)
 	ctx := t.Context()

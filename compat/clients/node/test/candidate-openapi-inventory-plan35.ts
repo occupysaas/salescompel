@@ -9,4 +9,10 @@ export const plan35Expected = [
     "get",
     "candidateReadRecordType",
   ],
+  // Plan 58 (the main inventory file is at the line limit).
+  [
+    "/services/data/v65.0/sobjects/{object}/listviews/recent",
+    "get",
+    "recentListViews",
+  ],
 ];

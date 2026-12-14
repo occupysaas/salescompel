@@ -167,6 +167,13 @@ func CreateStoredField(ctx context.Context, p *pgxpool.Pool, tenant, object stri
 // storage and access rules are fixed (Plan 33).
 var errSetupSchema = errors.New("setup objects can't be changed")
 
+// schemaFixed is true for the objects whose schema an admin can't change:
+// the setup objects, and RecentlyViewed, which is a view over sc_ui and has
+// no table of its own to alter.
+func schemaFixed(object string) bool {
+	return IsSetupObject(object) || strings.EqualFold(object, RecentlyViewedObject)
+}
+
 var customColumn = regexp.MustCompile(`^f_[a-f0-9]{32}$`)
 var customTable = regexp.MustCompile(`^o_[a-f0-9]{32}$`)
 

@@ -59,12 +59,13 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 			if e != nil {
 				return e
 			}
-			entries := []any{}
-			for _, v := range views {
-				entries = append(entries, listViewEntry(v))
-			}
-			out = map[string]any{"done": true, "listviews": entries, "nextRecordsUrl": nil, "size": len(entries), "sobjectType": o.Name}
+			out = listViewCollection(o.Name, views)
 			return nil
+		}
+		if len(parts) == 4 && !candidate && parts[3] == "recent" {
+			views, e := listviews.Recent(ctx, s.tx, p, o.Name)
+			out = listViewCollection(o.Name, views)
+			return e
 		}
 		v, e := listviews.Get(ctx, s.tx, p, o.Name, parts[3])
 		if e != nil {
@@ -91,6 +92,10 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 		}
 		if len(parts) != 5 || candidate && parts[4] != "soql" || !candidate && parts[4] != "describe" && parts[4] != "results" {
 			return problem(404, "NOT_FOUND", "List view not found")
+		}
+		// Opening a list view makes it recently used (D58-06).
+		if e = listviews.RecordUse(ctx, s.tx, p, v); e != nil {
+			return e
 		}
 		var override *listviews.Sort
 		if candidate && (r.URL.Query().Has("sort") || r.URL.Query().Has("direction")) {
@@ -183,6 +188,17 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 	}
 	writeJSON(w, status, out)
 }
+
+// listViewCollection is the body of the list view collection and of
+// listviews/recent.
+func listViewCollection(object string, views []listviews.View) map[string]any {
+	entries := []any{}
+	for _, v := range views {
+		entries = append(entries, listViewEntry(v))
+	}
+	return map[string]any{"done": true, "listviews": entries, "nextRecordsUrl": nil, "size": len(entries), "sobjectType": object}
+}
+
 func decodeListView(r *http.Request, v listviews.View) (listviews.View, error) {
 	// Merge PATCH fields while refusing server-owned identity and scope state.
 	// JSON decoding reuses slice capacity. Keep the stored definition intact so

@@ -10,13 +10,13 @@ import (
 // binRetention is how long a deleted row stays readable through queryAll.
 const binRetention = "15 days"
 
-// sourceFor is the base object's source: its live rows, plus the recycle bin's
+// tableSourceFor is the base object's source: its live rows, plus the recycle bin's
 // rows of the last 15 days when the query reads all rows. Setup objects have
 // no bin, so queryAll on them is the plain query. Parent paths and child
 // subqueries always read live rows (gap G30-08). spec: queryall-01
-func sourceFor(o metadata.Object, includeDeleted bool) string {
+func tableSourceFor(o metadata.Object, includeDeleted bool) string {
 	if !includeDeleted || !metadata.Recyclable(o) || o.Name == "Profile" {
-		return source(o)
+		return tableSource(o)
 	}
 	seen := map[string]bool{}
 	var cols []string
@@ -35,7 +35,9 @@ func sourceFor(o metadata.Object, includeDeleted bool) string {
 func fieldColumns(o metadata.Object) []string {
 	out := make([]string, 0, len(o.Fields))
 	for _, f := range o.Fields {
-		out = append(out, f.Column)
+		if !metadata.IsViewDateField(f.Name) { // not stored (source_views.go)
+			out = append(out, f.Column)
+		}
 	}
 	return out
 }

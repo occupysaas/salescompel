@@ -219,6 +219,12 @@ func manifest() []change {
 	}
 	sum29 := sha256.Sum256(sql29)
 	m = append(m, change{Entry{29, "account hierarchy", hex.EncodeToString(sum29[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql29)); return e }})
+	sql30, err := sources.ReadFile("migrations/0030_recently_viewed.sql")
+	if err != nil {
+		panic("migration: embedded 0030_recently_viewed.sql unreadable")
+	}
+	sum30 := sha256.Sum256(sql30)
+	m = append(m, change{Entry{30, "recently viewed", hex.EncodeToString(sum30[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql30)); return e }})
 	return m
 
 }

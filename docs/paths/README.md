@@ -72,8 +72,12 @@ Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
 lists the Go tests, CLI import steps and open questions.
 
-Plan 57 (account hierarchy, independent in track C) is implemented on branch
-`plan-57-account-hierarchy` and awaits review. Its
+Plan 58 (recently viewed, independent in track O) is implemented on branch
+`plan-58-recently-viewed` and awaits review. Its
+[compatibility record](../compat/plan-58-recently-viewed.md) holds the
+observation, decisions and gaps.
+
+Plan 57 (account hierarchy, independent in track C) merged in #81. Its
 [compatibility record](../compat/plan-57-account-hierarchy.md) holds the
 observation, decisions and gaps.
 

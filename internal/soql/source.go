@@ -7,11 +7,11 @@ import (
 	"salescompel/internal/metadata"
 )
 
-// source is what a query reads an object's rows from: its table or, for
+// tableSource is what a query reads an object's rows from: its table or, for
 // Profile, the table together with the Permissions* columns of the permission
 // set the profile owns. Those are stored only there. Profile keeps its table
 // in the catalog, because lookups to it need a foreign key target.
-func source(o metadata.Object) string {
+func tableSource(o metadata.Object) string {
 	if o.Name != "Profile" {
 		return o.TableSQL()
 	}

@@ -268,6 +268,20 @@ export async function searchFlows(
         `SELECT Id, Name FROM Account WHERE Id = '${visible}' FOR VIEW`,
       );
       assert.ok((await conn.recent()).some((row) => row.Id === visible));
+      // Plan 58: the view date, RecentlyViewed and the used list view.
+      const viewed = await conn.query<Record<string, any>>(
+        `SELECT Id, Name, Type FROM RecentlyViewed WHERE LastViewedDate != null AND Type IN ('Account') ORDER BY LastViewedDate DESC`,
+      );
+      assert.equal(viewed.records[0]?.Id, visible);
+      const dated = await conn.query<Record<string, any>>(
+        `SELECT LastViewedDate, LastReferencedDate FROM Account WHERE Id = '${visible}'`,
+      );
+      assert.ok(dated.records[0]?.LastViewedDate);
+      assert.ok(dated.records[0]?.LastReferencedDate);
+      const used = (await conn.request(
+        "/services/data/v65.0/sobjects/Account/listviews/recent",
+      )) as ViewList;
+      assert.ok(used.listviews.some((v) => v.id === view.id));
       for (const command of ["search", "quick-search", "parameterized"]) {
         const result = await python(c, conn.accessToken!, command, term, query);
         // simple-salesforce search/quick_search unwrap searchRecords.

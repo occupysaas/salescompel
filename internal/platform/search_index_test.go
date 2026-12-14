@@ -193,7 +193,7 @@ func TestSearchIndexCatalogChanges(t *testing.T) {
 	if _, e = s.pool.Exec(ctx, `INSERT INTO sc_ui.list_views(tenant_id,id,object_id,developer_name,label,visibility,filter_scope,filters,columns,sort_field,sort_direction) VALUES($1,'00B000000000000AAA',$2,'All','All','Everyone','Everything','[]','["Name"]','Name','ASC');`, p.Tenant, o.ID); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = s.pool.Exec(ctx, "INSERT INTO sc_ui.recent_views VALUES($1,'alice',$2,$3,now())", p.Tenant, o.ID, id); e != nil {
+	if _, e = s.pool.Exec(ctx, "INSERT INTO sc_ui.recent_views VALUES($1,'alice',$2,$3,now()) ON CONFLICT DO NOTHING", p.Tenant, o.ID, id); e != nil {
 		t.Fatal(e)
 	}
 	if e = metadata.DeleteObject(ctx, s.pool, p.Tenant, o.Name); e != nil {

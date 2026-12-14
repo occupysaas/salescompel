@@ -225,3 +225,15 @@ func TestPlanThreeObjectCycleDefersOne(t *testing.T) {
 		}
 	}
 }
+
+// RecentlyViewed is the running user's list, not data: a plan never loads it
+// (review of #82).
+func TestPlanSkipsRecentlyViewed(t *testing.T) {
+	p, err := BuildPlan(snap(obj("Account"), obj("RecentlyViewed")), []string{"Account", "RecentlyViewed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(p); len(got) != 1 || got[0] != "Account" {
+		t.Fatalf("plan %v", got)
+	}
+}

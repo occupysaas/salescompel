@@ -121,7 +121,7 @@ func (c *compiler) compile(b *Bound) (*Plan, error) {
 		selParts = append(selParts, root+".id")
 	}
 
-	from := sourceFor(b.Object, b.IncludeDeleted) + " " + root
+	from := c.sourceFor(b.Object, b.IncludeDeleted) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}
@@ -269,7 +269,7 @@ func compileChildPlan(child BoundChild, parentIDs []string) (*childPlan, error) 
 	baseParts := append([]string{ref + " AS __parent_id"}, parts...)
 	baseParts = append(baseParts, "ROW_NUMBER() OVER (PARTITION BY "+ref+" ORDER BY "+order+") AS __child_rank")
 
-	from := sourceFor(b.Object, b.IncludeDeleted) + " " + root
+	from := c.sourceFor(b.Object, b.IncludeDeleted) + " " + root
 	for _, js := range c.joins {
 		from += " LEFT JOIN " + js.table + " " + js.alias + " ON " + js.on
 	}
@@ -449,7 +449,7 @@ func (c *compiler) ensureJoin(root string, path []PathStep) (string, error) {
 			table = "LATERAL " + c.polySource(step.Via, root+".tenant_id", prev+"."+refCol)
 			on = "TRUE" // each branch holds the condition
 		} else {
-			table = source(step.Object)
+			table = c.source(step.Object)
 			on += c.shareAnd(alias, step.Object)
 		}
 		c.joins = append(c.joins, joinSpec{alias: alias, table: table, on: on})
