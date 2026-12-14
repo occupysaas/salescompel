@@ -74,8 +74,8 @@ function build(extraAccount) {
     ],
   );
 
-  // Accounts: Account has no ParentId in SalesCompel, so the hierarchy
-  // below is built with Campaign.ParentId.
+  // Accounts are flat here; the hierarchy below is built with
+  // Campaign.ParentId. (The fixture predates Account.ParentId, Plan 57.)
   const accounts = [];
   const accountCount = 40 + (extraAccount ? 1 : 0);
   for (let i = 1; i <= accountCount; i++) {
@@ -265,8 +265,9 @@ mkdirSync(join(refusals, "invalid"), { recursive: true });
 mkdirSync(join(refusals, "blocked"), { recursive: true });
 // An unbalanced quote makes the CSV unreadable: verdict invalid, exit 3.
 writeFileSync(join(refusals, "invalid", "Account.csv"), 'Id,Name\n' + id18("001", "RF", 1) + ',"Unclosed\n');
-// Account has no ParentId in SalesCompel: a blocker, exit 2.
+// Account has no TickerSymbol in SalesCompel: a blocker, exit 2. (It was
+// ParentId until Plan 57 added the account hierarchy.)
 writeFileSync(
   join(refusals, "blocked", "Account.csv"),
-  csv(["Id", "Name", "ParentId"], [[id18("001", "RF", 2), "Blocked Account", ""]]),
+  csv(["Id", "Name", "TickerSymbol"], [[id18("001", "RF", 2), "Blocked Account", "BLK"]]),
 );

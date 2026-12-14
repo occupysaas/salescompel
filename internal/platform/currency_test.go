@@ -161,6 +161,19 @@ func TestRecordCurrencyRules(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	// Objects with a write hook take the default too.
+	for object, data := range map[string]map[string]any{
+		"Campaign":    {"Name": "Default currency"},
+		"Opportunity": {"Name": "Default currency", "StageName": "Prospecting", "CloseDate": "2026-12-31"},
+	} {
+		id, e := s.Create(ctx, a, object, data)
+		if e != nil {
+			t.Fatal(object, e)
+		}
+		if row, _ := s.Read(ctx, a, object, id, "CurrencyIsoCode"); row["CurrencyIsoCode"] != "USD" {
+			t.Fatal(object, "default currency:", row)
+		}
+	}
 	if row, _ := s.Read(ctx, a, "Account", plain, "CurrencyIsoCode"); row["CurrencyIsoCode"] != "USD" {
 		t.Fatal("default currency:", row)
 	}
