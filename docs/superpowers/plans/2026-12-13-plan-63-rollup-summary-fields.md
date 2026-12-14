@@ -46,6 +46,7 @@
 26. **The job retries passing errors.** A batch that fails with SQLSTATE `40P01`, `40001` or `55P03` rolls back and is tried again, as Bulk ingest does. Only other errors mark the job `Failed`. `Done` job rows are deleted after 30 days, beside the `metadata_jobs` cleanup.
 27. **The Node OpenAPI contract registers the endpoint.** The spec names only `api/candidate-openapi.yaml`. The Node contract refuses an unregistered candidate path, so Task 12 adds `compat/clients/node/src/candidate-openapi-rollups.ts` and an inventory file, as Plan 62 did.
 28. **Migration number and the job's field key (implementation).** Upstream took 0029 and 0030 while this plan was in progress, so the migration is `0031_rollup_jobs.sql`, manifest entry `{31, "roll-up jobs"}`; where Task 4 says 0029 it means this. The job names its field by `(tenant_id, field_id)`, so the database keeps a job in its field's tenant: foreign key checks and cascades pass row-level security, and a key on `id` alone would let a job point at another tenant's field. The migration adds `UNIQUE (tenant_id, id)` to `sc_catalog.fields` for that key.
+29. **A load's derived phase runs an object's own arm before its roll-ups** (implementation of Task 8). The Quote arm (`lockQuote`) locks the quote's opportunity before the quote; roll-ups first would lock the quote first, against every quote-line writer. The Campaign and Opportunity arms lock the same rows at the same strength, so the roll-up step after them waits for nothing. `TestRollupLoadQuoteLockOrder` pins it.
 
 ## Global Constraints
 
@@ -64,6 +65,8 @@
     - a root's master that is also a cascaded row's second master;
     - a junction's master that carries no roll-up over the junction: deleting it locks it `FOR UPDATE` at its sorted place among the surviving masters, while a junction writer locks only the roll-up master and then takes `KEY SHARE` on the other at its `INSERT` (risk review of Task 7);
     - standard parents a delete hook locks after the lock step (`accountBeforeDelete` locks opportunities).
+    - an undelete: its roll-up step (departure 10) runs after `applyLinks` updates live rows, after the restore's opportunity locks and after the opportunity and quote work, so it can lock a master after one of that master's rows (risk review of Task 8).
+    - a load's derived phase on Campaign masters: the Campaign arm (`recountCampaigns`) locks the campaigns in collation order (`ORDER BY id`), not byte order, before the roll-up step; a job batch on the same campaigns locks in byte order (risk review of Task 8).
   - A 409 `UNABLE_TO_LOCK_ROW` can come without a real conflict: the upsert recheck and the delete's changed-row checks also fire for a row that only arrived during the window between the unlocked read and the locks. The caller may retry. G63-10 says so too.
 - **The new endpoint** goes into `api/candidate-openapi.yaml` with `x-source: candidate`, and it is registered in the Node contract (`compat/clients/node/src/candidate-openapi-rollups.ts`, wired into `candidate-openapi-operations.ts` and `operationPolicy` in `candidate-openapi-shell.ts`), as Plan 62's endpoints are.
 - **UI text** goes into all five catalogs under `locales/messages/` (`en_US`, `de`, `fr`, `pt_BR`, `iw`). Web work follows [docs/ui-ux.md](../../ui-ux.md); text uses `{{ }}`, never `v-html`.
@@ -388,7 +391,7 @@ Safety-critical: yes (`internal/records`).
 
 **Files:**
 - Create: `internal/records/rollup_restore.go`, test `internal/records/rollup_restore_test.go`
-- Modify: `internal/records/undelete_hooks.go` (`runUndeletes` calls the step before `recountCampaigns`), `internal/records/load_derived.go` (`recomputeDerived` calculates generic roll-ups first; an object with roll-ups and no arm returns nil instead of `INVALID_TYPE`), `internal/records/load_mode.go` (comment: the roll-up step is not a hook and its load behaviour is "deferred")
+- Modify: `internal/records/undelete_hooks.go` (`runUndeletes` calls the step before `recountCampaigns`), `internal/records/load_derived.go` (`recomputeDerived` calculates generic roll-ups after the object's own arm, departure 29; an object with roll-ups and no arm returns nil instead of `INVALID_TYPE`), `internal/records/load_mode.go` (comment: the roll-up step is not a hook and its load behaviour is "deferred")
 
 **Interfaces:**
 - Produces:
@@ -408,6 +411,7 @@ Safety-critical: yes (`internal/records`).
   - `TestRollupUndeleteMasterStaleBinCopy` (Review Focus 3): delete a master with details, create a count roll-up on its object, restore: the value is the count, not null.
   - `TestRollupLoadDefers`: load-mode detail inserts record the masters in `DeferredTouches` and take no master lock; `RecomputeDerived` sets the values; a missing master is skipped.
   - `TestRollupLoadOpportunityMaster`: a custom detail of Opportunity; `RecomputeDerived("Opportunity", …)` sets the roll-up and still runs the opportunity's own arm.
+  - Added while implementing: `TestRollupUndeleteJunction` (restoring a junction master recalculates the surviving second master), `TestRollupLoadInvalidType` (an object with neither roll-ups nor an arm stays `INVALID_TYPE`), `TestRollupLoadQuoteLockOrder` (departure 29).
 - [ ] **Step 2:** Run `go test -p 1 ./internal/records -run 'RollupUndelete|RollupLoad' -count=1`. Expected: FAIL. Implement.
 - [ ] **Step 3:** Run it again, then `go test -p 1 ./internal/records -run 'Undelete|Load|EveryDeleteHookHasUndelete' -count=1` and `go test -p 1 ./internal/load -run Derived -count=1`. Expected: PASS.
 - [ ] **Step 4:** Commit: `records: roll-ups on undelete and in load mode`.
