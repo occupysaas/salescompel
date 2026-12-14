@@ -213,9 +213,13 @@ counters are. Upgrade test as every migration.
   `EmailMessageRelation.RelationId` is cleared.
 - Delete of the `RelatedToId` record deletes the `EmailMessage`, into the
   recycle bin with it.
-- Lock order: Plan 40's table gains `EmailMessage` before its Task. The
-  builder extends the lock-order tests for Contact delete against a logged
-  email.
+- Lock order: Plan 40's table gains the email objects with the Task locked
+  before the `EmailMessage`. (The first draft said the reverse; tests
+  reproduced deadlocks with it, see the compat record's "Locking".) An
+  `EmailMessage` delete locks its `RelatedToId` record `FOR KEY SHARE`, then
+  its Task, then itself. A Contact or Lead delete takes the person's Events
+  and Tasks and no email lock. The builder extends the lock-order tests for
+  Contact delete against a logged email.
 
 ### Access
 
