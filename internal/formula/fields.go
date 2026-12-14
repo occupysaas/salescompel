@@ -1,9 +1,9 @@
 package formula
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"encoding/xml"
-	"crypto/sha256"
 	"slices"
 	"strconv"
 	"strings"
