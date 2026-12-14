@@ -111,13 +111,18 @@ func collectCampaigns(ctx context.Context, db database, p Principal, sql string,
 	return nil
 }
 
-func init() { registerHook("Account", Hook{BeforeDelete: accountBeforeDelete, Load: LoadKeep}) }
+func init() {
+	registerHook("Account", Hook{Before: accountTree.before, BeforeDelete: accountBeforeDelete, Load: LoadKeep})
+}
 
 // accountBeforeDelete refuses to delete an Account with a closed-won
 // Opportunity (D30-12). It locks the Account and its Opportunities first, in
 // the order the cascade locks them, so none can be won while it decides.
 // SalesCompel has no Case or Contract object, so their blockers do not apply.
 func accountBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
+	if err := accountTree.beforeDelete(ctx, db, p, id); err != nil {
+		return err
+	}
 	var name *string
 	if err := db.QueryRow(ctx, "SELECT name FROM public.accounts WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&name); err != nil {
 		return dbError(err)

@@ -41,6 +41,21 @@ func UserCurrency(p Principal) metadata.Currency {
 	return c
 }
 
+// defaultCurrency gives a new record the running user's currency when the
+// caller sent none and the object doesn't take its parent's. Both create
+// paths call it before validating, since the field is required.
+func defaultCurrency(p Principal, o Object, data map[string]any) {
+	if !multiCurrency(p, o) {
+		return
+	}
+	if _, fromParent := currencyParents[o.Name]; fromParent {
+		return
+	}
+	if _, sent := data[metadata.CurrencyField]; !sent {
+		data[metadata.CurrencyField] = UserCurrency(p).Code
+	}
+}
+
 // createCurrency sets a new record's currency: the parent's for line items,
 // quotes and history (written to extra, by column), else the user's when
 // the caller sent none. Validate then checks a sent code is active.
@@ -50,9 +65,7 @@ func createCurrency(ctx context.Context, db database, p Principal, o Object, dat
 	}
 	parent, ok := currencyParents[o.Name]
 	if !ok {
-		if _, sent := data[metadata.CurrencyField]; !sent {
-			data[metadata.CurrencyField] = UserCurrency(p).Code
-		}
+		defaultCurrency(p, o, data)
 		return extra, nil
 	}
 	id, _ := data[parent.field].(string)

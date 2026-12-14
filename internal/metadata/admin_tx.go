@@ -151,7 +151,7 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	if e != nil {
 		return f, e
 	}
-	if IsSetupObject(o.Name) {
+	if schemaFixed(o.Name) {
 		return f, errSetupSchema
 	}
 	if taken, e := storedNameTaken(ctx, tx, tenant, o.ID, in.Name); e != nil || taken {
@@ -267,7 +267,7 @@ func createStoredFieldTx(ctx context.Context, tx pgx.Tx, tenant, object string, 
 	if e != nil {
 		return out, e
 	}
-	if IsSetupObject(o.Name) {
+	if schemaFixed(o.Name) {
 		return out, errSetupSchema
 	}
 	out.Object = o.Name
@@ -299,7 +299,7 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 		return e
 	}
 	o, _ := snapshot.Object(object)
-	if IsSetupObject(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
+	if schemaFixed(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
 	if e = AlterRecordColumn(ctx, tx, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
@@ -362,7 +362,7 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 }
 
 func UpdateObjectLabelsTx(ctx context.Context, tx pgx.Tx, tenant, object, label, plural, nameLabel string) (bool, error) {
-	if IsSetupObject(object) {
+	if schemaFixed(object) {
 		return false, errSetupSchema
 	}
 	if nameLabel != "" && !validLabel(nameLabel) {
@@ -396,7 +396,7 @@ func UpdateObjectLabelsTx(ctx context.Context, tx pgx.Tx, tenant, object, label,
 }
 
 func UpdateFieldLabelTx(ctx context.Context, tx pgx.Tx, tenant, object, field, label string) (bool, error) {
-	if IsSetupObject(object) {
+	if schemaFixed(object) {
 		return false, errSetupSchema
 	}
 	if !validLabel(label) {
@@ -416,7 +416,7 @@ func UpdateFieldLabelTx(ctx context.Context, tx pgx.Tx, tenant, object, field, l
 }
 
 func AddPicklistValuesTx(ctx context.Context, tx pgx.Tx, tenant, object, field string, values []PicklistValue) (int, error) {
-	if IsSetupObject(object) {
+	if schemaFixed(object) {
 		return 0, errSetupSchema
 	}
 	s, err := Load(ctx, tx, tenant)

@@ -32,7 +32,7 @@ func (c *compiler) polySource(via metadata.Field, tenant, ref string) string {
 			cols = append(cols, expr+" AS "+pgx.Identifier{f.Column}.Sanitize())
 		}
 		where := "left(" + ref + ",3)=$" + itoa(c.addArg(obj.Prefix)) + " AND t.tenant_id=" + tenant + " AND t.id=" + ref + c.shareAnd("t", obj)
-		branches = append(branches, "SELECT "+strings.Join(cols, ",")+" FROM "+source(obj)+" t WHERE "+where)
+		branches = append(branches, "SELECT "+strings.Join(cols, ",")+" FROM "+c.source(obj)+" t WHERE "+where)
 	}
 	if len(branches) == 0 {
 		cols := []string{"NULL::text AS tenant_id"}

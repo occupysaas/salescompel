@@ -269,7 +269,11 @@ async function loadRerun(
   );
   const next = await readReport(second);
   assertCleanReport(next, "second export");
-  const loaded = next.objects.filter((o) => o.loaded > 0);
+  // The records pass inserts it. Its references pass counts it again, since
+  // Account has a deferred self-reference (ParentId, Plan 57).
+  const loaded = next.objects.filter(
+    (o) => o.phase === "records" && o.loaded > 0,
+  );
   assert.deepEqual(
     loaded.map((o) => [o.object, o.loaded]),
     [["Account", 1]],

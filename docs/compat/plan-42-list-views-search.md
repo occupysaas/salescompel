@@ -284,10 +284,10 @@ and highlight syntax are accepted; their unimplemented enrichment is separate.
 | G42-21 | Single-character ? wildcard rejected | observed | Plan 42 follow-up; exact candidate error in D42-02. |
 | G42-22 | Parent lookup names not indexed on child | observed | Plan 42 follow-up. |
 | G42-23 | Extra Salesforce default list views not seeded | observed | Plan 42 follow-up; D42-05 enumerates them. |
-| G42-24 | Recently used listviews/recent absent | observed | Plan 42 follow-up; distinct from /recent records. |
-| G42-25 | Record creation does not record a view | observed | Plan 30 lifecycle follow-up. |
-| G42-26 | LastViewedDate absent | observed | Plan 30 audit-field follow-up. |
-| G42-27 | RecentlyViewed object absent | assumed | Plan 42 follow-up. |
+| G42-24 | Closed by Plan 58: `GET listviews/recent` is served ([record](plan-58-recently-viewed.md)) | — | — |
+| G42-25 | Closed by Plan 58: creating or updating a record records a view ([record](plan-58-recently-viewed.md)) | — | — |
+| G42-26 | Closed by Plan 58: `LastViewedDate` and `LastReferencedDate` are served ([record](plan-58-recently-viewed.md)) | — | — |
+| G42-27 | Closed by Plan 58: `RecentlyViewed` is served through SOQL ([record](plan-58-recently-viewed.md)) | — | — |
 | G42-28 | FOR REFERENCE and LastReferencedDate absent | assumed | Plan 30 lifecycle/audit follow-up. |
 | G42-29 | Setup objects excluded from search and /recent | observed | Plan 42 follow-up; Searchable flag deliberately limits scope. |
 | G42-30 | Numbers/dates, formulas, encrypted, long/rich text not indexed | assumed | Plan 42 follow-up; unsupported field types. |

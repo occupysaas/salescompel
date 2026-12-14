@@ -59,7 +59,8 @@ func TestListObjectsRetrieveable(t *testing.T) {
 		w.Write([]byte(`{"sobjects":[
 			{"name":"Keep","queryable":true},
 			{"name":"Explicit","queryable":true,"retrieveable":true},
-			{"name":"EntityDefinition","queryable":true,"retrieveable":false}]}`))
+			{"name":"EntityDefinition","queryable":true,"retrieveable":false},
+			{"name":"RecentlyViewed","queryable":true}]}`))
 	})
 	got, err := ListObjects(context.Background(), mustClient(t, f, "t"), nil)
 	if err != nil {
