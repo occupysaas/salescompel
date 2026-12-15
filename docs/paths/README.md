@@ -2,7 +2,7 @@
 
 Several people work on SalesCompel at once. This page splits the rest of the
 [first-release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
-(Plans 30–50), the optional Plans 51–59 and the declarative-logic Plans 60–77 into items you can claim, so two people never build the same
+(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 and the sales and cutover Plans 78–85 into items you can claim, so two people never build the same
 thing or start something before what it needs has merged.
 
 Each item has a one-page brief in this folder and an open GitHub issue labeled
@@ -10,6 +10,8 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
 ## Free today
+
+Plans 78–85 (roadmap §5 items 4 and 5: Person Accounts, email templates and deliverability, forecasting, territories; delta extraction, delta load and cutover rehearsal) were added on 2026-12-15 by maintainer decision, ahead of the first release, which they never hold up. Plans 78, 79, 81, 82 and 83 need nothing open and can start in parallel. Voting closed for scheduled roadmap items. [Design](../superpowers/specs/2026-12-15-sales-cutover-paths-design.md).
 
 Plans 60–77 (roadmap §5 items 1–3: formulas, validation rules and roll-ups; common Flow and the order of execution; the remaining declarative automation) were added on 2026-12-12 by maintainer decision, ahead of the first release. They never hold up the release. Plans 60, 63 and 66 need nothing open and can start in parallel. Escalation rules moved to roadmap item 14, because they need Case. [Design](../superpowers/specs/2026-12-12-declarative-logic-paths-design.md).
 
@@ -121,8 +123,8 @@ except for items marked *independent*.
 | W — Composite (independent) | Plan 31 Composite II and sObject Collections; Plan 51 Composite Graph and Batch; Plan 56 Composite Tree | composite and collections endpoints |
 | S — Security model | Plan 33 Users, profiles, permission sets → Plan 34 Sharing | users, permissions, access checks in every API path |
 | A — Application | Plan 36 Live application shell (maintainer-only) → Plan 42 List views and search → Plan 43 Reports and dashboards | `web/`, UI-facing APIs, search |
-| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes; Plan 57 Account hierarchy | standard sales objects and their pages |
-| D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
+| C — CRM objects (each item independent) | Plan 37 Leads and conversion; Plan 38 Opportunities; Plan 39 Products and price books; Plan 40 Activities and notes; Plan 41 Campaigns; Plan 52 Outbound email from activities; Plan 53 Quotes; Plan 57 Account hierarchy; Plan 78 Person Accounts; Plan 79 Email templates; Plan 80 Email deliverability; Plan 81 Forecasting; Plan 82 Territories | standard sales objects and their pages |
+| D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export → Plan 83 Delta extraction → Plan 84 Delta load → Plan 85 Cutover rehearsal; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
 | F — Formulas | Plan 60 Formula engine → Plan 64 Default values, globals and remaining functions; Plans 61 Formula fields, 62 Validation rules and 63 Roll-up summary fields (independent) | `internal/formula`, field reads, write-path validation, roll-ups |
 | G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage and 71 Subflows and actions (independent) | the save pipeline in `internal/records`, `internal/flow` |
@@ -179,12 +181,20 @@ except for items marked *independent*.
 | 75 Approval processes | H (independent) | 65 | [brief](plan-75-approval-processes.md) | [#123](https://github.com/occupysaas/salescompel/issues/123) |
 | 76 Lead assignment rules | H (independent) | 65 | [brief](plan-76-lead-assignment-rules.md) | [#124](https://github.com/occupysaas/salescompel/issues/124) |
 | 77 Duplicate and matching rules | H (independent) | 65 | [brief](plan-77-duplicate-rules.md) | [#125](https://github.com/occupysaas/salescompel/issues/125) |
+| 78 Person Accounts | C | — | [brief](plan-78-person-accounts.md) | [#140](https://github.com/occupysaas/salescompel/issues/140) |
+| 79 Email templates and attachments | C | 52 | [brief](plan-79-email-templates.md) | [#141](https://github.com/occupysaas/salescompel/issues/141) |
+| 80 Email deliverability and list email | C | 79 | [brief](plan-80-email-deliverability.md) | [#142](https://github.com/occupysaas/salescompel/issues/142) |
+| 81 Collaborative forecasting | C | 38 | [brief](plan-81-forecasting.md) | [#143](https://github.com/occupysaas/salescompel/issues/143) |
+| 82 Enterprise Territory Management | C | 34 | [brief](plan-82-territories.md) | [#144](https://github.com/occupysaas/salescompel/issues/144) |
+| 83 Delta extraction | D | 47 | [brief](plan-83-delta-extraction.md) | [#145](https://github.com/occupysaas/salescompel/issues/145) |
+| 84 Delta load | D | 46, 83 | [brief](plan-84-delta-load.md) | [#146](https://github.com/occupysaas/salescompel/issues/146) |
+| 85 Cutover rehearsal | D | 84 | [brief](plan-85-cutover-rehearsal.md) | [#147](https://github.com/occupysaas/salescompel/issues/147) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
-Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12. Like the optional plans, they never hold up the first release. Apex and the rest of §5 come after it.
+Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12, and Plans 78–85 are items 4 and 5, scheduled on 2026-12-15. Like the optional plans, they never hold up the first release. Apex and the rest of §5 come after it.
 
 ## Claiming
 
