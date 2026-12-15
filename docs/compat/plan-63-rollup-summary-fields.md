@@ -197,6 +197,7 @@ refused and nothing is stored (D63-14).
 | G63-19 | A load's derived phase that touches an object whose last roll-up was removed before that phase fails with `INVALID_TYPE`, on every rerun. It fails closed. | A later change to the load's derived phase. |
 | G63-20 | `schema field create` and `schema rollup recalculate` keep the CLI's 30-second limit. A longer calculation outlives the command, which says so, and the worker finishes the job. | Nothing needed unless a longer wait is asked for. |
 | G63-21 | `metadata.DecodeDefinition` still accepts `Options.Summary` on a field whose kind is not a roll-up result kind. Nothing reads it there. | A later change that refuses it, to match the strict decode elsewhere. |
+| G63-22 | A roll-up whose job ended `failed` shows its last value in the app with no note; only `calculating` shows one (`web/test/rollup-calculating.test.ts` pins it). The roll-ups endpoint reports `failed`. | A note for `failed`, with its text in every locale, in a later change. |
 
 ### G63-10: lock order and its exceptions
 

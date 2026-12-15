@@ -125,7 +125,7 @@ A roll-up SHALL be served as a field of its result's type on every read path, an
 
 ### Requirement: Deploy, retrieve, CLI and dry run
 
-Deploy and `schema field create` SHALL sort each roll-up definition into one of three outcomes. A supported definition SHALL become a live field with its job. An unsupported definition (a formula or roll-up operand, a standard detail object, a relative date filter value, a filter item with `valueField`) SHALL stay a stored artifact, with a message that gives the reason. An invalid definition SHALL fail with the check's message and store nothing. Retrieve SHALL write a live roll-up as a `Summary` custom field that deploys again without change. The dry run SHALL NOT report `rollup-not-live` for a roll-up SalesCompel calculates.
+Deploy and `schema field create` SHALL sort each roll-up definition into one of three outcomes. A supported definition SHALL become a live field with its job. An unsupported definition (a formula or roll-up operand, a standard detail object, a detail object that a price book entry cascade reaches, a relative date filter value, a filter item with `valueField`) SHALL stay a stored artifact, with a message that gives the reason. An invalid definition SHALL fail with the check's message and store nothing. Retrieve SHALL write a live roll-up as a `Summary` custom field that deploys again without change. The dry run SHALL NOT report `rollup-not-live` for a roll-up SalesCompel calculates.
 
 #### Scenario: a supported definition
 

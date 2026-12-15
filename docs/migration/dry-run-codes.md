@@ -377,7 +377,7 @@ The column is one the load sets itself or keeps as history: `Id`, the created an
 
 The column holds the value of a formula or roll-up field.
 
-**After a load:** The value is not loaded, because SalesCompel does not calculate or store it. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. The blocker is on the field's metadata item (`formula-not-live` or `rollup-not-live`).
+**After a load:** The value is not loaded. A formula, or a roll-up SalesCompel cannot calculate, has no value here; a roll-up SalesCompel calculates is recalculated from the loaded detail rows. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. Where the field is not live, the blocker is on its metadata item (`formula-not-live` or `rollup-not-live`).
 
 **To remove it:** Nothing is needed for the data. See the field's own code.
 
