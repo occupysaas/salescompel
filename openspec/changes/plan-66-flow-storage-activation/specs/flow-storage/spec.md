@@ -36,7 +36,12 @@ The support check SHALL name each element of a version the runtime can't run, wi
 
 ### Requirement: Activation and deactivation
 
-Activation and deactivation SHALL be available through the Metadata API (`status`, `FlowDefinition.activeVersionNumber`, where the definition wins) and through `candidate/flows` for users with Modify All Data. A refused activation SHALL leave the flow inactive and return the check's reasons.
+Activation and deactivation SHALL be available through the Metadata API (`status`, `FlowDefinition.activeVersionNumber`, where the definition wins) and through `candidate/flows` for users with Modify All Data. A refused activation SHALL leave the flow inactive and return the check's reasons. An activation or deactivation through `candidate/flows` SHALL be queued as a `flow-activation` job that the metadata worker runs in the owner transaction; the request SHALL wait for it and answer 503 `SERVER_UNAVAILABLE`, with nothing changed by the request itself, when the job has not finished within 30 seconds.
+
+#### Scenario: no metadata worker
+
+- **WHEN** an administrator activates a version through `candidate/flows` while no metadata worker runs
+- **THEN** the response is 503 `SERVER_UNAVAILABLE` and the flow stays inactive.
 
 #### Scenario: activation refused in the app
 
@@ -45,7 +50,7 @@ Activation and deactivation SHALL be available through the Metadata API (`status
 
 ### Requirement: Flows page in Setup
 
-The app SHALL list the flows with their active and latest versions, and show each flow's versions with their real and declared status and the reasons a version can't be activated.
+The app SHALL list the flows with their type and their active and latest versions, and show each flow's versions with their real and declared status and the reasons a version can't be activated.
 
 #### Scenario: disabled activation
 

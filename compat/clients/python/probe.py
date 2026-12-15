@@ -191,8 +191,9 @@ def main():
             }))
             return 0
         except Exception as exc:
+            # Exit 0 so the parent reads the error type, as --opportunities-query does.
             print(json.dumps({'error': type(exc).__name__}))
-            return 1
+            return 0
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

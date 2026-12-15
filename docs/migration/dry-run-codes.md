@@ -178,7 +178,7 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 The metadata holds a flow that is not active (draft, obsolete or invalid draft), or a flow definition that names no active version.
 
-The message names the flow's first parts that SalesCompel can't run yet, as for `flow-inactive`.
+For a flow, the message names its first parts that SalesCompel can't run yet, as for `flow-inactive`.
 
 **After a load:** It is stored and comes back on retrieve. It would not have run anyway. This is a warning.
 

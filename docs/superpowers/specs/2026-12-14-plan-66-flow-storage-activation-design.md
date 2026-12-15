@@ -103,11 +103,11 @@ There is one pair of functions in `internal/flow`, used by deploy and by the app
 - `Activate(tx, definition, version)` checks the version. If it is supported, it sets `active_version`. If not, it changes nothing and returns the report.
 - `Deactivate` clears `active_version`.
 
-Both run in `metadata.OwnerTx`, as validation-rule writes do (`http_validation_rules.go`). Until Plan 67 merges, `Activate` always refuses. Its success path is still covered by a test-only registry entry, so Plan 67 inherits a tested path.
+Both run in `metadata.OwnerTx`. A deploy calls them in its apply step. The app can't take the owner role in a request (the runtime login must not hold it), so `candidate/flows` queues a `flow-activation` job in `sc_setup.metadata_jobs` and the metadata worker runs `Activate` or `Deactivate` in `metadata.OwnerTx`; the request waits up to 30 seconds, as validation-rule saves do, and answers 503 on timeout (changed in Task 6, see the record, Q66-05). Until Plan 67 merges, `Activate` always refuses. Its success path is still covered by a test-only registry entry, so Plan 67 inherits a tested path.
 
 REST for the app lives under `candidate/flows`. It goes into `api/candidate-openapi.yaml` with `x-source: candidate`, like `candidate/validationRules`, and with traffic validation. It is gated on `ModifyAllData`:
 
-- `GET candidate/flows`: the definitions with their active and latest versions.
+- `GET candidate/flows`: the definitions with their active and latest versions, and the latest version's process and trigger type.
 - `GET candidate/flows/{apiName}`: one definition with all its versions, each version's real and declared status, and its check report.
 - `POST candidate/flows/{apiName}/versions/{n}/activate`: 200 with the new state, or 409 `FLOW_NOT_SUPPORTED` with the report.
 - `POST candidate/flows/{apiName}/deactivate`

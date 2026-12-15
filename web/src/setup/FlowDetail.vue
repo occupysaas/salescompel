@@ -23,7 +23,12 @@ function deployed(value: string): string {
 }
 const why = (n: number) => `${id}-v${n}-why`;
 const versionList = ref<HTMLElement>();
-const more = () => loadMore(versionList.value, { items: 'li[data-version]', button: '[data-load-more]' }, async () => state.showMore());
+// Showing more is synchronous and keeps the button, so release its focus first: loadMore then
+// moves focus to the first newly shown version (docs/ui-ux.md, "Loading").
+const more = () => loadMore(versionList.value, { items: 'li[data-version]', button: '[data-load-more]' }, async () => {
+  (document.activeElement as HTMLElement | null)?.blur();
+  state.showMore();
+});
 </script>
 <template>
   <AppModal size="full" :title="title" :busy="state.busy" :error="state.actionError" open-on-mount @close="close()">
@@ -67,7 +72,7 @@ const more = () => loadMore(versionList.value, { items: 'li[data-version]', butt
         <div v-if="state.refusal" role="alert" class="p-error refusal">
           <p>{{ t('setup.flows.refused', { number: state.refusedVersion, count: state.refusal.reasons.length }) }}</p>
           <div v-for="group in groupReasons(state.refusal.reasons)" :key="group.element" class="reason-group">
-            <h5><bdi dir="ltr">{{ group.element }}</bdi></h5>
+            <h4><bdi dir="ltr">{{ group.element }}</bdi></h4>
             <ul><li v-for="(reason, i) in group.reasons" :key="i"><strong><bdi>{{ reason.name }}</bdi></strong>{{ ' ' }}<bdi>{{ reason.message }}</bdi></li></ul>
           </div>
         </div>
@@ -86,6 +91,7 @@ const more = () => loadMore(versionList.value, { items: 'li[data-version]', butt
 .flow-versions { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
 .flow-versions > li { border-block-start: 1px solid var(--p-hair, currentColor); padding-block-start: .75rem; }
 h4, h5 { margin: 0 0 .5rem; }
+.refusal h4 { font-size: inherit; }
 .reason-group ul { margin: 0 0 .5rem; padding-inline-start: 1.25rem; }
 .refusal { padding-block: .75rem; }
 </style>

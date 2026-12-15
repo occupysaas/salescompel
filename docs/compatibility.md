@@ -154,6 +154,12 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (G62-02, G62-03, [record](compat/plan-62-validation-rules.md)).
 - Metadata API deploys and saves on the Validation Rules Setup page need the
   metadata worker running ([Deployment](deployment.md#metadata-worker)).
+- Flows deploy and retrieve with numbered versions, but no version is ever
+  active: a declared-active flow is stored inactive and its deploy carries
+  a Warning. Retrieve returns the deployed files unchanged, so they may
+  still say `Active`; Setup → Flows, `FlowDefinitionView` and
+  `FlowVersionView` show the real state. The Tooling API flow objects
+  aren't served (G6, [record](compat/plan-66-flow-storage-activation.md)).
 
 ### Migration
 
@@ -188,6 +194,13 @@ restrictions are the exception, and the first item below.
 - **Code and automation:** Apex, custom UI, flows, workflow rules,
   processes, approval processes, assignment rules, and duplicate and
   matching rules (see above).
+- **Flows:** every deployed `Flow` version and `FlowDefinition` file is
+  kept, listed in Setup → Flows and in the read-only `FlowDefinitionView`
+  and `FlowVersionView`, but nothing runs and nothing activates until the
+  flow runtime (Plan 67). The dry run names, for each flow, the parts that
+  can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
+  [`flow-stored`](migration/dry-run-codes.md#flow-stored),
+  [record](compat/plan-66-flow-storage-activation.md)).
 - **Formula fields**
   ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live)),
   roll-ups SalesCompel doesn't calculate (G63-03, G63-04, G63-09, G63-23,

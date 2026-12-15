@@ -1,10 +1,11 @@
 # Plan 66 — Flow storage, versions and activation: sources and decisions
 
-Status: 2026-12-15, Task 1 of
+Status: 2026-12-15, Task 10 of
 [Plan 66](../superpowers/plans/2026-12-14-plan-66-flow-storage-activation.md).
 Design in the
 [spec](../superpowers/specs/2026-12-14-plan-66-flow-storage-activation-design.md).
-Later tasks add the decisions, deviations, tests and counts.
+The branch `plan-66-flow-storage-activation` holds Tasks 1–9; this record
+adds the decisions, deviations, compatibility entries and tests.
 
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). The maintainer has authorized
 no Salesforce org for this plan, so nothing here is newly observed. Behavior
@@ -26,9 +27,9 @@ source was read.
 | D4 | Object Reference, `FlowVersionView` | API 46.0 and later; `describeSObjects()` and `query()` only. Fields include `DurableId`, `FlowDefinitionViewId`, `VersionNumber`, `Status` (the five values of D1), `Label`, `Description`, `ProcessType`, `RunInMode`, `ApiVersion`, `ApiVersionRuntime`. A query must filter on `DurableId` or `FlowDefinitionViewId`. | documented |
 | O1 | [Plan 47 record](plan-47-connected-extraction.md), reference org | `FlowVersionView` describes as `retrieveable: false`. An unfiltered query fails with `MALFORMED_QUERY`, "a filter on a reified column is required". | observed |
 
-Release notes: the Flow-related release notes since Plan 62 have not been
-reviewed yet; Task 1 leaves this open and the final record states the
-result.
+Release notes: the Flow-related release notes since Plan 62 have **not been
+reviewed**. This stays open for the contributor; nothing in this record
+rests on them.
 
 ## Gaps (all `assumed` until observed)
 
@@ -43,21 +44,125 @@ result.
 | G7 | A destructive bare `X` deletes the flow when no version is active; a `FlowDefinition` delete removes only its file; a definition for a missing flow is stored and its activation refused. | Destructive deploys of each. |
 | G8 | `IsActive`: the latest version runs. `IsOutOfDate`: a version runs and it is not the latest. | Query with an older version active. |
 
+Fields of D3 and D4 that describe does not list, because nothing fills them
+yet: `TriggerObjectOrEventId`, `TriggerObjectOrEventLabel`,
+`NamespacePrefix`, `ManageableState`, `IsTemplate`, `Builder` and
+`InstalledPackageName` on `FlowDefinitionView`; `ApiVersionRuntime` on
+`FlowVersionView`.
+
+## Compatibility entries
+
+There is no compatibility page for metadata types on `main` yet (Plan 50 is
+open), so the entries live here. `docs/compatibility.md` lists flows under
+"Stored, not enforced" and links this record.
+
+### `Flow`
+
+| Behavior | Mark |
+|---|---|
+| Deploys from `flows/*.flow`; a bare name addresses the latest version, `X-n` version n. | documented (D1) |
+| Unchanged bytes change nothing; changed bytes add the next version; a version is never rewritten by a bare-name deploy. | assumed (G1) |
+| `X-n` replaces an inactive version n, creates n = latest + 1, and fails the component for a higher n or an active n. | assumed (G2); "only inactive" follows D1 |
+| `<status>Active</status>` asks for activation; the support check refuses it, so the flow stays inactive and the component gets a Warning. The deploy succeeds. | assumed (Q66-03); differs from D1, where the deployed version becomes active |
+| Retrieve of `X` or `X-n` returns the deployed bytes unchanged, also when they say `Active`. | assumed (Q66-02) |
+| A destructive `X-n` deletes an inactive version; the active one is refused. | documented (D1) |
+| A destructive bare `X` deletes the flow when no version is active. | assumed (G7) |
+| `listMetadata` names one entry per flow, without a version number. | assumed (spec) |
+
+### `FlowDefinition`
+
+| Behavior | Mark |
+|---|---|
+| Deploys from `flowDefinitions/*.flowDefinition`; `*` in `package.xml`. | documented (D2) |
+| When one deploy carries a flow and its definition, `activeVersionNumber` wins over the flow's `status`; the Warning lands on the `FlowDefinition` component. | documented (D2); where the Warning lands is assumed |
+| `activeVersionNumber` 0 or absent deactivates. | assumed; settled by deploying a definition with 0 |
+| A definition for a flow without that version is stored; its activation is refused with "no such version". | assumed (G7) |
+| A destructive `FlowDefinition` removes only the stored file. | assumed (G7) |
+| Retrieve returns the deployed file unchanged; without one, a generated file whose `activeVersionNumber` is the real active version, or 0. | assumed (Q66-02 for the bytes; the generated file is our call) |
+
+### `FlowDefinitionView`
+
+| Behavior | Mark |
+|---|---|
+| Describe and query only; never created, updated, deleted or retrieved by id, on any path, also with Modify All Data. | documented (D3) |
+| Fields `DurableId`, `ApiName`, `Label`, `Description`, `ActiveVersionId`, `LatestVersionId`, `IsActive`, `IsOutOfDate`, `ProcessType`, `TriggerType`, `RecordTriggerType`, `TriggerOrder`, `VersionNumber`, `ApiVersion`. | documented (D3), a subset |
+| `ActiveVersionId` is null until a version really runs; with the empty registry of this plan it is always null. | assumed (our call, spec Anti-goals) |
+| `IsActive` and `IsOutOfDate` as in G8. | assumed (G8) |
+| Ids start with `300`. | assumed (G3) |
+| Only Modify All Data or View All Data reads it; anyone else gets `INVALID_TYPE`. | assumed (G4) |
+
+### `FlowVersionView`
+
+| Behavior | Mark |
+|---|---|
+| Describe and query only; fields `DurableId`, `FlowDefinitionViewId`, `VersionNumber`, `Status`, `Label`, `Description`, `ProcessType`, `RunInMode`, `ApiVersion`. | documented (D4), a subset |
+| A query needs a top-level `=` or `IN` filter on `DurableId` or `FlowDefinitionViewId`, else `MALFORMED_QUERY`, "a filter on a reified column is required". | documented (D4), observed (O1) |
+| Describes as `retrieveable: false`. | observed (O1) |
+| `Status` is `Active` for the running version and `Draft` for every other. | assumed (G5) |
+| Ids start with `301`; readers as for `FlowDefinitionView`. | assumed (G3, G4) |
+
+## Operator note: stored, not active
+
+Flows are stored, not run. SalesCompel keeps every deployed flow version and
+`FlowDefinition` file, but no version is active until a flow runtime can run
+it, and none can before Plan 67. A flow that was active in the source org
+arrives inactive; its deploy succeeds with a Warning that names why.
+
+Retrieve returns the deployed bytes unchanged, so a retrieved file may still
+say `<status>Active</status>` or carry an `activeVersionNumber` (Q66-02).
+That is the source org's declaration, not SalesCompel's state. The real
+state is in Setup → Flows, in `FlowDefinitionView` and `FlowVersionView`,
+and in the import dry run (`flow-inactive`, `flow-stored`).
+
+Activate and Deactivate in Setup → Flows need the metadata worker running
+([Deployment](../deployment.md#metadata-worker)); without it the request
+answers 503 after 30 seconds and changes nothing.
+
 ## Decisions for the maintainer
 
 - Q66-01: only `FlowDefinitionView` and `FlowVersionView`; the Tooling objects stay out (Director, 2026-12-14).
 - Q66-02: retrieve returns deployed `Flow` and `FlowDefinition` bytes unchanged, also when they say active and the flow does not run. The real state is in the app, the views and the dry run.
 - Q66-03: an activation refused during a deploy is a Warning on the component, not a failure, so imports succeed.
 - Q66-04: two stored `FlowDefinition` rows whose names differ only in case are one flow; the migration keeps the file deployed last and drops the older bytes, as a redeploy would. Stored `Flow` rows that differ only in case all move, numbered in deploy order (Director, 2026-12-15).
+- Q66-05 (a deviation to confirm): activation from the app runs as a metadata worker job, not in the request (see Deviations).
 
 ## Deviations from the spec
 
-- The migration defines its own id helper (`sc_setup.flow_seed_id`), because `sc_setup.new_id` is dropped by migration 0007.
-- `X-n` with n = latest + 1 creates version n, so a pre-44.0 package deploys to an empty org (G2).
-- Every refusal is decided when the deploy is validated; a refused activation is a Warning after the stored notice, also in a check-only deploy.
-- The active-version foreign key is `NOT DEFERRABLE`, `ON DELETE NO ACTION`.
-- The dry run adds the support check's reasons in a step after classification.
-- There is no compatibility page on `main` yet (Plan 50 is open); the entries for `Flow`, `FlowDefinition` and the two views live in this record.
+- The migration is `0033_flow_storage.sql`, not 0032: `main` took 0032 before the merge, so it was renumbered (`CONTRIBUTING.md`, "Migration numbers").
+- The migration defines its own id helper (`sc_setup.flow_seed_id`) and drops it at the end, because `sc_setup.new_id` is dropped by migration 0007.
+- `X-n` with n = latest + 1 creates version n, so a pre-44.0 package deploys to an empty org (G2). A higher n is refused. The upgrade test therefore uses an `X-1`/`X-2`/`X` set; the gap case (`B-2` without `B-1`) is in the migration test only.
+- Every refusal and activation outcome is decided when the deploy is validated, because apply turns only an API error on a deletion into a component failure. A refused activation is a Warning after the stored notice, also in a check-only deploy, and the outcome stays "stored".
+- Names that differ only in case are one flow (Q66-04): the migration numbers such rows in deploy order, and the latest bare spelling names the flow.
+- The active-version foreign key is `NOT DEFERRABLE`, `ON DELETE NO ACTION`, so deleting an active version fails at once.
+- Q66-05: the spec had the app's Activate and Deactivate run in `metadata.OwnerTx` in the request. The runtime login is refused at start if it holds the owner role (`checkedPool`, `internal/platform/runtime.go`), so the request can't take it. Instead `candidate/flows` checks the request read-only, queues a `flow-activation` job in `sc_setup.metadata_jobs` (migration 0033 widens the `kind` check), and the metadata worker runs `flow.Activate` or `flow.Deactivate` in `metadata.OwnerTx`. The request waits up to 30 seconds, as validation rule saves do, and answers 503 `SERVER_UNAVAILABLE` on timeout.
+- `candidate/flows` list and detail also return the latest version's `processType` and `triggerType`; the list shows the type.
+- The app drops the two views from its object catalog in one place (`web/src/app/catalog.ts`) rather than in Home, SetupHome and the report builder each, so `/o/FlowDefinitionView` shows not found.
+- The web modal fallback for `/setup/` paths pointed at validation rules; it gained a `/setup/flows` branch.
 - The support check names the flow's type as its first reason (element `processType`, name `processType/triggerType`) before the elements in document order, so a flow without elements is not activatable while its type is unsupported.
+- The dry run adds the support check's reasons in a step after classification (`flowReasons`), not in `compileRules`. It reads the flow's bytes through `metadeploy.CheckResult.Files` and names up to three reasons, then how many more.
 - Task 4's first commit also lists both types in describe and `ListMetadata` (planned for the second), so `TestDiscoveryRecordsRole` stays green at every commit; the second commit adds retrieve and generate.
 - The upgrade test compares an upgraded tenant with one written through the `internal/flow` calls the deploy's apply step makes, in the deploy's order, rather than through a whole deploy job.
+- The recycle-bin table test lists the two views as not recyclable.
+
+## Tests
+
+Go (database tests need `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and
+`TEST_IDENTITY_URL` on a throwaway PostgreSQL 17):
+
+- `internal/migration`: `TestFlowStorageMigration`, `TestFlowStorageIsolation`, `TestFlowStorageActiveVersionKey`, `TestFlowStorageJobKind`, `TestFlowStorageCaseCollisions`, `TestFlowStorageUpgradeEqualsFresh`.
+- `internal/flow`: `TestParse`, `TestParseRefuses`, `TestParseDefinitionFile`, `TestCheckEmptyRegistry`, `TestCheckPartlyRegistered`, `TestCheckUnparseable`, `TestAddVersion`, `TestDefinitionType`, `TestPutVersion`, `TestDeleteVersionsAndFiles`, `TestActivateRefused`, `TestActivateSupported`.
+- `internal/metadeploy`: `TestDeployFlowVersions`, `TestDeployFlowOrder`, `TestDeployActiveFlowStaysInactive`, `TestDeployFlowDefinitionWins`, `TestDeployDefinitionWithoutFlow`, `TestDeployReplaceActiveVersionFails`, `TestDestructiveFlow`, `TestFlowNotInRemainders`, `TestRetrieveFlowBytes`, `TestRetrieveFlowDefinitionActive`, `TestListFlows`, `TestDescribeListsFlowTypes`, `TestDeployNoLookupToFlowViews`, `TestDeployNoGrantsOnFlowViews`, `TestFlowActivationJobRefused`, `TestFlowActivationJobActivates`, `TestFlowActivationJobDeactivates`, `TestFlowActivationJobNotFound`, `TestFlowActivationNotADeploy`, `TestFlowActivationResultKindFilter`, `TestFlowActivationTenantIsolation`, `TestFlowActivationInterrupted`.
+- `internal/metadata`: `TestFlowViewObjects`, `TestFlowViewsExcluded`, `TestNoLookupToFlowViews`.
+- `internal/soql`: `TestFlowVersionViewNeedsFilter`, `TestFlowViewSources`. `internal/policy`: `TestFlowViewPolicy`. `internal/records`: `TestNoGrantsOnFlowViews`.
+- Exclusions: `TestFlowViewsNotExtracted` (extract), `TestFlowViewsNoBuiltinListViews` (listviews), `TestPlanSkipsFlowViews` (load), `TestFlowViewsNotMissingFromExport` (reconcile), `TestFlowViewsNotReportable` (reports), `TestFlowViewsNotIndexed` (search), `TestFlowViewRuleDeferred` (validation).
+- `internal/platform`: `TestFlowViewValues`, `TestFlowViewsReaders`, `TestFlowViewsTenantIsolation`, `TestFlowViewsRefuseWrites`, `TestFlowViewsNotRetrieveable`, `TestFlowViewsDescribe`, `TestFlowViewsNoSharingSettings`, `TestFlowViewsChangesEmpty`, `TestFlowViewsRecordBinUnaffected`, `TestCandidateFlowsList`, `TestCandidateFlowDetail`, `TestCandidateFlowActivateRefused`, `TestCandidateFlowActivateSupported`, `TestCandidateFlowActivateTimeout`, `TestCandidateFlowActivateJobFailed`, `TestCandidateFlowDeactivate`, `TestCandidateFlowsNeedModifyAll`, `TestCandidateFlowNotFound`, `TestOpenAPIDescribesFlows`, `TestDryRunFlows`.
+- `internal/dryrun`: `TestFlowItemNamesReasons`, `TestFlowDefinitionRules`, and `TestKnownTypesCovered` with the fixture `compat/fixtures/plan-44/types/FlowDefinition/`.
+
+Clients and browser:
+
+- Node acceptance steps (`compat/clients/node/src/candidate-flow-steps.ts`, fixtures in `compat/fixtures/plan-66/`): `flows/versions-roundtrip`, `flows/active-warning`, `flows/views`. Unit tests in `test/candidate-flow-steps.test.ts`; the describe contract in `test/flow-views-openapi.test.ts` ("flow views describe globally within the candidate contract"); the `candidate/flows` operations in `test/candidate-openapi-inventory-plan66.ts`.
+- Python probe: `probe.py --flow-views` queries `FlowDefinitionView` by API name and `FlowVersionView` filtered on `FlowDefinitionViewId`, and describes both views.
+- Playwright (CI only): "flows page journey en_US" in `web/test/flows.spec.ts`.
+- Web unit tests in `web/test/flows.test.ts`: the client calls the flow endpoints with encoded names; the list shows label, API name, type, the active version or None, and the latest; a failed list load; reasons grouped by element; the full-page detail modal; Activate disabled with its reason; Deactivate only with an active version; a refused activation shows the report; other failures and successes; 20 versions at a time with Show more; the modal falls back to the flows list. `web/test/catalog-flow-views.test.ts`: the object catalog drops both views.
+
+Acceptance and Playwright run in CI only; this record claims no result for them.

@@ -76,6 +76,15 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
+Plan 66 (flow storage, versions and activation, independent in track G) is
+implemented on branch `plan-66-flow-storage-activation` and awaits review.
+Flows deploy and retrieve with numbered versions and show their real,
+inactive state in Setup → Flows, `FlowDefinitionView`, `FlowVersionView`
+and the dry run. It frees nothing until it merges: Plan 67
+([#115](https://github.com/occupysaas/salescompel/issues/115)) needs it to
+merge and [#114](https://github.com/occupysaas/salescompel/issues/114) to
+close. [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
