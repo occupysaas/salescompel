@@ -160,47 +160,7 @@ The [Plan 16 local candidate acceptance](docs/compat/plan-16-cli-query-column-me
 
 The candidate is not production-ready or certified Salesforce-compatible. The eleven-scenario reference baseline is recorded; broader M1 obligations and the wider protocol/security/migration surfaces remain pending.
 
-## Catalog upgrades
+## Running SalesCompel
 
-Plan 27 uses explicit, forward-only migrations rather than startup catalog
-mutation. Stop old instances and back up first, then run `salescompel migrate up`
-with `MIGRATION_DATABASE_URL`. Serve uses separate record (`DATABASE_URL`) and
-identity (`AUTH_DATABASE_URL`) credentials and refuses owner privileges. Exact
-legacy catalog v1/v2/v3 layouts are adopted without rewriting business or OAuth
-state. Rollback restores the backup. See the [operator guide](docs/compat/plan-27-dynamic-schema.md#operator-setup-and-upgrade).
-
-## Metadata API worker
-
-The server accepts Metadata API deploy and retrieve requests (SOAP
-`/services/Soap/m/65.0` and REST `/services/data/v65.0/metadata/deployRequest`)
-and queues them, but it never applies a deployment: it has no owner
-credentials. Run `salescompel metadata worker` beside `salescompel serve`, with
-`MIGRATION_DATABASE_URL` set to the owner database URL. The worker listens on
-the `sc_metadata_jobs` channel, polls every second as a fallback, applies jobs
-per tenant in arrival order, and marks a job it finds left in progress as
-Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
-The Validation Rules Setup page saves through the same queue and waits for the
-worker; without one, a save answers 503 when the request runs out of time, and
-the change applies once a worker starts.
-The acceptance harness starts the worker beside the candidate server.
-
-## Behind a reverse proxy
-
-`salescompel serve` throttles sign-in and token requests by client address
-(`--auth-rate`, `--auth-burst`). Behind a reverse proxy or load balancer it
-sees only the proxy's address, so all clients share one bucket, and a few junk
-requests per second can keep every tenant from signing in. Name the proxy's
-range with `--trusted-proxy` (repeatable), for example
-`--trusted-proxy 10.0.0.5/32`: the server then takes the client from the
-proxy's `X-Forwarded-For`. The range must hold only your proxies, never
-clients, because whoever is in it chooses the address it is counted as. See
-the [operator guide](docs/compat/plan-48-security-review.md#operator-guide).
-
-## Bulk API worker
-
-`salescompel serve` runs Bulk API 2.0 workers itself: `--bulk-workers=N` sets
-how many (default 2, `0` turns them off). They use their own database pool of
-2N+2 connections. To run them in a separate process, start
-`salescompel bulk worker [--workers N]` with the same `DATABASE_URL`. Leases
-last 2 minutes on the app clock, so keep host clocks in sync. See the
-[operator guide](docs/compat/plan-32-bulk-api.md#operator-guide).
+Database setup, migrations, the server, the metadata and Bulk API workers,
+reverse proxies and upgrades are in [Deployment](docs/deployment.md).

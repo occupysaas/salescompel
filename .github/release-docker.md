@@ -39,3 +39,6 @@ the proxy's `X-Forwarded-For` header. The range must hold only your proxies,
 never clients. Without the flag the server logs one line when a request
 carries that header. See the
 [operator guide](https://github.com/@REPOSITORY@/blob/@TAG@/docs/compat/plan-48-security-review.md#operator-guide).
+
+For database setup, the metadata worker, upgrades and a production checklist, see
+[Deployment](https://github.com/@REPOSITORY@/blob/@TAG@/docs/deployment.md).
