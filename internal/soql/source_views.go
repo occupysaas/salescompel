@@ -20,6 +20,9 @@ func (c *compiler) sourceFor(o metadata.Object, includeDeleted bool) string {
 	if strings.EqualFold(o.Name, metadata.RecentlyViewedObject) {
 		return c.recentlyViewed()
 	}
+	if metadata.IsFlowView(o.Name) {
+		return flowViewSource(o.Name)
+	}
 	base := tableSourceFor(o, includeDeleted)
 	if !hasViewDates(o) {
 		return base

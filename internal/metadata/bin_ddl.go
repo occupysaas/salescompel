@@ -41,10 +41,11 @@ const binColumnsSQL = "ADD COLUMN deleted_date timestamptz NOT NULL,ADD COLUMN d
 type ColumnOp struct{ Kind, Column, Type, Constraint string }
 
 // Recyclable reports whether o is a record object: one with audit fields,
-// IsDeleted and a bin table. Setup objects are not, nor is RecentlyViewed,
-// which has no table of its own (view_dates.go).
+// IsDeleted and a bin table. Setup objects are not, nor are RecentlyViewed
+// (view_dates.go) and the flow views (flow_views.go), which have no table of
+// their own.
 func Recyclable(o Object) bool {
-	return o.Schema != SetupSchema && o.Name != RecentlyViewedObject
+	return o.Schema != SetupSchema && o.Name != RecentlyViewedObject && !IsFlowView(o.Name)
 }
 
 // BinTableSQL is the quoted name of o's bin table.

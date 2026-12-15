@@ -105,5 +105,6 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		out.Stored = append(out.Stored, sf)
 	}
 	addRecentViews(&out)
+	addFlowViews(&out)
 	return out, stored.Err()
 }

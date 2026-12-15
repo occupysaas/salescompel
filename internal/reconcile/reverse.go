@@ -116,6 +116,16 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 	})
 }
 
+// neverExported reports the catalog objects an export never holds, so their
+// absence from the input is no difference. Share rows are derived from
+// sharing rules and are neither exported nor loaded (G46-08); the export user
+// cannot list them. The recently viewed list is the running user's. The flow
+// views are metadata, not data, and FlowVersionView can't be queried without
+// a filter.
+func neverExported(obj metadata.Object) bool {
+	return !obj.Queryable || metadata.IsShareObject(obj.Name) || strings.EqualFold(obj.Name, metadata.RecentlyViewedObject) || metadata.IsFlowView(obj.Name)
+}
+
 func (s *comparison) missingObjects(ctx context.Context) error {
 	seen := map[string]bool{}
 	for name := range s.in.Objects {
@@ -128,10 +138,7 @@ func (s *comparison) missingObjects(ctx context.Context) error {
 	}
 	return s.rb.Within(ctx, s.actor, func(_ pgx.Tx, ops *records.Tx) error {
 		for _, obj := range s.cat.Objects {
-			// Share rows are derived from sharing rules and are neither exported
-			// nor loaded (G46-08); the export user cannot list them. The
-			// recently viewed list is the running user's, never exported.
-			if seen[strings.ToLower(obj.Name)] || !obj.Queryable || metadata.IsShareObject(obj.Name) || strings.EqualFold(obj.Name, metadata.RecentlyViewedObject) {
+			if seen[strings.ToLower(obj.Name)] || neverExported(obj) {
 				continue
 			}
 			err := ops.QueryEach(ctx, "SELECT Id FROM "+obj.Name+" LIMIT 1", false, 1, func(_ []soql.BoundColumn, b []map[string]any) error {

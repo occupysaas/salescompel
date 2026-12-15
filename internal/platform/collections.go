@@ -336,6 +336,9 @@ func (s *Store) collectionsRetrieve(ctx context.Context, p Principal, object str
 		return nil, problem(404, "NOT_FOUND", "Object not found")
 	}
 	object = definition.Name
+	if err := refuseRetrieve(p, object); err != nil {
+		return nil, err
+	}
 	names, err := records.SelectFields(p, object, fields)
 	if err != nil {
 		return nil, err

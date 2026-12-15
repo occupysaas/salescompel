@@ -104,6 +104,11 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
 					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}
 				}
+				if metadata.IsFlowView(obj.Name) {
+					// Plan 66: Modify All Data or View All Data reads the
+					// flow views; nobody writes them.
+					want = [4]bool{sub.admin}
+				}
 				a := p.Perms.Object(obj.Name)
 				if got := [4]bool{a.Read, a.Create, a.Edit, a.Delete}; got != want {
 					wrong = append(wrong, fmt.Sprintf("%s %s: {read,create,edit,delete} %v, want %v", sub.name, obj.Name, got, want))

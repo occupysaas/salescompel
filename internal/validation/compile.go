@@ -9,15 +9,16 @@ import (
 	"salescompel/internal/metadata"
 )
 
-// CodeSetupObject marks a rule on a setup object (User, Group, ...). Setup
-// writes don't run validation rules yet, so such a rule is stored but never
-// enforced.
+// CodeSetupObject marks a rule on a setup object (User, Group, ...) or a flow
+// view. Setup writes don't run validation rules yet, and nothing writes the
+// flow views, so such a rule is stored but never enforced.
 const CodeSetupObject = "setup-object"
 
-// Check compiles the rule and adds a deferred problem for setup objects.
+// Check compiles the rule and adds a deferred problem for setup objects and
+// the flow views.
 func Check(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem) {
 	c, problems := compile(snap, r)
-	if metadata.IsSetupObject(r.Object) {
+	if metadata.IsSetupObject(r.Object) || metadata.IsFlowView(r.Object) {
 		problems = append(problems, formula.Problem{Code: CodeSetupObject, Message: "Validation rules on setup objects aren't enforced yet.", Pos: formula.Pos{Line: 1, Col: 1}})
 	}
 	return c, problems
