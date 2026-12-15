@@ -149,6 +149,9 @@ func TestRollupClassifyUnsupported(t *testing.T) {
 	formula.Stored = []metadata.StoredField{{Object: "Item__c", Name: "F__c", Label: "F", Kind: "Formula"}}
 	stored := s
 	stored.Stored = []metadata.StoredField{{Object: "item__c", Name: "s__c", Label: "S", Kind: "RollupSummary"}}
+	kept := s
+	kept.Stored = []metadata.StoredField{{Object: "Item__c", Name: "Shift__c", Label: "Shift", Kind: "Time"},
+		{Object: "item__c", Name: "region__c", Label: "Region", Kind: "Picklist"}}
 	amount := func(object, field string) bool { return object == "Item__c" && field == "Amount__c" }
 	junction := classifyInput("count", "")
 	junction.Summary.Detail = "Line__c"
@@ -160,6 +163,7 @@ func TestRollupClassifyUnsupported(t *testing.T) {
 		calculated = "the summarized field is a formula or a roll-up"
 		relative   = "a filter uses a relative date"
 		cascade    = "a price book entry cascade can delete the detail rows"
+		storedOnly = "a filter field is kept only as a stored definition"
 	)
 	cases := []struct {
 		name     string
@@ -172,6 +176,8 @@ func TestRollupClassifyUnsupported(t *testing.T) {
 		{"calculated summarized field", s, nil, classifyInput("sum", "Calc__c"), calculated},
 		{"stored formula summarized", formula, nil, classifyInput("sum", "F__c"), calculated},
 		{"stored roll-up filter field", stored, nil, classifyInput("count", "", filterOn("S__c", "equals", "1")), "a filter field is a formula or a roll-up"},
+		{"stored time filter field", kept, nil, classifyInput("count", "", filterOn("Shift__c", "equals", "10:00:00.000Z")), storedOnly},
+		{"stored picklist filter field, other case", kept, nil, classifyInput("count", "", filterOn("Region__c", "equals", "East")), storedOnly},
 		{"bundle computes the field", s, amount, classifyInput("sum", "Amount__c"), calculated},
 		{"bundle computes the field, other case", s, amount, classifyInput("sum", "amount__c"), calculated},
 		{"today on a date", s, nil, classifyInput("count", "", filterOn("Due__c", "equals", "TODAY")), relative},

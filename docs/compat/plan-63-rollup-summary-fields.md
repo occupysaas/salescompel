@@ -168,6 +168,7 @@ dry run reports them with the code `rollup-not-live` (D63-06).
 | A cascade from `PricebookEntry` reaches the detail. | A hook's `binAlong` could delete its rows outside the root's cascade set. | departure 23 |
 | A filter value is a relative date. | A stored value cannot follow the calendar. | D63-07, G63-09 |
 | A filter item has `valueField`. | Comparing with another field is not built. | D63-14 |
+| A filter field is kept only as a stored definition (a Time field, a picklist on a global value set). | The detail table has no column for it to filter on. | G63-23 |
 
 The operation `within` is invalid, not unsupported: the definition is
 refused and nothing is stored (D63-14).
@@ -198,6 +199,7 @@ refused and nothing is stored (D63-14).
 | G63-20 | `schema field create` and `schema rollup recalculate` keep the CLI's 30-second limit. A longer calculation outlives the command, which says so, and the worker finishes the job. | Nothing needed unless a longer wait is asked for. |
 | G63-21 | `metadata.DecodeDefinition` still accepts `Options.Summary` on a field whose kind is not a roll-up result kind. Nothing reads it there. | A later change that refuses it, to match the strict decode elsewhere. |
 | G63-22 | A roll-up whose job ended `failed` shows its last value in the app with no note; only `calculating` shows one (`web/test/rollup-calculating.test.ts` pins it). The roll-ups endpoint reports `failed`. | A note for `failed`, with its text in every locale, in a later change. |
+| G63-23 | A filter on a detail field that SalesCompel keeps only as a stored definition (a Time field, a picklist on a global value set) makes the roll-up unsupported, not invalid: the reference is valid, but the detail table has no column to filter on. Assumed from the field kinds SalesCompel stores, not observed. | The filter is calculated once those field kinds are live. |
 
 ### G63-10: lock order and its exceptions
 
@@ -283,6 +285,7 @@ in CI only.
 | G63-07 detail data the caller cannot see is counted. | 5 | `TestRollupCalcHiddenFieldCounted` (a hidden field), `TestRollupCalcHiddenRowCounted` (a row hidden by sharing) |
 | G63-08 a detail write runs no rule of the master. | 6 | `TestRollupWriteSkipsMasterRule` |
 | G63-09 a relative date filter value stays stored. | 3, 14 | `TestRollupClassifyUnsupported`, `TestRollupDeployUnsupported` |
+| G63-23 a filter on a stored-only detail field stays stored. | 3 | `TestRollupClassifyUnsupported` |
 | G63-10 accepted; the lock order outside its exceptions, and `UNABLE_TO_LOCK_ROW` for a row that moved. | 5, 6, 7 | `TestRollupLockSortOrder`, `TestRollupWriteConcurrentSameMaster`, `TestRollupWriteUpsertConcurrent`, `TestRollupWriteUpsertMoved`, `TestRollupWriteReparentRace`, `TestRollupDeleteJunctionConcurrent`, `TestRollupDeleteJunctionChanged`, `TestRollupDeleteUpdateSameRow`, `TestRollupDeleteLockOrder`, `TestRollupDeleteRootMoved`, `TestRollupDeleteTwiceAtOnce`, `TestRollupDeletePlanMissingRoot` |
 | G63-12 a changed conversion rate recalculates nothing. | 6 | `TestRollupWriteCurrency` |
 | G63-13 system audit fields cannot be summarized or filtered on. | 2 | `TestRollupDefinitionChecks` (the six `IsAuditField` names) |

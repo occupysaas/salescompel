@@ -229,6 +229,7 @@ A custom field is a roll-up summary that SalesCompel cannot calculate yet. Sales
 - the detail object is a standard object;
 - the summarized field or a filter field is itself a formula or a roll-up;
 - a filter uses a relative date (such as `LAST_N_DAYS:30`) or compares with another field;
+- a filter field is kept only as a stored definition (a Time field, a picklist on a global value set);
 - a price book entry cascade can delete the detail rows.
 
 A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-invalid` instead.

@@ -99,8 +99,9 @@ func detailReason(s metadata.Snapshot, detail metadata.Object) string {
 }
 
 // operandReason reports a summarized or filter field that is itself
-// calculated (G63-03, G63-04). References that do not resolve are left to
-// the later checks.
+// calculated (G63-03, G63-04), then a filter field kept only as a stored
+// definition (G63-23). References that do not resolve are left to the later
+// checks.
 func operandReason(s metadata.Snapshot, computed Computed, detail metadata.Object, def *metadata.Summary) string {
 	if def.Field != "" {
 		if name, err := FieldRef(detail.Name, def.Field); err == nil && isComputed(s, computed, detail, name) {
@@ -112,7 +113,27 @@ func operandReason(s metadata.Snapshot, computed Computed, detail metadata.Objec
 			return "a filter field is a formula or a roll-up"
 		}
 	}
+	for _, item := range def.Filters {
+		if name, err := FieldRef(detail.Name, item.Field); err == nil && storedOnly(s, detail, name) {
+			return "a filter field is kept only as a stored definition"
+		}
+	}
 	return ""
+}
+
+// storedOnly reports whether detail's field name is not a live field but is
+// kept as a stored definition (a Time field, a picklist on a global value
+// set): a valid reference that a live roll-up has no column to filter on.
+func storedOnly(s metadata.Snapshot, detail metadata.Object, name string) bool {
+	if _, ok := fieldNamed(detail, name); ok {
+		return false
+	}
+	for _, stored := range s.Stored {
+		if strings.EqualFold(stored.Object, detail.Name) && strings.EqualFold(stored.Name, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // isComputed reports whether detail's field name is calculated in the
