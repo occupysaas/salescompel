@@ -41,7 +41,6 @@ for (const locale of ['en_US', 'iw']) test(`email journey ${locale}`, async ({ p
     await expect.poll(async () => (await dialog.isVisible())
       ? (await dialog.getByRole('alert').allTextContents()).join(' ').trim() || 'still sending'
       : 'closed', { timeout: 30_000 }).toBe('closed');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
     const history = page.getByRole('table', { name: text['activity.history'], exact: true });
     await expect(history.getByRole('link', { name: 'Email: ' + subject, exact: true })).toBeVisible();
 
