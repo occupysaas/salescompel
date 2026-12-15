@@ -119,7 +119,9 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 	n := c.Node
 	bad := ""
 	switch {
-	case in.Type != string(f.Kind()):
+	case in.Type != string(f.Kind()), f.Options.Summary != nil:
+		// A plain node over a live roll-up of the same result kind is a
+		// change of type as well: applying it would only relabel the field.
 		bad = "type"
 	case n.Child("length") != nil && in.Length != f.Length:
 		bad = "length"

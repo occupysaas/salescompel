@@ -304,6 +304,16 @@ func TestRollupDeployRefusedChange(t *testing.T) {
 	if fl, err := f.catalog().Field("Master__c", "Plain__c"); err != nil || fl.Options.Summary != nil || fl.Calculated {
 		t.Fatalf("%+v %v", fl, err)
 	}
+	// A plain field of the roll-up's own kind over the live roll-up is a
+	// change of type too: refused, not applied as a new label.
+	plain := "<fields>" + rdEl("fullName", "Total__c") + rdEl("label", "Renamed") + rdEl("type", "Number") + "<precision>18</precision><scale>2</scale></fields>"
+	m = f.rdRefused(plain, "Total__c")
+	if m.Problem != "SalesCompel cannot change type on an existing field yet" {
+		t.Fatal(m.Problem)
+	}
+	if fl := f.rdLive("Master__c", "Total__c"); fl.Label != "Total" || fl.Options.Summary == nil || fl.Options.Summary.Operation != "sum" {
+		t.Fatalf("%+v", fl)
+	}
 }
 
 func TestRollupDeployUnsupportedOverLive(t *testing.T) {
