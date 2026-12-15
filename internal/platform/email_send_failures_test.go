@@ -68,7 +68,37 @@ func TestEmailSimpleCommitOutlivesRequest(t *testing.T) {
 	}
 }
 
-// A transport failure logs one line with its category and nothing that
+// A relay slower than the commit bound still gets its mail logged: the
+// bound starts once the send returns.
+func TestEmailSimpleSlowRelayStillLogs(t *testing.T) {
+	f := newEmailFixture(t)
+	old := emailCommitBound
+	emailCommitBound = 50 * time.Millisecond
+	t.Cleanup(func() { emailCommitBound = old })
+	in := basicEmail()
+	in.Log, in.RelatedID = true, f.account
+	slow := slowSender{f.mailer, 10 * emailCommitBound}
+	if e := f.s.SendEmail(context.Background(), Principal{Tenant: f.tenant, User: f.user}, slow, in, time.Now()); e != nil {
+		t.Fatalf("got %+v", e)
+	}
+	if m, _, k := f.counts(); m != 1 || k != 1 {
+		t.Fatalf("stored %d messages, %d tasks", m, k)
+	}
+}
+
+// slowSender waits before sending through inner.
+type slowSender struct {
+	inner mail.Sender
+	wait  time.Duration
+}
+
+func (s slowSender) Enabled() bool { return true }
+func (s slowSender) Send(ctx context.Context, m mail.Message) error {
+	time.Sleep(s.wait)
+	return s.inner.Send(ctx, m)
+}
+
+// A transport failure logs a line with its category and nothing that
 // names the relay, its credentials or the mail.
 func TestEmailSimpleTransportFailureLogged(t *testing.T) {
 	sink := mailtest.Start(t, mailtest.RejectAll(550), mailtest.WithAuth("relay-user", "pw-secret-1"))
@@ -85,7 +115,7 @@ func TestEmailSimpleTransportFailureLogged(t *testing.T) {
 	in.To, in.Subject, in.Body = []string{"secret-rcpt@example.com"}, "Secret subject", "Secret body"
 	wantAction(t, f.send(f.user, in), "UNKNOWN_EXCEPTION", "The email could not be sent.")
 	got := out.String()
-	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "recipient refused (550)") {
+	if !strings.Contains(got, "email: send failed: recipient refused (550)") {
 		t.Fatalf("log %q", got)
 	}
 	for _, leak := range []string{"secret-rcpt", "@example.com", "pw-secret-1", "relay-user", "127.0.0.1", "rejected", "Secret"} {

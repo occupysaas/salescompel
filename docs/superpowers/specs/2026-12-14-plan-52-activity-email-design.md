@@ -102,7 +102,9 @@ candidate keeps input order (gap G52-06).
    stays open for the SMTP exchange. The exchange gives up after 30 seconds,
    but the request's 15 second bound covers the whole `emailSimple` batch,
    so it usually ends first, and the inputs after it fail as not sent and
-   uncharged. The commit runs detached from the request (10 second bound).
+   uncharged. Until the send starts the transaction ends with the
+   request; from then on it is detached, and the commit gets 10 seconds
+   from the moment the send returns.
    A commit failure after a successful send leaves sent mail unlogged; that
    is rare and reported as "The email was sent, but it could not be
    logged.", with the allowance still charged.

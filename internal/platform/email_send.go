@@ -24,9 +24,10 @@ var (
 	errEmailUnlogged = &actionError{"UNKNOWN_EXCEPTION", "The email was sent, but it could not be logged."}
 )
 
-// emailCommitBound bounds the logging transaction, which runs detached from
-// the request so a client that leaves after the send can't stop the commit.
-const emailCommitBound = 10 * time.Second
+// emailCommitBound bounds the commit after a send, which runs detached from
+// the request so a client that leaves after the send can't stop it; a
+// variable so tests can shorten it.
+var emailCommitBound = 10 * time.Second
 
 // testHookEmailSent, when set, runs in the logging transaction after a
 // successful send; an error stands for a failed commit.
@@ -58,10 +59,20 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 	if !reserved {
 		return errEmailAllowance
 	}
-	// The transaction outlives the request; the send itself still ends with
-	// the request (client gone or the request bound spent).
-	txCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), emailCommitBound)
+	// Until the send starts, the transaction ends with the request, so a
+	// lock wait stays bounded by it. From the send on it is detached: the
+	// send itself still ends with the request, and the commit after it gets
+	// emailCommitBound from the moment the send returns.
+	txCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
+	stopRequest := context.AfterFunc(ctx, cancel)
+	defer stopRequest()
+	var commitTimer *time.Timer
+	defer func() {
+		if commitTimer != nil {
+			commitTimer.Stop()
+		}
+	}()
 	sent := false
 	err = s.within(txCtx, p, func(s *Store, p Principal) error {
 		msg, err := s.emailMessage(txCtx, p, in)
@@ -73,7 +84,10 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 				return err
 			}
 		}
-		if err = sender.Send(ctx, msg); err != nil {
+		stopRequest()
+		err = sender.Send(ctx, msg)
+		commitTimer = time.AfterFunc(emailCommitBound, cancel)
+		if err != nil {
 			// Only the category: never the relay, addresses or reply text.
 			log.Printf("email: send failed: %s", mail.Category(err))
 			return errEmailNotSent
