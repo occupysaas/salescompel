@@ -2,13 +2,13 @@ import { api, ApiError, type Description, type RecordData } from '../api.ts';
 import { describe, layouts } from './metadata.ts';
 import { sections, recordId, type ViewSection } from './layout.ts';
 import { fieldPath } from './columns.ts';
-import { corporateCurrency, readableRelated, errorCode, type StoredField, type ResolvedRelatedList } from './record-data.ts';
+import { corporateCurrency, readableRelated, errorCode, type StoredField, type RollupInfo, type ResolvedRelatedList } from './record-data.ts';
 import { leadPermissionsPath, leadStatusQuery } from './lead-convert-state.ts';
 import { pathError, type LeadStatus, type Stage } from './path-state.ts';
 import { announceAction } from '../app/announcements.ts';
 export class RecordState {
   object = ''; id = ''; description: Description | null = null;
-  record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = [];
+  record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = []; calculating: string[] = [];
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
   statuses: LeadStatus[] = []; convertLeads = false; accountCreateable = false; contactCreateable = false;
   get convertedLead(): boolean { return this.object === 'Lead' && this.record.IsConverted === true; }
@@ -23,7 +23,7 @@ export class RecordState {
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
     this.viewRecorded = false;
-    this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = [];
+    this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = []; this.calculating = [];
     this.statuses = []; this.convertLeads = false; this.accountCreateable = false; this.contactCreateable = false;
     this.stages = []; this.stageError = ''; this.stageDialogOpen = false;
     this.currency = 'USD';
@@ -63,6 +63,9 @@ export class RecordState {
       await Promise.all([
         api<{ storedFields: StoredField[] }>(`candidate/sobjects/${encodeURIComponent(object)}/storedFields`)
           .then(result => { if (version === this.version) this.stored = result.storedFields; }).catch(() => {}),
+        api<{ rollups: RollupInfo[] }>(`candidate/sobjects/${encodeURIComponent(object)}/rollups`)
+          .then(result => { if (version === this.version) this.calculating = (result.rollups ?? []).filter(r => r.status === 'calculating').map(r => r.name); })
+          .catch(() => { if (version === this.version) this.calculating = []; }),
         corporateCurrency().then(currency => { if (version === this.version) this.currency = currency; }).catch(() => {}),
       ]);
     } catch (e) {

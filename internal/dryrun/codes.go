@@ -30,7 +30,7 @@ var Codes = map[string]string{
 	"validation-rule-unsupported":    "The engine cannot compile this validation rule.",
 	"validation-rule-rejects-rows":   "The validation rule refuses exported rows.",
 	"formula-not-live":               "A formula field is stored but not calculated.",
-	"rollup-not-live":                "A roll-up summary field is stored but not calculated.",
+	"rollup-not-live":                "A roll-up summary field is stored but not calculated, because SalesCompel cannot calculate this definition yet.",
 	"field-type-stored":              "This field type is stored without a column.",
 	"security-not-enforced":          "Sharing and hierarchy settings are stored but not enforced, so users see less.",
 	"login-restriction-not-enforced": "Sign-in restrictions are stored but not enforced, so users get in more broadly.",

@@ -30,6 +30,11 @@ import {
 } from "./candidate-openapi-inventory-plan62.ts";
 
 import {
+  plan63Expected,
+  plan63Sources,
+} from "./candidate-openapi-inventory-plan63.ts";
+
+import {
   plan45Expected,
   plan45Sources,
 } from "./candidate-openapi-inventory-plan45.ts";
@@ -41,6 +46,7 @@ const expected = [
   ...plan45Expected,
   ...plan51Expected,
   ...plan62Expected,
+  ...plan63Expected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
     "post",
@@ -174,6 +180,10 @@ test("candidateContractProvenance", async () => {
     }
     if (plan62Sources[path]) {
       assert.equal(d.paths[path][method]["x-source"], plan62Sources[path]);
+      continue;
+    }
+    if (plan63Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan63Sources[path]);
       continue;
     }
     if (plan51Sources[path]) {

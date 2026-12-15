@@ -86,7 +86,10 @@ The load runs in phases: `dry-run`, `metadata`, `users`, `records`,
 6. **files.** Attachment, ContentDocument, ContentVersion and
    ContentDocumentLink rows, with their file bodies.
 7. **derived.** Totals that waited for the end (campaign counts, opportunity
-   amounts, quote totals) are recomputed once per parent.
+   amounts, quote totals, roll-up summary fields) are recomputed once per
+   parent. If a roll-up was removed from an object after its rows were
+   loaded, this phase fails for that object with `INVALID_TYPE`, on every
+   rerun too; nothing is changed (G63-19 in the Plan 63 record).
 
 The load does not run triggers' side effects that a source already applied:
 no history rows, no default campaign member statuses, no quote line mirroring.

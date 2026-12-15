@@ -231,6 +231,12 @@ func manifest() []change {
 	}
 	sum31 := sha256.Sum256(sql31)
 	m = append(m, change{Entry{31, "activity email", hex.EncodeToString(sum31[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql31)); return e }})
+	sql32, err := sources.ReadFile("migrations/0032_rollup_jobs.sql")
+	if err != nil {
+		panic("migration: embedded 0032_rollup_jobs.sql unreadable")
+	}
+	sum32 := sha256.Sum256(sql32)
+	m = append(m, change{Entry{32, "roll-up jobs", hex.EncodeToString(sum32[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql32)); return e }})
 	return m
 
 }

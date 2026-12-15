@@ -142,7 +142,7 @@ func TestRunOnceRotatesTenants(t *testing.T) {
 		ids[i] = id
 	}
 	for i := 0; i < 2; i++ {
-		if ran, err := a.RunOnce(a.ctx); !ran || err != nil {
+		if ran, err := a.RunOnceDeploy(a.ctx); !ran || err != nil {
 			t.Fatal(ran, err)
 		}
 	}
@@ -150,7 +150,7 @@ func TestRunOnceRotatesTenants(t *testing.T) {
 	if err != nil || r.Status != "Succeeded" {
 		t.Fatal("tenant B starved by A", r.Status, err)
 	}
-	if ran, err := a.RunOnce(a.ctx); !ran || err != nil {
+	if ran, err := a.RunOnceDeploy(a.ctx); !ran || err != nil {
 		t.Fatal(ran, err)
 	}
 }

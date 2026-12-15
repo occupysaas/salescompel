@@ -135,7 +135,11 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 			return "", err
 		}
 	}
-	if err := checkLookups(ctx, db, p, object, data); err != nil {
+	var w *rollupWrite
+	if err = checkLookups(ctx, db, p, object, data); err == nil {
+		w, err = beginRollupInsert(ctx, db, p, o, data)
+	}
+	if err != nil {
 		return "", err
 	}
 	if metadata.Recyclable(o) {
@@ -176,11 +180,12 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	for i := range marks {
 		marks[i] = fmt.Sprintf("$%d%s", i+1, casts[i])
 	}
-	_, err = db.Exec(ctx, "INSERT INTO "+table(p, object)+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", values...)
-	if err == nil {
-		err = syncSearch(ctx, db, p, object, id)
+	if _, err = db.Exec(ctx, "INSERT INTO "+table(p, object)+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", values...); err != nil {
+		err = dbError(err)
+	} else if err = w.finish(ctx, db, p); err == nil {
+		err = dbError(syncSearch(ctx, db, p, object, id))
 	}
-	return id, dbError(err)
+	return id, err
 }
 
 func appendExtra(cols []string, values []any, casts []string, extra map[string]any) ([]string, []any, []string) {
@@ -261,7 +266,11 @@ func updateRecordFrom(ctx context.Context, db database, p Principal, object, id 
 	if err != nil {
 		return err
 	}
-	if err := updateCurrency(ctx, db, p, o, id, data); err != nil {
+	var w *rollupWrite
+	if err = updateCurrency(ctx, db, p, o, id, data); err == nil {
+		w, err = beginRollupUpdate(ctx, db, p, o, id, data)
+	}
+	if err != nil {
 		return err
 	}
 	var stamps []string
@@ -304,6 +313,9 @@ func updateRecordFrom(ctx context.Context, db database, p Principal, object, id 
 	}
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
+	}
+	if err = finishRollupUpdate(ctx, db, p, w, o, id, data); err != nil {
+		return err
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }

@@ -28,6 +28,7 @@ type Options struct {
 	Components            []string       `json:"components,omitempty"`            // compound field parts
 	Generated             bool           `json:"generated,omitempty"`             // database-computed column
 	ChildRelationshipName string         `json:"childRelationshipName,omitempty"` // parent-side name for this reference
+	Summary               *Summary       `json:"summary,omitempty"`               // roll-up summary definition (Plan 63)
 }
 
 // Field is one field definition. JSON tags are the describe wire form.
@@ -142,6 +143,11 @@ type Snapshot struct {
 	Currencies    []Currency
 	Objects       []Object
 	Stored        []StoredField
+	// rollups indexes RollupsOver by lower-cased detail name; LoadSnapshot
+	// builds it and sets rollupsIndexed. A snapshot built by hand scans; a
+	// loaded snapshot changed afterwards keeps the index of the catalog as loaded.
+	rollups        map[string][]Rollup
+	rollupsIndexed bool
 }
 
 func (o Object) TableSQL() string { return pgx.Identifier{o.Schema, o.Table}.Sanitize() }
