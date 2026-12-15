@@ -59,3 +59,5 @@ result.
 - The dry run adds the support check's reasons in a step after classification.
 - There is no compatibility page on `main` yet (Plan 50 is open); the entries for `Flow`, `FlowDefinition` and the two views live in this record.
 - The support check names the flow's type as its first reason (element `processType`, name `processType/triggerType`) before the elements in document order, so a flow without elements is not activatable while its type is unsupported.
+- Task 4's first commit also lists both types in describe and `ListMetadata` (planned for the second), so `TestDiscoveryRecordsRole` stays green at every commit; the second commit adds retrieve and generate.
+- The upgrade test compares an upgraded tenant with one written through the `internal/flow` calls the deploy's apply step makes, in the deploy's order, rather than through a whole deploy job.

@@ -1,0 +1,92 @@
+package migration
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/flow"
+)
+
+// TestFlowStorageUpgradeEqualsFresh: a tenant whose flows were stored before
+// 0032 (X-1, X-2, X and a FlowDefinition) ends up as one that deploys the
+// same files fresh, through the calls the deploy's apply step makes in its
+// order (X-n by n, then X, then the definition). Ids and times are ignored.
+func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
+	p := testPool(t)
+	ctx := t.Context()
+	if err := up(ctx, p, manifest()[:31]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p, "INSERT INTO tenants(id) VALUES('upgraded'),('fresh')")
+	files := []struct {
+		name    string
+		content []byte
+	}{{"X-1", flowStorageXML("one")}, {"X-2", flowStorageXML("two")}, {"X", []byte(flowStorageRecordTriggered)}}
+	def := []byte(`<FlowDefinition xmlns="http://soap.sforce.com/2006/04/metadata"><activeVersionNumber>3</activeVersionNumber><masterLabel>Ex</masterLabel></FlowDefinition>`)
+	// Stored as the deploy stored them before 0032: the sha256 in hex.
+	seed := func(typ, name string, content []byte) {
+		if _, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('upgraded',$1,$2,'path',$3,$4,'actor')`,
+			typ, name, content, fmt.Sprintf("%x", sha256.Sum256(content))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range files {
+		seed("Flow", f.name, f.content)
+	}
+	seed("FlowDefinition", "X", def)
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL ROLE salescompel_owner"); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id','fresh',true)"); err != nil {
+			return err
+		}
+		for _, f := range files[:2] {
+			if err := flow.PutVersion(ctx, tx, "X", int(f.name[2]-'0'), f.content, "actor"); err != nil {
+				return err
+			}
+		}
+		if _, _, err := flow.AddVersion(ctx, tx, "X", files[2].content, "actor"); err != nil {
+			return err
+		}
+		// The definition asks for version 3, which the empty registry refuses.
+		if err := flow.PutDefinitionFile(ctx, tx, "X", def); err != nil {
+			return err
+		}
+		r, err := flow.Activate(ctx, tx, "X", 3)
+		if err == nil && r.Supported {
+			err = fmt.Errorf("activated: %+v", r)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := func(tenant string) string {
+		t.Helper()
+		var s string
+		// row(...)::text keeps NULLs apart from empty and from each other;
+		// every definition of the tenant is compared, in name order.
+		err := p.QueryRow(ctx, `SELECT count(*)||' '||coalesce(string_agg(row(d.api_name,d.label,d.description,d.active_version,
+ encode(d.definition_file,'hex'),d.definition_sha256,
+ (SELECT string_agg(row(v.version_number,encode(v.content,'hex'),v.sha256,v.declared_status,v.label,v.description,v.process_type,
+   v.trigger_type,v.record_trigger_type,v.trigger_object,v.trigger_order,v.run_in_mode,v.api_version,v.deployed_by)::text,' ' ORDER BY v.version_number)
+  FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id))::text,' ' ORDER BY lower(d.api_name COLLATE "C") COLLATE "C"),'')
+ FROM sc_catalog.flow_definitions d WHERE d.tenant_id=$1`, tenant).Scan(&s)
+		if err != nil {
+			t.Fatal(tenant, err)
+		}
+		return s
+	}
+	upgraded, fresh := state("upgraded"), state("fresh")
+	if upgraded != fresh {
+		t.Fatalf("upgraded and fresh tenants differ:\nupgraded %s\nfresh    %s", upgraded, fresh)
+	}
+}

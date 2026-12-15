@@ -23,6 +23,10 @@ type Snapshot struct {
 	// storedElements holds, per Profile or PermissionSet (storedKey), the
 	// top-level elements kept in the remainder. Only Check reads it.
 	storedElements map[string][]string
+	// flows holds what validate knows of each flow (lower-case name), and
+	// flowDefinitions the flows whose definition this deploy carries.
+	flows           map[string]*flowState
+	flowDefinitions map[string]bool
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -58,6 +62,8 @@ func init() {
 	RegisterApplier("CustomField", validator(field))
 	RegisterApplier("ValidationRule", validator(validationRule))
 	RegisterApplier("RecordType", validator(recordType))
+	RegisterApplier("Flow", validator(flowVersion))
+	RegisterApplier("FlowDefinition", validator(flowDefinition))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -94,14 +100,20 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 			failures = append(failures, m)
 		}
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8}
 	rank := func(c mdapi.Component) int {
 		if n := ranks[c.Type]; n != 0 {
 			return n
 		}
-		return 7
+		return 9
 	}
-	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	// A definition sees the versions of the same deploy; X-n goes by n, then X.
+	sort.SliceStable(cs, func(i, k int) bool {
+		if cs[i].Type == "Flow" && cs[k].Type == "Flow" {
+			return flowLess(cs[i], cs[k])
+		}
+		return rank(cs[i]) < rank(cs[k])
+	})
 	return cs, failures, ""
 }
 func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {

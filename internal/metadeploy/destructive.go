@@ -18,6 +18,8 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	var guard func(context.Context, pgx.Tx, *metadata.Snapshot) error
 	var remove func(context.Context, pgx.Tx) error
 	switch c.Type {
+	case "Flow", "FlowDefinition":
+		return destructiveFlow(ctx, s, c)
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

@@ -18,6 +18,15 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		if kind == "ValidationRule" {
 			propertyQuery += " union all select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
 		}
+		switch kind {
+		case "Flow": // One entry per flow, named without a version number.
+			propertyQuery += ` union all select d.api_name,'flows/'||d.api_name||'.flow',v.deployed_by,v.deployed_at from sc_catalog.flow_definitions d
+ join lateral (select deployed_by,deployed_at from sc_catalog.flow_versions v where v.tenant_id=d.tenant_id and v.definition_id=d.id order by version_number desc limit 1) v on true
+ where d.tenant_id=$1`
+		case "FlowDefinition":
+			propertyQuery += ` union all select api_name,'flowDefinitions/'||api_name||'.flowDefinition','',created_at from sc_catalog.flow_definitions
+ where tenant_id=$1 and definition_file is not null`
+		}
 		rows, err := q.Query(ctx, propertyQuery, args...)
 		if err != nil {
 			return nil, err
