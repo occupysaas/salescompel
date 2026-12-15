@@ -35,7 +35,9 @@ Review the full-suite and archive results in Actions. Approve the
 ## Long method
 
 1. **Prepare the commit.** Use an exact version heading such as
-   `## [0.1.0]`. Include upgrade steps and user-visible changes. The
+   `## [0.1.0]`. Include upgrade steps and user-visible changes. A change
+   to anything the [stability promise](docs/stability.md) covers needs a
+   new minor version and an entry under "Upgrading". The
    release job uses this section for its notes and appends the Docker
    instructions.
 2. **Tag and advance the branch.** Use the commands above. The commit
