@@ -401,6 +401,11 @@ func TestRollupDeployInvalid(t *testing.T) {
 			`summarized field "Nope__c" is not a field of Detail__c`},
 		{"count with a field", "R3__c", rdRollup("R3__c", "Detail__c.Master__c", "count", rdSum("Detail__c.Amount__c")),
 			"a count roll-up takes no summarized field"},
+		// Deviation 32: no stored artifact without the relationship.
+		{"no foreign key", "R4__c", rdSummary("R4__c", "R4__c", rdEl("summaryOperation", "count")),
+			"summaryForeignKey must be written as the detail object and its master-detail field"},
+		{"bare foreign key", "R5__c", rdRollup("R5__c", "Master__c", "count"),
+			"summaryForeignKey must be written as the detail object and its master-detail field"},
 	}
 	for _, row := range rows {
 		m := f.rdRefused(row.xml, row.field)
