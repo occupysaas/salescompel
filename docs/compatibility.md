@@ -1,0 +1,275 @@
+# Compatibility
+
+What SalesCompel doesn't do yet comes first, so you can decide before you
+commit to it. Each line names the record that has the details. A gap ID
+such as G32-28 points to a row in that record's gap table.
+
+SalesCompel is an early `0.x` preview for new teams and simple orgs. It is
+not certified and doesn't claim 1:1 Salesforce compatibility. To see what
+your own org would lose, run the [import dry run](migration/dry-run.md): its
+report names every blocker for your data and metadata.
+
+## Not in the first release
+
+- **Apex.** Classes, triggers and tests are stored and come back on
+  retrieve, but never run. A deploy's `testLevel` is accepted and runs no
+  tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
+- **Automation.** Flow, Process Builder, Workflow Rules, approval
+  processes, assignment rules, and duplicate and matching rules are stored
+  but never run. An imported active one becomes inactive, and the dry run
+  reports it as a blocker. They're on the
+  [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
+  after the first release.
+- **Custom UI.** Lightning web components, Aura and Visualforce are stored
+  but never render ([`custom-ui-not-run`](migration/dry-run-codes.md#custom-ui-not-run)).
+- **Formula fields.** A formula field's definition is stored, but its value
+  isn't calculated ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live)).
+  Default-value formulas and global variables such as `$User` aren't
+  supported either (G62-01, [record](compat/plan-62-validation-rules.md)).
+- **Service, contract and order objects.** Case, Contract, Order, Asset
+  and the objects around them aren't modeled. Their data is reported as
+  `object-absent` by the dry run.
+- **Other APIs.** The Reports and Dashboards REST API (`/analytics`), Bulk
+  API 1.0 and the SOAP async API, and API versions other than 65.0
+  (G43-01, G32-16, G32-28; records
+  [43](compat/plan-43-reports-dashboards.md) and
+  [32](compat/plan-32-bulk-api.md)).
+- **Single sign-on.** SAML and OpenID Connect sign-in (G36-14,
+  [record](compat/plan-36-application-shell.md)).
+- **Email beyond single messages.** Templates, attachments, mass email and
+  bounce or open tracking (G52-01, G52-03, G52-09,
+  [record](compat/plan-52-activity-email.md)).
+
+## Gaps you're likely to hit
+
+### Client APIs
+
+- Only API version 65.0 is served. Pin your clients to it; `sf` defaults to
+  a later version, so pass `--api-version 65.0` (G32-28,
+  [record](compat/plan-32-bulk-api.md)).
+- Request bodies over 1 MiB are refused (G51-10,
+  [record](compat/plan-51-composite-graph-batch.md)).
+- SOQL: a parent with more than 2,000 child rows in a subquery, or a result
+  of more than 50,000 rows, fails with `QUERY_TOO_COMPLICATED` instead of
+  paging. `TYPEOF` and `FOR VIEW`, `FOR REFERENCE` and `FOR UPDATE` are
+  refused, and fiscal periods equal calendar ones
+  ([record](compat/plan-29-soql-engine.md)).
+- SOSL: `WITH DIVISION`, `WITH SNIPPET`, `toLabel()`, `FORMAT()` and the `?`
+  wildcard are refused or ignored, and accents aren't folded (G42-01 to
+  G42-21, [record](compat/plan-42-list-views-search.md)).
+- Bulk API 2.0: relationship columns by external ID aren't supported, and
+  indexed standard fields such as `Contact.Email` aren't upsert keys
+  (G32-22, G32-24). JSforce 3.11's `bulk2.query` mangles results longer
+  than one page (G32-30). See the [record](compat/plan-32-bulk-api.md).
+- Composite Batch refuses binary parts, and subrequests other than the core
+  record and query calls answer 404 (G51-03, G51-04,
+  [record](compat/plan-51-composite-graph-batch.md)).
+- Files can't be created with a multipart request; send JSON with a
+  base64 body (G45-17, [record](compat/plan-45-data-load.md)).
+- Many error messages are SalesCompel's own wording. Match on `errorCode`
+  and the HTTP status, not the text (G33-12,
+  [record](compat/plan-33-users-profiles-permissions.md)).
+
+### Data model and fields
+
+- An existing field's type, length, precision or scale can't be changed,
+  and picklist values can't be removed or renamed (G35-10,
+  [record](compat/plan-35-metadata-subset.md)).
+- Rich text, encrypted text, location and Time fields keep their
+  definition but no values ([`field-type-stored`](migration/dry-run-codes.md#field-type-stored)).
+- Record types: the app uses the master record type only, `RecordType`
+  isn't writable through the data API, and per-record-type picklist values
+  and layouts aren't applied (G36-07, G35-04, G35-05).
+- Activities: recurring events can't be created, events have no invitees,
+  and reminders never fire (G40-01 to G40-03,
+  [record](compat/plan-40-activities-notes.md)).
+- Roll-up summary fields can't use relative date filters such as `TODAY`,
+  or summarize a formula or another roll-up (G63-03, G63-04, G63-09,
+  [record](compat/plan-63-rollup-summary-fields.md)).
+- Multiple currencies: no dated exchange rates, the corporate currency
+  can't be changed, report filters don't convert, and there's no currency
+  setup page (G54-04, G54-06, G54-09, G54-14,
+  [record](compat/plan-54-multi-currency.md)).
+
+### Security and access
+
+- Only some permissions are enforced. The rest are stored and grant
+  nothing. Permission set groups, muting and licenses aren't modeled
+  (G33-02, G33-03, [record](compat/plan-33-users-profiles-permissions.md)).
+- Sharing: no queues, teams, territories, restriction rules or
+  criteria-based sharing rules, and custom objects have no manual shares.
+  Where SalesCompel can't evaluate access, it denies it (G34-05, G34-11,
+  G34-15, [record](compat/plan-34-sharing.md)).
+- A user created through the API has no password and gets no welcome email;
+  an administrator sets the password with `salescompel user set-password`
+  (G33-01, G33-11).
+- Sign-in and API throttles are kept per server process, so several server
+  processes multiply the limits (G48-03,
+  [record](compat/plan-48-security-review.md)).
+
+### Sales app
+
+- No inline editing, no layout editor in the browser, and no compact
+  layouts, quick actions or custom buttons (G36-06, G36-08, G36-09,
+  [record](compat/plan-36-application-shell.md)).
+- List views take up to 10 filters combined with AND, 15 columns and one
+  sort key, and are shared only as Private or with everyone. No charts,
+  Kanban or inline editing in lists (G42-31 to G42-35,
+  [record](compat/plan-42-list-views-search.md)).
+- Opportunity stages are a fixed list, and the forecast category follows
+  the stage (G38-01, G38-05, [record](compat/plan-38-opportunities.md)).
+- Files and notes can't be uploaded or edited in the app; it lists them
+  read-only (G45-06, [record](compat/plan-45-data-load.md)).
+- Quotes have no PDF and can't be emailed (G53-02, G53-03,
+  [record](compat/plan-53-quotes.md)).
+- The language you pick is kept in your browser, not on your user record
+  (G36-12). Translations other than English haven't been reviewed by native
+  speakers (G55-01, [record](compat/plan-55-translations.md)).
+
+### Reports and dashboards
+
+- No export to CSV or Excel, no scheduled runs and no subscriptions
+  (G43-07 to G43-09).
+- No matrix or joined reports, cross filters, bucket fields or report
+  formulas (G43-10 to G43-14).
+- Dates group by calendar quarter and year in UTC, not by fiscal period or
+  the user's time zone (G43-03, G43-04).
+- No dashboard filters or dynamic dashboards, and folders are only Private
+  or Public (G43-18, G43-19, G43-22).
+- A report with more than 2,000 groups fails and asks you to add filters
+  (G43-42).
+
+See the [record](compat/plan-43-reports-dashboards.md).
+
+### Metadata and setup
+
+- Metadata API: no quick deploy, `cancelDeploy`, `readMetadata`, the CRUD
+  calls, or REST retrieve (G35-03,
+  [record](compat/plan-35-metadata-subset.md)).
+- A deploy of Apex, Lightning web components or static resources fails to
+  parse; the import dry run handles them (G44-09,
+  [record](compat/plan-44-dry-run-report.md)).
+- Validation rules are managed by users with Modify All Data; there's no
+  Customize Application permission. Rules don't run on lead conversion
+  (G62-02, G62-03, [record](compat/plan-62-validation-rules.md)).
+- Metadata API deploys and saves on the Validation Rules Setup page need the
+  metadata worker running ([Deployment](deployment.md#metadata-worker)).
+
+### Migration
+
+- Formula values and fields without a column are dropped on import (see
+  above).
+- Connected extraction reads data through REST only, can't name fields and
+  rows hidden from the extracting user, and starts again from the
+  beginning after a failure (G47-12 to G47-14,
+  [record](compat/plan-47-connected-extraction.md)).
+- An export leaves out the recycle bin and earlier load runs. Reconcile
+  compares records and files, not permissions, sharing or reports (G46-02
+  to G46-04, [record](compat/plan-46-reconciliation-export.md)).
+
+## Stored, not enforced
+
+SalesCompel accepts these, keeps them and returns them on retrieve, so
+tools and later releases can use them, but they have no effect today.
+Where one would grant access, SalesCompel denies it instead. Sign-in
+restrictions are the exception, and the first item below.
+
+- **Sign-in restrictions:** login IP ranges, login hours, login flows and
+  session settings. Users can sign in more broadly than in Salesforce
+  ([`login-restriction-not-enforced`](migration/dry-run-codes.md#login-restriction-not-enforced)).
+- **Imported sharing:** sharing rules, roles, groups and territories from an
+  import. Users see fewer records until you set up SalesCompel's own
+  ([`security-not-enforced`](migration/dry-run-codes.md#security-not-enforced)).
+- **Permissions** that aren't enforced, such as tab settings and Apex
+  access (G33-02,
+  [`permission-stored`](migration/dry-run-codes.md#permission-stored)), the
+  Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
+  (G34-06).
+- **Code and automation:** Apex, custom UI, flows, workflow rules,
+  processes, approval processes, assignment rules, and duplicate and
+  matching rules (see above).
+- **Formula fields**
+  ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live)),
+  roll-ups SalesCompel doesn't calculate (G63-03, G63-04, G63-09, G63-23,
+  [`rollup-not-live`](migration/dry-run-codes.md#rollup-not-live)) and
+  fields without a column
+  ([`field-type-stored`](migration/dry-run-codes.md#field-type-stored)).
+- **Validation rules** that use global variables (G62-01), that sit on
+  objects SalesCompel doesn't model, such as Case (G62-19), or that sit on
+  setup objects such as User (G62-22).
+- **Record type settings:** picklist values per record type and layout
+  assignments (G35-04).
+- **Activity fields:** reminders and recurrence (G40-01, G40-03).
+- **File and email flags:** `Attachment.IsPrivate` (G45-21), sharing types
+  on file links beyond the stored value (G45-09), and `EmailMessage`
+  `IsBounced` and `IsOpened` (G52-03).
+- **Locale formatting:** a user's locale is stored, but the app doesn't
+  format numbers and dates by it (G33-07).
+- **Presentation, configuration and settings:** imported list views,
+  layouts, tabs, apps, reports, dashboards, email templates, labels,
+  translations, value sets, quick actions, paths, record types, queues and
+  `*Settings` files
+  ([`presentation-stored`](migration/dry-run-codes.md#presentation-stored),
+  [`config-stored`](migration/dry-run-codes.md#config-stored),
+  [`settings-stored`](migration/dry-run-codes.md#settings-stored), G35-08).
+- **Integrations:** custom metadata records, remote site settings, named
+  credentials, external data sources, connected apps and auth providers
+  ([`integration-not-run`](migration/dry-run-codes.md#integration-not-run)).
+
+## What works
+
+- **Sign-in and clients:** OAuth web server, JWT bearer, client credentials
+  and refresh flows, for unmodified `sf`, JSforce and simple-salesforce
+  ([record](compat/plan-26-oauth-login.md)).
+- **Records and queries:** REST CRUD and upsert, SOQL with relationships,
+  aggregates and paging, SOSL, the recycle bin, Composite, sObject
+  Collections, Tree, Graph and Batch, and Bulk API 2.0
+  ([SOQL](compat/plan-29-soql-engine.md),
+  [lifecycle](compat/plan-30-record-lifecycle.md),
+  [Collections](compat/plan-31-composite-collections.md),
+  [Bulk](compat/plan-32-bulk-api.md),
+  [Graph and Batch](compat/plan-51-composite-graph-batch.md),
+  [Tree](compat/plan-56-composite-tree.md)).
+- **Custom data:** custom objects and fields of the common types
+  ([schema](compat/plan-27-dynamic-schema.md),
+  [field types](compat/plan-28-field-types.md)), validation rules
+  ([record](compat/plan-62-validation-rules.md)) and roll-up summary fields
+  ([record](compat/plan-63-rollup-summary-fields.md)).
+- **Access:** users, profiles and permission sets, field-level security,
+  org-wide defaults, the role hierarchy and manual sharing
+  ([users](compat/plan-33-users-profiles-permissions.md),
+  [sharing](compat/plan-34-sharing.md),
+  [security review](compat/plan-48-security-review.md)).
+- **Sales app:** leads and conversion, accounts with hierarchy, contacts,
+  opportunities, products and price books, quotes, campaigns, tasks,
+  events, notes and single emails, list views, search and recently viewed,
+  reports and dashboards, multiple currencies, in English, French, German,
+  Brazilian Portuguese and Hebrew
+  ([app shell](compat/plan-36-application-shell.md),
+  [leads](compat/plan-37-leads-conversion.md),
+  [opportunities](compat/plan-38-opportunities.md),
+  [products](compat/plan-39-products-price-books.md),
+  [activities](compat/plan-40-activities-notes.md),
+  [campaigns](compat/plan-41-campaigns.md),
+  [list views](compat/plan-42-list-views-search.md),
+  [reports](compat/plan-43-reports-dashboards.md),
+  [email](compat/plan-52-activity-email.md),
+  [quotes](compat/plan-53-quotes.md),
+  [currencies](compat/plan-54-multi-currency.md),
+  [account hierarchy](compat/plan-57-account-hierarchy.md),
+  [recently viewed](compat/plan-58-recently-viewed.md),
+  [translations](compat/plan-55-translations.md)).
+- **Metadata API:** deploy and retrieve of objects, fields, layouts,
+  profiles, permission sets, record types and validation rules
+  ([record](compat/plan-35-metadata-subset.md)).
+- **Migration:** the import dry run, data and file loads, reconciliation,
+  export and connected extraction
+  ([Migrating from Salesforce](migrating-from-salesforce.md)).
+
+## Keeping this page right
+
+Every plan that closes or adds a gap updates this page in its documentation
+step. Found a gap that isn't listed? Open an
+[issue](https://github.com/occupysaas/salescompel/issues).
+
+Last reviewed 2026-12-15.

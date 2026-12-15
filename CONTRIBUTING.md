@@ -153,6 +153,10 @@ findings and commit the result before continuing.
 Implement the reviewed plan with Sol or Opus, for example using
 `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
 
+A plan that closes a gap, adds one, or leaves something stored but not
+enforced updates [docs/compatibility.md](docs/compatibility.md) in its
+documentation step, beside its own record under `docs/compat/`.
+
 ### 5. Review the implementation
 
 A strong model should review the code, but this is recommended rather than

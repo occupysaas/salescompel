@@ -69,12 +69,14 @@ it. Sign in through your browser:
 
 ```sh
 sf org login web --instance-url http://localhost:8080 --alias quickstart
-sf data query --target-org quickstart --query "SELECT Id, Name FROM Account"
+sf data query --target-org quickstart --api-version 65.0 --query "SELECT Id, Name FROM Account"
 ```
 
 No connected app is needed: SalesCompel accepts the CLI's own client ID.
+SalesCompel serves API version 65.0 only, so pass `--api-version 65.0` to
+each command, or set it once with `sf config set org-api-version=65.0`.
 Other clients, such as JSforce or simple-salesforce, connect the same way
-with `http://localhost:8080` as the instance URL.
+with `http://localhost:8080` as the instance URL and version 65.0.
 
 ## 6. Stop and reset
 
