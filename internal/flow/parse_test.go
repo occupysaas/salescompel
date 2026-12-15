@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -76,10 +77,41 @@ func TestParseDefinitionFile(t *testing.T) {
 	if d, err = ParseDefinition([]byte(`<FlowDefinition/>`)); err != nil || d.ActiveVersionNumber != nil {
 		t.Fatalf("empty: %+v, %v", d, err)
 	}
-	if _, err = ParseDefinition([]byte(`<FlowDefinition><activeVersionNumber>two</activeVersionNumber></FlowDefinition>`)); err == nil {
-		t.Fatal("a non-number activeVersionNumber parsed")
+	// A bad number is an error, but the label and description still count.
+	d, err = ParseDefinition([]byte(`<FlowDefinition><activeVersionNumber>two</activeVersionNumber><masterLabel>M</masterLabel><masterLabel>N</masterLabel></FlowDefinition>`))
+	if !errors.Is(err, ErrActiveVersionNumber) || d.Label != "M" || d.ActiveVersionNumber != nil {
+		t.Fatalf("a non-number activeVersionNumber: %+v, %v", d, err)
+	}
+	if _, err = ParseDefinition([]byte(`<FlowDefinition><activeVersionNumber>two</activeVersionNumber></FlowDefinition>junk`)); err == nil || errors.Is(err, ErrActiveVersionNumber) {
+		t.Fatalf("text after the root: %v", err)
 	}
 	if _, err = ParseDefinition([]byte(`<Flow/>`)); err == nil {
 		t.Fatal("a Flow parsed as a FlowDefinition")
+	}
+}
+
+// TestParseAsMigration: each field is the XPath string value of the first
+// element of its name, as the flow storage migration's XMLTABLE reads it
+// (internal/migration TestFlowStorageUpgradeEqualsFresh compares the two).
+func TestParseAsMigration(t *testing.T) {
+	p, err := Parse([]byte(`<Flow><label>first</label><label>second</label><description>a<b>c</b>d</description>` +
+		`<status></status><start><triggerType>RecordBeforeSave</triggerType><triggerType>x</triggerType><object>Lead</object></start>` +
+		`<start><object>Account</object></start><triggerOrder> 7` + "\n" + `</triggerOrder><triggerOrder>8</triggerOrder></Flow>`))
+	seven := 7
+	want := Parsed{Label: "first", Description: "acd", TriggerType: "RecordBeforeSave", TriggerObject: "Lead", TriggerOrder: &seven,
+		Elements: []Element{{"start", ""}, {"start", ""}}}
+	if err != nil || !reflect.DeepEqual(p, want) {
+		t.Fatalf("got %+v, %v\nwant %+v", p, err, want)
+	}
+	// triggerOrder: 1 to 9 digits between XML white space, so it fits int4.
+	for in, want := range map[string]int{"0": 0, "000000012": 12, "999999999": 999999999, "\t12\r\n ": 12, "<x>7</x>": 7} {
+		if p, err = Parse([]byte(`<Flow><triggerOrder>` + in + `</triggerOrder></Flow>`)); err != nil || p.TriggerOrder == nil || *p.TriggerOrder != want {
+			t.Errorf("triggerOrder %q: %v, %v", in, p.TriggerOrder, err)
+		}
+	}
+	for _, in := range []string{"", " ", "+7", "-7", "1 2", "1234567890", "2147483648", "7.0", "\u00a07"} {
+		if p, err = Parse([]byte(`<Flow><triggerOrder>` + in + `</triggerOrder></Flow>`)); err != nil || p.TriggerOrder != nil {
+			t.Errorf("triggerOrder %q: %v, %v", in, p.TriggerOrder, err)
+		}
 	}
 }

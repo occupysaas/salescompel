@@ -54,7 +54,13 @@ type Version struct {
 	DeployedAt                                                           time.Time
 }
 
-const definitionColumns = `d.id,d.api_name,coalesce(d.label,''),coalesce(d.description,''),d.active_version,
+// Label and Description are the definition file's, else the latest
+// version's, as FlowDefinitionView reports them.
+const definitionColumns = `d.id,d.api_name,
+ coalesce(d.label,(SELECT v.label FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id
+ ORDER BY v.version_number DESC LIMIT 1),''),
+ coalesce(d.description,(SELECT v.description FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id
+ ORDER BY v.version_number DESC LIMIT 1),''),d.active_version,
  coalesce((SELECT max(v.version_number) FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id),0),
  coalesce((SELECT v.process_type FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id
  ORDER BY v.version_number DESC LIMIT 1),''),
@@ -170,6 +176,7 @@ func AddVersion(ctx context.Context, tx pgx.Tx, apiName string, content []byte, 
 
 // PutVersion stores a deploy of X-n: n = latest + 1 creates version n (the
 // first one creates the flow), and an existing inactive n gets the new bytes.
+// Bytes equal to version n's change nothing, also when n is active.
 // Validate refuses every other case first, so here it is an error.
 func PutVersion(ctx context.Context, tx pgx.Tx, apiName string, n int, content []byte, by string) error {
 	d, err := ensureDefinition(ctx, tx, apiName)
@@ -180,6 +187,11 @@ func PutVersion(ctx context.Context, tx pgx.Tx, apiName string, n int, content [
 		return insertVersion(ctx, tx, d.ID, n, content, by)
 	}
 	if d.ActiveVersion != nil && *d.ActiveVersion == n {
+		var same bool
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sc_catalog.flow_versions WHERE tenant_id=`+tenant+`
+ AND definition_id=$1 AND version_number=$2 AND sha256=$3)`, d.ID, n, digest(content)).Scan(&same); err != nil || same {
+			return err
+		}
 		return fmt.Errorf("flow %s: version %d is active and can't be replaced", d.APIName, n)
 	}
 	p, perr := Parse(content)
@@ -276,15 +288,17 @@ func DeleteFlow(ctx context.Context, tx pgx.Tx, apiName string) error {
 }
 
 // PutDefinitionFile stores a .flowDefinition file as deployed, with its
-// masterLabel and description, creating the flow when it does not exist. It
-// never activates anything: the caller decides on activeVersionNumber.
+// masterLabel and description (also when its activeVersionNumber is no
+// number, as the migration keeps them), creating the flow when it does not
+// exist. It never activates anything: the caller decides on
+// activeVersionNumber.
 func PutDefinitionFile(ctx context.Context, tx pgx.Tx, apiName string, content []byte) error {
 	d, err := ensureDefinition(ctx, tx, apiName)
 	if err != nil {
 		return err
 	}
 	var label, description any
-	if f, err := ParseDefinition(content); err == nil {
+	if f, err := ParseDefinition(content); err == nil || errors.Is(err, ErrActiveVersionNumber) {
 		if f.Label != "" {
 			label = f.Label
 		}

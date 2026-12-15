@@ -14,7 +14,8 @@ func TestFlowViewRuleDeferred(t *testing.T) {
 	s.Objects = append(s.Objects, metadata.FlowViews("t")...)
 	for _, name := range []string{metadata.FlowDefinitionViewObject, metadata.FlowVersionViewObject} {
 		c, p := Check(s, Rule{Object: name, Name: "NoLabel", Formula: "ISBLANK(Label)", Message: "Label", Active: true})
-		if c == nil || len(p) != 1 || p[0].Code != CodeSetupObject || !DeferredFeature(p[0].Code) {
+		if c == nil || len(p) != 1 || p[0].Code != CodeSetupObject || !DeferredFeature(p[0].Code) ||
+			p[0].Message != "Validation rules on flow views never run: nothing writes these objects." {
 			t.Fatal(name, c, p)
 		}
 	}

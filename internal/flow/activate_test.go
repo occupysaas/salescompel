@@ -23,7 +23,7 @@ func TestActivateRefused(t *testing.T) {
 	if _, err = Activate(ctx, tx, "Watch", 2); !errors.Is(err, ErrNoSuchVersion) {
 		t.Fatalf("missing version: %v", err)
 	}
-	if _, err = Activate(ctx, tx, "Nobody", 1); !errors.Is(err, ErrNoSuchVersion) {
+	if _, err = Activate(ctx, tx, "Nobody", 1); !errors.Is(err, ErrNoSuchFlow) {
 		t.Fatalf("missing flow: %v", err)
 	}
 	if err = Deactivate(ctx, tx, "Nobody"); !errors.Is(err, ErrNoSuchFlow) {

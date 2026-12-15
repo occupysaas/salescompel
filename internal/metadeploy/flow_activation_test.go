@@ -98,6 +98,9 @@ func TestFlowActivationJobNotFound(t *testing.T) {
 	if r := f.runFlowJob("Nope", 0); r.Outcome != FlowNotFound {
 		t.Fatal(r)
 	}
+	if r := f.runFlowJob("Nope", 1); r.Outcome != FlowNotFound {
+		t.Fatal(r)
+	}
 	if r := f.runFlowJob("X", 9); r.Outcome != FlowVersionNotFound {
 		t.Fatal(r)
 	}
@@ -203,5 +206,32 @@ func TestFlowActivationInterrupted(t *testing.T) {
 	}
 	if f.activeVersion("X") != 0 {
 		t.Fatal("an interrupted activation changed the flow")
+	}
+}
+
+// TestFlowActivationNegativeVersion: a negative version is no version: it is
+// refused before a job is queued, and a stored job with one deactivates
+// nothing.
+func TestFlowActivationNegativeVersion(t *testing.T) {
+	f := setup(t)
+	f.twoFlowVersions()
+	if _, err := f.Pool.Exec(f.ctx, "update sc_catalog.flow_definitions set active_version=1 where tenant_id=$1 and api_name='X'", f.tenant); err != nil {
+		t.Fatal(err)
+	}
+	jobs := "select count(*) from sc_setup.metadata_jobs where tenant_id=$1 and kind='flow-activation'"
+	if _, err := SubmitFlowActivation(f.ctx, f.Pool, f.tenant, "fixture", "X", -1); !errors.Is(err, flow.ErrNoSuchVersion) || f.count(jobs) != 0 {
+		t.Fatal(err, f.count(jobs))
+	}
+	if _, err := f.Pool.Exec(f.ctx, `insert into sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status,options) values('0Afneg',$1,'flow-activation','fixture','Pending','{"apiName":"X","version":-1}')`, f.tenant); err != nil {
+		t.Fatal(err)
+	}
+	if ran, err := f.RunOnceTenant(f.ctx, f.tenant); !ran || err != nil {
+		t.Fatal(ran, err)
+	}
+	if r, err := FlowActivationResult(f.ctx, f.Pool, f.tenant, "0Afneg"); err != nil || r.Outcome != FlowVersionNotFound {
+		t.Fatal(r, err)
+	}
+	if f.activeVersion("X") != 1 {
+		t.Fatal("a negative version deactivated the flow")
 	}
 }

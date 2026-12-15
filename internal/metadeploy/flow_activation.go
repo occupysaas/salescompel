@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 
 	"github.com/jackc/pgx/v5"
@@ -36,10 +37,14 @@ type flowActivationOptions struct {
 }
 
 // SubmitFlowActivation queues the app's Activate (version > 0) or Deactivate
-// (version 0) for the metadata worker, which holds the owner role. q is the
-// caller's tenant-scoped records transaction; the notification becomes
-// visible on the same commit as the job.
+// (version 0) for the metadata worker, which holds the owner role. A negative
+// version is refused and queues nothing. q is the caller's tenant-scoped
+// records transaction; the notification becomes visible on the same commit
+// as the job.
 func SubmitFlowActivation(ctx context.Context, q Querier, tenant, user, apiName string, version int) (string, error) {
+	if version < 0 {
+		return "", fmt.Errorf("flow activation: version %d: %w", version, flow.ErrNoSuchVersion)
+	}
 	id, err := recordid.New("0Af")
 	if err != nil {
 		return "", err
@@ -87,6 +92,9 @@ func (e *Engine) runFlowActivation(ctx context.Context, j job) error {
 	var opts flowActivationOptions
 	r := FlowActivation{Done: true}
 	err := json.Unmarshal(j.options, &opts)
+	if err == nil && opts.Version < 0 {
+		err = flow.ErrNoSuchVersion
+	}
 	if err == nil {
 		err = metadata.OwnerTx(ctx, e.Pool, j.tenant, func(tx pgx.Tx) error {
 			if opts.Version > 0 {

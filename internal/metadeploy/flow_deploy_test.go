@@ -188,6 +188,11 @@ func TestDeployReplaceActiveVersionFails(t *testing.T) {
 	if fs := r.Details.ComponentFailures; r.Success || len(fs) != 1 || fs[0].Problem != "Version 1 of flow X is active and can't be replaced." {
 		t.Fatalf("%+v", r.Details.ComponentFailures)
 	}
+	// The active version's own bytes replace nothing, so they deploy.
+	f.flowFiles(map[string]string{"flows/X-1.flow": flowFile("a", "")})
+	if f.versions("X") != "1:a" || f.activeVersion("X") != 1 {
+		t.Fatalf("same bytes: versions %q, active %d", f.versions("X"), f.activeVersion("X"))
+	}
 	// A bare deploy of new bytes adds an inactive version beside it.
 	f.flowFiles(map[string]string{"flows/X.flow": flowFile("b", "")})
 	if f.versions("X") != "1:a 2:b" || f.activeVersion("X") != 1 {

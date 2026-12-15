@@ -9,14 +9,15 @@ import (
 
 // Activate makes version n the running one, but only when the support check
 // passes at this moment. When it does not, nothing changes and the report
-// says why. This and Deactivate are the only writers of active_version.
+// says why. This and Deactivate are the only writers of active_version. A
+// missing flow is ErrNoSuchFlow, a missing version ErrNoSuchVersion.
 func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, error) {
 	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
 	if err != nil {
 		return Report{}, err
 	}
 	if !found {
-		return Report{}, ErrNoSuchVersion
+		return Report{}, ErrNoSuchFlow
 	}
 	var content []byte
 	err = tx.QueryRow(ctx, `SELECT content FROM sc_catalog.flow_versions WHERE tenant_id=`+tenant+`

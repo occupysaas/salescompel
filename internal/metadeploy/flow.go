@@ -150,8 +150,9 @@ func summary(r flow.Report) string {
 }
 
 // flowVersion validates a .flow file. A bare X adds version latest + 1 unless
-// the bytes equal the latest version's; X-n creates n = latest + 1 or replaces
-// an inactive n. <status>Active</status> asks for activation, unless the same
+// the bytes equal the latest version's; X-n creates n = latest + 1, changes
+// nothing when its bytes equal version n's (also an active n) or replaces an
+// inactive n. <status>Active</status> asks for activation, unless the same
 // deploy carries the flow's definition, which wins (D2).
 func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
 	base, n, err := flowName(c.FullName)
@@ -180,9 +181,9 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		}
 	case n != latest+1 && !st.has(n):
 		return failure(c, fmt.Sprintf("Version %d of flow %s can't be deployed: the next version number is %d.", n, base, latest+1))
+	case n != latest+1 && bytes.Equal(st.versions[n], content):
 	case n != latest+1 && st.active == n:
 		return failure(c, fmt.Sprintf("Version %d of flow %s is active and can't be replaced.", n, base))
-	case n != latest+1 && bytes.Equal(st.versions[n], content):
 	default:
 		version := n
 		write = func(ctx context.Context, tx pgx.Tx) error {

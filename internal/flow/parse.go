@@ -9,10 +9,15 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 )
 
 // Parsed holds the fields of one flow version that SalesCompel reports, read
-// once at deploy. An element the file does not carry is "".
+// once at deploy. An element the file does not carry is "". Each field is the
+// first element of its name, with its XPath string value (the text of every
+// element inside it), as the flow storage migration reads it. Unlike the
+// migration's xmlparse, Parse refuses a declared encoding other than UTF-8
+// and entities from a DTD.
 type Parsed struct {
 	Label, Description, ProcessType, TriggerType, RecordTriggerType, TriggerObject, RunInMode, APIVersion, Status string
 	TriggerOrder                                                                                                  *int
@@ -35,6 +40,7 @@ func Parse(content []byte) (Parsed, error) {
 	if root.Name.Local != "Flow" {
 		return p, fmt.Errorf("root element is %s, not Flow", root.Name.Local)
 	}
+	seen := map[string]bool{}
 	for {
 		tok, err := dec.Token()
 		if err != nil {
@@ -46,33 +52,30 @@ func Parse(content []byte) (Parsed, error) {
 			if err != nil {
 				return p, err
 			}
-			p.take(t.Name.Local, text, kids)
+			p.take(t.Name.Local, text, kids, !seen[t.Name.Local])
+			seen[t.Name.Local] = true
 		case xml.EndElement:
 			return p, rest(dec)
 		}
 	}
 }
 
-func (p *Parsed) take(kind, text string, kids map[string]string) {
-	switch kind {
-	case "label":
-		p.Label = text
-	case "description":
-		p.Description = text
-	case "processType":
-		p.ProcessType = text
-	case "runInMode":
-		p.RunInMode = text
-	case "apiVersion":
-		p.APIVersion = text
-	case "status":
-		p.Status = text
-	case "triggerOrder":
-		if n, err := strconv.Atoi(text); err == nil {
-			p.TriggerOrder = &n
+func (p *Parsed) take(kind, text string, kids map[string]string, first bool) {
+	fields := map[string]*string{"label": &p.Label, "description": &p.Description, "processType": &p.ProcessType,
+		"runInMode": &p.RunInMode, "apiVersion": &p.APIVersion, "status": &p.Status}
+	switch f, isField := fields[kind]; {
+	case isField:
+		if first {
+			*f = text
 		}
-	case "start":
-		p.TriggerType, p.RecordTriggerType, p.TriggerObject = kids["triggerType"], kids["recordTriggerType"], kids["object"]
+	case kind == "triggerOrder":
+		if first {
+			p.TriggerOrder = triggerOrder(text)
+		}
+	case kind == "start":
+		if first {
+			p.TriggerType, p.RecordTriggerType, p.TriggerObject = kids["triggerType"], kids["recordTriggerType"], kids["object"]
+		}
 		p.Elements = append(p.Elements, Element{Kind: kind, Name: kids["name"]})
 	default:
 		if name, ok := kids["name"]; ok {
@@ -81,11 +84,30 @@ func (p *Parsed) take(kind, text string, kids map[string]string) {
 	}
 }
 
+// triggerOrder reads 1 to 9 decimal digits between XML white space, so the
+// number always fits the integer column; anything else is no trigger order.
+func triggerOrder(text string) *int {
+	s := strings.Trim(text, " \t\n\r")
+	if s == "" || len(s) > 9 || strings.Trim(s, "0123456789") != "" {
+		return nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return nil
+	}
+	return &n
+}
+
 // DefinitionFile holds the fields of a .flowDefinition file.
 type DefinitionFile struct {
 	Label, Description  string
 	ActiveVersionNumber *int
 }
+
+// ErrActiveVersionNumber marks a .flowDefinition file that is well formed but
+// whose activeVersionNumber is no number. ParseDefinition still returns its
+// label and description then, as the flow storage migration reads them.
+var ErrActiveVersionNumber = errors.New("activeVersionNumber is not a number")
 
 // ParseDefinition reads a .flowDefinition file.
 func ParseDefinition(content []byte) (DefinitionFile, error) {
@@ -103,14 +125,17 @@ func ParseDefinition(content []byte) (DefinitionFile, error) {
 		return d, err
 	}
 	d.Label, d.Description = kids["masterLabel"], kids["description"]
+	if err = rest(dec); err != nil {
+		return d, err
+	}
 	if s, ok := kids["activeVersionNumber"]; ok {
 		n, err := strconv.Atoi(s)
 		if err != nil {
-			return d, fmt.Errorf("activeVersionNumber %q is not a number", s)
+			return d, fmt.Errorf("%w: %q", ErrActiveVersionNumber, s)
 		}
 		d.ActiveVersionNumber = &n
 	}
-	return d, rest(dec)
+	return d, nil
 }
 
 func firstElement(dec *xml.Decoder) (xml.StartElement, error) {
@@ -126,8 +151,9 @@ func firstElement(dec *xml.Decoder) (xml.StartElement, error) {
 }
 
 // readNode reads up to the end of the element just started. It returns the
-// element's own text and the text of each direct child, the first one of a
-// name winning; anything deeper is read and dropped.
+// element's XPath string value (its text and the text of every element inside
+// it) and the string value of each direct child, the first one of a name
+// winning.
 func readNode(dec *xml.Decoder) (string, map[string]string, error) {
 	var text []byte
 	kids := map[string]string{}
@@ -144,6 +170,7 @@ func readNode(dec *xml.Decoder) (string, map[string]string, error) {
 			if err != nil {
 				return "", nil, err
 			}
+			text = append(text, s...)
 			if _, seen := kids[t.Name.Local]; !seen {
 				kids[t.Name.Local] = s
 			}

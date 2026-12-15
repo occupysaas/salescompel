@@ -62,7 +62,8 @@ open), so the entries live here. `docs/compatibility.md` lists flows under
 |---|---|
 | Deploys from `flows/*.flow`; a bare name addresses the latest version, `X-n` version n. | documented (D1) |
 | Unchanged bytes change nothing; changed bytes add the next version; a version is never rewritten by a bare-name deploy. | assumed (G1) |
-| `X-n` replaces an inactive version n, creates n = latest + 1, and fails the component for a higher n or an active n. | assumed (G2); "only inactive" follows D1 |
+| `X-n` replaces an inactive version n, creates n = latest + 1, and fails the component for a higher n or for new bytes on an active n. The active n's own bytes change nothing and succeed. | assumed (G2); "only inactive" follows D1 |
+| The reported fields (`label`, `description`, `processType`, `status`, `runInMode`, `apiVersion`, `triggerOrder`, and `triggerType`, `recordTriggerType` and `object` of `start`) are read from the first element of each name, with all the text inside it; an empty element counts as absent. `triggerOrder` counts only as 1 to 9 digits between white space. The migration reads stored files the same way, for UTF-8 files without another declared encoding and without entities from a DTD (the migration parses such files, a deploy reports no fields for them). | assumed (our call) |
 | `<status>Active</status>` asks for activation; the support check refuses it, so the flow stays inactive and the component gets a Warning. The deploy succeeds. | assumed (Q66-03); differs from D1, where the deployed version becomes active |
 | Retrieve of `X` or `X-n` returns the deployed bytes unchanged, also when they say `Active`. | assumed (Q66-02) |
 | A destructive `X-n` deletes an inactive version; the active one is refused. | documented (D1) |
@@ -77,6 +78,7 @@ open), so the entries live here. `docs/compatibility.md` lists flows under
 | When one deploy carries a flow and its definition, `activeVersionNumber` wins over the flow's `status`; the Warning lands on the `FlowDefinition` component. | documented (D2); where the Warning lands is assumed |
 | `activeVersionNumber` 0 or absent deactivates. | assumed; settled by deploying a definition with 0 |
 | A definition for a flow without that version is stored; its activation is refused with "no such version". | assumed (G7) |
+| A definition whose `activeVersionNumber` is not a number fails the component. One already stored before the upgrade is kept, with its `masterLabel` and `description`. | assumed (our call) |
 | A destructive `FlowDefinition` removes only the stored file. | assumed (G7) |
 | Retrieve returns the deployed file unchanged; without one, a generated file whose `activeVersionNumber` is the real active version, or 0. | assumed (Q66-02 for the bytes; the generated file is our call) |
 
@@ -89,6 +91,7 @@ open), so the entries live here. `docs/compatibility.md` lists flows under
 | `ActiveVersionId` is null until a version really runs; with the empty registry of this plan it is always null. | assumed (our call, spec Anti-goals) |
 | `IsActive` and `IsOutOfDate` as in G8. | assumed (G8) |
 | Ids start with `300`. | assumed (G3) |
+| `Label` and `Description` are the `FlowDefinition` file's, else the latest version's; Setup → Flows shows the same label. | assumed (our call) |
 | Only Modify All Data or View All Data reads it; anyone else gets `INVALID_TYPE`. | assumed (G4) |
 
 ### `FlowVersionView`
@@ -150,11 +153,11 @@ Go (database tests need `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and
 `TEST_IDENTITY_URL` on a throwaway PostgreSQL 17):
 
 - `internal/migration`: `TestFlowStorageMigration`, `TestFlowStorageIsolation`, `TestFlowStorageActiveVersionKey`, `TestFlowStorageJobKind`, `TestFlowStorageCaseCollisions`, `TestFlowStorageUpgradeEqualsFresh`.
-- `internal/flow`: `TestParse`, `TestParseRefuses`, `TestParseDefinitionFile`, `TestCheckEmptyRegistry`, `TestCheckPartlyRegistered`, `TestCheckUnparseable`, `TestAddVersion`, `TestDefinitionType`, `TestPutVersion`, `TestDeleteVersionsAndFiles`, `TestActivateRefused`, `TestActivateSupported`.
-- `internal/metadeploy`: `TestDeployFlowVersions`, `TestDeployFlowOrder`, `TestDeployActiveFlowStaysInactive`, `TestDeployFlowDefinitionWins`, `TestDeployDefinitionWithoutFlow`, `TestDeployReplaceActiveVersionFails`, `TestDestructiveFlow`, `TestFlowNotInRemainders`, `TestRetrieveFlowBytes`, `TestRetrieveFlowDefinitionActive`, `TestListFlows`, `TestDescribeListsFlowTypes`, `TestDeployNoLookupToFlowViews`, `TestDeployNoGrantsOnFlowViews`, `TestFlowActivationJobRefused`, `TestFlowActivationJobActivates`, `TestFlowActivationJobDeactivates`, `TestFlowActivationJobNotFound`, `TestFlowActivationNotADeploy`, `TestFlowActivationResultKindFilter`, `TestFlowActivationTenantIsolation`, `TestFlowActivationInterrupted`.
+- `internal/flow`: `TestParse`, `TestParseRefuses`, `TestParseDefinitionFile`, `TestParseAsMigration`, `TestCheckEmptyRegistry`, `TestCheckPartlyRegistered`, `TestCheckUnparseable`, `TestAddVersion`, `TestDefinitionType`, `TestPutVersion`, `TestDeleteVersionsAndFiles`, `TestDefinitionFallsBackToLatestVersion`, `TestActivateRefused`, `TestActivateSupported`.
+- `internal/metadeploy`: `TestDeployFlowVersions`, `TestDeployFlowOrder`, `TestDeployActiveFlowStaysInactive`, `TestDeployFlowDefinitionWins`, `TestDeployDefinitionWithoutFlow`, `TestDeployReplaceActiveVersionFails`, `TestDestructiveFlow`, `TestFlowNotInRemainders`, `TestRetrieveFlowBytes`, `TestRetrieveFlowDefinitionActive`, `TestListFlows`, `TestDescribeListsFlowTypes`, `TestDeployNoLookupToFlowViews`, `TestDeployNoGrantsOnFlowViews`, `TestFlowActivationJobRefused`, `TestFlowActivationJobActivates`, `TestFlowActivationJobDeactivates`, `TestFlowActivationJobNotFound`, `TestFlowActivationNotADeploy`, `TestFlowActivationResultKindFilter`, `TestFlowActivationTenantIsolation`, `TestFlowActivationInterrupted`, `TestFlowActivationNegativeVersion`.
 - `internal/metadata`: `TestFlowViewObjects`, `TestFlowViewsExcluded`, `TestNoLookupToFlowViews`.
 - `internal/soql`: `TestFlowVersionViewNeedsFilter`, `TestFlowViewSources`. `internal/policy`: `TestFlowViewPolicy`. `internal/records`: `TestNoGrantsOnFlowViews`.
-- Exclusions: `TestFlowViewsNotExtracted` (extract), `TestFlowViewsNoBuiltinListViews` (listviews), `TestPlanSkipsFlowViews` (load), `TestFlowViewsNotMissingFromExport` (reconcile), `TestFlowViewsNotReportable` (reports), `TestFlowViewsNotIndexed` (search), `TestFlowViewRuleDeferred` (validation).
+- Exclusions: `TestFlowViewsNotExtracted` (extract), `TestFlowViewsNoBuiltinListViews` (listviews), `TestPlanSkipsFlowViews` (load), `TestFlowViewsNotMissingFromExport` (reconcile), `TestFlowViewsNotReportable` (reports), `TestFlowViewsNotIndexed` (search), `TestFlowViewRuleDeferred` (validation: stored, with the message "Validation rules on flow views never run: nothing writes these objects."), `TestFormulaFieldEndpoints` (platform: no formula fields on the views, `INVALID_TYPE`).
 - `internal/platform`: `TestFlowViewValues`, `TestFlowViewsReaders`, `TestFlowViewsTenantIsolation`, `TestFlowViewsRefuseWrites`, `TestFlowViewsNotRetrieveable`, `TestFlowViewsDescribe`, `TestFlowViewsNoSharingSettings`, `TestFlowViewsChangesEmpty`, `TestFlowViewsRecordBinUnaffected`, `TestCandidateFlowsList`, `TestCandidateFlowDetail`, `TestCandidateFlowActivateRefused`, `TestCandidateFlowActivateSupported`, `TestCandidateFlowActivateTimeout`, `TestCandidateFlowActivateJobFailed`, `TestCandidateFlowDeactivate`, `TestCandidateFlowsNeedModifyAll`, `TestCandidateFlowNotFound`, `TestOpenAPIDescribesFlows`, `TestDryRunFlows`.
 - `internal/dryrun`: `TestFlowItemNamesReasons`, `TestFlowDefinitionRules`, and `TestKnownTypesCovered` with the fixture `compat/fixtures/plan-44/types/FlowDefinition/`.
 

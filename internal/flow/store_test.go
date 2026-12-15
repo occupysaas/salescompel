@@ -121,6 +121,19 @@ func TestPutVersion(t *testing.T) {
 	if err := PutVersion(ctx, tx, "Old", 4, flowXML("gap"), "005u1"); err == nil {
 		t.Fatal("a number above latest + 1 was stored")
 	}
+	// An active version takes its own bytes as a no-op and refuses others.
+	if _, err := tx.Exec(ctx, `UPDATE sc_catalog.flow_definitions SET active_version=2 WHERE id=$1`, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := PutVersion(ctx, tx, "Old", 2, flowXML("two"), "005u2"); err != nil {
+		t.Fatalf("same bytes on the active version: %v", err)
+	}
+	if err := PutVersion(ctx, tx, "Old", 2, flowXML("changed"), "005u2"); err == nil {
+		t.Fatal("the active version was replaced")
+	}
+	if _, vs = mustGet(t, tx, "Old"); vs[1].Label != "two" || vs[1].DeployedBy != "005u1" {
+		t.Fatalf("active version changed: %+v", vs[1])
+	}
 }
 
 func TestDeleteVersionsAndFiles(t *testing.T) {
@@ -129,6 +142,18 @@ func TestDeleteVersionsAndFiles(t *testing.T) {
 		if _, _, err := AddVersion(ctx, tx, "Del", flowXML(l), "005u1"); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Without a definition file the flow takes the latest version's label.
+	if d, _ := mustGet(t, tx, "Del"); d.Label != "b" {
+		t.Fatalf("label without a definition file: %q", d.Label)
+	}
+	// A definition file whose activeVersionNumber is no number still names it.
+	bad := []byte(`<FlowDefinition><masterLabel>Bad Number</masterLabel><activeVersionNumber>one</activeVersionNumber></FlowDefinition>`)
+	if err := PutDefinitionFile(ctx, tx, "Del", bad); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := mustGet(t, tx, "Del"); d.Label != "Bad Number" {
+		t.Fatalf("label of a definition file with a bad number: %q", d.Label)
 	}
 	def := []byte(`<FlowDefinition><masterLabel>Del Flow</masterLabel><activeVersionNumber>1</activeVersionNumber></FlowDefinition>`)
 	if err := PutDefinitionFile(ctx, tx, "DEL", def); err != nil {
@@ -170,5 +195,32 @@ func TestDeleteVersionsAndFiles(t *testing.T) {
 	}
 	if d, vs := mustGet(t, tx, "Lonely"); d.Latest != 0 || len(vs) != 0 || d.Label != "" {
 		t.Fatalf("lonely definition: %+v", d)
+	}
+}
+
+// TestDefinitionFallsBackToLatestVersion: Label and Description each come
+// from the definition file, else from the latest version, as
+// FlowDefinitionView reports them.
+func TestDefinitionFallsBackToLatestVersion(t *testing.T) {
+	tx, ctx := ownerTx(t), t.Context()
+	for _, v := range []string{"<label>Old</label><description>Old text</description>", "<label>New</label><description>New text</description>"} {
+		if _, _, err := AddVersion(ctx, tx, "Desc", []byte(`<Flow>`+v+`</Flow>`), "005u1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d, _ := mustGet(t, tx, "Desc"); d.Label != "New" || d.Description != "New text" {
+		t.Fatalf("without a definition file: %q, %q", d.Label, d.Description)
+	}
+	if err := PutDefinitionFile(ctx, tx, "Desc", []byte(`<FlowDefinition><masterLabel>Master</masterLabel></FlowDefinition>`)); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := mustGet(t, tx, "Desc"); d.Label != "Master" || d.Description != "New text" {
+		t.Fatalf("with a label only: %q, %q", d.Label, d.Description)
+	}
+	if err := PutDefinitionFile(ctx, tx, "Desc", []byte(`<FlowDefinition><description>Own</description></FlowDefinition>`)); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := mustGet(t, tx, "Desc"); d.Label != "New" || d.Description != "Own" {
+		t.Fatalf("with a description only: %q, %q", d.Label, d.Description)
 	}
 }

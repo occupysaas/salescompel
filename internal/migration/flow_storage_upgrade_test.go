@@ -13,6 +13,10 @@ import (
 // the flow storage migration (X-1, X-2, X and a FlowDefinition) ends up as one that deploys the
 // same files fresh, through the calls the deploy's apply step makes in its
 // order (X-n by n, then X, then the definition). Ids and times are ignored.
+// The other flows hold what the migration's XMLTABLE and flow.Parse must read
+// alike: repeated and empty elements, nested text, and trigger orders with
+// white space, a sign or more than nine digits; definition Y has a bad
+// activeVersionNumber, which a deploy refuses but the migration keeps.
 func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
@@ -20,11 +24,21 @@ func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('upgraded'),('fresh')")
+	const ns = `<Flow xmlns="http://soap.sforce.com/2006/04/metadata">`
+	order := func(s string) []byte {
+		return []byte(ns + `<label>` + s + `</label><triggerOrder>` + s + `</triggerOrder></Flow>`)
+	}
 	files := []struct {
 		name    string
 		content []byte
-	}{{"X-1", flowStorageXML("one")}, {"X-2", flowStorageXML("two")}, {"X", []byte(flowStorageRecordTriggered)}}
+	}{{"X-1", flowStorageXML("one")}, {"X-2", flowStorageXML("two")}, {"X", []byte(flowStorageRecordTriggered)},
+		{"Y", []byte(ns + `<label>Y first</label><label>Y second</label><description></description><processType> AutoLaunchedFlow </processType>` +
+			`<start><object>Lead</object><object>Account</object><triggerType/></start><start><object>Case</object></start>` +
+			"<triggerOrder>\n 12\t</triggerOrder><triggerOrder>13</triggerOrder><status>Draft</status><runInMode>a<x>b</x>c</runInMode></Flow>")},
+		{"T", order("1234567890")}, {"U", order("-1")}, {"V", order("4294967296")}, {"W", order("+5")}, {"Z", order("000000009")}}
 	def := []byte(`<FlowDefinition xmlns="http://soap.sforce.com/2006/04/metadata"><activeVersionNumber>3</activeVersionNumber><masterLabel>Ex</masterLabel></FlowDefinition>`)
+	defY := []byte(`<FlowDefinition xmlns="http://soap.sforce.com/2006/04/metadata"><activeVersionNumber>two</activeVersionNumber>` +
+		`<description></description><masterLabel>Why</masterLabel><masterLabel>Not this</masterLabel></FlowDefinition>`)
 	// Stored as the deploy stored them before that migration: the sha256 in hex.
 	seed := func(typ, name string, content []byte) {
 		if _, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('upgraded',$1,$2,'path',$3,$4,'actor')`,
@@ -36,6 +50,7 @@ func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 		seed("Flow", f.name, f.content)
 	}
 	seed("FlowDefinition", "X", def)
+	seed("FlowDefinition", "Y", defY)
 	if err := Up(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +67,12 @@ func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 				return err
 			}
 		}
-		if _, _, err := flow.AddVersion(ctx, tx, "X", files[2].content, "actor"); err != nil {
+		for _, f := range files[2:] {
+			if _, _, err := flow.AddVersion(ctx, tx, f.name, f.content, "actor"); err != nil {
+				return err
+			}
+		}
+		if err := flow.PutDefinitionFile(ctx, tx, "Y", defY); err != nil {
 			return err
 		}
 		// The definition asks for version 3, which the empty registry refuses.
@@ -88,5 +108,20 @@ func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 	upgraded, fresh := state("upgraded"), state("fresh")
 	if upgraded != fresh {
 		t.Fatalf("upgraded and fresh tenants differ:\nupgraded %s\nfresh    %s", upgraded, fresh)
+	}
+	// The values both sides read, so neither can drop a field unnoticed.
+	var got string
+	if err := p.QueryRow(ctx, `SELECT string_agg(d.api_name||'|'||concat_ws('|',coalesce(d.label,'-'),coalesce(d.description,'-'),
+  coalesce(v.label,'-'),coalesce(v.description,'-'),coalesce(v.process_type,'-'),coalesce(v.trigger_type,'-'),
+  coalesce(v.trigger_object,'-'),coalesce(v.trigger_order::text,'-'),coalesce(v.declared_status,'-'),coalesce(v.run_in_mode,'-')),
+  ',' ORDER BY d.api_name COLLATE "C")
+ FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v ON v.tenant_id=d.tenant_id AND v.definition_id=d.id
+ WHERE d.tenant_id='upgraded' AND d.api_name<>'X'`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "T|-|-|1234567890|-|-|-|-|-|-|-,U|-|-|-1|-|-|-|-|-|-|-,V|-|-|4294967296|-|-|-|-|-|-|-,W|-|-|+5|-|-|-|-|-|-|-," +
+		"Y|Why|-|Y first|-| AutoLaunchedFlow |-|Lead|12|Draft|abc,Z|-|-|000000009|-|-|-|-|9|-|-"
+	if got != want {
+		t.Fatalf("parsed fields\n got %s\nwant %s", got, want)
 	}
 }

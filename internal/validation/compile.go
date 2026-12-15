@@ -18,7 +18,10 @@ const CodeSetupObject = "setup-object"
 // the flow views.
 func Check(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Problem) {
 	c, problems := compile(snap, r)
-	if metadata.IsSetupObject(r.Object) || metadata.IsFlowView(r.Object) {
+	switch {
+	case metadata.IsFlowView(r.Object):
+		problems = append(problems, formula.Problem{Code: CodeSetupObject, Message: "Validation rules on flow views never run: nothing writes these objects.", Pos: formula.Pos{Line: 1, Col: 1}})
+	case metadata.IsSetupObject(r.Object):
 		problems = append(problems, formula.Problem{Code: CodeSetupObject, Message: "Validation rules on setup objects aren't enforced yet.", Pos: formula.Pos{Line: 1, Col: 1}})
 	}
 	return c, problems

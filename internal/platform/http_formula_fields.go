@@ -74,7 +74,7 @@ func formulaFieldViews(snap *metadata.Snapshot, object, full string) []formulaFi
 // validFormulaField checks what the engine doesn't: the names and sizes.
 func validFormulaField(snap *metadata.Snapshot, b *formulaFieldBody) error {
 	o, err := snap.Object(b.Object)
-	if err != nil || metadata.IsSetupObject(o.Name) || o.ID == "" || strings.EqualFold(o.Name, metadata.RecentlyViewedObject) {
+	if err != nil || metadata.IsSetupObject(o.Name) || o.ID == "" || strings.EqualFold(o.Name, metadata.RecentlyViewedObject) || metadata.IsFlowView(o.Name) {
 		return invalid("INVALID_TYPE", "This object can't have formula fields")
 	}
 	b.Object = o.Name
