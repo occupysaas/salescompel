@@ -46,8 +46,11 @@ var undeletes = map[string]undeleteFunc{
 	"Contact": restoredInside,
 	"Lead":    restoredInside,
 	"Note":    restoredInside,
-	"Task":    restoredActivities("Task"),
-	"Event":   restoredActivities("Event"),
+	// An email comes back with its relations and the Task it took along.
+	"EmailMessage":         restoredInside,
+	"EmailMessageRelation": restoredInside,
+	"Task":                 restoredTasks,
+	"Event":                restoredActivities("Event"),
 	"CampaignMember": func(ctx context.Context, db database, p Principal, s *restoreState) error {
 		ids := append(slices.Clone(s.set["CampaignMember"]), s.linked("CampaignMember")...)
 		return s.collect(ctx, db, p, &s.campaigns, "SELECT DISTINCT campaign_id FROM public.campaign_members WHERE tenant_id=$1 AND id=ANY($2)", ids)

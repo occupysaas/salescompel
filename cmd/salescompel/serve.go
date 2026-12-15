@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"salescompel/internal/mail"
 	"salescompel/internal/platform"
 	"salescompel/internal/ratelimit"
 )
@@ -59,6 +60,20 @@ func newThrottle(name string, rate, burst int, per time.Duration) (*ratelimit.Li
 // options is what the flags say about the HTTP handler.
 func (f serveFlags) options(publicURL string) platform.Options {
 	return platform.Options{PublicURL: publicURL, AccessTokenTTL: f.accessTTL, AuthLimiter: f.authLimiter, TrustedProxies: f.trustedProxies, UserLimiter: f.userLimiter}
+}
+
+// emailFromEnv builds the outbound mail sender from the environment and the
+// one start-up line that says whether email is on. The line never holds the
+// URL, user, host, password or envelope sender.
+func emailFromEnv(getenv func(string) string) (mail.Sender, string, error) {
+	sender, err := mail.FromEnv(getenv)
+	if err != nil {
+		return nil, "", err
+	}
+	if !sender.Enabled() {
+		return sender, "email: off", nil
+	}
+	return sender, "email: on (SMTP)", nil
 }
 
 func parseTrustedProxy(v string) (netip.Prefix, error) {
@@ -156,12 +171,18 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 	if err = platform.AssetDir(f.assets); err != nil {
 		return err
 	}
+	mailer, emailLine, err := emailFromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
 	done, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err = s.BackfillSearch(done, out); err != nil {
 		return err
 	}
-	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, f.options(resolvedURL)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
+	opts := f.options(resolvedURL)
+	opts.Mailer = mailer
+	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, opts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// The worker pool stops with the server: a stop lets each worker's
 	// current chunk commit, then the pool returns.
 	workers, stopWorkers := context.WithCancel(done)
@@ -189,6 +210,7 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 		}
 	}()
 	log.Printf("SalesCompel candidate listening on %s", f.addr)
+	log.Print(emailLine)
 	if hint := f.proxyHint(resolvedURL); hint != "" {
 		log.Print(hint)
 	}

@@ -150,7 +150,7 @@ func TestManagePublicListViewsUnion(t *testing.T) {
 
 // spec: fld-01
 func TestReportPermissionsUnion(t *testing.T) {
-	names := []string{"ConvertLeads", "RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders"}
+	names := []string{"ConvertLeads", "RunReports", "CreateCustomizeReports", "CreateCustomizeDashboards", "ManageReportsInPubFolders", "ManageDashbdsInPubFolders", "EmailSingle"}
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
 			grant := PermissionSet{}

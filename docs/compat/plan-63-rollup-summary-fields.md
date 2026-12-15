@@ -149,7 +149,7 @@ implementation.
 25. A data load runs deploy jobs only (`Engine.RunOnceDeploy`), so it does not run other tenants' roll-up batches.
 26. The job retries a batch that fails with `40P01`, `40001` or `55P03`; other errors mark it `Failed`. `Done` job rows are deleted after 30 days.
 27. The endpoint is registered in the Node OpenAPI contract as well (`candidate-openapi-rollups.ts`), because that contract refuses an unregistered candidate path.
-28. The migration is `0031_rollup_jobs.sql`; a job names its field by `(tenant_id, field_id)`, and the migration adds `UNIQUE (tenant_id, id)` to `sc_catalog.fields` for that key.
+28. The migration is `0032_rollup_jobs.sql` (renumbered from 0031 at the merge of upstream Plan 52); a job names its field by `(tenant_id, field_id)`, and the migration adds `UNIQUE (tenant_id, id)` to `sc_catalog.fields` for that key.
 29. A load's derived phase runs an object's own arm before its roll-ups, so the Quote arm locks the opportunity before the quote.
 30. `GuardRollupReference` takes the object name, because `Field` carries none.
 31. A roll-up filter value is checked the way the calculation types it (`records.CheckRollupFilter`, called from `rollup.CheckFilters`): an Id of another object, a number past the field's precision, a date outside 1700-4000, or a date-time in another form (a comma before the fraction, a one-digit hour) is invalid, although the list-view check accepts it. Otherwise such a roll-up would fail every write under its masters. Test: `TestRollupClassifyFilterValues`.
@@ -331,7 +331,7 @@ run in CI only.
   values.
 - A count or sum roll-up on a standard object adds a `DEFAULT 0` column to
   that object's shared table. Other tenants never see it.
-- The migration `0031_rollup_jobs.sql` is renumbered at merge if `main` has
+- The migration `0032_rollup_jobs.sql` is renumbered at merge if `main` has
   moved.
 
 ## Open questions for the maintainer

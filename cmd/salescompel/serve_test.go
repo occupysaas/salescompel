@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -123,5 +124,28 @@ func TestServeThrottlesReachTheHandler(t *testing.T) {
 	}
 	if ok, wait := o.UserLimiter.Allow("a"); ok || wait != time.Second {
 		t.Fatalf("user throttle: %v %v", ok, wait)
+	}
+}
+
+func TestServeEmailOffByDefault(t *testing.T) {
+	sender, line, err := emailFromEnv(func(string) string { return "" })
+	if err != nil || sender.Enabled() || line != "email: off" {
+		t.Fatalf("%v %q %v", sender, line, err)
+	}
+}
+
+func TestServeEmailOnLineHidesTheSetting(t *testing.T) {
+	env := map[string]string{"SALESCOMPEL_SMTP_URL": "smtp://user:secret@mail.example.com:2525", "SALESCOMPEL_SMTP_PASSWORD": "pw-secret", "SALESCOMPEL_SMTP_ENVELOPE_FROM": "bounce@example.com"}
+	sender, line, err := emailFromEnv(func(k string) string { return env[k] })
+	if err != nil || !sender.Enabled() || line != "email: on (SMTP)" {
+		t.Fatalf("%v %q %v", sender, line, err)
+	}
+}
+
+func TestServeBadSMTPURLFails(t *testing.T) {
+	t.Setenv("SALESCOMPEL_SMTP_URL", "http://user:hunter2@host.invalid/x")
+	err := serve(nil, []string{"--assets="}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "SALESCOMPEL_SMTP_URL") || strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), "host.invalid") {
+		t.Fatalf("error: %v", err)
 	}
 }

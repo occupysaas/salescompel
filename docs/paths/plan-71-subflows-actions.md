@@ -38,6 +38,10 @@ Likely to touch:
 
 - The reference trial org expires on 2027-01-03. Task 1 needs an org with this feature (a Developer Edition org has Flow and the declarative tools); if none is available, follow the documentation and log the gap.
 
+## Seams from Plan 52
+
+Plan 52's outbound email is built for this reuse. `mail.Sender` (`internal/mail`) is the transport, and `Store.SendEmail` (`internal/platform`) is the one entry that checks the transport, the Send Email permission and the daily allowance, then sends and optionally logs in one transaction. A Flow Send Email action calls `Store.SendEmail` rather than `mail.Sender` directly. See the [Plan 52 record](../compat/plan-52-activity-email.md).
+
 ## Decisions needed
 
 - Which core actions are in scope; the rest stay stored, not enforced.

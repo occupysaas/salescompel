@@ -240,7 +240,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if path == strings.TrimSuffix(apiBase, "/") {
 			if method(w, r, "GET") {
-				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite"})
+				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions"})
 			}
 			return
 		}
@@ -270,7 +270,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		if parts[0] == "limits" && len(parts) == 1 {
-			serveLimits(s, w, r, p.Tenant)
+			serveLimits(s, o, w, r, p.Tenant)
 			return
 		}
 		catalog, e := s.Catalog(ctx, p)
@@ -283,6 +283,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch") ||
 			len(parts) <= 3 && parts[1] == "tree") {
 			serveComposite(s, ctx, p, w, r, parts)
+			return
+		}
+		if parts[0] == "actions" {
+			serveActions(s, ctx, p, o, w, r, parts)
 			return
 		}
 		if parts[0] == "search" || parts[0] == "parameterizedSearch" {
@@ -311,6 +315,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if len(parts) == 3 && parts[0] == "candidate" && parts[1] == "leads" && parts[2] == "permissions" {
 			serveLeadPermissions(s, ctx, p, w, r)
+			return
+		}
+		if len(parts) == 3 && parts[0] == "candidate" && parts[1] == "email" && parts[2] == "settings" {
+			serveEmailSettings(s, ctx, p, o, w, r)
 			return
 		}
 		if len(parts) == 4 && parts[0] == "candidate" && parts[1] == "leads" && parts[3] == "convert" {

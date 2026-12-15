@@ -55,6 +55,7 @@ import {
   startCandidate,
   restartCandidate,
   stopCandidate,
+  stopAcceptanceSmtpSink,
   type OwnedService,
 } from "./candidate-acceptance-service.ts";
 import { cleanupFixtures } from "./candidate-acceptance-fixtures.ts";
@@ -474,6 +475,7 @@ export async function runAcceptance(
       }
       try {
         if (service) await stopCandidate(service);
+        await stopAcceptanceSmtpSink(c);
         await stopOwnedProcesses(c.processes);
         await cleanupSchema(c, true);
         report.cleanup.processesStopped = true;

@@ -309,6 +309,7 @@ set` reads `SALESCOMPEL_TENANT` and any of:
 | `SALESCOMPEL_DAILY_API_REQUESTS` | 15,000 | API requests of a UTC day (D48-18, D48-23); not those of the web app (D48-06) or of `salescompel export` (D48-24) |
 | `SALESCOMPEL_DAILY_BULK_BATCHES` | 15,000 | Bulk ingest batches of the 24 hours before a job is created (D48-25) |
 | `SALESCOMPEL_DAILY_BULK_QUERY_JOBS` | 10,000 | Bulk query jobs of the 24 hours before a job is created (D48-25) |
+| `SALESCOMPEL_DAILY_SINGLE_EMAILS` | 5,000 | Addresses (To, Cc and Bcc) of `emailSimple` sends of a UTC day (Plan 52); takes `default` too |
 
 Each must be a positive integer below 2,147,483,648; a variable left unset
 keeps the tenant's current value. The two Bulk variables also take `default`,
