@@ -172,6 +172,12 @@ export function operationPolicy(
   ) {
     if (source !== "docs/compat/plan-40-activities-notes.md") throw 0;
   } else if (
+    /^\/services\/data\/v65\.0\/(?:sobjects\/EmailMessage(?:Relation)?(?:\/describe|\/\{recordId\})?|actions(?:\/standard(?:\/emailSimple)?)?|candidate\/email\/settings)$/.test(
+      path,
+    )
+  ) {
+    if (source !== "docs/compat/plan-52-activity-email.md") throw 0;
+  } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
       path,
     )

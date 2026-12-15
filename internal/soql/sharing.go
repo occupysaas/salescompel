@@ -83,12 +83,15 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		return "FALSE"
 	}
 	activity := metadata.IsActivityObject(obj.Name) || obj.Name == "Note"
-	if activity || metadata.IsFileObject(obj.Name) {
+	if activity || metadata.IsFileObject(obj.Name) || metadata.IsEmailObject(obj.Name) {
 		if s.p.Perms.Bypass(obj.Name, level != LevelRead) {
 			return ""
 		}
-		if activity {
+		switch {
+		case activity:
 			return s.activityClause(alias, obj, level, depth)
+		case metadata.IsEmailObject(obj.Name):
+			return s.emailClause(alias, obj, level, depth)
 		}
 		return s.fileClause(alias, obj, level, depth)
 	}

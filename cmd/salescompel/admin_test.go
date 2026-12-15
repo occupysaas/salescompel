@@ -267,3 +267,42 @@ func TestUserCreateRoleAlias(t *testing.T) {
 		t.Fatal("unknown profile accepted")
 	}
 }
+
+// org set stores the daily single-email maximum with the Bulk rules.
+func TestAdminDailySingleEmails(t *testing.T) {
+	pool := adminFixture(t)
+	var out bytes.Buffer
+	if e := dispatch([]string{"user", "create"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	read := func() string {
+		var s string
+		if e := pool.QueryRow(context.Background(), "SELECT coalesce(daily_single_emails::text,'none')||' '||coalesce(daily_bulk_batches::text,'none') FROM sc_catalog.settings WHERE tenant_id=$1", os.Getenv("SALESCOMPEL_TENANT")).Scan(&s); e != nil {
+			t.Fatal(e)
+		}
+		return s
+	}
+	set := func(v string) error {
+		t.Setenv("SALESCOMPEL_DAILY_SINGLE_EMAILS", v)
+		return dispatch([]string{"org", "set"}, &out)
+	}
+	if read() != "none none" {
+		t.Fatal(read())
+	}
+	if e := set("20"); e != nil || read() != "20 none" {
+		t.Fatal(e, read())
+	}
+	for _, bad := range []string{"0", "-1", "abc", "1.5", "2147483648", "Default"} {
+		if e := set(bad); e == nil || !strings.Contains(e.Error(), "SALESCOMPEL_DAILY_SINGLE_EMAILS") || read() != "20 none" {
+			t.Fatalf("%q: %v %s", bad, e, read())
+		}
+	}
+	t.Setenv("SALESCOMPEL_DAILY_BULK_BATCHES", "7")
+	if e := set(""); e != nil || read() != "20 7" {
+		t.Fatal(e, read())
+	}
+	t.Setenv("SALESCOMPEL_DAILY_BULK_BATCHES", "")
+	if e := set("default"); e != nil || read() != "none 7" {
+		t.Fatal(e, read())
+	}
+}

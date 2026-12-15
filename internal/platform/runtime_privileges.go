@@ -23,7 +23,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	}
 	defer rows.Close()
 	recordTables := map[string]bool{"accounts": true, "contacts": true, "opportunities": true, "opportunity_contact_roles": true, "leads": true,
-		"tasks": true, "events": true, "notes": true,
+		"tasks": true, "events": true, "notes": true, "email_messages": true, "email_message_relations": true,
 		"quotes": true, "quote_line_items": true,
 		"campaigns": true, "campaign_members": true, "campaign_member_statuses": true,
 		"products": true, "pricebooks": true, "pricebook_entries": true, "opportunity_line_items": true,
@@ -33,7 +33,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
 		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "lead_statuses": true, "user_roles": true, "groups": true, "group_members": true,
-		"api_usage": true, "bin_purged": true, "currency_types": true}
+		"api_usage": true, "bin_purged": true, "currency_types": true, "email_usage": true}
 	// Metadata writes run in the owner worker. The runtime can enqueue jobs.
 	metadataRead := map[string]bool{"metadata_jobs": true, "metadata_components": true, "metadata_remainders": false, "record_types": true, "record_type_visibilities": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}

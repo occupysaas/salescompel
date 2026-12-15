@@ -1,3 +1,4 @@
+import { plan52Expected } from "./candidate-openapi-inventory-plan52.ts";
 import { plan35Expected } from "./candidate-openapi-inventory-plan35.ts";
 export const expected = [
   [
@@ -486,4 +487,5 @@ export const expected = [
   ["/services/data/v65.0/query/{locator}", "get", "candidateQueryMore"],
   ["/services/data/v65.0/openapi.yaml", "get", "candidateOpenAPI"],
   ...plan35Expected,
+  ...plan52Expected,
 ];

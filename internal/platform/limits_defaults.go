@@ -73,6 +73,6 @@ var limitDefaults = []struct {
 	{"PublishCallbackUsageInApex", 5242880},
 	{"ScheduledFlowRunLimit", 250000},
 	{"ScheduledPathRunLimit", 250000},
-	{"SingleEmail", 15},
+	{"SingleEmail", DefaultDailySingleEmails},
 	{"StreamingApiConcurrentClients", 20},
 }

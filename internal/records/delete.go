@@ -83,6 +83,9 @@ func deleteLive(ctx context.Context, db database, p Principal, object, id string
 	if err = removeLooseChildren(ctx, db, p, set); err != nil {
 		return err
 	}
+	if err = clearRelationLinks(ctx, db, p, links); err != nil {
+		return err
+	}
 	if err = touchLinks(ctx, db, p, links); err != nil {
 		return err
 	}

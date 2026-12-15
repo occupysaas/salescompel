@@ -13,7 +13,7 @@ func IsActivityObject(name string) bool {
 // NameTraversable reports whether the polymorphic lookup exposes a Name relationship.
 func NameTraversable(object, field string) bool {
 	return (IsActivityObject(object) && (strings.EqualFold(field, "WhoId") || strings.EqualFold(field, "WhatId"))) ||
-		(strings.EqualFold(object, "Note") && strings.EqualFold(field, "ParentId"))
+		(strings.EqualFold(object, "Note") && strings.EqualFold(field, "ParentId")) || emailPolymorphic(object, field)
 }
 
 // ActivityTarget reports whether a record can be the What of an activity.
@@ -27,5 +27,5 @@ func ActivityTarget(o Object) bool {
 
 // NoteParent reports whether a record can own a classic Note.
 func NoteParent(o Object) bool {
-	return Recyclable(o) && o.Prefix != "" && !IsSetupObject(o.Name) && !IsFileObject(o.Name) && !IsShareObject(o.Name) && !IsActivityObject(o.Name) && o.Name != "Note" && o.Name != "OpportunityHistory"
+	return Recyclable(o) && o.Prefix != "" && !IsSetupObject(o.Name) && !IsFileObject(o.Name) && !IsShareObject(o.Name) && !IsActivityObject(o.Name) && !IsEmailObject(o.Name) && o.Name != "Note" && o.Name != "OpportunityHistory"
 }

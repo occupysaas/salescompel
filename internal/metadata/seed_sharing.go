@@ -165,6 +165,6 @@ func seedSharing(ctx context.Context, tx pgx.Tx, tenant string) error {
 		return e
 	}
 	_, e = tx.Exec(ctx, `INSERT INTO sc_sharing.object_settings(tenant_id,object_id,internal_access)
-        SELECT tenant_id,id,CASE WHEN api_name IN ('Task','Event','Note') THEN 'ControlledByParent' ELSE 'Edit' END FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name IN ('Opportunity','Lead','Campaign','Task','Event','Note')`, tenant)
+        SELECT tenant_id,id,CASE WHEN api_name IN ('Task','Event','Note','EmailMessage','EmailMessageRelation') THEN 'ControlledByParent' ELSE 'Edit' END FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name IN ('Opportunity','Lead','Campaign','Task','Event','Note','EmailMessage','EmailMessageRelation')`, tenant)
 	return e
 }

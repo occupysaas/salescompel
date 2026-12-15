@@ -77,6 +77,11 @@ Plan 58 (recently viewed, independent in track O) is implemented on branch
 [compatibility record](../compat/plan-58-recently-viewed.md) holds the
 observation, decisions and gaps.
 
+Plan 52 (outbound email from activities, independent in track C) is implemented on
+`plan-52-activity-email` and awaits review and CI. Its
+[compatibility record](../compat/plan-52-activity-email.md) holds the observation,
+decisions, gaps and the operator guide for the SMTP settings.
+
 Plan 57 (account hierarchy, independent in track C) merged in #81. Its
 [compatibility record](../compat/plan-57-account-hierarchy.md) holds the
 observation, decisions and gaps.

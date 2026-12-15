@@ -1,5 +1,7 @@
 # Plan 52 — Outbound email from activities
 
+Status: implemented on branch `plan-52-activity-email`; candidate acceptance runs in CI on the pull request. [Decisions, gaps and operator guide](../compat/plan-52-activity-email.md).
+
 Issue: [#59](https://github.com/occupysaas/salescompel/issues/59)
 
 ## Track and dependencies

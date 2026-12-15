@@ -8,9 +8,9 @@ import (
 
 // limitsBody builds the /limits response (D30-26): DailyApiRequests is the
 // real counter, the three Bulk keys report real usage (D32-27), two of them
-// against the tenant's maxima (D48-11), every other key reports its default
+// against the tenant's maxima (D48-11), SingleEmail is the real daily email count (D52-17), every other key reports its default
 // with nothing used.
-func limitsBody(used, max int64, usage bulk.Usage, maxima bulk.Maxima) map[string]any {
+func limitsBody(used, max int64, usage bulk.Usage, maxima bulk.Maxima, emailsUsed, emailsMax int64) map[string]any {
 	out := make(map[string]any, len(limitDefaults)+1)
 	for _, d := range limitDefaults {
 		m, n := d.max, 0
@@ -21,6 +21,10 @@ func limitsBody(used, max int64, usage bulk.Usage, maxima bulk.Maxima) map[strin
 			m, n = int64(maxima.QueryJobs), usage.QueryJobs
 		case "DailyBulkV2QueryFileStorageMB":
 			n = usage.QueryStorageMB
+		case "SingleEmail":
+			m = emailsMax
+			out[d.name] = map[string]any{"Max": m, "Remaining": max64(m-emailsUsed, 0)}
+			continue
 		}
 		out[d.name] = map[string]any{"Max": m, "Remaining": max64(m-int64(n), 0)}
 	}
@@ -40,7 +44,7 @@ func max64(a, b int64) int64 {
 	return a
 }
 
-func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string) {
+func serveLimits(s *Store, o Options, w http.ResponseWriter, r *http.Request, tenant string) {
 	if !method(w, r, "GET") {
 		return
 	}
@@ -54,5 +58,10 @@ func serveLimits(s *Store, w http.ResponseWriter, r *http.Request, tenant string
 		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
 		return
 	}
-	writeJSON(w, 200, limitsBody(used, max, usage, maxima))
+	emailsUsed, emailsMax, e := emailUsage(r.Context(), s, tenant, o.now())
+	if e != nil {
+		writeError(w, problem(503, "SERVER_UNAVAILABLE", "Request failed"))
+		return
+	}
+	writeJSON(w, 200, limitsBody(used, max, usage, maxima, emailsUsed, emailsMax))
 }

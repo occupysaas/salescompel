@@ -178,6 +178,8 @@ is left out, else **keep**. The Effects column lists each effect.
 | OpportunityContactRole | keep | Access checks and the one-primary invariant: keep. |
 | Product2, Pricebook2, PricebookEntry | keep | Standard price rules, name/code copies, delete locks: keep. |
 | Account | keep | The hierarchy check on `ParentId` (Plan 57): keep. Delete hook (cascade locks); a load never deletes. |
+| EmailMessage | keep | Draft default for a missing `Status`, owner default and `Name` from the subject: keep. The draft-only update rule is not applied in load mode, so a load may store any status (Plan 52). |
+| EmailMessageRelation | keep | `RelationObjectType` derived from `RelationId`, and the access checks: keep (Plan 52). |
 | Attachment | keep | Body stored in the blob store, `BodyLength` and the hash set: keep. |
 | ContentVersion | skip | Body stored, `ContentSize`, `Checksum` (MD5), `FileType`/`FileExtension`, `VersionNumber`, `IsLatest` and the document's `LatestPublishedVersionId`/`Title`: keep. Document created when the version names none, or (load mode) with the named source ID when it isn't loaded yet: keep. Owner and `FirstPublishLocationId` links on a new document: **skip** (source `ContentDocumentLink` rows load as data). |
 
