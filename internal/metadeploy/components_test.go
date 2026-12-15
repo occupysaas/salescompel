@@ -39,7 +39,7 @@ func TestDeployStoredTypes(t *testing.T) {
 	n := 0
 	for _, m := range r.Details.ComponentSuccesses {
 		if m.ProblemType == "Info" {
-			if m.Problem != storedText {
+			if m.Problem != storedText && (m.FullName != "Account.Value__c" || m.Problem != liveFormulaText) {
 				t.Fatal(m)
 			}
 			n++

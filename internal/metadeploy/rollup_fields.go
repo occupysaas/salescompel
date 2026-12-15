@@ -124,7 +124,7 @@ func rollupField(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if hasLive {
 			return failure(c, "SalesCompel cannot keep this definition on the live roll-up summary field: "+reason)
 		}
-		ms, step := storedField(s, c, string(fieldtype.RollupSummary))
+		ms, step := storedField(ctx, s, c, string(fieldtype.RollupSummary))
 		if step != nil {
 			ms = infoWith(c, reason)
 		}

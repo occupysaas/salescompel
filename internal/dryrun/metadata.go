@@ -185,6 +185,11 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 		return
 	}
 	v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+	if reason := metadeploy.StoredReason(c); reason != "" {
+		// A formula the engine doesn't calculate yet: say why.
+		last := &v.Items[len(v.Items)-1]
+		last.Message = Codes[last.Code] + " " + reason
+	}
 	if it := &v.Items[len(v.Items)-1]; it.Code == "rollup-not-live" {
 		if reason := storedReason(c.Messages); reason != "" {
 			it.Message += " Reason: " + reason

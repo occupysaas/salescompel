@@ -35,7 +35,7 @@ func tableSourceFor(o metadata.Object, includeDeleted bool) string {
 func fieldColumns(o metadata.Object) []string {
 	out := make([]string, 0, len(o.Fields))
 	for _, f := range o.Fields {
-		if !metadata.IsViewDateField(f.Name) { // not stored (source_views.go)
+		if !f.Computed() { // not stored (source_views.go, source_formula.go)
 			out = append(out, f.Column)
 		}
 	}

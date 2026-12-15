@@ -116,6 +116,9 @@ type Bound struct {
 	// Access is the running principal; the compiler adds its sharing
 	// predicate to every table the query reads (Plan 34, shr-10).
 	Access *policy.Principal
+	// Formulas is what the object's formula fields are calculated with
+	// (Plan 61). The binder sets it; it is never derived from user text.
+	Formulas *FormulaEnv
 }
 
 // BoundExpr is the typed boolean tree of a WHERE or HAVING clause.

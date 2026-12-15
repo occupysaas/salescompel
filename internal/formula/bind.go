@@ -49,6 +49,15 @@ func (f *frame) bind(x *Ref, t *typedNode, depth int, pick bool) {
 			return
 		}
 	}
+	if field.Formula != nil {
+		// A live formula field has no column: its formula is read in place.
+		d := Definition{field.Formula.Source, fieldTypes[field.Kind()], field.Scale, blanksOf(field.Formula)}
+		t.ref = &ref
+		f.out.Reads = append(f.out.Reads, ref)
+		width := f.ends[idx] - f.ends[start] + len(x.Parts[0])
+		f.inline(object, pos, t, d, width, depth)
+		return
+	}
 	if err != nil && field.Kind() == "" {
 		f.missing(pos, part)
 		return

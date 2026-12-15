@@ -51,7 +51,7 @@ func evalFields(reads []FieldRef) []metadata.Field {
 		if len(ref.Path) > 0 {
 			f = ref.Path[0]
 		}
-		if f.Column != "" && !seen[f.Column] {
+		if f.Column != "" && f.Formula == nil && !seen[f.Column] {
 			fields = append(fields, f)
 			seen[f.Column] = true
 		}

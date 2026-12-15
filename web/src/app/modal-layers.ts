@@ -33,7 +33,7 @@ function objectOf(r: RouteLike): string {
 export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
   if (to.path.startsWith('/analytics/dashboards')) return { page: '/analytics/dashboards' };
   if (to.path.startsWith('/analytics/')) return { page: '/analytics/reports' };
-  if (to.path.startsWith('/setup/')) return { page: `/setup/objects/${enc(objectOf(to))}/validation-rules` };
+  if (to.path.startsWith('/setup/')) return { page: `/setup/objects/${enc(objectOf(to))}/${to.path.includes('/formula-fields') ? 'formula-fields' : 'validation-rules'}` };
   const object = objectOf(to);
   const list = `/o/${enc(object)}`;
   if (to.path.startsWith('/o/')) {

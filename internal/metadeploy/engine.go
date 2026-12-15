@@ -110,6 +110,7 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 		return 14
 	}
 	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	orderFormulaFields(cs)
 	return cs, failures, ""
 }
 func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {
