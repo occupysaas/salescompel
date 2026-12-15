@@ -163,6 +163,36 @@ def main():
             # Exit 0 so the parent reads the error type and HTTP status.
             print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None) or getattr(getattr(exc, 'response', None), 'status_code', None)}))
             return 0
+    if sys.argv[1:] == ['--flow-views']:
+        # Plan 66: FlowDefinitionView by API name, FlowVersionView filtered on
+        # its definition, and describe of both views, through
+        # simple-salesforce's public calls. Only ids, numbers, statuses, flags
+        # and field names are printed.
+        try:
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            definitions = sf.query("SELECT Id, ApiName, ActiveVersionId, LatestVersionId, VersionNumber FROM FlowDefinitionView WHERE ApiName = '%s'" % body['apiName'])['records']
+            versions = []
+            if len(definitions) == 1:
+                versions = sf.query("SELECT Id, FlowDefinitionViewId, VersionNumber, Status FROM FlowVersionView WHERE FlowDefinitionViewId = '%s'" % definitions[0]['Id'])['records']
+
+            def picked(row, keys):
+                return dict((k, row.get(k)) for k in keys)
+
+            def described(name):
+                d = getattr(sf, name).describe()
+                out = picked(d, ['queryable', 'createable', 'updateable', 'deletable', 'retrieveable'])
+                out['fields'] = [f['name'] for f in d['fields']]
+                return out
+
+            print(json.dumps({
+                'definitions': [picked(r, ['Id', 'ApiName', 'ActiveVersionId', 'LatestVersionId', 'VersionNumber']) for r in definitions],
+                'versions': [picked(r, ['Id', 'FlowDefinitionViewId', 'VersionNumber', 'Status']) for r in versions],
+                'describe': {name: described(name) for name in ['FlowDefinitionView', 'FlowVersionView']},
+            }))
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

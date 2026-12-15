@@ -9,6 +9,7 @@ import { sfAs } from "./candidate-permissions.ts";
 import { metadataJsforce } from "./candidate-metadata-jsforce.ts";
 import { validationRuleFlows } from "./candidate-validation-rules-steps.ts";
 import { rollupFlows } from "./candidate-rollup-steps.ts";
+import { flowFlows } from "./candidate-flow-steps.ts";
 import {
   FIXTURE,
   OBJECT,
@@ -260,6 +261,8 @@ export async function metadataFlows(c: GateContext, o: Options) {
   await validationRuleFlows(c, o);
   // rollup-summary/calculated (Plan 63) runs after the validation rules.
   await rollupFlows(c, o);
+  // flows/* (Plan 66) run after the roll-ups.
+  await flowFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();
