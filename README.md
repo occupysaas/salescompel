@@ -1,6 +1,23 @@
 # SalesCompel
 
-An open-source, free-to-use Salesforce replacement project, with an initial tenant-isolated Go/PostgreSQL candidate and Vue record workflow.
+SalesCompel is an open-source sales CRM that speaks the Salesforce APIs, so
+standard Salesforce clients and tools work with it. It runs on Go and
+PostgreSQL, keeps each tenant's data isolated, and can import an org with a
+dry-run report that names what won't carry over.
+
+SalesCompel is an early `0.x` preview for new teams and simple orgs. See
+[what may change between releases](docs/stability.md).
+
+## Get started
+
+- [Quickstart](docs/quickstart.md): try it on your machine with Docker
+  Compose.
+- [Deployment](docs/deployment.md): run it for your team.
+- [Compatibility](docs/compatibility.md): what doesn't work yet, then what
+  does.
+- [Migrating from Salesforce](docs/migrating-from-salesforce.md): move an
+  org.
+- [Stability](docs/stability.md): what the `0.x` releases promise.
 
 See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones, and the [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) for where we stand, measured pace and calendar estimates to parity.
 
