@@ -153,6 +153,8 @@ var rules = slices.Concat(
 	[]rule{
 		{Type: "Flow", When: valueIs("Active", "status"), Class: StoredNotEnforced, Severity: Blocker, Code: "flow-inactive"},
 		{Type: "Flow", Class: StoredNotEnforced, Severity: Warning, Code: "flow-stored"},
+		{Type: "FlowDefinition", When: activeVersionSet, Class: StoredNotEnforced, Severity: Blocker, Code: "flow-inactive"},
+		{Type: "FlowDefinition", Class: StoredNotEnforced, Severity: Warning, Code: "flow-stored"},
 	},
 	activeSplit("automation-inactive", "automation-stored", "WorkflowRule", "ApprovalProcess", "AssignmentRules", "AutoResponseRules", "EscalationRules"),
 	activeSplitWhen(workflowActive, "automation-inactive", "automation-stored", "Workflow"),
