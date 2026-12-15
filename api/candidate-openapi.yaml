@@ -14452,7 +14452,20 @@ components:
         - sortable
         - groupable
         - unique
-      description: "Formula, roll-up summary, encrypted text, geolocation and rich text definitions are stored, not enforced: they are retained for the operator but never described or served."
+      description: "Formula, encrypted text, geolocation and rich text definitions, and roll-up summary definitions SalesCompel does not calculate, are stored, not enforced: they are retained for the operator but never described or served. A roll-up summary field SalesCompel calculates is described with its result type and calculated true; such a field is never createable or updateable and is always nillable (Plan 63, G63-05)."
+      anyOf:
+        - properties:
+            calculated:
+              const: false
+        - properties:
+            calculated:
+              const: true
+            createable:
+              const: false
+            updateable:
+              const: false
+            nillable:
+              const: true
       properties:
         name:
           type: string
@@ -14544,7 +14557,7 @@ components:
         autoNumber:
           type: boolean
         calculated:
-          const: false
+          type: boolean
         defaultValue:
           anyOf:
             - type: boolean
