@@ -58,3 +58,4 @@ result.
 - The active-version foreign key is `NOT DEFERRABLE`, `ON DELETE NO ACTION`.
 - The dry run adds the support check's reasons in a step after classification.
 - There is no compatibility page on `main` yet (Plan 50 is open); the entries for `Flow`, `FlowDefinition` and the two views live in this record.
+- The support check names the flow's type as its first reason (element `processType`, name `processType/triggerType`) before the elements in document order, so a flow without elements is not activatable while its type is unsupported.

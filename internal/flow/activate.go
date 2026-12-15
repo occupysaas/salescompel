@@ -1,0 +1,49 @@
+package flow
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Activate makes version n the running one, but only when the support check
+// passes at this moment. When it does not, nothing changes and the report
+// says why. This and Deactivate are the only writers of active_version.
+func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, error) {
+	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
+	if err != nil {
+		return Report{}, err
+	}
+	if !found {
+		return Report{}, ErrNoSuchVersion
+	}
+	var content []byte
+	err = tx.QueryRow(ctx, `SELECT content FROM sc_catalog.flow_versions WHERE tenant_id=`+tenant+`
+ AND definition_id=$1 AND version_number=$2`, d.ID, n).Scan(&content)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Report{}, ErrNoSuchVersion
+	}
+	if err != nil {
+		return Report{}, err
+	}
+	report := Check(content)
+	if !report.Supported {
+		return report, nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE sc_catalog.flow_definitions SET active_version=$2 WHERE tenant_id=`+tenant+` AND id=$1`, d.ID, n)
+	return report, err
+}
+
+// Deactivate stops the flow: no version runs afterwards.
+func Deactivate(ctx context.Context, tx pgx.Tx, apiName string) error {
+	tag, err := tx.Exec(ctx, `UPDATE sc_catalog.flow_definitions SET active_version=NULL
+ WHERE tenant_id=`+tenant+` AND lower(api_name COLLATE "C")=lower($1 COLLATE "C")`, apiName)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNoSuchFlow
+	}
+	return nil
+}
