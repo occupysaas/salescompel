@@ -171,7 +171,10 @@ Contributors work on a branch in their fork.
 2. Claim the plan or bug (see above), then make your change. Keep each pull
    request focused on one plan or fix.
 3. Run focused local checks for the code you changed: unit tests, typechecks
-   and `sh scripts/check-file-size.sh`. Full candidate acceptance runs in
+   and `sh scripts/check-file-size.sh`. Before you push, also run the
+   offline lab check, `npm --prefix compat/clients/node run check`: it takes
+   a few minutes, needs no database, and catches what the `lab` and
+   `offline` jobs would fail on. Full candidate acceptance runs in
    GitHub Actions after the plan is finished. Do not run
    `scripts/check-candidate-acceptance.sh` or Playwright suites locally.
    Note the commands and results in the pull request.
