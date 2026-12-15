@@ -63,6 +63,20 @@ func rollupFilterSQL(detail Object, alias string, filters []metadata.SummaryFilt
 	return strings.Join(parts, " AND "), args, nil
 }
 
+// CheckRollupFilter reports whether the calculation can build filter's SQL
+// over detail: an error here would fail every write under the roll-up's
+// masters. filter.Field is the bare field name. The definition checks in
+// internal/rollup call it, so a deploy refuses what the calculation would.
+// An Id filter on an object without a key prefix yet (one the same deploy
+// creates) is refused: its value cannot be checked against the prefix.
+func CheckRollupFilter(detail Object, filter metadata.SummaryFilter) error {
+	if f, ok := rollupDetailField(detail, filter.Field); ok && f.Kind() == fieldtype.Id && detail.Prefix == "" {
+		return fmt.Errorf("roll-up filter on %s needs %s to exist first", f.Name, detail.Name)
+	}
+	_, _, err := rollupFilterSQL(detail, "d", []metadata.SummaryFilter{filter}, nil)
+	return err
+}
+
 // rollupDetailField finds the field of o named name, case-insensitively.
 func rollupDetailField(o Object, name string) (Field, bool) {
 	for _, f := range o.Fields {

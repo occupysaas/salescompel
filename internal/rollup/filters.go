@@ -8,6 +8,7 @@ import (
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/listviews"
 	"salescompel/internal/metadata"
+	"salescompel/internal/records"
 	"salescompel/internal/soql"
 )
 
@@ -67,6 +68,14 @@ func CheckFilters(detail metadata.Object, filters []metadata.SummaryFilter) (str
 		}
 		if !listviews.ValidFilter(f, item.Operation, item.Value) {
 			return "", fmt.Errorf("filter on %s: operation %q with value %q is not valid", f.Name, item.Operation, item.Value)
+		}
+		// ValidFilter takes some values the calculation refuses (an Id of
+		// another object, a number past the field's precision, a date out of
+		// range, other date-time forms); such a live roll-up would fail
+		// every detail write, so the calculation's own check decides.
+		typed := metadata.SummaryFilter{Field: f.Name, Operation: item.Operation, Value: item.Value}
+		if err := records.CheckRollupFilter(detail, typed); err != nil {
+			return "", fmt.Errorf("filter on %s: operation %q with value %q is not valid: %v", f.Name, item.Operation, item.Value, err)
 		}
 	}
 	return "", nil
