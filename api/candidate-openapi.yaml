@@ -2533,6 +2533,149 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows:
+    get:
+      operationId: candidateFlowsList
+      x-source: candidate
+      description: Lists the tenant's flows by API name, with the active version (null when none runs) and the latest version number. Requires Modify All Data.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateFlow'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows/{apiName}:
+    get:
+      operationId: candidateFlowsGet
+      x-source: candidate
+      description: Returns one flow, matched on its API name without regard to case, with its versions in number order. Each version carries its real status, the status its file declares, and the support check's report computed at read time. Requires Modify All Data.
+      parameters:
+      - name: apiName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows/{apiName}/versions/{versionNumber}/activate:
+    post:
+      operationId: candidateFlowsActivate
+      x-source: candidate
+      description: Makes a version the running one when the support check passes at this moment, and returns the flow. When the check refuses, nothing changes and the answer is 409 FLOW_NOT_SUPPORTED with the report. An unknown flow or version, or a version number that is not a positive whole number without leading zeros, returns 404. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
+      parameters:
+      - name: apiName
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: versionNumber
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowDetail'
+        '409':
+          description: The support check refused the version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowRefusal'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows/{apiName}/deactivate:
+    post:
+      operationId: candidateFlowsDeactivate
+      x-source: candidate
+      description: Stops the flow so that no version runs, and returns the flow. A flow without an active version is returned unchanged. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
+      parameters:
+      - name: apiName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/formulaFields:
     get:
       operationId: candidateFormulaFieldsList
@@ -12511,6 +12654,140 @@ components:
       - total
       - failing
       - records
+      additionalProperties: false
+    CandidateFlow:
+      type: object
+      properties:
+        apiName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        activeVersion:
+          type: [integer, "null"]
+          description: The running version's number, null when no version runs.
+        latestVersion:
+          type: integer
+          description: The highest version number, 0 when the flow has no versions.
+      required:
+      - apiName
+      - label
+      - description
+      - activeVersion
+      - latestVersion
+      additionalProperties: false
+    CandidateFlowDetail:
+      type: object
+      properties:
+        apiName:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        activeVersion:
+          type: [integer, "null"]
+          description: The running version's number, null when no version runs.
+        latestVersion:
+          type: integer
+          description: The highest version number, 0 when the flow has no versions.
+        versions:
+          type: array
+          description: Every version in number order.
+          items:
+            $ref: '#/components/schemas/CandidateFlowVersion'
+      required:
+      - apiName
+      - label
+      - description
+      - activeVersion
+      - latestVersion
+      - versions
+      additionalProperties: false
+    CandidateFlowVersion:
+      type: object
+      properties:
+        number:
+          type: integer
+        status:
+          type: string
+          enum: [Active, Inactive]
+          description: Active only for the version that runs.
+        declaredStatus:
+          type: string
+          description: The status the deployed file declares, "" when it declares none. It never makes the version run.
+        label:
+          type: string
+        processType:
+          type: string
+        triggerType:
+          type: string
+        deployedBy:
+          type: string
+        deployedAt:
+          type: string
+          description: RFC 3339 time of the deploy that stored this version.
+        report:
+          $ref: '#/components/schemas/CandidateFlowReport'
+      required:
+      - number
+      - status
+      - declaredStatus
+      - label
+      - processType
+      - triggerType
+      - deployedBy
+      - deployedAt
+      - report
+      additionalProperties: false
+    CandidateFlowReport:
+      type: object
+      description: The support check's outcome. supported is true only when reasons is empty.
+      properties:
+        supported:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateFlowReason'
+      required:
+      - supported
+      - reasons
+      additionalProperties: false
+    CandidateFlowReason:
+      type: object
+      description: One part of a version that the runtime can't run.
+      properties:
+        element:
+          type: string
+          description: The element kind, or processType for the flow's type.
+        name:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - element
+      - name
+      - code
+      - message
+      additionalProperties: false
+    CandidateFlowRefusal:
+      type: object
+      properties:
+        errorCode:
+          type: string
+          enum: [FLOW_NOT_SUPPORTED]
+        message:
+          type: string
+        report:
+          $ref: '#/components/schemas/CandidateFlowReport'
+      required:
+      - errorCode
+      - message
+      - report
       additionalProperties: false
     LeadConvertRequest:
       type: object

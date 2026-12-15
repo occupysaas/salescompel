@@ -39,3 +39,17 @@ func RegisterType(processType, triggerType string) {
 	defer registry.Unlock()
 	registry.types[[2]string{processType, triggerType}] = true
 }
+
+// Unregister marks an element kind as not runnable again.
+func Unregister(kind string) {
+	registry.Lock()
+	defer registry.Unlock()
+	delete(registry.kinds, kind)
+}
+
+// UnregisterType marks a processType and triggerType pair as not runnable again.
+func UnregisterType(processType, triggerType string) {
+	registry.Lock()
+	defer registry.Unlock()
+	delete(registry.types, [2]string{processType, triggerType})
+}

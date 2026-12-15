@@ -9,10 +9,8 @@ func registerForTest(t *testing.T, kinds ...string) {
 		Register(k)
 	}
 	t.Cleanup(func() {
-		registry.Lock()
-		defer registry.Unlock()
 		for _, k := range kinds {
-			delete(registry.kinds, k)
+			Unregister(k)
 		}
 	})
 }
@@ -21,9 +19,5 @@ func registerForTest(t *testing.T, kinds ...string) {
 func registerTypeForTest(t *testing.T, processType, triggerType string) {
 	t.Helper()
 	RegisterType(processType, triggerType)
-	t.Cleanup(func() {
-		registry.Lock()
-		defer registry.Unlock()
-		delete(registry.types, [2]string{processType, triggerType})
-	})
+	t.Cleanup(func() { UnregisterType(processType, triggerType) })
 }

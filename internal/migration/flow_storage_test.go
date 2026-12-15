@@ -254,6 +254,21 @@ func TestFlowStorageActiveVersionKey(t *testing.T) {
 	}
 }
 
+// TestFlowStorageJobKind: the metadata worker accepts flow activation jobs,
+// and the kind check still refuses any other unknown kind.
+func TestFlowStorageJobKind(t *testing.T) {
+	p := testPool(t)
+	ctx := t.Context()
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p, "INSERT INTO tenants(id) VALUES('j')",
+		`INSERT INTO sc_setup.metadata_jobs(tenant_id,id,kind,status,created_by,options) VALUES('j','job1','flow-activation','Pending','actor','{"apiName":"X","version":1}')`)
+	if _, err := p.Exec(ctx, "INSERT INTO sc_setup.metadata_jobs(tenant_id,id,kind,status,created_by) VALUES('j','job2','other','Pending','actor')"); sqlState(err) != "23514" {
+		t.Fatal(err)
+	}
+}
+
 // TestFlowStorageCaseCollisions: names that differ only in case are one flow
 // (Q66-04). Rows that share a number, or are both bare, are numbered in
 // deploy order, the latest bare spelling names the flow, and of two

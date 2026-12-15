@@ -164,3 +164,9 @@ BEGIN
  END LOOP;
 END $$;
 DROP FUNCTION sc_setup.flow_seed_id(text);
+
+-- The app's Activate and Deactivate run in the metadata worker, the only
+-- process that holds the owner role, as jobs of their own kind.
+ALTER TABLE sc_setup.metadata_jobs DROP CONSTRAINT metadata_jobs_kind_check;
+ALTER TABLE sc_setup.metadata_jobs ADD CONSTRAINT metadata_jobs_kind_check
+ CHECK(kind IN ('deploy','retrieve','flow-activation'));

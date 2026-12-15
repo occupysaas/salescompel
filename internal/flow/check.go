@@ -1,14 +1,30 @@
 package flow
 
+import "encoding/json"
+
 // Reason names one thing the runtime can't run. Element is the XML element
 // kind (recordUpdates, start, ...; processType for the flow's type) and Name
 // its <name>.
-type Reason struct{ Element, Name, Code, Message string }
+type Reason struct {
+	Element string `json:"element"`
+	Name    string `json:"name"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
 
 // Report is the outcome of the support check.
 type Report struct {
-	Supported bool
-	Reasons   []Reason
+	Supported bool     `json:"supported"`
+	Reasons   []Reason `json:"reasons"`
+}
+
+// MarshalJSON writes no reasons as [], never null.
+func (r Report) MarshalJSON() ([]byte, error) {
+	type plain Report
+	if r.Reasons == nil {
+		r.Reasons = []Reason{}
+	}
+	return json.Marshal(plain(r))
 }
 
 const (
