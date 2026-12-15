@@ -64,7 +64,24 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		name := os.Getenv("SALESCOMPEL_USERNAME")
 		switch args[1] {
 		case "create":
-			id, e := s.CreateUserWithProfile(ctx, os.Getenv("SALESCOMPEL_TENANT"), name, os.Getenv("SALESCOMPEL_PASSWORD"), cliProfile())
+			tenant := os.Getenv("SALESCOMPEL_TENANT")
+			// keep leaves an existing user of the tenant as it is, so a
+			// setup step can run again (docs/compat/plan-50, D50-05).
+			switch os.Getenv("SALESCOMPEL_IF_EXISTS") {
+			case "":
+			case "keep":
+				id, e := s.UserIDInTenant(ctx, tenant, name)
+				if e != nil {
+					return e
+				}
+				if id != "" {
+					_, e = fmt.Fprintln(out, id)
+					return e
+				}
+			default:
+				return errors.New("SALESCOMPEL_IF_EXISTS must be keep or empty")
+			}
+			id, e := s.CreateUserWithProfile(ctx, tenant, name, os.Getenv("SALESCOMPEL_PASSWORD"), cliProfile())
 			if e != nil {
 				return e
 			}

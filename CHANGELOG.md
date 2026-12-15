@@ -23,8 +23,17 @@
 - **Distribution.** The release pipeline builds archives with checksums and
   a Linux container image. The first release waits for the security review
   and first-run docs. See the [pipeline record](docs/compat/plan-49-release-pipeline.md).
+- **First run.** Try SalesCompel with one `docker compose up` from the
+  [quickstart](docs/quickstart.md), and run it for real with the
+  [deployment guide](docs/deployment.md). The
+  [compatibility page](docs/compatibility.md) lists the gaps first, and
+  [Migrating from Salesforce](docs/migrating-from-salesforce.md) walks an org
+  across. `salescompel user create` takes `SALESCOMPEL_IF_EXISTS=keep` to
+  leave an existing user unchanged. See the [stability promise](docs/stability.md)
+  for what may change between `0.x` releases.
 
 ### Upgrading
 
+What an upgrade may change is in the [stability promise](docs/stability.md).
 Take a database backup before applying migrations. To roll back, restore that
 backup and run the previous binary. See [Upgrade and rollback](RELEASING.md#upgrade-and-rollback).

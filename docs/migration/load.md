@@ -14,9 +14,6 @@ load page in the app.
 These are what the load does not do, so you can decide before you start. Each
 has a number in the [compatibility record](../compat/plan-45-data-load.md).
 
-- **Account hierarchy.** SalesCompel's Account has no `ParentId`. An
-  `Account.ParentId` column is reported as `field-absent` (a blocker in the
-  dry run), and the hierarchy is not loaded. Campaign hierarchy is.
 - **Old IDs for remapped rows.** When a source ID cannot be kept, the record
   gets a new ID and the load reports `id-remapped`. There is no lookup from the
   old ID to the new one yet (G45-05).

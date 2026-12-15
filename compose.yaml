@@ -1,0 +1,99 @@
+# SalesCompel quickstart: try SalesCompel on your own machine.
+#
+# This file is for a local trial, not for production: the server answers
+# only on 127.0.0.1, over plain HTTP. To run SalesCompel for real, see
+# docs/deployment.md. Steps: docs/quickstart.md.
+#
+#   cp .env.example .env    # then fill in every password
+#   docker compose up -d
+#
+# To build the image from this checkout instead of pulling a release:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+
+x-salescompel: &salescompel
+  image: ghcr.io/occupysaas/salescompel:${SALESCOMPEL_VERSION:?set SALESCOMPEL_VERSION in .env}
+
+x-operator-url: &operator-url postgres://salescompel_operator:${SALESCOMPEL_OPERATOR_PASSWORD:?set SALESCOMPEL_OPERATOR_PASSWORD in .env}@db:5432/salescompel?sslmode=disable
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: salescompel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      SALESCOMPEL_OPERATOR_PASSWORD: ${SALESCOMPEL_OPERATOR_PASSWORD:?set SALESCOMPEL_OPERATOR_PASSWORD in .env}
+      SALESCOMPEL_RECORDS_PASSWORD: ${SALESCOMPEL_RECORDS_PASSWORD:?set SALESCOMPEL_RECORDS_PASSWORD in .env}
+      SALESCOMPEL_IDENTITY_PASSWORD: ${SALESCOMPEL_IDENTITY_PASSWORD:?set SALESCOMPEL_IDENTITY_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/compose/init-db.sh:/docker-entrypoint-initdb.d/salescompel.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d salescompel"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+
+  # Applies the database migrations as the owner group (D50-03).
+  migrate:
+    <<: *salescompel
+    command: ["migrate", "up"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://salescompel_operator:${SALESCOMPEL_OPERATOR_PASSWORD}@db:5432/salescompel?sslmode=disable&options=-c%20role%3Dsalescompel_owner
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Creates the tenant and its administrator; on later starts it keeps them.
+  setup:
+    <<: *salescompel
+    command: ["user", "create"]
+    environment:
+      MIGRATION_DATABASE_URL: *operator-url
+      SALESCOMPEL_TENANT: ${SALESCOMPEL_TENANT:-default}
+      SALESCOMPEL_USERNAME: ${SALESCOMPEL_ADMIN_USERNAME:?set SALESCOMPEL_ADMIN_USERNAME in .env}
+      SALESCOMPEL_PASSWORD: ${SALESCOMPEL_ADMIN_PASSWORD:?set SALESCOMPEL_ADMIN_PASSWORD in .env}
+      SALESCOMPEL_PROFILE: System Administrator
+      SALESCOMPEL_IF_EXISTS: keep
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # serve accepts plain HTTP only on a loopback address. The port service
+  # owns the network namespace and the published port, and forwards it to
+  # the server, which shares that namespace and listens on its 127.0.0.1.
+  # The port service owns it so that a restarted server rejoins it.
+  port:
+    image: docker.io/alpine/socat:1.8.0.3
+    command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:127.0.0.1:8081"]
+    ports:
+      - "127.0.0.1:${SALESCOMPEL_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  server:
+    <<: *salescompel
+    command: ["serve", "--addr", "127.0.0.1:8081", "--public-url", "http://localhost:${SALESCOMPEL_PORT:-8080}", "--assets", "/usr/share/salescompel/web"]
+    network_mode: service:port
+    environment:
+      DATABASE_URL: postgres://salescompel_records_login:${SALESCOMPEL_RECORDS_PASSWORD}@db:5432/salescompel?sslmode=disable
+      AUTH_DATABASE_URL: postgres://salescompel_identity_login:${SALESCOMPEL_IDENTITY_PASSWORD}@db:5432/salescompel?sslmode=disable
+    depends_on:
+      port:
+        condition: service_started
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Applies Metadata API deploys and Setup saves (docs/deployment.md).
+  metadata:
+    <<: *salescompel
+    command: ["metadata", "worker"]
+    environment:
+      MIGRATION_DATABASE_URL: *operator-url
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db-data:

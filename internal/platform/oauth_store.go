@@ -74,12 +74,26 @@ func (s *Store) CreateUser(ctx context.Context, tenant, username, password, role
 	return s.CreateUserWithProfile(ctx, tenant, username, password, profile)
 }
 
+// UserIDInTenant returns the id of the user of tenant with username,
+// compared case-insensitively, or "" when there is none.
+func (s *Store) UserIDInTenant(ctx context.Context, tenant, username string) (string, error) {
+	var id string
+	e := s.authPool().QueryRow(ctx, "SELECT id FROM users WHERE username_canonical=$1 AND tenant_id=$2", strings.ToLower(username), tenant).Scan(&id)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return id, e
+}
+
 // RoleProfiles maps the deprecated roles to the profiles that replace them.
 var RoleProfiles = map[string]string{"admin": "System Administrator", "restricted": "Standard User"}
 
 // CreateUserWithProfile creates a password user on the named profile, with
 // the tenant's org defaults for time zone, locale and language.
 func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, password, profile string) (string, error) {
+	if utf8.ValidString(password) && utf8.RuneCountInString(password) < 12 {
+		return "", errors.New("password must be at least 12 characters")
+	}
 	if tenant == "" || profile == "" || !validUsername(username) || !validPassword(password) {
 		return "", errors.New("invalid user configuration")
 	}
