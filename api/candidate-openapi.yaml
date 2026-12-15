@@ -12670,12 +12670,20 @@ components:
         latestVersion:
           type: integer
           description: The highest version number, 0 when the flow has no versions.
+        processType:
+          type: string
+          description: The latest version's process type, "" when none.
+        triggerType:
+          type: string
+          description: The latest version's trigger type, "" when none.
       required:
       - apiName
       - label
       - description
       - activeVersion
       - latestVersion
+      - processType
+      - triggerType
       additionalProperties: false
     CandidateFlowDetail:
       type: object
@@ -12692,6 +12700,12 @@ components:
         latestVersion:
           type: integer
           description: The highest version number, 0 when the flow has no versions.
+        processType:
+          type: string
+          description: The latest version's process type, "" when none.
+        triggerType:
+          type: string
+          description: The latest version's trigger type, "" when none.
         versions:
           type: array
           description: Every version in number order.
@@ -12703,6 +12717,8 @@ components:
       - description
       - activeVersion
       - latestVersion
+      - processType
+      - triggerType
       - versions
       additionalProperties: false
     CandidateFlowVersion:

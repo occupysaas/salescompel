@@ -32,10 +32,12 @@ var (
 
 // Definition is one flow. Latest is its highest version number, 0 when it has
 // none (a definition file deployed for a flow that has no versions).
+// ProcessType and TriggerType are the latest version's, "" when it has none.
 type Definition struct {
 	ID, APIName, Label, Description string
 	ActiveVersion                   *int
 	Latest                          int
+	ProcessType, TriggerType        string
 	DefinitionFile                  []byte
 	CreatedAt                       time.Time
 }
@@ -54,11 +56,16 @@ type Version struct {
 
 const definitionColumns = `d.id,d.api_name,coalesce(d.label,''),coalesce(d.description,''),d.active_version,
  coalesce((SELECT max(v.version_number) FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id),0),
+ coalesce((SELECT v.process_type FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id
+ ORDER BY v.version_number DESC LIMIT 1),''),
+ coalesce((SELECT v.trigger_type FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id
+ ORDER BY v.version_number DESC LIMIT 1),''),
  d.definition_file,d.created_at`
 
 func scanDefinition(row pgx.Row) (Definition, error) {
 	var d Definition
-	err := row.Scan(&d.ID, &d.APIName, &d.Label, &d.Description, &d.ActiveVersion, &d.Latest, &d.DefinitionFile, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.APIName, &d.Label, &d.Description, &d.ActiveVersion, &d.Latest, &d.ProcessType, &d.TriggerType,
+		&d.DefinitionFile, &d.CreatedAt)
 	return d, err
 }
 

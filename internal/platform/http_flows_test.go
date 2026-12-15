@@ -65,13 +65,18 @@ func TestCandidateFlowsList(t *testing.T) {
 			t.Fatalf("X %s: %v", key, x)
 		}
 	}
+	// The type is the latest version's (flowViewXML declares no trigger).
+	if x["processType"] != "AutoLaunchedFlow" || x["triggerType"] != "" {
+		t.Fatalf("X type: %v", x)
+	}
 }
 
 func TestCandidateFlowDetail(t *testing.T) {
 	f := newWriteFixture(t)
 	deployFlowVersions(t, f.readFixture, "X", "one", "two")
 	out := flowDetailOf(t, f.readFixture, "X")
-	if out["apiName"] != "X" || out["activeVersion"] != nil || out["latestVersion"] != float64(2) {
+	if out["apiName"] != "X" || out["activeVersion"] != nil || out["latestVersion"] != float64(2) ||
+		out["processType"] != "AutoLaunchedFlow" || out["triggerType"] != "" {
 		t.Fatal(out)
 	}
 	versions := out["versions"].([]any)
@@ -139,7 +144,7 @@ func TestCandidateFlowActivateSupported(t *testing.T) {
 	deployFlowVersions(t, f.readFixture, "X", "one", "two")
 	remove := registerFlowViewSupport(t)
 	out := flowRequest(t, f.readFixture, "POST", "/X/versions/2/activate", 200).(map[string]any)
-	if out["activeVersion"] != float64(2) {
+	if out["activeVersion"] != float64(2) || out["processType"] != "AutoLaunchedFlow" || out["triggerType"] != "" {
 		t.Fatal(out)
 	}
 	versions := out["versions"].([]any)
@@ -225,7 +230,8 @@ func TestCandidateFlowDeactivate(t *testing.T) {
 		t.Fatal(d)
 	}
 	out := flowRequest(t, f.readFixture, "POST", "/X/deactivate", 200).(map[string]any)
-	if out["activeVersion"] != nil || out["versions"].([]any)[0].(map[string]any)["status"] != "Inactive" {
+	if out["activeVersion"] != nil || out["versions"].([]any)[0].(map[string]any)["status"] != "Inactive" ||
+		out["processType"] != "AutoLaunchedFlow" || out["triggerType"] != "" {
 		t.Fatal(out)
 	}
 	// Deactivating an inactive flow changes nothing and succeeds.

@@ -58,6 +58,49 @@ func TestAddVersion(t *testing.T) {
 	}
 }
 
+// TestDefinitionType checks that List and Get give the latest version's
+// process and trigger type, not the first one's or the largest value.
+func TestDefinitionType(t *testing.T) {
+	tx, ctx := ownerTx(t), t.Context()
+	screen := []byte(`<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>screen</label><processType>Flow</processType></Flow>`)
+	want := func(step, processType, triggerType string) {
+		t.Helper()
+		if d, _ := mustGet(t, tx, "Typed"); d.ProcessType != processType || d.TriggerType != triggerType {
+			t.Fatalf("%s: Get gives %q/%q, want %q/%q", step, d.ProcessType, d.TriggerType, processType, triggerType)
+		}
+		list, err := List(ctx, tx)
+		if err != nil || len(list) == 0 || list[len(list)-1].APIName != "Typed" {
+			t.Fatalf("%s: List %+v, %v", step, list, err)
+		}
+		if d := list[len(list)-1]; d.ProcessType != processType || d.TriggerType != triggerType {
+			t.Fatalf("%s: List gives %q/%q, want %q/%q", step, d.ProcessType, d.TriggerType, processType, triggerType)
+		}
+	}
+	if _, _, err := AddVersion(ctx, tx, "Typed", screen, "005u1"); err != nil {
+		t.Fatal(err)
+	}
+	want("version 1", "Flow", "")
+	if _, _, err := AddVersion(ctx, tx, "Typed", fixture(t), "005u1"); err != nil {
+		t.Fatal(err)
+	}
+	want("version 2", "AutoLaunchedFlow", "RecordAfterSave")
+	if _, _, err := AddVersion(ctx, tx, "Typed", flowXML("three"), "005u1"); err != nil {
+		t.Fatal(err)
+	}
+	want("version 3", "AutoLaunchedFlow", "")
+	// A flow with no versions, or whose latest version does not parse, has no type.
+	if err := PutDefinitionFile(ctx, tx, "Bare", []byte("not xml")); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := mustGet(t, tx, "Bare"); d.ProcessType != "" || d.TriggerType != "" {
+		t.Fatalf("no versions: %+v", d)
+	}
+	if _, _, err := AddVersion(ctx, tx, "Typed", []byte("not \xff xml"), "005u1"); err != nil {
+		t.Fatal(err)
+	}
+	want("version 4 (unparsed)", "", "")
+}
+
 func TestPutVersion(t *testing.T) {
 	tx, ctx := ownerTx(t), t.Context()
 	// A pre-44.0 package: X-1 deploys to an empty org.

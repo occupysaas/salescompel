@@ -25,6 +25,12 @@ test('fallback layers follow the spec table', () => {
   assert.deepEqual(fallbackLayers(at('/analytics/dashboards/01Zx/edit')), { page: '/analytics/dashboards' });
   assert.deepEqual(fallbackLayers(at('/r/My%20Obj/1'), undefined), { page: '/o/My%20Obj' });
 });
+test('a flow opens as a full-page detail over the flows list, which is a page', () => {
+  assert.deepEqual(at('/setup/flows/X').meta, { modal: 'full', kind: 'detail' });
+  assert.equal(isModal(at('/setup/flows')), false);
+  assert.deepEqual(fallbackLayers(at('/setup/flows/X')), { page: '/setup/flows' });
+  assert.deepEqual(fallbackLayers(at('/setup/flows/My%20Flow')), { page: '/setup/flows' });
+});
 test('next layers keep the page and stack at most a detail under a form', () => {
   const page = '/o/Account?view=x';
   assert.deepEqual(nextLayers(detail, list, null), { page });

@@ -33,6 +33,8 @@ type flowSummary struct {
 	Description   string `json:"description"`
 	ActiveVersion *int   `json:"activeVersion"`
 	LatestVersion int    `json:"latestVersion"`
+	ProcessType   string `json:"processType"`
+	TriggerType   string `json:"triggerType"`
 }
 
 type flowVersionView struct {
@@ -68,7 +70,8 @@ func viewFlowReport(r flow.Report) flowReport {
 }
 
 func viewFlowSummary(d flow.Definition) flowSummary {
-	return flowSummary{APIName: d.APIName, Label: d.Label, Description: d.Description, ActiveVersion: d.ActiveVersion, LatestVersion: d.Latest}
+	return flowSummary{APIName: d.APIName, Label: d.Label, Description: d.Description, ActiveVersion: d.ActiveVersion, LatestVersion: d.Latest,
+		ProcessType: d.ProcessType, TriggerType: d.TriggerType}
 }
 
 func viewFlowDetail(d flow.Definition, vs []flow.Version) flowDetail {
