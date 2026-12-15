@@ -270,9 +270,22 @@ func TestRollupCalcBatch(t *testing.T) {
 	})
 	// The roll-up comes after the rows, so only the batches set it.
 	r.rollups(rollupInput("Rm__c", "Count__c", "Rd__c", "count", ""))
-	sort.Strings(ids)
 	column := pgx.Identifier{r.field("Rm__c", "Count__c").Column}.Sanitize()
 	table := r.object("Rm__c").TableSQL()
+	// Batches page in the primary key's order, the table's ORDER BY id.
+	created := len(ids)
+	r.do(func(db database) {
+		rows, err := db.Query(r.ctx, "SELECT id FROM "+table+" WHERE tenant_id=$1 ORDER BY id", r.p.Tenant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ids, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if len(ids) != created {
+		t.Fatalf("read %d masters, created %d", len(ids), created)
+	}
 	counted := func() int {
 		return r.count("SELECT count(*) FROM " + table + " WHERE tenant_id=$1 AND " + column + "=1")
 	}

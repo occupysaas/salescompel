@@ -217,11 +217,15 @@ func calculateMasters(ctx context.Context, db database, p Principal, masters map
 }
 
 // RollupBatch calculates field, a roll-up of master, on the next limit
-// masters after `after` in byte order of their ids, for the recalculation
-// job. It reads the ids without a lock (id COLLATE "C" > after, ORDER BY
-// id COLLATE "C", LIMIT limit), locks them through lockRollupMasters, then
-// calculates. last is the last id read, or after when none was; done is
-// true when fewer than limit ids were read.
+// masters after `after` in the order of the table's primary key, for the
+// recalculation job. It reads the ids without a lock (id > after, ORDER BY
+// id, LIMIT limit), so the scan follows the (tenant_id, id) index in the
+// database collation instead of reading the whole table, then locks them
+// through lockRollupMasters, which sorts them into the lock order (byte
+// order) itself, and calculates. Paging needs only one consistent order: the
+// comparison and the ORDER BY use the same collation. last is the last id
+// read, or after when none was; done is true when fewer than limit ids were
+// read.
 func (t *Tx) RollupBatch(ctx context.Context, master, field, after string, limit int) (last string, done bool, err error) {
 	if limit < 1 {
 		return "", false, errors.New("roll-up batch limit must be positive")
@@ -236,7 +240,7 @@ func (t *Tx) RollupBatch(ctx context.Context, master, field, after string, limit
 	}
 	p := t.principal
 	p.Catalog = &t.catalog
-	rows, err := t.db.Query(ctx, "SELECT id FROM "+o.TableSQL()+` WHERE tenant_id=$1 AND id COLLATE "C" > $2 ORDER BY id COLLATE "C" LIMIT $3`, p.Tenant, after, limit)
+	rows, err := t.db.Query(ctx, rollupPageSQL(o.TableSQL()), p.Tenant, after, limit)
 	if err != nil {
 		return "", false, dbError(err)
 	}
@@ -256,4 +260,12 @@ func (t *Tx) RollupBatch(ctx context.Context, master, field, after string, limit
 		return "", false, err
 	}
 	return last, done, nil
+}
+
+// rollupPageSQL reads the next page of a master table's ids for RollupBatch:
+// $1 tenant, $2 the last id of the previous page, $3 the page size. It
+// compares and orders by id in the column's own collation, so the scan can
+// use the (tenant_id, id) primary key.
+func rollupPageSQL(table string) string {
+	return "SELECT id FROM " + table + " WHERE tenant_id=$1 AND id > $2 ORDER BY id LIMIT $3"
 }

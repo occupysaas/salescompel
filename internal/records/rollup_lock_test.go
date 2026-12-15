@@ -202,8 +202,21 @@ func TestRollupLockSortOrder(t *testing.T) {
 		}
 	})
 
-	// RollupBatch pages in byte order: after each batch exactly the first
-	// masters in sort.Strings order are calculated.
+	// RollupBatch pages in the primary key's order: after each batch exactly
+	// the first masters in the table's ORDER BY id order are calculated.
+	var pageOrder []string
+	r.do(func(db database) {
+		rows, err := db.Query(r.ctx, "SELECT id FROM "+objA.TableSQL()+" WHERE tenant_id=$1 ORDER BY id", r.p.Tenant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pageOrder, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if got := append([]string{}, pageOrder...); !reflect.DeepEqual(sortStrings(got), sortedA) {
+		t.Fatalf("masters of %s are %v, want %v", objA.Name, pageOrder, sortedA)
+	}
 	count := r.field("LockA__c", "Count__c")
 	calculated := func() []string {
 		var ids []string
@@ -219,25 +232,78 @@ func TestRollupLockSortOrder(t *testing.T) {
 		sort.Strings(ids)
 		return ids
 	}
+	pageSet := func(n int) []string { return sortStrings(append([]string{}, pageOrder[:n]...)) }
 	if got := calculated(); len(got) != 0 {
 		t.Fatalf("masters calculated before any batch: %v", got)
 	}
+	// The page query itself takes no lock; each page is locked through
+	// lockRollupMasters, in byte order, FOR NO KEY UPDATE.
+	if q := rollupPageSQL(objA.TableSQL()); strings.Contains(q, " FOR ") {
+		t.Fatalf("page query %q takes a lock", q)
+	}
+	type traced struct {
+		table, strength string
+		ids             []string
+	}
+	var locks []traced
+	rollupLockTrace = func(table, strength string, ids []string) {
+		locks = append(locks, traced{table, strength, append([]string{}, ids...)})
+	}
+	t.Cleanup(func() { rollupLockTrace = nil })
 	after, done, n := "", false, 0
 	for !done {
 		var last string
+		locks = nil
 		last, done = r.batch("LockA__c", "Count__c", after, 5)
-		n = min(n+5, len(sortedA))
-		if last != sortedA[n-1] {
-			t.Fatalf("batch after %q ended at %q, want %q", after, last, sortedA[n-1])
+		page := sortStrings(append([]string{}, pageOrder[n:min(n+5, len(pageOrder))]...))
+		if len(page) > 0 && (len(locks) != 1 || locks[0].table != objA.TableSQL() || locks[0].strength != "FOR NO KEY UPDATE" || !reflect.DeepEqual(locks[0].ids, page)) {
+			t.Fatalf("batch after %q locked %+v, want one %s FOR NO KEY UPDATE of %v", after, locks, objA.TableSQL(), page)
 		}
-		if got := calculated(); !reflect.DeepEqual(got, sortedA[:n]) {
-			t.Fatalf("after the batch ending %q calculated %v, want %v", last, got, sortedA[:n])
+		n = min(n+5, len(sortedA))
+		if last != pageOrder[n-1] {
+			t.Fatalf("batch after %q ended at %q, want %q", after, last, pageOrder[n-1])
+		}
+		if got := calculated(); !reflect.DeepEqual(got, pageSet(n)) {
+			t.Fatalf("after the batch ending %q calculated %v, want %v", last, got, pageSet(n))
 		}
 		after = last
 	}
 	if n != len(sortedA) {
 		t.Fatalf("paging stopped after %d of %d masters", n, len(sortedA))
 	}
+}
+
+// sortStrings sorts s in place and returns it.
+func sortStrings(s []string) []string {
+	sort.Strings(s)
+	return s
+}
+
+// TestRollupPageUsesPrimaryKey shows that RollupBatch's page query can be
+// answered from the (tenant_id, id) primary key: with sequential scans
+// switched off for the plan, it reads an index and needs no sort, so a batch
+// does not scan the whole master table.
+func TestRollupPageUsesPrimaryKey(t *testing.T) {
+	r := newRollupDB(t)
+	r.masterDetail("PageA__c", "PageD__c")
+	obj := r.object("PageA__c")
+	r.do(func(db database) {
+		if _, err := db.Exec(r.ctx, "SET LOCAL enable_seqscan = off"); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := db.Query(r.ctx, "EXPLAIN (COSTS OFF) "+rollupPageSQL(obj.TableSQL()), r.p.Tenant, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan := strings.Join(lines, "\n")
+		if !strings.Contains(plan, "Index") || strings.Contains(plan, "Seq Scan") || strings.Contains(plan, "Sort") {
+			t.Fatalf("page query plan does not read the primary key in order:\n%s", plan)
+		}
+	})
 }
 
 // checkLockStmt asserts one lock statement's table, strength, order and ids.

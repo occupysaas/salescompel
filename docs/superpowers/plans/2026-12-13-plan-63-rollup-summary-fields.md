@@ -55,7 +55,7 @@
 - **One write path.** Every roll-up value is written inside `internal/records`, in the transaction of the detail write, or by `(*records.Tx).RollupBatch` for the job. Multi-record work is one transaction.
 - **No change** to `internal/soql`, `internal/reports`, `internal/policy`, `.github/`, `scripts/`, `.filesize-allowlist`, `go.mod`, `go.sum`, any `package.json` or lockfile. No new Go module, npm or Python package, no GitHub Action.
 - **Every new table** has row-level security and a tenant-isolation test. There is one: `sc_setup.rollup_jobs`.
-- **Lock order** (the one place this plan states it). The sort key is the string `Object.TableSQL()`, then the record id, both in byte order (`sort.Strings`). Ids are mixed case, and a plain `ORDER BY id` follows the database collation (see the comment in `upsert.go` near `sort.Strings`). So every roll-up lock or paging query orders by `id COLLATE "C"`, which is byte order. One helper, `lockRollupMasters` (Task 5), takes every roll-up lock, the delete's root included: write, upsert, delete, undelete, load and the job use it.
+- **Lock order** (the one place this plan states it). The sort key is the string `Object.TableSQL()`, then the record id, both in byte order (`sort.Strings`). Ids are mixed case, and a plain `ORDER BY id` follows the database collation (see the comment in `upsert.go` near `sort.Strings`). So every roll-up lock orders by `id COLLATE "C"`, which is byte order. The job's paging query (`RollupBatch`) is not a lock: it reads the next ids in the primary key's own order (`id > after ORDER BY id`), which the `(tenant_id, id)` index answers, and `lockRollupMasters` then sorts that page into byte order. One helper, `lockRollupMasters` (Task 5), takes every roll-up lock, the delete's root included: write, upsert, delete, undelete, load and the job use it.
   - A row's masters are always locked before the row.
   - A detail write locks its masters, sorted, then touches the detail row.
   - An upsert locks the matched row's masters before `matchKey` locks the row (departure 22).
@@ -264,9 +264,10 @@ Safety-critical: yes (`internal/records`).
   // ORDER BY id COLLATE "C": masters FOR NO KEY UPDATE, and root, when not
   // nil, FOR UPDATE at its sorted place (the delete's lock step).
   func lockRollupMasters(ctx context.Context, db database, p Principal, masters map[string][]string, root *masterRef) error
-  // RollupBatch locks the next limit masters after `after` in byte order
-  // (id > after ... ORDER BY id COLLATE "C" LIMIT, FOR NO KEY UPDATE) and
-  // calculates field on them. For the job.
+  // RollupBatch reads the next limit masters after `after` in primary key
+  // order (id > after ORDER BY id LIMIT, no lock), locks them through
+  // lockRollupMasters (byte order, FOR NO KEY UPDATE) and calculates field
+  // on them. For the job.
   func (t *Tx) RollupBatch(ctx context.Context, master, field, after string, limit int) (last string, done bool, err error)
   ```
 - The statement: lock in an earlier statement, then aggregate once in a subquery `agg` and compare against it:
@@ -281,12 +282,12 @@ Safety-critical: yes (`internal/records`).
   ```
   The ids are distinct (`sortedMasters` drops duplicates, and the `SELECT DISTINCT` keeps it so), so each master joins one `agg` row. `<agg>` is `count(d.id)`, `coalesce(sum(d.<col>),0)`, `min(d.<col>)` or `max(d.<col>)`, each with `FILTER (WHERE …)`; `<col>` is the summarized field's column, always qualified with `d.` so it cannot clash with the alias `x(id)`. `count(d.id)` gives 0 for a master with no detail rows. With one column the row forms become plain columns. `LastModifiedDate` and `LastModifiedById` stay (D63-08). No permission of the caller is checked and hidden detail rows count (G63-07).
 - Multi-currency (tenant switch on, currency summarized field): each amount is `d.<col> * master rate / detail rate`, joining the master row and `sc_setup.currency_types` inside `agg` as `recountCampaigns` does, then aggregated and rounded to the column's scale.
-- `RollupBatch` pages and locks its masters through `lockRollupMasters`; within one master table that is byte order of ids (`COLLATE "C"`), the order Go's `sort.Strings` gives.
+- `RollupBatch` pages in the primary key's order (the column's collation, so the index answers it) and locks each page through `lockRollupMasters`; within one master table the lock is byte order of ids (`COLLATE "C"`), the order Go's `sort.Strings` gives.
 - Filter meaning follows the list view: `notEqual` also matches null; text compares without case; a picklist value list splits on commas; `contains`, `notContain` and `startsWith` escape `%`, `_` and `\`; several filters combine with AND (G63-01).
 
 - [ ] **Step 1: Failing tests:**
   - `TestRollupFilterSQL` (no database): each operation for each filter kind gives the expected SQL text and argument list; a value with `%`, `_`, `\` or a quote stays a bound argument.
-  - `TestRollupLockSortOrder` (database): masters of two tables come out sorted by the `TableSQL()` string, then id, in byte order (an upper-case id sorts before a lower-case one), with duplicates dropped; for mixed-case ids the order of `lockRollupMasters`' SQL and of `RollupBatch`'s paging equals the Go order; a root passed in is locked `FOR UPDATE` at its sorted place.
+  - `TestRollupLockSortOrder` (database): masters of two tables come out sorted by the `TableSQL()` string, then id, in byte order (an upper-case id sorts before a lower-case one), with duplicates dropped; for mixed-case ids the order of `lockRollupMasters`' SQL equals the Go order, and `RollupBatch`'s pages follow the table's `ORDER BY id` and together cover every master once; `TestRollupPageUsesPrimaryKey`: the page query reads the primary key with no sort; a root passed in is locked `FOR UPDATE` at its sorted place.
   - `TestRollupCalcOperations`: the four operations over details that match and do not match a filter.
   - `TestRollupCalcEmptySet`: no matching detail gives count 0, sum 0, min null, max null (D63-03).
   - `TestRollupCalcKeepsLastModified`: `LastModifiedDate` and `LastModifiedById` do not move; `SystemModstamp` moves only when a value changes (D63-08, G63-06).
