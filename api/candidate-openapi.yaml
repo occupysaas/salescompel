@@ -2309,7 +2309,7 @@ paths:
     post:
       operationId: candidateValidationRulesCreate
       x-source: candidate
-      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data.
+      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       requestBody:
         required: true
         content:
@@ -2384,7 +2384,7 @@ paths:
     patch:
       operationId: candidateValidationRulesUpdate
       x-source: candidate
-      description: Changes the named fields of a validation rule; a new name or object renames it in the same transaction, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data.
+      description: Changes the named fields of a validation rule; a new name or object renames it in one deploy, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
@@ -2431,7 +2431,7 @@ paths:
     delete:
       operationId: candidateValidationRulesDelete
       x-source: candidate
-      description: Deletes a validation rule. Requires Modify All Data.
+      description: Deletes a validation rule. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
@@ -2519,6 +2519,226 @@ paths:
                 - type: array
                   items:
                     $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/formulaFields:
+    get:
+      operationId: candidateFormulaFieldsList
+      x-source: candidate
+      description: Lists formula fields, optionally for one object. calculated says whether the engine accepts the formula against the current schema; reason says why not. Requires Modify All Data.
+      parameters:
+      - name: object
+        schema:
+          type: string
+        in: query
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FormulaFieldView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateFormulaFieldsCreate
+      x-source: candidate
+      description: Creates a formula field. A formula with syntax or type errors returns 400 with problems and saves nothing; a formula refused only for a feature a later plan adds is saved with calculated false. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormulaFieldCreate'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormulaFieldView'
+        '400':
+          description: Invalid request or formula
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RuleProblems'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/formulaFields/{fullName}:
+    get:
+      operationId: candidateFormulaFieldsGet
+      x-source: candidate
+      description: Returns one formula field by its Object.Name full name. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormulaFieldView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    patch:
+      operationId: candidateFormulaFieldsUpdate
+      x-source: candidate
+      description: Changes the named properties of a formula field. Its object and name can't change. Formula problems are handled as on create. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormulaFieldPatch'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FormulaFieldView'
+        '400':
+          description: Invalid request or formula
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/RuleProblems'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    delete:
+      operationId: candidateFormulaFieldsDelete
+      x-source: candidate
+      description: Deletes a formula field. Refused with 400 while a validation rule or another formula field reads it. Requires Modify All Data.
+      parameters:
+      - name: fullName
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/formulaFields/check:
+    post:
+      operationId: candidateFormulaFieldsCheck
+      x-source: candidate
+      description: Compiles a formula field definition for an object and returns its problems without saving anything. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormulaFieldCheckRequest'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleCheck'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -5198,6 +5418,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StoredFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            pattern: ^[A-Za-z][A-Za-z0-9_]*$
+  /services/data/v65.0/candidate/sobjects/{object}/rollups:
+    get:
+      operationId: candidateRollups
+      x-source: candidate
+      description: "Candidate-only extension, not a Salesforce resource: lists the roll-up summary fields of an object that the caller can read, each with its aggregate definition and whether its values are ready, still being calculated or failed to calculate. Detail object, detail fields and filters the caller cannot read are left out. An object the caller cannot read answers 404."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rollups"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -11977,6 +12234,123 @@ components:
             api: Data API
             id: Identity
   schemas:
+    FormulaFieldCreate:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        label:
+          type: string
+        formula:
+          type: string
+        returnType:
+          description: Number, Currency, Percent, Text, Date, DateTime or Checkbox, in any letter case.
+          type: string
+        precision:
+          type: integer
+        scale:
+          type: integer
+        blankAsZero:
+          description: Treat blank numbers as zero (the default) instead of as blank.
+          type: boolean
+      required:
+      - object
+      - name
+      - label
+      - formula
+      - returnType
+      additionalProperties: false
+    FormulaFieldPatch:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        label:
+          type: string
+        formula:
+          type: string
+        returnType:
+          description: Number, Currency, Percent, Text, Date, DateTime or Checkbox, in any letter case.
+          type: string
+        precision:
+          type: integer
+        scale:
+          type: integer
+        blankAsZero:
+          description: Treat blank numbers as zero (the default) instead of as blank.
+          type: boolean
+      required: []
+      additionalProperties: false
+    FormulaFieldCheckRequest:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        label:
+          type: string
+        formula:
+          type: string
+        returnType:
+          description: Number, Currency, Percent, Text, Date, DateTime or Checkbox, in any letter case.
+          type: string
+        precision:
+          type: integer
+        scale:
+          type: integer
+        blankAsZero:
+          description: Treat blank numbers as zero (the default) instead of as blank.
+          type: boolean
+      required:
+      - object
+      - formula
+      - returnType
+      additionalProperties: false
+    FormulaFieldView:
+      type: object
+      properties:
+        object:
+          type: string
+        name:
+          type: string
+        label:
+          type: string
+        formula:
+          type: string
+        returnType:
+          description: Number, Currency, Percent, Text, Date, DateTime or Checkbox, in any letter case.
+          type: string
+        precision:
+          type: integer
+        scale:
+          type: integer
+        blankAsZero:
+          description: Treat blank numbers as zero (the default) instead of as blank.
+          type: boolean
+        fullName:
+          type: string
+        calculated:
+          type: boolean
+        reason:
+          type: string
+      required:
+      - object
+      - name
+      - label
+      - formula
+      - returnType
+      - precision
+      - scale
+      - blankAsZero
+      - fullName
+      - calculated
+      - reason
+      additionalProperties: false
     RuleCreate:
       type: object
       properties:
@@ -15008,7 +15382,20 @@ components:
         - sortable
         - groupable
         - unique
-      description: "Formula, roll-up summary, encrypted text, geolocation and rich text definitions are stored, not enforced: they are retained for the operator but never described or served."
+      description: "Formula, encrypted text, geolocation and rich text definitions, and roll-up summary definitions SalesCompel does not calculate, are stored, not enforced: they are retained for the operator but never described or served. A roll-up summary field SalesCompel calculates is described with its result type and calculated true; such a field is never createable or updateable and is always nillable (Plan 63, G63-05)."
+      anyOf:
+        - properties:
+            calculated:
+              const: false
+        - properties:
+            calculated:
+              const: true
+            createable:
+              const: false
+            updateable:
+              const: false
+            nillable:
+              const: true
       properties:
         name:
           type: string
@@ -15100,7 +15487,11 @@ components:
         autoNumber:
           type: boolean
         calculated:
-          const: false
+          type: boolean
+        calculatedFormula:
+          description: "A formula field's formula. Present only on a calculated field."
+          type: string
+          maxLength: 3900
         defaultValue:
           anyOf:
             - type: boolean
@@ -15224,6 +15615,63 @@ components:
                   - EncryptedText
                   - Geolocation
                   - RichTextArea
+              reason:
+                description: Why a formula field is not calculated.
+                type: string
+    Rollups:
+      type: object
+      additionalProperties: false
+      required:
+        - rollups
+      properties:
+        rollups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - name
+              - label
+              - operation
+              - status
+            properties:
+              name:
+                type: string
+              label:
+                type: string
+              operation:
+                enum:
+                  - count
+                  - sum
+                  - min
+                  - max
+              status:
+                enum:
+                  - ready
+                  - calculating
+                  - failed
+              detail:
+                type: string
+              foreignKey:
+                type: string
+              field:
+                type: string
+              filters:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - field
+                    - operation
+                    - value
+                  properties:
+                    field:
+                      type: string
+                    operation:
+                      type: string
+                    value:
+                      type: string
     ObjectDescribe:
       description: Object and field write flags reflect the current user's permissions.
       type: object

@@ -30,6 +30,7 @@ type binder struct {
 	p      policy.Principal
 	now    Clock
 	joined map[string]bool
+	env    *FormulaEnv
 }
 
 type bindCtx struct {
@@ -179,7 +180,7 @@ func (b *binder) queryObj(q *Query, obj metadata.Object, child bool) (*Bound, er
 		Where: where, GroupBy: group, Having: having, Order: order,
 		Limit: q.Limit, Offset: q.Offset,
 		Source: CanonicalQuery(q), Revision: b.snap.Revision,
-		Access: &b.p,
+		Access: &b.p, Formulas: b.formulaEnv(),
 	}
 	if err := b.finishAggregates(q, out, child); err != nil {
 		return nil, err

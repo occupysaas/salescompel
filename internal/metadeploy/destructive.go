@@ -26,7 +26,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, "only custom objects can be deleted")
 			}
 			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
-				return validation.GuardObjectDelete(ctx, tx, snap, obj)
+				if err := validation.GuardObjectDelete(ctx, tx, snap, obj); err != nil {
+					return err
+				}
+				return metadata.GuardRollupObjectDelete(*snap, obj)
 			}
 			if err := guard(ctx, s.Tx, &s.Snapshot); err != nil {
 				return failure(c, deleteProblem(err))
@@ -49,8 +52,16 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		f, err := s.Field(obj, name)
 		if err == nil || stored >= 0 {
 			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
-				return validation.GuardFieldDelete(ctx, tx, snap, obj, name)
+				if err := validation.GuardFieldDelete(ctx, tx, snap, obj, name); err != nil {
+					return err
+				}
+				return metadata.GuardRollupFieldDelete(*snap, obj, name)
 			}
+		}
+		formulaField := err == nil && f.Formula != nil && stored >= 0
+		if formulaField {
+			// A live formula field is a stored definition: there is no column to drop.
+			err = errors.New("formula field")
 		}
 		if err == nil {
 			if !strings.HasSuffix(f.Name, "__c") {
@@ -72,7 +83,15 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, deleteProblem(err))
 			}
 			s.Stored = slices.Delete(s.Stored, stored, stored+1)
+			for i := range s.Objects {
+				if formulaField && s.Objects[i].Name == obj {
+					s.Objects[i].Fields = slices.DeleteFunc(slices.Clone(s.Objects[i].Fields), func(f metadata.Field) bool { return f.Name == name })
+				}
+			}
 			remove = func(ctx context.Context, tx pgx.Tx) error {
+				if formulaField {
+					return metadata.DeleteFormulaFieldTx(ctx, tx, s.Tenant, obj, name)
+				}
 				_, err := tx.Exec(ctx, "delete from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and api_name=$3 and not active", s.Tenant, o.ID, name)
 				return err
 			}

@@ -126,11 +126,18 @@ func generateObject(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, name st
 		if !whole && !scope["CustomField"][full] {
 			continue
 		}
+		if f.Formula != nil {
+			continue // returned from its stored definition, below
+		}
 		n := node("fields", "fullName", f.Name)
 		if strings.HasSuffix(f.Name, "__c") {
 			rem, err := remainder(ctx, tx, s.Tenant, "CustomField", full)
 			if err != nil {
 				return nil, err
+			}
+			if f.Options.Summary != nil {
+				live.Children = append(live.Children, mdapi.Merge(rem, rollupNode(f), summaryOwned))
+				continue
 			}
 			typ := string(f.Kind())
 			if typ == "Url" {

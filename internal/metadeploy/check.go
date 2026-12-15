@@ -62,14 +62,14 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 }
 
 // outcome is failed if any message failed, stored if any is the stored
-// notice, otherwise applied.
+// notice, otherwise applied. A formula field the engine calculates is applied.
 func outcome(ms []mdapi.DeployMessage) Outcome {
 	stored := false
 	for _, m := range ms {
 		if !m.Success {
 			return OutcomeFailed
 		}
-		stored = stored || m.ProblemType == "Info"
+		stored = stored || m.ProblemType == "Info" && m.Problem != liveFormulaText
 	}
 	if stored {
 		return OutcomeStored

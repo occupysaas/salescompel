@@ -43,6 +43,7 @@ export const connectedBrowserCoverage = [
   "connected/field-types-edit",
   "connected/field-types-stored",
   "connected/field-types-locale",
+  "connected/rollup-read-only",
   "connected/admin",
   "invalid session displays an error without entering records",
   "connected/restricted",

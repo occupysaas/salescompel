@@ -14,6 +14,7 @@ import (
 
 	"salescompel/internal/bundle"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"salescompel/internal/metadeploy"
@@ -402,7 +403,13 @@ func stubCheck(c mdapi.Component, snap metadata.Snapshot) metadeploy.Checked {
 				Problem: "Error parsing file: '" + typ + "' is not a valid value for the enum 'FieldType'"}}
 		case !inCatalog(c.Parent) && !strings.HasSuffix(c.Parent, "__c"):
 			// missing standard objects keep their fields as text
-		case c.Node.Child("formula") == nil && !k.Stored():
+		case c.Node.Child("formula") != nil:
+			// the deploy check applies a formula the engine accepts (Plan 61)
+			d := formula.FieldDefinition{Name: c.Node.Value("fullName"), Label: c.Node.Value("label"), Source: c.Node.Value("formula"), ReturnType: typ, BlankAsZero: true}
+			if len(formula.CheckField(&snap, c.Parent, d)) == 0 {
+				out.Outcome = metadeploy.OutcomeApplied
+			}
+		case !k.Stored():
 			out.Outcome = metadeploy.OutcomeApplied
 		}
 	}

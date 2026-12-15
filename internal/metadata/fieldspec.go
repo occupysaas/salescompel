@@ -26,6 +26,7 @@ type FieldInput struct {
 	RelationshipName          string
 	ChildRelationshipName     string
 	StartingNumber            int64
+	Summary                   *Summary // Type RollupSummary only
 }
 
 // ColumnDDL is the physical definition for one new field column.
@@ -50,6 +51,9 @@ func fail(format string, args ...any) error { return fmt.Errorf("invalid field: 
 // the completed definition (with generated ID and column) and its DDL.
 // hasRecords reports whether the target object already holds records.
 func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool) (Field, ColumnDDL, error) {
+	if in.Type == string(fieldtype.RollupSummary) {
+		return buildRollup(in, target, snapshot)
+	}
 	ddl := ColumnDDL{}
 	k, err := fieldtype.ParseKind(in.Type)
 	if err != nil || !k.Active() {
@@ -77,6 +81,7 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		"display format":          (in.DisplayFormat != "" || in.StartingNumber != 0) && k != fieldtype.AutoNumber,
 		"required":                in.Required && (k == fieldtype.Checkbox || k == fieldtype.AutoNumber || k == fieldtype.MasterDetail || k == fieldtype.TextArea || k == fieldtype.LongTextArea || k == fieldtype.MultiselectPicklist),
 		"negative starting":       in.StartingNumber < 0,
+		"summary":                 in.Summary != nil,
 	}
 	keyable := k == fieldtype.Text || k == fieldtype.Number || k == fieldtype.Email
 	if in.Unique && !keyable {

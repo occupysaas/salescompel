@@ -139,6 +139,34 @@ export async function createFieldTypeFixtures(c: GateContext) {
     "--reference-to",
     n.parent,
   ]);
+  // A count roll-up on the parent; journaled after Parent__c, so it goes first.
+  const rollup = join(c.scratch, "rollup-children.json");
+  await writeFile(
+    rollup,
+    JSON.stringify({
+      name: "Children__c",
+      label: "Children",
+      type: "RollupSummary",
+      summaryForeignKey: `${n.child}.Parent__c`,
+      summaryOperation: "count",
+    }),
+    { mode: 0o600, flag: "wx" },
+  );
+  await schemaOperation(
+    c,
+    { Tenant: tenant, Kind: "field", Object: n.parent, Name: "Children__c" },
+    [
+      "schema",
+      "field",
+      "create",
+      "--tenant",
+      tenant,
+      "--object",
+      n.parent,
+      "--definition",
+      rollup,
+    ],
+  );
   const definition = join(c.scratch, "stored-formula.json");
   await writeFile(
     definition,
@@ -146,7 +174,8 @@ export async function createFieldTypeFixtures(c: GateContext) {
       name: "Score_Formula__c",
       label: "Score formula",
       type: "Formula",
-      formula: "Score__c * 2",
+      // $User is not calculated yet, so this stays stored, not enforced (Plan 61).
+      formula: "Score__c * 2 + LEN($User.Alias)",
       returnType: "Percent",
     }),
     { mode: 0o600, flag: "wx" },
@@ -181,6 +210,7 @@ export async function createFieldTypeFixtures(c: GateContext) {
     "EUR",
   ]);
   c.env.CANDIDATE_FIELD_TYPES_OBJECT = n.item;
+  c.env.CANDIDATE_FIELD_TYPES_PARENT = n.parent;
 }
 export async function runFieldTypesPython(c: GateContext): Promise<string[]> {
   const report = join(c.scratch, "field-types-python.json");

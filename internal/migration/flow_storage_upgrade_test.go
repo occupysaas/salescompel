@@ -10,13 +10,13 @@ import (
 )
 
 // TestFlowStorageUpgradeEqualsFresh: a tenant whose flows were stored before
-// 0032 (X-1, X-2, X and a FlowDefinition) ends up as one that deploys the
+// the flow storage migration (X-1, X-2, X and a FlowDefinition) ends up as one that deploys the
 // same files fresh, through the calls the deploy's apply step makes in its
 // order (X-n by n, then X, then the definition). Ids and times are ignored.
 func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
-	if err := up(ctx, p, manifest()[:31]); err != nil {
+	if err := up(ctx, p, manifest()[:flowStorageAt(t)]); err != nil {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('upgraded'),('fresh')")
@@ -25,7 +25,7 @@ func TestFlowStorageUpgradeEqualsFresh(t *testing.T) {
 		content []byte
 	}{{"X-1", flowStorageXML("one")}, {"X-2", flowStorageXML("two")}, {"X", []byte(flowStorageRecordTriggered)}}
 	def := []byte(`<FlowDefinition xmlns="http://soap.sforce.com/2006/04/metadata"><activeVersionNumber>3</activeVersionNumber><masterLabel>Ex</masterLabel></FlowDefinition>`)
-	// Stored as the deploy stored them before 0032: the sha256 in hex.
+	// Stored as the deploy stored them before that migration: the sha256 in hex.
 	seed := func(typ, name string, content []byte) {
 		if _, err := p.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('upgraded',$1,$2,'path',$3,$4,'actor')`,
 			typ, name, content, fmt.Sprintf("%x", sha256.Sum256(content))); err != nil {

@@ -8,7 +8,7 @@ import (
 
 // Flow views (Plan 66). FlowDefinitionView and FlowVersionView are read-only
 // query objects over sc_catalog.flow_definitions and flow_versions
-// (migration 0032). No stored definition carries them: the catalog adds them
+// (migration 0033). No stored definition carries them: the catalog adds them
 // when it loads, as it adds RecentlyViewed (view_dates.go), and their query
 // source is in internal/soql (source_flow_views.go). The fields are the ones
 // this plan can fill, from D3 and D4 of
@@ -25,7 +25,7 @@ func IsFlowView(name string) bool {
 	return strings.EqualFold(name, FlowDefinitionViewObject) || strings.EqualFold(name, FlowVersionViewObject)
 }
 
-// The tables the views read (migration 0032).
+// The tables the views read (migration 0033).
 const (
 	flowViewsSchema      = "sc_catalog"
 	flowDefinitionsTable = "flow_definitions"

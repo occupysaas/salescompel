@@ -249,8 +249,12 @@ func Inspect(s Snapshot) map[string]any {
 			fields = append(fields, m)
 		}
 		for _, sf := range s.Stored {
-			if sf.Object == o.Name {
-				fields = append(fields, map[string]any{"name": sf.Name, "label": sf.Label, "type": sf.Kind, "status": "stored-not-enforced"})
+			if sf.Object == o.Name && !sf.Live { // a live formula field is listed above as a calculated field
+				m := map[string]any{"name": sf.Name, "label": sf.Label, "type": sf.Kind, "status": "stored-not-enforced"}
+				if sf.Reason != "" {
+					m["reason"] = sf.Reason
+				}
+				fields = append(fields, m)
 			}
 		}
 		objects = append(objects, map[string]any{"name": o.Name, "label": o.Label, "labelPlural": o.PluralLabel, "fields": fields})

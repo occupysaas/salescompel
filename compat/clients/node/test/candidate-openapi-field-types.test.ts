@@ -90,7 +90,7 @@ test("describe rejects unknown field types and properties", async () => {
     ["response-schema"],
   );
   const extra = structuredClone(g.Item__c);
-  extra.Num__c.calculatedFormula = "1+1";
+  extra.Num__c.formulaTreatNullNumberAsZero = true;
   assert.deepEqual(
     v.validate(
       exchange(
@@ -102,6 +102,37 @@ test("describe rejects unknown field types and properties", async () => {
     ).responseIssues,
     ["response-schema"],
   );
+});
+
+test("a calculated field is described read-only and nillable (G63-05)", async () => {
+  const v = await validator();
+  const g = await golden();
+  const issues = (change: Record<string, unknown>) => {
+    const item = structuredClone(g.Item__c);
+    Object.assign(item.Num__c, change);
+    return v.validate(
+      exchange(
+        "GET",
+        `${base}/sobjects/Item__c/describe`,
+        200,
+        describe("Item__c", item),
+      ),
+    ).responseIssues;
+  };
+  const rollup = {
+    calculated: true,
+    createable: false,
+    updateable: false,
+    nillable: true,
+  };
+  assert.deepEqual(issues(rollup), []);
+  for (const wrong of [
+    { createable: true },
+    { updateable: true },
+    { nillable: false },
+  ])
+    assert.deepEqual(issues({ ...rollup, ...wrong }), ["response-schema"]);
+  assert.deepEqual(issues({ calculated: "yes" }), ["response-schema"]);
 });
 
 const item = {

@@ -27,6 +27,9 @@ type Snapshot struct {
 	// flowDefinitions the flows whose definition this deploy carries.
 	flows           map[string]*flowState
 	flowDefinitions map[string]bool
+	// computed holds the bundle's formula and Summary fields, keyed by lower
+	// case "object.field", so a roll-up's check does not depend on order.
+	computed map[string]bool
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -102,10 +105,15 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 	}
 	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8}
 	rank := func(c mdapi.Component) int {
-		if n := ranks[c.Type]; n != 0 {
-			return n
+		// A roll-up comes after the other custom fields: its detail's fields
+		// may be in the same bundle.
+		if c.Type == "CustomField" && summaryField(c.Node) {
+			return 2*ranks["CustomField"] + 1
 		}
-		return 9
+		if n := ranks[c.Type]; n != 0 {
+			return 2 * n
+		}
+		return 18
 	}
 	// A definition sees the versions of the same deploy; X-n goes by n, then X.
 	sort.SliceStable(cs, func(i, k int) bool {
@@ -114,6 +122,7 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 		}
 		return rank(cs[i]) < rank(cs[k])
 	})
+	orderFormulaFields(cs)
 	return cs, failures, ""
 }
 func (e *Engine) deploy(ctx context.Context, j job) (mdapi.DeployResult, bool) {

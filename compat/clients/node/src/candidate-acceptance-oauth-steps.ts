@@ -1,17 +1,20 @@
 import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { validationRuleSteps } from "./candidate-validation-rules-steps.ts";
+import { rollupSteps } from "./candidate-rollup-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
 import { extractSteps } from "./candidate-extract.ts";
 import { loadSteps, reconcileSteps } from "./candidate-load.ts";
 import { lifecycleSteps } from "./candidate-lifecycle.ts";
 import { bulkSteps } from "./candidate-bulk.ts";
 import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
+import { formulaFieldSteps } from "./candidate-formula-fields.ts";
 import { limitSteps } from "./candidate-limits-steps.ts";
 
 /** Steps the OAuth worker records after the quote steps, in run order. */
 export const laterOauthSteps = [
   ...metadataSteps,
   ...validationRuleSteps,
+  ...rollupSteps,
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,
@@ -19,5 +22,6 @@ export const laterOauthSteps = [
   ...lifecycleSteps,
   ...bulkSteps,
   ...accountHierarchySteps,
+  ...formulaFieldSteps,
   ...limitSteps,
 ];

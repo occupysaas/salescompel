@@ -105,8 +105,12 @@ or explain any extension in the issue. Tier 2 still runs quarantined tests.
 A failure there can block a release.
 
 Run focused unit tests, `go vet`, `gofmt -l .`, relevant web and Node type
-checks and builds, the file-size check and the DCO check locally. Leave full
-acceptance and Playwright to Actions. Finish the plan, its local checks and
+checks and builds, the file-size check and the DCO check locally. Before
+pushing a branch, also run the offline lab check,
+`npm --prefix compat/clients/node run check` (a few minutes, no database or
+browser): it covers the `lab` and `offline` jobs, which test workflows,
+OpenAPI documents, catalogs and fixtures. Leave full acceptance and
+Playwright to Actions. Finish the plan, its local checks and
 final review before pushing its branch and opening the PR. Merge requires
 green CI and maintainer approval. Report failed jobs with their errors and
 the run URL.

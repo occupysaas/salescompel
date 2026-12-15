@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Setup's start page: pick an object to manage its validation rules.
+// Setup's start page: pick an object to manage its validation rules or its formula fields.
 import { t } from '../i18n';
 import { objects, catalogLoading } from '../app/catalog';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
@@ -10,11 +10,22 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
     <p>{{ t('setup.chooseObject') }}</p>
     <div :aria-busy="catalogLoading">
       <LoadingSpinner v-if="catalogLoading" />
-      <ul v-else>
-        <li v-for="object in objects" :key="object.name">
-          <RouterLink :to="`/setup/objects/${encodeURIComponent(object.name)}/validation-rules`"><bdi>{{ object.label }}</bdi></RouterLink>
-        </li>
-      </ul>
+      <div v-else class="p-table-wrap">
+        <table>
+          <caption>{{ t('app.objects') }}</caption>
+          <thead><tr>
+            <th scope="col">{{ t('setup.object') }}</th><th scope="col">{{ t('setup.rulesTitle') }}</th><th scope="col">{{ t('setup.fieldsTitle') }}</th>
+          </tr></thead>
+          <tbody><tr v-for="object in objects" :key="object.name">
+            <th scope="row"><bdi>{{ object.label }}</bdi></th>
+            <td><RouterLink :to="`/setup/objects/${encodeURIComponent(object.name)}/validation-rules`" :aria-label="t('setup.rulesOf', { object: object.label })">{{ t('setup.rulesTitle') }}</RouterLink></td>
+            <td><RouterLink :to="`/setup/objects/${encodeURIComponent(object.name)}/formula-fields`" :aria-label="t('setup.fieldsOf', { object: object.label })">{{ t('setup.fieldsTitle') }}</RouterLink></td>
+          </tr></tbody>
+        </table>
+      </div>
     </div>
   </section>
 </template>
+<style scoped>
+th, td { text-align: start; }
+</style>

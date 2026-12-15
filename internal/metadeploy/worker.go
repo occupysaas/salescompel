@@ -14,10 +14,16 @@ import (
 type Engine struct {
 	Pool  *pgxpool.Pool
 	Clock func() time.Time
-	// last is the tenant whose job ran most recently. RunOnce starts after it,
+	// last is the tenant whose job ran most recently. RunOnceDeploy starts after it,
 	// so a tenant that always has work cannot starve the others. One goroutine
 	// drives an Engine.
 	last string
+	// rollupTurn is set after RunOnce ran a deploy job, so the next RunOnce
+	// runs a roll-up batch first if one is open (rollup_worker.go).
+	rollupTurn bool
+	// lastRollup is the tenant whose roll-up batch ran most recently. The next
+	// batch starts after it, so one tenant's roll-ups cannot starve the others.
+	lastRollup string
 }
 
 func (e *Engine) now() time.Time {
@@ -49,7 +55,11 @@ func (e *Engine) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 		return fn(tx)
 	})
 }
-func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
+
+// RunOnceDeploy runs the next pending deploy or retrieve job of any tenant and
+// never a roll-up batch. Data loads use it, so a load never runs other
+// tenants' roll-up batches.
+func (e *Engine) RunOnceDeploy(ctx context.Context) (bool, error) {
 	tenants, err := e.tenants(ctx)
 	if err != nil {
 		return false, err
@@ -78,7 +88,7 @@ func (e *Engine) RunOnce(ctx context.Context) (bool, error) {
 
 // RunOnceTenant runs the next pending job of one tenant only. It never claims
 // another tenant's job, so a caller that serves one tenant (export) cannot
-// leave someone else's job interrupted.
+// leave someone else's job interrupted. It runs no roll-up batch.
 func (e *Engine) RunOnceTenant(ctx context.Context, tenant string) (bool, error) {
 	j, ok, err := e.claim(ctx, tenant)
 	if err != nil || !ok {
@@ -177,6 +187,9 @@ func (e *Engine) Run(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := e.startRollups(ctx); err != nil {
+		return err
+	}
 	nextCleanup := e.now().Add(24 * time.Hour)
 	for ctx.Err() == nil {
 		if !e.now().Before(nextCleanup) {
@@ -224,5 +237,5 @@ func (e *Engine) cleanup(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return e.cleanRollups(ctx)
 }

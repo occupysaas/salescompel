@@ -37,7 +37,7 @@ export function errorLocation(rule: Pick<Rule, 'errorDisplayField'>, fields: Fie
 }
 
 /** The message a failed request shows: the server's own text for rule errors, else a code. */
-function failure(e: unknown, t: Translate): string {
+export function failure(e: unknown, t: Translate): string {
   // A refusal for volume stays a limit code, which RequestError and the modal put in words (Plan 48).
   const limit = limitCode(e);
   if (limit) return limit;

@@ -42,6 +42,7 @@ func failureMessage(out any) string {
 
 func TestRulesAPIRequiresModifyAllData(t *testing.T) {
 	f := newWriteFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	ruleRequest(t, f.readFixture, "POST", "", ruleBody, 201)
 	other := f.newUser("other", "Standard User")
 	expr := `{"object":"Account","formula":"TRUE"}`
@@ -58,6 +59,7 @@ func TestRulesAPIRequiresModifyAllData(t *testing.T) {
 
 func TestRulesAPICRUD(t *testing.T) {
 	f := newReadFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	created := ruleRequest(t, f, "POST", "", ruleBody, 201).(map[string]any)
 	if created["fullName"] != "Account.Verify" || created["accepted"] != true || created["problem"] != "" || created["modifiedBy"] != f.user || created["modifiedAt"] == "" {
 		t.Fatal(created)
@@ -107,6 +109,7 @@ func TestRulesAPICRUD(t *testing.T) {
 
 func TestRulesAPISyntaxProblems(t *testing.T) {
 	f := newReadFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	out := ruleRequest(t, f, "POST", "", strings.Replace(ruleBody, "TRUE", "Name =", 1), 400).(map[string]any)
 	p := out["problems"].([]any)[0].(map[string]any)
 	if p["line"] != float64(1) || p["col"].(float64) < 1 || p["message"] == "" || out["message"] != p["message"] {
@@ -229,6 +232,7 @@ func TestRulesAPITestTimeout(t *testing.T) {
 
 func TestRulesAPIRenameCaseAndObject(t *testing.T) {
 	f := newReadFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	ruleRequest(t, f, "POST", "", ruleBody, 201)
 	// A case-only rename keeps one rule under the new spelling.
 	out := ruleRequest(t, f, "PATCH", "/Account.Verify", `{"name":"VERIFY"}`, 200).(map[string]any)
@@ -301,6 +305,7 @@ func TestRulesAPITestClientCancel(t *testing.T) {
 
 func TestRulesAPISetupObjectNotAccepted(t *testing.T) {
 	f := newReadFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	const msg = "Validation rules on setup objects aren't enforced yet."
 	out := ruleRequest(t, f, "POST", "", `{"object":"User","name":"Always","formula":"TRUE","active":true,"errorMessage":"m"}`, 201).(map[string]any)
 	if out["fullName"] != "User.Always" || out["accepted"] != false || out["problem"] != msg {

@@ -112,7 +112,7 @@ func TestDeployFlowOrder(t *testing.T) {
 	if got := f.versions("X"); got != "1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 10:10 11:bare" {
 		t.Fatalf("versions %q", got)
 	}
-	// As in migration 0032, a number with a leading zero, or 0, is part of the name.
+	// As in migration 0033, a number with a leading zero, or 0, is part of the name.
 	f.flowFiles(map[string]string{"flows/Y-01.flow": flowFile("y01", ""), "flows/Y-0.flow": flowFile("y0", "")})
 	if f.versions("Y-01") != "1:y01" || f.versions("Y-0") != "1:y0" || f.versions("Y") != "" {
 		t.Fatalf("Y-01 %q, Y-0 %q, Y %q", f.versions("Y-01"), f.versions("Y-0"), f.versions("Y"))

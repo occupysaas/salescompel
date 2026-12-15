@@ -31,10 +31,13 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, flowDefinitions: map[string]bool{}}
+		s := &Snapshot{Snapshot: catalog, ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}}
 		for _, c := range cs {
 			if c.Type == "FlowDefinition" {
 				s.flowDefinitions[strings.ToLower(c.FullName)] = true
+			}
+			if c.Type == "CustomField" && computedNode(c.Node) {
+				s.computed[strings.ToLower(c.Parent+"."+c.Node.Value("fullName"))] = true
 			}
 		}
 		rows, err := tx.Query(ctx, "select sobject_type||'.'||developer_name,id from sc_setup.record_types where tenant_id=$1", j.tenant)

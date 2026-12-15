@@ -8,6 +8,7 @@ import { pythonProbe } from "./candidate-opportunities.ts";
 import { sfAs } from "./candidate-permissions.ts";
 import { metadataJsforce } from "./candidate-metadata-jsforce.ts";
 import { validationRuleFlows } from "./candidate-validation-rules-steps.ts";
+import { rollupFlows } from "./candidate-rollup-steps.ts";
 import {
   FIXTURE,
   OBJECT,
@@ -257,6 +258,8 @@ export async function metadataFlows(c: GateContext, o: Options) {
   }, wipe);
   // validation-rules/enforced (Plan 62) runs after the metadata steps.
   await validationRuleFlows(c, o);
+  // rollup-summary/calculated (Plan 63) runs after the validation rules.
+  await rollupFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();

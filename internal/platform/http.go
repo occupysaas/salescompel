@@ -329,6 +329,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveValidationRules(s, p, w, r, parts[2:])
 			return
 		}
+		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "formulaFields" {
+			serveFormulaFields(s, p, w, r, parts[2:])
+			return
+		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {
 			serveRecycleBin(s, ctx, p, w, r, parts)
 			return
@@ -361,11 +365,15 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			}
 			stored := []metadata.StoredField{}
 			for _, sf := range catalog.Stored {
-				if sf.Object == definition.Name {
+				if sf.Object == definition.Name && !sf.Live { // a live formula field is described instead
 					stored = append(stored, sf)
 				}
 			}
 			writeJSON(w, 200, map[string]any{"storedFields": stored})
+			return
+		}
+		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "rollups" {
+			serveRollups(s, ctx, p, w, r, parts[2])
 			return
 		}
 		if parts[0] != "sobjects" {

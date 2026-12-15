@@ -51,7 +51,7 @@ func TestDeployJobLifecycle(t *testing.T) {
 		}
 		return original.Validate(ctx, s, c)
 	}))
-	if ran, e := f.RunOnce(f.ctx); !ran || e != nil {
+	if ran, e := f.RunOnceDeploy(f.ctx); !ran || e != nil {
 		t.Fatal(ran, e)
 	}
 	r, e = DeployStatus(f.ctx, f.Pool, f.tenant, id, true)
@@ -136,13 +136,13 @@ func TestDeployConcurrentTenants(t *testing.T) {
 	defer measured.Close()
 	a.Engine = &Engine{Pool: measured}
 	time.Sleep(100 * time.Millisecond) // B is already writing when A starts
-	ran, e := a.RunOnce(a.ctx)
+	ran, e := a.RunOnceDeploy(a.ctx)
 	close(stop)
 	m := <-done
 	if !ran || e != nil {
 		t.Fatal(ran, e)
 	}
-	if ran, e = b.RunOnce(b.ctx); !ran || e != nil {
+	if ran, e = b.RunOnceDeploy(b.ctx); !ran || e != nil {
 		t.Fatal(ran, e)
 	}
 	held := timer.released.Sub(timer.acquired)

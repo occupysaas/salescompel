@@ -85,7 +85,7 @@ func (f fixture) deploy(raw []byte, opts mdapi.DeployOptions) mdapi.DeployResult
 	if e != nil || r.Status != "Pending" {
 		f.t.Fatal(r, e)
 	}
-	if ran, e := f.RunOnce(f.ctx); !ran || e != nil {
+	if ran, e := f.RunOnceDeploy(f.ctx); !ran || e != nil {
 		f.t.Fatal(ran, e)
 	}
 	r, e = DeployStatus(f.ctx, f.Pool, f.tenant, id, true)

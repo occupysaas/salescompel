@@ -16,6 +16,7 @@ func TestOpenAPIDescribesRules(t *testing.T) {
 		t.Fatal(e)
 	}
 	f := newWriteFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	other := f.newUser("other", "Standard User")
 	var exchanges []map[string]any
 	exchange := func(fx readFixture, verb, path, body string, status int) {

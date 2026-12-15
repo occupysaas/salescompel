@@ -10,7 +10,8 @@ import (
 
 // DerivedTouch names a parent whose derived values a load-mode write left
 // for the derived phase: Campaign (member and opportunity totals),
-// Opportunity (line totals onto Amount) or Quote (line totals).
+// Opportunity (line totals onto Amount), Quote (line totals), or a roll-up
+// master of any object (its roll-up summary fields).
 type DerivedTouch struct{ Object, ID string }
 
 // DeferredTouches lists the parents this Tx's load-mode writes deferred
@@ -25,12 +26,18 @@ func (t *Tx) DeferredTouches() []DerivedTouch {
 }
 
 // RecomputeDerived runs the deferred derived work once per id: campaign
-// totals for Campaign ids, line totals for Opportunity and Quote ids. Work
-// that it defers in turn (campaign totals after an opportunity's Amount
+// totals for Campaign ids and line totals for Opportunity and Quote ids,
+// then the roll-up summary fields of a roll-up master of any object.
+// Work that it defers in turn (campaign totals after an opportunity's Amount
 // moves) runs before it returns, once per parent. An id with no row (its
 // write rolled back) is skipped. In load mode it writes no
-// OpportunityHistory row.
+// OpportunityHistory row. An object with neither roll-ups nor derived
+// values is INVALID_TYPE.
 func (t *Tx) RecomputeDerived(ctx context.Context, object string, ids []string) error {
+	// The roll-up step reads the catalog through the principal, so it is the
+	// Tx's own catalog, as in RollupBatch.
+	p := t.principal
+	p.Catalog = &t.catalog
 	pending := []DerivedTouch{}
 	for _, id := range ids {
 		pending = append(pending, DerivedTouch{object, id})
@@ -39,7 +46,7 @@ func (t *Tx) RecomputeDerived(ctx context.Context, object string, ids []string) 
 		nested := &touchSet{}
 		inner := context.WithValue(ctx, touchKey{}, nested)
 		for _, group := range groupTouches(pending) {
-			if err := recomputeDerived(inner, t.db, t.principal, group.object, group.ids); err != nil {
+			if err := recomputeDerived(inner, t.db, p, group.object, group.ids); err != nil {
 				return err
 			}
 		}
@@ -77,10 +84,33 @@ func groupTouches(touches []DerivedTouch) []touchGroup {
 	return groups
 }
 
+// recomputeDerived runs object's own arm, then calculates the roll-ups of
+// object's ids (recomputeRollups). The arm goes first so its locks keep their
+// order: a Quote arm locks the quote's opportunity before the quote, which
+// the roll-up step would otherwise lock first. The roll-up step then takes
+// only locks the arm already holds. An object with roll-ups and no arm has
+// only the roll-ups; one with neither is INVALID_TYPE.
 func recomputeDerived(ctx context.Context, db database, p Principal, object string, ids []string) error {
+	arm, err := recomputeOwn(ctx, db, p, object, ids)
+	if err != nil {
+		return err
+	}
+	has, err := recomputeRollups(ctx, db, p, object, ids)
+	if err != nil {
+		return err
+	}
+	if !arm && !has {
+		return invalid("INVALID_TYPE", "No derived values to recompute for "+object)
+	}
+	return nil
+}
+
+// recomputeOwn runs the derived values of Campaign, Opportunity and Quote
+// ids; ok is false for any other object.
+func recomputeOwn(ctx context.Context, db database, p Principal, object string, ids []string) (ok bool, err error) {
 	switch object {
 	case "Campaign":
-		return recountCampaigns(ctx, db, p, ids...)
+		return true, recountCampaigns(ctx, db, p, ids...)
 	case "Opportunity":
 		for _, id := range ids {
 			// The lock lockOpportunity takes, keeping a missing row apart.
@@ -90,13 +120,13 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 				continue
 			}
 			if err != nil {
-				return dbError(err)
+				return true, dbError(err)
 			}
 			if err := rollUpOpportunity(ctx, db, p, id); err != nil {
-				return err
+				return true, err
 			}
 		}
-		return nil
+		return true, nil
 	case "Quote":
 		for _, id := range ids {
 			var opportunity string
@@ -105,16 +135,16 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 				continue
 			}
 			if err != nil {
-				return dbError(err)
+				return true, dbError(err)
 			}
 			if _, err := lockQuote(ctx, db, p, id); err != nil {
-				return err
+				return true, err
 			}
 			if err := recomputeQuote(ctx, db, p, id); err != nil {
-				return err
+				return true, err
 			}
 		}
-		return nil
+		return true, nil
 	}
-	return invalid("INVALID_TYPE", "No derived values to recompute for "+object)
+	return false, nil
 }

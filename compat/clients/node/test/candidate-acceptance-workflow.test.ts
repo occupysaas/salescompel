@@ -26,6 +26,9 @@ interface Job {
   "timeout-minutes"?: number | string;
   services?: { postgres: { image: string } };
   steps: Step[];
+  // A job that calls a reusable workflow has uses and with instead of steps.
+  uses?: string;
+  with?: Record<string, unknown>;
 }
 interface Workflow {
   on: {
@@ -222,7 +225,22 @@ test("full suite combine job runs even when a group fails", () => {
 });
 
 test("full suite checks out the requested commit and restores no caches", () => {
+  // A job that calls a reusable workflow passes the requested commit on, and
+  // the called workflow's steps meet the same rules.
+  const jobs: [string, Job][] = [];
   for (const [id, job] of Object.entries(full.jobs)) {
+    if (job.uses) {
+      const called = /^\.\/\.github\/workflows\/([\w-]+)\.yml$/.exec(job.uses);
+      assert.ok(called, `${id} calls ${job.uses}`);
+      assert.equal(job.with?.sha, "${{ inputs.sha || github.sha }}", id);
+      for (const [inner, innerJob] of Object.entries(load(called[1]).jobs)) {
+        jobs.push([`${id}/${inner}`, innerJob]);
+      }
+    } else {
+      jobs.push([id, job]);
+    }
+  }
+  for (const [id, job] of jobs) {
     for (const step of job.steps) {
       if (usesAction(step, "actions/checkout")) {
         assert.equal(step.with?.ref, "${{ inputs.sha || github.sha }}", id);

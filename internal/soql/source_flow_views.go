@@ -7,7 +7,7 @@ import (
 )
 
 // Flow view sources (Plan 66). FlowDefinitionView and FlowVersionView read
-// sc_catalog.flow_definitions and flow_versions (migration 0032). Like every
+// sc_catalog.flow_definitions and flow_versions (migration 0033). Like every
 // other source, each row carries tenant_id and id; the compiled query keeps
 // only the running tenant's rows, and the tables' row-level security applies
 // as well. Each column is named as the field's Column in

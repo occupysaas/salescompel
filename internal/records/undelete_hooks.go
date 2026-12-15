@@ -93,8 +93,9 @@ func (s *restoreState) collect(ctx context.Context, db database, p Principal, in
 
 // runUndeletes runs the entries of the restored objects and of the objects
 // whose lookups were set back, then the collected work: opportunity
-// roll-ups, quote totals, and the campaigns last, in id order, as
-// recountCampaigns locks them everywhere else.
+// roll-ups, quote totals, the roll-up summary fields of the restored rows
+// and of their live masters (rollupsRestored), and the campaigns last, in id
+// order, as recountCampaigns locks them everywhere else.
 func runUndeletes(ctx context.Context, db database, p Principal, s *restoreState) error {
 	names := s.set.objects()
 	for _, l := range s.links {
@@ -119,6 +120,9 @@ func runUndeletes(ctx context.Context, db database, p Principal, s *restoreState
 		if err := recomputeQuote(ctx, db, p, id); err != nil {
 			return err
 		}
+	}
+	if err := rollupsRestored(ctx, db, p, s); err != nil {
+		return err
 	}
 	return recountCampaigns(ctx, db, p, sortedUnique(s.campaigns)...)
 }

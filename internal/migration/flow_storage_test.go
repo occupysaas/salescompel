@@ -2,6 +2,7 @@ package migration
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -44,7 +45,7 @@ func flowStorageSeed(t *testing.T, p *pgxpool.Pool, tenant, typ, name string, co
 func TestFlowStorageMigration(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
-	if err := up(ctx, p, manifest()[:31]); err != nil {
+	if err := up(ctx, p, manifest()[:flowStorageAt(t)]); err != nil {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('a'),('b')")
@@ -260,7 +261,7 @@ func TestFlowStorageActiveVersionKey(t *testing.T) {
 func TestFlowStorageCaseCollisions(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
-	if err := up(ctx, p, manifest()[:31]); err != nil {
+	if err := up(ctx, p, manifest()[:flowStorageAt(t)]); err != nil {
 		t.Fatal(err)
 	}
 	productExec(t, p, "INSERT INTO tenants(id) VALUES('c')")
@@ -297,4 +298,17 @@ func TestFlowStorageCaseCollisions(t *testing.T) {
 	if left != 0 || definitions != 3 {
 		t.Fatal(left, definitions)
 	}
+}
+
+// flowStorageAt is the manifest index of the flow storage migration, so the
+// tests stay right when it is renumbered at merge.
+func flowStorageAt(t *testing.T) int {
+	t.Helper()
+	isFlow := func(c change) bool { return c.entry.Name == "flow storage" }
+	m := manifest()
+	at := slices.IndexFunc(m, isFlow)
+	if at < 0 || slices.IndexFunc(m[at+1:], isFlow) >= 0 {
+		t.Fatal("no single flow storage migration in the manifest")
+	}
+	return at
 }

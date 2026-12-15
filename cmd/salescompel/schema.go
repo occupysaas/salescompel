@@ -22,6 +22,7 @@ type schemaRequest struct {
 	Field  metadata.FieldInput
 	Stored []byte // stored-not-enforced definition source, when given
 	Code   string // currency code
+	Target string // Object.Field of a roll-up to recalculate
 }
 
 // definitionFile is the JSON form accepted by --definition for active types.
@@ -44,6 +45,12 @@ type definitionFile struct {
 	StartingNumber                     *int64 `json:"startingNumber"`
 	RelationshipName                   string `json:"relationshipName"`
 	ChildRelationshipName              string `json:"childRelationshipName"`
+
+	// Roll-up summary members, for type RollupSummary only.
+	SummaryForeignKey  string              `json:"summaryForeignKey"`
+	SummarizedField    string              `json:"summarizedField"`
+	SummaryOperation   string              `json:"summaryOperation"`
+	SummaryFilterItems []summaryFilterItem `json:"summaryFilterItems"`
 }
 
 var schemaFlags = map[string][]string{
@@ -51,6 +58,7 @@ var schemaFlags = map[string][]string{
 	"field":    {"tenant", "object", "name", "label", "type", "length", "precision", "scale", "visible-lines", "values", "restricted", "default", "required", "reference-to", "delete-behavior", "reparentable", "external-id", "unique", "display-format", "starting-number", "relationship-name", "child-relationship-name", "definition"},
 	"inspect":  {"tenant"},
 	"currency": {"tenant", "code"},
+	"rollup":   {"tenant", "field"},
 }
 
 func values(list string) []metadata.PicklistValue {
@@ -110,6 +118,11 @@ func parseSchemaArgs(kind string, args []string) (schemaRequest, error) {
 		}
 	case "currency":
 		r.Code = *str["code"]
+	case "rollup":
+		if _, _, ok := splitPair(*str["field"]); !ok {
+			return r, errors.New("--field must name the object and the roll-up field, as Object__c.Field__c")
+		}
+		r.Target = *str["field"]
 	case "field":
 		if path := *str["definition"]; path != "" {
 			for k := range seen {
@@ -150,7 +163,9 @@ func parseDefinition(r schemaRequest, object, path string) (schemaRequest, error
 	if json.Unmarshal(raw, &head) != nil {
 		return r, errors.New("definition must be a JSON object")
 	}
-	if k, e := fieldtype.ParseKind(head.Type); e == nil && k.Stored() {
+	members := hasSummaryMembers(raw)
+	live := head.Type == "RollupSummary" && members // departure 15: no members keeps the stored path
+	if k, e := fieldtype.ParseKind(head.Type); e == nil && k.Stored() && !live {
 		r.Field.Object, r.Stored = object, raw
 		return r, nil
 	}
@@ -179,13 +194,21 @@ func parseDefinition(r schemaRequest, object, path string) (schemaRequest, error
 	} else if d.Type == "AutoNumber" {
 		f.StartingNumber = 1
 	}
+	if live {
+		if f.Summary, e = summaryFrom(d); e != nil {
+			return r, e
+		}
+		r.Stored = raw // kept in case the definition turns out unsupported
+	} else if members {
+		return r, errors.New("summary members apply only to a RollupSummary field")
+	}
 	r.Field = f
 	return r, nil
 }
 
 func schemaCommand(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) < 2 {
-		return errors.New("usage: schema object create|field create|currency set|inspect")
+		return errors.New("usage: schema object create|field create|currency set|rollup recalculate|inspect")
 	}
 	kind, offset := args[1], 2
 	switch kind {
@@ -198,6 +221,11 @@ func schemaCommand(ctx context.Context, args []string, out io.Writer) error {
 	case "currency":
 		if len(args) < 3 || args[2] != "set" {
 			return errors.New("usage: schema currency set --tenant T --code EUR")
+		}
+		offset = 3
+	case "rollup":
+		if len(args) < 3 || args[2] != "recalculate" {
+			return errors.New("usage: schema rollup recalculate --tenant T --field Object__c.Field__c")
 		}
 		offset = 3
 	default:
@@ -228,6 +256,9 @@ func schemaCommand(ctx context.Context, args []string, out io.Writer) error {
 	case "object":
 		v, e = metadata.CreateObject(ctx, pool, req.Tenant, req.Object)
 	case "field":
+		if req.Field.Summary != nil {
+			return createRollupField(ctx, pool, req, out)
+		}
 		if req.Stored != nil {
 			v, e = metadata.CreateStoredField(ctx, pool, req.Tenant, req.Field.Object, req.Stored)
 		} else {
@@ -236,6 +267,8 @@ func schemaCommand(ctx context.Context, args []string, out io.Writer) error {
 	case "currency":
 		e = metadata.SetCurrency(ctx, pool, req.Tenant, req.Code)
 		v = map[string]string{"tenant": req.Tenant, "currency": req.Code}
+	case "rollup":
+		v, e = recalculateRollup(ctx, pool, req)
 	case "inspect":
 		tx, err := pool.Begin(ctx)
 		if err != nil {
@@ -247,7 +280,11 @@ func schemaCommand(ctx context.Context, args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		v = metadata.Inspect(s)
+		m := metadata.Inspect(s)
+		if err = inspectRollups(ctx, tx, s, m); err != nil {
+			return err
+		}
+		v = m
 	}
 	if e != nil {
 		return e

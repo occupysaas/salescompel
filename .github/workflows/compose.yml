@@ -1,0 +1,45 @@
+name: Compose quickstart
+# Starts the Compose quickstart from a source build, signs in and starts it
+# again (scripts/check-compose.sh). The release's full suite calls it too.
+on:
+  pull_request:
+    paths:
+      - compose.yaml
+      - compose.build.yaml
+      - .env.example
+      - deploy/compose/**
+      - Dockerfile
+      - cmd/salescompel/**
+      - internal/migration/**
+      - scripts/check-compose.sh
+      - .github/workflows/compose.yml
+  push:
+    branches: [main]
+    paths:
+      - compose.yaml
+      - compose.build.yaml
+      - .env.example
+      - deploy/compose/**
+      - Dockerfile
+      - cmd/salescompel/**
+      - internal/migration/**
+      - scripts/check-compose.sh
+      - .github/workflows/compose.yml
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - name: Start, sign in, start again
+        run: sh scripts/check-compose.sh

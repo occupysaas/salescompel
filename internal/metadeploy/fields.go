@@ -42,13 +42,16 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if missingStandard(s, c.Parent) {
 		return keep(c)
 	}
+	if summaryField(n) {
+		return rollupField(ctx, s, c)
+	}
 	if n.Child("formula") != nil {
 		kind = "Formula"
 		k = fieldtype.Formula
 	}
 	vs := n.Child("valueSet")
 	if k.Stored() || !k.Active() || (vs != nil && vs.Child("valueSetName") != nil) {
-		return storedField(s, c, kind)
+		return storedField(ctx, s, c, kind)
 	}
 	o, err := s.Object(c.Parent)
 	if err != nil {
@@ -97,6 +100,10 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if err != nil {
 		return failure(c, err.Error())
 	}
+	// As createFieldTx checks at the step, so the deploy names the component.
+	if err := metadata.GuardRollupReference(s.Snapshot, o.Name, f); err != nil {
+		return failure(c, err.Error())
+	}
 	for i := range s.Objects {
 		if s.Objects[i].Name == o.Name {
 			s.Objects[i].Fields = append(s.Objects[i].Fields, f)
@@ -112,7 +119,9 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 	n := c.Node
 	bad := ""
 	switch {
-	case in.Type != string(f.Kind()):
+	case in.Type != string(f.Kind()), f.Options.Summary != nil:
+		// A plain node over a live roll-up of the same result kind is a
+		// change of type as well: applying it would only relabel the field.
 		bad = "type"
 	case n.Child("length") != nil && in.Length != f.Length:
 		bad = "length"
@@ -156,7 +165,7 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 		return changed, false, nil
 	}}
 }
-func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
+func storedField(ctx context.Context, s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
 	n := c.Node
 	name := n.Value("fullName")
 	label := n.Value("label")
@@ -167,8 +176,15 @@ func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMes
 	if !metadata.ValidAPIName(name) || label == "" {
 		return failure(c, "invalid stored definition name or label")
 	}
-	if _, e := s.Field(c.Parent, name); e == nil {
+	if f, e := s.Field(c.Parent, name); e == nil && (f.Formula == nil || kind != "Formula") {
 		return failure(c, "SalesCompel cannot change type on an existing field yet")
+	}
+	messages := info(c)
+	if kind == "Formula" {
+		var refused string
+		if messages, refused = formulaField(ctx, s, c); refused != "" {
+			return failure(c, refused)
+		}
 	}
 	exists := false
 	for _, f := range s.Stored {
@@ -184,7 +200,7 @@ func storedField(s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMes
 		s.Stored = append(s.Stored, metadata.StoredField{Object: c.Parent, Name: name, Kind: kind, Label: label})
 	}
 	raw, _ := json.Marshal(map[string]string{"name": name, "label": label, "type": kind, "xml": string(n.Marshal())})
-	return info(c), &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+	return messages, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		if exists {
 			tag, err := tx.Exec(ctx, "update sc_catalog.artifacts set source=$4,kind=$5 where tenant_id=$1 and object_id=$2 and api_name=$3 and not active and source is distinct from $4", s.Tenant, o.ID, name, raw, kind)
 			return tag.RowsAffected() > 0, false, err

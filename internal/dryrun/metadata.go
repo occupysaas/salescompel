@@ -185,6 +185,27 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 		return
 	}
 	v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+	if reason := metadeploy.StoredReason(c); reason != "" {
+		// A formula the engine doesn't calculate yet: say why.
+		last := &v.Items[len(v.Items)-1]
+		last.Message = Codes[last.Code] + " " + reason
+	}
+	if it := &v.Items[len(v.Items)-1]; it.Code == "rollup-not-live" {
+		if reason := storedReason(c.Messages); reason != "" {
+			it.Message += " Reason: " + reason
+		}
+	}
+}
+
+// storedReason is the reason the deploy check gave for keeping a component
+// stored: the text after " Reason: " in its Info message, period included.
+func storedReason(ms []mdapi.DeployMessage) string {
+	for _, m := range ms {
+		if _, reason, ok := strings.Cut(m.Problem, " Reason: "); ok && m.ProblemType == "Info" {
+			return reason
+		}
+	}
+	return ""
 }
 
 // children classifies what an object file keeps inside itself, whether the

@@ -93,7 +93,7 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 	}
 	engine := &metadeploy.Engine{Pool: s.pool}
 	for {
-		ran, err := engine.RunOnce(ctx)
+		ran, err := engine.RunOnceDeploy(ctx)
 		if err != nil {
 			return err
 		}

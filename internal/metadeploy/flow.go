@@ -63,7 +63,7 @@ func (s *Snapshot) flowState(ctx context.Context, name string) (*flowState, erro
 	return st, nil
 }
 
-// The pattern of migration 0032: no leading zero, at most nine digits.
+// The pattern of migration 0033: no leading zero, at most nine digits.
 var versioned = regexp.MustCompile(`^(.+)-([1-9][0-9]{0,8})$`)
 
 // flowName splits X-n (pre-44.0 naming: version n of X) from a bare X (n 0).

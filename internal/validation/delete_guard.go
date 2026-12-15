@@ -35,6 +35,11 @@ func guardDelete(ctx context.Context, q formula.Querier, snap *metadata.Snapshot
 	if len(blocking) > 0 {
 		return contract.Invalid("FIELD_INTEGRITY_EXCEPTION", "This custom field is referenced elsewhere in salesforce.com. : Validation Rule - "+strings.Join(blocking, ", ")+".")
 	}
+	// A formula field that reads the field would stop being calculated
+	// (Plan 61). The wording follows the validation rule refusal (G61-04).
+	if fields := formula.ReferencingFields(snap, object, field); len(fields) > 0 {
+		return contract.Invalid("FIELD_INTEGRITY_EXCEPTION", "This custom field is referenced elsewhere in salesforce.com. : Custom Field - "+strings.Join(fields, ", ")+".")
+	}
 	return nil
 }
 

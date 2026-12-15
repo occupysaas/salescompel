@@ -7,7 +7,7 @@ export class ApiError extends Error {
   filterIndex?: number;
   /** Seconds to wait, on a 429 only. */
   retryAfter?: number;
-  /** Formula problems from candidate/validationRules ({message, problems} bodies). */
+  /** Formula problems from candidate/validationRules and candidate/formulaFields ({message, problems} bodies). */
   problems?: { message: string; line: number; col: number }[];
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
@@ -102,13 +102,13 @@ export async function api<T>(
         let problems: ApiError['problems'];
         try {
           const errors = await response.json();
-          // Validation rule saves and tests answer a formula error with {message, problems}.
-          if (/^candidate\/validationRules(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.message === 'string') {
+          // Validation rule and formula field saves answer a formula error with {message, problems}.
+          if (/^candidate\/(?:validationRules|formulaFields)(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.message === 'string') {
             code = 'INVALID_FORMULA'; reportMessage = errors.message;
             problems = Array.isArray(errors.problems) ? errors.problems : [];
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // A refused email send answers with action results; the sender sees the first reason.
           const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
           if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
