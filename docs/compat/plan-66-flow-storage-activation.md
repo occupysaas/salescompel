@@ -48,6 +48,7 @@ result.
 - Q66-01: only `FlowDefinitionView` and `FlowVersionView`; the Tooling objects stay out (Director, 2026-12-14).
 - Q66-02: retrieve returns deployed `Flow` and `FlowDefinition` bytes unchanged, also when they say active and the flow does not run. The real state is in the app, the views and the dry run.
 - Q66-03: an activation refused during a deploy is a Warning on the component, not a failure, so imports succeed.
+- Q66-04: two stored `FlowDefinition` rows whose names differ only in case are one flow; the migration keeps the file deployed last and drops the older bytes, as a redeploy would. Stored `Flow` rows that differ only in case all move, numbered in deploy order (Director, 2026-12-15).
 
 ## Deviations from the spec
 
