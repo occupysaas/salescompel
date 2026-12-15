@@ -136,7 +136,7 @@ implementation.
 12. The list-view equality test lives in `internal/rollup`, because `internal/records` cannot import `internal/listviews`.
 13. The delete guards sit inside `DeleteFieldTx` and `DeleteObjectTx`, and destructive deploy calls them while it validates, so each component gets its own message.
 14. A `FilterItem`'s `field` is accepted qualified or bare and retrieved qualified (G63-18).
-15. A `RollupSummary` JSON definition without summary members stays a stored artifact in the CLI, as before; with members it is classified like a deploy.
+15. A `RollupSummary` JSON definition without summary members stays a stored artifact in the CLI, as before; with members it is classified like a deploy. That includes a detail that is a standard object SalesCompel lacks: both keep it as unsupported.
 16. `RunOnceTenant` runs no roll-up batch: it serves one tenant's export only.
 17. An overflow keeps the existing `NUMBER_OUTSIDE_VALID_RANGE` (400) shape without `fields`.
 18. The filter builder has no `includes` or `excludes`: they apply only to multi-select picklists, which cannot be filter fields.

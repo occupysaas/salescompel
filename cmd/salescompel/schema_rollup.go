@@ -69,6 +69,13 @@ func summaryFrom(d definitionFile) (*metadata.Summary, error) {
 	return s, nil
 }
 
+// missingStandardDetail reports whether detail names a standard object the
+// catalog does not have, the rule metadeploy's missingStandard applies.
+func missingStandardDetail(s metadata.Snapshot, detail string) bool {
+	_, err := s.Object(detail)
+	return detail != "" && err != nil && !strings.HasSuffix(detail, "__c")
+}
+
 // splitPair splits "Object.Field" into its two parts. ok is false unless
 // there are exactly two non-empty parts.
 func splitPair(s string) (object, field string, ok bool) {
@@ -97,6 +104,11 @@ func createRollupField(ctx context.Context, pool *pgxpool.Pool, req schemaReques
 			return err
 		}
 		verdict, reason, err = rollup.Classify(snapshot, nil, req.Field)
+		if d := req.Field.Summary; d != nil && missingStandardDetail(snapshot, d.Detail) {
+			// As a deploy does: Classify checks only details the catalog
+			// has, and a standard object SalesCompel lacks is kept as text.
+			verdict, reason, err = rollup.Unsupported, "the detail object is a standard object", nil
+		}
 		switch {
 		case verdict == rollup.Invalid || err != nil:
 			if err == nil {

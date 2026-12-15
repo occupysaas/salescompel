@@ -304,6 +304,25 @@ func TestSchemaRollupUnsupported(t *testing.T) {
 	}
 }
 
+// A roll-up over a standard detail SalesCompel lacks is kept, as a deploy
+// keeps it, not refused as invalid.
+func TestSchemaRollupMissingStandardDetail(t *testing.T) {
+	f := newRollupCLI(t)
+	got, err := f.create(`{"name":"Contracts__c","label":"Contracts","type":"RollupSummary","summaryForeignKey":"Contract.Order__c","summaryOperation":"count"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["status"] != "stored-not-enforced" || got["reason"] != "the detail object is a standard object" {
+		t.Fatalf("output %v", got)
+	}
+	if n := f.artifacts("Contracts__c"); n != 1 {
+		t.Fatalf("%d artifacts, want 1", n)
+	}
+	if _, ok := f.field("Order__c", "Contracts__c"); ok {
+		t.Fatal("a roll-up over a missing standard detail became a live field")
+	}
+}
+
 // An invalid filter is refused and nothing is stored.
 func TestSchemaRollupInvalid(t *testing.T) {
 	f := newRollupCLI(t)
