@@ -26,7 +26,9 @@ for (const locale of ['en_US', 'iw']) test(`email journey ${locale}`, async ({ p
     await signIn(page, users.admin, route);
     await page.locator('header select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
-    await page.getByRole('button', { name: text['activity.email'], exact: true }).click();
+    // A Contact page has other buttons named like the field; the one that composes sits in Open Activities.
+    const open = page.locator('section', { has: page.getByRole('heading', { name: text['activity.open'], exact: true }) });
+    await open.getByRole('button', { name: text['activity.email'], exact: true }).click();
     const dialog = page.getByRole('dialog', { name: text['email.title'] });
     await expect(dialog).toBeVisible();
     // A Contact page addresses the person.
@@ -35,6 +37,10 @@ for (const locale of ['en_US', 'iw']) test(`email journey ${locale}`, async ({ p
     await dialog.getByLabel(text['email.subject'], { exact: true }).fill(subject);
     await dialog.getByLabel(text['email.body'], { exact: true }).fill('Sent from the browser journey.');
     await dialog.getByRole('button', { name: text['email.send'], exact: true }).click();
+    // The dialog closes once the mail is sent and logged; if it stays, its alert says why.
+    await expect.poll(async () => (await dialog.isVisible())
+      ? (await dialog.getByRole('alert').allTextContents()).join(' ').trim() || 'still sending'
+      : 'closed', { timeout: 30_000 }).toBe('closed');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const history = page.getByRole('table', { name: text['activity.history'], exact: true });
     await expect(history.getByRole('link', { name: 'Email: ' + subject, exact: true })).toBeVisible();
