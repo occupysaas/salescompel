@@ -29,6 +29,8 @@ const exactly = (text: string) => new RegExp('^\\s*' + text.replace(/[.*+?^${}()
 const fact = (scope: Locator, label: string) => scope.locator('dt').filter({ hasText: exactly(label) }).locator('xpath=following-sibling::dd[1]');
 
 test('flows page journey en_US', async ({ page, request, users }) => {
+  // Two metadata deploys (up to 60 s each) and the page journey: a deadline only a hang reaches.
+  test.setTimeout(180000);
   const text = messagesFor('en_US');
   const fill = (key: string, values: Record<string, string | number>) =>
     Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text[key]!);
