@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -147,69 +146,7 @@ func serveValidationRules(s *Store, p Principal, w http.ResponseWriter, r *http.
 			return nil
 		})
 	} else {
-		err = metadata.OwnerTx(ctx, s.pool, p.Tenant, func(tx pgx.Tx) error {
-			if r.Method == "DELETE" {
-				status = 204
-				return validation.Delete(ctx, tx, p.Tenant, name)
-			}
-			snap, e := metadata.LoadSnapshot(ctx, tx, p.Tenant)
-			if e != nil {
-				return e
-			}
-			var fields ruleFields
-			if name != "" {
-				old, e := validation.Get(ctx, tx, p.Tenant, name)
-				if e != nil {
-					return e
-				}
-				fields = viewRule(&snap, old).ruleFields
-			}
-			if e = readRuleBody(r, &fields); e != nil {
-				return e
-			}
-			row := validation.Rule{Object: fields.Object, Name: fields.Name, Active: fields.Active, Description: fields.Description, Formula: fields.Formula, Message: fields.Message, DisplayField: fields.DisplayField}
-			if e = validation.Validate(&snap, &row); e != nil {
-				var api *APIError
-				if errors.As(e, &api) {
-					return e
-				}
-				return invalid("INVALID_FIELD", e.Error())
-			}
-			_, ps := validation.Check(&snap, row)
-			for _, pr := range ps {
-				if !validation.DeferredFeature(pr.Code) {
-					out = map[string]any{"message": pr.Message, "problems": ruleDiagnostics(ps)}
-					status = 400
-					return nil
-				}
-			}
-			if !strings.EqualFold(name, row.FullName()) {
-				_, e = validation.Get(ctx, tx, p.Tenant, row.FullName())
-				if e == nil {
-					return invalid("DUPLICATE_VALUE", "A validation rule with this name already exists")
-				}
-				if !errors.Is(e, pgx.ErrNoRows) {
-					return e
-				}
-				if name != "" {
-					if e = validation.Delete(ctx, tx, p.Tenant, name); e != nil {
-						return e
-					}
-				}
-			}
-			if _, e = validation.Save(ctx, tx, &snap, p.Tenant, p.User, row); e != nil {
-				return e
-			}
-			row, e = validation.Get(ctx, tx, p.Tenant, row.FullName())
-			if e != nil {
-				return e
-			}
-			if name == "" {
-				status = 201
-			}
-			out = viewRule(&snap, row)
-			return nil
-		})
+		out, status, err = writeValidationRule(ctx, s, p, r, name)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = problem(404, "NOT_FOUND", "Validation rule not found")

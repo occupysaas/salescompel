@@ -2309,7 +2309,7 @@ paths:
     post:
       operationId: candidateValidationRulesCreate
       x-source: candidate
-      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data.
+      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       requestBody:
         required: true
         content:
@@ -2384,7 +2384,7 @@ paths:
     patch:
       operationId: candidateValidationRulesUpdate
       x-source: candidate
-      description: Changes the named fields of a validation rule; a new name or object renames it in the same transaction, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data.
+      description: Changes the named fields of a validation rule; a new name or object renames it in one deploy, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
@@ -2431,7 +2431,7 @@ paths:
     delete:
       operationId: candidateValidationRulesDelete
       x-source: candidate
-      description: Deletes a validation rule. Requires Modify All Data.
+      description: Deletes a validation rule. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
