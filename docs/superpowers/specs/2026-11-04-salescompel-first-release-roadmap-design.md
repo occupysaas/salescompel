@@ -229,6 +229,8 @@ Implementation record, 2026-12-13: Plan 48 reviews the whole repository against 
 
 **Plan 50 — First-run documentation.** A quickstart, a deployment guide, a compatibility page that lists gaps first, "migrating from Salesforce", and a stability promise. Under `0.x`, the API, configuration and upgrade path change only in a new minor version, with a changelog entry and an upgrade path. The UI and internal packages are not covered.
 
+Implementation record, 2026-12-15: Plan 50 adds a Compose quickstart (`compose.yaml`, with `compose.build.yaml` to build from source) checked in CI, and the [quickstart](../../quickstart.md), [deployment](../../deployment.md), [compatibility](../../compatibility.md), [migrating](../../migrating-from-salesforce.md) and [stability](../../stability.md) pages. `salescompel user create` takes `SALESCOMPEL_IF_EXISTS=keep`. The clean-machine test by a second person is still open (G50-01). Awaiting review; decisions and gaps are in the [record](../../compat/plan-50-first-run-docs.md).
+
 ## 4. Release tiers and exit criteria
 
 **Must ship:** Plans 25–50.
