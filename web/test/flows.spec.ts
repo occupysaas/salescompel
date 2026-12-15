@@ -35,7 +35,10 @@ test('flows page journey en_US', async ({ page, request, users }) => {
   const name = `Compat_P66_Web_${process.env.CANDIDATE_RUN_ID!.replace(/[^A-Za-z0-9]/g, '').slice(-12)}`;
   await withReportCleanup(async () => {
     await deploy(request, deployZip({ Flow: [name] }, { [`flows/${name}.flow`]: flowFile }));
-    await signIn(page, users.admin, '#/setup/flows');
+    // Sign-in returns only to the routes session_http.go allows (no setup page), so open the page after it.
+    await signIn(page, users.admin);
+    await page.goto('/#/setup/flows');
+    await expect(page).toHaveURL(/#\/setup\/flows$/);
     await expect(page.getByRole('heading', { level: 1, name: text['setup.flows.title'], exact: true })).toBeVisible();
     // The list: API name, type, active version (none) and latest version (1).
     const row = page.getByRole('row').filter({ hasText: name });
