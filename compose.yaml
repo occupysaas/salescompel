@@ -59,29 +59,29 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # serve accepts plain HTTP only on a loopback address, so it listens on
-  # the container's own 127.0.0.1 and the port service below carries the
-  # published port to it. Both share one network namespace.
-  server:
-    <<: *salescompel
-    command: ["serve", "--addr", "127.0.0.1:8081", "--public-url", "http://localhost:${SALESCOMPEL_PORT:-8080}", "--assets", "/usr/share/salescompel/web"]
-    environment:
-      DATABASE_URL: postgres://salescompel_records_login:${SALESCOMPEL_RECORDS_PASSWORD}@db:5432/salescompel?sslmode=disable
-      AUTH_DATABASE_URL: postgres://salescompel_identity_login:${SALESCOMPEL_IDENTITY_PASSWORD}@db:5432/salescompel?sslmode=disable
-    ports:
-      - "127.0.0.1:${SALESCOMPEL_PORT:-8080}:8080"
-    depends_on:
-      setup:
-        condition: service_completed_successfully
-    restart: unless-stopped
-
-  # Forwards the published port to the server; a TCP pass-through only.
+  # serve accepts plain HTTP only on a loopback address. The port service
+  # owns the network namespace and the published port, and forwards it to
+  # the server, which shares that namespace and listens on its 127.0.0.1.
+  # The port service owns it so that a restarted server rejoins it.
   port:
     image: docker.io/alpine/socat:1.8.0.3
     command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:127.0.0.1:8081"]
-    network_mode: service:server
+    ports:
+      - "127.0.0.1:${SALESCOMPEL_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  server:
+    <<: *salescompel
+    command: ["serve", "--addr", "127.0.0.1:8081", "--public-url", "http://localhost:${SALESCOMPEL_PORT:-8080}", "--assets", "/usr/share/salescompel/web"]
+    network_mode: service:port
+    environment:
+      DATABASE_URL: postgres://salescompel_records_login:${SALESCOMPEL_RECORDS_PASSWORD}@db:5432/salescompel?sslmode=disable
+      AUTH_DATABASE_URL: postgres://salescompel_identity_login:${SALESCOMPEL_IDENTITY_PASSWORD}@db:5432/salescompel?sslmode=disable
     depends_on:
-      - server
+      port:
+        condition: service_started
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Applies Metadata API deploys and Setup saves (docs/deployment.md).

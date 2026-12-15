@@ -109,9 +109,10 @@ every other `docker compose` command, for example `ps`, `stop` and `down`.
 
 ## Troubleshooting
 
-**`pull access denied` or `manifest unknown` for
-`ghcr.io/occupysaas/salescompel`.** That release isn't published yet, or
-`SALESCOMPEL_VERSION` in `.env` names one that doesn't exist. Check the
+**`denied`, `unauthorized`, `pull access denied` or `manifest unknown`
+for `ghcr.io/occupysaas/salescompel`.** That release isn't published yet,
+its package isn't public yet, or `SALESCOMPEL_VERSION` in `.env` names a
+version that doesn't exist. Check the
 [releases](https://github.com/occupysaas/salescompel/releases), or build
 from source as above.
 

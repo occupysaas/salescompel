@@ -100,4 +100,11 @@ wait_ready
 one_shots_ok
 admin_password=$first_password
 check_api
+echo "check-compose: second start ok"
+
+# A restarted server must still be reachable on the published port, as after
+# a crash or a host reboot.
+compose restart server
+wait_ready
+check_api
 echo "compose check: ok"

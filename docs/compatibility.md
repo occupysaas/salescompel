@@ -259,8 +259,10 @@ restrictions are the exception, and the first item below.
   [account hierarchy](compat/plan-57-account-hierarchy.md),
   [recently viewed](compat/plan-58-recently-viewed.md),
   [translations](compat/plan-55-translations.md)).
-- **Metadata API:** deploy and retrieve of objects, fields, layouts,
-  profiles, permission sets, record types and validation rules
+- **Metadata API:** deploy and retrieve of objects, fields, layouts and
+  validation rules. Profiles, permission sets and record types deploy and
+  retrieve too, but are only partly applied: see
+  [Stored, not enforced](#stored-not-enforced)
   ([record](compat/plan-35-metadata-subset.md)).
 - **Migration:** the import dry run, data and file loads, reconciliation,
   export and connected extraction

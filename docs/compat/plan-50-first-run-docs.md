@@ -27,7 +27,7 @@ No Salesforce org was involved; this plan documents SalesCompel itself.
 | D50-08 | Readiness | `GET /services/data` answers 401 without a token. A readiness check waits for any HTTP answer from `GET /services/oauth2/authorize`, which serves its page without a token. |
 | D50-09 | Stability promise | Covers the Salesforce-compatible APIs, the CLI, environment variables and configuration, and the database upgrade path. Not covered: the web UI, `internal/` packages and the `candidate/*` endpoints. See the [promise](../stability.md). |
 | D50-10 | Compatibility page | Lists what's not in the first release, then the gaps a simple org is likely to hit, then every stored-not-enforced item, then what works. Each line links its per-plan record. Every later plan's docs step keeps it current. |
-| D50-11 | Plain HTTP in a container | `serve` refuses plain HTTP on a non-loopback address ("non-loopback listeners require TLS"), and a container must listen on one for its published port to reach it. The Compose server listens on `127.0.0.1:8081` inside its container, and a `port` service (`alpine/socat`) in the same network namespace carries the published port to it. The server keeps its TLS rule; no server change. Observed: without it the server restarted in a loop with that message. |
+| D50-11 | Plain HTTP in a container | `serve` refuses plain HTTP on a non-loopback address ("non-loopback listeners require TLS"), and a container must listen on one for its published port to reach it. The Compose server listens on `127.0.0.1:8081`, sharing the network namespace of a `port` service (`alpine/socat`) that owns the published port and forwards it. The `port` service owns the namespace so that a restarted server rejoins it; the other way round, a server restart left the published port dead (found in the final review, pinned by the restart step of `scripts/check-compose.sh`). The server keeps its TLS rule; no server change. Observed: without it the server restarted in a loop with that message. |
 | D50-12 | API version for clients | Only API version 65.0 is served (G32-28). The quickstart pins `sf` with `--api-version 65.0`. |
 
 ## Gaps
@@ -43,7 +43,7 @@ No Salesforce org was involved; this plan documents SalesCompel itself.
 | What | Where |
 | --- | --- |
 | `user create` keeps an existing user; refuses another tenant's; refuses a bad `SALESCOMPEL_IF_EXISTS`; names the 12-character rule | `cmd/salescompel/admin_user_test.go`: `TestUserCreateKeepExisting`, `TestUserCreateKeepOtherTenant`, `TestUserCreateIfExistsInvalid`, `TestUserCreateShortPassword` |
-| The Compose stack starts from a source build, signs in as `sf` does, reads the API, and starts again with another admin password, which the first one survives | `scripts/check-compose.sh`, run by `.github/workflows/compose.yml` and by the full suite (`full.yml`) |
+| The Compose stack starts from a source build, signs in as `sf` does, reads the API, starts again with another admin password, which the first one survives, and still answers after `restart server` | `scripts/check-compose.sh`, run by `.github/workflows/compose.yml` and by the full suite (`full.yml`) |
 | Every relative link in the new and changed pages resolves | checked by hand with a link script during Tasks 5-9 |
 
 ## Clean-machine checklist
