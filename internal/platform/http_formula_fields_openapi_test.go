@@ -35,6 +35,7 @@ func TestOpenAPIDescribesFormulaFields(t *testing.T) {
 	const base = "candidate/formulaFields"
 	const field = `{"object":"Account","name":"Len__c","label":"Length","formula":"LEN(Name)","returnType":"Number","precision":18,"scale":0}`
 	a := f.readFixture
+	startRuleWorker(t, a.s, a.tenant)
 	exchange(a, "POST", base, field, 201)
 	exchange(a, "POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$User.Alias","returnType":"Text"}`, 201)
 	exchange(a, "POST", base, `{"object":"Account","name":"Bad__c","label":"Bad","formula":"Name =","returnType":"Text"}`, 400)

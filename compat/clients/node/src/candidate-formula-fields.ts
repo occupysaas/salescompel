@@ -107,7 +107,12 @@ export async function formulaFieldFlows(
         assert.ok((await conn.sobject(object).destroy(id)).success);
       });
       for (const full of fields)
-        await conn.request({ method: "DELETE", url: `${base}/${full}` });
+        await conn
+          .request({ method: "DELETE", url: `${base}/${full}` })
+          .catch((e: { errorCode?: string }) => {
+            // A field that was never created must not hide the real failure.
+            if (e.errorCode !== "NOT_FOUND") throw e;
+          });
     },
   );
 }

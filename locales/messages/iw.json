@@ -511,5 +511,8 @@
   "setup.notCalculated": "לא מחושב: {reason}",
   "setup.noFields": "לאובייקט הזה אין עדיין שדות נוסחה.",
   "setup.deleteFieldTitle": "מחיקת שדה נוסחה",
-  "setup.deleteFieldConfirm": "למחוק את שדה הנוסחה {name}? הערך שלו לא יהיה זמין עוד."
+  "setup.deleteFieldConfirm": "למחוק את שדה הנוסחה {name}? הערך שלו לא יהיה זמין עוד.",
+  "setup.object": "אובייקט",
+  "setup.rulesOf": "כללי האימות של {object}",
+  "setup.fieldsOf": "שדות הנוסחה של {object}"
 }

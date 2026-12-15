@@ -1,16 +1,17 @@
 package metadeploy
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -163,38 +164,21 @@ func orderFormulaFields(cs []mdapi.Component) {
 
 var formulaReturnTypes = map[string]string{"number": "Number", "currency": "Currency", "percent": "Percent", "text": "Text", "date": "Date", "datetime": "DateTime", "checkbox": "Checkbox"}
 
-// SaveFormulaField writes a formula field's definition for the Setup page,
-// in the form a deploy stores, so retrieve returns it. An edit keeps the
-// elements of the stored definition that the page doesn't show. The caller
-// has checked the formula. It reports pgx.ErrNoRows for an edit of a
-// formula field that doesn't exist.
-func SaveFormulaField(ctx context.Context, tx pgx.Tx, tenant, object string, d formula.FieldDefinition, create bool) error {
-	snap, err := metadata.Load(ctx, tx, tenant)
-	if err != nil {
-		return err
-	}
-	o, err := snap.Object(object)
-	if err != nil {
-		return err
-	}
+// FormulaFieldNode is the CustomField element for a formula field the Setup
+// page saves. existing is the field's stored XML, or "" for a new field: an
+// edit keeps the elements the page doesn't show.
+func FormulaFieldNode(existing string, d formula.FieldDefinition) (*mdapi.Node, error) {
 	typ, ok := formulaReturnTypes[strings.ToLower(d.ReturnType)]
 	if !ok {
-		return errors.New("unsupported formula return type")
+		return nil, errors.New("unsupported formula return type")
 	}
-	full := o.Name + "." + d.Name
 	n := node("fields", "fullName", d.Name)
-	if !create {
-		var stored string
-		if err = tx.QueryRow(ctx, "select api_name from sc_catalog.artifacts where tenant_id=$1 and object_id=$2 and lower(api_name)=lower($3) and kind='Formula' and not active", tenant, o.ID, d.Name).Scan(&stored); err != nil {
-			return err
+	if existing != "" {
+		old, err := mdapi.ParseTree(d.Name, []byte(existing))
+		if err != nil {
+			return nil, err
 		}
-		d.Name, full = stored, o.Name+"."+stored
-		n = node("fields", "fullName", d.Name)
-		if old, err := remainder(ctx, tx, tenant, "CustomField", full); err != nil {
-			return err
-		} else if old != nil {
-			n = old
-		}
+		n = old
 	}
 	set := func(name, value string) {
 		if c := n.Child(name); c != nil {
@@ -206,6 +190,7 @@ func SaveFormulaField(ctx context.Context, tx pgx.Tx, tenant, object string, d f
 	unset := func(name string) {
 		n.Children = slices.DeleteFunc(n.Children, func(c *mdapi.Node) bool { return c.Name == name })
 	}
+	set("fullName", d.Name)
 	set("formula", d.Source)
 	blanks := "BlankAsZero"
 	if !d.BlankAsZero {
@@ -220,25 +205,39 @@ func SaveFormulaField(ctx context.Context, tx pgx.Tx, tenant, object string, d f
 		set("scale", strconv.Itoa(d.Scale))
 	}
 	set("type", typ)
-	xml := string(n.Marshal())
-	raw, _ := json.Marshal(map[string]string{"name": d.Name, "label": d.Label, "type": "Formula", "xml": xml})
-	if create {
-		if _, err = metadata.CreateMetadataStoredFieldTx(ctx, tx, tenant, o.Name, raw); err != nil {
-			return err
-		}
-	} else if _, err = tx.Exec(ctx, "update sc_catalog.artifacts set source=$4 where tenant_id=$1 and object_id=$2 and api_name=$3 and kind='Formula' and not active", tenant, o.ID, d.Name, raw); err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `insert into sc_setup.metadata_remainders values($1,'CustomField',$2,$3) on conflict(tenant_id,type,full_name) do update set xml=excluded.xml`, tenant, full, xml)
-	return err
+	return n, nil
 }
 
-// DeleteFormulaField removes a formula field's definition and its stored
-// metadata text. The caller runs the delete guard first.
-func DeleteFormulaField(ctx context.Context, tx pgx.Tx, tenant, object, name string) error {
-	if err := metadata.DeleteFormulaFieldTx(ctx, tx, tenant, object, name); err != nil {
-		return err
+// FormulaFieldChangeZip builds the deploy for one Setup change to a formula
+// field on object: save (when not nil) is its CustomField element, and remove
+// (when not "") is the field name a destructive manifest deletes. The Setup
+// page sends its writes through the metadata worker this way, because the
+// runtime login can't take the owner role.
+func FormulaFieldChangeZip(object string, save *mdapi.Node, remove string) ([]byte, error) {
+	files := map[string][]byte{}
+	manifest := mdapi.Package{Version: "65.0"}
+	if save != nil {
+		manifest.Types = []mdapi.PackageType{{Name: "CustomField", Members: []string{object + "." + save.Value("fullName")}}}
+		files["objects/"+object+".object"] = (&mdapi.Node{Name: "CustomObject", Children: []*mdapi.Node{save}}).Marshal()
 	}
-	_, err := tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type='CustomField' and lower(full_name)=lower($2)", tenant, object+"."+name)
-	return err
+	files["package.xml"] = manifest.Marshal()
+	if remove != "" {
+		gone := mdapi.Package{Version: "65.0", Types: []mdapi.PackageType{{Name: "CustomField", Members: []string{object + "." + remove}}}}
+		files["destructiveChanges.xml"] = gone.Marshal()
+	}
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		f, err := w.Create(name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = f.Write(files[name]); err != nil {
+			return nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }

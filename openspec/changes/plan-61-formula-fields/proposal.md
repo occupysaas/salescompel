@@ -10,4 +10,4 @@ Calculate a formula field's value on every read with the formula engine: record 
 
 ## Impact
 
-No migration: a formula field stays a stored definition and its value is computed in the query. Existing stored formula fields become calculated on upgrade when the engine accepts them. New endpoints under `candidate/formulaFields`. The reference review, decisions and gaps are in the [compatibility record](../../../docs/compat/plan-61-formula-fields.md).
+No migration: a formula field stays a stored definition and its value is computed in the query. Existing stored formula fields become calculated on upgrade when the engine accepts them. New endpoints under `candidate/formulaFields`; their writes are applied by the metadata worker. The reference review, decisions and gaps are in the [compatibility record](../../../docs/compat/plan-61-formula-fields.md).

@@ -1,9 +1,12 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
@@ -79,7 +82,7 @@ func validFormulaField(snap *metadata.Snapshot, b *formulaFieldBody) error {
 	switch {
 	case !metadata.ValidAPIName(b.Name) || !strings.HasSuffix(b.Name, "__c"):
 		return invalid("INVALID_FIELD", "The field name must be a custom field API name ending in __c")
-	case strings.TrimSpace(b.Label) == "" || len(b.Label) > 40:
+	case strings.TrimSpace(b.Label) == "" || utf8.RuneCountInString(b.Label) > 40:
 		return invalid("INVALID_FIELD", "The label is required and can have up to 40 characters")
 	case !ok:
 		return invalid("INVALID_FIELD", "The return type must be Number, Currency, Percent, Text, Date, DateTime or Checkbox")
@@ -153,90 +156,7 @@ func serveFormulaFields(s *Store, p Principal, w http.ResponseWriter, r *http.Re
 			return
 		}
 	}
-	var out any
-	status := 200
-	err := metadata.OwnerTx(r.Context(), s.pool, p.Tenant, func(tx pgx.Tx) error {
-		snap, e := metadata.LoadSnapshot(r.Context(), tx, p.Tenant)
-		if e != nil {
-			return e
-		}
-		var body formulaFieldBody
-		var views []formulaFieldView
-		if name != "" {
-			views = formulaFieldViews(&snap, "", name)
-			if len(views) == 0 {
-				return pgx.ErrNoRows
-			}
-			body = views[0].formulaFieldBody
-		}
-		if r.Method == "DELETE" {
-			if e = validation.GuardFieldDelete(r.Context(), tx, &snap, body.Object, body.Name); e != nil {
-				return e
-			}
-			if e = metadeploy.DeleteFormulaField(r.Context(), tx, p.Tenant, body.Object, body.Name); e != nil {
-				return e
-			}
-			status = 204
-			return metadata.BumpRevisionTx(r.Context(), tx, p.Tenant)
-		}
-		object, field := body.Object, body.Name
-		if name == "" {
-			body.BlankAsZero = true
-		}
-		if e = readRuleBody(r, &body); e != nil {
-			return e
-		}
-		if name != "" && (!strings.EqualFold(body.Object, object) || !strings.EqualFold(body.Name, field)) {
-			return invalid("INVALID_FIELD", "A formula field can't be renamed or moved")
-		}
-		if e = validFormulaField(&snap, &body); e != nil {
-			return e
-		}
-		ps := formula.CheckField(&snap, body.Object, body.definition())
-		for _, pr := range ps {
-			if !formula.DeferredField(pr.Code) {
-				out = map[string]any{"message": pr.Message, "problems": ruleDiagnostics(ps)}
-				status = 400
-				return nil
-			}
-		}
-		if name != "" {
-			// An edit must not take other calculated fields or rules with it.
-			if !strings.EqualFold(body.ReturnType, views[0].ReturnType) {
-				if e = validation.GuardFieldDelete(r.Context(), tx, &snap, body.Object, body.Name); e != nil {
-					return invalid("FIELD_INTEGRITY_EXCEPTION", "The return type can't change while the field is used. "+e.Error())
-				}
-			}
-			if broken := formula.BrokenDependents(&snap, body.Object, body.definition()); len(broken) > 0 {
-				return invalid("FIELD_INTEGRITY_EXCEPTION", "This change would stop these formula fields from being calculated: "+strings.Join(broken, ", ")+".")
-			}
-		}
-		if e = metadeploy.SaveFormulaField(r.Context(), tx, p.Tenant, body.Object, body.definition(), name == ""); e != nil {
-			var api *APIError
-			if errors.As(e, &api) || errors.Is(e, pgx.ErrNoRows) {
-				return e
-			}
-			if strings.Contains(e.Error(), "already exists") {
-				return invalid("DUPLICATE_VALUE", e.Error())
-			}
-			return invalid("INVALID_FIELD", e.Error())
-		}
-		if e = metadata.BumpRevisionTx(r.Context(), tx, p.Tenant); e != nil {
-			return e
-		}
-		if snap, e = metadata.LoadSnapshot(r.Context(), tx, p.Tenant); e != nil {
-			return e
-		}
-		views = formulaFieldViews(&snap, "", body.Object+"."+body.Name)
-		if len(views) == 0 {
-			return pgx.ErrNoRows
-		}
-		if name == "" {
-			status = 201
-		}
-		out = views[0]
-		return nil
-	})
+	out, status, err := writeFormulaField(r.Context(), s, p, r, name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = notFound
 	}
@@ -249,4 +169,116 @@ func serveFormulaFields(s *Store, p Principal, w http.ResponseWriter, r *http.Re
 		return
 	}
 	writeJSON(w, status, out)
+}
+
+// writeFormulaField creates, changes or deletes a formula field for the
+// Setup page. It checks the change read-only as the runtime login, then
+// queues it as a Metadata API deploy and waits for the metadata worker, the
+// only process that holds the owner role. The deploy runs the same checks
+// again against the catalog it applies to.
+func writeFormulaField(ctx context.Context, s *Store, p Principal, r *http.Request, name string) (out any, status int, err error) {
+	status = 200
+	var zip []byte
+	var full string
+	err = s.withinTx(ctx, p, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}, func(sc *Store, p Principal) error {
+		snap := p.Catalog
+		var body formulaFieldBody
+		var old formulaFieldView
+		existing := ""
+		if name != "" {
+			found := false
+			for _, sf := range snap.Stored {
+				if v, ok := viewFormulaField(sf); ok && strings.EqualFold(v.FullName, name) {
+					old, body, found = v, v.formulaFieldBody, true
+					if d, e := formula.ParseFieldDefinition(sf.Definition); e == nil {
+						existing = d.XML
+					}
+				}
+			}
+			if !found {
+				return pgx.ErrNoRows
+			}
+		}
+		if r.Method == "DELETE" {
+			if e := validation.GuardFieldDelete(ctx, sc.tx, snap, body.Object, body.Name); e != nil {
+				return e
+			}
+			var e error
+			zip, e = metadeploy.FormulaFieldChangeZip(body.Object, nil, body.Name)
+			return e
+		}
+		if name == "" {
+			body.BlankAsZero = true
+		}
+		if e := readRuleBody(r, &body); e != nil {
+			return e
+		}
+		if name != "" && (!strings.EqualFold(body.Object, old.Object) || !strings.EqualFold(body.Name, old.Name)) {
+			return invalid("INVALID_FIELD", "A formula field can't be renamed or moved")
+		}
+		if e := validFormulaField(snap, &body); e != nil {
+			return e
+		}
+		if name == "" {
+			taken := slices.ContainsFunc(snap.Stored, func(sf metadata.StoredField) bool {
+				return strings.EqualFold(sf.Object, body.Object) && strings.EqualFold(sf.Name, body.Name)
+			})
+			if _, e := snap.Field(body.Object, body.Name); e == nil || taken {
+				return invalid("DUPLICATE_VALUE", "A field with this name already exists")
+			}
+		} else {
+			body.Name = old.Name // keep the stored spelling
+		}
+		ps := formula.CheckField(snap, body.Object, body.definition())
+		for _, pr := range ps {
+			if !formula.DeferredField(pr.Code) {
+				out = map[string]any{"message": pr.Message, "problems": ruleDiagnostics(ps)}
+				status = 400
+				return nil
+			}
+		}
+		if name != "" {
+			// An edit must not take other calculated fields or rules with it.
+			if !strings.EqualFold(body.ReturnType, old.ReturnType) {
+				if e := validation.GuardFieldDelete(ctx, sc.tx, snap, body.Object, body.Name); e != nil {
+					var api *APIError
+					if errors.As(e, &api) {
+						return invalid("FIELD_INTEGRITY_EXCEPTION", "The return type can't change while the field is used. "+api.Message)
+					}
+					return e
+				}
+			}
+			if broken := formula.BrokenDependents(snap, body.Object, body.definition()); len(broken) > 0 {
+				return invalid("FIELD_INTEGRITY_EXCEPTION", "This change would stop these formula fields from being calculated: "+strings.Join(broken, ", ")+".")
+			}
+		}
+		node, e := metadeploy.FormulaFieldNode(existing, body.definition())
+		if e != nil {
+			return e
+		}
+		full = body.Object + "." + body.Name
+		zip, e = metadeploy.FormulaFieldChangeZip(body.Object, node, "")
+		return e
+	})
+	if err != nil || status == 400 {
+		return out, status, err
+	}
+	if err = deployRuleChange(ctx, s, p, zip); err != nil {
+		return nil, 0, err
+	}
+	if r.Method == "DELETE" {
+		return nil, 204, nil
+	}
+	if name == "" {
+		status = 201
+	}
+	err = s.withinTx(ctx, p, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(sc *Store, p Principal) error {
+		views := formulaFieldViews(p.Catalog, "", full)
+		if len(views) == 0 {
+			return pgx.ErrNoRows
+		}
+		out = views[0]
+		return nil
+	})
+	return out, status, err
 }

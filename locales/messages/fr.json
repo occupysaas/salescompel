@@ -511,5 +511,8 @@
   "setup.notCalculated": "Non calculé : {reason}",
   "setup.noFields": "Cet objet n’a pas encore de champ de formule.",
   "setup.deleteFieldTitle": "Supprimer le champ de formule",
-  "setup.deleteFieldConfirm": "Supprimer le champ de formule {name} ? Sa valeur ne sera plus disponible."
+  "setup.deleteFieldConfirm": "Supprimer le champ de formule {name} ? Sa valeur ne sera plus disponible.",
+  "setup.object": "Objet",
+  "setup.rulesOf": "Règles de validation de {object}",
+  "setup.fieldsOf": "Champs de formule de {object}"
 }

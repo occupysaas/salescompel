@@ -28,6 +28,8 @@ const CodeFieldReturnType = "unsupported-return-type"
 // form it is stored in: the JSON the schema commands and the Setup page
 // write, or the CustomField XML a deploy keeps.
 type FieldDefinition struct {
+	// XML is the stored CustomField element, when the definition has one.
+	XML                             string
 	Name, Label, Source, ReturnType string
 	Precision, Scale                int
 	BlankAsZero                     bool
@@ -63,6 +65,7 @@ func ParseFieldDefinition(raw []byte) (FieldDefinition, error) {
 	if j.XML == "" {
 		return d, nil
 	}
+	d.XML = j.XML
 	var x struct {
 		Label     string `xml:"label"`
 		Formula   string `xml:"formula"`
@@ -181,14 +184,25 @@ type liveResult struct {
 	field  metadata.Field
 }
 
-// liveCache keeps the outcome of Live per catalog content, so a catalog
-// that is loaded for every request compiles its formulas once. The key is
-// a SHA-256 over the tenant and everything a formula's outcome depends on,
-// so one tenant can't craft a catalog that reads another's entry.
+// liveCache keeps the outcome of Live for each tenant's latest catalog, so
+// a catalog that is loaded for every request compiles its formulas once.
+// An entry is used only when its key matches: a SHA-256 over the tenant and
+// everything a formula's outcome depends on, so one tenant can't craft a
+// catalog that reads another's entry. The catalog revision is not the key,
+// because a transaction that changes the schema loads the catalog again
+// before it raises the revision. One entry per tenant means a full cache
+// drops one tenant's entry, never everyone's.
+type liveEntry struct {
+	key     [sha256.Size]byte
+	results []liveResult
+}
+
+const liveCacheTenants = 4096
+
 var liveCache = struct {
 	sync.Mutex
-	entries map[[sha256.Size]byte][]liveResult
-}{entries: map[[sha256.Size]byte][]liveResult{}}
+	entries map[string]liveEntry
+}{entries: map[string]liveEntry{}}
 
 func liveKey(snap *metadata.Snapshot) [sha256.Size]byte {
 	h := sha256.New()
@@ -232,9 +246,9 @@ func Live(snap *metadata.Snapshot) {
 	}
 	key := liveKey(snap)
 	liveCache.Lock()
-	cached, ok := liveCache.entries[key]
+	entry, ok := liveCache.entries[snap.Tenant]
 	liveCache.Unlock()
-	if ok && len(cached) == len(snap.Stored) {
+	if cached := entry.results; ok && entry.key == key && len(cached) == len(snap.Stored) {
 		cloned := map[int]bool{}
 		for i, r := range cached {
 			snap.Stored[i].Live, snap.Stored[i].Reason = r.live, r.reason
@@ -260,10 +274,13 @@ func Live(snap *metadata.Snapshot) {
 		results[i].field, _ = snap.Field(sf.Object, sf.Name)
 	}
 	liveCache.Lock()
-	if len(liveCache.entries) >= 512 {
-		clear(liveCache.entries)
+	if _, known := liveCache.entries[snap.Tenant]; !known && len(liveCache.entries) >= liveCacheTenants {
+		for tenant := range liveCache.entries { // make room: drop one other tenant
+			delete(liveCache.entries, tenant)
+			break
+		}
 	}
-	liveCache.entries[key] = results
+	liveCache.entries[snap.Tenant] = liveEntry{key, results}
 	liveCache.Unlock()
 }
 

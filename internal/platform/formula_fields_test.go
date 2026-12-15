@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"testing"
+	"time"
 
 	"salescompel/internal/metadata"
 )
@@ -122,6 +123,7 @@ func TestFormulaFieldDescribeWriteAndSecurity(t *testing.T) {
 // The Setup endpoints check, create, change and delete formula fields.
 func TestFormulaFieldEndpoints(t *testing.T) {
 	f := newReadFixture(t)
+	startRuleWorker(t, f.s, f.tenant)
 	const base = "candidate/formulaFields"
 	code, body := f.do("POST", base+"/check", `{"object":"Account","formula":"LEN(Name","returnType":"Number"}`, false)
 	if check, _ := body.(map[string]any); code != 200 || check["ok"] != false || len(check["problems"].([]any)) != 1 {
@@ -215,4 +217,48 @@ func TestFormulaFieldSearchAndBulk(t *testing.T) {
 	if w.Code != 200 || w.Body.String() != "\"Name\",\"Shout__c\"\n\"Formulamarker\",\"FORMULAMARKER\"\n" {
 		t.Fatalf("bulk %d %q", w.Code, w.Body.String())
 	}
+}
+
+// The Setup page's writes work on the runtime login, which can't take the
+// owner role: they go through the metadata worker.
+func TestFormulaFieldRuntimeWrites(t *testing.T) {
+	f := newReadFixture(t)
+	urls := limitedURLs(t)
+	runtime, e := OpenRuntime(context.Background(), StoreConfig{urls[0], urls[1]})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer runtime.Close()
+	f.h = NewHandler(runtime, "")
+	startRuleWorker(t, f.s, f.tenant)
+	const base = "candidate/formulaFields"
+	code, body := f.do("POST", base, `{"object":"Account","name":"Len__c","label":"Länge der Namen","formula":"LEN(Name)","returnType":"Number","precision":18,"scale":0}`, false)
+	if created, _ := body.(map[string]any); code != 201 || created["fullName"] != "Account.Len__c" || created["calculated"] != true || created["label"] != "Länge der Namen" {
+		t.Fatalf("create %d %v", code, body)
+	}
+	if rows := f.rows("SELECT Len__c FROM Account WHERE Id = '" + f.account + "'"); rows[0].(map[string]any)["Len__c"] != float64(12) {
+		t.Fatal(rows)
+	}
+	code, body = f.do("PATCH", base+"/account.len__c", `{"formula":"LEN(Name) + 1","blankAsZero":false}`, false)
+	if changed, _ := body.(map[string]any); code != 200 || changed["formula"] != "LEN(Name) + 1" || changed["blankAsZero"] != false || changed["name"] != "Len__c" {
+		t.Fatalf("patch %d %v", code, body)
+	}
+	if rows := f.rows("SELECT Len__c FROM Account WHERE Id = '" + f.account + "'"); rows[0].(map[string]any)["Len__c"] != float64(13) {
+		t.Fatal(rows)
+	}
+	if code, body = f.do("DELETE", base+"/Account.Len__c", "", false); code != 204 {
+		t.Fatalf("delete %d %v", code, body)
+	}
+	if code, body = f.do("GET", base+"/Account.Len__c", "", false); code != 404 {
+		t.Fatalf("deleted field %d %v", code, body)
+	}
+}
+
+// Without a metadata worker the write gives up with a 503 and says why.
+func TestFormulaFieldWriteWithoutWorker(t *testing.T) {
+	f := newReadFixture(t)
+	ruleDeployWait = 300 * time.Millisecond
+	t.Cleanup(func() { ruleDeployWait = 30 * time.Second })
+	code, out := f.do("POST", "candidate/formulaFields", `{"object":"Account","name":"Len__c","label":"Length","formula":"LEN(Name)","returnType":"Number","precision":18,"scale":0}`, false)
+	wantFailure(t, "POST", code, out, 503, "SERVER_UNAVAILABLE")
 }

@@ -511,5 +511,8 @@
   "setup.notCalculated": "Nicht berechnet: {reason}",
   "setup.noFields": "Dieses Objekt hat noch keine Formelfelder.",
   "setup.deleteFieldTitle": "Formelfeld löschen",
-  "setup.deleteFieldConfirm": "Das Formelfeld {name} löschen? Sein Wert ist dann nicht mehr verfügbar."
+  "setup.deleteFieldConfirm": "Das Formelfeld {name} löschen? Sein Wert ist dann nicht mehr verfügbar.",
+  "setup.object": "Objekt",
+  "setup.rulesOf": "Validierungsregeln von {object}",
+  "setup.fieldsOf": "Formelfelder von {object}"
 }

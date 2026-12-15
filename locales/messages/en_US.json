@@ -511,5 +511,8 @@
   "setup.notCalculated": "Not calculated: {reason}",
   "setup.noFields": "This object has no formula fields yet.",
   "setup.deleteFieldTitle": "Delete formula field",
-  "setup.deleteFieldConfirm": "Delete the formula field {name}? Its value will no longer be available."
+  "setup.deleteFieldConfirm": "Delete the formula field {name}? Its value will no longer be available.",
+  "setup.object": "Object",
+  "setup.rulesOf": "Validation rules of {object}",
+  "setup.fieldsOf": "Formula fields of {object}"
 }
