@@ -125,6 +125,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "campaigns/cli-attribution",
     "campaigns/python-totals",
     "activities/jsforce-activities",
+    "email/jsforce-email",
     "quotes/jsforce-lines",
     "quotes/cli-sync",
     "quotes/python-mirror",

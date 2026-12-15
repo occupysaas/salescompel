@@ -170,7 +170,13 @@ func TestDeletedInvisible(t *testing.T) {
 		"QuoteLineItem": {data: func(string) map[string]any {
 			return map[string]any{"QuoteId": quote, "PricebookEntryId": entry, "Quantity": num("1"), "UnitPrice": num("10")}
 		}, parent: "Quote", parentID: quote, through: "QuoteId"},
+		// Plan 52: an email related to the account, and a recipient of another.
+		"EmailMessage": {data: func(s string) map[string]any { return map[string]any{"Subject": s, "RelatedToId": account} }, parent: "Account", parentID: account, through: "RelatedToId"},
 	}
+	message := r.create("EmailMessage", map[string]any{"Subject": "Parent"})
+	targets["EmailMessageRelation"] = target{data: func(string) map[string]any {
+		return map[string]any{"EmailMessageId": message, "RelationType": "ToAddress", "RelationAddress": "to@example.com", "RelationId": contact}
+	}, parent: "EmailMessage", parentID: message, through: "EmailMessageId"}
 	// A custom object has the bin twin that the upgrade or createBinTable gave it.
 	if _, err := metadata.CreateObject(r.ctx, r.pool, r.p.Tenant, metadata.ObjectInput{Name: "Probe__c", Label: "Probe", PluralLabel: "Probes"}); err != nil {
 		t.Fatal(err)

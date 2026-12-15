@@ -5,6 +5,7 @@ import { bulkPolicy } from "./candidate-openapi-bulk.ts";
 import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
+import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -155,6 +156,7 @@ export function operationPolicy(
     candidateListViewSource(path, id) ||
     candidateAnalyticsSource(path, id) ||
     candidateValidationRuleSource(path, id) ||
+    candidateRollupSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
@@ -171,6 +173,12 @@ export function operationPolicy(
     )
   ) {
     if (source !== "docs/compat/plan-40-activities-notes.md") throw 0;
+  } else if (
+    /^\/services\/data\/v65\.0\/(?:sobjects\/EmailMessage(?:Relation)?(?:\/describe|\/\{recordId\})?|actions(?:\/standard(?:\/emailSimple)?)?|candidate\/email\/settings)$/.test(
+      path,
+    )
+  ) {
+    if (source !== "docs/compat/plan-52-activity-email.md") throw 0;
   } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Campaign(?:Member(?:Status)?)?(?:\/describe|\/\{recordId\})?$/.test(
       path,

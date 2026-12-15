@@ -16,6 +16,7 @@ type FieldAccess struct{ Read, Edit bool }
 type SystemPerms struct {
 	ModifyAllData, ViewAllData, APIEnabled, ManageUsers, ManagePublicListViews, ConvertLeads                            bool
 	RunReports, CreateCustomizeReports, CreateCustomizeDashboards, ManageReportsInPubFolders, ManageDashbdsInPubFolders bool
+	EmailSingle                                                                                                         bool
 }
 
 // PermissionSet is one profile or permission set. Map keys are canonical API
@@ -50,6 +51,7 @@ func Union(sets ...PermissionSet) Permissions {
 		p.system.CreateCustomizeDashboards = p.system.CreateCustomizeDashboards || s.System.CreateCustomizeDashboards
 		p.system.ManageReportsInPubFolders = p.system.ManageReportsInPubFolders || s.System.ManageReportsInPubFolders
 		p.system.ManageDashbdsInPubFolders = p.system.ManageDashbdsInPubFolders || s.System.ManageDashbdsInPubFolders
+		p.system.EmailSingle = p.system.EmailSingle || s.System.EmailSingle
 		for k, a := range s.Objects {
 			o := p.objects[k]
 			o.Read, o.Create, o.Edit = o.Read || a.Read, o.Create || a.Create, o.Edit || a.Edit

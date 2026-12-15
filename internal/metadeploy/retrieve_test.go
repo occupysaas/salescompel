@@ -17,7 +17,7 @@ func (f fixture) retrieve(types ...mdapi.PackageType) (*mdapi.Archive, mdapi.Ret
 	if err != nil || r.Status != "Pending" {
 		f.t.Fatal(r, err)
 	}
-	if ran, err := f.RunOnce(f.ctx); !ran || err != nil {
+	if ran, err := f.RunOnceDeploy(f.ctx); !ran || err != nil {
 		f.t.Fatal(ran, err)
 	}
 	r, err = RetrieveStatus(f.ctx, f.Pool, f.tenant, id, true)

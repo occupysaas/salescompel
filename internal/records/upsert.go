@@ -187,11 +187,18 @@ func (t *Tx) UpsertBy(ctx context.Context, object, fieldName, value string, data
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
 	}
+	rollupCheck, err := lockUpsertRollup(ctx, tx, p, o, byID, key, value, canonical, copyData)
+	if err != nil {
+		return "", false, dbErrorPreserve(err)
+	}
 	readable, matches, err := matchKey(ctx, tx, p, o, byID, key, value, canonical)
 	if err != nil {
 		return "", false, dbErrorPreserve(err)
 	}
 	if err = recheck(readable); err != nil {
+		return "", false, err
+	}
+	if err = rollupCheck(readable); err != nil {
 		return "", false, err
 	}
 	var id string

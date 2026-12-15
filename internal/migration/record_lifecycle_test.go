@@ -57,7 +57,7 @@ func TestRecordLifecycleUpgrade(t *testing.T) {
 	}
 	type object struct{ Name, Schema, Table string }
 	objects, e := pgx.CollectRows(rows, pgx.RowToStructByPos[object])
-	if e != nil || len(objects) != 23 { // includes files, activities and notes
+	if e != nil || len(objects) != 25 { // includes files, activities, notes and email
 		t.Fatalf("record objects %d: %v", len(objects), e)
 	}
 	for _, o := range objects {

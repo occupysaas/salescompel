@@ -183,7 +183,8 @@ Final table, as built (Task 13). It follows `internal/dryrun/rules.go`,
 | ValidationRule that refuses exported rows | supported | warning | `validation-rule-rejects-rows` |
 | ValidationRule not active | supported | info | `config-stored` |
 | CustomField with `<formula>` | stored not enforced | blocker | `formula-not-live` |
-| CustomField of type Summary | stored not enforced | blocker | `rollup-not-live` |
+| CustomField of type Summary that SalesCompel calculates (Plan 63) | supported | none | none |
+| CustomField of type Summary that SalesCompel cannot calculate (Plan 63) | stored not enforced | blocker | `rollup-not-live` |
 | Other CustomField types Plan 35 stores | stored not enforced | blocker | `field-type-stored` |
 | SharingRules, SharingCriteriaRule, SharingOwnerRule, Role, Group, Territory | stored not enforced | blocker | `security-not-enforced` |
 | Profile entries restricting sign-in (`loginIpRanges`, `loginHours`, `loginFlows`, session settings) | stored not enforced | blocker | `login-restriction-not-enforced` |

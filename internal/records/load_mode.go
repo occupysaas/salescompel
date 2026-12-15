@@ -20,6 +20,11 @@ import (
 //   - converted lead fields and the stage-derived opportunity fields are
 //     accepted as data (loadWritable);
 //   - each hook's side effects follow its LoadBehavior.
+//
+// The roll-up step of a write or a delete (rollup_write.go, rollup_delete.go)
+// is not a hook, so HookLoadBehaviors does not list it. Its load behavior is
+// LoadDefer: under a collector it records each master in DeferredTouches and
+// locks and calculates nothing; RecomputeDerived locks and calculates them.
 
 // LoadBehavior is what a record hook does on a data load. A hook that does
 // several things is declared by the most consequential: defer when any work

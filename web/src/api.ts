@@ -109,6 +109,9 @@ export async function api<T>(
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
           if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          // A refused email send answers with action results; the sender sees the first reason.
+          const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
+          if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
           if (path === 'sobjects/CampaignMember' && method === 'POST' && code === 'DUPLICATE_VALUE' && errors[0]?.message === 'Already a campaign member.') reportMessage = errors[0].message;
           // Retain only the index from the fixed list-view validation template.
           // Other routes can include private values; their raw messages stay here.

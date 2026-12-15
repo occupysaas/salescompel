@@ -86,6 +86,7 @@ The rule is Account before Opportunity before Contact, then parent root, Quote, 
 | Opportunity delete | Opportunity `FOR UPDATE` → OpportunityLineItems → child cascade in API-name order. Plan 40's Quote, Event, OpportunityContactRole and Task pre-locks were removed: the Contact delete now serializes on the Opportunity first. |
 | Contact undelete | Bin root → referenced live Accounts, by ID `FOR KEY SHARE` → live Opportunities requiring writes, by ID `FOR NO KEY UPDATE` → sorted live effective parents, including Opportunities of Quotes → live Quotes → restore inserts in dependency order. Lock Quotes whose links will change `FOR NO KEY UPDATE` and other effective Quotes `FOR SHARE`. |
 | Quote create, edit or sync | Opportunity → Quote insert or lock. |
+| EmailMessage delete (Plan 52) | Task before EmailMessage: the `RelatedToId` record `FOR KEY SHARE` → its Task `FOR UPDATE` → the message `FOR UPDATE`. A Contact or Lead delete takes no email lock; it keeps the person's email Tasks. [Plan 52 locking](plan-52-activity-email.md#locking). |
 | Lead conversion | Lead and conversion targets → Events by ID → Tasks by ID → Notes. |
 
 [Lock-order regression tests](../../internal/platform/activity_lock_order_test.go) and [shared-row tests](../../internal/platform/activity_lock_order_shared_test.go) run Contact delete against Opportunity move, Opportunity delete, contact role edit and Task reference patch, and Contact undelete against Opportunity move.

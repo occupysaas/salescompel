@@ -224,11 +224,19 @@ A custom field has a formula that SalesCompel does not calculate yet. The item's
 
 ## rollup-not-live
 
-A custom field is a roll-up summary.
+A custom field is a roll-up summary that SalesCompel cannot calculate yet. SalesCompel calculates a `COUNT`, `SUM`, `MIN` or `MAX` over the rows of a custom detail object; a supported roll-up shows as applied and raises no item. The message names the reason a definition is kept instead:
 
-**After a load:** The definition is stored but the total is never calculated. This is a blocker.
+- the detail object is a standard object;
+- the summarized field or a filter field is itself a formula or a roll-up;
+- a filter uses a relative date (such as `LAST_N_DAYS:30`) or compares with another field;
+- a filter field is kept only as a stored definition (a Time field, a picklist on a global value set);
+- a price book entry cascade can delete the detail rows.
 
-**To remove it:** Calculate the total outside SalesCompel, or accept that it is missing.
+A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-invalid` instead.
+
+**After a load:** The definition is stored but the total is never calculated. This is a blocker. The data column, if any, shows as `computed-value-dropped`.
+
+**To remove it:** Change the definition so none of the reasons applies (for example, summarize a plain field or use a fixed date in the filter), calculate the total outside SalesCompel, or accept that it is missing.
 
 ## field-type-stored
 
@@ -370,7 +378,7 @@ The column is one the load sets itself or keeps as history: `Id`, the created an
 
 The column holds the value of a formula or roll-up field.
 
-**After a load:** The value is not loaded. A formula field that SalesCompel calculates gets its value from its formula, not from the export; other calculated fields are not calculated or stored. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. A field that is not calculated has the blocker on its metadata item (`formula-not-live` or `rollup-not-live`).
+**After a load:** The value is not loaded. A formula field SalesCompel calculates gets its value from its formula, not from the export. A formula or roll-up it cannot calculate has no value here; a roll-up it calculates is recalculated from the loaded detail rows. This is info in the dry run. In a load report it is a warning, and it also covers columns the record service does not let the load write: auto-number names, `OpportunityLineItem.TotalPrice` when `UnitPrice` is present (the total is calculated from quantity, price and discount), and Opportunity fields that are not createable. The report lists the column names. Where the field is not live, the blocker is on its metadata item (`formula-not-live` or `rollup-not-live`).
 
 **To remove it:** Nothing is needed for the data. See the field's own code.
 

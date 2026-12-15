@@ -132,6 +132,10 @@ func generateObject(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, name st
 			if err != nil {
 				return nil, err
 			}
+			if f.Options.Summary != nil {
+				live.Children = append(live.Children, mdapi.Merge(rem, rollupNode(f), summaryOwned))
+				continue
+			}
 			typ := string(f.Kind())
 			if typ == "Url" {
 				typ = "URL"

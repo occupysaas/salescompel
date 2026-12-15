@@ -80,6 +80,7 @@ func systemPermissionFields(edit bool) []Field {
 		setupField("PermissionsManageReportsInPubFolders", "Manage Reports in Public Folders", "permissions_manage_reports_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsManageDashbdsInPubFolders", "Manage Dashboards in Public Folders", "permissions_manage_dashbds_in_pub_folders", fieldtype.Checkbox, 0, false, edit),
 		setupField("PermissionsConvertLeads", "Convert Leads", "permissions_convert_leads", fieldtype.Checkbox, 0, false, edit),
+		setupField("PermissionsEmailSingle", "Send Email", "permissions_email_single", fieldtype.Checkbox, 0, false, edit),
 	}
 }
 

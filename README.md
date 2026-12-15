@@ -162,6 +162,9 @@ credentials. Run `salescompel metadata worker` beside `salescompel serve`, with
 the `sc_metadata_jobs` channel, polls every second as a fallback, applies jobs
 per tenant in arrival order, and marks a job it finds left in progress as
 Failed ("The deployment was interrupted"). Without a worker, jobs stay Pending.
+The Validation Rules Setup page saves through the same queue and waits for the
+worker; without one, a save answers 503 when the request runs out of time, and
+the change applies once a worker starts.
 The acceptance harness starts the worker beside the candidate server.
 
 ## Behind a reverse proxy

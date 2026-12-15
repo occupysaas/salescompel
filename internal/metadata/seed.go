@@ -114,6 +114,7 @@ func StandardObjects() []Object {
 	objects = append(objects, CampaignObjects()...)
 	objects = append(objects, QuoteObjects()...)
 	objects = append(objects, ActivityObjects()...)
+	objects = append(objects, EmailObjects()...)
 	objects = append(objects, FileObjects()...)
 	for i := range objects {
 		objects[i].Fields = withAuditFields(objects[i].Fields)
@@ -220,7 +221,7 @@ var seededProfiles = []struct {
 // value says whether Standard User may also write them (D39-03).
 var seededGrants = map[string]bool{
 	"Account": true, "Contact": true, "Opportunity": true, "OpportunityContactRole": true, "OpportunityLineItem": true, "Lead": true,
-	"Task": true, "Event": true, "Note": true,
+	"Task": true, "Event": true, "Note": true, "EmailMessage": true, "EmailMessageRelation": true,
 	"Quote": true, "QuoteLineItem": true,
 	"Campaign": true, "CampaignMember": true, "CampaignMemberStatus": true,
 	"Product2": false, "Pricebook2": false, "PricebookEntry": false,
@@ -246,8 +247,8 @@ func seedProfiles(ctx context.Context, tx pgx.Tx, tenant string) error {
 		if _, e = tx.Exec(ctx, "INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($1,$2,$3,$4)", profile, tenant, sp.name, set); e != nil {
 			return e
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views,permissions_convert_leads,permissions_run_reports,permissions_create_customize_reports,permissions_create_customize_dashboards,permissions_manage_reports_in_pub_folders,permissions_manage_dashbds_in_pub_folders)
-			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10,$12,$11,$12,$10,$10,$10)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator", sp.name != "Minimum Access", sp.name == "System Administrator" || sp.name == "Standard User"); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id,permissions_modify_all_data,permissions_view_all_data,permissions_api_enabled,permissions_manage_users,permissions_manage_public_list_views,permissions_convert_leads,permissions_run_reports,permissions_create_customize_reports,permissions_create_customize_dashboards,permissions_manage_reports_in_pub_folders,permissions_manage_dashbds_in_pub_folders,permissions_email_single)
+			VALUES($1,$2,$3,$4,true,$5,$6,$7,$8,$9,$10,$12,$11,$12,$10,$10,$10,$12)`, set, tenant, "X"+profile, sp.name, profile, sp.modifyAll, sp.viewAll, sp.api, sp.users, sp.name == "System Administrator", sp.name != "Minimum Access", sp.name == "System Administrator" || sp.name == "Standard User"); e != nil {
 			return e
 		}
 		if sp.access == "" {

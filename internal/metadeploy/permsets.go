@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-var systemColumns = map[string]string{"ModifyAllData": "permissions_modify_all_data", "ViewAllData": "permissions_view_all_data", "ApiEnabled": "permissions_api_enabled", "ManageUsers": "permissions_manage_users", "ManagePublicListViews": "permissions_manage_public_list_views", "ConvertLeads": "permissions_convert_leads", "RunReports": "permissions_run_reports", "CreateCustomizeReports": "permissions_create_customize_reports", "CreateCustomizeDashboards": "permissions_create_customize_dashboards", "ManageReportsInPubFolders": "permissions_manage_reports_in_pub_folders", "ManageDashbdsInPubFolders": "permissions_manage_dashbds_in_pub_folders"}
+var systemColumns = map[string]string{"ModifyAllData": "permissions_modify_all_data", "ViewAllData": "permissions_view_all_data", "ApiEnabled": "permissions_api_enabled", "ManageUsers": "permissions_manage_users", "ManagePublicListViews": "permissions_manage_public_list_views", "ConvertLeads": "permissions_convert_leads", "RunReports": "permissions_run_reports", "CreateCustomizeReports": "permissions_create_customize_reports", "CreateCustomizeDashboards": "permissions_create_customize_dashboards", "ManageReportsInPubFolders": "permissions_manage_reports_in_pub_folders", "ManageDashbdsInPubFolders": "permissions_manage_dashbds_in_pub_folders", "EmailSingle": "permissions_email_single"}
 
 func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bool, defaults map[string]bool) (permissionWrite, bool, error) {
 	yes := func(k string) bool { return n.Value(k) == "true" }

@@ -19,9 +19,12 @@ import (
 
 // cascadeEffects collects the work cascaded rows leave for after the delete.
 // Campaigns are recounted once, last, so their locks keep the id order that
-// recountCampaigns takes everywhere else.
+// recountCampaigns takes everywhere else. rollups are the roll-up masters
+// the delete's lock step locked and that survive it, calculated before the
+// campaigns (departure 9).
 type cascadeEffects struct {
 	campaigns []string
+	rollups   map[string][]string
 }
 
 type cascadeFunc func(context.Context, database, Principal, binSet, []string, *cascadeEffects) error
@@ -40,6 +43,10 @@ var cascadeDeletes = map[string]cascadeFunc{
 	"Task":    insideSet,
 	"Event":   insideSet,
 	"Note":    insideSet,
+	// An email leaves with its RelatedTo record, its relations with it. A
+	// Task it names stays, with ActivityId null by the foreign key.
+	"EmailMessage":         insideSet,
+	"EmailMessageRelation": insideSet,
 	// A status leaves only with its campaign. Line items, quotes and quote
 	// lines leave only with their opportunity or quote, which holds the
 	// totals and the sync pair they would update. A price leaves with its
@@ -58,8 +65,9 @@ func insideSet(context.Context, database, Principal, binSet, []string, *cascadeE
 }
 
 // prepareCascade runs the CascadeDelete of every object in the set for its
-// rows other than the root.
-func prepareCascade(ctx context.Context, db database, p Principal, object, root string, set binSet) (*cascadeEffects, error) {
+// rows other than the root, then hands the roll-up masters of rd, the
+// delete's lock step (nil when it locked none), to the effects.
+func prepareCascade(ctx context.Context, db database, p Principal, object, root string, set binSet, rd *rollupDelete) (*cascadeEffects, error) {
 	fx := &cascadeEffects{}
 	for _, name := range set.objects() {
 		cascade := cascadeDeletes[name]
@@ -77,11 +85,24 @@ func prepareCascade(ctx context.Context, db database, p Principal, object, root 
 			return nil, err
 		}
 	}
+	if err := rd.collect(ctx, db, p, set, fx); err != nil {
+		return nil, err
+	}
 	return fx, nil
 }
 
-// run does the collected work once the rows are gone.
+// run does the collected work once the rows are gone: the roll-ups, then the
+// campaigns. The roll-up masters were locked by the delete's lock step; they
+// are locked again first, as rollupWrite.finish does, which does not wait.
 func (fx *cascadeEffects) run(ctx context.Context, db database, p Principal) error {
+	if len(fx.rollups) > 0 {
+		if err := lockRollupMasters(ctx, db, p, fx.rollups, nil); err != nil {
+			return err
+		}
+		if err := calculateMasters(ctx, db, p, fx.rollups, ""); err != nil {
+			return err
+		}
+	}
 	sort.Strings(fx.campaigns)
 	return recountCampaigns(ctx, db, p, slices.Compact(fx.campaigns)...)
 }

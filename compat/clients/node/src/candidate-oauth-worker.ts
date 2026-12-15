@@ -23,6 +23,7 @@ import { searchFlows } from "./candidate-search.ts";
 import { opportunityFlows } from "./candidate-opportunities.ts";
 import { campaignFlows } from "./candidate-campaigns.ts";
 import { activityFlows } from "./candidate-activities.ts";
+import { emailFlows } from "./candidate-email.ts";
 import { quoteFlows } from "./candidate-quotes.ts";
 import { laterOauthFlows } from "./candidate-oauth-later-flows.ts";
 import { dailyAllowanceFlow } from "./candidate-limits.ts";
@@ -398,6 +399,7 @@ async function main(c: GateContext) {
     await opportunityFlows(c, { ...flows, sfEnv });
     await campaignFlows(c, { ...flows, sfEnv });
     await activityFlows(c, flows);
+    await emailFlows(c, flows);
     await quoteFlows(c, { ...flows, sfEnv });
     await laterOauthFlows(c, { ...flows, sfEnv });
     await dailyAllowanceFlow(c, passed);

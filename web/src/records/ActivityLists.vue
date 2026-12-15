@@ -7,27 +7,33 @@ import { loadActivities, type ActivityAction, type ActivityRow } from './activit
 import { errorCode } from './errors.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import ErrorText from '../app/ErrorText.vue';
+import EmailDialog from './EmailDialog.vue';
+import { loadEmailSettings, emailAllowed } from './email-state.ts';
 
-const props = defineProps<{ object: string; id: string }>();
+const props = defineProps<{ object: string; id: string; email?: string }>();
 const router = useRouter();
 const groups = ['open', 'history'] as const;
 const actions = ['task', 'call', 'event'] as const;
 const columns = ['subject', 'who', 'what', 'date', 'status', 'owner'] as const;
 const lists = ref<{ open: ActivityRow[]; history: ActivityRow[] }>({ open: [], history: [] });
 const error = ref(''), loading = ref(false), retry = ref(0);
-watch(() => [props.object, props.id, retry.value], async (_, __, cleanup) => {
-  let current = true;
-  cleanup(() => { current = false; });
+const canEmail = ref(false), emailDialog = ref<InstanceType<typeof EmailDialog>>();
+loadEmailSettings().then(s => { canEmail.value = emailAllowed(s); }, () => {});
+const refreshing = ref(false);
+let generation = 0;
+// A refresh after a modal closes keeps the rows (focus and scroll hold); only its failure replaces them.
+async function load(keep: boolean) {
+  const current = ++generation;
   error.value = '';
-  loading.value = true;
-  lists.value = { open: [], history: [] };
+  if (keep) refreshing.value = true; else { loading.value = true; lists.value = { open: [], history: [] }; }
   try {
     const data = await loadActivities(props.object, props.id);
-    if (current) lists.value = data;
+    if (current === generation) lists.value = data;
   } catch (e) {
-    if (current) error.value = errorCode(e);
-  } finally { if (current) loading.value = false; }
-}, { immediate: true });
+    if (current === generation) { lists.value = { open: [], history: [] }; error.value = errorCode(e); }
+  } finally { if (current === generation) loading.value = refreshing.value = false; }
+}
+watch(() => [props.object, props.id, retry.value], () => load(false), { immediate: true });
 function displayDate(value: string) {
   if (!value) return '';
   const date = new Date(value);
@@ -46,9 +52,10 @@ function create(action: ActivityAction) {
 <template>
   <p v-if="error" role="alert" class="p-error"><ErrorText :code="error" />
     <button @click="retry++">{{ t('app.retry') }}</button></p>
-  <section v-for="group in groups" :key="group" class="p-panel" :aria-busy="loading">
+  <section v-for="group in groups" :key="group" class="p-panel" :aria-busy="loading || refreshing">
     <div class="p-title"><h3>{{ t('activity.' + group) }}</h3>
-      <div v-if="group === 'open'"><button v-for="action in actions" :key="action" @click="create(action)">{{ t('activity.' + action) }}</button></div>
+      <div v-if="group === 'open'"><button v-for="action in actions" :key="action" @click="create(action)">{{ t('activity.' + action) }}</button>
+        <button v-if="canEmail" type="button" @click="emailDialog?.open()">{{ t('activity.email') }}</button></div>
     </div>
     <LoadingSpinner v-if="loading" />
     <div v-else-if="lists[group].length" class="p-table-wrap"><table>
@@ -61,5 +68,7 @@ function create(action: ActivityAction) {
       </tr></tbody>
     </table></div>
     <p v-else-if="!error" role="status">{{ t('activity.empty') }}</p>
+    <LoadingSpinner v-if="refreshing" inline />
   </section>
+  <EmailDialog v-if="canEmail" ref="emailDialog" :object="object" :id="id" :email="email" @sent="load(true)" />
 </template>

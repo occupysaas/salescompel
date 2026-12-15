@@ -181,7 +181,7 @@ func titleFrom(pathOnClient string) string {
 // removeLooseChildren deletes the rows of a delete's set that no foreign key
 // removes. These rows have polymorphic parents and are already in the bin.
 func removeLooseChildren(ctx context.Context, db database, p Principal, set binSet) error {
-	for _, name := range []string{"Attachment", "ContentDocumentLink", "Task", "Event", "Note"} {
+	for _, name := range []string{"Attachment", "ContentDocumentLink", "EmailMessage", "Task", "Event", "Note"} {
 		ids := set[name]
 		if len(ids) == 0 {
 			continue

@@ -1440,6 +1440,14 @@
    },
    {
     "cascadeDelete": true,
+    "childSObject": "EmailMessage",
+    "deprecatedAndHidden": false,
+    "field": "RelatedToId",
+    "relationshipName": "Emails",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
     "childSObject": "Event",
     "deprecatedAndHidden": false,
     "field": "WhatId",

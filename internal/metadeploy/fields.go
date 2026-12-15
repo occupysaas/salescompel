@@ -42,6 +42,9 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if missingStandard(s, c.Parent) {
 		return keep(c)
 	}
+	if summaryField(n) {
+		return rollupField(ctx, s, c)
+	}
 	if n.Child("formula") != nil {
 		kind = "Formula"
 		k = fieldtype.Formula
@@ -97,6 +100,10 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if err != nil {
 		return failure(c, err.Error())
 	}
+	// As createFieldTx checks at the step, so the deploy names the component.
+	if err := metadata.GuardRollupReference(s.Snapshot, o.Name, f); err != nil {
+		return failure(c, err.Error())
+	}
 	for i := range s.Objects {
 		if s.Objects[i].Name == o.Name {
 			s.Objects[i].Fields = append(s.Objects[i].Fields, f)
@@ -112,7 +119,9 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 	n := c.Node
 	bad := ""
 	switch {
-	case in.Type != string(f.Kind()):
+	case in.Type != string(f.Kind()), f.Options.Summary != nil:
+		// A plain node over a live roll-up of the same result kind is a
+		// change of type as well: applying it would only relabel the field.
 		bad = "type"
 	case n.Child("length") != nil && in.Length != f.Length:
 		bad = "length"

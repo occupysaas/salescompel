@@ -81,11 +81,14 @@ func cascadeSet(ctx context.Context, db database, p Principal, object, id string
 	if err = db.QueryRow(ctx, "SELECT id FROM "+root.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked); err != nil {
 		return nil, dbError(err)
 	}
-	return cascadeFrom(ctx, db, p, binSet{root.Name: {id}})
+	return cascadeFrom(ctx, db, p, binSet{root.Name: {id}}, true)
 }
 
-// cascadeFrom extends the locked rows of start with their cascade children.
-func cascadeFrom(ctx context.Context, db database, p Principal, start binSet) (binSet, error) {
+// cascadeFrom extends the rows of start with their cascade children. With
+// lock, the caller has locked start's rows and each child row is locked FOR
+// UPDATE before its own children are read; without, it is an unlocked read
+// (the roll-up preview of beginRollupDelete).
+func cascadeFrom(ctx context.Context, db database, p Principal, start binSet, lock bool) (binSet, error) {
 	set, seen := binSet{}, map[string]bool{}
 	for name, ids := range start {
 		for _, id := range ids {
@@ -111,11 +114,11 @@ func cascadeFrom(ctx context.Context, db database, p Principal, start binSet) (b
 					}
 					// Append-only rows (OpportunityHistory) are never
 					// updated, and the runtime role may not lock them.
-					lock := " FOR UPDATE"
-					if policy.SystemWrittenObject(child.Name) {
-						lock = ""
+					suffix := ""
+					if lock && !policy.SystemWrittenObject(child.Name) {
+						suffix = " FOR UPDATE"
 					}
-					rows, err := db.Query(ctx, "SELECT id FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{f.Column}.Sanitize()+"=ANY($2) ORDER BY id"+lock, p.Tenant, ids)
+					rows, err := db.Query(ctx, "SELECT id FROM "+child.TableSQL()+" WHERE tenant_id=$1 AND "+pgx.Identifier{f.Column}.Sanitize()+"=ANY($2) ORDER BY id"+suffix, p.Tenant, ids)
 					if err != nil {
 						return nil, dbError(err)
 					}
@@ -280,7 +283,7 @@ func binAlong(ctx context.Context, db database, p Principal, root, object string
 	if _, err = db.Exec(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=ANY($2) ORDER BY id FOR UPDATE", p.Tenant, ids); err != nil {
 		return dbError(err)
 	}
-	set, err := cascadeFrom(ctx, db, p, binSet{o.Name: ids})
+	set, err := cascadeFrom(ctx, db, p, binSet{o.Name: ids}, true)
 	if err != nil {
 		return err
 	}

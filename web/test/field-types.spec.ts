@@ -111,3 +111,27 @@ test("connected/field-types-locale", async ({ page, users }) => {
   await page.getByLabel("Sprache").selectOption("iw");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
+
+// The gate puts a count roll-up "Children" on the typed parent over the typed
+// child. Both objects share the fieldTypeNames prefix, so the child's name
+// follows from the parent's.
+test("connected/rollup-read-only", async ({ page, request, users }) => {
+  const object = process.env.CANDIDATE_FIELD_TYPES_PARENT;
+  if (!object) throw new Error("field-types roll-up fixture required");
+  const child = object.replace(/_Parent__c$/, "_Child__c");
+  const name = `p63-typed-parent-${process.env.CANDIDATE_RUN_ID}`;
+  const { id } = await (await createBrowserFixture(request, object, { Name: name })).json();
+  for (const n of [1, 2])
+    await createBrowserFixture(request, child, { Name: `p63-typed-child-${n}-${process.env.CANDIDATE_RUN_ID}`, Parent__c: id });
+  await signIn(page, users.admin, `#/r/${object}/${id}`);
+  const record = page.getByRole("dialog", { name, exact: true });
+  // The value may carry the calculating note after it; only the number counts.
+  const children = record.locator("dl").filter({ has: page.locator("dt", { hasText: /^Children$/ }) }).locator("dd");
+  await expect(children).toHaveText(/^2(\s.*)?$/);
+  await record.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page.locator("output[data-field=Children__c]")).toHaveText("2");
+  // Shown read-only: no control edits it.
+  await expect(page.locator(":is(input, select, textarea)[data-field=Children__c]")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Children", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("spinbutton", { name: "Children", exact: true })).toHaveCount(0);
+});

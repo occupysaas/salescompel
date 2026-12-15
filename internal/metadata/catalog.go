@@ -109,8 +109,12 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		out.Stored = append(out.Stored, sf)
 	}
 	addRecentViews(&out)
-	if e = stored.Err(); e == nil && LiveFormulas != nil {
+	if e = stored.Err(); e != nil {
+		return out, e
+	}
+	if LiveFormulas != nil {
 		LiveFormulas(&out)
 	}
-	return out, e
+	indexRollups(&out)
+	return out, nil
 }

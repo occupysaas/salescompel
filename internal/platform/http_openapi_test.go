@@ -104,7 +104,7 @@ func TestHTTPServedOpenAPI(t *testing.T) {
 	if json.NewDecoder(res.Body).Decode(&resources) != nil {
 		t.Fatal("bad discovery")
 	}
-	if len(resources) != 7 || resources["recent"] != apiBase+"recent" || resources["openapi"] != apicontract.CandidateOpenAPIPath || resources["search"] != apiBase+"search" || resources["parameterizedSearch"] != apiBase+"parameterizedSearch" {
+	if len(resources) != 8 || resources["actions"] != apiBase+"actions" || resources["recent"] != apiBase+"recent" || resources["openapi"] != apicontract.CandidateOpenAPIPath || resources["search"] != apiBase+"search" || resources["parameterizedSearch"] != apiBase+"parameterizedSearch" {
 		t.Fatal("missing or widened resource discovery")
 	}
 }

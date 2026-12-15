@@ -589,11 +589,158 @@ paths:
             type: string
             minLength: 1
           description: End of the range, same format; a future end is allowed. start at or after end gives an empty list (D30-18).
+  /services/data/v65.0/actions:
+    get:
+      operationId: candidateActionsIndex
+      x-source: docs/compat/plan-52-activity-email.md
+      description: "Links to the action groups. Only standard actions exist (D52-01)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionsIndex"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/actions/standard:
+    get:
+      operationId: candidateActionsStandard
+      x-source: docs/compat/plan-52-activity-email.md
+      description: "Lists the standard actions. Only emailSimple (Send Email) exists (D52-01)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardActionList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/actions/standard/emailSimple:
+    get:
+      operationId: candidateDescribeEmailSimple
+      x-source: docs/compat/plan-52-activity-email.md
+      description: "Describes the Send Email action: 20 inputs, none required, no outputs (D52-01)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionDescribe"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateInvokeEmailSimple
+      x-source: docs/compat/plan-52-activity-email.md
+      description: "Sends one email per input and returns one result per input, in order (D52-02). 200 when every input succeeds, 400 when any fails; the other inputs still send. A body without an inputs array answers 400 BAD_REQUEST, Invalid Request Body. The sender needs the Send Email permission and the daily single-email allowance applies (D52-17)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSimpleRequest"
+      responses:
+        "200":
+          description: Every input succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResults"
+        "400":
+          description: At least one input failed, or the body is not valid
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ActionResults"
+                  - $ref: "#/components/schemas/Errors"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/candidate/email/settings:
+    get:
+      operationId: candidateEmailSettings
+      x-source: docs/compat/plan-52-activity-email.md
+      description: "Whether outbound email is configured and whether the caller has the Send Email permission. Design choice for the web app; sending still authorizes every request."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettings"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/limits:
     get:
       operationId: candidateLimits
       x-source: observed
-      description: "Org limits: 65 keys, each Max and Remaining. DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
+      description: "Org limits: 65 keys, each Max and Remaining. SingleEmail counts the emails sent through the emailSimple action and the platform's daily allowance (D52-17). DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
       responses:
         "200":
           description: Current candidate response
@@ -2162,7 +2309,7 @@ paths:
     post:
       operationId: candidateValidationRulesCreate
       x-source: candidate
-      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data.
+      description: Creates a validation rule. A formula with syntax or type errors returns 400 with problems and saves nothing; a rule refused only for a feature a later plan adds is saved with accepted false. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       requestBody:
         required: true
         content:
@@ -2237,7 +2384,7 @@ paths:
     patch:
       operationId: candidateValidationRulesUpdate
       x-source: candidate
-      description: Changes the named fields of a validation rule; a new name or object renames it in the same transaction, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data.
+      description: Changes the named fields of a validation rule; a new name or object renames it in one deploy, and a name already taken returns 400. Formula problems are handled as on create. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
@@ -2284,7 +2431,7 @@ paths:
     delete:
       operationId: candidateValidationRulesDelete
       x-source: candidate
-      description: Deletes a validation rule. Requires Modify All Data.
+      description: Deletes a validation rule. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
       parameters:
       - name: fullName
         in: path
@@ -5271,6 +5418,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StoredFields"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            pattern: ^[A-Za-z][A-Za-z0-9_]*$
+  /services/data/v65.0/candidate/sobjects/{object}/rollups:
+    get:
+      operationId: candidateRollups
+      x-source: candidate
+      description: "Candidate-only extension, not a Salesforce resource: lists the roll-up summary fields of an object that the caller can read, each with its aggregate definition and whether its values are ready, still being calculated or failed to calculate. Detail object, detail fields and filters the caller cannot read are left out. An object the caller cannot read answers 404."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rollups"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -9462,6 +9646,452 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/NoteCreate'
+  /services/data/v65.0/sobjects/EmailMessage/describe:
+    get:
+      description: RelatedToId can reference Account, Campaign, Opportunity or Product2. ActivityId is the logged Task.
+      operationId: candidateDescribeEmailMessage
+      x-source: docs/compat/plan-52-activity-email.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/sobjects/EmailMessage/{recordId}:
+    get:
+      operationId: candidateReadEmailMessage
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/EmailMessageRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      description: "Created through the REST API, Status defaults to 5 (Draft). A message that is not a draft cannot be updated: INSUFFICIENT_ACCESS_OR_READONLY, Can only be updated in the draft state. Deleting it deletes its Task (D52-15, D52-16)."
+      operationId: candidateUpdateEmailMessage
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessagePatch'
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteEmailMessage
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/EmailMessage:
+    post:
+      operationId: candidateCreateEmailMessage
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageCreate'
+  /services/data/v65.0/sobjects/EmailMessageRelation/describe:
+    get:
+      description: RelationId can reference Contact, Lead or User.
+      operationId: candidateDescribeEmailMessageRelation
+      x-source: docs/compat/plan-52-activity-email.md
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D30-25, observed that the header exists; the tag recipe is a design choice)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "Last metadata change as an RFC 1123 GMT date (D30-25)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectDescribe'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/sobjects/EmailMessageRelation/{recordId}:
+    get:
+      operationId: candidateReadEmailMessageRelation
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '200':
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Opaque strong tag of the row: id and SystemModstamp (D30-21, design choice; clients must not parse it)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: observed
+              description: "LastModifiedDate as an RFC 1123 GMT date (D30-21)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/EmailMessageRelationRead'
+                - $ref: '#/components/schemas/RecordFields'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfModifiedSince'
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated field names (Plan 33 D33-03). Only the named fields are returned; Id only when named. Unknown
+          or unreadable names return 400 INVALID_FIELD.
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    patch:
+      description: "One row per address of a sent email (D52-12). RelationObjectType is read-only."
+      operationId: candidateUpdateEmailMessageRelation
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageRelationPatch'
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IfNoneMatch'
+      - $ref: '#/components/parameters/IfUnmodifiedSince'
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+    delete:
+      operationId: candidateDeleteEmailMessageRelation
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+      - name: recordId
+        description: Accepts a case-sensitive 15-character base or an 18-character ID with a case-insensitive checksum suffix.
+          Responses return 18 characters. Malformed or wrong-prefix IDs return 404 NOT_FOUND.
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+  /services/data/v65.0/sobjects/EmailMessageRelation:
+    post:
+      operationId: candidateCreateEmailMessageRelation
+      x-source: docs/compat/plan-52-activity-email.md
+      responses:
+        '201':
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResult'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailMessageRelationCreate'
   /services/data/v65.0/sobjects/Campaign/describe:
     get:
       operationId: candidateDescribeCampaign
@@ -14512,7 +15142,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -14752,7 +15382,20 @@ components:
         - sortable
         - groupable
         - unique
-      description: "Formula, roll-up summary, encrypted text, geolocation and rich text definitions are stored, not enforced: they are retained for the operator but never described or served."
+      description: "Formula, encrypted text, geolocation and rich text definitions, and roll-up summary definitions SalesCompel does not calculate, are stored, not enforced: they are retained for the operator but never described or served. A roll-up summary field SalesCompel calculates is described with its result type and calculated true; such a field is never createable or updateable and is always nillable (Plan 63, G63-05)."
+      anyOf:
+        - properties:
+            calculated:
+              const: false
+        - properties:
+            calculated:
+              const: true
+            createable:
+              const: false
+            updateable:
+              const: false
+            nillable:
+              const: true
       properties:
         name:
           type: string
@@ -14975,6 +15618,60 @@ components:
               reason:
                 description: Why a formula field is not calculated.
                 type: string
+    Rollups:
+      type: object
+      additionalProperties: false
+      required:
+        - rollups
+      properties:
+        rollups:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - name
+              - label
+              - operation
+              - status
+            properties:
+              name:
+                type: string
+              label:
+                type: string
+              operation:
+                enum:
+                  - count
+                  - sum
+                  - min
+                  - max
+              status:
+                enum:
+                  - ready
+                  - calculating
+                  - failed
+              detail:
+                type: string
+              foreignKey:
+                type: string
+              field:
+                type: string
+              filters:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - field
+                    - operation
+                    - value
+                  properties:
+                    field:
+                      type: string
+                    operation:
+                      type: string
+                    value:
+                      type: string
     ObjectDescribe:
       description: Object and field write flags reflect the current user's permissions.
       type: object
@@ -14991,7 +15688,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -15073,7 +15770,10 @@ components:
         - search
         - parameterizedSearch
         - composite
+        - actions
       properties:
+        actions:
+          const: /services/data/v65.0/actions
         sobjects:
           const: /services/data/v65.0/sobjects
         search:
@@ -16464,6 +17164,8 @@ components:
           type: boolean
         PermissionsConvertLeads:
           type: boolean
+        PermissionsEmailSingle:
+          type: boolean
         Users:
           anyOf:
             - type: "null"
@@ -16514,6 +17216,8 @@ components:
         PermissionsManageDashbdsInPubFolders:
           type: boolean
         PermissionsConvertLeads:
+          type: boolean
+        PermissionsEmailSingle:
           type: boolean
     PermissionSetAttributes:
       type: object
@@ -16580,6 +17284,8 @@ components:
           type: boolean
         PermissionsConvertLeads:
           type: boolean
+        PermissionsEmailSingle:
+          type: boolean
         Assignments:
           anyOf:
             - type: "null"
@@ -16645,6 +17351,8 @@ components:
           type: boolean
         PermissionsConvertLeads:
           type: boolean
+        PermissionsEmailSingle:
+          type: boolean
     PermissionSetCreate:
       type: object
       additionalProperties: false
@@ -16681,6 +17389,8 @@ components:
         PermissionsManageDashbdsInPubFolders:
           type: boolean
         PermissionsConvertLeads:
+          type: boolean
+        PermissionsEmailSingle:
           type: boolean
       required:
         - Name
@@ -16721,6 +17431,8 @@ components:
         PermissionsManageDashbdsInPubFolders:
           type: boolean
         PermissionsConvertLeads:
+          type: boolean
+        PermissionsEmailSingle:
           type: boolean
     ObjectPermissionsAttributes:
       type: object
@@ -20696,6 +21408,405 @@ components:
           type: [boolean, 'null']
         Body:
           type: [string, 'null']
+    EmailMessageAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: EmailMessage
+        url:
+          type: string
+    EmailMessageRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/EmailMessageAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsDeleted:
+          type: boolean
+        ActivityId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        TextBody:
+          type: [string, 'null']
+        HtmlBody:
+          type: [string, 'null']
+        Headers:
+          type: [string, 'null']
+        Subject:
+          type: [string, 'null']
+        Name:
+          type: [string, 'null']
+        FromName:
+          type: [string, 'null']
+        FromAddress:
+          type: [string, 'null']
+        ValidatedFromAddress:
+          type: [string, 'null']
+        ToAddress:
+          type: [string, 'null']
+        CcAddress:
+          type: [string, 'null']
+        BccAddress:
+          type: [string, 'null']
+        Incoming:
+          type: boolean
+        HasAttachment:
+          type: boolean
+        Status:
+          type: string
+        MessageDate:
+          type: [string, 'null']
+        ReplyToEmailMessageId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsExternallyVisible:
+          type: boolean
+        MessageIdentifier:
+          type: [string, 'null']
+        ThreadIdentifier:
+          type: [string, 'null']
+        ClientThreadIdentifier:
+          type: [string, 'null']
+        IsClientManaged:
+          type: boolean
+        RelatedToId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsTracked:
+          type: boolean
+        IsOpened:
+          type: boolean
+        FirstOpenedDate:
+          type: [string, 'null']
+        LastOpenedDate:
+          type: [string, 'null']
+        IsBounced:
+          type: boolean
+        CreatedDate:
+          type: string
+        CreatedById:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        LastModifiedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        SystemModstamp:
+          type: string
+    EmailMessageCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        ActivityId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        TextBody:
+          type: [string, 'null']
+        HtmlBody:
+          type: [string, 'null']
+        Headers:
+          type: [string, 'null']
+        Subject:
+          type: [string, 'null']
+        FromName:
+          type: [string, 'null']
+        FromAddress:
+          type: [string, 'null']
+        ValidatedFromAddress:
+          type: [string, 'null']
+        ToAddress:
+          type: [string, 'null']
+        CcAddress:
+          type: [string, 'null']
+        BccAddress:
+          type: [string, 'null']
+        Incoming:
+          type: [boolean, 'null']
+        Status:
+          type: [string, 'null']
+        MessageDate:
+          type: [string, 'null']
+        ReplyToEmailMessageId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsExternallyVisible:
+          type: [boolean, 'null']
+        MessageIdentifier:
+          type: [string, 'null']
+        ThreadIdentifier:
+          type: [string, 'null']
+        ClientThreadIdentifier:
+          type: [string, 'null']
+        IsClientManaged:
+          type: [boolean, 'null']
+        RelatedToId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsTracked:
+          type: [boolean, 'null']
+        IsOpened:
+          type: [boolean, 'null']
+        FirstOpenedDate:
+          type: [string, 'null']
+        LastOpenedDate:
+          type: [string, 'null']
+        IsBounced:
+          type: [boolean, 'null']
+    EmailMessagePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        ActivityId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        TextBody:
+          type: [string, 'null']
+        HtmlBody:
+          type: [string, 'null']
+        Headers:
+          type: [string, 'null']
+        Subject:
+          type: [string, 'null']
+        FromName:
+          type: [string, 'null']
+        FromAddress:
+          type: [string, 'null']
+        ValidatedFromAddress:
+          type: [string, 'null']
+        ToAddress:
+          type: [string, 'null']
+        CcAddress:
+          type: [string, 'null']
+        BccAddress:
+          type: [string, 'null']
+        Incoming:
+          type: [boolean, 'null']
+        Status:
+          type: [string, 'null']
+        MessageDate:
+          type: [string, 'null']
+        ReplyToEmailMessageId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsExternallyVisible:
+          type: [boolean, 'null']
+        MessageIdentifier:
+          type: [string, 'null']
+        ThreadIdentifier:
+          type: [string, 'null']
+        ClientThreadIdentifier:
+          type: [string, 'null']
+        IsClientManaged:
+          type: [boolean, 'null']
+        RelatedToId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsTracked:
+          type: [boolean, 'null']
+        IsOpened:
+          type: [boolean, 'null']
+        FirstOpenedDate:
+          type: [string, 'null']
+        LastOpenedDate:
+          type: [string, 'null']
+        IsBounced:
+          type: [boolean, 'null']
+    EmailMessageRelationAttributes:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      properties:
+        type:
+          const: EmailMessageRelation
+        url:
+          type: string
+    EmailMessageRelationRead:
+      type: object
+      additionalProperties: false
+      properties:
+        attributes:
+          $ref: '#/components/schemas/EmailMessageRelationAttributes'
+        Id:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        IsDeleted:
+          type: boolean
+        EmailMessageId:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        RelationId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        RelationType:
+          type: string
+        RelationAddress:
+          type: [string, 'null']
+        RelationObjectType:
+          type: [string, 'null']
+        CreatedDate:
+          type: string
+        CreatedById:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        LastModifiedDate:
+          type: string
+        LastModifiedById:
+          type: string
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        SystemModstamp:
+          type: string
+    EmailMessageRelationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        EmailMessageId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        RelationId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        RelationType:
+          type: [string, 'null']
+        RelationAddress:
+          type: [string, 'null']
+      required: [EmailMessageId, RelationType]
+    EmailMessageRelationPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        RelationId:
+          type: [string, 'null']
+          pattern: ^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$
+        RelationType:
+          type: [string, 'null']
+        RelationAddress:
+          type: [string, 'null']
+    ActionsIndex:
+      type: object
+      additionalProperties: false
+      required: [standard]
+      properties:
+        standard:
+          const: /services/data/v65.0/actions/standard
+    StandardActionList:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      properties:
+        actions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [label, name, type, url]
+            properties:
+              label: {const: Send Email}
+              name: {const: emailSimple}
+              type: {const: EMAILSIMPLE}
+              url: {const: /services/data/v65.0/actions/standard/emailSimple}
+    ActionDescribe:
+      type: object
+      additionalProperties: false
+      required: [name, label, type, category, standard, description, targetEntityName, inputs, outputs]
+      properties:
+        name: {type: string, minLength: 1}
+        label: {type: string, minLength: 1}
+        type: {type: string, minLength: 1}
+        category: {type: string, minLength: 1}
+        standard: {type: boolean}
+        description: {type: string}
+        targetEntityName: {type: [string, "null"]}
+        inputs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, label, description, type, maxOccurs, required, byteLength, picklistValues, sobjectType]
+            properties:
+              name: {type: string, minLength: 1}
+              label: {type: string, minLength: 1}
+              description: {type: string}
+              type: {type: string, minLength: 1}
+              maxOccurs: {type: integer, minimum: 1}
+              required: {type: boolean}
+              byteLength: {type: integer}
+              picklistValues: {type: [array, "null"]}
+              sobjectType: {type: [string, "null"]}
+        outputs:
+          type: array
+          maxItems: 0
+    EmailSimpleRequest:
+      description: One object per email. Input names are listed by the describe; unknown names are ignored (D52-06). The description lists only the 20 known inputs; the server ignores others, which the closed schema leaves out (the contract requires closed objects). The 150-address cap applies to To, Cc and Bcc each, counting the comma list and the collection together, so the schema's maxItems on a collection alone doesn't guarantee acceptance.
+      type: object
+      additionalProperties: false
+      required: [inputs]
+      properties:
+        inputs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              emailAddresses: {type: [string, "null"]}
+              emailAddressesArray: {type: [array, "null"], maxItems: 150, items: {type: string}}
+              ccRecipientAddressList: {type: [string, "null"]}
+              ccRecipientAddressCollection: {type: [array, "null"], maxItems: 150, items: {type: string}}
+              bccRecipientAddressList: {type: [string, "null"]}
+              bccRecipientAddressCollection: {type: [array, "null"], maxItems: 150, items: {type: string}}
+              senderType: {type: [string, "null"]}
+              senderAddress: {type: [string, "null"]}
+              emailSubject: {type: [string, "null"]}
+              emailBody: {type: [string, "null"]}
+              sendRichBody: {type: [boolean, "null"]}
+              useLineBreaks: {type: [boolean, "null"]}
+              emailTemplateId: {type: [string, "null"]}
+              attachmentId: {type: [string, "null"]}
+              attachmentIdCollection: {type: [array, "null"], maxItems: 150, items: {type: string}}
+              recipientId: {type: [string, "null"]}
+              relatedRecordId: {type: [string, "null"]}
+              logEmailOnSend: {type: [boolean, "null"]}
+              addThreadingTokenToBody: {type: [boolean, "null"]}
+              addThreadingTokenToSubject: {type: [boolean, "null"]}
+    ActionResults:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [actionName, errors, expectedError, invocationId, isSuccess, outcome, outputValues, sortOrder, version]
+        properties:
+          actionName: {const: emailSimple}
+          errors:
+            type: [array, "null"]
+            items:
+              type: object
+              additionalProperties: false
+              required: [statusCode, message, fields]
+              properties:
+                statusCode: {type: string, minLength: 1}
+                message: {type: string}
+                fields: {type: array, items: {type: string}}
+          expectedError: {type: boolean}
+          invocationId: {type: [string, "null"]}
+          isSuccess: {type: boolean}
+          outcome: {type: [string, "null"]}
+          outputValues: {type: "null"}
+          sortOrder: {type: integer}
+          version: {type: integer}
+    EmailSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, sendEmail]
+      properties:
+        enabled: {type: boolean}
+        sendEmail: {type: boolean}
     CampaignAttributes:
       type: object
       additionalProperties: false

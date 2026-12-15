@@ -5,6 +5,7 @@ import { fileOperations } from "./candidate-openapi-files.ts";
 import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import { validationRuleOperations } from "./candidate-openapi-validation-rules.ts";
+import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -43,6 +44,7 @@ export const candidateOperations: readonly (readonly [
   ...listViewOperations,
   ...analyticsOperations,
   ...validationRuleOperations,
+  ...rollupOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
@@ -354,6 +356,8 @@ export const candidateOperations: readonly (readonly [
     "Task",
     "Event",
     "Note",
+    "EmailMessage",
+    "EmailMessageRelation",
     "Campaign",
     "CampaignMemberStatus",
     "CampaignMember",
@@ -410,4 +414,24 @@ export const candidateOperations: readonly (readonly [
   [base + "/query", "get", "candidateQuery", ["200"]],
   [base + "/query/{locator}", "get", "candidateQueryMore", ["200"]],
   [base + "/openapi.yaml", "get", "candidateOpenAPI", ["200"]],
+  [base + "/actions", "get", "candidateActionsIndex", ["200"]],
+  [base + "/actions/standard", "get", "candidateActionsStandard", ["200"]],
+  [
+    base + "/actions/standard/emailSimple",
+    "get",
+    "candidateDescribeEmailSimple",
+    ["200"],
+  ],
+  [
+    base + "/actions/standard/emailSimple",
+    "post",
+    "candidateInvokeEmailSimple",
+    ["200"],
+  ],
+  [
+    base + "/candidate/email/settings",
+    "get",
+    "candidateEmailSettings",
+    ["200"],
+  ],
 ];
