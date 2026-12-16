@@ -43,6 +43,7 @@ rests on them.
 | G6 | The Tooling API `Flow` and `FlowDefinition` objects are not served (Q66-01). | Out of scope. |
 | G7 | A destructive bare `X` deletes the flow when no version is active; a `FlowDefinition` delete removes only its file; a definition for a missing flow is stored and its activation refused. | Destructive deploys of each. |
 | G8 | `IsActive`: the latest version runs. `IsOutOfDate`: a version runs and it is not the latest. | Query with an older version active. |
+| G9 | Version numbers can be reused: delete `X-n` (the latest version), then deploy bare `X`, and the new version is n again (latest + 1 of what is stored). Salesforce is not known to reuse a version number. | Delete the latest version, deploy again and query `FlowVersionView.VersionNumber`. |
 
 Fields of D3 and D4 that describe does not list, because nothing fills them
 yet: `TriggerObjectOrEventId`, `TriggerObjectOrEventLabel`,
