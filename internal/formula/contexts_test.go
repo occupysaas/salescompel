@@ -15,7 +15,6 @@ func TestFunctionContexts(t *testing.T) {
 		{"IMAGE('a', 'b')", ContextValidation, "IMAGE is not available in validation rules"},
 		{"IMAGE('a', 'b')", ContextDefault, "IMAGE is not available in default values"},
 		{"VLOOKUP()", ContextField, "VLOOKUP is not available in formula fields"},
-		{"VLOOKUP()", ContextValidation, "Function VLOOKUP is not supported yet"},
 		{"VLOOKUP()", ContextDefault, "VLOOKUP is not available in default values"},
 		{"1 + regex('a', 'b')", ContextField, "REGEX is not available in formula fields"},
 		{"GEOLOCATION(1, 2)", ContextField, "Function GEOLOCATION is not supported yet"},
@@ -39,6 +38,10 @@ func TestFunctionContexts(t *testing.T) {
 		if p := Check(probeSnapshot(), "Probe__c", "ABS(-1)", Options{Type: TAny, Context: ctx}); len(p) > 0 {
 			t.Errorf("ABS in %d: %v", ctx, p)
 		}
+	}
+	// In validation rules VLOOKUP is available: the call reaches its own checks.
+	if p := Check(probeSnapshot(), "Probe__c", "VLOOKUP()", Options{Type: TAny, Context: ContextValidation}); len(p) != 1 || p[0].Code != CodeWrongArgCount || p[0].Message != "Incorrect number of parameters for function 'VLOOKUP()'. Expected 3, received 0" {
+		t.Errorf("VLOOKUP in validation rules: %v", p)
 	}
 	// The refusal names the call's position.
 	p := Check(probeSnapshot(), "Probe__c", "1 + VLOOKUP()", Options{Type: TAny})

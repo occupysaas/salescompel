@@ -16,7 +16,7 @@ no access to the reference org (G61-01).
 
 | Source | What it states |
 |---|---|
-| S1, Help, VLOOKUP | Returns a field of the first record on a custom object whose Name matches a value. Available only in validation rules. The fields are written with `$ObjectType`; the lookup field must be the object's Name field, and the value must match its type. |
+| S1, Help, VLOOKUP | Returns a field of the first record on a custom object whose Name matches a value. Available only in validation rules. The fields are written with `$ObjectType`; the lookup field must be the object's Name field, and the value must match its type. The returned field may be an auto number, roll-up summary, lookup, master-detail, checkbox, date, date/time, email, number, percent, phone, text, text area or URL field. When several records match, the first one's value is returned. A field or object the function names can't be deleted. |
 | S2, Help, REGEX | Compares a text field with a regular expression and is true when the whole text matches. Uses Java's syntax. Not available in formula fields; capture groups have no effect. |
 | S3, Help, INCLUDES | True when a multi-select picklist's value includes the given text. The text must be a literal and can't be empty. |
 | S4, Help, HYPERLINK | Builds a link from a URL, a friendly name and an optional target window. JavaScript is not allowed in the URL. |
@@ -41,7 +41,7 @@ no access to the reference org (G61-01).
 | D64-07 | REGEX | Whole-text match; blank text false; the pattern a literal, checked at save. Constructs whose meaning differs between Java and PostgreSQL are refused with a message, and patterns are bounded in length, nesting and repetition. | documented (S2) for the match; the subset and bounds assumed (G64-02) |
 | D64-08 | HYPERLINK | Returns text `<a href="URL" target="TARGET">NAME</a>`, URL and NAME HTML-escaped, TARGET `_blank` when omitted. A `javascript:` URL is a runtime error. The app shows a link for http, https, mailto and relative URLs only. | documented (S4) for no JavaScript; the format assumed (G64-03) |
 | D64-09 | IMAGE | Returns text `<img src="URL" alt="ALT" height="H" width="W" border="0"/>`, height and width omitted when not given. The app shows an image for http, https and relative URLs only. | documented (S5) for the context; the format assumed (G64-03) |
-| D64-10 | VLOOKUP | The first matching record by Id, read without sharing, within the tenant. | documented (S1) for "first record"; the order assumed (G64-05) |
+| D64-10 | VLOOKUP | The first matching record by Id, read without sharing, within the tenant; no match or a blank value reads blank. The returned field is one of S1's types and has a stored value (no formula field). The rule's two `$ObjectType` fields count as references, so deleting either field or the object is refused while a rule names them. The dry run skips such a rule, as one that reads a global. | documented (S1) for the contexts, the types, "first record" and deletion; the order assumed (G64-05); the comparison and currency assumed (G64-18) |
 | D64-11 | CURRENCYRATE | The stored conversion rate; an unknown code 1.0; every code 1.0 in a single-currency org. | documented (S6) for unknown codes; inactive codes keep their rate, assumed (G64-09) |
 | D64-12 | Default types | Checkbox (true/false), Currency, Date, DateTime, Email, Number, Percent, Phone, Picklist, Text, TextArea, URL. | documented (S9) for Checkbox; Time out (G64-14) |
 | D64-13 | Storage | The field definition's optional `defaultValueFormula`; no migration. A deploy's `defaultValue` is a formula on every type but Checkbox; retrieve returns it. Forward-only: an older server can't read a definition that carries it. | design |
@@ -74,6 +74,7 @@ no access to the reference org (G61-01).
 | G64-15 | The data load applies no defaults. | An org data load run. |
 | G64-16 | `$Setup` and `$Label`: custom settings and custom labels are stored only as XML. | Plans that store them. |
 | G64-17 | `$Permission`, `$Api` and `$ObjectType` outside VLOOKUP. | Later plans. |
+| G64-18 | VLOOKUP compares Name exactly (case and spaces count), and refuses a currency roll-up in a multi-currency tenant, as a parent's currency field is refused. | An org run. |
 
 ## Sources
 

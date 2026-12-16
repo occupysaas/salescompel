@@ -115,6 +115,10 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		case *Binary:
 			v, e = binarySQL(n, x.Op, vs, es)
 		case *Call:
+			if n.lookup != nil {
+				v, e = n.lookup.sql(vs[0], es[0], r, typ, blanks)
+				break
+			}
 			f := functions[x.Name]
 			if f.sql == nil {
 				return "", fmt.Errorf("SQL generation for function %s is not implemented", x.Name)
@@ -176,6 +180,8 @@ func operandType(n *typedNode, i int, result Type) Type {
 			}
 		case "ISNULL":
 			return TNumber
+		case "VLOOKUP":
+			return TText
 		case "ISPICKVAL", "ISBLANK", "ISNUMBER":
 			return TText
 		}

@@ -87,15 +87,15 @@
 - Create: `internal/formula/funcs_more.go`, `funcs_more_test.go`, `regex_check.go`, `regex_check_test.go`
 - Modify: `internal/formula/funcs.go` (register; shrink `unsupported` to `GEOLOCATION`, `DISTANCE`, `TIMEVALUE`, `GETSESSIONID`), `contexts.go`, `check.go` (literal checks on the AST in `call`), `bind.go` (a multi-select picklist binds only as INCLUDES's first argument, or inside `PRIORVALUE` there, the way `ISPICKVAL` binds a picklist; no new `Type`, so `emit.go`'s per-type arrays stay)
 
-- [ ] **Step 1:** Failing tests, Eval and golden SQL, for each function:
+- [x] **Step 1:** Failing tests, Eval and golden SQL, for each function:
   - `INCLUDES(ms, "A")` on `A;B`, `AB;C`, blank; second argument not a literal or empty refused; first argument not a multi-select picklist refused.
   - `REGEX(t, "[0-9]{3}")`: whole-text match (`123` true, `1234` false), blank false, a text with a newline; non-literal pattern refused; refused with a message: any flag group (`(?i)`, `a(?s)b`), named groups, `\Q…\E`, `\z`, `\A`, `\b`, Unicode classes `\p{..}`/`\pN`, `.` (newline semantics differ; `[^\n]` is the documented way); `TestRegexBounds`: length 1,001, depth 21, `(a+)+`, `(a*)*`, a counted repetition over 1,000, nested counted repetition.
   - `HYPERLINK(url, name[, target])`: exact wire string with `html.EscapeString` on URL and NAME, target `_blank` by default; a URL that starts with `javascript:` after removing `[\x00-\x20]` and lower-casing gives a runtime error (`java\tscript:`, ` JAVASCRIPT:` included).
   - `IMAGE(url, alt[, h, w])`: exact wire string, attributes omitted when not given; refused outside formula fields.
   - `CURRENCYRATE("EUR")`: stored rate; unknown code 1.0; single-currency tenant the constant 1; non-literal argument allowed (it is bound).
-- [ ] **Step 2:** Implement in `funcs_more.go`. REGEX: check the literal on the raw text for refused syntax, parse it with `regexp/syntax.Parse(p, syntax.Perl)`, and accept only an allowlist of `syntax.Op`s (literal, char class, concat, alternate, capture, star, plus, quest, bounded repeat, begin/end text refused inside) within the bounds; emit `(<text> ~ ('^(?:' || <pattern SQL> || ')$'))` with blank → false. CURRENCYRATE: `coalesce((SELECT c.conversion_rate FROM sc_setup.currency_types c WHERE c.tenant_id=<Tenant()> AND c.iso_code=<arg>),1)`, or `1` when `!snap.MultiCurrency`.
-- [ ] **Step 3:** A test compares `CURRENCYRATE` with `soql` `convertCurrency` on one seeded tenant.
-- [ ] **Step 4:** Checks as Task 2; commit `feat(formula): INCLUDES, REGEX, HYPERLINK, IMAGE and CURRENCYRATE`.
+- [x] **Step 2:** Implement in `funcs_more.go`. REGEX: check the literal on the raw text for refused syntax, parse it with `regexp/syntax.Parse(p, syntax.Perl)`, and accept only an allowlist of `syntax.Op`s (literal, char class, concat, alternate, capture, star, plus, quest, bounded repeat, begin/end text refused inside) within the bounds; emit `(<text> ~ ('^(?:' || <pattern SQL> || ')$'))` with blank → false. CURRENCYRATE: `coalesce((SELECT c.conversion_rate FROM sc_setup.currency_types c WHERE c.tenant_id=<Tenant()> AND c.iso_code=<arg>),1)`, or `1` when `!snap.MultiCurrency`.
+- [x] **Step 3:** A test compares `CURRENCYRATE` with `soql` `convertCurrency` on one seeded tenant.
+- [x] **Step 4:** Checks as Task 2; commit `feat(formula): INCLUDES, REGEX, HYPERLINK, IMAGE and CURRENCYRATE`.
 
 ### Task 4: Engine — VLOOKUP
 
@@ -103,9 +103,9 @@
 - Create: `internal/formula/vlookup.go`, `vlookup_test.go`
 - Modify: `parser.go` (`$ObjectType.Obj.Fields.F` only as a VLOOKUP argument), `contexts.go`
 
-- [ ] **Step 1:** Failing tests: returns the field of the first record by `Id` whose `Name` equals the value; no match blank; refused when the object is standard, the lookup field is not `Name`, the value type differs from `Name`'s, the two `$ObjectType` arguments name different objects, the returned type is not one the record lists, or outside validation rules. A second tenant's matching record is never read.
-- [ ] **Step 2:** Implement: `(SELECT v.<ret> FROM <TableSQL()> v WHERE v.tenant_id=<Tenant()> AND v.<name>=<value> ORDER BY v.id LIMIT 1)`, without sharing, as a cross-object formula reads; the returned field needs a physical column; mark `ReadsUser` (it needs a bound evaluation).
-- [ ] **Step 3:** Checks; commit `feat(formula): VLOOKUP in validation rules`.
+- [x] **Step 1:** Failing tests: returns the field of the first record by `Id` whose `Name` equals the value; no match blank; refused when the object is standard, the lookup field is not `Name`, the value type differs from `Name`'s, the two `$ObjectType` arguments name different objects, the returned type is not one the record lists, or outside validation rules. A second tenant's matching record is never read.
+- [x] **Step 2:** Implement: `(SELECT v.<ret> FROM <TableSQL()> v WHERE v.tenant_id=<Tenant()> AND v.<name>=<value> ORDER BY v.id LIMIT 1)`, without sharing, as a cross-object formula reads; the returned field needs a physical column; mark `ReadsUser` (it needs a bound evaluation).
+- [x] **Step 3:** Checks; commit `feat(formula): VLOOKUP in validation rules`.
 
 ### Task 5: Callers bind the running user and tenant
 

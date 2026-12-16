@@ -2,8 +2,8 @@
 
 - [x] 1. Compatibility record and OpenSpec change
 - [x] 2. Engine: globals, default context, function contexts
-- [ ] 3. Engine: INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
-- [ ] 4. Engine: VLOOKUP
+- [x] 3. Engine: INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
+- [x] 4. Engine: VLOOKUP
 - [ ] 5. Callers bind the running user
 - [ ] 6. Catalog, deploy, retrieve and describe
 - [ ] 7. Defaults on create

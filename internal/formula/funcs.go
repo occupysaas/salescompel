@@ -43,7 +43,7 @@ var functions = map[string]fn{
 	"CASE":       {args: caseArgs, sql: caseSQL},
 	"ISPICKVAL":  {args: pickArgs, sql: pickSQL},
 }
-var unsupported = map[string]bool{"VLOOKUP": true, "GEOLOCATION": true, "DISTANCE": true, "TIMEVALUE": true, "GETSESSIONID": true}
+var unsupported = map[string]bool{"GEOLOCATION": true, "DISTANCE": true, "TIMEVALUE": true, "GETSESSIONID": true}
 
 type argError struct {
 	code, msg string

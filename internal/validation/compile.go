@@ -27,11 +27,18 @@ func compile(snap *metadata.Snapshot, r Rule) (*formula.Checked, []formula.Probl
 	return formula.Compile(snap, r.Object, r.Formula, formula.Options{Type: formula.TBool, Blanks: formula.BlankAsBlank, Context: formula.ContextValidation})
 }
 
+var objectTypeField = regexp.MustCompile(`(?i)\$ObjectType[[:space:]]*\.[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*\.[[:space:]]*Fields[[:space:]]*\.[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)`)
 var referencePath = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*(?:[[:space:]]*\.[[:space:]]*[A-Za-z_][A-Za-z0-9_]*)*`)
 
 // Uncompiled rules have no bound reads. Follow each possible relationship
 // path from the owner, including every target of a polymorphic lookup.
 func textReferences(snap *metadata.Snapshot, r Rule, object, field string) bool {
+	// VLOOKUP names its lookup object's fields as $ObjectType.Obj.Fields.F.
+	for _, m := range objectTypeField.FindAllStringSubmatch(r.Formula, -1) {
+		if strings.EqualFold(m[1], object) && (field == "" || strings.EqualFold(m[2], field)) {
+			return true
+		}
+	}
 	for _, path := range referencePath.FindAllString(r.Formula, -1) {
 		owners := []string{r.Object}
 		parts := strings.Split(path, ".")
@@ -95,6 +102,11 @@ func references(snap *metadata.Snapshot, r Rule, object, field string) bool {
 	}
 	for _, f := range c.Prior {
 		if matches(r.Object, f.Name) {
+			return true
+		}
+	}
+	for _, l := range c.Lookups {
+		if matches(l.Object, l.Field.Name) {
 			return true
 		}
 	}

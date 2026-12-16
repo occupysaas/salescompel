@@ -125,7 +125,7 @@ func TestMoreFunctionChecks(t *testing.T) {
 		{"CURRENCYRATE()", ContextField, CodeWrongArgCount, "Expected 1, received 0"},
 		{"CURRENCYRATE('EUR', 1)", ContextField, CodeWrongArgCount, "Expected 1, received 2"},
 		{"CURRENCYRATE(1)", ContextField, CodeWrongArgType, "Expected Text, received Number"},
-		{"VLOOKUP()", ContextValidation, CodeUnsupportedFunction, "Function VLOOKUP is not supported yet"},
+		{"VLOOKUP()", ContextValidation, CodeWrongArgCount, "Expected 3, received 0"},
 		{"TIMEVALUE('1')", ContextField, CodeUnsupportedFunction, "Function TIMEVALUE is not supported yet"},
 	})
 	// Each is available in a default value; HYPERLINK and CURRENCYRATE read no field.

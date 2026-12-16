@@ -184,6 +184,10 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "%s", contextMessage(x.Name, f.opts.Context))
 		return
 	}
+	if x.Name == "VLOOKUP" {
+		f.vlookup(x, t, depth)
+		return
+	}
 	entry, ok := functions[x.Name]
 	if unsupported[x.Name] {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "Function %s is not supported yet", x.Name)
