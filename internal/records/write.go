@@ -73,14 +73,18 @@ func columns(p Principal, object string, data map[string]any) ([]string, []any, 
 }
 
 func create(ctx context.Context, db database, p Principal, object string, data map[string]any) (string, error) {
-	s := newSaveState(db, p, "create", object, "", data, maskFull)
+	return createWithMask(ctx, db, p, maskFull, object, data)
+}
+
+func createWithMask(ctx context.Context, db database, p Principal, mask stageMask, object string, data map[string]any) (string, error) {
+	s := newSaveState(db, p, "create", object, "", data, mask)
 	return s.run(ctx)
 }
 
 // insertRecord writes a new row. id is generated when empty; extra holds
 // physical columns supplied by setup writes or validated system hooks.
-func insertRecord(ctx context.Context, db database, p Principal, object string, data map[string]any, id string, extra map[string]any) (string, error) {
-	s := newSaveState(db, p, "create", object, id, data, maskRecord)
+func insertRecord(ctx context.Context, db database, p Principal, mask stageMask, object string, data map[string]any, id string, extra map[string]any) (string, error) {
+	s := newSaveState(db, p, "create", object, id, data, mask)
 	s.extra = extra
 	return s.run(ctx)
 }
@@ -98,19 +102,19 @@ func appendExtra(cols []string, values []any, casts []string, extra map[string]a
 }
 
 func update(ctx context.Context, db database, p Principal, object, id string, data map[string]any) error {
-	s := newSaveState(db, p, "update", object, id, data, maskFull)
+	return updateWithMask(ctx, db, p, maskFull, object, id, data)
+}
+
+func updateWithMask(ctx context.Context, db database, p Principal, mask stageMask, object, id string, data map[string]any) error {
+	s := newSaveState(db, p, "update", object, id, data, mask)
 	_, err := s.run(ctx)
 	return err
 }
 
 // updateRecord changes one row; extra is as for insertRecord.
-func updateRecord(ctx context.Context, db database, p Principal, object, id string, data map[string]any, extra map[string]any) error {
-	return updateRecordFrom(ctx, db, p, object, id, data, extra, nil)
-}
-
-func updateRecordFrom(ctx context.Context, db database, p Principal, object, id string, data map[string]any, extra, before map[string]any) error {
-	s := newSaveState(db, p, "update", object, id, data, maskRecord)
-	s.extra, s.before = extra, before
+func updateRecord(ctx context.Context, db database, p Principal, mask stageMask, object, id string, data map[string]any, extra map[string]any) error {
+	s := newSaveState(db, p, "update", object, id, data, mask)
+	s.extra = extra
 	_, err := s.run(ctx)
 	return err
 }

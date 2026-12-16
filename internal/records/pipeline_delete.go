@@ -33,6 +33,8 @@ func (s *deleteState) runStage(ctx context.Context, st Stage) error {
 		return s.fx.run(ctx, s.db, s.p)
 	case StageSharing:
 		return purgeBin(ctx, s.db, s.p, binPurgeBatch)
+	default:
+		return s.runSlots(ctx, st)
 	}
 	return nil
 }
@@ -137,6 +139,7 @@ func (s *undeleteState) runStage(ctx context.Context, st Stage) error {
 		case !s.row.owner:
 			return errInsufficientAccess
 		}
+		s.o, s.object, s.id = s.row.o, s.row.o.Name, s.row.id
 		s.ctx = withoutRules(ctx)
 	case StageSave:
 		return s.restoreRoot(ctx)
@@ -144,6 +147,8 @@ func (s *undeleteState) runStage(ctx context.Context, st Stage) error {
 		return runUndeleteHooks(ctx, s.db, s.p, &s.restored)
 	case StageRollups:
 		return finishUndeleteRollups(ctx, s.db, s.p, &s.restored)
+	default:
+		return s.runSlots(ctx, st)
 	}
 	return nil
 }

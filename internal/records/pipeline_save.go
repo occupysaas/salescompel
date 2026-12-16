@@ -189,7 +189,7 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 // the record ID and columns and running the update precondition here keeps them
 // ahead of the rule check, as required by the existing write order (D30-23, D62-16).
 func (s *saveState) validate(ctx context.Context) error {
-	if s.hasHook() || !s.mask[StagePrepare] {
+	if s.slotChanged || s.hasHook() || !s.mask[StagePrepare] {
 		if err := s.prepareRecord(ctx); err != nil {
 			return err
 		}

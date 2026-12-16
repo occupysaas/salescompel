@@ -14,9 +14,13 @@ const binPurgeBatch = 100
 // (REST, Composite, Collections, the web app and the hooks' own deletes)
 // comes through here.
 func deleteRecord(ctx context.Context, db database, p Principal, object, id string) error {
+	return deleteRecordWithMask(ctx, db, p, maskFull, object, id)
+}
+
+func deleteRecordWithMask(ctx context.Context, db database, p Principal, mask stageMask, object, id string) error {
 	// Only a refusal raised before anything is written may mean that the
 	// record is in the bin (D30-13); a later NOT_FOUND keeps its meaning.
-	s := deleteState{saveState: newSaveState(db, p, "delete", object, id, nil, maskFull)}
+	s := deleteState{saveState: newSaveState(db, p, "delete", object, id, nil, mask)}
 	err := runStageSequence(ctx, s.saveState, DeleteStages, s.runStage)
 	if s.checked {
 		return err

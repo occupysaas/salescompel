@@ -103,11 +103,11 @@ type saveState struct {
 	op, object, id                      string
 	o                                   Object
 	caller, data, extra, before, hidden map[string]any
-	supplied                            map[string]any
+	supplied, slotOld                   map[string]any
 	hook                                Hook
 	mask                                stageMask
 	mode                                SaveMode
-	rules                               bool
+	rules, slotChanged                  bool
 	rollup                              *rollupWrite
 	transfer                            func() error
 	ctx                                 context.Context // may carry a blob removed from data in access
@@ -166,18 +166,25 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		err = s.systemAfter(ctx)
 	case StageSharing:
 		err = s.share(ctx)
+	default:
+		err = s.runSlots(ctx, st)
 	}
 	return err
 }
 
 func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run func(context.Context, Stage) error) error {
 	s.ctx = ctx
-	for _, st := range stages {
+	for i, st := range stages {
 		if !s.mask[st] {
 			continue
 		}
 		if stageObserved != nil {
 			stageObserved(s.ctx, st, s)
+		}
+		if st == StageSave {
+			if err := s.snapshotForAfterSlots(s.ctx, stages[i+1:]); err != nil {
+				return err
+			}
 		}
 		err := run(s.ctx, st)
 		if err != nil || s.setup {
