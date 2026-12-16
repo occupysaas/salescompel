@@ -49,16 +49,15 @@ type binRow struct {
 // owner-level access (or without Delete on the object) is
 // INSUFFICIENT_ACCESS_OR_READONLY.
 func (t *Tx) Undelete(ctx context.Context, ids []string) ([]BinResult, error) {
-	return t.eachBinID(ctx, ids, func(ctx context.Context, db pgx.Tx, r binRow) error {
-		switch {
-		case !r.found || !r.visible:
-			return errNotDeleted
-		case r.root != r.id:
-			return errChildAlone
-		case !r.owner:
-			return errInsufficientAccess
+	return t.eachBinID(ctx, ids, func(ctx context.Context, db pgx.Tx, input string) (binRow, error) {
+		var object string
+		if len(input) >= 3 && t.principal.Catalog != nil {
+			o, _ := t.principal.Catalog.ObjectByPrefix(input[:3])
+			object = o.Name
 		}
-		return restoreRoot(withoutRules(ctx), db, t.principal, r)
+		s := undeleteState{saveState: newSaveState(db, t.principal, "undelete", object, input, nil, maskFull)}
+		err := runStageSequence(ctx, s.saveState, UndeleteStages, s.runStage)
+		return s.row, err
 	})
 }
 
@@ -66,24 +65,28 @@ func (t *Tx) Undelete(ctx context.Context, ids []string) ([]BinResult, error) {
 // A cascaded row alone is not in the bin as far as the caller is concerned:
 // only roots are listed and emptied.
 func (t *Tx) EmptyRecycleBin(ctx context.Context, ids []string) ([]BinResult, error) {
-	return t.eachBinID(ctx, ids, func(ctx context.Context, db pgx.Tx, r binRow) error {
+	return t.eachBinID(ctx, ids, func(ctx context.Context, db pgx.Tx, input string) (binRow, error) {
+		r, err := lockBinRow(ctx, db, t.principal, input)
+		if err != nil {
+			return r, err
+		}
 		switch {
 		case !r.found || !r.visible || r.root != r.id:
-			return errNotInBin
+			return r, errNotInBin
 		case !r.owner:
-			return errInsufficientAccess
+			return r, errInsufficientAccess
 		}
 		set, err := binRows(ctx, db, t.principal, []string{r.id})
 		if err != nil {
-			return err
+			return r, err
 		}
-		return dropBinRows(ctx, db, t.principal, []string{r.id}, set, true)
+		return r, dropBinRows(ctx, db, t.principal, []string{r.id}, set, true)
 	})
 }
 
-// eachBinID locks each id's bin row and runs fn on it under a savepoint. An
+// eachBinID runs fn for each id under a savepoint. An
 // APIError below 500 fails that id only; anything else fails the call.
-func (t *Tx) eachBinID(ctx context.Context, ids []string, fn func(context.Context, pgx.Tx, binRow) error) ([]BinResult, error) {
+func (t *Tx) eachBinID(ctx context.Context, ids []string, fn func(context.Context, pgx.Tx, string) (binRow, error)) ([]BinResult, error) {
 	out := make([]BinResult, len(ids))
 	for i, input := range ids {
 		out[i].ID = input
@@ -91,12 +94,9 @@ func (t *Tx) eachBinID(ctx context.Context, ids []string, fn func(context.Contex
 		if err != nil {
 			return nil, dbError(err)
 		}
-		r, err := lockBinRow(ctx, sp, t.principal, input)
+		r, err := fn(ctx, sp, input)
 		if r.id != "" {
 			out[i].ID = r.id
-		}
-		if err == nil {
-			err = fn(ctx, sp, r)
 		}
 		if err == nil {
 			if err = sp.Commit(ctx); err != nil {

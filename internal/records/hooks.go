@@ -63,9 +63,9 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	return s.run(ctx)
 }
 
-// hookDelete runs the object's BeforeDelete and returns its AfterDelete, to be
+// prepareDeleteHook runs the object's BeforeDelete and returns its AfterDelete, to be
 // called once the row is gone, or nil.
-func hookDelete(ctx context.Context, db database, p Principal, o Object, id string) (func() error, error) {
+func prepareDeleteHook(ctx context.Context, db database, p Principal, o Object, id string) (func() error, error) {
 	h := hooks[o.Name]
 	if h.BeforeDelete == nil && h.AfterDelete == nil && h.PrepareDelete == nil {
 		return nil, nil

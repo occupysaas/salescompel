@@ -146,6 +146,31 @@ func (s *saveState) run(ctx context.Context) (string, error) {
 var stageObserved func(ctx context.Context, st Stage, s *saveState)
 
 func runStages(ctx context.Context, s *saveState, stages []Stage) error {
+	return runStageSequence(ctx, s, stages, s.runSaveStage)
+}
+
+func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
+	var err error
+	switch st {
+	case StageAccess:
+		err = s.access(ctx)
+	case StagePrepare:
+		err = s.prepare(ctx)
+	case StageSystemBefore:
+		err = s.systemBefore(ctx)
+	case StageValidate:
+		err = s.validate(ctx)
+	case StageSave:
+		err = s.save(ctx)
+	case StageSystemAfter:
+		err = s.systemAfter(ctx)
+	case StageSharing:
+		err = s.share(ctx)
+	}
+	return err
+}
+
+func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run func(context.Context, Stage) error) error {
 	s.ctx = ctx
 	for _, st := range stages {
 		if !s.mask[st] {
@@ -154,23 +179,7 @@ func runStages(ctx context.Context, s *saveState, stages []Stage) error {
 		if stageObserved != nil {
 			stageObserved(s.ctx, st, s)
 		}
-		var err error
-		switch st {
-		case StageAccess:
-			err = s.access(s.ctx)
-		case StagePrepare:
-			err = s.prepare(s.ctx)
-		case StageSystemBefore:
-			err = s.systemBefore(s.ctx)
-		case StageValidate:
-			err = s.validate(s.ctx)
-		case StageSave:
-			err = s.save(s.ctx)
-		case StageSystemAfter:
-			err = s.systemAfter(s.ctx)
-		case StageSharing:
-			err = s.share(s.ctx)
-		}
+		err := run(s.ctx, st)
 		if err != nil || s.setup {
 			return err
 		}
