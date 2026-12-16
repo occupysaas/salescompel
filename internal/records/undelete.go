@@ -87,8 +87,12 @@ func (t *Tx) EmptyRecycleBin(ctx context.Context, ids []string) ([]BinResult, er
 // eachBinID runs fn for each id under a savepoint. An
 // APIError below 500 fails that id only; anything else fails the call.
 func (t *Tx) eachBinID(ctx context.Context, ids []string, fn func(context.Context, pgx.Tx, string) (binRow, error)) ([]BinResult, error) {
+	ctx = transactionContext(ctx, t.db)
 	out := make([]BinResult, len(ids))
 	for i, input := range ids {
+		if len(ids) > 1 {
+			MarkRow(ctx, i)
+		}
 		out[i].ID = input
 		sp, err := t.db.Begin(ctx)
 		if err != nil {

@@ -28,6 +28,10 @@ type rollupGroup struct {
 // master's lock (FOR NO KEY UPDATE or stronger) from an earlier statement,
 // so the aggregate reads the detail rows committed before that lock.
 func calculateRollups(ctx context.Context, db database, p Principal, master Object, rollups []metadata.Field, ids []string) error {
+	return writeRollupGroups(ctx, db, p, master, rollups, ids, nil)
+}
+
+func writeRollupGroups(ctx context.Context, db database, p Principal, master Object, rollups []metadata.Field, ids []string, changed map[masterKey]bool) error {
 	if len(ids) == 0 || len(rollups) == 0 {
 		return nil
 	}
@@ -74,7 +78,19 @@ func calculateRollups(ctx context.Context, db database, p Principal, master Obje
 		if err != nil {
 			return err
 		}
-		if _, err = db.Exec(ctx, sql, args...); err != nil {
+		if changed != nil {
+			rows, err := db.Query(ctx, sql+" RETURNING m.id", args...)
+			if err != nil {
+				return dbError(err)
+			}
+			written, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return dbError(err)
+			}
+			for _, id := range written {
+				changed[masterKey{master.Name, id}] = true
+			}
+		} else if _, err = db.Exec(ctx, sql, args...); err != nil {
 			return dbError(err)
 		}
 	}
@@ -181,6 +197,10 @@ func calculateMasters(ctx context.Context, db database, p Principal, masters map
 	if err != nil {
 		return err
 	}
+	return calculateMasterRefs(ctx, db, p, refs, detail, nil)
+}
+
+func calculateMasterRefs(ctx context.Context, db database, p Principal, refs []masterRef, detail string, changed map[masterKey]bool) error {
 	for i := 0; i < len(refs); {
 		obj := refs[i].Object
 		ids := []string{}
@@ -208,7 +228,7 @@ func calculateMasters(ctx context.Context, db database, p Principal, masters map
 		}
 		sort.Slice(keys, func(a, b int) bool { return names[keys[a]] < names[keys[b]] })
 		for _, key := range keys {
-			if err := calculateRollups(ctx, db, p, obj, byDetail[key], ids); err != nil {
+			if err := writeRollupGroups(ctx, db, p, obj, byDetail[key], ids, changed); err != nil {
 				return err
 			}
 		}

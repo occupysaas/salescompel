@@ -271,7 +271,7 @@ func (s *saveState) insert(ctx context.Context) error {
 	}
 	if _, err = db.Exec(ctx, "INSERT INTO "+table(p, object)+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", values...); err != nil {
 		err = dbError(err)
-	} else if err = s.rollup.finish(ctx, db, p); err == nil {
+	} else {
 		err = dbError(syncSearch(ctx, db, p, object, id))
 	}
 	if err == nil || !s.hasHook() {
@@ -299,9 +299,6 @@ func (s *saveState) update(ctx context.Context) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
-	}
-	if err = finishRollupUpdate(ctx, db, p, s.rollup, s.o, id, s.data); err != nil {
-		return err
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }

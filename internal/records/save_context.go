@@ -29,12 +29,16 @@ func (e *LimitError) Error() string { return e.Message }
 type saveContextKey struct{}
 
 type saveContext struct {
-	queries       int
-	queryRows     int
-	dmlStatements int
-	dmlRows       int
-	depth         int
-	entries       map[string]int
+	// Registration checks for work scheduled to run after commit.
+	postCommitChecks []func() error
+	row              int
+	masters          map[masterKey]queuedMaster
+	queries          int
+	queryRows        int
+	dmlStatements    int
+	dmlRows          int
+	depth            int
+	entries          map[string]int
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
@@ -85,6 +89,8 @@ func (u *saveContext) entered(id string) int {
 }
 
 func (u *saveContext) resetChunk() {
+	u.row = 0
+	u.masters = nil
 	u.queries = 0
 	u.queryRows = 0
 	u.dmlStatements = 0

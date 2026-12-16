@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"maps"
 	"salescompel/internal/policy"
 	"time"
 )
@@ -38,8 +39,14 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, execution policy.Exec
 	if _, e = tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", execution.Principal.Tenant); e != nil {
 		return e
 	}
-	if e = fn(tx); e != nil {
+	if unit(ctx) == nil {
+		ctx = BeginUnit(ctx)
+	}
+	if e = fn(&unitTx{Tx: tx, u: unit(ctx)}); e != nil {
 		return e
+	}
+	if len(unit(ctx).masters) > 0 {
+		return errUndrainedUnit
 	}
 	return tx.Commit(ctx)
 }
@@ -101,3 +108,46 @@ func WithTenantSnapshot(ctx context.Context, pool *pgxpool.Pool, execution polic
 	}
 	return tx.Commit(ctx)
 }
+
+// The callback accepts only pgx.Tx. Carry the default unit on that handle
+// so callers using their original request context share the commit guard.
+type unitTx struct {
+	pgx.Tx
+	u *saveContext
+}
+
+func transactionContext(ctx context.Context, db database) context.Context {
+	if unit(ctx) == nil {
+		if tx, ok := db.(interface{ saveUnit() *saveContext }); ok {
+			return context.WithValue(ctx, saveContextKey{}, tx.saveUnit())
+		}
+	}
+	return ctx
+}
+func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
+	sp, err := tx.Tx.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	u := unit(ctx)
+	if u == nil {
+		u = tx.u
+	}
+	return &unitSavepoint{unitTx: &unitTx{Tx: sp, u: u}, before: maps.Clone(u.masters)}, nil
+}
+
+// A rolled-back subrequest must also discard its master snapshots and row
+// indexes. Queue entries retain immutable first-entry rows and append indexes.
+type unitSavepoint struct {
+	*unitTx
+	before map[masterKey]queuedMaster
+}
+
+func (sp *unitSavepoint) Rollback(ctx context.Context) error {
+	if err := sp.Tx.Rollback(ctx); err != nil {
+		return err
+	}
+	sp.u.masters = sp.before
+	return nil
+}
+func (tx *unitTx) saveUnit() *saveContext { return tx.u }

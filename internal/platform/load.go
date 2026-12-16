@@ -75,7 +75,11 @@ func (b loadBinder) Within(ctx context.Context, p policy.Principal, fn func(tx p
 			return err
 		}
 		e.Principal.Perms, e.Principal.Catalog = perms, &catalog
-		return fn(tx, records.Bind(tx, e, catalog))
+		ops := records.Bind(tx, e, catalog)
+		if err := fn(tx, ops); err != nil {
+			return err
+		}
+		return ops.EndUnit(ctx)
 	})
 }
 

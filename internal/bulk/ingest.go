@@ -262,6 +262,7 @@ func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (*keySet, 
 func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *plan, width int, delim rune, rows []ingestRow) (bool, error) {
 	retries := 0
 	for attempt := 0; ; attempt++ {
+		ctx := records.BeginUnit(ctx)
 		lenient := attempt == maxLockRetries
 		start := s.now()
 		var outs []outcome
@@ -272,7 +273,8 @@ func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *
 				return e
 			}
 			outs = outs[:0]
-			for _, r := range rows {
+			for i, r := range rows {
+				records.MarkRow(ctx, i)
 				o, e := runRow(ctx, tx, bind, pl, r, width, delim, lenient)
 				if e != nil {
 					return e

@@ -164,6 +164,11 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		err = s.save(ctx)
 	case StageSystemAfter:
 		err = s.systemAfter(ctx)
+	case StageRollups:
+		if s.op == "update" {
+			return finishRollupUpdate(ctx, s.db, s.p, s.rollup, s.o, s.id, s.data)
+		}
+		return s.rollup.finish(ctx, s.db, s.p)
 	case StageSharing:
 		err = s.share(ctx)
 	default:
@@ -173,7 +178,7 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 }
 
 func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run func(context.Context, Stage) error) error {
-	s.ctx = ctx
+	s.ctx = transactionContext(ctx, s.db)
 	for i, st := range stages {
 		if !s.mask[st] {
 			continue
