@@ -24,12 +24,19 @@ type Tx struct {
 }
 
 func (s Service) Within(ctx context.Context, execution policy.ExecutionContext, fn func(*Tx) error) error {
+	if unit(ctx) == nil {
+		ctx = BeginUnit(ctx)
+	}
 	return WithTenantTx(ctx, s.Pool, execution, func(db pgx.Tx) error {
 		catalog, e := metadata.Load(ctx, db, execution.Principal.Tenant)
 		if e != nil {
 			return e
 		}
-		return fn(Bind(db, execution, catalog))
+		tx := Bind(db, execution, catalog)
+		if err := fn(tx); err != nil {
+			return err
+		}
+		return tx.EndUnit(ctx)
 	})
 }
 func Bind(db pgx.Tx, e policy.ExecutionContext, c metadata.Snapshot) *Tx {

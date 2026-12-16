@@ -18,7 +18,7 @@ func (e APIError) WireMessage() string {
 }
 func (e APIError) MarshalJSON() ([]byte, error) {
 	type plain APIError
-	if e.Code != ValidationException {
+	if e.Code != ValidationException && e.Code != "LIMIT_EXCEEDED" {
 		return json.Marshal(plain(e))
 	}
 	fields := e.Fields

@@ -25,7 +25,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		if err := w.uniqueRoleName(data, ""); err != nil {
 			return "", err
 		}
-		id, err := insertRecord(w.ctx, w.db, w.p, "UserRole", data, "", nil)
+		id, err := insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserRole", data, "", nil)
 		if err != nil {
 			return "", err
 		}
@@ -56,7 +56,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		if err := w.uniqueRoleName(data, id); err != nil {
 			return "", err
 		}
-		if err := updateRecord(w.ctx, w.db, w.p, "UserRole", id, data, nil); err != nil {
+		if err := updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserRole", id, data, nil); err != nil {
 			return "", err
 		}
 		if v, ok := data["Name"]; ok {
@@ -134,7 +134,7 @@ func (w setupWriter) group(op, id string, data map[string]any) (string, error) {
 		if err := Validate(w.p, "Group", data, true); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, "Group", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "Group", data, "", nil)
 	}
 	if err := w.regularGroup(id); err != nil {
 		return "", err
@@ -143,7 +143,7 @@ func (w setupWriter) group(op, id string, data map[string]any) (string, error) {
 		if err := Validate(w.p, "Group", data, false); err != nil {
 			return "", err
 		}
-		return id, updateRecord(w.ctx, w.db, w.p, "Group", id, data, nil)
+		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "Group", id, data, nil)
 	}
 	if _, err := w.db.Exec(w.ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND user_or_group_id=$2", w.p.Tenant, id); err != nil {
 		return "", dbError(err)
@@ -208,7 +208,7 @@ func (w setupWriter) groupMember(op, id string, data map[string]any) (string, er
 	if err = w.duplicate("SELECT id FROM sc_setup.group_members WHERE tenant_id=$1 AND group_id=$2 AND user_or_group_id=$3", group, member); err != nil {
 		return "", err
 	}
-	id, err = insertRecord(w.ctx, w.db, w.p, "GroupMember", data, "", nil)
+	id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "GroupMember", data, "", nil)
 	if err != nil {
 		return "", err
 	}

@@ -38,7 +38,7 @@ func markConverted(ctx context.Context, db database, p Principal, leadID, status
 	if err := lockUnconvertedLead(ctx, db, p, leadID, "This lead was already converted."); err != nil {
 		return err
 	}
-	return updateRecord(ctx, db, p, "Lead", leadID, nil, map[string]any{
+	return updateRecord(ctx, db, p, maskSystemUpdate, "Lead", leadID, nil, map[string]any{
 		"status": status, "is_converted": true, "converted_date": time.Now().UTC(),
 		"converted_account_id": accountID, "converted_contact_id": contactID, "converted_opportunity_id": opportunityID,
 	})

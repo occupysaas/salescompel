@@ -87,7 +87,7 @@ Documented and not built:
 | Statement | Source | Why not |
 |---|---|---|
 | A formula field can be aggregated unless it reads another object or uses a function whose value changes on its own (`NOW`, `TODAY`, `DATEVALUE` are named). A formula that ends in an error is left out of SUM, MIN and MAX, counted by COUNT, and matches no filter. | H1 | formula operands need Plan 61 (G63-03) |
-| A detail write that changes a roll-up can fail on a validation rule of the master; a changed roll-up can run assignment rules. | H1 | the order of execution is Plan 65 (G63-08) |
+| A detail write that changes a roll-up can fail on a validation rule of the master; a changed roll-up can run assignment rules. | H1 | master validation built in Plan 65 (G63-08 closed) |
 | A changed conversion rate recalculates roll-ups. | H1 | Plan 54 recalculates nothing then (G63-12) |
 | With advanced currency management some currency roll-ups are invalid. | H1 | SalesCompel has no advanced currency management |
 | A roll-up that would hold an invalid value (29 February in a non-leap year is the example) is not recalculated and is marked invalid. | H1 | no such state here: a value is always the aggregate |
@@ -184,7 +184,7 @@ refused and nothing is stored (D63-14).
 | G63-05 | Describe: the result's type, `calculated: true`, `createable: false`, `updateable: false`, `nillable: true`. | An authorized org: describe of each of the four types. |
 | G63-06 | A changed value leaves the master's `LastModifiedDate` and `LastModifiedById` and moves `SystemModstamp`. | An authorized org. |
 | G63-07 | Detail records the user cannot see are counted. H1 says it only for hidden fields. | An authorized org with a restricted user. |
-| G63-08 | The master's validation rules (enforced since Plan 62) and automation do not run when a roll-up value changes: the value is a direct write, so a detail write runs no rule of the master, although H1 says a master's rule can refuse the detail write. | Plan 65 places roll-ups and validation in the order of execution. Until then a master rule that reads a roll-up is skipped by the detail write and refuses the next edit of the master whose value breaks it. |
+| G63-08 | **Closed by Plan 65.** A detail write can fail when its master’s final roll-up breaks a validation rule. | [Order of execution and partial-success attribution](plan-65-order-of-execution.md). |
 | G63-09 | A filter value that is a relative date (`TODAY`, `LAST_N_DAYS:n`) is unsupported: a stored value cannot follow the calendar. | A scheduled recalculation, in a later plan. |
 | G63-10 | At the known exceptions to the lock order two transactions can deadlock, and a 409 `UNABLE_TO_LOCK_ROW` can come without a real conflict; see "G63-10: lock order and its exceptions" below. | Accepted; Bulk retries, the other paths report it. |
 | G63-11 | Every detail write aggregates all detail rows of its master. | A measurement on a dedicated server; delta arithmetic was refused (D63-02). |
@@ -254,7 +254,7 @@ in CI only.
 | The detail object cannot change and no field the definition names can be deleted. | 13, 14 | `TestRollupGuardFieldDelete`, `TestRollupGuardObjectDelete`, `TestRollupGuardDestructiveDeploy`, `TestRollupUpdateTx`, `TestRollupChangeWords`, `TestRollupDeployRefusedChange` |
 | The master-detail field cannot become a lookup (holds today; the new part is the delete guard). | 13 | `TestRollupGuardFieldDelete` |
 | A changed definition, and a request, cause a mass recalculation. | 9, 11, 13, 14 | `TestRollupJobQueuedOnCreate`, `TestRollupJobRunsToEnd`, `TestRollupJobSuperseded`, `TestRollupUpdateTx`, `TestRollupDeployChange`, `TestSchemaRollupRecalculate` |
-| A mass recalculation runs no validation: the value is a direct write. | 6, 9 | `TestRollupWriteSkipsMasterRule` (detail write), `TestRollupJobSkipsMasterRule` (job batch) |
+| A mass recalculation runs no validation: the value is a direct write. | 6, 9 | `TestRollupJobSkipsMasterRule` (job batch) |
 | With multiple currencies the value is in the master's currency. | 5, 6 | `TestRollupCalcMultiCurrency`, `TestRollupWriteCurrency` |
 | A detail field hidden by field-level security is still calculated. | 5 | `TestRollupCalcHiddenFieldCounted` |
 | Edit pages (differs): the edit form shows the roll-up read-only. | 16, 17 | `web/test/rollup-calculating.test.ts` (edit form case), Playwright `connected/rollup-read-only` |
@@ -283,7 +283,7 @@ in CI only.
 | G63-05 describe flags. | 2, 12 | `TestRollupDefinitionKinds`, `TestRollupCreateFieldColumn`, `TestRollupPathsRead` |
 | G63-06 `LastModifiedDate` and `LastModifiedById` stay; `SystemModstamp` moves. | 5 | `TestRollupCalcKeepsLastModified` |
 | G63-07 detail data the caller cannot see is counted. | 5 | `TestRollupCalcHiddenFieldCounted` (a hidden field), `TestRollupCalcHiddenRowCounted` (a row hidden by sharing) |
-| G63-08 a detail write runs no rule of the master. | 6 | `TestRollupWriteSkipsMasterRule` |
+| G63-08 closed by Plan 65. | 6 | `TestMasterRuleFailsDetailCreate` |
 | G63-09 a relative date filter value stays stored. | 3, 14 | `TestRollupClassifyUnsupported`, `TestRollupDeployUnsupported` |
 | G63-23 a filter on a stored-only detail field stays stored. | 3 | `TestRollupClassifyUnsupported` |
 | G63-10 accepted; the lock order outside its exceptions, and `UNABLE_TO_LOCK_ROW` for a row that moved. | 5, 6, 7 | `TestRollupLockSortOrder`, `TestRollupWriteConcurrentSameMaster`, `TestRollupWriteUpsertConcurrent`, `TestRollupWriteUpsertMoved`, `TestRollupWriteReparentRace`, `TestRollupDeleteJunctionConcurrent`, `TestRollupDeleteJunctionChanged`, `TestRollupDeleteUpdateSameRow`, `TestRollupDeleteLockOrder`, `TestRollupDeleteRootMoved`, `TestRollupDeleteTwiceAtOnce`, `TestRollupDeletePlanMissingRoot` |

@@ -126,7 +126,7 @@ func versionDocument(ctx context.Context, db database, p Principal, data, extra 
 		}
 		data["ContentDocumentId"] = doc
 	}
-	if _, err := insertRecord(context.WithValue(ctx, systemWriteKey{}, true), db, p, "ContentDocument", document, doc, columns); err != nil {
+	if _, err := insertRecord(context.WithValue(ctx, systemWriteKey{}, true), db, p, maskSystemInsert, "ContentDocument", document, doc, columns); err != nil {
 		return 0, err
 	}
 	return 1, nil
@@ -153,12 +153,12 @@ func versionAfter(ctx context.Context, db database, p Principal, op, id string, 
 	// and the writer may not read a document given to another owner yet.
 	ctx = context.WithValue(ctx, systemWriteKey{}, true)
 	if owner != "" {
-		if _, err := create(ctx, db, p, "ContentDocumentLink", map[string]any{"ContentDocumentId": doc, "LinkedEntityId": owner, "ShareType": "I", "Visibility": "AllUsers"}); err != nil {
+		if _, err := createWithMask(ctx, db, p, maskFileWrite, "ContentDocumentLink", map[string]any{"ContentDocumentId": doc, "LinkedEntityId": owner, "ShareType": "I", "Visibility": "AllUsers"}); err != nil {
 			return err
 		}
 	}
 	if fpl != "" && fpl != owner {
-		if _, err := create(ctx, db, p, "ContentDocumentLink", map[string]any{"ContentDocumentId": doc, "LinkedEntityId": fpl, "ShareType": "I", "Visibility": "InternalUsers"}); err != nil {
+		if _, err := createWithMask(ctx, db, p, maskFileWrite, "ContentDocumentLink", map[string]any{"ContentDocumentId": doc, "LinkedEntityId": fpl, "ShareType": "I", "Visibility": "InternalUsers"}); err != nil {
 			return err
 		}
 	}

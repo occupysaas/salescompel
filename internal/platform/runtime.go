@@ -160,7 +160,11 @@ func (s *Store) scoped(ctx context.Context, tx pgx.Tx, p Principal, load func(co
 	catalog = p.Sharing.WithShareObjects(catalog)
 	clone := *s
 	clone.tx = tx
-	return fn(&clone, p)
+	if err := fn(&clone, p); err != nil {
+		return firstUnitFailure(err)
+	}
+	err := clone.recordTx(p).EndUnit(ctx)
+	return firstUnitFailure(err)
 }
 func (s *Store) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object

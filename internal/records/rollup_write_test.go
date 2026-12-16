@@ -165,19 +165,18 @@ func TestRollupWriteHiddenMaster(t *testing.T) {
 	r.expectValues(hidden, map[string]string{"Count__c": "0"})
 }
 
-// TestRollupWriteSkipsMasterRule: the roll-up value is a direct write, so a
-// detail write runs no rule of the master (G63-08). The master's next edit
-// is checked against the new value.
-func TestRollupWriteSkipsMasterRule(t *testing.T) {
+// G63-08: the second detail fails its master's count rule at chunk end.
+func TestRollupWriteRunsMasterRule(t *testing.T) {
 	r := rollupWriteFixture(t)
 	m := r.create("Rm__c", map[string]any{"Name": "m"})
 	r.installRule("Rm__c", "FewDetails", "Count__c > 1", true, false)
 	r.detailRow("Rd__c", m, nil)
-	r.detailRow("Rd__c", m, nil)
-	r.expectValues(m, map[string]string{"Count__c": "2"})
-	ruleFailure(t, r.attempt(func(db database) error {
-		return update(r.ctx, db, r.p, "Rm__c", m, map[string]any{"Name": "renamed"})
-	}))
+	err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
+		_, err := tx.Create(ctx, "Rd__c", detailAmount(m, "1"))
+		return err
+	})
+	expectMasterRule(t, err, m, 0)
+	r.expectValues(m, map[string]string{"Count__c": "1"})
 }
 
 func TestRollupWriteCurrency(t *testing.T) {

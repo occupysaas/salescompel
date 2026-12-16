@@ -55,7 +55,7 @@ func rollupsRestored(ctx context.Context, db database, p Principal, s *restoreSt
 	if err = lockRollupMasters(ctx, db, p, masters, nil); err != nil {
 		return err
 	}
-	return calculateMasters(ctx, db, p, masters, "")
+	return calculateAndQueue(ctx, db, p, masters, "")
 }
 
 // recomputeRollups is the roll-up part of a load's derived phase: it locks
