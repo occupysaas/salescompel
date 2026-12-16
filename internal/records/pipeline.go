@@ -1,0 +1,179 @@
+package records
+
+import (
+	"context"
+	"slices"
+)
+
+// Stage names a step in record execution order.
+type Stage string
+
+const (
+	StageAccess             Stage = "access"
+	StagePrepare            Stage = "prepare"
+	StageBeforeSaveFlows    Stage = "before-save-flows"
+	StageBeforeTriggers     Stage = "before-triggers"
+	StageSystemBefore       Stage = "system-before"
+	StageValidate           Stage = "validate"
+	StageDuplicateRules     Stage = "duplicate-rules"
+	StageSave               Stage = "save"
+	StageSystemAfter        Stage = "system-after"
+	StageAfterTriggers      Stage = "after-triggers"
+	StageAssignmentRules    Stage = "assignment-rules"
+	StageAutoResponseRules  Stage = "auto-response-rules"
+	StageWorkflowRules      Stage = "workflow-rules"
+	StageEscalationRules    Stage = "escalation-rules"
+	StageProcesses          Stage = "processes"
+	StageAfterSaveFlows     Stage = "after-save-flows"
+	StageEntitlementRules   Stage = "entitlement-rules"
+	StageRollups            Stage = "rollups"
+	StageSharing            Stage = "sharing"
+	StagePostCommit         Stage = "post-commit"
+	StageBeforeDeleteFlows  Stage = "before-delete-flows"
+	StageAfterDeleteFlows   Stage = "after-delete-flows"
+	StageAfterUndeleteFlows Stage = "after-undelete-flows"
+)
+
+var SaveStages = []Stage{
+	StageAccess,
+	StagePrepare,
+	StageBeforeSaveFlows,
+	StageBeforeTriggers,
+	StageSystemBefore,
+	StageValidate,
+	StageDuplicateRules,
+	StageSave,
+	StageSystemAfter,
+	StageAfterTriggers,
+	StageAssignmentRules,
+	StageAutoResponseRules,
+	StageWorkflowRules,
+	StageEscalationRules,
+	StageProcesses,
+	StageAfterSaveFlows,
+	StageEntitlementRules,
+	StageRollups,
+	StageSharing,
+	StagePostCommit,
+}
+var DeleteStages = []Stage{
+	StageAccess,
+	StageBeforeDeleteFlows,
+	StageBeforeTriggers,
+	StageSystemBefore,
+	StageSave,
+	StageSystemAfter,
+	StageAfterTriggers,
+	StageAfterDeleteFlows,
+	StageRollups,
+	StageSharing,
+	StagePostCommit,
+}
+var UndeleteStages = []Stage{
+	StageAccess,
+	StageSave,
+	StageSystemAfter,
+	StageAfterTriggers,
+	StageAfterUndeleteFlows,
+	StageRollups,
+	StageSharing,
+}
+
+type stageMask map[Stage]bool
+
+func stagesMask(stages ...Stage) stageMask {
+	m := stageMask{}
+	for _, st := range stages {
+		m[st] = true
+	}
+	return m
+}
+
+var (
+	maskFull           = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
+	maskWorkflowResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
+	maskMasterSave     = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
+	maskRecord         = stagesMask(StagePrepare, StageValidate, StageSave)
+	maskHooked         = stagesMask(StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter)
+)
+
+type saveState struct {
+	db                                  database
+	p                                   Principal
+	op, object, id                      string
+	o                                   Object
+	caller, data, extra, before, hidden map[string]any
+	supplied                            map[string]any
+	hook                                Hook
+	mask                                stageMask
+	mode                                SaveMode
+	rules                               bool
+	rollup                              *rollupWrite
+	transfer                            func() error
+	ctx                                 context.Context // may carry a blob removed from data in access
+	translateErrors, setup              bool
+	resultID, inputID                   string
+	cols, casts, stamps                 []string
+	values                              []any
+}
+
+func newSaveState(db database, p Principal, op, object, id string, data map[string]any, mask stageMask) *saveState {
+	s := &saveState{
+		db: db, p: p, op: op, object: object, id: id, inputID: id,
+		caller: data, data: data, mask: mask, rules: true,
+	}
+	if mask[StageSystemBefore] {
+		s.hook = hooks[object]
+	}
+	return s
+}
+
+func (s *saveState) hasHook() bool {
+	return s.hook.Before != nil || s.hook.After != nil || s.hook.ValidationError != nil
+}
+
+func (s *saveState) run(ctx context.Context) (string, error) {
+	err := runStages(ctx, s, SaveStages)
+	if err != nil && s.translateErrors {
+		if s.op == "update" {
+			err = deletedTarget(s.ctx, s.db, s.p, s.object, s.inputID, err)
+		}
+		err = deletedLookup(s.ctx, s.db, s.p, s.object, s.caller, err)
+	}
+	return s.resultID, err
+}
+
+var stageObserved func(ctx context.Context, st Stage, s *saveState)
+
+func runStages(ctx context.Context, s *saveState, stages []Stage) error {
+	s.ctx = ctx
+	for _, st := range stages {
+		if !s.mask[st] {
+			continue
+		}
+		if stageObserved != nil {
+			stageObserved(s.ctx, st, s)
+		}
+		var err error
+		switch st {
+		case StageAccess:
+			err = s.access(s.ctx)
+		case StagePrepare:
+			err = s.prepare(s.ctx)
+		case StageSystemBefore:
+			err = s.systemBefore(s.ctx)
+		case StageValidate:
+			err = s.validate(s.ctx)
+		case StageSave:
+			err = s.save(s.ctx)
+		case StageSystemAfter:
+			err = s.systemAfter(s.ctx)
+		case StageSharing:
+			err = s.share(s.ctx)
+		}
+		if err != nil || s.setup {
+			return err
+		}
+	}
+	return nil
+}

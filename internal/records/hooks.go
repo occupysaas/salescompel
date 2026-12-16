@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"maps"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/policy"
@@ -60,95 +59,8 @@ func hookUpdate(ctx context.Context, db database, p Principal, object, id string
 // empty, or a load-mode record ID that takeLoadID checked; Before sees an
 // empty id on every create.
 func hookedWrite(ctx context.Context, db database, p Principal, op, object, id string, data map[string]any) (string, error) {
-	h, registered := hooks[object]
-	if !registered || h.Before == nil && h.After == nil && h.ValidationError == nil {
-		// Delete-only hooks leave writes on the plain path.
-		if op == "create" {
-			return insertRecord(ctx, db, p, object, data, id, nil)
-		}
-		return id, updateRecord(ctx, db, p, object, id, data, nil)
-	}
-	o, err := p.Catalog.Object(object)
-	if err != nil {
-		return "", err
-	}
-	if op == "update" {
-		id, err = normalizeID(p, object, id)
-		if err != nil {
-			return "", dbError(pgx.ErrNoRows)
-		}
-	}
-	data, err = canonicalFields(p, object, data)
-	if err != nil {
-		return "", err
-	}
-	data, err = normalizeReferences(p, object, data)
-	if err != nil {
-		return "", err
-	}
-	var hidden map[string]any
-	if op == "create" {
-		hidden = defaultsFor(p, o, data)
-		defaultCurrency(p, o, data)
-	}
-	if err = Validate(p, object, data, op == "create"); err != nil {
-		if h.ValidationError != nil {
-			err = h.ValidationError(data, err)
-		}
-		return "", err
-	}
-	caller := maps.Clone(data)
-	maps.Copy(data, hidden) // stored like hook-added values, below
-	extra := map[string]any{}
-	if h.Before != nil {
-		hookID := id
-		if op == "create" {
-			hookID = ""
-		}
-		if err = h.Before(ctx, db, p, op, hookID, data, extra); err != nil {
-			return "", err
-		}
-	}
-	// Before acquires parent locks before the snapshot locks a child row.
-	var before map[string]any
-	if op == "update" && h.After != nil {
-		before, err = hookRow(ctx, db, p, o, id, true)
-		if err != nil {
-			return "", err
-		}
-	}
-	// Hook-added values bypass caller field permissions and writable flags,
-	// but retain the catalog's type coercion. Never mutate the caller's map.
-	for _, f := range o.Fields {
-		v, exists := data[f.Name]
-		if _, supplied := caller[f.Name]; !exists || supplied {
-			continue
-		}
-		value, _, e := coerce(f, v)
-		if e != nil {
-			return "", e
-		}
-		extra[f.Column] = value
-		delete(data, f.Name)
-	}
-	if op == "create" {
-		id, err = insertRecord(ctx, db, p, object, data, id, extra)
-	} else {
-		err = updateRecordFrom(ctx, db, p, object, id, data, extra, before)
-	}
-	if err != nil {
-		return "", err
-	}
-	if h.After != nil {
-		current, e := hookRow(ctx, db, p, o, id, false)
-		if e != nil {
-			return "", e
-		}
-		if err = h.After(ctx, db, p, op, id, before, current); err != nil {
-			return "", err
-		}
-	}
-	return id, nil
+	s := newSaveState(db, p, op, object, id, data, maskHooked)
+	return s.run(ctx)
 }
 
 // hookDelete runs the object's BeforeDelete and returns its AfterDelete, to be

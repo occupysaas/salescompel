@@ -2,16 +2,12 @@ package records
 
 import (
 	"context"
-	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"maps"
 	"salescompel/internal/metadata"
-	"salescompel/internal/recordid"
 	"salescompel/internal/soql"
 	"sort"
 	"strings"
-	"time"
 )
 
 type database interface {
@@ -77,115 +73,16 @@ func columns(p Principal, object string, data map[string]any) ([]string, []any, 
 }
 
 func create(ctx context.Context, db database, p Principal, object string, data map[string]any) (string, error) {
-	o, err := writeAccess(p, object, "create", data)
-	if err != nil {
-		return "", err
-	}
-	if metadata.IsSetupObject(o.Name) {
-		return setupWrite(withoutRules(ctx), db, p, "create", o.Name, "", data)
-	}
-	caller := data
-	data = maps.Clone(data)
-	ctx = takeBlob(ctx, o, data)
-	given, err := takeLoadID(p, o, data)
-	if err != nil {
-		return "", err
-	}
-	if err := ownerOnCreate(ctx, db, p, o, data); err != nil {
-		return "", err
-	}
-	id, err := hookedWrite(ctx, db, p, "create", o.Name, given, data)
-	if err == nil {
-		err = touched(ctx, db, p, o, id)
-	}
-	return id, deletedLookup(ctx, db, p, o.Name, caller, err)
+	s := newSaveState(db, p, "create", object, "", data, maskFull)
+	return s.run(ctx)
 }
 
 // insertRecord writes a new row. id is generated when empty; extra holds
 // physical columns supplied by setup writes or validated system hooks.
 func insertRecord(ctx context.Context, db database, p Principal, object string, data map[string]any, id string, extra map[string]any) (string, error) {
-	var err error
-	data, err = canonicalFields(p, object, data)
-	if err != nil {
-		return "", err
-	}
-	if err = applyRecordType(ctx, db, p, object, data, true); err != nil {
-		return "", err
-	}
-	data, err = normalizeReferences(p, object, data)
-	if err != nil {
-		return "", err
-	}
-	o, err := p.Catalog.Object(object)
-	if err != nil {
-		return "", err
-	}
-	hidden := defaultsFor(p, o, data)
-	if extra, err = createCurrency(ctx, db, p, o, data, extra); err != nil {
-		return "", err
-	}
-	if err := Validate(p, object, data, true); err != nil {
-		return "", err
-	}
-	if extra, err = withHidden(o, extra, hidden); err != nil {
-		return "", err
-	}
-	if owner, ok := data["OwnerId"].(string); ok && hasOwner(o) {
-		if err := checkOwner(ctx, db, p, object, owner); err != nil {
-			return "", err
-		}
-	}
-	var w *rollupWrite
-	if err = checkLookups(ctx, db, p, object, data); err == nil {
-		w, err = beginRollupInsert(ctx, db, p, o, data)
-	}
-	if err != nil {
-		return "", err
-	}
-	if metadata.Recyclable(o) {
-		user, err := auditUser(ctx, db, p)
-		if err != nil {
-			return "", err
-		}
-		extra = maps.Clone(extra)
-		if extra == nil {
-			extra = map[string]any{}
-		}
-		stampCreate(user, extra, data)
-	}
-	if id == "" {
-		if id, err = recordid.New(o.Prefix); err != nil {
-			return "", dbError(err)
-		}
-	}
-	cols, values, casts, err := columns(p, object, data)
-	if err != nil {
-		return "", err
-	}
-	if err := enforceWrite(ctx, db, p, o, "", nil, data, extra); err != nil {
-		return "", err
-	}
-	numbers, err := allocateAutoNumbers(ctx, db, p, object, time.Now())
-	if err != nil {
-		return "", err
-	}
-	for _, n := range numbers {
-		cols, values, casts = append(cols, pgx.Identifier{n.column}.Sanitize()), append(values, n.value), append(casts, "")
-	}
-	cols, values, casts = appendExtra(cols, values, casts, extra)
-	cols = append([]string{"tenant_id", "id"}, cols...)
-	values = append([]any{p.Tenant, id}, values...)
-	casts = append([]string{"", ""}, casts...)
-	marks := make([]string, len(values))
-	for i := range marks {
-		marks[i] = fmt.Sprintf("$%d%s", i+1, casts[i])
-	}
-	if _, err = db.Exec(ctx, "INSERT INTO "+table(p, object)+" ("+strings.Join(cols, ",")+") VALUES ("+strings.Join(marks, ",")+")", values...); err != nil {
-		err = dbError(err)
-	} else if err = w.finish(ctx, db, p); err == nil {
-		err = dbError(syncSearch(ctx, db, p, object, id))
-	}
-	return id, err
+	s := newSaveState(db, p, "create", object, id, data, maskRecord)
+	s.extra = extra
+	return s.run(ctx)
 }
 
 func appendExtra(cols []string, values []any, casts []string, extra map[string]any) ([]string, []any, []string) {
@@ -201,32 +98,9 @@ func appendExtra(cols []string, values []any, casts []string, extra map[string]a
 }
 
 func update(ctx context.Context, db database, p Principal, object, id string, data map[string]any) error {
-	o, err := writeAccess(p, object, "update", data)
-	if err != nil {
-		return err
-	}
-	if metadata.IsSetupObject(o.Name) {
-		_, err = setupWrite(withoutRules(ctx), db, p, "update", o.Name, id, data)
-		return err
-	}
-	if _, ok := metadata.BlobField(o.Name); ok {
-		data = maps.Clone(data)
-		ctx = takeBlob(ctx, o, data)
-	}
-	transfer, err := checkUpdate(ctx, db, p, o, id, data)
-	if err == nil {
-		err = hookUpdate(ctx, db, p, o.Name, id, data)
-	}
-	if err != nil {
-		return deletedLookup(ctx, db, p, o.Name, data, deletedTarget(ctx, db, p, o.Name, id, err))
-	}
-	if err = touched(ctx, db, p, o, id); err != nil {
-		return err
-	}
-	if transfer == nil {
-		return nil
-	}
-	return transfer()
+	s := newSaveState(db, p, "update", object, id, data, maskFull)
+	_, err := s.run(ctx)
+	return err
 }
 
 // updateRecord changes one row; extra is as for insertRecord.
@@ -235,89 +109,10 @@ func updateRecord(ctx context.Context, db database, p Principal, object, id stri
 }
 
 func updateRecordFrom(ctx context.Context, db database, p Principal, object, id string, data map[string]any, extra, before map[string]any) error {
-	var err error
-	id, err = normalizeID(p, object, id)
-	if err != nil {
-		return dbError(pgx.ErrNoRows)
-	}
-	data, err = canonicalFields(p, object, data)
-	if err != nil {
-		return err
-	}
-	if err = applyRecordType(ctx, db, p, object, data, false); err != nil {
-		return err
-	}
-	data, err = normalizeReferences(p, object, data)
-	if err != nil {
-		return err
-	}
-	if err := Validate(p, object, data, false); err != nil {
-		return err
-	}
-	if owner, ok := data["OwnerId"].(string); ok {
-		if err := checkOwner(ctx, db, p, object, owner); err != nil {
-			return err
-		}
-	}
-	if err := checkLookups(ctx, db, p, object, data); err != nil {
-		return err
-	}
-	o, err := p.Catalog.Object(object)
-	if err != nil {
-		return err
-	}
-	var w *rollupWrite
-	if err = updateCurrency(ctx, db, p, o, id, data); err == nil {
-		w, err = beginRollupUpdate(ctx, db, p, o, id, data)
-	}
-	if err != nil {
-		return err
-	}
-	var stamps []string
-	if metadata.Recyclable(o) {
-		user, e := auditUser(ctx, db, p)
-		if e != nil {
-			return e
-		}
-		extra = maps.Clone(extra)
-		if extra == nil {
-			extra = map[string]any{}
-		}
-		stamps = stampUpdate(p, user, extra)
-	}
-	cols, values, casts, err := columns(p, object, data)
-	if err != nil {
-		return err
-	}
-	// After access and validation, before the write: the same order for every
-	// object (D30-23). With active rules, enforceWrite takes the same FOR NO KEY UPDATE lock first.
-	if err = runPrecondition(ctx, db, p, object, id); err != nil {
-		return err
-	}
-	if err = enforceWrite(ctx, db, p, o, id, before, data, extra); err != nil {
-		return err
-	}
-	cols, values, casts = appendExtra(cols, values, casts, extra)
-	sets := []string{}
-	for i, c := range cols {
-		sets = append(sets, fmt.Sprintf("%s=$%d%s", c, i+3, casts[i]))
-	}
-	sets = append(sets, stamps...)
-	if len(sets) == 0 {
-		sets = append(sets, "id=id")
-	}
-	values = append([]any{p.Tenant, id}, values...)
-	tag, err := db.Exec(ctx, "UPDATE "+table(p, object)+" SET "+strings.Join(sets, ",")+" WHERE tenant_id=$1 AND id=$2", values...)
-	if err != nil {
-		return dbError(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return dbError(pgx.ErrNoRows)
-	}
-	if err = finishRollupUpdate(ctx, db, p, w, o, id, data); err != nil {
-		return err
-	}
-	return dbError(syncSearch(ctx, db, p, object, id))
+	s := newSaveState(db, p, "update", object, id, data, maskRecord)
+	s.extra, s.before = extra, before
+	_, err := s.run(ctx)
+	return err
 }
 
 // Read returns one record. fields, from REST ?fields=, limits the columns;
