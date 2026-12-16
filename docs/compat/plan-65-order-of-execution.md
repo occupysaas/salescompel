@@ -10,29 +10,31 @@ observation and independent source review are pending the maintainer's login.
 S1 is the Apex Developer Guide, *Triggers and Order of Execution*. S2 is
 *Execution Governors and Limits* in the same guide. S3 is Salesforce Flow
 Help, *Record-Triggered Flows* (re-entry). The Apex Developer Guide's
-*Bulk DML Exception Handling* describes partial success. The following
-source classifications follow the design. The observations below are separate.
+*Bulk DML Exception Handling* describes partial success. The Evidence column
+below is documented per the design's reading of S1 (not re-verified; Task 1
+pending): no one has yet re-read the sources against this table. The
+observations below are separate.
 
 | Step | Save behavior | Evidence |
 |---|---|---|
-| 1 | Initialize a new record or load the original and apply inputs. API writes initially check foreign keys and restricted picklists. | documented (S1) |
-| 2 | Run before-save record-triggered flows. | documented (S1) |
-| 3 | Run before triggers. | documented (S1) |
-| 4 | Repeat system validation and evaluate custom validation rules. | documented (S1) |
-| 5 | Check duplicate rules. | documented (S1) |
-| 6 | Store the record within the transaction. | documented (S1) |
-| 7 | Run after triggers. | documented (S1) |
-| 8 | Evaluate assignment rules. | documented (S1) |
-| 9 | Evaluate auto-response rules. | documented (S1) |
-| 10 | Evaluate workflow rules. A field update repeats update triggers once and skips custom rules, duplicate rules and flows on that pass. | documented (S1) |
-| 11 | Evaluate escalation rules. | documented (S1) |
-| 12 | Run processes and flows they launch. | documented (S1) |
-| 13 | Run after-save record-triggered flows. | documented (S1) |
-| 14 | Evaluate entitlement rules. | documented (S1) |
-| 15 | Calculate roll-ups and run the parent's save procedure, continuing to the grandparent where applicable. | documented (S1) |
-| 16 | Evaluate criteria-based sharing. | documented (S1) |
-| 17 | Commit. | documented (S1) |
-| 18 | Dispatch post-commit work, including email and asynchronous paths. | documented (S1) |
+| 1 | Initialize a new record or load the original and apply inputs. API writes initially check foreign keys and restricted picklists. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 2 | Run before-save record-triggered flows. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 3 | Run before triggers. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 4 | Repeat system validation and evaluate custom validation rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 5 | Check duplicate rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 6 | Store the record within the transaction. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 7 | Run after triggers. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 8 | Evaluate assignment rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 9 | Evaluate auto-response rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 10 | Evaluate workflow rules. A field update repeats update triggers once and skips custom rules, duplicate rules and flows on that pass. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 11 | Evaluate escalation rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 12 | Run processes and flows they launch. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 13 | Run after-save record-triggered flows. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 14 | Evaluate entitlement rules. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 15 | Calculate roll-ups and run the parent's save procedure, continuing to the grandparent where applicable. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 16 | Evaluate criteria-based sharing. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 17 | Commit. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
+| 18 | Dispatch post-commit work, including email and asynchronous paths. | documented per the design's reading of S1 (not re-verified; Task 1 pending) |
 | Delete | Before-delete flows and triggers, delete, after-delete triggers and flow slot, parent roll-ups. | assumed (candidate slot order) |
 | Undelete | Restore, after-undelete triggers and flow slot, parent roll-ups. | assumed (candidate slot order) |
 
@@ -53,7 +55,7 @@ source classifications follow the design. The observations below are separate.
 | ID | Behavior |
 |---|---|
 | D65-01 | The object's before hook follows before-save flows and triggers, allowing derived fields to use their output. Observation 2 can change this placement. |
-| D65-02 | At chunk end a master with a net roll-up change runs before-save, rule, duplicate, after-save, roll-up and sharing stages. Validation compares the first-entry row with the current row for PRIORVALUE and ISCHANGED. Master access, object hooks, stamps, locks and preconditions are skipped during this save. A master save consumes one level of depth and zero governor counts. |
+| D65-02 | At chunk end a master with a net roll-up change runs before-save, rule, duplicate, after-save, roll-up and sharing stages. Validation compares the first-entry row with the current row for PRIORVALUE and ISCHANGED. Master access, object hooks, stamps, locks and preconditions are skipped during this save. The master save writes nothing, so its row is read-only: a before-save slot's `Set` fails with a clear error instead of being dropped. A master save consumes one level of depth and zero governor counts. A master whose roll-up changes again after its save in the same chunk saves again; that second save compares PRIORVALUE and ISCHANGED with its previous save, not the first-entry row. A master still changing after 16 drain passes fails the unit with UNKNOWN_EXCEPTION (500). |
 | D65-03 | Automation gets 100 SOQL queries, 150 DML statements and 10,000 DML rows per unit (S2). Internal SQL, system hooks and caller writes consume none. CPU time is unmetered. |
 | D65-04 | The context also enforces 50,000 rows returned by automation queries (S2). |
 | D65-05 | Bulk resets counters every 200 rows. Data load uses its existing transaction boundaries: files 20, records configured by the loader (default 200), derived values 200. |
@@ -62,7 +64,7 @@ source classifications follow the design. The observations below are separate.
 | D65-08 | Loads defer roll-ups and skip master saves for either validation-rules setting. |
 | D65-09 | REST, Collections, Tree and Composite use one unit per request, Graph one per graph, Batch one per subrequest. Bulk and load end each chunk separately. A governor error rolls back the whole unit even with partial success. HTTP mapping is 400 LIMIT_EXCEEDED with fields []. |
 | D65-10 | Automation explicitly selects user or system access for Query, Save and Delete. User mode applies caller access and sharing checks. System mode bypasses those checks. Both modes enforce validation rules. |
-| D65-11 | Drain changed masters once in lock order before chunk completion. All rows that changed a failing master get FIELD_CUSTOM_VALIDATION_EXCEPTION with the rule message and fields. Partial success rolls back the attempt and replays survivors. Atomic units roll back together. |
+| D65-11 | Drain changed masters in lock order before chunk completion. A master save that queues another master, or changes a saved master's roll-up again, causes another pass; a master queued during a master save takes that save's rows. The passes are bounded by the save depth (16); a queue still pending after that fails the unit as undrained. All rows that changed a failing master get FIELD_CUSTOM_VALIDATION_EXCEPTION with the rule message and fields. Partial success rolls back the attempt and replays survivors. Atomic units roll back together. |
 | D65-12 | Named masks preserve the existing stages of lead conversion, quote sync/mirror, files, setup and other internal writes. Internal create/update/delete keeps its non-slot stages. Internal writes add no depth except the master save in D65-02. |
 
 ### Implementation details and deviations
@@ -73,6 +75,22 @@ master locks and prepares stamps, identifiers, columns and the precondition
 before rule enforcement can lock the detail. On delete, access acquires master
 locks immediately after the delete check, before delete hooks. The later
 roll-up calculation follows the detail's after-save stages.
+
+Partial success retries a chunk at most three times. When the retries end
+(third attempt, or an attempt that fails no new row) with masters still
+failing, every remaining row fails: rows a failing master names get that
+master's error, and the others get the first failure of the last attempt.
+Nothing in the chunk commits. Collections, Composite with allOrNone false,
+recycle-bin undelete and Bulk all do this instead of returning a server error
+or failing the job.
+
+Mapping governor failures to 400 LIMIT_EXCEEDED with `"fields": []` also
+changes the existing LIMIT_EXCEEDED bodies (Composite Tree size limits and the
+recycle-bin ID count): they now carry `"fields": []` as well.
+
+System writes (setup, hook-made and other internal writes through the system
+masks) calculate roll-ups as they did before Plan 65, and queue the master save
+like any other write.
 
 Bulk partial-success replay runs inside lock-conflict retry. The two-master
 acceptance case stores 50 under A and rejects 150 under B. A same-master

@@ -93,8 +93,10 @@ var (
 	maskFull           = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
 	maskWorkflowResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
 	maskMasterSave     = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
-	maskRecord         = stagesMask(StagePrepare, StageValidate, StageSave)
-	maskHooked         = stagesMask(StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter)
+	// System and setup writes calculate roll-ups, as insertRecord and
+	// updateRecord did before the save stages.
+	maskRecord = stagesMask(StagePrepare, StageValidate, StageSave, StageRollups)
+	maskHooked = stagesMask(StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups)
 )
 
 type saveState struct {
@@ -143,7 +145,23 @@ func (s *saveState) run(ctx context.Context) (string, error) {
 	return s.resultID, err
 }
 
+// stageObserved is a test observer. It is set and read under the slots lock.
 var stageObserved func(ctx context.Context, st Stage, s *saveState)
+
+func observer() func(context.Context, Stage, *saveState) {
+	slots.RLock()
+	defer slots.RUnlock()
+	return stageObserved
+}
+
+// setObserver installs fn and returns the observer it replaces.
+func setObserver(fn func(context.Context, Stage, *saveState)) func(context.Context, Stage, *saveState) {
+	slots.Lock()
+	defer slots.Unlock()
+	old := stageObserved
+	stageObserved = fn
+	return old
+}
 
 func runStages(ctx context.Context, s *saveState, stages []Stage) error {
 	return runStageSequence(ctx, s, stages, s.runSaveStage)
@@ -189,8 +207,8 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") {
 			unit(s.ctx).entered(s.id)
 		}
-		if stageObserved != nil {
-			stageObserved(s.ctx, st, s)
+		if observe := observer(); observe != nil {
+			observe(s.ctx, st, s)
 		}
 		if st == StageSave {
 			if err := s.snapshotForAfterSlots(s.ctx, stages[i+1:]); err != nil {

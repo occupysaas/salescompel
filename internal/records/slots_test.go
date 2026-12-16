@@ -108,7 +108,7 @@ func TestLoadSkipsSlots(t *testing.T) {
 
 func TestSystemWriteMasks(t *testing.T) {
 	b := newFileDB(t)
-	wantRecord := []Stage{StagePrepare, StageValidate, StageSave}
+	wantRecord := []Stage{StagePrepare, StageValidate, StageSave, StageRollups}
 	wantSave := []Stage{StageAccess, StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups, StageSharing}
 	wantDelete := []Stage{StageAccess, StageSystemBefore, StageSave, StageSystemAfter, StageRollups, StageSharing}
 	opp, entry := pricedOpportunity(b, "0")
@@ -117,9 +117,8 @@ func TestSystemWriteMasks(t *testing.T) {
 	lead := b.create("Lead", map[string]any{"Company": "Convert", "LastName": "Test"})
 
 	got := map[string][]Stage{}
-	old := stageObserved
-	t.Cleanup(func() { stageObserved = old; resetSlotsForTest() })
-	stageObserved = func(_ context.Context, st Stage, s *saveState) { got[s.object] = append(got[s.object], st) }
+	t.Cleanup(func() { setObserver(nil); resetSlotsForTest() })
+	setObserver(func(_ context.Context, st Stage, s *saveState) { got[s.object] = append(got[s.object], st) })
 	check := func(object string, want []Stage) {
 		t.Helper()
 		if !slices.Equal(got[object], want) {

@@ -9,13 +9,12 @@ import (
 func observeBinStages(t *testing.T, object string) *[]Stage {
 	t.Helper()
 	var stages []Stage
-	old := stageObserved
-	t.Cleanup(func() { stageObserved = old })
-	stageObserved = func(_ context.Context, st Stage, s *saveState) {
+	t.Cleanup(func() { setObserver(nil) })
+	setObserver(func(_ context.Context, st Stage, s *saveState) {
 		if s.object == object {
 			stages = append(stages, st)
 		}
-	}
+	})
 	return &stages
 }
 
@@ -92,16 +91,15 @@ func TestCascadeRowsRunNoSlot(t *testing.T) {
 	id := b.create("Account", map[string]any{"Name": "Root"})
 	child := b.create("Contact", map[string]any{"LastName": "Child", "AccountId": id})
 	var root []Stage
-	old := stageObserved
-	t.Cleanup(func() { stageObserved = old })
-	stageObserved = func(_ context.Context, st Stage, s *saveState) {
+	t.Cleanup(func() { setObserver(nil) })
+	setObserver(func(_ context.Context, st Stage, s *saveState) {
 		switch s.object {
 		case "Contact":
 			t.Errorf("child ran %s", st)
 		case "Account":
 			root = append(root, st)
 		}
-	}
+	})
 	b.mustRemove("Account", id)
 	if !slices.Equal(root, DeleteStages) || b.binRow("Contact", child).root != id {
 		t.Fatalf("cascade root stages %v", root)

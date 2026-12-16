@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -51,6 +52,10 @@ func RegisterSlot(stage Stage, object string, fn SlotFunc) {
 	slots.byKey[key] = append(slots.byKey[key], fn)
 }
 
+// errMasterRowReadOnly refuses a slot's Set during a master save, which does
+// not write the master record.
+var errMasterRowReadOnly = errors.New("the master record saved after a roll-up is read-only; automation cannot set its fields")
+
 func resetSlotsForTest() {
 	slots.Lock()
 	defer slots.Unlock()
@@ -91,6 +96,9 @@ func (r *slotRow) New(field string) any {
 }
 func (r *slotRow) Set(name string, value any) error {
 	if !r.writable {
+		if !r.s.mask[StageSave] {
+			return fmt.Errorf("%w: %s.%s", errMasterRowReadOnly, r.s.object, name)
+		}
 		return fmt.Errorf("slot row is read-only")
 	}
 	s := r.s
@@ -144,7 +152,9 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 	if err := s.slotSnapshot(ctx); err != nil {
 		return err
 	}
-	row := &slotRow{s: s, writable: s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
+	// A save without a save stage (the master save after a roll-up) writes
+	// nothing, so its before-save row is read-only too.
+	row := &slotRow{s: s, writable: s.mask[StageSave] && s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
 	defer func() { row.writable = false }()
 	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
 	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {

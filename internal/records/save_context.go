@@ -37,14 +37,16 @@ type saveContext struct {
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
 	row              int
-	masters          map[masterKey]queuedMaster
-	limit            *LimitError
-	queries          int
-	queryRows        int
-	dmlStatements    int
-	dmlRows          int
-	depth            int
-	entries          map[string]int
+	// Rows of the master being saved; masters it queues inherit them.
+	savingRows    []int
+	masters       map[masterKey]queuedMaster
+	limit         *LimitError
+	queries       int
+	queryRows     int
+	dmlStatements int
+	dmlRows       int
+	depth         int
+	entries       map[string]int
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
@@ -114,6 +116,7 @@ func (u *saveContext) failLimit(msg string) error {
 func (u *saveContext) resetChunk() {
 	u.limit = nil
 	u.row = 0
+	u.savingRows = nil
 	u.masters = nil
 	u.queries = 0
 	u.queryRows = 0

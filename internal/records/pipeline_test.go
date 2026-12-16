@@ -29,9 +29,8 @@ func TestSaveStageOrder(t *testing.T) {
 func TestRunnerHonorsMask(t *testing.T) {
 	b := ruleFixture(t)
 	var got []Stage
-	old := stageObserved
-	t.Cleanup(func() { stageObserved = old })
-	stageObserved = func(_ context.Context, st Stage, _ *saveState) { got = append(got, st) }
+	t.Cleanup(func() { setObserver(nil) })
+	setObserver(func(_ context.Context, st Stage, _ *saveState) { got = append(got, st) })
 	id := b.create("Account", map[string]any{"Name": "First"})
 	if !slices.Equal(got, SaveStages) {
 		t.Fatalf("create observed %v", got)

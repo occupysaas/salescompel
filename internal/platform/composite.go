@@ -79,7 +79,8 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 }
 
 // runComposite runs prevalidated plans in one transaction. halted is true
-// exactly when an all-or-none failure rolled everything back. spec: cmp-02
+// exactly when everything was rolled back: an all-or-none failure, or master
+// saves still failing once the retries are exhausted. spec: cmp-02
 func runComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, bool, error) {
 	failures := newCompositeRows(len(req.CompositeRequest))
 	for attempt := 1; ; attempt++ {
@@ -98,7 +99,13 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 			return failures.response(req, nil), true, nil
 		}
 		if attempt == 3 || len(failures.skip) == previous {
-			return CompositeResponse{}, false, compositeUnavailable()
+			if len(chunk.Failures) == 0 {
+				return CompositeResponse{}, false, compositeUnavailable()
+			}
+			// Retries are exhausted and nothing was committed: every
+			// remaining row fails with the last attempt's first failure.
+			failures.failRemaining(req, chunk.Failures[0].Err)
+			return failures.response(req, nil), true, nil
 		}
 	}
 }

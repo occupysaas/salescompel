@@ -50,6 +50,21 @@ func newCompositeRows(count int) *compositeRows {
 }
 func (r compositeRow) item(i int) int { return r.index + (i+1)*r.count }
 
+// failRemaining marks every subrequest and Collections item without a
+// failure with reason.
+func (r *compositeRows) failRemaining(req CompositeRequest, reason error) {
+	for i := range req.CompositeRequest {
+		if r.skip[i] == nil {
+			r.skip[i] = reason
+		}
+		for j := range r.collections[i] {
+			if k := (compositeRow{r, i}).item(j); r.skip[k] == nil {
+				r.skip[k] = reason
+			}
+		}
+	}
+}
+
 func (r *compositeRows) response(req CompositeRequest, limit error) CompositeResponse {
 	out := haltAll(req, -1, 0, nil, nil)
 	for i := range out.CompositeResponse {

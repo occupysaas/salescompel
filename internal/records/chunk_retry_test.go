@@ -36,12 +36,39 @@ func TestRetryChunk(t *testing.T) {
 
 func TestRetryChunkStopsAfterThreeAttempts(t *testing.T) {
 	tx := new(retryTestTx)
-	_, err := RetryChunk(t.Context(), tx, 4, func(_ context.Context, _ pgx.Tx, skip map[int]error) error {
-		return &ChunkError{Failures: []MasterFailure{{Rows: []int{len(skip)}, Err: errors.New("refused")}}}
+	errs := []error{errors.New("first"), errors.New("second"), errors.New("third")}
+	attempts := 0
+	failed, err := RetryChunk(t.Context(), tx, 4, func(_ context.Context, _ pgx.Tx, skip map[int]error) error {
+		attempts++
+		return &ChunkError{Failures: []MasterFailure{{Rows: []int{len(skip)}, Err: errs[len(skip)]}}}
 	})
-	var chunk *ChunkError
-	if !errors.As(err, &chunk) || tx.rollbacks != 3 || tx.commits != 0 {
-		t.Fatal(err, tx)
+	if err != nil || attempts != 3 || tx.rollbacks != 3 || tx.commits != 0 || len(failed) != 4 {
+		t.Fatal(failed, err, attempts, tx)
+	}
+	// Each attributed row keeps its master's error; the remaining row takes
+	// the first failure of the last attempt.
+	for i, want := range []error{errs[0], errs[1], errs[2], errs[2]} {
+		if failed[i] != want {
+			t.Fatal(i, failed)
+		}
+	}
+}
+
+func TestRetryChunkWithoutProgressFailsRemainingRows(t *testing.T) {
+	tx := new(retryTestTx)
+	refused, other := errors.New("refused"), errors.New("other")
+	attempts := 0
+	failed, err := RetryChunk(t.Context(), tx, 3, func(context.Context, pgx.Tx, map[int]error) error {
+		attempts++
+		return &ChunkError{Failures: []MasterFailure{{Rows: []int{1}, Err: refused}, {Err: other}}}
+	})
+	if err != nil || attempts != 2 || tx.rollbacks != 2 || tx.commits != 0 || len(failed) != 3 {
+		t.Fatal(failed, err, attempts, tx)
+	}
+	for i := range 3 {
+		if failed[i] != refused {
+			t.Fatal(failed)
+		}
 	}
 }
 

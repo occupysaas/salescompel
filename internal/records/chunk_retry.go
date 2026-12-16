@@ -7,6 +7,16 @@ import (
 	"maps"
 )
 
+// failRemaining marks every row of a chunk not yet in failed with the first
+// failure of chunk, once retries are exhausted.
+func failRemaining(failed map[int]error, rows int, chunk *ChunkError) {
+	for i := range rows {
+		if _, ok := failed[i]; !ok {
+			failed[i] = chunk.Failures[0].Err
+		}
+	}
+}
+
 // RetryChunk rolls back all writes of a rejected attempt before replaying
 // its surviving rows. The callback drains the master queue before returning.
 func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Context, pgx.Tx, map[int]error) error) (map[int]error, error) {
@@ -54,7 +64,13 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 			return failed, nil
 		}
 		if attempt == 3 || len(failed) == previous {
-			return nil, err
+			if len(chunk.Failures) == 0 {
+				return nil, err
+			}
+			// Retries are exhausted: every remaining row fails with the
+			// first master failure of the last attempt.
+			failRemaining(failed, rows, chunk)
+			return failed, nil
 		}
 	}
 }
