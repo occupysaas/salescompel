@@ -85,7 +85,7 @@ func batchSource(initial []any, tenant string, fields []metadata.Field, rows []m
 			values[i] = row[f.Name]
 		}
 		args = append(args, values)
-		arrays = append(arrays, fmt.Sprintf("$%d::text[]::%s[]", len(args), scalarTypes[fieldTypes[f.Kind()]]))
+		arrays = append(arrays, fmt.Sprintf("$%d::text[]::%s[]", len(args), scalarTypes[cellType(f.Kind())]))
 		cols = append(cols, pgx.Identifier{f.Column}.Sanitize())
 	}
 	return "(SELECT " + tenantArg + " AS tenant_id,u.* FROM unnest(" + strings.Join(arrays, ",") + ") AS u(" + strings.Join(cols, ",") + "))", args

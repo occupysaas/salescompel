@@ -9,17 +9,27 @@ func TestFunctionContexts(t *testing.T) {
 		want string
 	}{
 		{"REGEX('a', 'b')", ContextField, "REGEX is not available in formula fields"},
-		{"REGEX('a', 'b')", ContextValidation, "Function REGEX is not supported yet"},
-		{"REGEX('a', 'b')", ContextDefault, "Function REGEX is not supported yet"},
-		{"IMAGE('a', 'b')", ContextField, "Function IMAGE is not supported yet"},
+		{"REGEX('a', 'b')", ContextValidation, ""},
+		{"REGEX('a', 'b')", ContextDefault, ""},
+		{"IMAGE('a', 'b')", ContextField, ""},
 		{"IMAGE('a', 'b')", ContextValidation, "IMAGE is not available in validation rules"},
 		{"IMAGE('a', 'b')", ContextDefault, "IMAGE is not available in default values"},
 		{"VLOOKUP()", ContextField, "VLOOKUP is not available in formula fields"},
 		{"VLOOKUP()", ContextValidation, "Function VLOOKUP is not supported yet"},
 		{"VLOOKUP()", ContextDefault, "VLOOKUP is not available in default values"},
 		{"1 + regex('a', 'b')", ContextField, "REGEX is not available in formula fields"},
+		{"GEOLOCATION(1, 2)", ContextField, "Function GEOLOCATION is not supported yet"},
+		{"GEOLOCATION(1, 2)", ContextValidation, "Function GEOLOCATION is not supported yet"},
+		{"GEOLOCATION(1, 2)", ContextDefault, "Function GEOLOCATION is not supported yet"},
 	} {
 		p := Check(probeSnapshot(), "Probe__c", tc.src, Options{Type: TAny, Context: tc.ctx})
+		if tc.want == "" {
+			// Allowed in the context: the call compiles.
+			if len(p) > 0 {
+				t.Errorf("%s in %d: %v", tc.src, tc.ctx, p)
+			}
+			continue
+		}
 		if len(p) != 1 || p[0].Code != CodeUnsupportedFunction || p[0].Message != tc.want {
 			t.Errorf("%s in %d: %v", tc.src, tc.ctx, p)
 		}

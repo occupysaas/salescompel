@@ -26,6 +26,10 @@ type frame struct {
 	tokens []token
 	ends   []int // character offsets immediately after each token
 	index  map[Pos]int
+
+	// multi is the one reference that may bind a multi-select picklist:
+	// INCLUDES's first argument, directly or through PRIORVALUE.
+	multi *Ref
 }
 
 func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem {
@@ -191,8 +195,12 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 	}
 	var args []Type
 	for i, a := range x.Args {
-		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL")
+		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL" || x.Name == "INCLUDES")
+		if pick && x.Name == "INCLUDES" {
+			f.multi = multiArg(a)
+		}
 		child := f.visit(a, depth+1, pick)
+		f.multi = nil
 		if child == nil {
 			return
 		}
@@ -210,6 +218,9 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 			}
 		}
 		f.fail(pos, code, "%s", err)
+		return
+	}
+	if !f.literalArgs(x, t) {
 		return
 	}
 	t.typ = typ

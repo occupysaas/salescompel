@@ -68,6 +68,11 @@ func (f *frame) bind(x *Ref, t *typedNode, depth int, pick bool) {
 		return
 	}
 	typ, ok := fieldTypes[field.Kind()]
+	if !ok && field.Kind() == fieldtype.MultiselectPicklist && f.multi == x {
+		// A multi-select picklist is read only as INCLUDES's first argument,
+		// directly or through PRIORVALUE; it is a picklist there.
+		typ, ok = TPicklist, true
+	}
 	if !ok {
 		f.fail(pos, CodeUnsupportedFieldType, "Field type %s is not supported yet", field.Kind())
 		return
