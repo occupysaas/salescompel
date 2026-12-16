@@ -172,6 +172,13 @@ func TestFormulaFieldEndpoints(t *testing.T) {
 	if code, body = f.do("POST", base, `{"object":"User","name":"Nope__c","label":"Nope","formula":"1","returnType":"Number","precision":18,"scale":0}`, false); code != 400 {
 		t.Fatalf("setup object %d %v", code, body)
 	}
+	// The flow views are read-only views of the flow tables: no formula fields.
+	for _, view := range []string{"FlowDefinitionView", "flowversionview"} {
+		code, body = f.do("POST", base, `{"object":"`+view+`","name":"Nope__c","label":"Nope","formula":"1","returnType":"Number","precision":18,"scale":0}`, false)
+		if errs, _ := body.([]any); code != 400 || len(errs) != 1 || errs[0].(map[string]any)["errorCode"] != "INVALID_TYPE" {
+			t.Fatalf("flow view %s: %d %v", view, code, body)
+		}
+	}
 	if code, body = f.do("DELETE", base+"/Account.Half__c", "", false); code != 204 {
 		t.Fatalf("dependent delete %d %v", code, body)
 	}

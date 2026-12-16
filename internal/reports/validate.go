@@ -10,10 +10,11 @@ import (
 
 // Validate checks catalog existence and types, never the saving user's access.
 // Date grouping defaults are written into the supplied Groupings slice.
+// Setup objects and the flow views are not reportable.
 // spec: rpt-01, rpt-02, rpt-05
 func Validate(snap metadata.Snapshot, d Definition) ([]Path, error) {
 	base, e := snap.Object(d.Object)
-	if e != nil || !base.Queryable || metadata.IsSetupObject(base.Name) || base.Schema == metadata.SetupSchema {
+	if e != nil || !base.Queryable || metadata.IsSetupObject(base.Name) || base.Schema == metadata.SetupSchema || metadata.IsFlowView(base.Name) {
 		return nil, integrity("object")
 	}
 	if d.Format != "Tabular" && d.Format != "Summary" {

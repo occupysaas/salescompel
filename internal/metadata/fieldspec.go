@@ -192,7 +192,9 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		ddl.Type = "varchar(255)"
 	case fieldtype.Lookup, fieldtype.MasterDetail:
 		parent, err := snapshot.Object(in.ReferenceTo)
-		if err != nil {
+		// The flow views are read-only views, not record objects: a lookup to
+		// one would put a foreign key on the flow tables (Plan 66).
+		if err != nil || IsFlowView(parent.Name) {
 			return Field{}, ddl, fail("reference target %q does not exist", in.ReferenceTo)
 		}
 		rel := in.RelationshipName

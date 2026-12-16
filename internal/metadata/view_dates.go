@@ -43,9 +43,10 @@ func ViewDateFields() []Field {
 }
 
 // HasViewDates reports an object whose records carry the view dates: a
-// searchable record object, the ones GET recent serves (D58-01).
+// searchable record object, the ones GET recent serves (D58-01). Neither
+// RecentlyViewed nor the flow views are.
 func HasViewDates(o Object) bool {
-	return o.Searchable && o.Schema != SetupSchema && !strings.EqualFold(o.Name, RecentlyViewedObject)
+	return o.Searchable && o.Schema != SetupSchema && !strings.EqualFold(o.Name, RecentlyViewedObject) && !IsFlowView(o.Name)
 }
 
 // RecentlyViewedFields lists the RecentlyViewed fields. The person fields

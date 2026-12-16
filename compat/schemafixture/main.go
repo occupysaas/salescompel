@@ -98,6 +98,8 @@ func run(ctx context.Context) error {
 		tables := map[string]string{
 			"sc_setup.metadata_components": "sc_setup.metadata_components",
 			"sc_setup.metadata_jobs":       "sc_setup.metadata_jobs",
+			"sc_catalog.flow_definitions":  "sc_catalog.flow_definitions",
+			"sc_catalog.flow_versions":     "sc_catalog.flow_versions",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

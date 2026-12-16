@@ -43,10 +43,11 @@ func (s *Store) tenantTx(ctx context.Context, tenant string, fn func(pgx.Tx, met
 	return tx.Commit(ctx)
 }
 
-// recordObject resolves an object that carries owners.
+// recordObject resolves an object that carries owners: not a setup object
+// and not a flow view.
 func recordObject(snap metadata.Snapshot, name string) (metadata.Object, error) {
 	o, e := snap.Object(name)
-	if e != nil || metadata.IsSetupObject(o.Name) {
+	if e != nil || metadata.IsSetupObject(o.Name) || metadata.IsFlowView(o.Name) {
 		return metadata.Object{}, fmt.Errorf("unknown record object %q", name)
 	}
 	return o, nil

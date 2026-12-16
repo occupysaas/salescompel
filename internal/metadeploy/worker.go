@@ -56,7 +56,7 @@ func (e *Engine) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 	})
 }
 
-// RunOnceDeploy runs the next pending deploy or retrieve job of any tenant and
+// RunOnceDeploy runs the next pending deploy, retrieve or flow-activation job of any tenant and
 // never a roll-up batch. Data loads use it, so a load never runs other
 // tenants' roll-up batches.
 func (e *Engine) RunOnceDeploy(ctx context.Context) (bool, error) {
@@ -122,6 +122,9 @@ func (e *Engine) execute(ctx context.Context, j job) (err error) {
 			err = e.fail(ctx, j)
 		}
 	}()
+	if j.kind == "flow-activation" {
+		return e.runFlowActivation(ctx, j)
+	}
 	if j.kind == "retrieve" {
 		return e.runRetrieve(ctx, j)
 	}
@@ -137,6 +140,9 @@ func (e *Engine) execute(ctx context.Context, j job) (err error) {
 
 // fail marks a job Failed after an internal error.
 func (e *Engine) fail(ctx context.Context, j job) error {
+	if j.kind == "flow-activation" {
+		return e.finishFlowActivation(ctx, j, FlowActivation{Done: true, Outcome: FlowFailed})
+	}
 	if j.kind == "retrieve" {
 		r := mdapi.RetrieveResult{Done: true, Status: "Failed", ErrorMessage: "The retrieval failed: internal error"}
 		return e.scoped(ctx, j.tenant, func(tx pgx.Tx) error {
@@ -177,7 +183,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	for _, tenant := range tenants {
 		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' WHEN kind='flow-activation' THEN 'The flow activation was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))

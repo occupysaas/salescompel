@@ -116,5 +116,6 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		LiveFormulas(&out)
 	}
 	indexRollups(&out)
+	addFlowViews(&out)
 	return out, nil
 }

@@ -52,13 +52,13 @@ func (w setupWriter) uniqueSetName(data map[string]any, id string) error {
 	return w.duplicate("SELECT id FROM sc_setup.permission_sets WHERE tenant_id=$1 AND lower(name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) AND id<>$3", name, id)
 }
 
-// grantObject resolves a grant's SobjectType. Unknown names and the setup
-// objects, which take no grants, are a bad restricted-picklist value
-// (D33-12, D33-32).
+// grantObject resolves a grant's SobjectType. Unknown names, the setup
+// objects and the flow views, which take no grants, are a bad
+// restricted-picklist value (D33-12, D33-32; Plan 66).
 func (w setupWriter) grantObject(v any, field string) (metadata.Object, error) {
 	s, _ := v.(string)
 	o, err := w.p.Catalog.Object(s)
-	if err != nil || metadata.IsSetupObject(o.Name) {
+	if err != nil || metadata.IsSetupObject(o.Name) || metadata.IsFlowView(o.Name) {
 		return metadata.Object{}, badPicklist(s, field)
 	}
 	return o, nil

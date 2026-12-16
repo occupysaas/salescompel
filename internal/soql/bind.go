@@ -145,6 +145,9 @@ func (b *binder) queryObj(q *Query, obj metadata.Object, child bool) (*Bound, er
 	if err != nil {
 		return nil, err
 	}
+	if err := requireFlowFilter(obj, where); err != nil {
+		return nil, err
+	}
 	group, err := b.bindGroupBy(q, obj, ctx)
 	if err != nil {
 		return nil, err

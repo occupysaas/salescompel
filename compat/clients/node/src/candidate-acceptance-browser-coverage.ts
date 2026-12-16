@@ -18,6 +18,7 @@ export const connectedBrowserCoverage = [
   "quote journey iw",
   "record type journey en_US",
   "record type journey iw",
+  "flows page journey en_US",
   ...["en_US", "fr", "de", "pt_BR", "iw"].map(
     (locale) => `recycle-bin journey ${locale}`,
   ),

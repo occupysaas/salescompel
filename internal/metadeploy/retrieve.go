@@ -114,6 +114,16 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 					}
 				}
 			}
+			if !found && name != "*" && isFlowType(t.Name) {
+				p, ok, err := flowMember(ctx, tx, t.Name, name)
+				if err != nil {
+					return r, nil, err
+				}
+				if found = ok; ok && !scope[t.Name][p.FullName] {
+					selected = append(selected, p)
+					scope[t.Name][p.FullName] = true
+				}
+			}
 			if !found && name != "*" {
 				r.Messages = append(r.Messages, mdapi.RetrieveMessage{FileName: "unpackaged/package.xml", Problem: fmt.Sprintf("Entity of type '%s' named '%s' cannot be found", t.Name, name)})
 			}

@@ -86,7 +86,7 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 		if missingStandard(s, in.ReferenceTo) {
 			return keep(c)
 		}
-		if _, err := s.Object(in.ReferenceTo); err != nil {
+		if _, err := s.Object(in.ReferenceTo); err != nil || metadata.IsFlowView(in.ReferenceTo) {
 			return failure(c, "In field: referenceTo - no CustomObject named "+in.ReferenceTo+" found")
 		}
 	}
