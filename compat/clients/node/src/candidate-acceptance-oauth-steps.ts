@@ -1,5 +1,6 @@
 import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { validationRuleSteps } from "./candidate-validation-rules-steps.ts";
+import { orderSteps } from "./candidate-order-steps.ts";
 import { rollupSteps } from "./candidate-rollup-steps.ts";
 import { flowSteps } from "./candidate-flow-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
@@ -17,6 +18,7 @@ export const laterOauthSteps = [
   ...validationRuleSteps,
   ...rollupSteps,
   ...flowSteps,
+  ...orderSteps,
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,

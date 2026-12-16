@@ -99,7 +99,7 @@ func (fx *cascadeEffects) run(ctx context.Context, db database, p Principal) err
 		if err := lockRollupMasters(ctx, db, p, fx.rollups, nil); err != nil {
 			return err
 		}
-		if err := calculateMasters(ctx, db, p, fx.rollups, ""); err != nil {
+		if err := calculateAndQueue(ctx, db, p, fx.rollups, ""); err != nil {
 			return err
 		}
 	}

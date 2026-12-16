@@ -73,7 +73,7 @@ func (w setupWriter) createUser(data map[string]any) (string, error) {
 	if _, err = w.db.Exec(w.ctx, "SELECT sc_setup.create_identity($1,$2,$3)", id, w.p.Tenant, username); err != nil {
 		return "", identityError(err)
 	}
-	if _, err = insertRecord(w.ctx, w.db, w.p, "User", data, id, map[string]any{"username_canonical": strings.ToLower(username)}); err != nil {
+	if _, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "User", data, id, map[string]any{"username_canonical": strings.ToLower(username)}); err != nil {
 		return "", identityError(err)
 	}
 	assignment, err := recordid.New("0Pa")
@@ -109,7 +109,7 @@ func (w setupWriter) updateUser(id string, data map[string]any) error {
 	if err != nil {
 		return err
 	}
-	if err = updateRecord(w.ctx, w.db, w.p, "User", id, data, extra); err != nil {
+	if err = updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "User", id, data, extra); err != nil {
 		return identityError(err)
 	}
 	if profile == "" || profile == oldProfile {

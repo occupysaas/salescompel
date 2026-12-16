@@ -11,6 +11,10 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 65 (order of execution, track G) is implemented and in review on
+`plan-65-order-of-execution` ([#113](https://github.com/occupysaas/salescompel/issues/113)).
+Reference-org observation is pending. [Decisions and gaps](../compat/plan-65-order-of-execution.md).
+
 Plans 78–85 (roadmap §5 items 4 and 5: Person Accounts, email templates and deliverability, forecasting, territories; delta extraction, delta load and cutover rehearsal) were added on 2026-12-15 by maintainer decision, ahead of the first release, which they never hold up. Plans 78, 79, 81, 82 and 83 need nothing open and can start in parallel. Voting closed for scheduled roadmap items. [Design](../superpowers/specs/2026-12-15-sales-cutover-paths-design.md).
 
 Plans 60–77 (roadmap §5 items 1–3: formulas, validation rules and roll-ups; common Flow and the order of execution; the remaining declarative automation) were added on 2026-12-12 by maintainer decision, ahead of the first release. They never hold up the release. Plans 60, 63 and 66 need nothing open and can start in parallel. Escalation rules moved to roadmap item 14, because they need Case. [Design](../superpowers/specs/2026-12-12-declarative-logic-paths-design.md).
@@ -56,9 +60,7 @@ Plan 40 (activities and notes, track C) merged on 2026-12-12
 
 Plan 62 (validation rules, track F) merged on 2026-12-13
 ([#132](https://github.com/occupysaas/salescompel/pull/132), closing [#110](https://github.com/occupysaas/salescompel/issues/110); CI run
-[49168263287](https://github.com/occupysaas/salescompel/actions/runs/49168263287)). Plan 65
-([#113](https://github.com/occupysaas/salescompel/issues/113)) now waits only on Plan 63
-([#111](https://github.com/occupysaas/salescompel/issues/111)). Active rules run on every user write; the
+[49168263287](https://github.com/occupysaas/salescompel/actions/runs/49168263287)). Active rules run on every user write; the
 web app has its first Setup page. [Decisions, gaps and deviations](../compat/plan-62-validation-rules.md).
 
 Plan 60 (formula engine, track F) merged on 2026-12-13

@@ -40,7 +40,7 @@ func (w setupWriter) currencyType(op, id string, data map[string]any) (string, e
 		if err := Validate(w.p, metadata.CurrencyTypeObject, data, true); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, metadata.CurrencyTypeObject, data, "", map[string]any{"created_by": w.p.User, "modified_by": w.p.User})
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, metadata.CurrencyTypeObject, data, "", map[string]any{"created_by": w.p.User, "modified_by": w.p.User})
 	}
 	var corporate, active bool
 	var code string
@@ -66,7 +66,7 @@ func (w setupWriter) currencyType(op, id string, data map[string]any) (string, e
 	if err := Validate(w.p, metadata.CurrencyTypeObject, data, false); err != nil {
 		return "", err
 	}
-	if err := updateRecord(w.ctx, w.db, w.p, metadata.CurrencyTypeObject, id, data, map[string]any{"modified_by": w.p.User, "modified_at": "now"}); err != nil {
+	if err := updateRecord(w.ctx, w.db, w.p, maskSetupWrite, metadata.CurrencyTypeObject, id, data, map[string]any{"modified_by": w.p.User, "modified_at": "now"}); err != nil {
 		return "", err
 	}
 	if active && data["IsActive"] == false {

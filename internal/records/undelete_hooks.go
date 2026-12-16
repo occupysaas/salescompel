@@ -91,12 +91,12 @@ func (s *restoreState) collect(ctx context.Context, db database, p Principal, in
 	return dbError(err)
 }
 
-// runUndeletes runs the entries of the restored objects and of the objects
-// whose lookups were set back, then the collected work: opportunity
+// runUndeleteHooks runs the entries of the restored objects and of the objects
+// whose lookups were set back, then finishUndeleteRollups performs the collected work: opportunity
 // roll-ups, quote totals, the roll-up summary fields of the restored rows
 // and of their live masters (rollupsRestored), and the campaigns last, in id
 // order, as recountCampaigns locks them everywhere else.
-func runUndeletes(ctx context.Context, db database, p Principal, s *restoreState) error {
+func runUndeleteHooks(ctx context.Context, db database, p Principal, s *restoreState) error {
 	names := s.set.objects()
 	for _, l := range s.links {
 		if !slices.Contains(names, l.Object) {
@@ -111,6 +111,10 @@ func runUndeletes(ctx context.Context, db database, p Principal, s *restoreState
 			}
 		}
 	}
+	return nil
+}
+
+func finishUndeleteRollups(ctx context.Context, db database, p Principal, s *restoreState) error {
 	for _, id := range sortedUnique(s.opportunities) {
 		if err := rollUpOpportunity(ctx, db, p, id); err != nil {
 			return err

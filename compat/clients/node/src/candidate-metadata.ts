@@ -8,6 +8,7 @@ import { pythonProbe } from "./candidate-opportunities.ts";
 import { sfAs } from "./candidate-permissions.ts";
 import { metadataJsforce } from "./candidate-metadata-jsforce.ts";
 import { validationRuleFlows } from "./candidate-validation-rules-steps.ts";
+import { orderFlows } from "./candidate-order-steps.ts";
 import { rollupFlows } from "./candidate-rollup-steps.ts";
 import { flowFlows } from "./candidate-flow-steps.ts";
 import {
@@ -263,6 +264,7 @@ export async function metadataFlows(c: GateContext, o: Options) {
   await rollupFlows(c, o);
   // flows/* (Plan 66) run after the roll-ups.
   await flowFlows(c, o);
+  await orderFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();

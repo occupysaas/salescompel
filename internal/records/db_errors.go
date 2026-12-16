@@ -49,7 +49,8 @@ func dbErrorFor(err error, op string) error {
 // dbErrorPreserve keeps an APIError and maps any other storage failure.
 func dbErrorPreserve(err error) error {
 	var api *APIError
-	if errors.As(err, &api) {
+	var limit *LimitError
+	if errors.As(err, &limit) || errors.As(err, &api) {
 		return err
 	}
 	return dbError(err)

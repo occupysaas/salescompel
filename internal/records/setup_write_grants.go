@@ -24,7 +24,7 @@ func (w setupWriter) permissionSet(op, id string, data map[string]any) (string, 
 		if err := w.uniqueSetName(data, ""); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, "PermissionSet", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "PermissionSet", data, "", nil)
 	case "update":
 		if err := Validate(w.p, "PermissionSet", data, false); err != nil {
 			return "", err
@@ -32,7 +32,7 @@ func (w setupWriter) permissionSet(op, id string, data map[string]any) (string, 
 		if err := w.uniqueSetName(data, id); err != nil {
 			return "", err
 		}
-		return id, updateRecord(w.ctx, w.db, w.p, "PermissionSet", id, data, nil)
+		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "PermissionSet", id, data, nil)
 	}
 	var owned bool
 	if err := w.db.QueryRow(w.ctx, "SELECT is_owned_by_profile FROM sc_setup.permission_sets WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&owned); err != nil {
@@ -92,7 +92,7 @@ func (w setupWriter) objectPermissions(op, id string, data map[string]any) (stri
 		if err = w.duplicate("SELECT id FROM sc_setup.object_permissions WHERE tenant_id=$1 AND parent_id=$2 AND sobject_type=$3", parent, o.Name); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, "ObjectPermissions", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectPermissions", data, "", nil)
 	case "update":
 		if err := Validate(w.p, "ObjectPermissions", data, false); err != nil {
 			return "", err
@@ -106,7 +106,7 @@ func (w setupWriter) objectPermissions(op, id string, data map[string]any) (stri
 		if err = policy.ValidateObjectGrant(objectGrant(data, current)); err != nil {
 			return "", err
 		}
-		return id, updateRecord(w.ctx, w.db, w.p, "ObjectPermissions", id, data, nil)
+		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectPermissions", id, data, nil)
 	}
 	return id, removeRecord(w.ctx, w.db, w.p, "ObjectPermissions", id)
 }
@@ -142,7 +142,7 @@ func (w setupWriter) fieldPermissions(op, id string, data map[string]any) (strin
 		if err = w.duplicate("SELECT id FROM sc_setup.field_permissions WHERE tenant_id=$1 AND parent_id=$2 AND field=$3", parent, name); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, "FieldPermissions", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "FieldPermissions", data, "", nil)
 	case "update":
 		if err := Validate(w.p, "FieldPermissions", data, false); err != nil {
 			return "", err
@@ -165,7 +165,7 @@ func (w setupWriter) fieldPermissions(op, id string, data map[string]any) (strin
 		if err = checkFieldGrant(a, f, false); err != nil {
 			return "", err
 		}
-		return id, updateRecord(w.ctx, w.db, w.p, "FieldPermissions", id, data, nil)
+		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "FieldPermissions", id, data, nil)
 	}
 	return id, removeRecord(w.ctx, w.db, w.p, "FieldPermissions", id)
 }
@@ -234,7 +234,7 @@ func (w setupWriter) assignment(op, id string, data map[string]any) (string, err
 		if err = w.duplicate("SELECT id FROM sc_setup.permission_set_assignments WHERE tenant_id=$1 AND assignee_id=$2 AND permission_set_id=$3", assignee, set); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, "PermissionSetAssignment", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "PermissionSetAssignment", data, "", nil)
 	}
 	err := w.db.QueryRow(w.ctx, `SELECT s.is_owned_by_profile FROM sc_setup.permission_set_assignments a
 		JOIN sc_setup.permission_sets s ON s.tenant_id=a.tenant_id AND s.id=a.permission_set_id

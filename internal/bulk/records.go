@@ -31,6 +31,7 @@ type Records interface {
 // RecordOps are the record writes and reads one job row or query runs. An
 // error the caller caused is a *contract.APIError below 500.
 type RecordOps interface {
+	EndChunk(ctx context.Context) error
 	Create(ctx context.Context, object string, data map[string]any) (string, error)
 	Update(ctx context.Context, object, id string, data map[string]any) error
 	Delete(ctx context.Context, object, id string) error

@@ -17,7 +17,8 @@ import (
 // the live tables (design, "Undelete"): parents are checked first, rows go
 // back parents first by column name, cleared lookups are set back, search is
 // reindexed and the undelete hooks rerun the invariants.
-func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error {
+func (s *undeleteState) restoreRoot(ctx context.Context) error {
+	db, p, r := s.db, s.p, s.row
 	roots, links := []string{r.id}, r.links
 	pair, pairLinks, err := pairedRoot(ctx, db, p, r.o.Name, r.id)
 	if err != nil {
@@ -74,7 +75,8 @@ func restoreRoot(ctx context.Context, db database, p Principal, r binRow) error 
 			}
 		}
 	}
-	return runUndeletes(ctx, db, p, &restoreState{set: set, links: applied})
+	s.restored = restoreState{set: set, links: applied}
+	return nil
 }
 
 // binRows lists the bin rows of roots, by object, in one statement.

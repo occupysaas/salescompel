@@ -46,11 +46,11 @@ func writeLineMirror(ctx context.Context, db database, p Principal, target, pare
 		}
 	}
 	if paired != "" {
-		return update(ctx, db, p, target, paired, data)
+		return updateWithMask(ctx, db, p, maskQuoteSync, target, paired, data)
 	}
 	data[parentField] = parent
 	data["PricebookEntryId"] = row["PricebookEntryId"]
-	id, err := create(ctx, db, p, target, data)
+	id, err := createWithMask(ctx, db, p, maskQuoteSync, target, data)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func mirrorQuoteLine(ctx context.Context, db database, p Principal, id string, r
 		if paired == "" {
 			return nil
 		}
-		if err := deleteRecord(context.WithValue(ctx, mirroringKey{}, mirrorValues{}), db, p, "OpportunityLineItem", paired); err != nil {
+		if err := deleteRecordWithMask(context.WithValue(ctx, mirroringKey{}, mirrorValues{}), db, p, maskQuoteSync, "OpportunityLineItem", paired); err != nil {
 			return err
 		}
 	} else if err := writeLineMirror(ctx, db, p, "OpportunityLineItem", opportunity, paired, id, row); err != nil {
@@ -101,7 +101,7 @@ func mirrorOpportunityLine(ctx context.Context, db database, p Principal, id, op
 		if paired == "" {
 			return nil
 		}
-		if err := deleteRecord(context.WithValue(ctx, mirroringKey{}, mirrorValues{}), db, p, "QuoteLineItem", paired); err != nil {
+		if err := deleteRecordWithMask(context.WithValue(ctx, mirroringKey{}, mirrorValues{}), db, p, maskQuoteSync, "QuoteLineItem", paired); err != nil {
 			return err
 		}
 	} else if err := writeLineMirror(ctx, db, p, "QuoteLineItem", quote, paired, id, row); err != nil {

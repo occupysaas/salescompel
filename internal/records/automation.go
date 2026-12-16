@@ -1,0 +1,132 @@
+package records
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/policy"
+	"salescompel/internal/soql"
+)
+
+// Automation runs slot operations in the current transaction and save unit.
+type Automation struct {
+	db        database
+	principal Principal
+	unit      *saveContext
+}
+
+type automationCallerKey struct{}
+
+func (a *Automation) caller(mode SaveMode) (Principal, error) {
+	p := a.principal
+	switch mode {
+	case ModeUser:
+		return p, nil
+	case ModeSystem:
+		sys := p.Perms.System()
+		sys.ModifyAllData = true
+		p.Perms = policy.Union(policy.PermissionSet{System: sys})
+	default:
+		return Principal{}, fmt.Errorf("unknown save mode %d", mode)
+	}
+	return p, nil
+}
+
+func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soql.Result, error) {
+	p, err := a.caller(mode)
+	if err != nil {
+		return soql.Result{}, err
+	}
+	if err = a.unit.countQuery(0); err != nil {
+		return soql.Result{}, err
+	}
+	db, ok := a.db.(pgx.Tx)
+	if !ok {
+		return soql.Result{}, fmt.Errorf("automation query requires a record transaction")
+	}
+	execution, err := policy.ForAPI(p, "65.0")
+	if err != nil {
+		return soql.Result{}, err
+	}
+	tx := Bind(db, execution, *p.Catalog)
+	result, err := tx.Query(ctx, text, soql.Options{MaxResultRows: maxQueryRows - a.unit.queryRows + 1})
+	if err != nil {
+		return soql.Result{}, err
+	}
+	rows := result.TotalSize
+	for _, record := range result.Records {
+		for _, value := range record {
+			if child, ok := value.(map[string]any); ok {
+				if children, ok := child["records"].([]map[string]any); ok {
+					rows += len(children)
+				}
+			}
+		}
+	}
+	if err = a.unit.countQueryRows(rows); err != nil {
+		return soql.Result{}, err
+	}
+	return result, nil
+}
+
+func (a *Automation) Save(ctx context.Context, mode SaveMode, object, id string, data map[string]any) (string, error) {
+	op := "update"
+	if id == "" {
+		op = "create"
+	}
+	return a.write(ctx, mode, op, object, id, data)
+}
+func (a *Automation) Delete(ctx context.Context, mode SaveMode, object, id string) error {
+	_, err := a.write(ctx, mode, "delete", object, id, nil)
+	return err
+}
+
+func (a *Automation) write(ctx context.Context, mode SaveMode, op, object, id string, data map[string]any) (string, error) {
+	p, err := a.caller(mode)
+	if err != nil {
+		return "", err
+	}
+	if err = a.unit.countDML(1); err != nil {
+		return "", err
+	}
+	leave, err := a.unit.enter()
+	if err != nil {
+		return "", err
+	}
+	defer leave()
+	ctx = context.WithValue(ctx, saveContextKey{}, a.unit)
+	ctx = context.WithValue(ctx, automationCallerKey{}, a.principal)
+	ctx = context.WithValue(ctx, withoutRulesKey{}, false)
+	ctx = context.WithValue(ctx, systemWriteKey{}, false)
+	s := newSaveState(a.db, p, op, object, id, data, maskFull)
+	s.mode = mode
+	s.ctx = ctx
+	d := deleteState{saveState: s}
+	if mode == ModeSystem {
+		o, err := p.Catalog.Object(object)
+		if err != nil {
+			return "", err
+		}
+		if op == "delete" {
+			err = d.initializeDelete(ctx, o)
+		} else {
+			err = s.initializeWrite(ctx, o)
+		}
+		if err != nil || s.setup {
+			return s.resultID, err
+		}
+		ctx = s.ctx
+	}
+	if op == "delete" {
+		err := runStageSequence(ctx, s, DeleteStages, d.runStage)
+		if !d.checked {
+			err = deletedTarget(ctx, a.db, p, object, id, err)
+		}
+		return "", err
+	}
+	return s.run(ctx)
+}
+
+// EnteredAfterSave reports how often this record reached the after-save stages.
+func (a *Automation) EnteredAfterSave(id string) int { return a.unit.entries[id] }

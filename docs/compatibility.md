@@ -231,6 +231,21 @@ restrictions are the exception, and the first item below.
 
 ## What works
 
+Since Plan 65, a detail write can fail on its master's validation rule
+(G63-08 closed). Saves prepare the row, run before-save slots and system
+hooks, validate, check duplicates, store the row, then run after-save
+hooks and automation slots before roll-ups and sharing. Each changed
+master saves once per chunk against its final total. In partial-success
+Collections, each row that changed a failing master receives its error.
+Data loads defer roll-ups and skip the master save.
+
+Automation explicitly selects user or system mode. User mode checks access
+and sharing, and both modes enforce validation rules. Only automation work
+counts toward the limits of 100 queries, 50,000 query rows, 150 DML
+statements and 10,000 DML rows per unit. Nested saves have a depth limit
+of 16. A limit error rolls back the transaction unit or bulk chunk.
+[Order of execution, chunk boundaries and evidence](compat/plan-65-order-of-execution.md).
+
 - **Sign-in and clients:** OAuth web server, JWT bearer, client credentials
   and refresh flows, for unmodified `sf`, JSforce and simple-salesforce
   ([record](compat/plan-26-oauth-login.md)).

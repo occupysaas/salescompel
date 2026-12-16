@@ -352,6 +352,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "flows/versions-roundtrip",
     "flows/active-warning",
     "flows/views",
+    "order/master-rule",
     "import/dry-run-fixtures",
     "import/dry-run-read-only",
     "import/extract-salescompel",
