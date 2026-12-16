@@ -179,9 +179,15 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 
 func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run func(context.Context, Stage) error) error {
 	s.ctx = transactionContext(ctx, s.db)
+	if unit(s.ctx) == nil {
+		s.ctx = BeginUnit(s.ctx)
+	}
 	for i, st := range stages {
-		if !s.mask[st] {
+		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
+		}
+		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") {
+			unit(s.ctx).entered(s.id)
 		}
 		if stageObserved != nil {
 			stageObserved(s.ctx, st, s)

@@ -18,7 +18,6 @@ type SlotRow interface {
 	Set(field string, value any) error
 }
 
-type Automation struct{}
 type SlotFunc func(context.Context, *Automation, SlotRow) error
 
 type slotKey struct {
@@ -147,9 +146,17 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 	}
 	row := &slotRow{s: s, writable: s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
 	defer func() { row.writable = false }()
+	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
+	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
+		a.principal = caller
+	}
 	for _, group := range [][]SlotFunc{specific, all} {
 		for _, fn := range group {
-			if err := fn(ctx, &Automation{}, row); err != nil {
+			err := fn(ctx, a, row)
+			if a.unit.limit != nil {
+				return a.unit.limit
+			}
+			if err != nil {
 				return err
 			}
 		}

@@ -40,11 +40,16 @@ func (s *deleteState) runStage(ctx context.Context, st Stage) error {
 }
 
 func (s *deleteState) deleteAccess(ctx context.Context) error {
-	db, p, id := s.db, s.p, s.id
-	o, err := writeAccess(p, s.object, "delete", nil)
+	o, err := writeAccess(s.p, s.object, "delete", nil)
 	if err != nil {
 		return err
 	}
+	return s.initializeDelete(ctx, o)
+}
+
+func (s *deleteState) initializeDelete(ctx context.Context, o Object) error {
+	db, p, id := s.db, s.p, s.id
+	var err error
 	s.o, s.object = o, o.Name
 	if metadata.IsSetupObject(o.Name) {
 		s.setup = true

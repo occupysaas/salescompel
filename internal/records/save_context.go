@@ -38,6 +38,7 @@ type saveContext struct {
 	postCommitChecks []func() error
 	row              int
 	masters          map[masterKey]queuedMaster
+	limit            *LimitError
 	queries          int
 	queryRows        int
 	dmlStatements    int
@@ -57,32 +58,42 @@ func unit(ctx context.Context) *saveContext {
 }
 
 func (u *saveContext) countQuery(rows int) error {
-	u.queries++
-	u.queryRows += rows
-	if u.queries > maxQueries {
-		return &LimitError{Message: fmt.Sprintf("Too many SOQL queries: %d", u.queries)}
+	if u.limit != nil {
+		return u.limit
 	}
+	u.queries++
+	if u.queries > maxQueries {
+		return u.failLimit(fmt.Sprintf("Too many SOQL queries: %d", u.queries))
+	}
+	return u.countQueryRows(rows)
+}
+
+func (u *saveContext) countQueryRows(rows int) error {
+	u.queryRows += rows
 	if u.queryRows > maxQueryRows {
-		return &LimitError{Message: fmt.Sprintf("Too many query rows: %d", u.queryRows)}
+		return u.failLimit(fmt.Sprintf("Too many query rows: %d", u.queryRows))
 	}
 	return nil
 }
 
 func (u *saveContext) countDML(rows int) error {
+	if u.limit != nil {
+		return u.limit
+	}
 	u.dmlStatements++
 	u.dmlRows += rows
 	if u.dmlStatements > maxDMLStatements {
-		return &LimitError{Message: fmt.Sprintf("Too many DML statements: %d", u.dmlStatements)}
+		return u.failLimit(fmt.Sprintf("Too many DML statements: %d", u.dmlStatements))
 	}
 	if u.dmlRows > maxDMLRows {
-		return &LimitError{Message: fmt.Sprintf("Too many DML rows: %d", u.dmlRows)}
+		return u.failLimit(fmt.Sprintf("Too many DML rows: %d", u.dmlRows))
 	}
 	return nil
 }
 
 func (u *saveContext) enter() (leave func(), err error) {
 	if u.depth >= maxSaveDepth {
-		return nil, &LimitError{Message: "maximum trigger depth exceeded"}
+		return nil, u.failLimit("maximum trigger depth exceeded")
 	}
 	u.depth++
 	return func() { u.depth-- }, nil
@@ -93,7 +104,15 @@ func (u *saveContext) entered(id string) int {
 	return u.entries[id]
 }
 
+func (u *saveContext) failLimit(msg string) error {
+	if u.limit == nil {
+		u.limit = &LimitError{Message: msg}
+	}
+	return u.limit
+}
+
 func (u *saveContext) resetChunk() {
+	u.limit = nil
 	u.row = 0
 	u.masters = nil
 	u.queries = 0

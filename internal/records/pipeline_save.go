@@ -16,6 +16,11 @@ func (s *saveState) access(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	return s.initializeWrite(ctx, o)
+}
+
+func (s *saveState) initializeWrite(ctx context.Context, o Object) error {
+	var err error
 	s.o, s.object = o, o.Name
 	s.hook = hooks[o.Name]
 	if metadata.IsSetupObject(o.Name) {

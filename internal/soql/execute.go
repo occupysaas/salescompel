@@ -23,10 +23,13 @@ type Result struct {
 
 // Options controls query execution.
 type Options struct {
-	RestrictSQL *Statement // trusted server-built membership SELECT; never populated from SOQL or API input
-	RestrictIDs []string   // nil means no restriction
-	BatchSize   int
-	Now         Clock
+	// MaxResultRows fetches one bounded result without creating a REST locator.
+	// Automation includes one overflow row to detect its governor limit.
+	MaxResultRows int
+	RestrictSQL   *Statement // trusted server-built membership SELECT; never populated from SOQL or API input
+	RestrictIDs   []string   // nil means no restriction
+	BatchSize     int
+	Now           Clock
 	// User owns any locator the first page stores.
 	User string
 	// IncludeDeleted reads live and recycle-bin rows (queryAll).
@@ -98,6 +101,18 @@ func executePlan(ctx context.Context, tx pgx.Tx, bound *Bound, plan *Plan, opt O
 	}
 	if bound.Aggregate {
 		return executeAggregate(ctx, tx, bound, plan)
+	}
+	if opt.MaxResultRows > 0 {
+		limit := opt.MaxResultRows
+		if bound.Limit != nil && *bound.Limit < limit {
+			limit = *bound.Limit
+		}
+		plan.Stmt.Args[plan.LimitArg] = limit
+		records, viewed, err := runViewRows(ctx, tx, bound, plan)
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{TotalSize: len(records), Done: true, Records: records, ViewedIDs: viewed, ViewedObjectID: bound.Object.ID}, nil
 	}
 	if bound.Offset != nil {
 		// page-01 forbids a locator for OFFSET queries: one page, no paging.

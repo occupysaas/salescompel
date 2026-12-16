@@ -201,3 +201,23 @@ func TestBulkChunkLimit(t *testing.T) {
 	}
 	f.lines(a, 1)
 }
+
+func TestBulkChunkResetsLimits(t *testing.T) {
+	f := newChunkFixture(t)
+	id := f.master("A")
+	rows, queries := 0, 0
+	records.RegisterSlot(records.StageAfterSaveFlows, "Detail__c", func(ctx context.Context, a *records.Automation, row records.SlotRow) error {
+		rows++
+		if rows%2 == 0 {
+			return nil
+		}
+		queries++
+		_, err := a.Query(ctx, records.ModeUser, "SELECT Id FROM Master__c LIMIT 1")
+		return err
+	})
+	j := f.ingest(strings.Repeat("good,"+id+"\n", 401))
+	if rows != 401 || queries != 201 || j.RecordsProcessed != 401 || j.RecordsFailed != 0 {
+		t.Fatal(rows, queries, j)
+	}
+	f.lines(id, 401)
+}

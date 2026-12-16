@@ -177,3 +177,50 @@ func TestRESTLimitError(t *testing.T) {
 		t.Fatal(body)
 	}
 }
+
+func TestLimitErrorWire(t *testing.T) {
+	c := newColl(t)
+	t.Cleanup(records.ObserveStagesForTest(nil))
+	const msg = "Too many SOQL queries: 101"
+	records.RegisterSlot(records.StageBeforeTriggers, "Account", func(ctx context.Context, a *records.Automation, _ records.SlotRow) error {
+		for range 101 {
+			if _, err := a.Query(ctx, records.ModeUser, "SELECT Id FROM Account LIMIT 1"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	code, body := c.call("POST", "sobjects/Account", `{"Name":"limit test"}`)
+	wantFailure(t, "REST limit", code, body, 400, "LIMIT_EXCEEDED")
+	item := body.([]any)[0].(map[string]any)
+	fields, ok := item["fields"].([]any)
+	if item["message"] != msg || !ok || len(fields) != 0 {
+		t.Fatal(body)
+	}
+}
+
+func TestGraphUnitsIndependent(t *testing.T) {
+	f := newRollupHTTP(t)
+	t.Cleanup(records.ObserveStagesForTest(nil))
+	calls := 0
+	records.RegisterSlot(records.StageAfterSaveFlows, "Rm__c", func(ctx context.Context, a *records.Automation, row records.SlotRow) error {
+		for range 100 {
+			_, err := a.Query(ctx, records.ModeUser, "SELECT Id FROM Rm__c LIMIT 1")
+			if err != nil {
+				return err
+			}
+			calls++
+		}
+		return nil
+	})
+	sub := `{"method":"POST","url":"/services/data/v65.0/sobjects/Rm__c","referenceId":"r","body":{"Name":"A"}}`
+	code, out := f.do("POST", "composite/graph", fmt.Sprintf(`{"graphs":[{"graphId":"one","compositeRequest":[%s]},{"graphId":"two","compositeRequest":[%s]}]}`, sub, sub), false)
+	if code != 200 || calls != 200 {
+		t.Fatal(code, calls, out)
+	}
+	for _, g := range out.(map[string]any)["graphs"].([]any) {
+		if g.(map[string]any)["isSuccessful"] != true {
+			t.Fatal(g)
+		}
+	}
+}
