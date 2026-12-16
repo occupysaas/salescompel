@@ -26,6 +26,7 @@ no access to the reference org (G61-01).
 | S8, Help, "Default Field Values" | A default is a value or formula applied when a record is created, shown on the edit page before the user saves, and the user can change it. Defaults can't reference other fields of the record. |
 | S9, Help, "Default Field Value Considerations" | Defaults apply on create only. A Checkbox default is checked or unchecked. A picklist default formula falls back to the value list's default when its result is not a valid value. Fields hidden by field-level security stay available to the default formula. Lead conversion does not execute default values. |
 | S10, Help, "Global Variables" | Lists `$User`, `$Profile`, `$UserRole`, `$Organization`, `$System.OriginDateTime`, `$Setup`, `$Label`, `$Permission`, `$Api` and `$ObjectType`, and the contexts where each is available. `$User` describes the running user. |
+| S11, SOAP API Developer Guide, DescribeSObjectResult, Field | `defaultedOnCreate` (boolean) says whether the field is defaulted when created: the platform assigns a value when the `create()` call does not pass one. `defaultValueFormula` (string) holds the default specified for the field; when none is specified, the property is not returned. |
 
 ## Decisions
 
@@ -48,7 +49,7 @@ no access to the reference org (G61-01).
 | D64-15 | Where | Every create path (REST, Collections, Composite, Bulk, the app). Not setup objects, system writes or the data load. | documented (S9: lead conversion runs none) for the load by analogy; assumed (G64-15) |
 | D64-16 | Field-level security | A hidden field is still available to the formula, and the target field is set even when the user can't edit it. | documented (S9) for hidden fields; the target assumed (G64-07) |
 | D64-17 | Result | A runtime error, a Text result longer than the field, or an Email or URL result the field would refuse leaves the field blank. A picklist result that is not an active value falls back to the value list's default, else blank. A Percent default stores the number the formula yields. | documented (S9) for the picklist fallback; the rest assumed (G64-08, G64-04) |
-| D64-18 | Describe | `defaultValueFormula` holds the formula text and `defaultedOnCreate` is true; other fields omit `defaultValueFormula`, as D61-03 omits `calculatedFormula`. | assumed until the SOAP describe page is read (G64-01) |
+| D64-18 | Describe | `defaultValueFormula` holds the formula text and `defaultedOnCreate` is true; other fields omit `defaultValueFormula`, as D61-03 omits `calculatedFormula`. | documented (S11) |
 | D64-19 | The app | The new-record form pre-fills the caller's defaults from `GET candidate/sobjects/{object}/defaultValues`; the user can change or clear them, and a cleared value is saved as null. | documented (S8) for the pre-fill |
 | D64-20 | Dry run | A default the engine accepts is supported; one refused for an out-of-scope feature is `formula-not-live`, a blocker. | design, as D61-12 |
 
@@ -56,7 +57,7 @@ no access to the reference org (G61-01).
 
 | ID | Gap | What would settle it |
 |---|---|---|
-| G64-01 | The describe properties of a default (D64-18). The SOAP API describe page refused an automated read on 2026-12-16 and was not yet read in a browser. | Reading the DescribeSObjectResult Field section. |
+| G64-01 | Closed: the describe properties of a default (D64-18) were read in a browser on 2026-12-16 (S11). | Settled. |
 | G64-02 | REGEX accepts a subset of Java's syntax, bounded at save. | An org run of the refused constructs. |
 | G64-03 | The exact text HYPERLINK and IMAGE return over the API. | An org read of such a formula field. |
 | G64-04 | A Percent default stores the number the formula yields, as a client's value is stored. | An org run. |
@@ -80,3 +81,5 @@ Salesforce Help pages, read in a browser on 2026-12-16 (article ids as noted the
 S1–S7 `platform.customize_functions_<name>` (vlookup, regex, includes, hyperlink, image,
 currencyrate, distance); S8 `fields_about_default_field_values`; S9
 `fields_default_field_value_considerations`; S10 `dev_understanding_global_variables`.
+S11 SOAP API Developer Guide, read in a browser on 2026-12-16:
+`developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_calls_describesobjects_describesobjectresult.htm`.

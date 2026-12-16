@@ -56,10 +56,10 @@
 - Create: `docs/compat/plan-64-formula-functions-defaults.md`
 - Create: `openspec/changes/plan-64-formula-functions-defaults/{proposal.md,tasks.md,specs/formula-functions-defaults/spec.md}`
 
-- [ ] **Step 1:** Write the record in the shape of `docs/compat/plan-61-formula-fields.md`: sources S1–S10 (the Help pages the spec names, read 2026-12-16, with their help ids), decisions D64-01… (one per spec section: contexts, each global, each function, default types, storage, when, where, order, result, describe, app, dry run), gaps G64-01… The spec already names G64-03 (markup format), G64-05 (VLOOKUP order), G64-06 (explicit null), G64-07 (non-editable target), G64-08 (runtime error blank), G64-09 (inactive currency rate), G64-10 (reconcile), G64-11 (unconfirmed context cells); add the out-of-scope items (GEOLOCATION/DISTANCE, TIMEVALUE/Time defaults, `$Setup`, `$Label`, `$Permission`, `$Api`, relationship paths below a global) as gaps with their reason. Mark each claim `documented` or `assumed`.
-- [ ] **Step 2:** Confirm from the SOAP describe page (S1 of Plan 61) that `defaultValueFormula` and `defaultedOnCreate` are the describe properties; record the result as D64 with its source.
-- [ ] **Step 3:** OpenSpec change: proposal (why, what, out), tasks (this plan's 12 tasks), and a spec of requirements with scenarios that mirror the Review Focus items.
-- [ ] **Step 4:** Commit: `docs(plan-64): record and OpenSpec change`.
+- [x] **Step 1:** Write the record in the shape of `docs/compat/plan-61-formula-fields.md`: sources S1–S10 (the Help pages the spec names, read 2026-12-16, with their help ids), decisions D64-01… (one per spec section: contexts, each global, each function, default types, storage, when, where, order, result, describe, app, dry run), gaps G64-01… The spec already names G64-03 (markup format), G64-05 (VLOOKUP order), G64-06 (explicit null), G64-07 (non-editable target), G64-08 (runtime error blank), G64-09 (inactive currency rate), G64-10 (reconcile), G64-11 (unconfirmed context cells); add the out-of-scope items (GEOLOCATION/DISTANCE, TIMEVALUE/Time defaults, `$Setup`, `$Label`, `$Permission`, `$Api`, relationship paths below a global) as gaps with their reason. Mark each claim `documented` or `assumed`.
+- [x] **Step 2:** Confirm from the SOAP describe page (S1 of Plan 61) that `defaultValueFormula` and `defaultedOnCreate` are the describe properties; record the result as D64 with its source.
+- [x] **Step 3:** OpenSpec change: proposal (why, what, out), tasks (this plan's 12 tasks), and a spec of requirements with scenarios that mirror the Review Focus items.
+- [x] **Step 4:** Commit: `docs(plan-64): record and OpenSpec change`.
 
 ### Task 2: Engine — globals, default context, function contexts
 

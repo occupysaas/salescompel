@@ -1,6 +1,6 @@
 # Plan 64 tasks
 
-- [ ] 1. Compatibility record and OpenSpec change (the describe page is still to read, G64-01)
+- [x] 1. Compatibility record and OpenSpec change
 - [ ] 2. Engine: globals, default context, function contexts
 - [ ] 3. Engine: INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
 - [ ] 4. Engine: VLOOKUP
