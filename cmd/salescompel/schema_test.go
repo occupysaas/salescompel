@@ -56,6 +56,21 @@ func TestSchemaFieldFlags(t *testing.T) {
 	}
 }
 
+func TestSchemaDefaultFormula(t *testing.T) {
+	req, err := parseSchemaArgs("field", []string{"--tenant", "t", "--object", "O__c", "--name", "When__c", "--label", "When", "--type", "Date", "--default-formula", "TODAY()+7"})
+	if err != nil || req.Field.DefaultFormula == nil || *req.Field.DefaultFormula != "TODAY()+7" || req.Field.Default != nil {
+		t.Fatalf("flag: %v %#v", err, req.Field)
+	}
+	path := filepath.Join(t.TempDir(), "when.json")
+	if err := os.WriteFile(path, []byte(`{"name":"When__c","label":"When","type":"Date","defaultFormula":"TODAY()"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req, err = parseSchemaArgs("field", []string{"--tenant", "t", "--object", "O__c", "--definition", path})
+	if err != nil || req.Stored != nil || req.Field.DefaultFormula == nil || *req.Field.DefaultFormula != "TODAY()" {
+		t.Fatalf("definition: %v %#v", err, req.Field)
+	}
+}
+
 func TestSchemaDefinitionFile(t *testing.T) {
 	dir := t.TempDir()
 	active := filepath.Join(dir, "active.json")

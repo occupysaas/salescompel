@@ -52,10 +52,16 @@ func Complete(f Field) Field {
 	f.Groupable = k.Filterable() && !k.Numeric() && k != fieldtype.DateTime && k != fieldtype.TextArea
 	f.CascadeDelete = k.Reference() && f.Options.DeleteBehavior == "Cascade"
 	f.RestrictedDelete = k.Reference() && f.Options.DeleteBehavior == "Restrict"
-	// AuditFields mark the server-set audit fields defaulted on create
-	// (D30-07); completing them again keeps that.
-	f.DefaultedOnCreate = k == fieldtype.Checkbox || k == fieldtype.AutoNumber || f.DefaultValue != nil || f.DefaultedOnCreate && IsAuditField(f.Name) && !f.Createable
+	f.DefaultedOnCreate = defaultedOnCreate(f)
 	return f
+}
+
+// defaultedOnCreate derives describe's defaultedOnCreate. AuditFields mark
+// the server-set audit fields defaulted on create (D30-07); completing them
+// again keeps that.
+func defaultedOnCreate(f Field) bool {
+	k := f.Options.Kind
+	return k == fieldtype.Checkbox || k == fieldtype.AutoNumber || f.DefaultValue != nil || f.DefaultValueFormula != nil || f.DefaultedOnCreate && IsAuditField(f.Name) && !f.Createable
 }
 
 // EncodeDefinition writes the persisted definition shape.

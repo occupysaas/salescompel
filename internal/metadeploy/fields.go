@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/fieldtype"
+	"salescompel/internal/formula"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 func integer(n *mdapi.Node, k string) int { i, _ := strconv.Atoi(n.Value(k)); return i }
@@ -58,8 +60,15 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
 	}
 	in := metadata.FieldInput{Object: o.Name, Name: name, Label: n.Value("label"), Type: kind, Length: integer(n, "length"), Precision: integer(n, "precision"), Scale: integer(n, "scale"), VisibleLines: integer(n, "visibleLines"), Required: n.Value("required") == "true", ReferenceTo: n.Value("referenceTo"), ChildRelationshipName: n.Value("relationshipName"), DisplayFormat: n.Value("displayFormat"), StartingNumber: int64(integer(n, "startingNumber")), DeleteBehavior: n.Value("deleteConstraint"), Reparentable: n.Value("reparentableMasterDetail") == "true", ExternalID: n.Value("externalId") == "true", Unique: n.Value("unique") == "true"}
+	// defaultValue is a formula on every type but Checkbox; a picklist marks
+	// its default value on the value set.
 	if d := n.Child("defaultValue"); d != nil {
-		in.Default = &d.Text
+		text := d.Text
+		if k == fieldtype.Checkbox {
+			in.Default = &text
+		} else {
+			in.DefaultFormula = &text
+		}
 	}
 	if vs != nil {
 		in.Restricted = vs.Value("restricted") == "true"
@@ -104,13 +113,20 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 	if err := metadata.GuardRollupReference(s.Snapshot, o.Name, f); err != nil {
 		return failure(c, err.Error())
 	}
+	var messages []mdapi.DeployMessage
+	if f.DefaultValueFormula != nil {
+		var refused string
+		if messages, refused = checkDefault(s, c, o.Name, f, true); refused != "" {
+			return failure(c, refused)
+		}
+	}
 	for i := range s.Objects {
 		if s.Objects[i].Name == o.Name {
 			s.Objects[i].Fields = append(s.Objects[i].Fields, f)
 			break
 		}
 	}
-	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+	return messages, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		_, err := metadata.CreateFieldTx(ctx, tx, s.Tenant, in)
 		return err == nil, err == nil, err
 	}}
@@ -149,7 +165,31 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 	if bad != "" {
 		return failure(c, "SalesCompel cannot change "+bad+" on an existing field yet")
 	}
-	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+	// A field that can carry a default formula takes the node's: none drops it.
+	defaults := metadata.DefaultFormulaKind(f.Kind())
+	wanted := in.DefaultFormula
+	if wanted != nil && !defaults && f.Kind() != fieldtype.Checkbox {
+		return failure(c, "default formula does not apply to "+string(f.Kind()))
+	}
+	if wanted != nil && defaults && (!strings.HasSuffix(f.Name, "__c") || !f.Createable) {
+		return failure(c, "default formula applies only to custom fields that can be created")
+	}
+	differs := false
+	if defaults {
+		old := f.DefaultValueFormula
+		differs = (wanted == nil) != (old == nil) || wanted != nil && *wanted != *old
+	}
+	var messages []mdapi.DeployMessage
+	if defaults && wanted != nil {
+		next := f
+		next.DefaultValueFormula = wanted
+		var refused string
+		// An unchanged default that is still refused only reports why.
+		if messages, refused = checkDefault(s, c, in.Object, next, differs); refused != "" {
+			return failure(c, refused)
+		}
+	}
+	return messages, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		changed := false
 		var err error
 		if in.Label != "" {
@@ -158,6 +198,13 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 		if err != nil {
 			return false, false, err
 		}
+		if differs {
+			updated, err := metadata.UpdateFieldDefaultFormulaTx(ctx, tx, s.Tenant, in.Object, in.Name, wanted)
+			if err != nil {
+				return false, false, err
+			}
+			changed = changed || updated
+		}
 		if len(in.Values) > 0 {
 			count, err := metadata.AddPicklistValuesTx(ctx, tx, s.Tenant, in.Object, in.Name, in.Values)
 			return changed || count > 0, false, err
@@ -165,6 +212,28 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 		return changed, false, nil
 	}}
 }
+
+const defaultStoredText = "The default value is stored by SalesCompel and returned on retrieve; not applied."
+
+// checkDefault compiles f's default-value formula. When strict, a problem
+// no later plan solves refuses the component with the formula error; any
+// other problem keeps the default stored, with the reason as an Info message.
+func checkDefault(s *Snapshot, c mdapi.Component, object string, f metadata.Field, strict bool) ([]mdapi.DeployMessage, string) {
+	_, problems := formula.CompileDefault(&s.Snapshot, object, f)
+	if len(problems) == 0 {
+		return nil, ""
+	}
+	for _, p := range problems {
+		if strict && !formula.DeferredField(p.Code) {
+			return nil, ruleProblemText(p)
+		}
+	}
+	m := message(c)
+	m.ProblemType = "Info"
+	m.Problem = defaultStoredText + " " + problems[0].Message
+	return []mdapi.DeployMessage{m}, ""
+}
+
 func storedField(ctx context.Context, s *Snapshot, c mdapi.Component, kind string) ([]mdapi.DeployMessage, *Step) {
 	n := c.Node
 	name := n.Value("fullName")

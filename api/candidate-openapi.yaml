@@ -15499,6 +15499,10 @@ components:
             - type: "null"
         defaultedOnCreate:
           type: boolean
+        defaultValueFormula:
+          description: "A default-value formula's source. Present only on a field that has one."
+          type: string
+          maxLength: 3900
         nameField:
           type: boolean
         compoundFieldName:

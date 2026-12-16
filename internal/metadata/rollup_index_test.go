@@ -63,7 +63,7 @@ func TestRollupIndexFoldsLikeObject(t *testing.T) {
 // TestRollupFieldInputMembers makes a new FieldInput member a decision:
 // buildRollup must refuse it by name or accept it on purpose.
 func TestRollupFieldInputMembers(t *testing.T) {
-	const known = 22 // Object, Name, Label, Type, Summary and the 17 refused members
+	const known = 23 // Object, Name, Label, Type, Summary and the 18 refused members
 	if n := reflect.TypeOf(FieldInput{}).NumField(); n != known {
 		t.Fatalf("FieldInput has %d members, not %d: classify the new member in buildRollup's refused list, then update this count", n, known)
 	}

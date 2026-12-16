@@ -171,6 +171,9 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	if e = GuardRollupReference(snapshot, o.Name, f); e != nil {
 		return f, e
 	}
+	if e = checkDefaultFormula(snapshot, o.Name, f); e != nil {
+		return f, e
+	}
 	col := pgx.Identifier{f.Column}.Sanitize()
 	// The bin column takes the bare type; NOT NULL, DEFAULT and the
 	// constraints stay on the live column.
