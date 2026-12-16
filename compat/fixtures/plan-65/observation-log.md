@@ -1679,4 +1679,53 @@ HTTP/1.1 400
   }
 ]
 
+### obs6c create bulk job (150 queries per chunk)
+POST /services/data/v66.0/jobs/ingest
+{"object":"Opportunity","operation":"insert","contentType":"CSV","lineEnding":"LF"}
+HTTP/1.1 200
+{
+  "id": "750i8000006BK3BAAW",
+  "operation": "insert",
+  "object": "Opportunity",
+  "createdById": "005i8000003LGCvAAO",
+  "createdDate": "2026-12-16T16:29:58.000+0000",
+  "systemModstamp": "2026-12-16T16:29:58.000+0000",
+  "state": "Open",
+  "concurrencyMode": "Parallel",
+  "contentType": "CSV",
+  "apiVersion": 66,
+  "contentUrl": "services/data/v66.0/jobs/ingest/750i8000006BK3BAAW/batches",
+  "lineEnding": "LF",
+  "columnDelimiter": "COMMA"
+}
+
+### obs6c close job
+PATCH /services/data/v66.0/jobs/ingest/750i8000006BK3BAAW
+{"state":"UploadComplete"}
+HTTP/1.1 200
+{
+  "id": "750i8000006BK3BAAW",
+  "operation": "insert",
+  "object": "Opportunity",
+  "createdById": "005i8000003LGCvAAO",
+  "createdDate": "2026-12-16T16:29:58.000+0000",
+  "systemModstamp": "2026-12-16T16:29:58.000+0000",
+  "state": "UploadComplete",
+  "concurrencyMode": "Parallel",
+  "contentType": "CSV",
+  "apiVersion": 66
+}
+
+### obs6c control REST loops=150
+POST /services/data/v66.0/sobjects/Opportunity
+{"Name":"P65 6c-rest","StageName":"Prospecting","CloseDate":"2027-01-31","AccountId":"001i800000DvVytAAF","P65Loops__c":150}
+HTTP/1.1 400
+[
+  {
+    "message": "We can't save this record because the “P65 Obs4 Query Loop” process failed. Give your Salesforce admin these details. CANNOT_EXECUTE_FLOW_TRIGGER: <b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature. Error ID: 1031698120-118335 (824709315)",
+    "errorCode": "LIMIT_EXCEEDED",
+    "fields": []
+  }
+]
+
 ```

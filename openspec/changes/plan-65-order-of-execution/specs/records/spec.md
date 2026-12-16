@@ -68,12 +68,17 @@ Each master whose aggregate changes SHALL save once at chunk end. A Collections 
 
 ### Requirement: Governor limits
 
-Automation SHALL be limited to 100 queries, 50,000 query rows, 150 DML statements and 10,000 DML rows per unit. A limit failure SHALL roll back the unit.
+Automation SHALL be limited to 100 queries (200 in a Bulk API chunk), 50,000 query rows, 150 DML statements and 10,000 DML rows per unit. A limit failure SHALL roll back the unit.
 
 #### Scenario: TestLimitFailsWholeUnit
 
 - **WHEN** automation exceeds a limit in a partial-success unit
 - **THEN** all rows in the unit fail, including earlier writes.
+
+#### Scenario: TestBulkQueryLimitIs200
+
+- **WHEN** automation in a Bulk chunk issues 200 queries, then 201
+- **THEN** 200 succeed and the 201st fails with LIMIT_EXCEEDED.
 
 ### Requirement: Re-entry
 

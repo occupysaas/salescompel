@@ -231,9 +231,9 @@ Data loads defer roll-ups and skip the master save.
 
 Automation explicitly selects user or system mode. User mode checks access
 and sharing, and both modes enforce validation rules. Only automation work
-counts toward the limits of 100 queries, 50,000 query rows, 150 DML
-statements and 10,000 DML rows per unit. Nested saves have a depth limit
-of 16. A limit error rolls back the transaction unit or bulk chunk.
+counts toward the limits of 100 queries (200 in a Bulk chunk), 50,000
+query rows, 150 DML statements and 10,000 DML rows per unit. Nested saves
+have a depth limit of 16. A limit error rolls back the transaction unit or bulk chunk.
 [Order of execution, chunk boundaries and evidence](compat/plan-65-order-of-execution.md).
 
 - **Sign-in and clients:** OAuth web server, JWT bearer, client credentials

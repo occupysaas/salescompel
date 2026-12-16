@@ -11,3 +11,4 @@
 - [x] 9. Meter automation queries and DML, enforce re-entry depth and map errors.
 - [x] 10. Register the master-rule acceptance step and publish the compatibility record and change documentation.
 - [x] 11. End a chunk after each Composite subrequest (observation 3g).
+- [x] 12. Allow 200 automation queries per Bulk chunk (S2, observed).
