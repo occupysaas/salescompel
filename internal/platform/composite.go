@@ -51,6 +51,9 @@ func refHalted() *APIError {
 // itemError returns the APIError for an item failure, or errStorage when err
 // is a storage failure. spec: cmp-01
 func itemError(ctx context.Context, err error) (*APIError, error) {
+	if isLimit(err) {
+		return nil, err
+	}
 	var api *APIError
 	if ctx.Err() != nil || !errors.As(err, &api) || api.Status >= 500 {
 		return nil, errStorage
@@ -78,7 +81,31 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 // runComposite runs prevalidated plans in one transaction. halted is true
 // exactly when an all-or-none failure rolled everything back. spec: cmp-02
 func runComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, bool, error) {
+	failures := newCompositeRows(len(req.CompositeRequest))
+	for attempt := 1; ; attempt++ {
+		out, halted, err := runCompositeAttempt(ctx, s, p, req, plans, begin, failures)
+		var chunk *records.ChunkError
+		if !errors.As(err, &chunk) {
+			return out, halted, err
+		}
+		previous := len(failures.skip)
+		for _, failure := range chunk.Failures {
+			for _, i := range failure.Rows {
+				failures.skip[i] = failure.Err
+			}
+		}
+		if req.AllOrNone {
+			return failures.response(req, nil), true, nil
+		}
+		if attempt == 3 || len(failures.skip) == previous {
+			return CompositeResponse{}, false, compositeUnavailable()
+		}
+	}
+}
+
+func runCompositeAttempt(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error), rows *compositeRows) (CompositeResponse, bool, error) {
 	empty := CompositeResponse{}
+	ctx = records.BeginUnit(ctx)
 	tx, err := begin(ctx)
 	if err != nil {
 		return empty, false, compositeUnavailable()
@@ -104,13 +131,24 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 	bodies := map[string]any{}
 	out := CompositeResponse{CompositeResponse: make([]CompositeSubresponse, len(req.CompositeRequest))}
 	for i, sub := range req.CompositeRequest {
+		records.MarkRow(ctx, i)
+		ctx := context.WithValue(ctx, compositeRowKey{}, compositeRow{rows, i})
 		var status int
 		var body any
 		var api *APIError
-		if req.AllOrNone {
+		if reason := rows.skip[i]; reason != nil {
+			api = unitAPI(reason)
+			status = api.Status
+		} else if req.AllOrNone {
 			status, body, api, err = runSubrequest(ctx, &st, p, sub, plans[i], bodies, true)
 		} else {
 			status, body, api, err = runInSavepoint(ctx, &st, p, sub, plans[i], bodies)
+		}
+		if isLimit(err) {
+			if rollback() != nil {
+				return empty, false, compositeUnavailable()
+			}
+			return rows.response(req, err), true, nil
 		}
 		if err != nil || ctx.Err() != nil {
 			_ = rollback()
@@ -136,6 +174,19 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 			bodies[sub.ReferenceID] = nil
 		}
 		out.CompositeResponse[i] = entry
+	}
+	if err := st.recordTx(p).EndUnit(ctx); err != nil {
+		if rollback() != nil {
+			return empty, false, compositeUnavailable()
+		}
+		var chunk *records.ChunkError
+		if errors.As(err, &chunk) {
+			return empty, true, chunk
+		}
+		if isLimit(err) {
+			return rows.response(req, err), true, nil
+		}
+		return empty, false, compositeUnavailable()
 	}
 	if err := tx.Commit(ctx); err != nil {
 		_ = rollback()
@@ -176,11 +227,22 @@ func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSu
 	inner := *st
 	inner.tx = sp
 	status, body, api, err := runSubrequest(ctx, &inner, p, sub, plan, bodies, false)
+	if ctx.Value(compositeRowKey{}) == nil {
+		if err == nil && api == nil {
+			err = inner.recordTx(p).EndUnit(ctx)
+		}
+		if err != nil {
+			reason := firstUnitFailure(err)
+			if wire, ok := reason.(*APIError); ok && (wire.Status < 500 || isLimit(err)) {
+				status, body, api, err = wire.Status, nil, wire, nil
+			}
+		}
+	}
 	if err != nil || api != nil {
-		if rbErr := sp.Rollback(ctx); rbErr != nil || err != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return 0, nil, nil, errStorage
 		}
-		return status, body, api, nil
+		return status, body, api, err
 	}
 	if err := sp.Commit(ctx); err != nil {
 		return 0, nil, nil, errStorage

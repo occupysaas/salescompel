@@ -161,14 +161,10 @@ func (s *Store) scoped(ctx context.Context, tx pgx.Tx, p Principal, load func(co
 	clone := *s
 	clone.tx = tx
 	if err := fn(&clone, p); err != nil {
-		return err
+		return firstUnitFailure(err)
 	}
 	err := clone.recordTx(p).EndUnit(ctx)
-	var chunk *records.ChunkError
-	if errors.As(err, &chunk) && len(chunk.Failures) == 1 {
-		return chunk.Failures[0].Err
-	}
-	return err
+	return firstUnitFailure(err)
 }
 func (s *Store) Describe(ctx context.Context, p Principal, object string) (Object, error) {
 	var out Object

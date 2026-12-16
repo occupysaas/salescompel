@@ -26,6 +26,11 @@ type LimitError struct{ Message string }
 
 func (e *LimitError) Error() string { return e.Message }
 
+// APIError returns the wire error for a governor limit failure.
+func (e *LimitError) APIError() *APIError {
+	return &APIError{Status: 400, Code: "LIMIT_EXCEEDED", Message: e.Message}
+}
+
 type saveContextKey struct{}
 
 type saveContext struct {

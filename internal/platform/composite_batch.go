@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"salescompel/internal/records"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -60,7 +61,7 @@ func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatch
 			continue
 		}
 		// Batch has no references: an empty map, and literal plans never read it.
-		status, body, api, err := runInSavepoint(ctx, &st, p, sub, plans[i], map[string]any{})
+		status, body, api, err := runInSavepoint(records.BeginUnit(ctx), &st, p, sub, plans[i], map[string]any{})
 		if err != nil || ctx.Err() != nil {
 			return empty, compositeUnavailable()
 		}

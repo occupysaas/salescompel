@@ -175,6 +175,7 @@ func (t *Tx) EndUnit(ctx context.Context) error {
 				return err
 			}
 		}
+		u.postCommitChecks = nil
 	}
 	return nil
 }

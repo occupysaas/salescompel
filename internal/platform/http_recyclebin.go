@@ -87,7 +87,7 @@ func serveRecycleBin(s *Store, ctx context.Context, p Principal, w http.Response
 		var results []records.BinResult
 		err = s.changes(ctx, p, func(t *records.Tx) (e error) {
 			if parts[2] == "undelete" {
-				results, e = t.Undelete(ctx, *in.IDs)
+				results, e = t.UndeleteUnit(ctx, *in.IDs)
 			} else {
 				results, e = t.EmptyRecycleBin(ctx, *in.IDs)
 			}

@@ -124,6 +124,16 @@ func transactionContext(ctx context.Context, db database) context.Context {
 	}
 	return ctx
 }
+
+// UnitContext returns the unit already bound to a transaction or starts one
+// for callers supplying a plain pgx transaction.
+func UnitContext(ctx context.Context, tx pgx.Tx) context.Context {
+	ctx = transactionContext(ctx, tx)
+	if unit(ctx) == nil {
+		return BeginUnit(ctx)
+	}
+	return ctx
+}
 func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 	sp, err := tx.Tx.Begin(ctx)
 	if err != nil {
