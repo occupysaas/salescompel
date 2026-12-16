@@ -1,7 +1,7 @@
 # Plan 64 tasks
 
 - [x] 1. Compatibility record and OpenSpec change
-- [ ] 2. Engine: globals, default context, function contexts
+- [x] 2. Engine: globals, default context, function contexts
 - [ ] 3. Engine: INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
 - [ ] 4. Engine: VLOOKUP
 - [ ] 5. Callers bind the running user

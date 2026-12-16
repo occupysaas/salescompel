@@ -72,14 +72,14 @@
 - `Env{Now, Zone, User}`.
 - `funcContexts map[string][]Context` in `contexts.go`; a function absent from it is allowed everywhere (Plan 60's set). The message: `"<NAME> is not available in <formula fields|validation rules|default values>"`, code `CodeUnsupportedFunction`.
 
-- [ ] **Step 1:** Write failing tests: parse `$User.Id`, `$Organization.Name`, `$System.OriginDateTime`; refuse `$User.Manager.Name`, `$Setup.X__c.Y__c`, `$Label.X`, `$Permission.X`, `$Api.X`, `$Foo.Bar` with `CodeUnsupportedFunction` and a message naming the global; refuse a field reference in `ContextDefault`; type of `$User.IsActive` is `TBool`, of `$Organization.Name` is `TText`.
-- [ ] **Step 2:** Implement. A global field is any field the snapshot's `User`, `Profile`, `UserRole` or `Organization` object serves, its type from the field kind as for an ordinary reference; a field without a physical column (formula, compound) is refused. SQL, with tables from the catalog's `TableSQL()` and columns from `metadata.Field.Column`, sanitized with `pgx.Identifier`:
+- [x] **Step 1:** Write failing tests: parse `$User.Id`, `$Organization.Name`, `$System.OriginDateTime`; refuse `$User.Manager.Name`, `$Setup.X__c.Y__c`, `$Label.X`, `$Permission.X`, `$Api.X`, `$Foo.Bar` with `CodeUnsupportedFunction` and a message naming the global; refuse a field reference in `ContextDefault`; type of `$User.IsActive` is `TBool`, of `$Organization.Name` is `TText`.
+- [x] **Step 2:** Implement. A global field is any field the snapshot's `User`, `Profile`, `UserRole` or `Organization` object serves, its type from the field kind as for an ordinary reference; a field without a physical column (formula, compound) is refused. SQL, with tables from the catalog's `TableSQL()` and columns from `metadata.Field.Column`, sanitized with `pgx.Identifier`:
   - `$User.F`: `(SELECT u.<col> FROM <User table> u WHERE u.tenant_id=<Tenant()> AND u.id=<User()>)`
   - `$Profile.F`: through the user's `profile_id`; `$UserRole.F`: through `user_role_id` (NULL role reads blank); `$Organization.F`: the organization row of `<Tenant()>`. Every join repeats the tenant filter.
   - `$System.OriginDateTime`: literal `'1900-01-01 00:00:00+00'::timestamptz`.
-- [ ] **Step 3:** Fix every `Resolver` implementer `go vet ./...` reports (at least `formula.sizeResolver`, `formula.TableResolver`, `soql.formulaResolver`, `platform.storedRuleResolver` through embedding). In `soql.formulaResolver` bind from the compiler's formula options (Task 5 sets them; here return a configuration error when unset).
-- [ ] **Step 4:** Database tests (`globals_test.go`): each global against seeded rows; a user with no role; a second tenant's user id bound in the first tenant reads NULL. A dry-run test: a bundle rule `$User.IsActive` is skipped by `exportTestable`, not failed.
-- [ ] **Step 5:** `go test -p 2 ./internal/formula`, `go vet ./...`, `gofmt -l .`; commit `feat(formula): globals and a default-value context`.
+- [x] **Step 3:** Fix every `Resolver` implementer `go vet ./...` reports (at least `formula.sizeResolver`, `formula.TableResolver`, `soql.formulaResolver`, `platform.storedRuleResolver` through embedding). In `soql.formulaResolver` bind from the compiler's formula options (Task 5 sets them; here return a configuration error when unset).
+- [x] **Step 4:** Database tests (`globals_test.go`): each global against seeded rows; a user with no role; a second tenant's user id bound in the first tenant reads NULL. A dry-run test: a bundle rule `$User.IsActive` is skipped by `exportTestable`, not failed.
+- [x] **Step 5:** `go test -p 2 ./internal/formula`, `go vet ./...`, `gofmt -l .`; commit `feat(formula): globals and a default-value context`.
 
 ### Task 3: Engine — INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
 

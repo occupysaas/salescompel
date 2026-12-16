@@ -37,7 +37,7 @@ func TestOpenAPIDescribesFormulaFields(t *testing.T) {
 	a := f.readFixture
 	startRuleWorker(t, a.s, a.tenant)
 	exchange(a, "POST", base, field, 201)
-	exchange(a, "POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$User.Alias","returnType":"Text"}`, 201)
+	exchange(a, "POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$Label.Alias","returnType":"Text"}`, 201)
 	exchange(a, "POST", base, `{"object":"Account","name":"Bad__c","label":"Bad","formula":"Name =","returnType":"Text"}`, 400)
 	exchange(a, "POST", base, field, 400)
 	exchange(a, "GET", base+"?object=Account", "", 200)

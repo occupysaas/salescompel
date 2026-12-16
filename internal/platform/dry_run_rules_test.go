@@ -65,7 +65,7 @@ func previewRuleOn(t *testing.T, object, source, csv string) dryrun.Item {
 }
 
 func TestDryRunUnsupportedRule(t *testing.T) {
-	it := previewRule(t, "$Profile.Name = 'Admin'")
+	it := previewRule(t, "$Label.Admin = 'Admin'")
 	if it.Code != "validation-rule-unsupported" || it.Severity != dryrun.Blocker || !strings.Contains(strings.ToLower(it.Message), "global") {
 		t.Fatal(it)
 	}

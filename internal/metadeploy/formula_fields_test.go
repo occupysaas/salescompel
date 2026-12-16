@@ -96,7 +96,7 @@ func TestDeployFormulaFieldProblems(t *testing.T) {
 	if r.Success || !strings.Contains(r.Details.ComponentFailures[0].Problem, "incompatible with expected data type") {
 		t.Fatal(r.Details)
 	}
-	r = f.files(map[string]string{"objects/Account.object": "<CustomObject>" + formulaXML("Later__c", "Text", "$User.Alias", "") + formulaXML("Clock__c", "Time", "TIMENOW()", "") + "</CustomObject>"})
+	r = f.files(map[string]string{"objects/Account.object": "<CustomObject>" + formulaXML("Later__c", "Text", "$Label.Later", "") + formulaXML("Clock__c", "Time", "TIMENOW()", "") + "</CustomObject>"})
 	if !r.Success {
 		t.Fatal(r.Details)
 	}

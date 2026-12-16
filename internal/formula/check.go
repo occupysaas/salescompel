@@ -135,6 +135,8 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 		t.typ = TAny
 	case *Ref:
 		f.bind(x, t, depth, pick)
+	case *Global:
+		f.global(x, t, pick)
 	case *Call:
 		f.call(x, t, depth, pick)
 	case *Unary:
@@ -172,6 +174,10 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 			return
 		}
 		f.writeCall(x, t, depth, pickResult)
+		return
+	}
+	if !availableIn(x.Name, f.opts.Context) {
+		f.fail(x.Pos(), CodeUnsupportedFunction, "%s", contextMessage(x.Name, f.opts.Context))
 		return
 	}
 	entry, ok := functions[x.Name]

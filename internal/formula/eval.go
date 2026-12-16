@@ -15,9 +15,12 @@ import (
 	"salescompel/internal/metadata"
 )
 
+// Env holds the inputs a formula reads besides the row. User is the running
+// user's id, which user globals ($User, $Profile, $UserRole) read.
 type Env struct {
 	Now  time.Time
 	Zone *time.Location
+	User string
 }
 
 // Result represents Date values as YYYY-MM-DD strings and DateTime values as UTC time.Time.

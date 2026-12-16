@@ -23,6 +23,9 @@ type FormulaEnv struct {
 	Catalog *metadata.Snapshot
 	Now     time.Time
 	Zone    *time.Location
+	// User is the running user's id, which user globals ($User, $Profile,
+	// $UserRole) read. A formula that reads one reads as null without it.
+	User string
 }
 
 // formulaEnv is one environment for the whole statement, so every formula
@@ -134,6 +137,7 @@ type formulaResolver struct {
 	c       *compiler
 	aliases map[string]string
 	joins   strings.Builder
+	err     error // a user global with no user bound; value reads null
 }
 
 func (r *formulaResolver) Arg(v any) string { return "$" + itoa(r.c.addArg(v)) }
@@ -144,6 +148,22 @@ func (r *formulaResolver) Zone() string {
 		zone = time.UTC
 	}
 	return r.Arg(zone.String()) + "::text"
+}
+
+// Tenant binds the catalog's tenant, which globals filter on.
+func (r *formulaResolver) Tenant() string {
+	return r.Arg(r.c.formulas.Catalog.Tenant) + "::text"
+}
+
+// User binds the running user, or records a configuration error.
+func (r *formulaResolver) User() string {
+	if r.c.formulas.User == "" {
+		if r.err == nil {
+			r.err = fmt.Errorf("formula reads the running user, but no user is bound")
+		}
+		return "NULL::text"
+	}
+	return r.Arg(r.c.formulas.User) + "::text"
 }
 
 func (r *formulaResolver) Column(path []metadata.Field, f metadata.Field) (string, error) {
@@ -187,8 +207,16 @@ func (r *formulaResolver) value(o metadata.Object, f metadata.Field) string {
 	if len(problems) > 0 {
 		return null
 	}
+	r.err = nil
+	bound := len(r.c.args)
 	expr, err := checked.SQL(r)
+	if err == nil {
+		err = r.err
+	}
 	if err != nil {
+		// Drop the arguments the failed formula bound: the statement no
+		// longer refers to them.
+		r.c.args = r.c.args[:bound]
 		return null
 	}
 	// OFFSET 0 keeps the composite from being expanded into one evaluation

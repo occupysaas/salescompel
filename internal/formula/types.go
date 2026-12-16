@@ -58,6 +58,9 @@ const (
 	ContextField Context = iota
 	// ContextValidation allows validation rules to inspect the current write.
 	ContextValidation
+	// ContextDefault checks a default-value formula: it reads no field of the
+	// record, which does not exist yet.
+	ContextDefault
 )
 
 type Options struct {
@@ -79,8 +82,12 @@ type Checked struct {
 	Spans    []string
 	Size     int
 	Volatile bool
-	root     *typedNode
-	blanks   Blanks
+	// ReadsUser marks a formula that reads $User, $Profile, $UserRole or
+	// $Organization: its value depends on the running user or the tenant,
+	// not only on the row. A user global needs TableResolver.BindUser.
+	ReadsUser bool
+	root      *typedNode
+	blanks    Blanks
 }
 type typedNode struct {
 	node       Node
@@ -88,6 +95,7 @@ type typedNode struct {
 	children   []*typedNode
 	ref        *FieldRef
 	definition *Definition
+	global     *globalRef
 }
 
 var fieldTypes = map[fieldtype.Kind]Type{

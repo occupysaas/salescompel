@@ -37,12 +37,7 @@ func (p *parser) syntax(msg string) Node {
 	if msg != "" {
 		message += ". " + msg
 	}
-	problem := Problem{Code: CodeSyntax, Message: message, Pos: p.tok.pos}
-	if p.tok.kind == globalReference {
-		problem.Code = CodeUnsupportedFunction
-		problem.Message = "Global references are not supported yet"
-	}
-	p.problems = []Problem{problem}
+	p.problems = []Problem{{Code: CodeSyntax, Message: message, Pos: p.tok.pos}}
 	return nil
 }
 func (p *parser) consume(mark string) bool {
@@ -99,6 +94,9 @@ func (p *parser) primary(depth int) Node {
 	case identifier:
 		p.advance()
 		return p.name(t, depth)
+	case globalReference:
+		p.advance()
+		return p.global(t)
 	case operator:
 		if prefix := precedence[t.text].prefix; prefix > 0 {
 			if !p.canNest(depth) {
@@ -171,6 +169,27 @@ func (p *parser) name(t token, depth int) Node {
 		p.advance()
 	}
 	return &Ref{loc, parts}
+}
+
+// global reads $Name.Field after the $ token t. The name follows the $
+// directly; the parts after it may be spaced like a field path.
+func (p *parser) global(t token) Node {
+	if p.tok.kind != identifier || p.tok.pos != (Pos{t.pos.Line, t.pos.Col + 1}) {
+		return p.syntax("Expected a global name after '$'")
+	}
+	parts := []string{p.tok.text}
+	p.advance()
+	for p.consume(".") {
+		if p.tok.kind != identifier {
+			return p.syntax("Expected a field name")
+		}
+		parts = append(parts, p.tok.text)
+		p.advance()
+	}
+	if len(parts) < 2 {
+		return p.syntax("Expected a field name")
+	}
+	return &Global{location{t.pos}, parts}
 }
 
 func upperIdentifier(name string) string {

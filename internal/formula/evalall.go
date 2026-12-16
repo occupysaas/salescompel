@@ -62,6 +62,9 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 	var reads []FieldRef
 	var prior []metadata.Field
 	r := batchResolver{NewTableResolver(snap, "r", env.Now, env.Zone, 1), map[string]string{}}
+	if env.User != "" {
+		r.BindUser(env.User)
+	}
 	for _, c := range checks {
 		if c == nil {
 			return nil, fmt.Errorf("missing checked formula")

@@ -1,0 +1,38 @@
+package formula
+
+import "testing"
+
+func TestFunctionContexts(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		ctx  Context
+		want string
+	}{
+		{"REGEX('a', 'b')", ContextField, "REGEX is not available in formula fields"},
+		{"REGEX('a', 'b')", ContextValidation, "Function REGEX is not supported yet"},
+		{"REGEX('a', 'b')", ContextDefault, "Function REGEX is not supported yet"},
+		{"IMAGE('a', 'b')", ContextField, "Function IMAGE is not supported yet"},
+		{"IMAGE('a', 'b')", ContextValidation, "IMAGE is not available in validation rules"},
+		{"IMAGE('a', 'b')", ContextDefault, "IMAGE is not available in default values"},
+		{"VLOOKUP()", ContextField, "VLOOKUP is not available in formula fields"},
+		{"VLOOKUP()", ContextValidation, "Function VLOOKUP is not supported yet"},
+		{"VLOOKUP()", ContextDefault, "VLOOKUP is not available in default values"},
+		{"1 + regex('a', 'b')", ContextField, "REGEX is not available in formula fields"},
+	} {
+		p := Check(probeSnapshot(), "Probe__c", tc.src, Options{Type: TAny, Context: tc.ctx})
+		if len(p) != 1 || p[0].Code != CodeUnsupportedFunction || p[0].Message != tc.want {
+			t.Errorf("%s in %d: %v", tc.src, tc.ctx, p)
+		}
+	}
+	// A function outside the table is available in every context.
+	for _, ctx := range []Context{ContextField, ContextValidation, ContextDefault} {
+		if p := Check(probeSnapshot(), "Probe__c", "ABS(-1)", Options{Type: TAny, Context: ctx}); len(p) > 0 {
+			t.Errorf("ABS in %d: %v", ctx, p)
+		}
+	}
+	// The refusal names the call's position.
+	p := Check(probeSnapshot(), "Probe__c", "1 + VLOOKUP()", Options{Type: TAny})
+	if len(p) != 1 || p[0].Pos != (Pos{1, 5}) {
+		t.Fatal(p)
+	}
+}

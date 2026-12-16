@@ -72,7 +72,7 @@ func TestFormulaFieldsRead(t *testing.T) {
 func TestFormulaFieldDescribeWriteAndSecurity(t *testing.T) {
 	f := newReadFixture(t)
 	f.formulaField("Account", map[string]any{"name": "Shout__c", "label": "Shout", "formula": `UPPER(Compat_Text__c)`, "returnType": "Text"})
-	f.formulaField("Account", map[string]any{"name": "Later__c", "label": "Later", "formula": `$User.Alias`, "returnType": "Text"})
+	f.formulaField("Account", map[string]any{"name": "Later__c", "label": "Later", "formula": `$Label.Later`, "returnType": "Text"})
 
 	_, body := f.do("GET", "sobjects/Account/describe", "", false)
 	var described map[string]any
@@ -151,7 +151,7 @@ func TestFormulaFieldEndpoints(t *testing.T) {
 	if rows := f.rows("SELECT Len__c FROM Account WHERE Id = '" + f.account + "'"); rows[0].(map[string]any)["Len__c"] != float64(24) {
 		t.Fatal(rows)
 	}
-	code, body = f.do("POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$User.Alias","returnType":"Text"}`, false)
+	code, body = f.do("POST", base, `{"object":"Account","name":"Alias__c","label":"Alias","formula":"$Label.Alias","returnType":"Text"}`, false)
 	if later, _ := body.(map[string]any); code != 201 || later["calculated"] != false || later["reason"] == "" {
 		t.Fatalf("deferred %d %v", code, body)
 	}
@@ -163,7 +163,7 @@ func TestFormulaFieldEndpoints(t *testing.T) {
 	if code, body = f.do("POST", base, `{"object":"Account","name":"Half__c","label":"Half","formula":"Len__c / 2","returnType":"Number","precision":18,"scale":1}`, false); code != 201 {
 		t.Fatalf("dependent %d %v", code, body)
 	}
-	for _, edit := range []string{`{"returnType":"Text","formula":"Name"}`, `{"formula":"LEN($User.Alias)"}`} {
+	for _, edit := range []string{`{"returnType":"Text","formula":"Name"}`, `{"formula":"LEN($Label.Alias)"}`} {
 		code, body = f.do("PATCH", base+"/Account.Len__c", edit, false)
 		if errs, _ := body.([]any); code != 400 || len(errs) != 1 || errs[0].(map[string]any)["errorCode"] != "FIELD_INTEGRITY_EXCEPTION" {
 			t.Fatalf("breaking edit %s: %d %v", edit, code, body)

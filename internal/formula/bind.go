@@ -8,6 +8,11 @@ import (
 )
 
 func (f *frame) bind(x *Ref, t *typedNode, depth int, pick bool) {
+	if f.opts.Context == ContextDefault {
+		// The record does not exist yet when its defaults are computed.
+		f.fail(x.Pos(), CodeFieldInDefault, "Default values can't reference fields of the record")
+		return
+	}
 	object := f.object
 	path := append([]metadata.Field(nil), f.path...)
 	start := f.index[x.Pos()]

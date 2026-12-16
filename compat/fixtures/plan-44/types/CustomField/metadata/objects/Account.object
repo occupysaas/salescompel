@@ -1,1 +1,1 @@
-<CustomObject><fields><fullName>Calc__c</fullName><label>Calc</label><type>Text</type><formula>$User.Alias</formula></fields></CustomObject>
+<CustomObject><fields><fullName>Calc__c</fullName><label>Calc</label><type>Text</type><formula>$Label.Suffix</formula></fields></CustomObject>

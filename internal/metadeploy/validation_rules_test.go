@@ -134,8 +134,26 @@ func TestDeployUnsupportedStored(t *testing.T) {
 	f := setup(t)
 	for _, c := range ruleObservations(t) {
 		if c.ID == "deploy-global-user" {
+			// $User is live since Plan 64; $Setup stays stored with an Info problem.
+			if !strings.Contains(c.Request.Body, "$User.Username") {
+				t.Fatal("observation no longer reads $User.Username")
+			}
+			c.Request.Body = strings.Replace(c.Request.Body, "$User.Username", "$Setup.Cfg__c.Name__c", 1)
 			r := f.observedDeploy("Contact", c)
-			if !r.Success || r.Details.ComponentSuccesses[0].ProblemType != "Info" || r.Details.ComponentSuccesses[0].Problem != "Global references are not supported yet" || f.count(ruleCount) != 1 {
+			if !r.Success || r.Details.ComponentSuccesses[0].ProblemType != "Info" || r.Details.ComponentSuccesses[0].Problem != "Global $Setup is not supported yet" || f.count(ruleCount) != 1 {
+				t.Fatal(r.Details)
+			}
+			return
+		}
+	}
+	t.Fatal("missing observation")
+}
+func TestDeployGlobalUserLive(t *testing.T) {
+	f := setup(t)
+	for _, c := range ruleObservations(t) {
+		if c.ID == "deploy-global-user" {
+			r := f.observedDeploy("Contact", c)
+			if !r.Success || r.Details.ComponentSuccesses[0].FullName != "Contact.P62_Bad" || r.Details.ComponentSuccesses[0].ProblemType != "" || r.Details.ComponentSuccesses[0].Problem != "" || f.count(ruleCount) != 1 {
 				t.Fatal(r.Details)
 			}
 			return
