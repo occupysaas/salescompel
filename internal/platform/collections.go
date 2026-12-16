@@ -220,12 +220,12 @@ func rolledBack(id string, validation bool) map[string]any {
 // batch; otherwise each item has its own.
 func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKind, items []collectionsItem, allOrNone, force bool) (int, any, error) {
 	results := make([]any, len(items))
-	row, nested := ctx.Value(compositeRowKey{}).(compositeRow)
+	ctx = records.UnitContext(ctx, s.tx)
+	slot, nested := ctx.Value(collectionItemsKey{}).(*[]collectionsItem)
+	end := (*records.Tx).EndUnit
 	if nested {
-		row.collections[row.index] = items
-	}
-	if !nested {
-		ctx = records.UnitContext(ctx, s.tx)
+		*slot = items
+		end = (*records.Tx).EndChunk
 	}
 	if !allOrNone {
 		run := func(ctx context.Context, tx pgx.Tx, skip map[int]error) error {
@@ -235,15 +235,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 				if skip[i] != nil {
 					continue
 				}
-				index := i
-				if nested {
-					index = row.item(i)
-					if reason := row.skip[index]; reason != nil {
-						results[i] = itemFailure(unitAPI(reason), it.id)
-						continue
-					}
-				}
-				records.MarkRow(ctx, index)
+				records.MarkRow(ctx, i)
 				res, api, err := inner.itemInSavepoint(ctx, p, kind, &it)
 				items[i].id = it.id
 				if err != nil {
@@ -255,19 +247,16 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 					results[i] = res
 				}
 			}
-			if nested {
-				return nil
-			}
-			return inner.recordTx(p).EndUnit(ctx)
-		}
-		if nested {
-			return 200, results, run(ctx, s.tx, nil)
+			return end(inner.recordTx(p), ctx)
 		}
 		failed, err := records.RetryChunk(ctx, s.tx, len(items), run)
 		if err != nil {
 			return 0, nil, err
 		}
 		for i, reason := range failed {
+			if nested && isLimit(reason) {
+				return 0, nil, reason
+			}
 			results[i] = itemFailure(unitAPI(reason), items[i].id)
 		}
 		return 200, results, nil
@@ -284,17 +273,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	refused := make([]bool, len(items))
 	for i := range items {
 		it := &items[i]
-		index := i
-		if nested {
-			index = row.item(i)
-			if reason := row.skip[index]; reason != nil {
-				refused[i] = true
-				failed, validationFailed = true, true
-				results[i] = itemFailure(unitAPI(reason), it.id)
-				continue
-			}
-		}
-		records.MarkRow(ctx, index)
+		records.MarkRow(ctx, i)
 		// Only writes that can fail a rule need a per-row savepoint to
 		// continue reporting failures inside the outer rollback boundary.
 		obj, _ := p.Catalog.Object(it.object)
@@ -337,8 +316,8 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 			break
 		}
 	}
-	if !failed && !nested {
-		err := inner.recordTx(p).EndUnit(ctx)
+	if !failed {
+		err := end(inner.recordTx(p), ctx)
 		var chunk *records.ChunkError
 		switch {
 		case errors.As(err, &chunk):
@@ -350,6 +329,12 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 				}
 			}
 		case isLimit(err):
+			if nested {
+				if rb := sp.Rollback(ctx); rb != nil {
+					return 0, nil, errStorage
+				}
+				return 0, nil, err
+			}
 			failed = true
 			for i, it := range items {
 				refused[i] = true

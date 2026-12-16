@@ -36,6 +36,7 @@ type saveContextKey struct{}
 type saveContext struct {
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
+	sharedLimits     bool
 	row              int
 	// Rows of the master being saved; masters it queues inherit them.
 	savingRows    []int
@@ -52,6 +53,13 @@ type saveContext struct {
 // BeginUnit starts an independent save unit, including when ctx already carries one.
 func BeginUnit(ctx context.Context) context.Context {
 	return context.WithValue(ctx, saveContextKey{}, &saveContext{entries: make(map[string]int)})
+}
+
+// BeginCompositeUnit shares governor counters across subrequest chunks.
+func BeginCompositeUnit(ctx context.Context) context.Context {
+	ctx = BeginUnit(ctx)
+	unit(ctx).sharedLimits = true
+	return ctx
 }
 
 func unit(ctx context.Context) *saveContext {
@@ -114,10 +122,13 @@ func (u *saveContext) failLimit(msg string) error {
 }
 
 func (u *saveContext) resetChunk() {
-	u.limit = nil
 	u.row = 0
 	u.savingRows = nil
 	u.masters = nil
+	if u.sharedLimits {
+		return
+	}
+	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0
 	u.dmlStatements = 0

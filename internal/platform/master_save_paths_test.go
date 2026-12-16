@@ -224,3 +224,72 @@ func TestGraphUnitsIndependent(t *testing.T) {
 		}
 	}
 }
+
+func TestCompositePartialMasterPerSubrequest(t *testing.T) {
+	checkMasterPerSubrequest(t, false)
+}
+
+func TestCompositeAllOrNoneMasterPerSubrequest(t *testing.T) {
+	checkMasterPerSubrequest(t, true)
+}
+
+func checkMasterPerSubrequest(t *testing.T, atomic bool) {
+	f := masterRuleHTTP(t)
+	m := f.master("A")
+	x := f.created("Rd__c", detailJSON(m, "100", "Won"))
+	y := f.created("Rd__c", detailJSON(m, "0", "Won"))
+	patch := func(id, ref string, amount int) string {
+		return fmt.Sprintf(`{"method":"PATCH","url":"/services/data/v65.0/sobjects/Rd__c/%s","referenceId":"%s","body":{"Amount__c":%d}}`, id, ref, amount)
+	}
+	code, body := f.do("POST", "composite", fmt.Sprintf(`{"allOrNone":%t,"compositeRequest":[%s,%s]}`, atomic, patch(y, "y", 5), patch(x, "x", 95)), false)
+	if code != 200 {
+		t.Fatal(code, body)
+	}
+	list := body.(map[string]any)["compositeResponse"].([]any)
+	first, second := list[0].(map[string]any), list[1].(map[string]any)
+	if fmt.Sprint(first["httpStatusCode"]) != "400" {
+		t.Fatal(list)
+	}
+	e := first["body"].([]any)[0].(map[string]any)
+	if e["errorCode"] != "FIELD_CUSTOM_VALIDATION_EXCEPTION" || e["message"] != "total exceeded" || fmt.Sprint(e["fields"]) != "[Total__c]" {
+		t.Fatal(e)
+	}
+	if atomic {
+		if fmt.Sprint(second["httpStatusCode"]) != "400" || second["body"].([]any)[0].(map[string]any)["errorCode"] != "PROCESSING_HALTED" {
+			t.Fatal(second)
+		}
+		f.want("rolled back", m, "100", "2")
+	} else {
+		if fmt.Sprint(second["httpStatusCode"]) != "204" {
+			t.Fatal(second)
+		}
+		f.want("second patch", m, "95", "2")
+	}
+}
+
+func TestCompositeNestedCollectionsMasterChunk(t *testing.T) {
+	f := masterRuleHTTP(t)
+	a, b := f.master("A"), f.master("B")
+	row := `{"attributes":{"type":"Rd__c"},` + detailJSON(a, "60", "Won")[1:]
+	sub := `{"method":"POST","url":"/services/data/v65.0/composite/sobjects","referenceId":"group","body":{"allOrNone":false,"records":[` + row + "," + row + "]}}"
+	plain := `{"method":"POST","url":"/services/data/v65.0/sobjects/Rd__c","referenceId":"plain","body":` + detailJSON(b, "30", "Won") + "}"
+	calls := 0
+	t.Cleanup(records.ObserveStagesForTest(nil))
+	records.RegisterSlot(records.StageBeforeTriggers, "Rd__c", func(context.Context, *records.Automation, records.SlotRow) error { calls++; return nil })
+	code, body := f.do("POST", "composite", `{"allOrNone":false,"compositeRequest":[`+sub+","+plain+"]}", false)
+	if code != 200 {
+		t.Fatal(code, body)
+	}
+	list := body.(map[string]any)["compositeResponse"].([]any)
+	items := list[0].(map[string]any)["body"].([]any)
+	if len(items) != 2 || fmt.Sprint(list[0].(map[string]any)["httpStatusCode"]) != "200" || fmt.Sprint(list[1].(map[string]any)["httpStatusCode"]) != "201" || calls != 3 {
+		t.Fatal(list, calls)
+	}
+	for _, item := range items {
+		if itemCode(item.(map[string]any)) != "FIELD_CUSTOM_VALIDATION_EXCEPTION" {
+			t.Fatal(item)
+		}
+	}
+	f.want("collection rolled back", a, "0", "0")
+	f.want("plain write", b, "30", "1")
+}

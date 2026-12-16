@@ -5,9 +5,8 @@ import (
 	"salescompel/internal/records"
 )
 
-// Subrequests, including Collections, contribute to the enclosing unit's
-// queue under their Composite row index.
-type compositeRowKey struct{}
+// collectionItemsKey retains item IDs for the unit-wide limit error response.
+type collectionItemsKey struct{}
 
 func isLimit(err error) bool { var limit *records.LimitError; return errors.As(err, &limit) }
 func unitAPI(err error) *APIError {
@@ -33,71 +32,18 @@ func firstUnitFailure(err error) error {
 	return err
 }
 
-// Keep subrequest indexes for ordinary writes. Each nested collection item
-// gets a distinct index across the entire Composite request and its retries.
-type compositeRows struct {
-	count       int
-	skip        map[int]error
-	collections map[int][]collectionsItem
-}
-type compositeRow struct {
-	*compositeRows
-	index int
-}
-
-func newCompositeRows(count int) *compositeRows {
-	return &compositeRows{count: count, skip: map[int]error{}, collections: map[int][]collectionsItem{}}
-}
-func (r compositeRow) item(i int) int { return r.index + (i+1)*r.count }
-
-// failRemaining marks every subrequest and Collections item without a
-// failure with reason.
-func (r *compositeRows) failRemaining(req CompositeRequest, reason error) {
-	for i := range req.CompositeRequest {
-		if r.skip[i] == nil {
-			r.skip[i] = reason
-		}
-		for j := range r.collections[i] {
-			if k := (compositeRow{r, i}).item(j); r.skip[k] == nil {
-				r.skip[k] = reason
-			}
-		}
-	}
-}
-
-func (r *compositeRows) response(req CompositeRequest, limit error) CompositeResponse {
+func compositeLimitResponse(req CompositeRequest, collections [][]collectionsItem, err error) CompositeResponse {
 	out := haltAll(req, -1, 0, nil, nil)
+	api := unitAPI(err)
 	for i := range out.CompositeResponse {
 		entry := &out.CompositeResponse[i]
-		reason := r.skip[i]
-		if limit != nil {
-			reason = limit
-		}
-		if items, ok := r.collections[i]; ok {
+		entry.Body = api.List()
+		if items := collections[i]; items != nil {
 			results := make([]any, len(items))
-			refused := false
 			for j, it := range items {
-				err := r.skip[(compositeRow{r, i}).item(j)]
-				if limit != nil {
-					err = limit
-				}
-				if err != nil {
-					refused = true
-					results[j] = itemFailure(unitAPI(err), it.id)
-				} else {
-					results[j] = rolledBack(it.id, true)
-				}
+				results[j] = itemFailure(api, it.id)
 			}
-			if refused {
-				entry.Body = results
-				entry.HTTPStatusCode = 400
-				continue
-			}
-		}
-		if reason != nil {
-			api := unitAPI(reason)
-			entry.HTTPStatusCode = api.Status
-			entry.Body = api.List()
+			entry.Body = results
 		}
 	}
 	return out
