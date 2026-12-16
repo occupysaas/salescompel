@@ -86,7 +86,12 @@ func evaluateRule(ctx context.Context, tx pgx.Tx, p Principal, c *formula.Checke
 	if !records.Readable(p, obj.Name) {
 		return out, problem(403, "INSUFFICIENT_ACCESS", "You can't read "+obj.Name+" records")
 	}
+	if p.Tenant != p.Catalog.Tenant {
+		// Globals and VLOOKUP read the catalog's tenant for p.User.
+		return out, errors.New("rule test: principal tenant differs from its catalog's")
+	}
 	resolver := storedRuleResolver{formula.NewTableResolver(p.Catalog, "r", time.Now(), p.Location, 3)}
+	resolver.BindUser(p.User)
 	expr, err := c.SQL(resolver)
 	if err != nil {
 		return out, err

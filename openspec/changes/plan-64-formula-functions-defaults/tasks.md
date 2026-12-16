@@ -4,7 +4,7 @@
 - [x] 2. Engine: globals, default context, function contexts
 - [x] 3. Engine: INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE
 - [x] 4. Engine: VLOOKUP
-- [ ] 5. Callers bind the running user
+- [x] 5. Callers bind the running user
 - [ ] 6. Catalog, deploy, retrieve and describe
 - [ ] 7. Defaults on create
 - [ ] 8. API: defaultValues endpoint and create paths

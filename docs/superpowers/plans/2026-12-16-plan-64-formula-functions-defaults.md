@@ -113,9 +113,9 @@
 - Modify: `internal/soql/source_formula.go` and the formula options the compiler carries (user and tenant from the principal), `internal/validation/enforce.go`, `internal/platform/validation_rule_preview.go`, `internal/dryrun/validation.go` (compile only; bind nothing, refuse evaluation of a formula with globals there), the worker's principal path if `go vet` or tests show one
 - Create: `internal/platform/formula_globals_test.go`
 
-- [ ] **Step 1:** Failing tests: `TestGlobalFieldPerReader` (a formula field `$User.Username` read by two users over REST and SOQL, one compile), `TestGlobalTenantIsolation`, a validation rule `$Profile.Name = "Standard User"` refusing a write for that profile only, a REGEX rule refusing a write on REST, Collections and Composite.
-- [ ] **Step 2:** Bind `p.User` (`BindUser`, `Env.User`, the SOQL formula options) everywhere a formula is evaluated; the tenant comes from the snapshot, and a test asserts `p.Tenant == snap.Tenant` where both exist. Compile-only paths (deploy, dry run, Setup syntax check) stay unbound.
-- [ ] **Step 3:** `go test -p 2 ./internal/formula ./internal/soql ./internal/validation`, focused platform tests (`-run 'Global|Regex'`, `-timeout 60m`); commit `feat(formula): bind the running user in reads and rules`.
+- [x] **Step 1:** Failing tests: `TestGlobalFieldPerReader` (a formula field `$User.Username` read by two users over REST and SOQL, one compile), `TestGlobalTenantIsolation`, a validation rule `$Profile.Name = "Standard User"` refusing a write for that profile only, a REGEX rule refusing a write on REST, Collections and Composite.
+- [x] **Step 2:** Bind `p.User` (`BindUser`, `Env.User`, the SOQL formula options) everywhere a formula is evaluated; the tenant comes from the snapshot, and a test asserts `p.Tenant == snap.Tenant` where both exist. Compile-only paths (deploy, dry run, Setup syntax check) stay unbound.
+- [x] **Step 3:** `go test -p 2 ./internal/formula ./internal/soql ./internal/validation`, focused platform tests (`-run 'Global|Regex'`, `-timeout 60m`); commit `feat(formula): bind the running user in reads and rules`.
 
 ### Task 6: Catalog, deploy, retrieve and describe
 

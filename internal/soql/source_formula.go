@@ -26,13 +26,19 @@ type FormulaEnv struct {
 	// User is the running user's id, which user globals ($User, $Profile,
 	// $UserRole) read. A formula that reads one reads as null without it.
 	User string
+	// foreign marks a principal of another tenant than the catalog's: a
+	// global or VLOOKUP then reads as null rather than across tenants.
+	foreign bool
 }
 
 // formulaEnv is one environment for the whole statement, so every formula
 // in it sees the same instant.
 func (b *binder) formulaEnv() *FormulaEnv {
 	if b.env == nil {
-		b.env = &FormulaEnv{Catalog: &b.snap, Now: b.now(), Zone: b.p.Location}
+		b.env = &FormulaEnv{Catalog: &b.snap, Now: b.now(), Zone: b.p.Location, User: b.p.User}
+		if b.p.Tenant != b.snap.Tenant {
+			b.env.User, b.env.foreign = "", true
+		}
 	}
 	return b.env
 }
@@ -152,6 +158,12 @@ func (r *formulaResolver) Zone() string {
 
 // Tenant binds the catalog's tenant, which globals filter on.
 func (r *formulaResolver) Tenant() string {
+	if r.c.formulas.foreign {
+		if r.err == nil {
+			r.err = fmt.Errorf("formula reads the tenant, but the principal is of another tenant")
+		}
+		return "NULL::text"
+	}
 	return r.Arg(r.c.formulas.Catalog.Tenant) + "::text"
 }
 
