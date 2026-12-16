@@ -306,3 +306,5 @@ func TestQueryFailureAndReclaim(t *testing.T) {
 		t.Fatalf("reclaimed: %s %d processed, pages of %d and %d", got.State, got.RecordsProcessed, n1, n2)
 	}
 }
+
+func (fakeQueryOps) EndChunk(ctx context.Context) error { return io.EOF }

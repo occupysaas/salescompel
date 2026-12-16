@@ -161,3 +161,5 @@ func (o bulkOps) QueryEach(ctx context.Context, soql string, all bool, batch int
 		return fn(bulk.QueryHeader(cols), cells)
 	})
 }
+
+func (o bulkOps) EndChunk(ctx context.Context) error { return o.tx.EndChunk(ctx) }
