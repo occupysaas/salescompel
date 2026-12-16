@@ -78,41 +78,11 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 	return out, err
 }
 
-// runComposite runs prevalidated plans in one transaction. halted is true
-// exactly when everything was rolled back: an all-or-none failure, or master
-// saves still failing once the retries are exhausted. spec: cmp-02
+// runComposite runs prevalidated plans in one transaction and one save unit.
 func runComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, bool, error) {
-	failures := newCompositeRows(len(req.CompositeRequest))
-	for attempt := 1; ; attempt++ {
-		out, halted, err := runCompositeAttempt(ctx, s, p, req, plans, begin, failures)
-		var chunk *records.ChunkError
-		if !errors.As(err, &chunk) {
-			return out, halted, err
-		}
-		previous := len(failures.skip)
-		for _, failure := range chunk.Failures {
-			for _, i := range failure.Rows {
-				failures.skip[i] = failure.Err
-			}
-		}
-		if req.AllOrNone {
-			return failures.response(req, nil), true, nil
-		}
-		if attempt == 3 || len(failures.skip) == previous {
-			if len(chunk.Failures) == 0 {
-				return CompositeResponse{}, false, compositeUnavailable()
-			}
-			// Retries are exhausted and nothing was committed: every
-			// remaining row fails with the last attempt's first failure.
-			failures.failRemaining(req, chunk.Failures[0].Err)
-			return failures.response(req, nil), true, nil
-		}
-	}
-}
-
-func runCompositeAttempt(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error), rows *compositeRows) (CompositeResponse, bool, error) {
 	empty := CompositeResponse{}
-	ctx = records.BeginUnit(ctx)
+	ctx = records.BeginCompositeUnit(ctx)
+	collectionItems := make([][]collectionsItem, len(req.CompositeRequest))
 	tx, err := begin(ctx)
 	if err != nil {
 		return empty, false, compositeUnavailable()
@@ -138,15 +108,11 @@ func runCompositeAttempt(ctx context.Context, s *Store, p Principal, req Composi
 	bodies := map[string]any{}
 	out := CompositeResponse{CompositeResponse: make([]CompositeSubresponse, len(req.CompositeRequest))}
 	for i, sub := range req.CompositeRequest {
-		records.MarkRow(ctx, i)
-		ctx := context.WithValue(ctx, compositeRowKey{}, compositeRow{rows, i})
+		ctx := context.WithValue(ctx, collectionItemsKey{}, &collectionItems[i])
 		var status int
 		var body any
 		var api *APIError
-		if reason := rows.skip[i]; reason != nil {
-			api = unitAPI(reason)
-			status = api.Status
-		} else if req.AllOrNone {
+		if req.AllOrNone {
 			status, body, api, err = runSubrequest(ctx, &st, p, sub, plans[i], bodies, true)
 		} else {
 			status, body, api, err = runInSavepoint(ctx, &st, p, sub, plans[i], bodies)
@@ -155,7 +121,7 @@ func runCompositeAttempt(ctx context.Context, s *Store, p Principal, req Composi
 			if rollback() != nil {
 				return empty, false, compositeUnavailable()
 			}
-			return rows.response(req, err), true, nil
+			return compositeLimitResponse(req, collectionItems, err), true, nil
 		}
 		if err != nil || ctx.Err() != nil {
 			_ = rollback()
@@ -186,12 +152,8 @@ func runCompositeAttempt(ctx context.Context, s *Store, p Principal, req Composi
 		if rollback() != nil {
 			return empty, false, compositeUnavailable()
 		}
-		var chunk *records.ChunkError
-		if errors.As(err, &chunk) {
-			return empty, true, chunk
-		}
 		if isLimit(err) {
-			return rows.response(req, err), true, nil
+			return compositeLimitResponse(req, collectionItems, err), true, nil
 		}
 		return empty, false, compositeUnavailable()
 	}
@@ -234,17 +196,6 @@ func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSu
 	inner := *st
 	inner.tx = sp
 	status, body, api, err := runSubrequest(ctx, &inner, p, sub, plan, bodies, false)
-	if ctx.Value(compositeRowKey{}) == nil {
-		if err == nil && api == nil {
-			err = inner.recordTx(p).EndUnit(ctx)
-		}
-		if err != nil {
-			reason := firstUnitFailure(err)
-			if wire, ok := reason.(*APIError); ok && (wire.Status < 500 || isLimit(err)) {
-				status, body, api, err = wire.Status, nil, wire, nil
-			}
-		}
-	}
 	if err != nil || api != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return 0, nil, nil, errStorage
@@ -257,9 +208,28 @@ func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSu
 	return status, body, nil, nil
 }
 
-// runSubrequest resolves references and dispatches one subrequest. It returns
-// the success status and body, or an item error, or a storage error.
+// runSubrequest finishes the save boundary before its caller releases the savepoint.
 func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSubrequest, plan subPlan, bodies map[string]any, outerAllOrNone bool) (int, any, *APIError, error) {
+	status, body, api, err := dispatchSubrequest(ctx, st, p, sub, plan, bodies, outerAllOrNone)
+	batch := ctx.Value(collectionItemsKey{}) == nil
+	if err == nil && api == nil {
+		if batch {
+			err = st.recordTx(p).EndUnit(ctx)
+		} else if !plan.route.isCollections() {
+			err = st.recordTx(p).EndChunk(ctx)
+		}
+	}
+	if err == nil || (!batch && isLimit(err)) {
+		return status, body, api, err
+	}
+	api, err = itemError(ctx, firstUnitFailure(err))
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	return api.Status, nil, api, nil
+}
+
+func dispatchSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSubrequest, plan subPlan, bodies map[string]any, outerAllOrNone bool) (int, any, *APIError, error) {
 	fail := func(err error) (int, any, *APIError, error) {
 		api, storage := itemError(ctx, err)
 		if storage != nil {

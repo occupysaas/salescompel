@@ -221,3 +221,27 @@ func TestBulkChunkResetsLimits(t *testing.T) {
 	}
 	f.lines(id, 401)
 }
+
+func TestBulkQueryLimitIs200(t *testing.T) {
+	for _, n := range []int{200, 201} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			f := newChunkFixture(t)
+			id := f.master("A")
+			records.RegisterSlot(records.StageAfterSaveFlows, "Detail__c", func(ctx context.Context, a *records.Automation, _ records.SlotRow) error {
+				for range n {
+					if _, err := a.Query(ctx, records.ModeUser, "SELECT Id FROM Master__c LIMIT 1"); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			j := f.ingest("row," + id + "\n")
+			if n == 200 && (j.RecordsProcessed != 1 || j.RecordsFailed != 0) {
+				t.Fatal(j)
+			}
+			if n == 201 && !strings.Contains(f.results(j, bulk.ResultFailed), "LIMIT_EXCEEDED:Too many SOQL queries: 201:--") {
+				t.Fatal(j, f.results(j, bulk.ResultFailed))
+			}
+		})
+	}
+}

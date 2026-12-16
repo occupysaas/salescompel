@@ -17,6 +17,7 @@ retry drops all rows implicated by a failing master and replays survivors.
 A governor failure instead rolls back the entire unit.
 
 The [compatibility record](../../../docs/compat/plan-65-order-of-execution.md)
-lists the stage order, decisions, implementation deviations and seven pending
-reference observations. Task 1 can revise system-before placement, limit
-error mapping or master attribution.
+lists the stage order, decisions, implementation deviations and the seven
+reference observations. They confirmed system-before placement, the limit
+error's code and master attribution, and moved the Composite chunk boundary
+to each subrequest.

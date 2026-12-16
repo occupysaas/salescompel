@@ -15,6 +15,7 @@ const (
 
 const (
 	maxQueries       = 100
+	maxBulkQueries   = 200 // Bulk API takes the asynchronous limit (S2)
 	maxQueryRows     = 50000
 	maxDMLStatements = 150
 	maxDMLRows       = 10000
@@ -36,6 +37,8 @@ type saveContextKey struct{}
 type saveContext struct {
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
+	sharedLimits     bool
+	queryLimit       int
 	row              int
 	// Rows of the master being saved; masters it queues inherit them.
 	savingRows    []int
@@ -54,6 +57,21 @@ func BeginUnit(ctx context.Context) context.Context {
 	return context.WithValue(ctx, saveContextKey{}, &saveContext{entries: make(map[string]int)})
 }
 
+// BeginCompositeUnit shares governor counters across subrequest chunks.
+func BeginCompositeUnit(ctx context.Context) context.Context {
+	ctx = BeginUnit(ctx)
+	unit(ctx).sharedLimits = true
+	return ctx
+}
+
+// BeginBulkUnit starts a unit for a Bulk API chunk, which may issue 200
+// automation queries.
+func BeginBulkUnit(ctx context.Context) context.Context {
+	ctx = BeginUnit(ctx)
+	unit(ctx).queryLimit = maxBulkQueries
+	return ctx
+}
+
 func unit(ctx context.Context) *saveContext {
 	u, _ := ctx.Value(saveContextKey{}).(*saveContext)
 	return u
@@ -64,7 +82,7 @@ func (u *saveContext) countQuery(rows int) error {
 		return u.limit
 	}
 	u.queries++
-	if u.queries > maxQueries {
+	if limit := u.queryLimit; u.queries > maxQueries && (limit == 0 || u.queries > limit) {
 		return u.failLimit(fmt.Sprintf("Too many SOQL queries: %d", u.queries))
 	}
 	return u.countQueryRows(rows)
@@ -114,10 +132,13 @@ func (u *saveContext) failLimit(msg string) error {
 }
 
 func (u *saveContext) resetChunk() {
-	u.limit = nil
 	u.row = 0
 	u.savingRows = nil
 	u.masters = nil
+	if u.sharedLimits {
+		return
+	}
+	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0
 	u.dmlStatements = 0

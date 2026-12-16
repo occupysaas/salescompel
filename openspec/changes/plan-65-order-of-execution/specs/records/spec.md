@@ -49,21 +49,36 @@ Each transaction unit SHALL own its counters, depth, record entry counts and chu
 
 ### Requirement: Changed masters
 
-Each master whose aggregate changes SHALL save once at chunk end. Partial-success processing SHALL attribute a failed master rule to every row that changed that master.
+Each master whose aggregate changes SHALL save once at chunk end. A Collections request and each Composite subrequest SHALL each be one chunk. Partial-success processing SHALL attribute a failed master rule to every row that changed that master.
 
 #### Scenario: TestCollectionsPartialMasterFailureRetries
 
 - **WHEN** details change two masters and only one final total breaks its rule
 - **THEN** rows for the failing master receive the rule error and the other rows commit with their totals.
 
+#### Scenario: TestCompositePartialMasterPerSubrequest
+
+- **WHEN** a partial-success Composite request takes a master over its rule in one subrequest and back in the next
+- **THEN** the first subrequest fails with the master's error and the second commits.
+
+#### Scenario: TestCompositeAllOrNoneMasterPerSubrequest
+
+- **WHEN** an all-or-none Composite subrequest takes a master over its rule
+- **THEN** that subrequest gets the master's error, the others PROCESSING_HALTED, and nothing is stored.
+
 ### Requirement: Governor limits
 
-Automation SHALL be limited to 100 queries, 50,000 query rows, 150 DML statements and 10,000 DML rows per unit. A limit failure SHALL roll back the unit.
+Automation SHALL be limited to 100 queries (200 in a Bulk API chunk), 50,000 query rows, 150 DML statements and 10,000 DML rows per unit. A limit failure SHALL roll back the unit.
 
 #### Scenario: TestLimitFailsWholeUnit
 
 - **WHEN** automation exceeds a limit in a partial-success unit
 - **THEN** all rows in the unit fail, including earlier writes.
+
+#### Scenario: TestBulkQueryLimitIs200
+
+- **WHEN** automation in a Bulk chunk issues 200 queries, then 201
+- **THEN** 200 succeed and the 201st fails with LIMIT_EXCEEDED.
 
 ### Requirement: Re-entry
 
