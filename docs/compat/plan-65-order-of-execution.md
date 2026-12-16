@@ -2,8 +2,12 @@
 
 A detail write can now fail on a validation rule of its master (G63-08).
 The [design](../superpowers/specs/2026-12-15-plan-65-order-of-execution-design.md)
-records the reading of public documentation used for this build. Reference-org
-observation and independent source review are pending the maintainer's login.
+records the reading of public documentation used for this build. The seven
+observations ran on the reference trial org on 2026-12-16; the files deployed
+for them are in [`compat/fixtures/plan-65/`](../../compat/fixtures/plan-65/) and
+every request and response is in its
+[observation log](../../compat/fixtures/plan-65/observation-log.md). The
+documentation re-read below is still pending.
 
 ## Sources and order
 
@@ -40,15 +44,26 @@ observations below are separate.
 
 ## Reference observations
 
-| # | Experiment and evidence sought | Status |
-|---|---|---|
-| 1 | Set a value in a before-save flow and test whether custom validation reads it. | pending (Task 1) |
-| 2 | Set Opportunity.StageName in that flow and read Probability. | pending (Task 1) |
-| 3 | Break a master rule with a detail write. Capture the error and named record, unchanged roll-up behavior, same-master Collections attribution and an intermediate excess with a valid final total. | pending (Task 1) |
-| 4 | Issue 101 Get Records queries. Capture REST and Collections codes, messages and wrapping. | pending (Task 1) |
-| 5 | Have a flow update its own record and count re-runs. | pending (Task 1) |
-| 6 | Ingest 400 Bulk API 2.0 rows with a querying flow and check the 200-row reset. | pending (Task 1) |
-| 7 | Submit three Collections rows with partial success and one master-rule failure. Record every row result and the surviving total after retry. | pending (Task 1) |
+Run on the reference trial org (API 66.0) on 2026-12-16. The edition allows no
+custom objects, so Account is the master and Opportunity the detail: Account
+has a roll-up `P65Total__c` (SUM of `Opportunity.Amount`) and the rule
+`P65_MasterCap`, `AND(BEGINS(Name, 'P65'), P65Total__c > 100)`. Flows deploy
+as drafts in this org and were activated through the Tooling API.
+
+| # | Experiment | Result | Status |
+|---|---|---|---|
+| 1 | A before-save flow sets `P65Note__c` to `flow-set`; a rule on the same object fails on `flow-set`. | Create returns 400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, "P65 rule saw the flow value": the rule sees the flow's value. | observed; confirms steps 2 and 4 |
+| 2 | A before-save flow sets `StageName` to Closed Won on a create sent with Prospecting. | Stored with Closed Won and `Probability` 100: the derived field follows the flow's value. | observed; confirms D65-01 |
+| 3a | One detail insert takes the master over its rule. | 400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, the master rule's message, `fields: []`. The error does not name the master. | observed |
+| 3b | Master already at 150 (built with the rule inactive). Detail rename only; detail amount 70 → 60; 70 → 80; the master's own update. | Rename 204. Both amount changes 400 with the master's error. Master update 400. | observed: the master rule runs only when the roll-up changes (D65-02) |
+| 3c | Collections, `allOrNone: false`, three new details of 40 under one empty master. | All three fail with the master's error; nothing stored; total 0. | observed (D65-11) |
+| 3e | Collections, `allOrNone: true`, one master at 90: X 60 → 100, Y 30 → 0 (in between 130, final 100). | Both succeed; total 100. | observed: the master is checked once per Collections request (D65-11) |
+| 3f | The master rule shows its error on `Description`. | The detail's error has `"fields": ["Description"]`: the master's field, unqualified. | observed; matches the build |
+| 3g | Composite with two detail updates under one master at 100, distinct records unless noted. | `allOrNone: false`, [Y → 105, X → 100]: `y` 400 master error, `x` 204. `allOrNone: true, collateSubrequests: false`, [X → 105, Y → 100]: `x` master error, `y` `PROCESSING_HALTED`. `allOrNone: true` with default collation, [X → 130, Y → 100]: both 204; with a GET between them the GET ran after both writes and read the final total. Same record twice, [Y → 105, Y → 100]: `y` master error, `y2` `PROCESSING_HALTED`. `collateSubrequests: true` with `allOrNone: false`: 400 `INVALID_API_INPUT`, "collateSubRequests must be true only with allOrNone true". | observed: without collation the master is checked after each subrequest; changes D65-09 |
+| 4 | An after-save flow runs Get Records in a loop, `P65Loops__c` times. | 100 succeeds. 101 on REST: 400 `LIMIT_EXCEEDED`, `fields: []`, message "We can't save this record because the “P65 Obs4 Query Loop” process failed. … CANNOT_EXECUTE_FLOW_TRIGGER: <b>Limit Exceeded</b> …". Collections `allOrNone: false` [101, 0] and [0, 101, 0]: only the 101 row fails, with `LIMIT_EXCEEDED`; the others are stored. `allOrNone: true` [101, 0]: `LIMIT_EXCEEDED` and `ALL_OR_NONE_OPERATION_ROLLED_BACK`. Three rows of 60 in one Collections request all succeed: the flow's query runs once for all three rows (60 queries, not 180). | observed; see G65-02, G65-06, G65-07 |
+| 5 | An after-save flow on create and update adds 1 to `P65Count__c` on its own record. | `P65Count__c` is 1: the flow did not run again for its own update. | observed; see G65-10 |
+| 6 | Bulk API 2.0, 400 rows, each with the 60-query flow. Then 400 rows under one master with amount 60 on rows 1 and 201, 0 elsewhere. | First job: 400 processed, 0 failed. Second job: rows 1–200 succeed, rows 201–400 all fail with the master's error (amount-0 rows too); the master ends at 60. | observed: Bulk commits each 200 rows separately (D65-05) |
+| 7 | Collections `allOrNone: false`: A (master 1, 40), B (master 1, 70), C (master 2, 10). Then A (40) and B (120) under one master. | A and B fail with the master's error, C succeeds; master 1 at 0, master 2 at 10. In the second request both fail, though A alone would pass. | observed: every row that changed a failing master fails (D65-11) |
 
 ## Built decisions
 
@@ -62,7 +77,7 @@ observations below are separate.
 | D65-06 | Stages run once per row in a shared chunk context. Each operation has a named sequence and later automation registers by stage and object or wildcard. |
 | D65-07 | Automation DML re-enters the sequence. Depth 17 fails with “maximum trigger depth exceeded”. After-save entries are counted per record for Plan 69. Workflow field-update re-entry keeps system validation, write, hooks and update triggers. |
 | D65-08 | Loads defer roll-ups and skip master saves for either validation-rules setting. |
-| D65-09 | REST, Collections, Tree and Composite use one unit per request, Graph one per graph, Batch one per subrequest. Bulk and load end each chunk separately. A governor error rolls back the whole unit even with partial success. HTTP mapping is 400 LIMIT_EXCEEDED with fields []. |
+| D65-09 | REST, Collections, Tree and Composite use one unit per request, Graph one per graph, Batch one per subrequest. A Collections request is one chunk; a Composite subrequest is one chunk, so its masters are checked when it ends (observation 3g). Bulk and load end each chunk separately. A governor error rolls back the whole unit even with partial success (G65-07). HTTP mapping is 400 LIMIT_EXCEEDED with fields [] (observation 4). |
 | D65-10 | Automation explicitly selects user or system access for Query, Save and Delete. User mode applies caller access and sharing checks. System mode bypasses those checks. Both modes enforce validation rules. |
 | D65-11 | Drain changed masters in lock order before chunk completion. A master save that queues another master, or changes a saved master's roll-up again, causes another pass; a master queued during a master save takes that save's rows. The passes are bounded by the save depth (16); a queue still pending after that fails the unit as undrained. All rows that changed a failing master get FIELD_CUSTOM_VALIDATION_EXCEPTION with the rule message and fields. Partial success rolls back the attempt and replays survivors. Atomic units roll back together. |
 | D65-12 | Named masks preserve the existing stages of lead conversion, quote sync/mirror, files, setup and other internal writes. Internal create/update/delete keeps its non-slot stages. Internal writes add no depth except the master save in D65-02. |
@@ -80,9 +95,11 @@ Partial success retries a chunk at most three times. When the retries end
 (third attempt, or an attempt that fails no new row) with masters still
 failing, every remaining row fails: rows a failing master names get that
 master's error, and the others get the first failure of the last attempt.
-Nothing in the chunk commits. Collections, Composite with allOrNone false,
-recycle-bin undelete and Bulk all do this instead of returning a server error
-or failing the job.
+Nothing in the chunk commits. Collections, recycle-bin undelete and Bulk all
+do this instead of returning a server error or failing the job. A Composite
+subrequest that fails its master's rule fails alone when `allOrNone` is false;
+when it is true, it gets the master's error and every other subrequest
+`PROCESSING_HALTED`.
 
 Mapping governor failures to 400 LIMIT_EXCEEDED with `"fields": []` also
 changes the existing LIMIT_EXCEEDED bodies (Composite Tree size limits and the
@@ -103,13 +120,15 @@ Bulk chunks). Load ends each chunk with its existing transaction.
 | ID | Scope |
 |---|---|
 | G65-01 | CPU time has no enforced limit. |
-| G65-02 | Slots run per row. Batched trigger invocations remain future work. |
-| G65-03 | The 200-row Bulk governor reset awaits observation 6. |
+| G65-02 | Slots run per row. Batched trigger invocations remain future work. The reference runs a flow's Get Records once for all rows of a chunk (observation 4); the build will count each row's query. |
+| G65-03 | Closed by observation 6: Bulk commits each 200 rows separately. |
 | G65-04 | Cascade-deleted children run no automation slot. Reference behavior for flows remains assumed. |
 | G65-05 | System-write automation remains open for Plans 68–69. |
-| G65-06 | Reference wire code, fields and wrapping for governor failures await observation 4. |
-| G65-07 | Applying Apex's depth limit to flows and rolling back a partial-success unit on governor failure are assumptions. |
-| G65-08 | Once-per-chunk master validation, unchanged-roll-up suppression and row attribution await observations 3 and 7. Summarizing another roll-up remains G63-04. |
+| G65-06 | The code, status and `fields` of a governor failure match the reference (observation 4). The reference wraps the message as a failed flow ("We can't save this record because the “…” process failed …"); the build's message names the limit. Plans 68–69 settle the message once flows run. |
+| G65-07 | Applying Apex's depth limit to flows is assumed. A governor failure rolls back the whole partial-success unit here; in the reference a flow's limit failure fails only the row whose flow hit it, and the other rows are stored (observation 4). This edition has no Apex, so a trigger's limit failure is not observed. Plans 68–69 decide per automation kind. |
+| G65-08 | Closed by observations 3 and 7. Summarizing another roll-up remains G63-04. |
+| G65-09 | Composite collation is not implemented (Plan 31): subrequests run in array order and each is its own chunk. With `allOrNone: true` the reference collates by default, saving writes to distinct records of one object together and checking their master once (observation 3g), so an in-between total that passes there fails here, and a read between writes can see a different state. |
+| G65-10 | An after-save flow that updates its own record does not run again for that update (observation 5). Plan 69 uses this when it counts after-save entries per record (D65-07). |
 | Q65-01 | Which flows should run on records created or updated by lead conversion, quote sync/mirror, files, setup and hook-made writes? Plans 68–69 should resolve each mask. |
-| Q65-02 | Does the reference surface LIMIT_EXCEEDED directly or wrap it as a flow error on REST and Collections? |
-| Q65-03 | Which contributing rows receive a failing master's error during partial success, and which totals survive retry? |
+| Q65-02 | Answered by observation 4: REST and Collections return `LIMIT_EXCEEDED` as the error code, with the flow failure in the message. |
+| Q65-03 | Answered by observations 3c and 7: every row that changed a failing master fails, even one that would pass alone; rows of other masters are stored with their totals. |

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>P65_MasterCap</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(BEGINS(Name, 'P65'), P65Total__c &gt; 100)</errorConditionFormula>
+    <errorDisplayField>Description</errorDisplayField>
+    <errorMessage>P65 master total over 100</errorMessage>
+</ValidationRule>

@@ -222,8 +222,11 @@ Since Plan 65, a detail write can fail on its master's validation rule
 (G63-08 closed). Saves prepare the row, run before-save slots and system
 hooks, validate, check duplicates, store the row, then run after-save
 hooks and automation slots before roll-ups and sharing. Each changed
-master saves once per chunk against its final total. In partial-success
-Collections, each row that changed a failing master receives its error.
+master saves once per chunk against its final total: a Collections request,
+a Composite subrequest or 200 Bulk rows. In partial-success Collections, each
+row that changed a failing master receives its error. These match
+observations on a reference org; Composite collation is not implemented
+(G65-09).
 Data loads defer roll-ups and skip the master save.
 
 Automation explicitly selects user or system mode. User mode checks access
