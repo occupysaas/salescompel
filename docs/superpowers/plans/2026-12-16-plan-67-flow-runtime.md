@@ -26,7 +26,7 @@
   - unknown/inactive/record-triggered flow: HTTP 400, `MISSING_RECORD`, `Action name not found: <name>`
   - more than 2000 inputs: HTTP 400, every result `UNKNOWN_EXCEPTION` `Cannot specify more than 2000 requests`
   - bad input name: `INVALID_INPUT` `The flow doesn't have a variable with the name "<name>", or the variable isn't available for input.`; bad type: `INVALID_INPUT` `The input parameter "<name>" can't accept values of type <JSONType>.` (`String`, `Boolean`, `Number`, `Object`, `Array`)
-  - unhandled DML failure: `<CODE>` and `This error occurred when the flow tried to <verb> records: <CODE>: <record service message>. You can look up ExceptionCode values in the SOAP API Developer Guide.` with verb `create`, `update`, `delete`, `look up`; the fault message is the same text with the guide name as `<a href='https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_calls_concepts_core_data_objects.htm#'>SOAP API Developer Guide</a>`.
+  - unhandled DML failure: `<CODE>` and `This error occurred when the flow tried to <verb> records: <CODE>: <record service message>. You can look up ExceptionCode values in the SOAP API Developer Guide.` with verb `create`, `update`, `delete` (observed for `create` only; the others follow it) and `look up` for Get Records (unobserved; listed as a deviation risk in the record); the fault message is the same text with the guide name as `<a href='https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/sforce_api_calls_concepts_core_data_objects.htm#'>SOAP API Developer Guide</a>`.
 - Result object keys and values: `actionName`, `errors` (null on success, else `[{statusCode,message,fields:[]}]`), `expectedError:false`, `invocationId:null`, `isSuccess`, `outcome:null`, `outputValues`, `sortOrder:-1`, `version:1`. `outputValues` on success has every output variable (Null → `null`) plus `Flow__InterviewGuid` and `Flow__InterviewStatus:"Finished"`; on failure only `{"Flow__InterviewStatus":"Error"}`; for a 400 lookup failure `null`. HTTP 200 when any interview succeeds or `inputs` is empty, else 400.
 - Run mode: absent or `DefaultMode` → `records.ModeUser`; `SystemModeWithSharing` → `records.ModeSystemWithSharing`; `SystemModeWithoutSharing` → `records.ModeSystem`.
 - Activation refuses with Plan 66's report shape (`Reason{Element, Name, Code, Message}`); new code `unsupported-option` with message `<option> isn't supported in flows yet`.
@@ -37,7 +37,7 @@
 ## Review Focus
 
 1. **A flow that loops forever without touching records** (a decision cycle). Expect: the call stops at 1,000,000 steps, every interview fails with the unhandled-limit shape, nothing is written. Pinned by `TestRunawayLoopStops` (Task 7).
-2. **A field an active flow uses is deleted afterwards.** Expect: each interview fails with `INVALID_FIELD`-style error text from the checker, no panic, other flows unaffected. Pinned by `TestDeletedFieldFailsAtRun` (Task 8).
+2. **A field an active flow uses is deleted afterwards.** Expect: each interview fails with `statusCode` `INVALID_FIELD` and the checker's reason message, no panic, other flows unaffected. Pinned by `TestDeletedFieldFailsAtRun` (Task 8).
 3. **2000 inputs, each running one Get Records.** Expect: one counted query, 2000 results in input order. Pinned by `TestTwoThousandInterviewsOneQuery` (Task 8).
 4. **A fault inside a loop iteration.** Expect: that iteration's interview takes the fault path, the other interviews' rows of the grouped write are saved. Pinned by `TestGroupedWriteFaultOneInterview` (Task 8).
 5. **Number scale.** Expect: a Number(2) input 1.234 shows as `1.23` in a text template, a formula `{!n} * 2` gives 2.47, the output is rounded to scale (observation 4). Pinned by `TestScaleAppliesOnShowAndOutput` (Task 7).
@@ -101,7 +101,7 @@
   - Reason code `CodeUnsupportedOption = "unsupported-option"`.
 - Rules (from the design's "What carries over from Plan 20" and D67-04): strict XML (unknown element under a supported kind → `unsupported-option`); every reference and connector resolved, reachable or not; types checked where known; `start` with any trigger or schedule child → `runtime-missing` on `processType`; `$Flow` refs limited to `CurrentDate`, `CurrentDateTime`, `FaultMessage`, `InterviewGuid`, `InterviewStartTime`.
 - [ ] **Step 1: Write the failing tests** (no database, `snap == nil` except where noted):
-  - `TestCompileProbeFlow`: `compat/fixtures/plan-67/.../P67_Probe.flow-meta.xml` with its record elements stripped (fixture `testdata/run/probe-logic.flow`) compiles; `Inputs` = `inMaybe,inN,inName,mode,...` as declared; `Start` = `Dispatch`.
+  - `TestCompileProbeFlow`: `compat/fixtures/plan-67/.../P67_Probe.flow-meta.xml` with its record elements stripped (fixture `testdata/run/probe-logic.flow`) compiles; `Inputs` equals the declared `isInput` variables in name order; `Start` = `Dispatch`.
   - `TestRefusesUnknownOption`: an `<assignments>` with `<foo/>` → reason `{assignments, <name>, unsupported-option, "foo isn't supported in flows yet"}`.
   - `TestRefusesDanglingConnectorUnreachable`: an unreachable decision targeting a missing node → `invalid-reference` reason naming it (new code `CodeInvalidReference = "invalid-reference"`).
   - `TestRefusesTriggerOperators`: a condition with `IsChanged` → `unsupported-option`.
@@ -192,7 +192,7 @@
 - Produces:
   - `type Result struct{ OK bool; Outputs map[string]any; Errors []Error }`; `type Error struct{ StatusCode, Message string }`.
   - `func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error)`: one result per input, in order; the error return is for infrastructure failures only.
-  - `const maxSteps = 1_000_000`; `const maxInterviewBytes = 215 << 20`.
+  - `var maxSteps = 1_000_000`; `var maxInterviewBytes = 215 << 20` (vars so tests can lower them).
   - scheduler contract for Task 8: `type group struct{ node *flow.Node; members []*interview }`; `func (r *runner) step() ([]group, bool)` advances every interview to its next record node or end and returns groups keyed by node name, ordered by first member index.
 - Globals: `InterviewGuid` and `InterviewStartTime` fixed per interview at the start of the call; `CurrentDateTime`/`CurrentDate` = `now` for the whole call (kept across Task 8's replays).
 - [ ] **Step 1: Write the failing tests** (database for formula eval):
@@ -202,6 +202,7 @@
   - `TestLoopOverCollection`: a loop over a 3-item Text collection with `iterationOrder` Asc and Desc builds `abc` and `cba`.
   - `TestCustomConditionLogic`: `1 AND (2 OR 3)` table.
   - `TestRunawayLoopStops` (Review Focus 1): every result is the unhandled-limit shape.
+  - `TestInterviewSizeGuard`: with `maxInterviewBytes` lowered by the test (make it a package `var`), a loop that AddItems text to a collection fails the call with the unhandled-limit shape.
   - `TestOutputsOnFailure`: a failed interview's `Outputs` = `{"Flow__InterviewStatus":"Error"}`.
 - [ ] **Step 2:** `go test ./internal/flow/run -count=1` fails. **Step 3:** Implement. **Step 4:** Passes.
 - [ ] **Step 5:** Commit `flow/run: interviews, logic elements, formulas and guards`.
@@ -241,7 +242,7 @@
 - Consumes: Task 4 `Active`, `ListActive`, `Compile`; Task 7 `Run`.
 - Produces: `GET /actions/custom` → `{"flow": "/services/data/v65.0/actions/custom/flow"}`; `GET …/flow` → `{"actions":[{label,name,type:"FLOW",url}]}`; `GET …/flow/{name}` → observation 2's describe shape (inputs/outputs from the graph, `type` `STRING`/`DOUBLE`/`BOOLEAN`/`DATE`/`DATETIME`/`SOBJECT`, plus the two `Flow__` outputs); `POST` → Global Constraints result shapes.
 - [ ] **Step 1: Write the failing tests:** `TestFlowActionsList`, `TestFlowActionDescribe` (matches observation 2 field by field), `TestFlowActionInvokeStatuses` (200 mixed, 400 all failed, 200 for `[]`, 400 `MISSING_RECORD` for unknown/inactive/record-triggered, 400 for 2001 inputs), `TestFlowActionBadBody` (`BAD_REQUEST` as `emailSimple`).
-- [ ] **Step 2:** Fails. **Step 3:** Implement; the invoke runs in one `s.within` transaction with `records.BeginUnit`. **Step 4:** `go test ./internal/platform -run 'FlowAction|Actions' -count=1` and `go test ./api -count=1` pass.
+- [ ] **Step 2:** Fails. **Step 3:** Implement; the invoke runs in one `s.within` transaction with `records.BeginUnit`, loads the active version and compiles it against the current catalog on every call (D67-11; a cache keyed by SHA-256 and catalog is optional). **Step 4:** `go test ./internal/platform -run 'FlowAction|Actions' -count=1` and `go test ./api -count=1` pass.
 - [ ] **Step 5:** Commit `platform: flow actions API`.
 
 ### Task 10: Acceptance, docs, close-out
