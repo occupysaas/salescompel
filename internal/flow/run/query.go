@@ -24,7 +24,7 @@ func (r *runner) queryTexts(g group, e *evaluation, obj metadata.Object) []strin
 			target = g.node.Name
 		}
 		if len(op.Fields) == 0 && target != "" {
-			fields = append(fields, r.referenced(target)...)
+			fields = append(fields, r.referenced(op.Object)...)
 		}
 		for _, a := range op.OutputAssignments {
 			fields = append(fields, a.Field)
@@ -61,17 +61,31 @@ func (r *runner) queryTexts(g group, e *evaluation, obj metadata.Object) []strin
 	return texts
 }
 
-// referenced lists the fields the flow reads from a record resource, in name order; a lookup with no listed fields queries only these.
-func (r *runner) referenced(target string) []string {
+// referenced lists, in name order, the fields the flow reads from any record
+// resource of object: the lookup's output reaches loop items and copies, so a
+// lookup with no listed fields queries all of them.
+func (r *runner) referenced(object string) []string {
 	var names []string
 	for ref, f := range r.g.Fields {
 		base, _, _ := strings.Cut(ref, ".")
-		if strings.EqualFold(base, target) && !slices.Contains(names, f.Name) {
+		res := r.resource(base)
+		if res != nil && strings.EqualFold(res.Type.Object, object) && !slices.Contains(names, f.Name) {
 			names = append(names, f.Name)
 		}
 	}
 	slices.Sort(names)
 	return names
+}
+func (r *runner) resource(name string) *flow.Resource {
+	if res := r.g.Resources[name]; res != nil {
+		return res
+	}
+	for key, res := range r.g.Resources {
+		if strings.EqualFold(key, name) {
+			return res
+		}
+	}
+	return nil
 }
 func literal(v value.Value) soql.Literal {
 	if v.IsNull() {

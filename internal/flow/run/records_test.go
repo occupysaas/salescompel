@@ -213,31 +213,47 @@ func TestDeletedFieldFailsAtRun(t *testing.T) {
 		}
 	}
 }
+
+// addUser creates a Standard User profile user and binds the fixture to it
+// with private Account sharing and the given permissions.
+func (f *recordFixture) addUser(id string, perms policy.Permissions) {
+	f.t.Helper()
+	ctx := f.t.Context()
+	email := strings.ToLower(f.p.Tenant + "-" + id + "@example.invalid")
+	_, e := f.db.Exec(ctx, "INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$3,'','restricted')", id, f.p.Tenant, email)
+	check(f.t, e)
+	_, e = f.db.Exec(ctx, `INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key)
+ SELECT $1,$2,$3,$3,'User','std',$3,id,'America/Los_Angeles','en_US','en_US','UTF-8' FROM sc_setup.profiles WHERE tenant_id=$2 AND name='Standard User'`, id, f.p.Tenant, email)
+	check(f.t, e)
+	check(f.t, records.RebuildSharing(ctx, f.db, f.p.Tenant))
+	p := policy.Principal{Tenant: f.p.Tenant, User: id, Perms: perms, Sharing: policy.NewSharing(map[string]string{"Account": metadata.AccessNone})}
+	ex, e := policy.ForAPI(p, "65.0")
+	check(f.t, e)
+	f.tx = records.Bind(f.db, ex, f.catalog)
+}
 func TestRunModes(t *testing.T) {
 	f := recordProbe(t)
-	ctx := t.Context()
-	_, e := f.tx.Create(ctx, "Account", map[string]any{"Name": "private"})
-	check(t, e)
-	peer := "005000000000052AAA"
-	_, e = f.db.Exec(ctx, "INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,$2,$3,$3,'','restricted')", peer, f.p.Tenant, f.p.Tenant+"-peer@example.invalid")
-	check(t, e)
-	_, e = f.db.Exec(ctx, `INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key)
- SELECT $1,$2,$3,$3,'User','std',$3,id,'America/Los_Angeles','en_US','en_US','UTF-8' FROM sc_setup.profiles WHERE tenant_id=$2 AND name='Standard User'`, peer, f.p.Tenant, f.p.Tenant+"-peer@example.invalid")
-	check(t, e)
-	check(t, records.RebuildSharing(ctx, f.db, f.p.Tenant))
-	p := policy.Principal{Tenant: f.p.Tenant, User: peer, Sharing: policy.NewSharing(map[string]string{"Account": metadata.AccessNone})}
-	ex, e := policy.ForAPI(p, "65.0")
-	check(t, e)
-	f.tx = records.Bind(f.db, ex, f.catalog)
-	ctx, a := f.tx.Automation(ctx)
-	id, e := a.Save(ctx, records.ModeSystemWithSharing, "Account", "", map[string]any{"Name": "owned"})
+	_, e := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "private"})
 	check(t, e)
 	f.g = f.lookupGraph("Name")
+	// A user who can read Account but has no share on the record sees nothing in user context.
+	f.addUser("005000000000053AAA", policytest.StandardUser(f.catalog.Objects))
+	for _, mode := range []string{"", "DefaultMode"} {
+		f.g.RunInMode = mode
+		r := f.run(nil)[0]
+		if rows, _ := r.Outputs["found"].([]any); !r.OK || len(rows) != 0 {
+			t.Fatal(mode, r)
+		}
+	}
+	// A user with no Account access: user context fails, system modes see by sharing or everything.
+	f.addUser("005000000000052AAA", policy.Permissions{})
+	ctx, a := f.tx.Automation(t.Context())
+	id, e := a.Save(ctx, records.ModeSystemWithSharing, "Account", "", map[string]any{"Name": "owned"})
+	check(t, e)
 	for _, mode := range []string{"", "DefaultMode", "SystemModeWithSharing", "SystemModeWithoutSharing"} {
 		f.g.RunInMode = mode
 		r := f.run(nil)[0]
 		if mode == "" || mode == "DefaultMode" {
-			// User context cannot see an object the user has no access to.
 			if r.OK || len(r.Errors) != 1 || r.Errors[0].StatusCode != "INVALID_TYPE" {
 				t.Fatal(mode, r)
 			}

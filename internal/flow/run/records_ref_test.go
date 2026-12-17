@@ -94,3 +94,27 @@ func TestCreateCollectionSetsIds(t *testing.T) {
 	}
 	f.names(map[string]int{"P67 C1": 1, "P67 C2": 1})
 }
+
+// A lookup with no listed fields also queries the fields read through a loop item or a copied record variable.
+func TestLookupFieldsReadThroughLoopAndCopy(t *testing.T) {
+	f := recordProbe(t)
+	_, e := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "P67 Anchor", "Description": "d1", "Phone": "555"})
+	check(t, e)
+	f.g = f.compile(`<start><connector><targetReference>Find</targetReference></connector></start>
+<recordLookups><name>Find</name><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+<filterLogic>and</filterLogic><filters><field>Name</field><operator>EqualTo</operator><value><stringValue>P67 Anchor</stringValue></value></filters>
+<connector><targetReference>Each</targetReference></connector></recordLookups>
+<loops><name>Each</name><collectionReference>Find</collectionReference><iterationOrder>Asc</iterationOrder>
+<nextValueConnector><targetReference>Read</targetReference></nextValueConnector></loops>
+<assignments><name>Read</name><assignmentItems><assignToReference>outDesc</assignToReference><operator>Assign</operator><value><elementReference>Each.Description</elementReference></value></assignmentItems>
+<assignmentItems><assignToReference>copy</assignToReference><operator>Assign</operator><value><elementReference>Each</elementReference></value></assignmentItems>
+<assignmentItems><assignToReference>outPhone</assignToReference><operator>Assign</operator><value><elementReference>copy.Phone</elementReference></value></assignmentItems>
+<connector><targetReference>Each</targetReference></connector></assignments>
+<variables><name>copy</name><dataType>SObject</dataType><objectType>Account</objectType></variables>
+<variables><name>outDesc</name><dataType>String</dataType><isOutput>true</isOutput></variables>
+<variables><name>outPhone</name><dataType>String</dataType><isOutput>true</isOutput></variables>`)
+	r := f.run(nil)[0]
+	if !r.OK || r.Outputs["outDesc"] != "d1" || r.Outputs["outPhone"] != "555" {
+		t.Fatal(r)
+	}
+}
