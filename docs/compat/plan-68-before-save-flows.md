@@ -153,6 +153,22 @@ These change or confirm the design's decisions.
   this build runs none there: G68-09, with a follow-up issue opened at
   close-out.
 
+## Built
+
+Active before-save flows run on every create and update path. Activation
+checks the supported elements and assignment targets (D68-01a, D68-01b).
+Each flow runs one interview per matching record, in trigger order, using
+the new and prior values to evaluate its entry conditions (D68-02a, D68-03a).
+Assignments change the pending record before validation.
+
+Get Records runs in system context without sharing. Each element costs one
+query per chunk, save depth and flow version. The charge resets with the
+query counter, including retries and Composite subrequest chunks (D68-05a).
+Flows can set fields the user cannot edit. Response fields still follow the
+user's read access (D68-06a). Fault connectors can handle lookup errors.
+Unhandled faults fail the save (D68-07a). Roll-up master saves skip the
+before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
+
 ## Gaps
 
 | Id | Gap |
@@ -165,7 +181,7 @@ These change or confirm the design's decisions.
 | G68-06 | The error for an unhandled non-limit fault is built from the observed limit shape, not observed. |
 | G68-07 | Fault messages leave out Salesforce's `Error ID: …` suffix. |
 | G68-08 | When a limit fails a batch, the other rows get the unit's error, not "This interview has been terminated…". |
-| G68-09 | No before-save flow runs on a roll-up master save; Salesforce runs them and keeps their changes. |
+| G68-09 | No before-save flow runs on a roll-up master save; Salesforce runs them and keeps their changes. [Follow-up #156](https://github.com/occupysaas/salescompel/issues/156). |
 
 ## Open questions
 

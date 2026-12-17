@@ -14,7 +14,7 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Flow, Process Builder, Workflow Rules, approval
+- **Automation.** After-save, scheduled and screen flows, Process Builder, Workflow Rules, approval
   processes, assignment rules, and duplicate and matching rules are stored
   but never run. An imported active one becomes inactive, and the dry run
   reports it as a blocker. They're on the
@@ -167,7 +167,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
   invokes it with up to 2,000 inputs per call. Assignments, decisions,
   loops, formulas and text templates, Get, Create, Update and Delete
-  Records, fault connectors and partial success work. Record-triggered,
+  Records, fault connectors and partial success work. After-save,
   screen and scheduled flows, subflows, actions and Apex don't run, and
   activating one that uses them is refused: it stays inactive and its deploy
   carries a Warning. All inputs of a call share one transaction and the
@@ -177,6 +177,16 @@ See the [record](compat/plan-43-reports-dashboards.md).
   `FlowDefinitionView` and `FlowVersionView` show the real state. The Tooling
   API flow objects aren't served (G6, [record](compat/plan-66-flow-storage-activation.md);
   gaps G67-01 to G67-25, [record](compat/plan-67-flow-runtime.md)).
+- Active before-save record-triggered flows run on every create and update
+  path, including bulk writes. A roll-up master save skips its before-save
+  flows ([#156](https://github.com/occupysaas/salescompel/issues/156)).
+  Activation refuses Custom Error, whole-record assignments and assignments
+  to non-updateable fields. Flows without a trigger order use deployment
+  time. A lookup in a loop is charged once per chunk across all passes at
+  the same save depth for that flow version and element. The non-limit fault
+  message is inferred, fault messages omit the Error ID, and other rows in
+  a failed batch receive the unit's limit error (G68-01 to G68-09,
+  [record](compat/plan-68-before-save-flows.md)).
 
 ### Migration
 
@@ -208,13 +218,14 @@ restrictions are the exception, and the first item below.
   [`permission-stored`](migration/dry-run-codes.md#permission-stored)), the
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
-- **Code and automation:** Apex, custom UI, flows, workflow rules,
+- **Code and automation:** Apex, custom UI, unsupported flow types, workflow rules,
   processes, approval processes, assignment rules, and duplicate and
   matching rules (see above).
 - **Flows:** every deployed `Flow` version and `FlowDefinition` file is
   kept and listed in Setup → Flows and in the read-only `FlowDefinitionView`
   and `FlowVersionView`. Active autolaunched flows run through the actions
-  API; record-triggered, screen and scheduled flows, subflows, actions and
+  API. Active before-save flows run on record writes. After-save, screen
+  and scheduled flows, subflows, actions and
   Apex don't run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
