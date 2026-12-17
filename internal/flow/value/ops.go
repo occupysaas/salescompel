@@ -7,18 +7,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"salescompel/internal/recordid"
 )
 
-// Flow folds text comparisons except when an operand is a Salesforce ID.
 func comparisonText(a, b string) (string, string) {
-	if _, err := recordid.Normalize("", a); err == nil {
-		return a, b
-	}
-	if _, err := recordid.Normalize("", b); err == nil {
-		return a, b
-	}
 	return strings.ToLower(a), strings.ToLower(b)
 }
 

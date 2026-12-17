@@ -98,26 +98,29 @@ func fieldType(f metadata.Field) Type {
 	}
 	return Type{Kind: k, Scale: f.Scale}
 }
-func FromField(f metadata.Field, raw any) Value {
+func FromField(f metadata.Field, raw any) (Value, error) {
 	t := fieldType(f)
 	if raw == nil {
-		return Null(t)
+		return Null(t), nil
 	}
 	if t.numeric() {
 		if n, ok := decimal(fmt.Sprint(raw)); ok {
-			return Value{t, n}
+			return Value{t, n}, nil
 		}
-		return Null(t)
+		return Null(t), fmt.Errorf("field %q requires a valid number", f.Name)
 	}
 	if d, ok := raw.(time.Time); ok {
 		switch t.Kind {
 		case KDate:
-			return Date(d.Format(time.DateOnly))
+			return Date(d.Format(time.DateOnly)), nil
 		case KDateTime:
-			return DateTime(d)
+			return DateTime(d), nil
 		}
 	}
-	v, _ := input(t, f.Name, raw)
-	return v
+	v, err := input(t, f.Name, raw)
+	if err != nil {
+		return v, err
+	}
+	return v, nil
 }
 func (v Value) Field(f metadata.Field) any { return v.Wire(fieldType(f)) }

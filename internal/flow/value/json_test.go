@@ -19,7 +19,11 @@ func TestFieldRoundTrip(t *testing.T) {
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			f := metadata.Field{Type: tc.kind, Scale: 2}
-			got := FromField(f, tc.raw).Field(f)
+			v, err := FromField(f, tc.raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := v.Field(f)
 			if got != tc.want {
 				t.Fatalf("got %v (%T), want %v (%T)", got, got, tc.want, tc.want)
 			}
@@ -45,14 +49,17 @@ func TestJSONRecordCollection(t *testing.T) {
 
 func TestAdditionalOperandTypes(t *testing.T) {
 	checkCompare(t, "Contains", Text("MixedCase"), Text("EDca"), true)
-	checkCompare(t, "EqualTo", Text("00100000000000A"), Text("00100000000000a"), false)
 	d, err := Assign("Subtract", Date("2024-03-01"), Num("1"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkCompare(t, "EqualTo", d, Date("2024-02-29"), true)
 	f := metadata.Field{Type: "multipicklist"}
-	m, err := Assign("AddItem", FromField(f, "Blue"), Text("Red"))
+	blue, err := FromField(f, "Blue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := Assign("AddItem", blue, Text("Red"))
 	if err != nil || m.Field(f) != "Blue; Red" {
 		t.Fatal(m, err)
 	}
@@ -66,4 +73,25 @@ func TestAdditionalOperandTypes(t *testing.T) {
 	if _, err := Assign("RemovePosition", base, Num("4")); err == nil {
 		t.Fatal("out-of-range position")
 	}
+}
+
+func TestFromFieldMismatch(t *testing.T) {
+	for _, tc := range []struct{ kind, raw string }{
+		{"boolean", "true"}, {"date", "2024-02-30"}, {"currency", "invalid"},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			if _, err := FromField(metadata.Field{Name: "Example", Type: tc.kind}, tc.raw); err == nil {
+				t.Fatalf("accepted %q for %s", tc.raw, tc.kind)
+			}
+		})
+	}
+}
+
+func TestCaseInsensitiveTextComparison(t *testing.T) {
+	word := Text("MixedCaseWord12")
+	checkCompare(t, "EqualTo", word, Text("mixedcaseword12"), true)
+	checkCompare(t, "Contains", word, Text("CASE"), true)
+	checkCompare(t, "StartsWith", word, Text("mixed"), true)
+	checkCompare(t, "EndsWith", word, Text("WORD12"), true)
+	checkCompare(t, "LessThan", Text("apple"), word, true)
 }
