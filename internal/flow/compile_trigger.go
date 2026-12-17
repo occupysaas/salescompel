@@ -44,7 +44,7 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 	}
 	if ch := doc.child("triggerOrder"); ch != nil {
 		n, err := strconv.Atoi(doc.field("triggerOrder"))
-		if err != nil {
+		if err != nil || n < 1 || n > 2000 {
 			c.element = ch
 			c.unsupported(ch, "triggerOrder")
 		} else {

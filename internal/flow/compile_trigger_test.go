@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,6 +41,20 @@ func TestBeforeSaveStartParsed(t *testing.T) {
 	g, r := Compile(snap, beforeXML("Update", "<filterFormula>{!$Record.Name} = 'x'</filterFormula>", ""))
 	if !r.Supported || g.Trigger.Formula == nil || g.Trigger.Formula.Checked == nil || g.Trigger.Order != nil {
 		t.Fatal(r)
+	}
+}
+
+func TestBeforeSaveTriggerOrder(t *testing.T) {
+	snap := beforeCatalog(t)
+	for _, order := range []int{1, 2000} {
+		g, r := Compile(snap, beforeXML("Update", "", "<triggerOrder>"+strconv.Itoa(order)+"</triggerOrder>"))
+		if !r.Supported || g.Trigger.Order == nil || *g.Trigger.Order != order {
+			t.Fatalf("triggerOrder %d: graph=%+v report=%+v", order, g, r)
+		}
+	}
+	for _, order := range []string{"-1", "0", "2001"} {
+		_, r := Compile(snap, beforeXML("Update", "", "<triggerOrder>"+order+"</triggerOrder>"))
+		wantRecordReason(t, r, CodeUnsupportedOption, "triggerOrder")
 	}
 }
 
