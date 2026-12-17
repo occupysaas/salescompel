@@ -1,0 +1,104 @@
+package flow
+
+import (
+	"strings"
+	"testing"
+
+	"salescompel/internal/flow/value"
+	"salescompel/internal/metadata"
+)
+
+func beforeXML(event, start, elements string) []byte {
+	return []byte("<Flow><processType>AutoLaunchedFlow</processType><start><triggerType>RecordBeforeSave</triggerType><object>Account</object><recordTriggerType>" + event + "</recordTriggerType>" + start + "</start>" + elements + "</Flow>")
+}
+
+func beforeCatalog(t *testing.T) *metadata.Snapshot {
+	registerRecords(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordBeforeSave")
+	return &metadata.Snapshot{Objects: []metadata.Object{{Name: "Account", Fields: []metadata.Field{
+		{Name: "Name", Type: "string", Updateable: true},
+		{Name: "Id", Type: "string", Updateable: true},
+		{Name: "Calc", Calculated: true, Updateable: true},
+		{Name: "Serial", AutoNumber: true, Updateable: true},
+		{Name: "Fixed"},
+	}}}}
+}
+
+func TestBeforeSaveStartParsed(t *testing.T) {
+	snap := beforeCatalog(t)
+	filter := "<filters><field>Name</field><operator>IsChanged</operator><value><booleanValue>true</booleanValue></value></filters>"
+	for _, event := range []string{"Create", "Update", "CreateAndUpdate"} {
+		g, r := Compile(snap, beforeXML(event, strings.Repeat(filter, 3)+"<filterLogic>1 AND (2 OR 3)</filterLogic><doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>", "<triggerOrder>5</triggerOrder>"))
+		if !r.Supported {
+			t.Fatal(r)
+		}
+		tr := g.Trigger
+		if tr.Object != "Account" || tr.OnCreate != (event != "Update") || tr.OnUpdate != (event != "Create") || len(tr.Filters) != 3 || tr.Filters[0].Left != "$Record.Name" || tr.Filters[0].Operator != "IsChanged" || tr.FilterLogic != "1 AND (2 OR 3)" || !tr.RequireChange || tr.Order == nil || *tr.Order != 5 {
+			t.Fatal(tr)
+		}
+	}
+	g, r := Compile(snap, beforeXML("Update", "<filterFormula>{!$Record.Name} = 'x'</filterFormula>", ""))
+	if !r.Supported || g.Trigger.Formula == nil || g.Trigger.Formula.Checked == nil || g.Trigger.Order != nil {
+		t.Fatal(r)
+	}
+}
+
+func TestBeforeSaveRecordResources(t *testing.T) {
+	snap := beforeCatalog(t)
+	g, r := Compile(snap, beforeXML("Update", "", `<formulas><name>F</name><dataType>String</dataType><expression>{!$Record.Name}</expression></formulas>
+<decisions><name>D</name>
+  <rules><conditions><leftValueReference>$Record.Name</leftValueReference><operator>EqualTo</operator><rightValue><elementReference>$Record__Prior.Name</elementReference></rightValue></conditions></rules></decisions>
+<recordUpdates><name>Set</name><inputReference>$Record</inputReference>
+  <inputAssignments><field>Name</field><value><elementReference>F</elementReference></value></inputAssignments></recordUpdates>`))
+	if !r.Supported {
+		t.Fatal(r)
+	}
+	for _, name := range []string{"$Record", "$Record__Prior"} {
+		if g.Resources[name].Type != (value.Type{Kind: value.KRecord, Object: "Account"}) {
+			t.Fatal(name)
+		}
+	}
+	n := g.Nodes["Set"]
+	if n.Kind != "assignments" || len(n.Assign) != 1 || n.Assign[0] != (AssignItem{"$Record.Name", "Assign", Operand{Ref: "F"}}) {
+		t.Fatal(n)
+	}
+}
+
+func TestBeforeSaveRefusals(t *testing.T) {
+	snap := beforeCatalog(t)
+	for _, k := range strings.Fields("recordCreates recordDeletes recordUpdates actionCalls subflows screens customErrors scheduledPaths") {
+		start, body := "", "<"+k+"><name>X</name></"+k+">"
+		if k == "scheduledPaths" {
+			start, body = body, ""
+		}
+		_, r := Compile(snap, beforeXML("Update", start, body))
+		code := CodeUnsupportedOption
+		if k == "customErrors" {
+			code = CodeRuntimeMissing
+		}
+		want := Reason{k, "X", code, k + " isn't supported in before-save flows"}
+		if len(r.Reasons) != 1 || r.Reasons[0] != want {
+			t.Errorf("%s: %+v", k, r)
+		}
+	}
+	for _, target := range strings.Fields("$Record__Prior.Name $Record.Calc $Record.Serial $Record.Id $Record.Fixed $Record.Missing $Record") {
+		_, r := Compile(snap, beforeXML("Update", "", "<assignments><name>X</name><assignmentItems><assignToReference>"+target+"</assignToReference><operator>Assign</operator><value><stringValue>x</stringValue></value></assignmentItems></assignments>"))
+		code := CodeInvalidReference
+		if target == "$Record" {
+			code = CodeUnsupportedOption
+		}
+		wantRecordReason(t, r, code, target)
+	}
+	for _, opts := range []string{"<inputReference>$Record</inputReference>", "<inputReference>other</inputReference>", "<object>Account</object><inputReference>$Record</inputReference><inputAssignments/>", "<filters/><inputReference>$Record</inputReference><inputAssignments/>"} {
+		_, r := Compile(snap, beforeXML("Update", "", "<recordUpdates><name>X</name>"+opts+"</recordUpdates>"))
+		wantRecordReason(t, r, CodeUnsupportedOption, "recordUpdates")
+	}
+}
+
+func TestAfterSaveStillRefused(t *testing.T) {
+	beforeCatalog(t)
+	_, r := Compile(nil, []byte(strings.Replace(string(beforeXML("Update", "", "")), "RecordBeforeSave", "RecordAfterSave", 1)))
+	if len(r.Reasons) != 1 || r.Reasons[0].Code != CodeRuntimeMissing {
+		t.Fatal(r)
+	}
+}
