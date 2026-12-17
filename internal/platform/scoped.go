@@ -26,6 +26,9 @@ func (s *Store) Delete(ctx context.Context, p Principal, object, id string) erro
 func (s *Store) Read(ctx context.Context, p Principal, object, id string, fields ...string) (map[string]any, error) {
 	var out map[string]any
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		if e := refuseRetrieve(p, object); e != nil {
+			return e
+		}
 		var e error
 		out, e = s.recordTx(p).Read(ctx, object, id, fields...)
 		return e
@@ -47,6 +50,9 @@ func (s *Store) ReadStamped(ctx context.Context, p Principal, object, id string,
 	var st records.Stamps
 	var ok bool
 	e := s.within(ctx, p, func(s *Store, p Principal) error {
+		if e := refuseRetrieve(p, object); e != nil {
+			return e
+		}
 		var e error
 		tx := s.recordTx(p)
 		if st, ok, e = tx.Stamps(ctx, object, id); e != nil {

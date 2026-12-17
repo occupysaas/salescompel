@@ -212,7 +212,7 @@ func partnerBin(ctx context.Context, s *Store, p Principal, n *mdapi.Node, run f
 
 func partnerUndelete(ctx context.Context, s *Store, p Principal, n *mdapi.Node) (string, error) {
 	return partnerBin(ctx, s, p, n, func(t *records.Tx, c context.Context, ids []string) ([]records.BinResult, error) {
-		return t.Undelete(c, ids)
+		return t.UndeleteUnit(c, ids)
 	})
 }
 

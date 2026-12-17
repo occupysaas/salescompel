@@ -23,6 +23,10 @@ type Snapshot struct {
 	// storedElements holds, per Profile or PermissionSet (storedKey), the
 	// top-level elements kept in the remainder. Only Check reads it.
 	storedElements map[string][]string
+	// flows holds what validate knows of each flow (lower-case name), and
+	// flowDefinitions the flows whose definition this deploy carries.
+	flows           map[string]*flowState
+	flowDefinitions map[string]bool
 	// computed holds the bundle's formula and Summary fields, keyed by lower
 	// case "object.field", so a roll-up's check does not depend on order.
 	computed map[string]bool
@@ -61,6 +65,8 @@ func init() {
 	RegisterApplier("CustomField", validator(field))
 	RegisterApplier("ValidationRule", validator(validationRule))
 	RegisterApplier("RecordType", validator(recordType))
+	RegisterApplier("Flow", validator(flowVersion))
+	RegisterApplier("FlowDefinition", validator(flowDefinition))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -97,7 +103,7 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 			failures = append(failures, m)
 		}
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8}
 	rank := func(c mdapi.Component) int {
 		// A roll-up comes after the other custom fields: its detail's fields
 		// may be in the same bundle.
@@ -107,9 +113,15 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 		if n := ranks[c.Type]; n != 0 {
 			return 2 * n
 		}
-		return 14
+		return 18
 	}
-	sort.SliceStable(cs, func(i, k int) bool { return rank(cs[i]) < rank(cs[k]) })
+	// A definition sees the versions of the same deploy; X-n goes by n, then X.
+	sort.SliceStable(cs, func(i, k int) bool {
+		if cs[i].Type == "Flow" && cs[k].Type == "Flow" {
+			return flowLess(cs[i], cs[k])
+		}
+		return rank(cs[i]) < rank(cs[k])
+	})
 	orderFormulaFields(cs)
 	return cs, failures, ""
 }

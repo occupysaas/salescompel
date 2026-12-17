@@ -20,10 +20,11 @@ type FieldOption struct {
 
 // Fields enumerates only readable scalar paths and traversable relationships.
 // ResolvePath enforces the engine's polymorphic and two-hop restrictions.
+// Setup objects and the flow views are not reportable.
 // spec: rpt-02, rpt-03, rpt-05
 func Fields(snap metadata.Snapshot, p policy.Principal, object string) ([]FieldOption, error) {
 	base, e := snap.Object(object)
-	if e != nil || !base.Queryable || metadata.IsSetupObject(base.Name) || base.Schema == metadata.SetupSchema || !p.Perms.Object(base.Name).Read {
+	if e != nil || !base.Queryable || metadata.IsSetupObject(base.Name) || base.Schema == metadata.SetupSchema || metadata.IsFlowView(base.Name) || !p.Perms.Object(base.Name).Read {
 		return nil, contract.Problem(404, "NOT_FOUND", "Object not found")
 	}
 	out := []FieldOption{}

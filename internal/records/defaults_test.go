@@ -17,7 +17,7 @@ import (
 )
 
 // Default-value formulas on create (Plan 64, Task 7), on a custom object
-// without hooks so every create takes insertRecord's plain path.
+// without hooks so every create takes the plain path (prepareRecord).
 const dvObject = "Dv__c"
 
 // defaultFixture is a committed tenant with Dv__c and fields on it.
@@ -235,7 +235,7 @@ func TestDefaultNotInLoadSetupOrSystem(t *testing.T) {
 	b.do(func(db database) {
 		var err error
 		data := map[string]any{"Name": "system", "OwnerId": b.p.User}
-		if id, err = insertRecord(context.WithValue(b.ctx, systemWriteKey{}, true), db, b.p, dvObject, data, "", nil); err != nil {
+		if id, err = insertRecord(context.WithValue(b.ctx, systemWriteKey{}, true), db, b.p, maskSystemInsert, dvObject, data, "", nil); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -260,8 +260,8 @@ func TestDefaultNotInLoadSetupOrSystem(t *testing.T) {
 	})
 }
 
-// Account has write hooks, so its create runs hookedWrite, which applies the
-// value-list defaults and Validate before insertRecord: the default formulas
+// Account has write hooks, so its create runs prepareHook, which applies the
+// value-list defaults and Validate before prepareRecord: the default formulas
 // must be applied there first, or a picklist's value-list default wins.
 func TestDefaultOnHookedObject(t *testing.T) {
 	b := ruleFixture(t)
@@ -324,7 +324,7 @@ func (d *evalAllCountingDB) Query(ctx context.Context, sql string, args ...any) 
 
 // On a hooked object a default on a field the caller can't read is stored
 // through the hook's extra columns, and the defaults are evaluated once:
-// insertRecord does not evaluate the moved field again.
+// prepareRecord does not evaluate the moved field again (createDefaults).
 func TestDefaultHiddenOnHookedObject(t *testing.T) {
 	b := ruleFixture(t)
 	hid := textDefault("Hh__c", 20, `"d"`)
@@ -344,5 +344,38 @@ func TestDefaultHiddenOnHookedObject(t *testing.T) {
 	}
 	if got := b.stored("Account", "Hh__c", id); got != "d" {
 		t.Fatalf("hidden default: %s", got)
+	}
+}
+
+// A before-save slot that sets a value makes the save prepare the record
+// again (slotChanged): the default formulas are still evaluated once, the
+// slot's value is kept over the field's default, and a default on a field the
+// caller can't read is still stored.
+func TestDefaultOnceAfterSlotSet(t *testing.T) {
+	b := defaultFixture(t, textDefault("Hid__c", 20, `"d"`), textDefault("Sl__c", 20, `"f"`))
+	t.Cleanup(resetSlotsForTest)
+	RegisterSlot(StageBeforeSaveFlows, dvObject, func(_ context.Context, _ *Automation, row SlotRow) error {
+		if got := row.New("Sl__c"); got != "f" {
+			t.Errorf("slot sees Sl__c %v, want f", got)
+		}
+		return row.Set("Sl__c", "slot")
+	})
+	limited := limitedPrincipal(b.p, map[string]policy.ObjectAccess{dvObject: {Read: true, Create: true, Edit: true}},
+		map[string]policy.FieldAccess{dvObject + ".Sl__c": {Read: true, Edit: true}})
+	var id string
+	if err := b.attempt(func(db database) error {
+		counted := &evalAllCountingDB{database: db}
+		var e error
+		if id, e = create(b.ctx, counted, limited, dvObject, map[string]any{"Name": "slot"}); e == nil && counted.batches != 1 {
+			t.Errorf("%d formula batches, want 1", counted.batches)
+		}
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for field, want := range map[string]string{"Hid__c": "d", "Sl__c": "slot"} {
+		if got := b.stored(dvObject, field, id); got != want {
+			t.Errorf("%s: %s, want %s", field, got, want)
+		}
 	}
 }

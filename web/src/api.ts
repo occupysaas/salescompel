@@ -9,6 +9,8 @@ export class ApiError extends Error {
   retryAfter?: number;
   /** Formula problems from candidate/validationRules and candidate/formulaFields ({message, problems} bodies). */
   problems?: { message: string; line: number; col: number }[];
+  /** Why the support check refused a flow version, from a candidate/flows activation's 409 FLOW_NOT_SUPPORTED body. */
+  flowReport?: { supported: boolean; reasons: { element: string; name: string; code: string; message: string }[] };
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
     this.name = "ApiError";
@@ -105,6 +107,7 @@ export async function api<T>(
         let filterIndex: number | undefined;
         let reportMessage: string | undefined;
         let problems: ApiError['problems'];
+        let flowReport: ApiError['flowReport'];
         try {
           const errors = await response.json();
           // Validation rule and formula field saves answer a formula error with {message, problems}.
@@ -112,8 +115,14 @@ export async function api<T>(
             code = 'INVALID_FORMULA'; reportMessage = errors.message;
             problems = Array.isArray(errors.problems) ? errors.problems : [];
           }
+          // A refused flow activation answers with {errorCode, message, report}.
+          if (/^candidate\/flows(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.errorCode === 'string') {
+            code = errors.errorCode;
+            if (typeof errors.message === 'string') reportMessage = errors.message;
+            if (typeof errors.report?.supported === 'boolean' && Array.isArray(errors.report.reasons)) flowReport = errors.report;
+          }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // A refused email send answers with action results; the sender sees the first reason.
           const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
           if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
@@ -128,6 +137,7 @@ export async function api<T>(
         const error = new ApiError(response.status, code, fields, filterIndex);
         if (reportMessage) error.message = reportMessage;
         if (problems) error.problems = problems;
+        if (flowReport) error.flowReport = flowReport;
         throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;

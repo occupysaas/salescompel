@@ -224,3 +224,5 @@ func (f ingestFixture) rowCount(id string) (n int) {
 	}
 	return n
 }
+
+func (*fakeOps) EndChunk(ctx context.Context) error { return nil }

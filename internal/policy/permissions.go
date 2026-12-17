@@ -76,6 +76,13 @@ func (p Permissions) Object(object string) ObjectAccess {
 	if SystemWrittenObject(object) {
 		return ObjectAccess{Read: p.Object("Opportunity").Read}
 	}
+	if metadata.IsFlowView(object) {
+		// Read-only views over the flow tables (Plan 66, G4): only Modify All
+		// Data or View All Data reads them, and nobody writes them. This runs
+		// before the Modify All Data grant below.
+		r := p.system.ModifyAllData || p.system.ViewAllData
+		return ObjectAccess{Read: r, ViewAll: r}
+	}
 	if p.system.ModifyAllData {
 		return ObjectAccess{true, true, true, true, true, true}
 	}
@@ -152,9 +159,10 @@ func (p Permissions) FieldRead(object string, f metadata.Field) bool {
 	if !o.Read {
 		return false
 	}
-	// Setup-object, file and RecentlyViewed fields have no field-level security.
+	// Setup-object, file, RecentlyViewed and flow view fields have no
+	// field-level security.
 	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) ||
-		strings.EqualFold(object, metadata.RecentlyViewedObject) {
+		strings.EqualFold(object, metadata.RecentlyViewedObject) || metadata.IsFlowView(object) {
 		return true
 	}
 	return p.fields[fieldKey(object, f)].Read

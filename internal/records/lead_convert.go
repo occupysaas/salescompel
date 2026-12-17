@@ -77,7 +77,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		result.AccountID, err = t.conversionTarget(ctx, "Account", req.AccountID, false)
 	} else {
 		data := t.mappedLead("Account", lead)
-		result.AccountID, err = t.Create(ctx, "Account", t.conversionFields("Account", data))
+		result.AccountID, err = createWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Account", t.conversionFields("Account", data))
 	}
 	if err != nil {
 		return result, err
@@ -97,7 +97,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	} else {
 		data := t.mappedLead("Contact", lead)
 		data["AccountId"] = result.AccountID
-		result.ContactID, err = t.Create(ctx, "Contact", t.conversionFields("Contact", data))
+		result.ContactID, err = createWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Contact", t.conversionFields("Contact", data))
 		if err != nil {
 			return result, err
 		}
@@ -127,12 +127,12 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		data["CloseDate"] = time.Date(now.Year(), (now.Month()-1)/3*3+4, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		data["StageName"], data["AccountId"] = stage, result.AccountID
 		createCtx := context.WithValue(ctx, conversionRecountKey{}, campaign)
-		opportunity, err := t.Create(createCtx, "Opportunity", t.conversionFields("Opportunity", data))
+		opportunity, err := createWithMask(t.loadContext(createCtx), t.db, t.principal, maskLeadConvert, "Opportunity", t.conversionFields("Opportunity", data))
 		if err != nil {
 			return result, err
 		}
 		result.OpportunityID = &opportunity
-		_, err = t.Create(ctx, "OpportunityContactRole", t.conversionFields("OpportunityContactRole", map[string]any{"OpportunityId": opportunity, "ContactId": result.ContactID, "IsPrimary": true}))
+		_, err = createWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "OpportunityContactRole", t.conversionFields("OpportunityContactRole", map[string]any{"OpportunityId": opportunity, "ContactId": result.ContactID, "IsPrimary": true}))
 		if err != nil {
 			return result, err
 		}
@@ -149,18 +149,18 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	if req.OwnerID != "" && req.OwnerID != p.User {
 		owner := map[string]any{"OwnerId": req.OwnerID}
 		if result.OpportunityID != nil {
-			if err := t.Update(ctx, "Opportunity", *result.OpportunityID, owner); err != nil {
+			if err := updateWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Opportunity", *result.OpportunityID, owner); err != nil {
 				return result, err
 			}
 		}
 		if req.ContactID == "" {
-			if err := t.Update(ctx, "Contact", result.ContactID, owner); err != nil {
+			if err := updateWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Contact", result.ContactID, owner); err != nil {
 				return result, err
 			}
 		}
 		// Transferring an Account also moves its caller-owned Contacts.
 		if req.AccountID == "" {
-			if err := t.Update(ctx, "Account", result.AccountID, owner); err != nil {
+			if err := updateWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Account", result.AccountID, owner); err != nil {
 				return result, err
 			}
 		}
@@ -216,7 +216,7 @@ func (t *Tx) overwriteContactLeadSource(ctx context.Context, contactID string, l
 	o, _ := t.catalog.Object("Contact")
 	for _, f := range o.Fields {
 		if f.Name == "LeadSource" && f.Updateable && t.principal.Perms.FieldEdit("Contact", f) && t.principal.Perms.FieldRead("Contact", f) {
-			return t.Update(ctx, "Contact", contactID, map[string]any{"LeadSource": source})
+			return updateWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Contact", contactID, map[string]any{"LeadSource": source})
 		}
 	}
 	return nil

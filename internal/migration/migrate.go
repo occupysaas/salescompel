@@ -237,6 +237,12 @@ func manifest() []change {
 	}
 	sum32 := sha256.Sum256(sql32)
 	m = append(m, change{Entry{32, "roll-up jobs", hex.EncodeToString(sum32[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql32)); return e }})
+	sql33, err := sources.ReadFile("migrations/0033_flow_storage.sql")
+	if err != nil {
+		panic("migration: embedded 0033_flow_storage.sql unreadable")
+	}
+	sum33 := sha256.Sum256(sql33)
+	m = append(m, change{Entry{33, "flow storage", hex.EncodeToString(sum33[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql33)); return e }})
 	return m
 
 }

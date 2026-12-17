@@ -62,9 +62,7 @@ func requestTime(ctx context.Context) time.Time {
 
 // noDefaultFormulasKey marks creates that get no default formula: those of
 // a lead conversion (documented: "Lead conversion does not execute default
-// values"), and the insert after hookedWrite has applied them, which must
-// not evaluate them again, since a field a Before hook set or removed is no
-// longer in data.
+// values"). A save evaluates them once (saveState.createDefaults).
 type noDefaultFormulasKey struct{}
 
 func withoutDefaultFormulas(ctx context.Context) context.Context {

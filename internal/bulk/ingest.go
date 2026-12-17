@@ -262,6 +262,7 @@ func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (*keySet, 
 func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *plan, width int, delim rune, rows []ingestRow) (bool, error) {
 	retries := 0
 	for attempt := 0; ; attempt++ {
+		ctx := records.BeginBulkUnit(ctx)
 		lenient := attempt == maxLockRetries
 		start := s.now()
 		var outs []outcome
@@ -271,13 +272,39 @@ func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *
 			if e := lockRunning(ctx, tx, j); e != nil {
 				return e
 			}
-			outs = outs[:0]
-			for _, r := range rows {
-				o, e := runRow(ctx, tx, bind, pl, r, width, delim, lenient)
-				if e != nil {
-					return e
+			outs = make([]outcome, len(rows))
+			failed, err := records.RetryChunk(ctx, tx, len(rows), func(ctx context.Context, sp pgx.Tx, skip map[int]error) error {
+				for i, r := range rows {
+					if skip[i] != nil {
+						continue
+					}
+					records.MarkRow(ctx, i)
+					o, err := runRow(ctx, sp, bind, pl, r, width, delim, lenient)
+					if err != nil {
+						return err
+					}
+					outs[i] = o
 				}
-				outs = append(outs, o)
+				return bind(sp).EndChunk(ctx)
+			})
+			if err != nil {
+				return err
+			}
+			for i, err := range failed {
+				var limit *records.LimitError
+				if errors.As(err, &limit) {
+					err = limit.APIError()
+				}
+				fault := rowFault(err, pl.keyField)
+				if fault == nil {
+					return err
+				}
+				r := rows[i]
+				cells := r.cells
+				if r.fault != nil {
+					cells = make([]string, width)
+				}
+				outs[i] = failedOutcome(r.no, fault, quotedLine(cells, delim))
 			}
 			return commitOutcomes(ctx, tx, j, outs, retries, s.now().Sub(start).Milliseconds())
 		})

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>65.0</apiVersion>
+    <description>Version 1 replaced in place by a deploy of X-1.</description>
+    <label>Compat P66 Roundtrip</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>80</locationX>
+        <locationY>0</locationY>
+    </start>
+    <status>Draft</status>
+</Flow>

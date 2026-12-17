@@ -51,6 +51,9 @@ func refHalted() *APIError {
 // itemError returns the APIError for an item failure, or errStorage when err
 // is a storage failure. spec: cmp-01
 func itemError(ctx context.Context, err error) (*APIError, error) {
+	if isLimit(err) {
+		return nil, err
+	}
 	var api *APIError
 	if ctx.Err() != nil || !errors.As(err, &api) || api.Status >= 500 {
 		return nil, errStorage
@@ -75,10 +78,11 @@ func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeR
 	return out, err
 }
 
-// runComposite runs prevalidated plans in one transaction. halted is true
-// exactly when an all-or-none failure rolled everything back. spec: cmp-02
+// runComposite runs prevalidated plans in one transaction and one save unit.
 func runComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, plans []subPlan, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, bool, error) {
 	empty := CompositeResponse{}
+	ctx = records.BeginCompositeUnit(ctx)
+	collectionItems := make([][]collectionsItem, len(req.CompositeRequest))
 	tx, err := begin(ctx)
 	if err != nil {
 		return empty, false, compositeUnavailable()
@@ -104,6 +108,7 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 	bodies := map[string]any{}
 	out := CompositeResponse{CompositeResponse: make([]CompositeSubresponse, len(req.CompositeRequest))}
 	for i, sub := range req.CompositeRequest {
+		ctx := context.WithValue(ctx, collectionItemsKey{}, &collectionItems[i])
 		var status int
 		var body any
 		var api *APIError
@@ -111,6 +116,12 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 			status, body, api, err = runSubrequest(ctx, &st, p, sub, plans[i], bodies, true)
 		} else {
 			status, body, api, err = runInSavepoint(ctx, &st, p, sub, plans[i], bodies)
+		}
+		if isLimit(err) {
+			if rollback() != nil {
+				return empty, false, compositeUnavailable()
+			}
+			return compositeLimitResponse(req, collectionItems, err), true, nil
 		}
 		if err != nil || ctx.Err() != nil {
 			_ = rollback()
@@ -136,6 +147,15 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 			bodies[sub.ReferenceID] = nil
 		}
 		out.CompositeResponse[i] = entry
+	}
+	if err := st.recordTx(p).EndUnit(ctx); err != nil {
+		if rollback() != nil {
+			return empty, false, compositeUnavailable()
+		}
+		if isLimit(err) {
+			return compositeLimitResponse(req, collectionItems, err), true, nil
+		}
+		return empty, false, compositeUnavailable()
 	}
 	if err := tx.Commit(ctx); err != nil {
 		_ = rollback()
@@ -177,10 +197,10 @@ func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSu
 	inner.tx = sp
 	status, body, api, err := runSubrequest(ctx, &inner, p, sub, plan, bodies, false)
 	if err != nil || api != nil {
-		if rbErr := sp.Rollback(ctx); rbErr != nil || err != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return 0, nil, nil, errStorage
 		}
-		return status, body, api, nil
+		return status, body, api, err
 	}
 	if err := sp.Commit(ctx); err != nil {
 		return 0, nil, nil, errStorage
@@ -188,9 +208,28 @@ func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSu
 	return status, body, nil, nil
 }
 
-// runSubrequest resolves references and dispatches one subrequest. It returns
-// the success status and body, or an item error, or a storage error.
+// runSubrequest finishes the save boundary before its caller releases the savepoint.
 func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSubrequest, plan subPlan, bodies map[string]any, outerAllOrNone bool) (int, any, *APIError, error) {
+	status, body, api, err := dispatchSubrequest(ctx, st, p, sub, plan, bodies, outerAllOrNone)
+	batch := ctx.Value(collectionItemsKey{}) == nil
+	if err == nil && api == nil {
+		if batch {
+			err = st.recordTx(p).EndUnit(ctx)
+		} else if !plan.route.isCollections() {
+			err = st.recordTx(p).EndChunk(ctx)
+		}
+	}
+	if err == nil || (!batch && isLimit(err)) {
+		return status, body, api, err
+	}
+	api, err = itemError(ctx, firstUnitFailure(err))
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	return api.Status, nil, api, nil
+}
+
+func dispatchSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSubrequest, plan subPlan, bodies map[string]any, outerAllOrNone bool) (int, any, *APIError, error) {
 	fail := func(err error) (int, any, *APIError, error) {
 		api, storage := itemError(ctx, err)
 		if storage != nil {

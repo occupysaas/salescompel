@@ -37,6 +37,9 @@ func remainder(ctx context.Context, tx pgx.Tx, tenant, kind, name string) (*mdap
 func defaultOwned(p []string) bool { return len(p) == 1 && p[0] == "defaultValue" }
 
 func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FileProperties, scope selection) ([]byte, error) {
+	if isFlowType(p.Type) {
+		return flowContent(ctx, tx, p)
+	}
 	var raw []byte
 	err := tx.QueryRow(ctx, "select content from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", tenant, p.Type, p.FullName).Scan(&raw)
 	if err == nil && childTags[p.Type] == "" {

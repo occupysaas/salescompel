@@ -31,6 +31,8 @@ var skipNames = map[string]bool{
 	"TenantUsageEntitlement": true, "UserLicense": true,
 	// The running user's recently viewed list: per user, not data to move.
 	"RecentlyViewed": true,
+	// Flow metadata, not data: flows move as metadata (Plan 66).
+	"FlowDefinitionView": true, "FlowVersionView": true,
 }
 
 func skipped(name string) bool {

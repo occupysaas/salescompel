@@ -37,6 +37,8 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/objects/:object/formula-fields', component: components.formulaFields ?? {}, props: true },
       { path: 'setup/objects/:object/formula-fields/new', component: components.formulaFieldEditor ?? {}, props: true, meta: fullForm },
       { path: 'setup/objects/:object/formula-fields/:name/edit', component: components.formulaFieldEditor ?? {}, props: true, meta: fullForm },
+      { path: 'setup/flows', component: components.flows ?? {} },
+      { path: 'setup/flows/:name', component: components.flowDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },
       { path: 'unavailable', component: components.unavailable ?? {} },
       { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },

@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5"
 	"net/url"
 	"strings"
 
@@ -219,17 +220,44 @@ func rolledBack(id string, validation bool) map[string]any {
 // batch; otherwise each item has its own.
 func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKind, items []collectionsItem, allOrNone, force bool) (int, any, error) {
 	results := make([]any, len(items))
+	ctx = records.UnitContext(ctx, s.tx)
+	slot, nested := ctx.Value(collectionItemsKey{}).(*[]collectionsItem)
+	end := (*records.Tx).EndUnit
+	if nested {
+		*slot = items
+		end = (*records.Tx).EndChunk
+	}
 	if !allOrNone {
-		for i, it := range items {
-			res, api, err := s.itemInSavepoint(ctx, p, kind, &it)
-			if err != nil {
-				return 0, nil, err
+		run := func(ctx context.Context, tx pgx.Tx, skip map[int]error) error {
+			inner := *s
+			inner.tx = tx
+			for i, it := range items {
+				if skip[i] != nil {
+					continue
+				}
+				records.MarkRow(ctx, i)
+				res, api, err := inner.itemInSavepoint(ctx, p, kind, &it)
+				items[i].id = it.id
+				if err != nil {
+					return err
+				}
+				if api != nil {
+					results[i] = itemFailure(api, it.id)
+				} else {
+					results[i] = res
+				}
 			}
-			if api != nil {
-				results[i] = itemFailure(api, it.id)
-			} else {
-				results[i] = res
+			return end(inner.recordTx(p), ctx)
+		}
+		failed, err := records.RetryChunk(ctx, s.tx, len(items), run)
+		if err != nil {
+			return 0, nil, err
+		}
+		for i, reason := range failed {
+			if nested && isLimit(reason) {
+				return 0, nil, reason
 			}
+			results[i] = itemFailure(unitAPI(reason), items[i].id)
 		}
 		return 200, results, nil
 	}
@@ -245,6 +273,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	refused := make([]bool, len(items))
 	for i := range items {
 		it := &items[i]
+		records.MarkRow(ctx, i)
 		// Only writes that can fail a rule need a per-row savepoint to
 		// continue reporting failures inside the outer rollback boundary.
 		obj, _ := p.Catalog.Object(it.object)
@@ -260,7 +289,15 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 			}
 		}
 		if err != nil {
-			sp.Rollback(ctx)
+			if rb := sp.Rollback(ctx); rb != nil {
+				return 0, nil, errStorage
+			}
+			if isLimit(err) && !nested {
+				for j, it := range items {
+					results[j] = itemFailure(unitAPI(err), it.id)
+				}
+				return 200, results, nil
+			}
 			return 0, nil, err
 		}
 		if api == nil {
@@ -277,6 +314,35 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 		}
 		if !validationFailed {
 			break
+		}
+	}
+	if !failed {
+		err := end(inner.recordTx(p), ctx)
+		var chunk *records.ChunkError
+		switch {
+		case errors.As(err, &chunk):
+			failed, validationFailed = true, true
+			for _, f := range chunk.Failures {
+				for _, i := range f.Rows {
+					refused[i] = true
+					results[i] = itemFailure(unitAPI(f.Err), items[i].id)
+				}
+			}
+		case isLimit(err):
+			if nested {
+				if rb := sp.Rollback(ctx); rb != nil {
+					return 0, nil, errStorage
+				}
+				return 0, nil, err
+			}
+			failed = true
+			for i, it := range items {
+				refused[i] = true
+				results[i] = itemFailure(unitAPI(err), it.id)
+			}
+		case err != nil:
+			sp.Rollback(ctx)
+			return 0, nil, err
 		}
 	}
 	if failed {
@@ -317,10 +383,10 @@ func (s *Store) itemInSavepoint(ctx context.Context, p Principal, kind routeKind
 	res, runErr := inner.runItem(ctx, p, kind, it)
 	if runErr != nil {
 		api, storage := itemError(ctx, runErr)
-		if rbErr := sp.Rollback(ctx); rbErr != nil || storage != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return nil, nil, errStorage
 		}
-		return nil, api, nil
+		return nil, api, storage
 	}
 	if err := sp.Commit(ctx); err != nil {
 		return nil, nil, errStorage
@@ -336,6 +402,9 @@ func (s *Store) collectionsRetrieve(ctx context.Context, p Principal, object str
 		return nil, problem(404, "NOT_FOUND", "Object not found")
 	}
 	object = definition.Name
+	if err := refuseRetrieve(p, object); err != nil {
+		return nil, err
+	}
 	names, err := records.SelectFields(p, object, fields)
 	if err != nil {
 		return nil, err

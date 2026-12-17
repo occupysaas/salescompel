@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/layout"
 	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"strings"
 )
@@ -42,7 +43,9 @@ func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bo
 		if field {
 			obj, _, _ = strings.Cut(n.Value("field"), ".")
 		}
-		if _, err := s.Object(obj); err != nil {
+		// The flow views are read-only and their access ignores grants
+		// (policy.Object), so a grant on one is skipped, not stored.
+		if _, err := s.Object(obj); err != nil || metadata.IsFlowView(obj) {
 			if strings.HasSuffix(obj, "__c") {
 				return nil, false, missing("object", "CustomObject", obj)
 			}

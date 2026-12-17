@@ -234,7 +234,7 @@ func (w *rollupWrite) finish(ctx context.Context, db database, p Principal) erro
 	if err := lockRollupMasters(ctx, db, p, w.masters, nil); err != nil {
 		return err
 	}
-	return calculateMasters(ctx, db, p, w.masters, w.detail.Name)
+	return calculateAndQueue(ctx, db, p, w.masters, w.detail.Name)
 }
 
 // masterCurrencyChanged calculates the roll-ups of the master record id of o
@@ -251,7 +251,7 @@ func masterCurrencyChanged(ctx context.Context, db database, p Principal, o Obje
 	if deferDerived(ctx, p, o.Name, id) {
 		return nil
 	}
-	return calculateMasters(ctx, db, p, map[string][]string{o.Name: {id}}, "")
+	return calculateAndQueue(ctx, db, p, map[string][]string{o.Name: {id}}, "")
 }
 
 // finishRollupUpdate is the roll-up step after a row's UPDATE: w.finish, then

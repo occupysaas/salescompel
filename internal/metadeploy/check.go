@@ -32,6 +32,9 @@ type Checked struct {
 type CheckResult struct {
 	ErrorMessage string    // package-level failure (invalid ZIP, no package.xml)
 	Components   []Checked // every component, children of wholly stored objects included
+	// Files are the archive's files by path (Component.FileName), nil when
+	// the archive could not be read. The dry run reads flow files from it.
+	Files map[string][]byte
 }
 
 // Check validates zip against tenant inside tx, which the caller opened
@@ -44,6 +47,7 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 		r.ErrorMessage = err.Error()
 		return r, nil
 	}
+	r.Files = a.Files
 	cs, failures, invalid := Components(a)
 	if invalid != "" {
 		r.ErrorMessage = invalid
