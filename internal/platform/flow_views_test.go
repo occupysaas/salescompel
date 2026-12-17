@@ -13,7 +13,7 @@ import (
 // flowViewXML is a flow file whose version label is label.
 func flowViewXML(label string) []byte {
 	return []byte(`<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>62.0</apiVersion><label>` + label +
-		`</label><processType>AutoLaunchedFlow</processType><recordUpdates><name>U</name></recordUpdates></Flow>`)
+		`</label><processType>AutoLaunchedFlow</processType><recordUpdates><name>U</name><object>Account</object><inputAssignments><field>Description</field><value><stringValue>updated</stringValue></value></inputAssignments></recordUpdates></Flow>`)
 }
 
 // deployFlowVersions stores one version per label of flow name in f's tenant,

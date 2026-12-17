@@ -59,6 +59,3 @@ type Condition struct {
 	Right          Operand
 }
 type Loop struct{ CollectionReference, IterationOrder, AssignNextValueToReference, NextValue, NoMoreValues string }
-
-// RecordOp is populated by the record element compiler.
-type RecordOp struct{}

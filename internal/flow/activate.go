@@ -3,6 +3,7 @@ package flow
 import (
 	"context"
 	"errors"
+	"salescompel/internal/metadata"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -28,7 +29,15 @@ func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, er
 	if err != nil {
 		return Report{}, err
 	}
-	report := Check(content)
+	var tenantID string
+	if err := tx.QueryRow(ctx, "SELECT "+tenant).Scan(&tenantID); err != nil {
+		return Report{}, err
+	}
+	snap, err := metadata.Load(ctx, tx, tenantID)
+	if err != nil {
+		return Report{}, err
+	}
+	_, report := Compile(&snap, content)
 	if !report.Supported {
 		return report, nil
 	}

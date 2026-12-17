@@ -100,6 +100,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
 	c := compiler{g: g, snap: snap}
 	triggered := c.declare(&doc)
+	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
 	var reasons []Reason
 	if !SupportsType(g.ProcessType, g.TriggerType) || triggered && g.TriggerType == "" {
@@ -217,6 +218,7 @@ func (c *compiler) checkElement(e *xmlOption) {
 	}
 	if recordKind(k) {
 		if n := g.Nodes[e.field("name")]; n != nil {
+			n.Record = c.record(e)
 			n.Next = c.connector(e, "connector")
 			n.Fault = c.connector(e, "faultConnector")
 		}
@@ -245,18 +247,25 @@ const targets = "targetReference"
 const literals = "stringValue numberValue booleanValue dateValue dateTimeValue elementReference"
 
 var schemas = map[string]string{
-	"start":           placement + "connector triggerType recordTriggerType object schedule scheduledPaths",
-	"variables":       "name description dataType objectType scale isCollection isInput isOutput value",
-	"constants":       "name description dataType scale value",
-	"formulas":        "name description dataType scale expression",
-	"textTemplates":   "name description text isViewedAsPlainText",
-	"assignments":     placement + "assignmentItems connector",
-	"decisions":       placement + "rules defaultConnectorLabel defaultConnector",
-	"loops":           placement + "collectionReference iterationOrder assignNextValueToReference nextValueConnector noMoreValuesConnector",
-	"assignmentItems": "assignToReference operator value",
-	"rules":           "name label description conditionLogic conditions connector",
-	"conditions":      "leftValueReference operator rightValue",
-	"connector":       targets, "faultConnector": targets, "defaultConnector": targets, "nextValueConnector": targets, "noMoreValuesConnector": targets,
+	"recordLookups":     recordPlacement + recordFilters + "sortField sortOrder getFirstRecordOnly queriedFields storeOutputAutomatically outputReference outputAssignments assignNullValuesIfNoRecordsFound",
+	"recordCreates":     recordPlacement + "inputReference inputAssignments assignRecordIdToReference",
+	"recordUpdates":     recordPlacement + recordFilters + "inputReference inputAssignments",
+	"recordDeletes":     recordPlacement + recordFilters + "inputReference",
+	"filters":           "field operator value",
+	"inputAssignments":  "field value",
+	"outputAssignments": "field assignToReference",
+	"start":             placement + "connector triggerType recordTriggerType object schedule scheduledPaths",
+	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
+	"constants":         "name description dataType scale value",
+	"formulas":          "name description dataType scale expression",
+	"textTemplates":     "name description text isViewedAsPlainText",
+	"assignments":       placement + "assignmentItems connector",
+	"decisions":         placement + "rules defaultConnectorLabel defaultConnector",
+	"loops":             placement + "collectionReference iterationOrder assignNextValueToReference nextValueConnector noMoreValuesConnector",
+	"assignmentItems":   "assignToReference operator value",
+	"rules":             "name label description conditionLogic conditions connector",
+	"conditions":        "leftValueReference operator rightValue",
+	"connector":         targets, "faultConnector": targets, "defaultConnector": targets, "nextValueConnector": targets, "noMoreValuesConnector": targets,
 	"value": literals, "rightValue": literals,
 }
 
@@ -267,7 +276,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 	seen := map[string]bool{}
 	for _, ch := range e.Children {
 		k := ch.XMLName.Local
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments", k) {
 			c.unsupported(ch, k)
 			continue
 		}
@@ -279,9 +288,6 @@ func (c *compiler) connector(e *xmlOption, key string) string {
 	ch := e.child(key)
 	if ch == nil {
 		return ""
-	}
-	if recordKind(e.XMLName.Local) {
-		c.schema(ch, targets)
 	}
 	ref := ch.field("targetReference")
 	if c.g.Nodes[ref] == nil {

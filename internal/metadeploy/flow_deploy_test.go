@@ -14,7 +14,7 @@ func flowFile(label, status string) string {
 		s = "<status>" + status + "</status>"
 	}
 	return `<?xml version="1.0" encoding="UTF-8"?><Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>` + label +
-		`</label><processType>AutoLaunchedFlow</processType><recordUpdates><name>Mark</name></recordUpdates>` + s + `</Flow>`
+		`</label><processType>AutoLaunchedFlow</processType><recordUpdates><name>Mark</name><object>Account</object><inputAssignments><field>Description</field><value><stringValue>updated</stringValue></value></inputAssignments></recordUpdates>` + s + `</Flow>`
 }
 
 func definitionFile(active int) string {

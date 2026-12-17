@@ -76,7 +76,7 @@ func TestCompileResourceAndRecordConnectors(t *testing.T) {
 	}
 	n := g.Nodes["save"]
 	loop := g.Nodes["L"].Loop
-	if g.Resources["L"].Type.Collection || n.Kind != "recordCreates" || n.Next != "L" || n.Fault != "L" || n.Record != nil || loop.NextValue != "save" || loop.IterationOrder != "Desc" {
+	if g.Resources["L"].Type.Collection || n.Kind != "recordCreates" || n.Next != "L" || n.Fault != "L" || n.Record == nil || n.Record.Op != "create" || loop.NextValue != "save" || loop.IterationOrder != "Desc" {
 		t.Fatal(n, loop)
 	}
 	if !slices.Equal(g.Resources["f"].Formula.Refs, []string{"item"}) || !slices.Equal(g.Resources["message"].Template, []Part{{Text: " x "}, {Ref: "item"}, {Text: " "}}) {
