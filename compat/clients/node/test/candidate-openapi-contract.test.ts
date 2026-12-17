@@ -52,6 +52,18 @@ const expected = [
   ...plan51Expected,
   ...plan62Expected,
   ...plan63Expected,
+  ["/services/data/v65.0/actions/custom", "get", "candidateActionsCustom"],
+  ["/services/data/v65.0/actions/custom/flow", "get", "candidateFlowActions"],
+  [
+    "/services/data/v65.0/actions/custom/flow/{name}",
+    "get",
+    "candidateDescribeFlowAction",
+  ],
+  [
+    "/services/data/v65.0/actions/custom/flow/{name}",
+    "post",
+    "candidateInvokeFlowAction",
+  ],
   ...plan66Expected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
@@ -192,6 +204,13 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan63Sources[path]);
       continue;
     }
+    if (path.startsWith("/services/data/v65.0/actions/custom")) {
+      assert.equal(
+        d.paths[path][method]["x-source"],
+        "docs/compat/plan-67-flow-runtime.md",
+      );
+      continue;
+    }
     if (plan66Sources[path]) {
       assert.equal(d.paths[path][method]["x-source"], plan66Sources[path]);
       continue;
@@ -262,7 +281,35 @@ test("candidateContractShapes", async () => {
       $defs: definitions,
       $ref: "#/$defs/" + name,
     })(data);
+  const describe =
+    d.paths["/services/data/v65.0/actions/custom/flow/{name}"].get;
+  assert.deepEqual(
+    describe.responses["400"].content["application/json"].schema,
+    {
+      $ref: "#/components/schemas/Errors",
+    },
+  );
+  assert.ok(check("FlowActionRequest", { inputs: Array(2001).fill({}) }));
   for (const [schema, good, bad] of [
+    [
+      "FlowActionRequest",
+      { inputs: [{ count: 2, flag: true }] },
+      { inputs: [null] },
+    ],
+    [
+      "FlowActionFinishedOutputs",
+      {
+        Flow__InterviewStatus: "Finished",
+        Flow__InterviewGuid: "example",
+        total: null,
+      },
+      { Flow__InterviewStatus: "Finished" },
+    ],
+    [
+      "FlowActionFailedOutputs",
+      { Flow__InterviewStatus: "Error" },
+      { Flow__InterviewStatus: "Error", total: 0 },
+    ],
     [
       "CompositeTreeRequest",
       {

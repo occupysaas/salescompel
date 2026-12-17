@@ -15,6 +15,8 @@ const (
 	TDateTime
 	TPicklist
 	TAny
+	// TUnsupported marks flow resources without a scalar formula representation.
+	TUnsupported
 )
 
 func (t Type) String() string {
@@ -58,9 +60,11 @@ const (
 	ContextField Context = iota
 	// ContextValidation allows validation rules to inspect the current write.
 	ContextValidation
+	ContextFlow
 )
 
 type Options struct {
+	Params  map[string]Type
 	Context Context
 	Type    Type
 	Scale   int
@@ -79,10 +83,13 @@ type Checked struct {
 	Spans    []string
 	Size     int
 	Volatile bool
+	params   []param
+	flow     bool
 	root     *typedNode
 	blanks   Blanks
 }
 type typedNode struct {
+	paramIndex int
 	node       Node
 	typ        Type
 	children   []*typedNode

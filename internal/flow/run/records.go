@@ -1,0 +1,283 @@
+package run
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"salescompel/internal/flow"
+	"salescompel/internal/flow/value"
+	"salescompel/internal/metadata"
+	"salescompel/internal/records"
+	"salescompel/internal/soql"
+	"slices"
+)
+
+func (r *runner) record(g group) {
+	n := g.node
+	op := n.Record
+	obj, err := r.auto.Object(op.Object)
+	if err != nil {
+		r.recordError(g, err)
+		return
+	}
+	fields := map[string]metadata.Field{}
+	for _, f := range obj.Fields {
+		fields[f.Name] = f
+	}
+	for _, a := range append(append([]flow.FieldAssign{}, op.Assignments...), op.OutputAssignments...) {
+		if _, ok := fields[a.Field]; !ok {
+			r.recordError(g, &records.APIError{Status: 400, Code: "INVALID_FIELD", Message: "Field is unavailable: " + a.Field})
+			return
+		}
+	}
+	eval := r.evaluate(g.members)
+	var matches []soql.Result
+	filtered := op.Op != "create" && op.Input == ""
+	if filtered {
+		d := 1
+		if op.Op == "lookup" {
+			d = 0
+		}
+		if !r.reserve(g, 1, d, 0) {
+			return
+		}
+		texts := r.queryTexts(g, eval, obj)
+		if r.err != nil || r.limited {
+			return
+		}
+		matches, err = r.auto.QueryGroup(r.ctx, r.mode, texts)
+		if err != nil {
+			r.recordError(g, err)
+			return
+		}
+	}
+	if op.Op == "lookup" {
+		for j, i := range g.members {
+			r.lookup(n, i, matches[j].Records, fields)
+			if r.limited {
+				return
+			}
+		}
+		return
+	}
+	r.write(g, eval, obj, fields, matches)
+}
+func (r *runner) lookup(n *flow.Node, i *interview, rows []map[string]any, fields map[string]metadata.Field) {
+	op := n.Record
+	i.next = n.Next
+	for _, a := range op.OutputAssignments {
+		if len(rows) == 0 && !op.NullIfNone {
+			continue
+		}
+		var raw any
+		if len(rows) > 0 {
+			raw = rows[0][a.Field]
+		}
+		v, err := value.FromField(fields[a.Field], raw)
+		if err != nil {
+			i.fail("UNKNOWN_EXCEPTION", err.Error())
+			return
+		}
+		r.set(i, a.Target, v)
+	}
+	target := op.Output
+	if op.OutputAuto {
+		target = n.Name
+	}
+	if target == "" {
+		return
+	}
+	typ := r.g.Resources[target].Type
+	if len(rows) == 0 && op.First {
+		if op.NullIfNone || op.OutputAuto {
+			r.set(i, target, value.Null(typ))
+		}
+		return
+	}
+	items := make([]value.Value, 0, len(rows))
+	for _, row := range rows {
+		delete(row, "attributes")
+		items = append(items, value.Rec(op.Object, row))
+	}
+	if op.First {
+		r.set(i, target, items[0])
+	} else {
+		r.set(i, target, value.List(typ, items))
+	}
+}
+
+func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[string]metadata.Field, matches []soql.Result) {
+	n, op := g.node, g.node.Record
+	var refs []value.Value
+	if op.Input != "" {
+		refs = e.ref(op.Input)
+	}
+	assignments := make([][]value.Value, len(op.Assignments))
+	for k, a := range op.Assignments {
+		assignments[k] = e.operand(a.Value)
+	}
+	if r.err != nil || r.limited {
+		return
+	}
+	var rows []records.BatchRow
+	var owners []int
+	var indexes []int
+	for j, i := range g.members {
+		if i.done() {
+			continue
+		}
+		i.next = n.Next
+		var batch []records.BatchRow
+		if op.Input != "" {
+			v := refs[j]
+			count := 1
+			if v.Type().Collection {
+				count = v.Len()
+			}
+			for k := 0; k < count; k++ {
+				item := v
+				if v.Type().Collection {
+					item = v.Item(k)
+				}
+				data, _ := item.Wire(item.Type()).(map[string]any)
+				id, _ := data["Id"].(string)
+				delete(data, "Id")
+				writable(op.Op, data, fields)
+				if op.Op != "create" && id == "" {
+					r.fault(n, i, "MISSING_ARGUMENT", "The record ID is required.")
+					batch = nil
+					break
+				}
+				if op.Op == "create" {
+					id = ""
+				}
+				batch = append(batch, records.BatchRow{ID: id, Data: data})
+			}
+		} else {
+			data := map[string]any{}
+			failed := false
+			for k, a := range op.Assignments {
+				v := assignments[k][j]
+				f := fields[a.Field]
+				converted, err := value.Assign("Assign", value.Null(value.FieldType(f)), v)
+				if err != nil {
+					r.fault(n, i, "UNKNOWN_EXCEPTION", err.Error())
+					failed = true
+					break
+				}
+				data[a.Field] = converted.Field(f)
+			}
+			if failed {
+				continue
+			}
+			if op.Op == "create" {
+				batch = append(batch, records.BatchRow{Data: data})
+			} else {
+				for _, row := range matches[j].Records {
+					id := row["Id"].(string)
+					batch = append(batch, records.BatchRow{ID: id, Data: data})
+				}
+			}
+		}
+		for range batch {
+			owners = append(owners, i.index)
+			indexes = append(indexes, j)
+		}
+		rows = append(rows, batch...)
+	}
+	if len(rows) == 0 {
+		return
+	}
+	if !r.reserve(g, 0, 1, len(rows)) {
+		return
+	}
+	ctx := records.WithBatchOwners(r.ctx, owners)
+	var results []records.BatchResult
+	var err error
+	if op.Op == "delete" {
+		ids := make([]string, len(rows))
+		for j, row := range rows {
+			ids[j] = row.ID
+		}
+		results, err = r.auto.DeleteBatch(ctx, r.mode, op.Object, ids)
+	} else {
+		results, err = r.auto.SaveBatch(ctx, r.mode, op.Object, rows)
+	}
+	if err != nil {
+		r.recordError(g, err)
+		return
+	}
+	created := map[int][]string{}
+	faulted := map[int]bool{}
+	for k, res := range results {
+		j := indexes[k]
+		i := g.members[j]
+		if i.done() || faulted[j] {
+			continue
+		}
+		if res.Err != nil {
+			var api *records.APIError
+			if !errors.As(res.Err, &api) {
+				r.err = fmt.Errorf("unexpected row error: %w", res.Err)
+				return
+			}
+			r.fault(n, i, api.Code, rowMessage(n, api, rows[k].Data, obj))
+			faulted[j] = true
+			continue
+		}
+		if op.IDTo != "" {
+			r.set(i, op.IDTo, value.Text(res.ID))
+		}
+		if op.Input != "" && op.Op == "create" {
+			created[j] = append(created[j], res.ID)
+		}
+		if r.limited {
+			return
+		}
+	}
+	// Created records get their new Ids, item by item.
+	for _, j := range slices.Sorted(maps.Keys(created)) {
+		if i := g.members[j]; !i.done() && !faulted[j] {
+			r.set(i, op.Input, withIDs(refs[j], created[j], op.Object))
+		}
+		if r.limited {
+			return
+		}
+	}
+}
+
+func withIDs(v value.Value, ids []string, object string) value.Value {
+	one := func(item value.Value, id string) value.Value {
+		data, _ := item.Wire(item.Type()).(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
+		data["Id"] = id
+		return value.Rec(object, data)
+	}
+	if !v.Type().Collection {
+		return one(v, ids[0])
+	}
+	items := make([]value.Value, v.Len())
+	for k := range items {
+		items[k] = one(v.Item(k), ids[k])
+	}
+	return value.List(v.Type(), items)
+}
+
+// writable keeps the fields a record variable may send for op. Values read
+// with the record (Id, audit fields, formulas) are not written back.
+func writable(op string, data map[string]any, fields map[string]metadata.Field) {
+	for name := range data {
+		f, known := fields[name]
+		if !known {
+			if name == "attributes" {
+				delete(data, name)
+			}
+			continue
+		}
+		if op == "create" && !f.Createable || op != "create" && !f.Updateable {
+			delete(data, name)
+		}
+	}
+}

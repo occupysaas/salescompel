@@ -1,0 +1,160 @@
+package run
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"salescompel/internal/flow"
+	"salescompel/internal/flow/value"
+)
+
+func (r *runner) logic(g group) {
+	n, m := g.node, g.members
+	switch n.Kind {
+	case "assignments":
+		eval := r.evaluate(m)
+		for _, a := range n.Assign {
+			left := eval.ref(a.Target)
+			right := eval.operand(a.Value)
+			for j, i := range m {
+				if i.done() {
+					continue
+				}
+				reserved := value.MembershipWork(a.Operator, left[j], right[j])
+				if !r.walk(i, reserved) {
+					return
+				}
+				var walked value.ItemsWalked
+				v, err := walked.AssignOwned(a.Operator, left[j], right[j])
+				if !r.walk(i, walked-reserved) {
+					return
+				}
+				if err != nil {
+					i.fail("UNKNOWN_EXCEPTION", err.Error())
+					continue
+				}
+				r.set(i, a.Target, v)
+				if r.limited {
+					return
+				}
+			}
+			eval.forget(a.Target)
+		}
+		for _, i := range m {
+			i.next = n.Next
+		}
+	case "decisions":
+		for _, i := range m {
+			i.next = n.DefaultNext
+		}
+		for _, rule := range n.Rules {
+			if len(m) == 0 {
+				break
+			}
+			eval := r.evaluate(m)
+			conditions := make([][]bool, len(m))
+			for _, cond := range rule.Conditions {
+				l := eval.ref(cond.Left)
+				v := eval.operand(cond.Right)
+				for j, i := range m {
+					var walked value.ItemsWalked
+					ok, err := walked.Compare(cond.Operator, l[j], v[j])
+					if !r.walk(i, walked) {
+						return
+					}
+					if err != nil {
+						i.fail("UNKNOWN_EXCEPTION", err.Error())
+					}
+					conditions[j] = append(conditions[j], ok)
+				}
+			}
+			var pending []*interview
+			for j, i := range m {
+				if i.done() {
+					continue
+				}
+				if matches(rule.ConditionLogic, conditions[j]) {
+					i.next = rule.Next
+				} else {
+					pending = append(pending, i)
+				}
+			}
+			m = pending
+		}
+	case "loops":
+		l := n.Loop
+		items := r.read(m, flow.Operand{Ref: l.CollectionReference})
+		for j, i := range m {
+			k := i.loops[n.Name]
+			if k >= items[j].Len() {
+				delete(i.loops, n.Name)
+				i.next = l.NoMoreValues
+				continue
+			}
+			i.loops[n.Name] = k + 1
+			if l.IterationOrder == "Desc" {
+				k = items[j].Len() - 1 - k
+			}
+			v := items[j].Item(k)
+			r.set(i, n.Name, v)
+			if r.limited {
+				return
+			}
+			if l.AssignNextValueToReference != "" {
+				r.set(i, l.AssignNextValueToReference, v)
+				if r.limited {
+					return
+				}
+			}
+			i.next = l.NextValue
+		}
+	}
+}
+
+var tokens = regexp.MustCompile(`[0-9]+|and|or|[()]`)
+
+func matches(logic string, values []bool) bool {
+	logic = strings.ToLower(strings.TrimSpace(logic))
+	switch logic {
+	case "", "and":
+		return !slices.Contains(values, false)
+	case "or":
+		return slices.Contains(values, true)
+	}
+	// The compiler validates this grammar. AND binds more tightly than OR.
+	words := tokens.FindAllString(logic, -1)
+	pos := 0
+	var expr func() bool
+	atom := func() bool {
+		word := words[pos]
+		pos++
+		if word == "(" {
+			v := expr()
+			pos++
+			return v
+		}
+		n, _ := strconv.Atoi(word)
+		return values[n-1]
+	}
+	term := func() bool {
+		v := atom()
+		for pos < len(words) && words[pos] == "and" {
+			pos++
+			rhs := atom()
+			v = v && rhs
+		}
+		return v
+	}
+	expr = func() bool {
+		v := term()
+		for pos < len(words) && words[pos] == "or" {
+			pos++
+			rhs := term()
+			v = v || rhs
+		}
+		return v
+	}
+	return expr()
+}

@@ -11,6 +11,7 @@ type SaveMode int
 const (
 	ModeUser SaveMode = iota
 	ModeSystem
+	ModeSystemWithSharing
 )
 
 const (

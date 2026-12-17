@@ -31,9 +31,10 @@ type PermissionSet struct {
 // Permissions is the additive union of a user's permission sets. The zero
 // value denies everything.
 type Permissions struct {
-	system  SystemPerms
-	objects map[string]ObjectAccess
-	fields  map[string]FieldAccess // keys lower-cased
+	allRecordPermissions bool
+	system               SystemPerms
+	objects              map[string]ObjectAccess
+	fields               map[string]FieldAccess // keys lower-cased
 }
 
 // Union merges sets additively: any set granting a permission grants it.
@@ -68,6 +69,12 @@ func Union(sets ...PermissionSet) Permissions {
 	return p
 }
 
+// WithRecordPermissions grants record CRUD and field access and preserves the caller's sharing permissions.
+func (p Permissions) WithRecordPermissions() Permissions {
+	p.allRecordPermissions = true
+	return p
+}
+
 func (p Permissions) System() SystemPerms { return p.system }
 
 // Object returns the effective access, applying Modify All Data and View All
@@ -81,8 +88,18 @@ func (p Permissions) Object(object string) ObjectAccess {
 		// Data or View All Data reads them, and nobody writes them. This runs
 		// before the Modify All Data grant below.
 		r := p.system.ModifyAllData || p.system.ViewAllData
-		return ObjectAccess{Read: r, ViewAll: r}
+		return ObjectAccess{Read: r || p.allRecordPermissions, ViewAll: r}
 	}
+	grantCRUD := p.allRecordPermissions
+	p.allRecordPermissions = false
+	a := p.objectAccess(object)
+	if grantCRUD {
+		a.Read, a.Create, a.Edit, a.Delete = true, true, true, true
+	}
+	return a
+}
+
+func (p Permissions) objectAccess(object string) ObjectAccess {
 	if p.system.ModifyAllData {
 		return ObjectAccess{true, true, true, true, true, true}
 	}
@@ -161,7 +178,7 @@ func (p Permissions) FieldRead(object string, f metadata.Field) bool {
 	}
 	// Setup-object, file, RecentlyViewed and flow view fields have no
 	// field-level security.
-	if !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) ||
+	if p.allRecordPermissions || !Permissionable(f) || p.system.ModifyAllData || p.system.ViewAllData || metadata.IsSetupObject(object) || metadata.IsFileObject(object) ||
 		strings.EqualFold(object, metadata.RecentlyViewedObject) || metadata.IsFlowView(object) {
 		return true
 	}
@@ -174,7 +191,7 @@ func (p Permissions) FieldEdit(object string, f metadata.Field) bool {
 	if !(o.Create || o.Edit) || !(f.Createable || f.Updateable) {
 		return false
 	}
-	if !Permissionable(f) || p.system.ModifyAllData || metadata.IsFileObject(object) {
+	if p.allRecordPermissions || !Permissionable(f) || p.system.ModifyAllData || metadata.IsFileObject(object) {
 		return true
 	}
 	return p.fields[fieldKey(object, f)].Edit

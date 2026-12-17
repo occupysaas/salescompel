@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
 )
 
 // Activate makes version n the running one, but only when the support check
@@ -28,7 +29,20 @@ func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, er
 	if err != nil {
 		return Report{}, err
 	}
-	report := Check(content)
+	// Refuse what the runtime can't run before loading the catalog: the
+	// catalog only adds reasons, and a tenant may have none yet.
+	if _, report := Compile(nil, content); !report.Supported {
+		return report, nil
+	}
+	var tenantID string
+	if err := tx.QueryRow(ctx, "SELECT "+tenant).Scan(&tenantID); err != nil {
+		return Report{}, err
+	}
+	snap, err := metadata.Load(ctx, tx, tenantID)
+	if err != nil {
+		return Report{}, err
+	}
+	_, report := Compile(&snap, content)
 	if !report.Supported {
 		return report, nil
 	}

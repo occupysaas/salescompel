@@ -23,6 +23,8 @@ func (a *Automation) caller(mode SaveMode) (Principal, error) {
 	switch mode {
 	case ModeUser:
 		return p, nil
+	case ModeSystemWithSharing:
+		p.Perms = p.Perms.WithRecordPermissions()
 	case ModeSystem:
 		sys := p.Perms.System()
 		sys.ModifyAllData = true
@@ -41,6 +43,10 @@ func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soq
 	if err = a.unit.countQuery(0); err != nil {
 		return soql.Result{}, err
 	}
+	return a.query(ctx, p, text)
+}
+
+func (a *Automation) query(ctx context.Context, p Principal, text string) (soql.Result, error) {
 	db, ok := a.db.(pgx.Tx)
 	if !ok {
 		return soql.Result{}, fmt.Errorf("automation query requires a record transaction")
@@ -90,6 +96,10 @@ func (a *Automation) write(ctx context.Context, mode SaveMode, op, object, id st
 	if err = a.unit.countDML(1); err != nil {
 		return "", err
 	}
+	return a.writeRow(ctx, p, mode, op, object, id, data)
+}
+
+func (a *Automation) writeRow(ctx context.Context, p Principal, mode SaveMode, op, object, id string, data map[string]any) (string, error) {
 	leave, err := a.unit.enter()
 	if err != nil {
 		return "", err
