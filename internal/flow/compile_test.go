@@ -176,3 +176,16 @@ func TestCompileProbeBuilderMetadata(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+func TestCompileAdditionalPermissionRequired(t *testing.T) {
+	const body = "<Flow><processType>AutoLaunchedFlow</processType><start><connector><targetReference>a</targetReference></connector></start><assignments><name>a</name></assignments>%s</Flow>"
+	for _, v := range []string{"", "<isAdditionalPermissionRequiredToRun>false</isAdditionalPermissionRequiredToRun>"} {
+		if _, r := compileSample(t, strings.Replace(body, "%s", v, 1)); !r.Supported {
+			t.Fatal(v, r)
+		}
+	}
+	g, r := compileSample(t, strings.Replace(body, "%s", "<isAdditionalPermissionRequiredToRun>true</isAdditionalPermissionRequiredToRun>", 1))
+	want := []Reason{{"isAdditionalPermissionRequiredToRun", "", CodeUnsupportedOption, "isAdditionalPermissionRequiredToRun isn't supported in flows yet"}}
+	if g != nil || !slices.Equal(r.Reasons, want) {
+		t.Fatal(g, r)
+	}
+}

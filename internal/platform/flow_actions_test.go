@@ -198,3 +198,19 @@ func TestFlowActionDescribeResourceTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestFlowActionTenantIsolation(t *testing.T) {
+	a, b := newReadFixture(t), newReadFixture(t)
+	seedAction(t, a, "Shared_Name", actionXML, true)
+	seedAction(t, b, "Own", actionXML, true)
+	if code, got := a.do("GET", flowActionsPath+"/Shared_Name", "", false); code != 200 {
+		t.Fatal(code, got)
+	}
+	expectFlowResponse(t, b, "GET", flowActionsPath+"/Shared_Name", "", 400, []any{map[string]any{"errorCode": "MISSING_RECORD", "message": "Action name not found: Shared_Name"}})
+	code, got := b.do("POST", flowActionsPath+"/Shared_Name", `{"inputs":[{}]}`, false)
+	rows, _ := got.([]any)
+	if code != 400 || len(rows) != 1 || rows[0].(map[string]any)["errors"].([]any)[0].(map[string]any)["statusCode"] != "MISSING_RECORD" {
+		t.Fatal(code, got)
+	}
+	expectFlowResponse(t, b, "GET", flowActionsPath, "", 200, map[string]any{"actions": []any{map[string]any{"label": "Action", "name": "Own", "type": "FLOW", "url": apiBase + flowActionsPath + "/Own"}}})
+}

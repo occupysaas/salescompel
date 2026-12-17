@@ -60,7 +60,10 @@ func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 		}
 	}
 }
+
+// store charges the change in size to the interview and to the call, which share one cap.
 func (r *runner) store(i *interview, name string, v value.Value) {
+	before := i.size
 	if old, ok := i.values[name]; ok {
 		i.size -= old.Size()
 	} else {
@@ -68,7 +71,8 @@ func (r *runner) store(i *interview, name string, v value.Value) {
 	}
 	i.values[name] = v
 	i.size += v.Size()
-	if i.size > maxInterviewBytes {
+	r.bytes += i.size - before
+	if i.size > maxInterviewBytes || r.bytes > maxInterviewBytes {
 		r.limit(i)
 	}
 }

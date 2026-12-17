@@ -177,6 +177,8 @@ func (w *ItemsWalked) AssignOwned(op string, target, operand Value) (Value, erro
 				prefix += "; "
 			}
 			s = prefix + s
+			// Concatenation copies the whole text, so it is charged like a walk over its characters.
+			*w += ItemsWalked(len(s))
 		}
 		return Value{typ, s}, nil
 	case op == "Add" || op == "Subtract":

@@ -168,7 +168,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   files unchanged, so they may still say `Active`; Setup → Flows,
   `FlowDefinitionView` and `FlowVersionView` show the real state. The Tooling
   API flow objects aren't served (G6, [record](compat/plan-66-flow-storage-activation.md);
-  gaps G67-01 to G67-24, [record](compat/plan-67-flow-runtime.md)).
+  gaps G67-01 to G67-25, [record](compat/plan-67-flow-runtime.md)).
 
 ### Migration
 

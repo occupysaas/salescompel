@@ -157,12 +157,24 @@ These change or confirm the design's decisions.
   variable's own fields can be referenced.
 
 - **G67-09:** no permission is needed to invoke a flow (D67-09c).
+  A flow whose metadata sets `isAdditionalPermissionRequiredToRun` to `true`
+  is refused at activation (and at each invocation's recompile) with an
+  `unsupported-option` reason, because the org restricted it to explicitly
+  permitted users and we have no such permission to check; `false` or absent
+  stays inert. Without this, every API user could run it, possibly in
+  system mode.
 
 - **G67-10:** the Account Name field's seed label is "Name", where the org
   says "Account Name", so the `STRING_TOO_LONG` fault text differs from
   observation 12.
-- **G67-11:** two messages are invented, not observed: `MISSING_ARGUMENT`
-  "The record ID is required." and `INVALID_FIELD` "Field is unavailable".
+- **G67-11:** these messages are invented, not observed, and reach clients:
+  `MISSING_ARGUMENT` "The record ID is required."; `INVALID_FIELD` "Field is
+  unavailable"; and, as `UNKNOWN_EXCEPTION`, "The formula could not be
+  evaluated.", "Circular resource reference: <name>", "unsupported
+  assignment "<operator>" for <type> and <type>", and the record-field
+  conversion errors (`field "<name>" requires a valid number` and `The input
+  parameter "<field>" can't accept values of type <kind>.`, reused from the
+  input check for a stored field value of the wrong type).
 - **G67-12:** query, access and master-detail errors lack the "This error
   occurred when the flow tried to ..." prefix that create errors carry.
 - **G67-13:** rows an interview wrote before it took a fault path stay
@@ -179,16 +191,24 @@ These change or confirm the design's decisions.
   SOQL, which may differ from Salesforce.
 - **G67-19:** `ISPICKVAL` on a picklist record field fails, because a
   picklist is text in flow formulas.
-- **G67-20:** call-wide memory is capped per interview only (215 MB each),
-  not across the call.
-- **G67-21:** setting or comparing a record's fields is not charged steps; it
-  is bounded by the request size.
+- **G67-20:** the 215 MB memory cap applies to the whole call, not to each
+  interview: the estimated size of every interview's values (and text
+  templates being built) counts against it, checked on every store. The
+  interview whose store crosses it fails with `LIMIT_EXCEEDED` and the rest
+  are terminated, as for the step limit. Salesforce's per-transaction heap
+  limit is measured differently (G67-02). Text concatenation (`Add`) and
+  text template output also charge one step per started 1,000 characters.
+- **G67-21:** setting or comparing a record's fields is not charged steps
+  beyond the element's own step; the work per step is bounded by the size of
+  the record, which the call-wide memory cap (G67-20) limits.
 - **G67-22:** custom condition logic lacks `NOT`.
 - **G67-23:** a Get Records with no listed fields selects Id plus every field
   the flow references on records of that object; this is unobserved and may
   be wider than Salesforce.
 - **G67-24:** the order of parameters in describe for names that differ only
   in case is unobserved.
+- **G67-25:** a dry run checks flows with the catalog-less check, so a dry
+  run can pass a flow whose activation then warns about a missing field.
 
 ## Open questions
 

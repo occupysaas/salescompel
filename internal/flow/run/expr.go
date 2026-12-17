@@ -126,6 +126,7 @@ func (e *evaluation) ref(name string) []value.Value {
 }
 func (e *evaluation) template(parts []flow.Part) []value.Value {
 	buf := make([]strings.Builder, len(e.members))
+	built := 0 // Text built for all members counts against the call's cap with what they hold.
 	for _, p := range parts {
 		var refs []value.Value
 		if p.Ref != "" {
@@ -139,15 +140,19 @@ func (e *evaluation) template(parts []flow.Part) []value.Value {
 				}
 				text = refs[j].Text(refs[j].Type())
 			}
-			if len(text) > maxInterviewBytes-buf[j].Len() {
+			if len(text) > maxInterviewBytes-buf[j].Len() || len(text) > maxInterviewBytes-e.bytes-built {
 				e.limit(e.members[j])
 				return make([]value.Value, len(buf))
 			}
+			built += len(text)
 			buf[j].WriteString(text)
 		}
 	}
 	out := make([]value.Value, len(buf))
 	for j := range buf {
+		if !e.walk(e.members[j], value.ItemsWalked(buf[j].Len())) {
+			return make([]value.Value, len(buf))
+		}
 		out[j] = value.Text(buf[j].String())
 	}
 	return out

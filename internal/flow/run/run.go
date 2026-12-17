@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"salescompel/internal/flow"
@@ -34,6 +35,8 @@ type runner struct {
 	auto    *records.Automation
 	mode    records.SaveMode
 	steps   int64
+	bytes   int // retained by all interviews in this call
+	live    []*interview
 	limited bool
 	err     error
 }
@@ -127,6 +130,10 @@ func add(groups *[]group, idx map[string]int, n *flow.Node, i *interview) {
 // step parks record members until all logic paths reach a record boundary.
 // The bool reports whether any groups await execution.
 func (r *runner) step() ([]group, bool) {
+	// Live members keep index order; finished interviews leave the scan for good.
+	if r.live == nil {
+		r.live = slices.Clone(r.members)
+	}
 	for !r.limited && r.err == nil {
 		if err := r.ctx.Err(); err != nil {
 			r.err = err
@@ -135,7 +142,8 @@ func (r *runner) step() ([]group, bool) {
 		var logic, records []group
 		var finished []*interview
 		li, ri := map[string]int{}, map[string]int{}
-		for _, i := range r.members {
+		live := r.live[:0]
+		for _, i := range r.live {
 			if i.done() {
 				continue
 			}
@@ -143,6 +151,7 @@ func (r *runner) step() ([]group, bool) {
 				finished = append(finished, i)
 				continue
 			}
+			live = append(live, i)
 			n := r.g.Nodes[i.next]
 			if n.Record != nil {
 				add(&records, ri, n, i)
@@ -150,6 +159,7 @@ func (r *runner) step() ([]group, bool) {
 			}
 			add(&logic, li, n, i)
 		}
+		r.live = live
 		r.finish(finished)
 		if r.err != nil || r.limited {
 			return nil, false

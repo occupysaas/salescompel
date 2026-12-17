@@ -214,8 +214,8 @@ Salesforce removed the per-interview limit of 2,000 executed elements
 (Spring '23, API 57.0 and later; Task 1 confirms against the documentation).
 What stops a runaway Salesforce flow is the CPU-time limit, which Plan 65
 recorded as a gap. SalesCompel still needs a guard, so: a per-transaction
-budget of 1,000,000 element executions, and a cap on the size of one
-interview's variables (215 MB, Salesforce's documented flow heap limit, F2). Both fail
+budget of 1,000,000 element executions, and a cap on the size of all the
+call's interview variables (215 MB across all interviews, Salesforce's documented flow heap limit, F2). Both fail
 with Salesforce's CPU-time or heap error text and are recorded as gaps
 (they stand in for limits we can't measure).
 

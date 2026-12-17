@@ -219,6 +219,10 @@ func (c *compiler) checkElement(e *xmlOption) {
 	k := e.XMLName.Local
 	c.element = e
 	if listed(inertHeaders, k) {
+		// The org restricts such a flow to permitted users; there is no permission model for it yet.
+		if k == "isAdditionalPermissionRequiredToRun" && strings.TrimSpace(e.Text) == "true" {
+			c.unsupported(e, k)
+		}
 		return
 	}
 	if listed(headers, k) {

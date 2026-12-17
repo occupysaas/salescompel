@@ -37,7 +37,7 @@
 ## Review Focus
 
 1. **A flow that loops forever without touching records** (a decision cycle). Expect: the call stops at 1,000,000 steps, every interview fails with the unhandled-limit shape, nothing is written. Pinned by `TestRunawayLoopStops` (Task 7).
-2. **A field an active flow uses is deleted afterwards.** Expect: each interview fails with `statusCode` `INVALID_FIELD` and the checker's reason message, no panic, other flows unaffected. Pinned by `TestDeletedFieldFailsAtRun` (Task 8).
+2. **A field an active flow uses is deleted afterwards.** Expect (D67-11a): the call answers HTTP 400 and each interview fails with `statusCode` `UNKNOWN_EXCEPTION`, the message `The flow can't run: ` followed by the checker's reason messages joined with `; `, and only `Flow__InterviewStatus: Error` in its outputs; no panic, other flows unaffected. Pinned by `TestDeletedFieldFailsAtRun` (Task 8).
 3. **2000 inputs, each running one Get Records.** Expect: one counted query, 2000 results in input order. Pinned by `TestTwoThousandInterviewsOneQuery` (Task 8).
 4. **A fault inside a loop iteration.** Expect: that iteration's interview takes the fault path, the other interviews' rows of the grouped write are saved. Pinned by `TestGroupedWriteFaultOneInterview` (Task 8).
 5. **Number scale.** Expect: a Number(2) input 1.234 shows as `1.23` in a text template, a formula `{!n} * 2` gives 2.47, the output is rounded to scale (observation 4). Pinned by `TestScaleAppliesOnShowAndOutput` (Task 7).
