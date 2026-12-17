@@ -142,9 +142,9 @@ Flow formulas and `{!...}` merge fields in text templates and values are
 checked and evaluated through Plan 60's engine. The engine gains a
 resolver for flow resources: `{!name}`, `{!record.Field}`,
 `{!record.Lookup__r.Field}` and `$Flow.*` bind as typed parameters instead
-of columns. Record relationship paths beyond the record variable's own
-fields are read through a query that counts as one SOQL query, as Task 1
-confirms. Formulas are evaluated per batch of interviews in one statement
+of columns. Relationship paths beyond a record variable's own fields
+(`{!acct.Owner.Name}`) are refused at activation (G67-08); a flow reads them
+with Get Records instead. Formulas are evaluated per batch of interviews in one statement
 where the engine allows it. Coordinates with Plan 64 (claimed by dneidig),
 which changes the same parser for `$` globals; whichever lands second
 rebases.
@@ -203,7 +203,8 @@ A flow call is one transaction (`records.BeginUnit`); every interview in it
 counts against the same Plan 65 counters (SOQL 100, DML statements 150, DML
 rows 10,000), and saves that flow DML starts count against them too, as in
 Salesforce. Task 1 (D67-06a–c in the compatibility record) refined this:
-F1's rows-retrieved (50,000) and duplicate-update (12) limits apply too; a
+F1's rows-retrieved limit (50,000) applies too, the duplicate-update limit
+(12) is a gap (G67-07); a
 filtered Update or Delete counts a query; a limit that a flow element itself
 would exceed fails that element *before* it runs, as a fault its fault
 connector can catch (the org showed this, against the help page); an

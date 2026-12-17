@@ -1537,4 +1537,172 @@ HTTP/1.1 200
     }
   ]
 }
+
+### act
+PATCH /services/data/v66.0/tooling/sobjects/FlowDefinition/300i8000007fgiPAAQ
+{"Metadata":{"activeVersionNumber":3}}
+HTTP/1.1 204
+
+
+### in-unknown
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[{"mode":"basic","inN":1,"bogus":5}]}
+HTTP/1.1 400
+[
+  {
+    "actionName": "P67_Probe",
+    "errors": [
+      {
+        "statusCode": "INVALID_INPUT",
+        "message": "The flow doesn't have a variable with the name \"bogus\", or the variable isn't available for input.",
+        "fields": []
+      }
+    ],
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": false,
+    "outcome": null,
+    "outputValues": null,
+    "sortOrder": -1,
+    "version": 1
+  }
+]
+
+### in-badtype
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[{"mode":"basic","inN":"abc"},{"mode":"basic","inN":2}]}
+HTTP/1.1 200
+[
+  {
+    "actionName": "P67_Probe",
+    "errors": [
+      {
+        "statusCode": "INVALID_INPUT",
+        "message": "The input parameter \"inN\" can't accept values of type String.",
+        "fields": []
+      }
+    ],
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": false,
+    "outcome": null,
+    "outputValues": null,
+    "sortOrder": -1,
+    "version": 1
+  },
+  {
+    "actionName": "P67_Probe",
+    "errors": null,
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": true,
+    "outcome": null,
+    "outputValues": {
+      "outEqualsEmpty": false,
+      "outFault": null,
+      "outNullAdd": 1,
+      "Flow__InterviewGuid": "96833526378f2356874c70542e511a28150a5cc-2065",
+      "outFormula": 4,
+      "outTextAdd": "x",
+      "outId": null,
+      "counter": null,
+      "outIsNull": true,
+      "outSum": 4.5,
+      "outText": "Hello , n=2.00",
+      "Flow__InterviewStatus": "Finished"
+    },
+    "sortOrder": -1,
+    "version": 1
+  }
+]
+
+### in-strnum
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[{"mode":"basic","inN":"4.5"}]}
+HTTP/1.1 400
+[
+  {
+    "actionName": "P67_Probe",
+    "errors": [
+      {
+        "statusCode": "INVALID_INPUT",
+        "message": "The input parameter \"inN\" can't accept values of type String.",
+        "fields": []
+      }
+    ],
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": false,
+    "outcome": null,
+    "outputValues": null,
+    "sortOrder": -1,
+    "version": 1
+  }
+]
+
+### in-output
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[{"mode":"basic","inN":1,"outSum":9}]}
+HTTP/1.1 400
+[
+  {
+    "actionName": "P67_Probe",
+    "errors": [
+      {
+        "statusCode": "INVALID_INPUT",
+        "message": "The flow doesn't have a variable with the name \"outSum\", or the variable isn't available for input.",
+        "fields": []
+      }
+    ],
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": false,
+    "outcome": null,
+    "outputValues": null,
+    "sortOrder": -1,
+    "version": 1
+  }
+]
+
+### in-null
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[{"mode":"basic","inN":null,"inMaybe":null}]}
+HTTP/1.1 200
+[
+  {
+    "actionName": "P67_Probe",
+    "errors": null,
+    "expectedError": false,
+    "invocationId": null,
+    "isSuccess": true,
+    "outcome": null,
+    "outputValues": {
+      "outEqualsEmpty": false,
+      "outFault": null,
+      "outNullAdd": 1,
+      "Flow__InterviewGuid": "99435a1977261838a09d4ffdf6b41a280e46295-5daa",
+      "outFormula": null,
+      "outTextAdd": "x",
+      "outId": null,
+      "counter": null,
+      "outIsNull": true,
+      "outSum": 2.5,
+      "outText": "Hello , n=",
+      "Flow__InterviewStatus": "Finished"
+    },
+    "sortOrder": -1,
+    "version": 1
+  }
+]
+
+### in-empty
+POST /services/data/v66.0/actions/custom/flow/P67_Probe
+{"inputs":[]}
+HTTP/1.1 200
+[]
+
+### deact
+PATCH /services/data/v66.0/tooling/sobjects/FlowDefinition/300i8000007fgiPAAQ
+{"Metadata":{"activeVersionNumber":0}}
+HTTP/1.1 204
 ```

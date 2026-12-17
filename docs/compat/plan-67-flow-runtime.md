@@ -62,6 +62,8 @@ the org.
 | 12 | Fault connector on a grouped Create (`fault`, the second of three names is 305 characters). | HTTP 200, all three succeed. The other two names were created. The faulted interview kept its earlier `P67 First`, took the fault path and created `P67 After`. `$Flow.FaultMessage` was "This error occurred when the flow tried to create records: STRING_TOO_LONG: Account Name: data value too large: … (max length=255). You can look up ExceptionCode values in the <a href='…'>SOAP API Developer Guide</a>." (with a link, unlike the unhandled message). |
 | 13 | A query limit reached by a Get Records element that has a fault connector (`query2`, 101 times). | The interview succeeds: the fault path runs with `$Flow.FaultMessage` `Too many SOQL queries: 101`, `counter` is 100, and the Account it creates afterwards is committed. F1 says the transaction rolls back even when the element has a fault connector; the org did not. |
 
+| 14 | Inputs (version 3 reactivated, then deactivated): an unknown name, an output-only variable, `"abc"` and `"4.5"` for a Number, `null` for a Number and a String, `inputs: []`. | Unknown and output-only names: `INVALID_INPUT` "The flow doesn't have a variable with the name "<name>", or the variable isn't available for input." A JSON string for a Number: `INVALID_INPUT` "The input parameter "inN" can't accept values of type String." (no conversion). Each fails only its own interview (HTTP 200 when another succeeds, 400 when none does). `null` is accepted and is Null: Add 2.5 to a Null Number input gives 2.5, and a text template shows Null as empty (`n=`). `inputs: []` returns HTTP 200 with `[]`. |
+
 Documentation (F1–F3):
 
 - F1: SOQL queries 100 (Get Records, and Update or Delete Records with
@@ -85,6 +87,8 @@ These change or confirm the design's decisions.
   filtered Update or Delete counts a query and a statement. The design's
   1,000,000-step guard stays (it stands in for the CPU limit). The heap guard
   becomes 215 MB per interview (F2), measured approximately, instead of 6 MB.
+  The duplicate-update limit is not enforced: its error was not observed
+  (G67-07).
 - **D67-06b, limits a flow element reaches:** before a record element runs,
   the runtime checks whether it would go over a limit. If it would, the
   element fails with the Apex message (`Too many SOQL queries: 101`) as a
@@ -108,6 +112,15 @@ These change or confirm the design's decisions.
   as 0 or empty; a Number keeps its full value and its scale applies when it
   is shown, output or written (observation 4).
 
+- **D67-09b, inputs:** each input set is checked before its interview
+  starts, as observation 14: unknown or non-input names and JSON types that
+  don't match the variable's type fail that interview with `INVALID_INPUT`
+  and the messages above; JSON `null` is Null.
+- **D67-09c, who may run a flow:** any user who can use the API may invoke
+  an active autolaunched flow; what the flow then does is checked by its run
+  mode. Salesforce's run-flow permission is a gap (G67-09) until Q67-03 is
+  answered.
+
 ## Gaps
 
 - **G67-01:** no CPU-time limit; the step guard stands in for it, with the
@@ -122,6 +135,14 @@ These change or confirm the design's decisions.
   are not enforced.
 - **G67-06:** after three attempts of the partial-success retry, the
   remaining interviews fail (as G65-12).
+
+- **G67-07:** the limit of 12 duplicate updates of one record in one batch
+  (F1) is not enforced; its error text is unobserved.
+- **G67-08:** a merge field that follows a relationship from a record
+  variable (`{!acct.Owner.Name}`) is refused at activation; only the record
+  variable's own fields can be referenced.
+
+- **G67-09:** no permission is needed to invoke a flow (D67-09c).
 
 ## Open questions
 
