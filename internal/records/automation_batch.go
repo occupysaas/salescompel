@@ -1,0 +1,143 @@
+package records
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/soql"
+)
+
+func (t *Tx) Automation(ctx context.Context) (context.Context, *Automation) {
+	ctx = UnitContext(ctx, t.db)
+	return ctx, &Automation{db: t.db, principal: t.principal, unit: unit(ctx)}
+}
+
+func (t *Tx) Retry(ctx context.Context, n int, run func(context.Context, *Tx, map[int]error) error) (map[int]error, error) {
+	return RetryChunk(ctx, t.db, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
+		attempt := *t
+		attempt.db = sp
+		return run(ctx, &attempt, failed)
+	})
+}
+
+// Reserve checks a prospective element without poisoning the unit on failure.
+func (a *Automation) Reserve(queries, statements, rows int) error {
+	u := a.unit
+	if u.limit != nil {
+		return u.limit
+	}
+	if n := u.queries + queries; n > max(maxQueries, u.queryLimit) {
+		return &LimitError{fmt.Sprintf("Too many SOQL queries: %d", n)}
+	}
+	if n := u.dmlStatements + statements; n > maxDMLStatements {
+		return &LimitError{fmt.Sprintf("Too many DML statements: %d", n)}
+	}
+	if n := u.dmlRows + rows; n > maxDMLRows {
+		return &LimitError{fmt.Sprintf("Too many DML rows: %d", n)}
+	}
+	return nil
+}
+
+func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []string) ([]soql.Result, error) {
+	p, err := a.caller(mode)
+	if err != nil {
+		return nil, err
+	}
+	if err = a.unit.countQuery(0); err != nil {
+		return nil, err
+	}
+	results := make([]soql.Result, len(texts))
+	for i, text := range texts {
+		results[i], err = a.query(ctx, p, text)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return results, nil
+}
+
+type BatchRow struct {
+	ID   string
+	Data map[string]any
+}
+type BatchResult struct {
+	ID  string
+	Err error
+}
+
+func (a *Automation) SaveBatch(ctx context.Context, mode SaveMode, object string, rows []BatchRow) ([]BatchResult, error) {
+	return a.batch(ctx, mode, object, rows, false)
+}
+
+func (a *Automation) DeleteBatch(ctx context.Context, mode SaveMode, object string, ids []string) ([]BatchResult, error) {
+	rows := make([]BatchRow, len(ids))
+	for i, id := range ids {
+		rows[i].ID = id
+	}
+	return a.batch(ctx, mode, object, rows, true)
+}
+
+func (a *Automation) batch(ctx context.Context, mode SaveMode, object string, rows []BatchRow, deleting bool) ([]BatchResult, error) {
+	p, err := a.caller(mode)
+	if err != nil {
+		return nil, err
+	}
+	if err = a.unit.countDML(len(rows)); err != nil {
+		return nil, err
+	}
+	tx, ok := a.db.(pgx.Tx)
+	if !ok {
+		return nil, fmt.Errorf("automation batch requires a record transaction")
+	}
+	ctx = context.WithValue(ctx, saveContextKey{}, a.unit)
+	// Use the same master-queue rollback guard for a plain bound transaction.
+	if _, ok := tx.(interface{ saveUnit() *saveContext }); !ok {
+		tx = &unitTx{Tx: tx, u: a.unit}
+	}
+	results := make([]BatchResult, len(rows))
+	for i, row := range rows {
+		op := "update"
+		if deleting {
+			op = "delete"
+		} else if row.ID == "" {
+			op = "create"
+		}
+		results[i], err = a.batchRow(ctx, tx, p, mode, op, object, row)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return results, nil
+}
+
+func (a *Automation) batchRow(ctx context.Context, tx pgx.Tx, p Principal, mode SaveMode, op, object string, row BatchRow) (BatchResult, error) {
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return BatchResult{}, err
+	}
+	inner := *a
+	inner.db = sp
+	checks := a.unit.postCommitChecks
+	id, err := inner.writeRow(ctx, p, mode, op, object, row.ID, row.Data)
+	if err == nil {
+		if op == "delete" {
+			id = row.ID
+		}
+		return BatchResult{ID: id}, sp.Commit(ctx)
+	}
+	if rb := sp.Rollback(context.WithoutCancel(ctx)); rb != nil {
+		return BatchResult{}, rb
+	}
+	a.unit.postCommitChecks = checks
+	var api *APIError
+	var limit *LimitError
+	if ctx.Err() != nil {
+		return BatchResult{}, ctx.Err()
+	}
+	if errors.As(err, &limit) || !errors.As(err, &api) || api.Status >= 500 {
+		return BatchResult{}, err
+	}
+	return BatchResult{ID: row.ID, Err: err}, nil
+}
