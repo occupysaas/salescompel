@@ -3,6 +3,7 @@ package value
 import (
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 var str = Type{Kind: KString}
@@ -163,6 +164,35 @@ func TestOwnedCollectionGrowth(t *testing.T) {
 		_, err = AssignOwned("RemovePosition", list, Num("1"))
 		if err != nil || snapshot.Item(0).IsNull() {
 			t.Fatal("assignment shared collection storage", err)
+		}
+	}
+}
+
+func TestCollectionMembershipFilter(t *testing.T) {
+	instant := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	for _, tc := range []struct{ match, equivalent, other Value }{
+		{Text("Σ"), Text("σ"), Text("")},
+		{Num("1.0"), Num("1"), Num("1.01")},
+		{Bool(false), Bool(false), Bool(true)},
+		{Value{Type{Kind: KPicklist}, "Open"}, Text("OPEN"), Text("Closed")},
+		{Value{Type{Kind: KCurrency}, Num("1.00").data}, Num("1"), Num("1.01")},
+		{DateTime(instant), DateTime(instant.In(time.FixedZone("offset", 3600))), DateTime(instant.Add(time.Nanosecond))},
+		{Rec("Account", map[string]any{"Name": "x"}), Rec("Account", map[string]any{"Name": "x"}), Rec("Account", map[string]any{"Name": "y"})},
+		{Date("2026-12-16"), Date("2026-12-16"), Date("2026-12-17")},
+	} {
+		typ := tc.match.Type()
+		null := Null(typ)
+		target := List(typ, []Value{tc.match, tc.other, null, tc.match})
+		operand := List(typ, []Value{null, tc.equivalent})
+		for op, want := range map[string][]Value{
+			"RemoveUncommon": {tc.match, null, tc.match},
+			"RemoveAll":      {tc.other},
+		} {
+			got, err := Assign(op, target, operand)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkCompare(t, "EqualTo", got, List(typ, want), true)
 		}
 	}
 }

@@ -340,3 +340,40 @@ func TestRemoveAllWalkConsumesStepBudget(t *testing.T) {
 		})
 	}
 }
+
+func TestCollectionMembershipBudget(t *testing.T) {
+	const n = 1001
+	old := maxSteps
+	defer func() { maxSteps = old }()
+	for _, item := range []value.Value{value.Text("x"), value.Rec("Account", map[string]any{"Name": "x"})} {
+		isRecord := item.Type().Kind == value.KRecord
+		target := make([]value.Value, n)
+		other := make([]value.Value, n)
+		for j := range target {
+			target[j] = item
+			other[j] = value.Null(item.Type())
+		}
+		list := value.List(item.Type(), target)
+		operand := value.List(item.Type(), other)
+		g := &flow.Graph{Start: "filter", Resources: map[string]*flow.Resource{"items": {Type: list.Type()}}, Nodes: map[string]*flow.Node{
+			"filter": {Name: "filter", Kind: "assignments", Assign: []flow.AssignItem{{Target: "items", Operator: "RemoveUncommon", Value: flow.Operand{Literal: &operand}}}},
+		}}
+		maxSteps = 1 + (2*n+999)/1000
+		i := &interview{}
+		r := runner{ctx: t.Context(), g: g, members: []*interview{i}}
+		r.start(i, nil)
+		r.store(i, "items", list)
+		r.step()
+		if isRecord {
+			if !r.limited || len(i.result.Errors) != 1 || i.result.Errors[0].StatusCode != "LIMIT_EXCEEDED" || r.steps != 1+(n*n+999)/1000 {
+				t.Fatalf("record filter: steps %d result %+v", r.steps, i.result)
+			}
+			got := i.values["items"]
+			if !reflect.DeepEqual(got.Wire(list.Type()), value.List(item.Type(), target).Wire(list.Type())) {
+				t.Fatal("rejected record filter mutated the target")
+			}
+		} else if r.limited || r.steps != maxSteps || len(i.result.Errors) != 0 || i.values["items"].Len() != 0 {
+			t.Fatalf("scalar filter: steps %d result %+v", r.steps, i.result)
+		}
+	}
+}

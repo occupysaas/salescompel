@@ -22,9 +22,13 @@ func (r *runner) logic(g group) {
 				if i.done() {
 					continue
 				}
+				reserved := value.MembershipWork(a.Operator, left[j], right[j])
+				if !r.walk(i, reserved) {
+					return
+				}
 				var walked value.ItemsWalked
 				v, err := walked.AssignOwned(a.Operator, left[j], right[j])
-				if !r.walk(i, walked) {
+				if !r.walk(i, walked-reserved) {
 					return
 				}
 				if err != nil {

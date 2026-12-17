@@ -13,7 +13,7 @@ func comparisonText(a, b string) (string, string) {
 	return strings.ToLower(a), strings.ToLower(b)
 }
 
-// ItemsWalked counts collection entries visited by one value operation.
+// ItemsWalked measures collection work in entries or candidate record pairs.
 type ItemsWalked int64
 
 func (w *ItemsWalked) equal(l, r Value) bool {
@@ -212,6 +212,49 @@ func (w *ItemsWalked) AssignOwned(op string, target, operand Value) (Value, erro
 	return target, fmt.Errorf("unsupported assignment %q for %v and %v", op, typ, operand.typ)
 }
 
+// MembershipWork is the full charge to reserve before filtering two collections.
+func MembershipWork(op string, target, operand Value) ItemsWalked {
+	if (op != "RemoveAll" && op != "RemoveUncommon") || !target.typ.Collection || !target.typ.accepts(operand.typ) {
+		return 0
+	}
+	n, m := ItemsWalked(target.Len()), ItemsWalked(operand.Len())
+	if target.typ.Kind == KRecord {
+		return n * m
+	}
+	return n + m
+}
+
+// Scalar keys are compared only within compatible element types.
+func membershipKey(v Value) any {
+	switch x := v.data.(type) {
+	case string:
+		return strings.ToLower(x)
+	case *big.Rat:
+		return x.RatString()
+	case time.Time:
+		return x.UTC()
+	default:
+		return x // bool or nil
+	}
+}
+
+func collectionMembership(operand Value) func(Value) bool {
+	if operand.typ.Kind == KRecord {
+		return func(v Value) bool {
+			var w ItemsWalked
+			return w.index(operand.items(), v) >= 0
+		}
+	}
+	keys := make(map[any]struct{})
+	for _, v := range operand.items() {
+		keys[membershipKey(v)] = struct{}{}
+	}
+	return func(v Value) bool {
+		_, found := keys[membershipKey(v)]
+		return found
+	}
+}
+
 func (w *ItemsWalked) assignList(op string, target, operand Value) (Value, error) {
 	c, _ := target.data.(collection)
 	items := c.items()
@@ -274,9 +317,10 @@ func (w *ItemsWalked) assignList(op string, target, operand Value) (Value, error
 		if !target.typ.accepts(operand.typ) {
 			return target, fmt.Errorf("invalid operand for %s", op)
 		}
+		*w += MembershipWork(op, target, operand)
+		contains := collectionMembership(operand)
 		items = slices.DeleteFunc(items, func(v Value) bool {
-			*w++
-			drop := (w.index(operand.items(), v) < 0) == (op == "RemoveUncommon")
+			drop := contains(v) == (op == "RemoveAll")
 			if drop {
 				c.size -= v.Size()
 			}
