@@ -102,6 +102,15 @@ func (w *ItemsWalked) Compare(op string, l, r Value) (bool, error) {
 		if !l.typ.accepts(r.typ) || l.typ.Collection {
 			break
 		}
+		// Numeric ordering treats an unset counter as zero (P67_Probe, observation 5).
+		if l.typ.numeric() && r.typ.numeric() {
+			if l.IsNull() {
+				l = Num("0")
+			}
+			if r.IsNull() {
+				r = Num("0")
+			}
+		}
 		if l.IsNull() || r.IsNull() {
 			return false, nil
 		}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/formula"
+	"salescompel/internal/metadata"
 	"salescompel/internal/soql"
 )
 
@@ -69,6 +70,18 @@ func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []stri
 	return results, nil
 }
 
+// Object describes the bound catalog for typed automation field values.
+func (a *Automation) Object(name string) (metadata.Object, error) {
+	return a.principal.Catalog.Object(name)
+}
+
+// WithBatchOwners attributes queued master saves to their originating input rows.
+func WithBatchOwners(ctx context.Context, owners []int) context.Context {
+	return context.WithValue(ctx, batchOwnersKey{}, owners)
+}
+
+type batchOwnersKey struct{}
+
 // BatchRow supplies the fields for a save. An empty ID requests creation.
 type BatchRow struct {
 	ID   string
@@ -116,7 +129,13 @@ func (a *Automation) batch(ctx context.Context, mode SaveMode, object string, ro
 		tx = &unitTx{Tx: tx, u: a.unit}
 	}
 	results := make([]BatchResult, len(rows))
+	owners, _ := ctx.Value(batchOwnersKey{}).([]int)
+	prior := a.unit.row
+	defer func() { a.unit.row = prior }()
 	for i, row := range rows {
+		if len(owners) == len(rows) {
+			MarkRow(ctx, owners[i])
+		}
 		op := "update"
 		if deleting {
 			op = "delete"

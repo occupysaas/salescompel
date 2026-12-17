@@ -34,10 +34,12 @@ func (i *interview) fail(code, msg string) {
 	}
 }
 func (r *runner) start(i *interview, in map[string]json.RawMessage) {
-	var id [22]byte
-	rand.Read(id[:])
-	hexID := fmt.Sprintf("%x", id)
-	i.guid = hexID[:39] + "-" + hexID[39:43]
+	if i.guid == "" {
+		var id [22]byte
+		rand.Read(id[:])
+		hexID := fmt.Sprintf("%x", id)
+		i.guid = hexID[:39] + "-" + hexID[39:43]
+	}
 	i.next = r.g.Start
 	i.loops = map[string]int{}
 	i.values = map[string]value.Value{}

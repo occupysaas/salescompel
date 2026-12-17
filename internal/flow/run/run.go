@@ -4,7 +4,7 @@ package run
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"time"
 
 	"salescompel/internal/flow"
@@ -31,6 +31,8 @@ type runner struct {
 	g       *flow.Graph
 	now     time.Time
 	members []*interview
+	auto    *records.Automation
+	mode    records.SaveMode
 	steps   int64
 	limited bool
 	err     error
@@ -45,40 +47,58 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string
 	if tx != nil {
 		q = tx.FormulaQuerier()
 	}
+	// Pure logic has no writes that need rollback.
+	for _, n := range g.Nodes {
+		if n.Record != nil && tx != nil {
+			return runRecords(ctx, tx, g, inputs, now)
+		}
+	}
 	return execute(ctx, q, g, inputs, now)
 }
 func execute(ctx context.Context, q formula.Querier, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
 	r := runner{ctx: ctx, q: q, g: g, now: now}
+	out := make([]Result, len(inputs))
+	r.attempt(inputs, make([]string, len(inputs)), nil, out)
+	return out, r.err
+}
+func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, failed map[int]error, out []Result) {
 	for j := range inputs {
-		i := &interview{index: j}
-		r.members = append(r.members, i)
+		if _, skip := failed[j]; skip {
+			continue
+		}
+		r.members = append(r.members, &interview{index: j, guid: guids[j]})
 	}
-	for j, i := range r.members {
+	for _, i := range r.members {
 		if len(inputs) > 2000 {
 			i.fail("UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests")
 			continue
 		}
-		r.start(i, inputs[j])
+		r.start(i, inputs[i.index])
+		guids[i.index] = i.guid
 		if r.limited {
 			break
 		}
 	}
 	r.defaults()
-	groups, _ := r.step()
-	if r.err != nil {
-		return nil, r.err
-	}
-	// Task 8 dispatches these parked groups and resumes step after record work.
-	for _, group := range groups {
-		for _, i := range group.members {
-			i.fail("UNKNOWN_EXCEPTION", fmt.Sprintf("Record element %q requires the record executor.", group.node.Name))
+	for {
+		groups, ok := r.step()
+		if !ok {
+			break
+		}
+		if r.auto == nil {
+			r.err = errors.New("record execution requires a bound transaction")
+			break
+		}
+		for _, g := range groups {
+			r.record(g)
+			if r.err != nil || r.limited {
+				break
+			}
 		}
 	}
-	out := make([]Result, len(inputs))
-	for j, i := range r.members {
-		out[j] = i.result
+	for _, i := range r.members {
+		out[i.index] = i.result
 	}
-	return out, nil
 }
 func (r *runner) limit(cause *interview) {
 	if r.limited {
@@ -89,7 +109,7 @@ func (r *runner) limit(cause *interview) {
 		if i == cause {
 			i.fail("LIMIT_EXCEEDED", limitMessage)
 		} else {
-			i.fail("UNKNOWN_EXCEPTION", "This interview has been terminated as another interview in the same bulk execution request failed with the following error: "+limitMessage)
+			i.fail("UNKNOWN_EXCEPTION", terminatedMessage)
 		}
 		i.limited = true
 	}

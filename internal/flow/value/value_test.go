@@ -39,6 +39,14 @@ func TestAddOnNull(t *testing.T) {
 	}
 }
 
+// P67_Probe loops while an unset counter is LessThan loops (observations 5, 7 and 13).
+func TestNullNumberOrdersAsZero(t *testing.T) {
+	checkCompare(t, "LessThan", Null(number), Num("60"), true)
+	checkCompare(t, "GreaterThan", Num("1"), Null(number), true)
+	checkCompare(t, "GreaterThanOrEqualTo", Null(number), Num("0"), true)
+	checkCompare(t, "LessThan", Null(str), Text("a"), false)
+}
+
 func TestScaleOnWireAndText(t *testing.T) {
 	v := Num("1.234")
 	if v.Wire(number) != json.Number("1.23") || v.Text(number) != "1.23" {
