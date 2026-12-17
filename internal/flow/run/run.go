@@ -116,7 +116,7 @@ func (r *runner) step() ([]group, bool) {
 		var finished []*interview
 		li, ri := map[string]int{}, map[string]int{}
 		for _, i := range r.members {
-			if i.result.Outputs != nil {
+			if i.done() {
 				continue
 			}
 			if i.next == "" {

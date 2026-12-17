@@ -93,7 +93,7 @@ func TestInputErrorsPerInterview(t *testing.T) {
 		if j < 2 {
 			w = fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", []string{`un"known`, "outText"}[j])
 		}
-		if !reflect.DeepEqual(r.Errors, []Error{{"INVALID_INPUT", w}}) || !reflect.DeepEqual(r.Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
+		if !reflect.DeepEqual(r.Errors, []Error{{"INVALID_INPUT", w}}) || r.OK || r.Outputs != nil {
 			t.Fatal(r)
 		}
 	}
@@ -167,10 +167,10 @@ func TestScaleAppliesOnShowAndOutput(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
-func TestOutputsOnFailure(t *testing.T) {
+func TestOutputOnlyInputHasNullOutputs(t *testing.T) {
 	g := probe(t)
 	got, err := Run(t.Context(), nil, g, []input{{"outSum": []byte("2")}}, time.Now())
-	if err != nil || got[0].OK || !reflect.DeepEqual(got[0].Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
+	if err != nil || got[0].OK || got[0].Outputs != nil {
 		t.Fatal(got, err)
 	}
 }

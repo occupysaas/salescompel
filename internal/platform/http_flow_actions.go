@@ -57,8 +57,16 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			return err
 		}
 		if !found || version.ProcessType != "AutoLaunchedFlow" || version.TriggerType != "" {
-			body = []any{flowResult(name, run.Result{Errors: []run.Error{{StatusCode: "MISSING_RECORD", Message: "Action name not found: " + name}}})}
+			msg := "Action name not found: " + name
+			if r.Method == "GET" {
+				return invalid("MISSING_RECORD", msg)
+			}
+			body = []any{flowResult(name, run.Result{Errors: []run.Error{{StatusCode: "MISSING_RECORD", Message: msg}}})}
 			status = 400
+			return nil
+		}
+		if r.Method == "POST" && len(inputs) == 0 {
+			body = []any{}
 			return nil
 		}
 		graph, report := flow.Compile(p.Catalog, version.Content)

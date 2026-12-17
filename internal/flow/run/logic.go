@@ -19,7 +19,7 @@ func (r *runner) logic(g group) {
 			left := eval.ref(a.Target)
 			right := eval.operand(a.Value)
 			for j, i := range m {
-				if i.result.Outputs != nil {
+				if i.done() {
 					continue
 				}
 				var walked value.ItemsWalked
@@ -68,7 +68,7 @@ func (r *runner) logic(g group) {
 			}
 			var pending []*interview
 			for j, i := range m {
-				if i.result.Outputs != nil {
+				if i.done() {
 					continue
 				}
 				if matches(rule.ConditionLogic, conditions[j]) {

@@ -281,6 +281,15 @@ test("candidateContractShapes", async () => {
       $defs: definitions,
       $ref: "#/$defs/" + name,
     })(data);
+  const describe =
+    d.paths["/services/data/v65.0/actions/custom/flow/{name}"].get;
+  assert.deepEqual(
+    describe.responses["400"].content["application/json"].schema,
+    {
+      $ref: "#/components/schemas/Errors",
+    },
+  );
+  assert.ok(check("FlowActionRequest", { inputs: Array(2001).fill({}) }));
   for (const [schema, good, bad] of [
     [
       "FlowActionRequest",

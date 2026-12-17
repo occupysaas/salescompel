@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +97,7 @@ func TestFlowActionInvokeStatuses(t *testing.T) {
 		return map[string]any{"actionName": name, "errors": []any{map[string]any{"statusCode": code, "message": msg, "fields": []any{}}}, "expectedError": false, "invocationId": nil, "isSuccess": false, "outcome": nil, "outputValues": outputs, "sortOrder": float64(-1), "version": float64(1)}
 	}
 	errOut := map[string]any{"Flow__InterviewStatus": "Error"}
-	invalid := failure("Active", "INVALID_INPUT", `The flow doesn't have a variable with the name "bad", or the variable isn't available for input.`, errOut)
+	invalid := failure("Active", "INVALID_INPUT", `The flow doesn't have a variable with the name "bad", or the variable isn't available for input.`, nil)
 	rows := post("Active", `{"inputs":[{"bad":true},{}]}`, 200)
 	if len(rows) != 2 || !reflect.DeepEqual(rows[0], invalid) {
 		t.Fatal(rows)
@@ -104,7 +105,7 @@ func TestFlowActionInvokeStatuses(t *testing.T) {
 	success := rows[1].(map[string]any)
 	outputs := success["outputValues"].(map[string]any)
 	guid, _ := outputs["Flow__InterviewGuid"].(string)
-	if len(guid) != 36 || success["isSuccess"] != true || success["errors"] != nil || outputs["day"] != "2026-01-17" || outputs["Flow__InterviewStatus"] != "Finished" {
+	if !regexp.MustCompile(`^[0-9a-f]{39}-[0-9a-f]{4}$`).MatchString(guid) || success["isSuccess"] != true || success["errors"] != nil || outputs["day"] != "2026-01-17" || outputs["Flow__InterviewStatus"] != "Finished" {
 		t.Fatal(success)
 	}
 	if got := post("Active", `{"inputs":[{"bad":true}]}`, 400); !reflect.DeepEqual(got, []any{invalid}) {
@@ -117,13 +118,17 @@ func TestFlowActionInvokeStatuses(t *testing.T) {
 	seedAction(t, f, "Trigger", strings.Replace(actionXML, "<start/>", "<start><triggerType>RecordBeforeSave</triggerType></start>", 1), true)
 	seedAction(t, f, "Screen", strings.Replace(actionXML, "AutoLaunchedFlow", "Flow", 1), true)
 	for _, name := range []string{"Unknown", "Inactive", "Trigger", "Screen"} {
+		expectFlowResponse(t, f, "GET", flowActionsPath+"/"+name, "", 400, []any{map[string]any{"errorCode": "MISSING_RECORD", "message": "Action name not found: " + name}})
 		got := post(name, `{"inputs":[{},{}]}`, 400)
 		if !reflect.DeepEqual(got, []any{failure(name, "MISSING_RECORD", "Action name not found: "+name, nil)}) {
 			t.Fatal(got)
 		}
 	}
 	seedAction(t, f, "Broken", strings.Replace(actionXML, "<start/>", "<start/><assignments><name>A</name><first/><last/></assignments>", 1), true)
-	broken := failure("Broken", "UNKNOWN_EXCEPTION", "The flow can't run: first isn't supported in flows yet; last isn't supported in flows yet", errOut)
+	const compileMessage = "The flow can't run: first isn't supported in flows yet; last isn't supported in flows yet"
+	expectFlowResponse(t, f, "GET", flowActionsPath+"/Broken", "", 400, []any{map[string]any{"errorCode": "UNKNOWN_EXCEPTION", "message": compileMessage}})
+	expectFlowResponse(t, f, "POST", flowActionsPath+"/Broken", `{"inputs":[]}`, 200, []any{})
+	broken := failure("Broken", "UNKNOWN_EXCEPTION", compileMessage, errOut)
 	if got := post("Broken", `{"inputs":[{},{}]}`, 400); !reflect.DeepEqual(got, []any{broken, broken}) {
 		t.Fatal(got)
 	}

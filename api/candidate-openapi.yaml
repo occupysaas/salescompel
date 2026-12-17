@@ -684,13 +684,10 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/FlowActionDescribe"}
         "400":
-          description: The flow lookup, compilation or invocation failed, or the request body was invalid.
+          description: The flow lookup or compilation failed.
           content:
             application/json:
-              schema:
-                anyOf:
-                  - $ref: "#/components/schemas/FlowActionResults"
-                  - $ref: "#/components/schemas/Errors"
+              schema: {$ref: "#/components/schemas/Errors"}
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -22300,7 +22297,7 @@ components:
       additionalProperties: false
       required: [inputs]
       properties:
-        inputs: {type: array, maxItems: 2000, items: {$ref: "#/components/schemas/FlowActionValues"}}
+        inputs: {type: array, items: {$ref: "#/components/schemas/FlowActionValues"}}
     FlowActionValues:
       type: object
       additionalProperties: false

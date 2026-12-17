@@ -22,18 +22,22 @@ type interview struct {
 	result     Result
 }
 
+func (i *interview) done() bool { return i.result.OK || len(i.result.Errors) > 0 }
+
 func (i *interview) fail(code, msg string) {
 	if i.limited {
 		return
 	}
-	i.result = Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []Error{{code, msg}}}
+	i.result = Result{Errors: []Error{{code, msg}}}
+	if code != "INVALID_INPUT" {
+		i.result.Outputs = map[string]any{"Flow__InterviewStatus": "Error"}
+	}
 }
 func (r *runner) start(i *interview, in map[string]json.RawMessage) {
-	var id [16]byte
+	var id [22]byte
 	rand.Read(id[:])
-	id[6] = id[6]&15 | 64
-	id[8] = id[8]&63 | 128
-	i.guid = fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+	hexID := fmt.Sprintf("%x", id)
+	i.guid = hexID[:39] + "-" + hexID[39:43]
 	i.next = r.g.Start
 	i.loops = map[string]int{}
 	i.values = map[string]value.Value{}
@@ -82,7 +86,7 @@ func (r *runner) global(i *interview, name string) value.Value {
 func (r *runner) defaults() {
 	var members []*interview
 	for _, i := range r.members {
-		if i.result.Outputs == nil {
+		if !i.done() {
 			members = append(members, i)
 		}
 	}
@@ -96,7 +100,7 @@ func (r *runner) defaults() {
 		}
 		for j, v := range eval.ref(name) {
 			i := members[j]
-			if i.result.Outputs != nil {
+			if i.done() {
 				continue
 			}
 			if _, ok := i.values[name]; !ok {
@@ -126,7 +130,7 @@ func (r *runner) finish(members []*interview) {
 		}
 	}
 	for j, i := range members {
-		if i.result.Outputs == nil {
+		if !i.done() {
 			i.result = Result{OK: true, Outputs: outputs[j]}
 		}
 	}
