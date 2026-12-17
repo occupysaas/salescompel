@@ -105,6 +105,8 @@ type saveState struct {
 	op, object, id                      string
 	o                                   Object
 	caller, data, extra, before, hidden map[string]any
+	slotUserFields                      map[string]any
+	automationFields                    map[string]bool
 	supplied, slotOld                   map[string]any
 	hook                                Hook
 	mask                                stageMask

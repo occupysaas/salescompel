@@ -17,6 +17,8 @@ type SlotRow interface {
 	New(field string) any
 	Old(field string) any
 	Set(field string, value any) error
+	// SetAutomation writes an automation-supplied value during a writable slot.
+	SetAutomation(field string, value any) error
 }
 
 type SlotFunc func(context.Context, *Automation, SlotRow) error
@@ -95,6 +97,14 @@ func (r *slotRow) New(field string) any {
 	return r.Old(field)
 }
 func (r *slotRow) Set(name string, value any) error {
+	return r.set(name, value, false)
+}
+
+func (r *slotRow) SetAutomation(name string, value any) error {
+	return r.set(name, value, true)
+}
+
+func (r *slotRow) set(name string, value any, automation bool) error {
 	if !r.writable {
 		if !r.s.mask[StageSave] {
 			return fmt.Errorf("%w: %s.%s", errMasterRowReadOnly, r.s.object, name)
@@ -102,17 +112,34 @@ func (r *slotRow) Set(name string, value any) error {
 		return fmt.Errorf("slot row is read-only")
 	}
 	s := r.s
-	f, err := field(s.p, s.object, name)
+	p := s.p
+	if automation {
+		p.Perms = p.Perms.WithRecordPermissions()
+	}
+	f, err := field(p, s.object, name)
 	if err != nil {
 		return err
+	}
+	if automation {
+		if s.automationFields == nil {
+			s.automationFields = make(map[string]bool)
+		}
+		s.automationFields[f.Name] = true
+		delete(s.slotUserFields, f.Name)
+	} else {
+		delete(s.automationFields, f.Name)
+		if s.slotUserFields == nil {
+			s.slotUserFields = make(map[string]any)
+		}
+		s.slotUserFields[f.Name] = value
 	}
 	if s.data == nil {
 		s.data = map[string]any{}
 	}
-	if s.caller != nil {
-		if !s.slotChanged {
-			s.caller = maps.Clone(s.caller)
-		}
+	if !s.slotChanged {
+		s.caller = maps.Clone(s.caller)
+	}
+	if !automation && s.caller != nil {
 		key := f.Name
 		for supplied := range s.caller {
 			if strings.EqualFold(supplied, f.Name) {

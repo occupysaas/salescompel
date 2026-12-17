@@ -21,6 +21,12 @@ func (t *Tx) Automation(ctx context.Context) (context.Context, *Automation) {
 	return ctx, &Automation{db: t.db, principal: t.principal, unit: unit(ctx)}
 }
 
+// FlowTx returns the bound transaction for reading flow definitions only.
+func (a *Automation) FlowTx() pgx.Tx {
+	tx, _ := a.db.(pgx.Tx)
+	return tx
+}
+
 // Retry runs a chunk with a transaction bound to each retry attempt.
 func (t *Tx) Retry(ctx context.Context, n int, run func(context.Context, *Tx, map[int]error) error) (map[int]error, error) {
 	return RetryChunk(ctx, t.db, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
@@ -50,6 +56,15 @@ func (a *Automation) Reserve(queries, statements, rows int) error {
 
 // QueryGroup runs the texts in order, charging one query for a nonempty group and counting all returned rows.
 func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []string) ([]soql.Result, error) {
+	return a.queryGroup(ctx, mode, nil, texts)
+}
+
+// QueryGroupOnce charges a nonempty group once per key and save depth in this chunk.
+func (a *Automation) QueryGroupOnce(ctx context.Context, mode SaveMode, key string, texts []string) ([]soql.Result, error) {
+	return a.queryGroup(ctx, mode, &chargeKey{depth: a.unit.depth, key: key}, texts)
+}
+
+func (a *Automation) queryGroup(ctx context.Context, mode SaveMode, key *chargeKey, texts []string) ([]soql.Result, error) {
 	p, err := a.caller(mode)
 	if err != nil {
 		return nil, err
@@ -57,8 +72,19 @@ func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []stri
 	if len(texts) == 0 {
 		return []soql.Result{}, nil
 	}
-	if err = a.unit.countQuery(0); err != nil {
-		return nil, err
+	if a.unit.limit != nil {
+		return nil, a.unit.limit
+	}
+	if key == nil || !a.unit.charged[*key] {
+		if err = a.unit.countQuery(0); err != nil {
+			return nil, err
+		}
+		if key != nil {
+			if a.unit.charged == nil {
+				a.unit.charged = make(map[chargeKey]bool)
+			}
+			a.unit.charged[*key] = true
+		}
 	}
 	results := make([]soql.Result, len(texts))
 	for i, text := range texts {
