@@ -78,6 +78,13 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
+Plan 67 (flow runtime core, track G,
+[#115](https://github.com/occupysaas/salescompel/issues/115)) is implemented on
+branch `plan-67-flow-runtime` and awaits CI and maintainer merge. Active
+autolaunched flows run through the actions API. It frees nothing until it
+merges: Plans 68 and 72 need it. [Decisions, gaps and operator
+guide](../compat/plan-67-flow-runtime.md).
+
 Plan 66 (flow storage, versions and activation, independent in track G) is
 implemented on branch `plan-66-flow-storage-activation` and awaits review.
 Flows deploy and retrieve with numbered versions and show their real,

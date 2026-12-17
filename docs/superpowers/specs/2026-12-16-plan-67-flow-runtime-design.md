@@ -140,11 +140,10 @@ known.
 
 Flow formulas and `{!...}` merge fields in text templates and values are
 checked and evaluated through Plan 60's engine. The engine gains a
-resolver for flow resources: `{!name}`, `{!record.Field}`,
-`{!record.Lookup__r.Field}` and `$Flow.*` bind as typed parameters instead
-of columns. Relationship paths beyond a record variable's own fields
-(`{!acct.Owner.Name}`) are refused at activation (G67-08); a flow reads them
-with Get Records instead. Formulas are evaluated per batch of interviews in one statement
+resolver for flow resources: `{!name}`, `{!record.Field}` and `$Flow.*`
+bind as typed parameters instead of columns. Relationship paths
+(`{!acct.Owner.Name}`, `{!rec.Lookup__r.Field}`) are refused at activation
+(G67-08); a flow reads them with Get Records instead. Formulas are evaluated per batch of interviews in one statement
 where the engine allows it. Coordinates with Plan 64 (claimed by dneidig),
 which changes the same parser for `$` globals; whichever lands second
 rebases.

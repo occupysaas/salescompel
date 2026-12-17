@@ -113,16 +113,26 @@ These change or confirm the design's decisions.
 - **D67-02a, values:** Null and `""` are different values; Add treats Null
   as 0 or empty; a Number keeps its full value and its scale applies when it
   is shown, output or written (observation 4).
+- **D67-02a, ordering with Null:** in an ordering comparison (LessThan and
+  the others) a Null Number counts as 0. Only `Null LessThan N` was observed
+  (the `counter` of `P67_Probe`, observations 5, 7 and 13); Null on the right
+  and Null against Null are inferred.
 
 - **D67-09b, inputs:** each input set is checked before its interview
   starts, as observation 14: unknown or non-input names and JSON types that
   don't match the variable's type fail that interview with `INVALID_INPUT`
   and the messages above; JSON `null` is Null.
+- **D67-09d, retries:** each attempt of the partial-success retry gets a
+  fresh step budget, and the governor counters also reset per attempt, so
+  the worst case is 3 times `maxSteps` of work per call (G67-06).
 - **D67-09c, who may run a flow:** any user who can use the API may invoke
   an active autolaunched flow; what the flow then does is checked by its run
   mode. Salesforce's run-flow permission is a gap (G67-09) until Q67-03 is
   answered.
 
+- **D67-03a, formulas:** relationship paths in flow formulas and merge fields
+  (`{!rec.Lookup__r.Field}`) are refused at activation, as in G67-08; only a
+  record variable's own fields can be referenced.
 - **D67-11a, catalog changes after activation.** Each invocation compiles the active version against the current catalog. If compilation fails, HTTP 400 returns an unhandled failure for each input with `UNKNOWN_EXCEPTION`, the prefix `The flow can't run: ` followed by the reason messages joined with `; `, and only `Flow__InterviewStatus: Error` in its outputs.
 
 ## Gaps
@@ -147,6 +157,38 @@ These change or confirm the design's decisions.
   variable's own fields can be referenced.
 
 - **G67-09:** no permission is needed to invoke a flow (D67-09c).
+
+- **G67-10:** the Account Name field's seed label is "Name", where the org
+  says "Account Name", so the `STRING_TOO_LONG` fault text differs from
+  observation 12.
+- **G67-11:** two messages are invented, not observed: `MISSING_ARGUMENT`
+  "The record ID is required." and `INVALID_FIELD` "Field is unavailable".
+- **G67-12:** query, access and master-detail errors lack the "This error
+  occurred when the flow tried to ..." prefix that create errors carry.
+- **G67-13:** rows an interview wrote before it took a fault path stay
+  written (as observation 12 shows for a create); other cases are unobserved.
+- **G67-14:** a create by reference with an Id or a Null record creates a
+  row instead of faulting; Salesforce's behavior is unobserved.
+- **G67-15:** writes by reference silently drop fields that aren't createable
+  or updateable; Salesforce's behavior is unobserved.
+- **G67-16:** when a limit ends a retry attempt, the terminated text replaces
+  the failure result an earlier attempt gave that interview.
+- **G67-17:** a reservation fault reaches members of the batch that have
+  nothing to write.
+- **G67-18:** a Null Number in a Get Records filter becomes `X < null` in
+  SOQL, which may differ from Salesforce.
+- **G67-19:** `ISPICKVAL` on a picklist record field fails, because a
+  picklist is text in flow formulas.
+- **G67-20:** call-wide memory is capped per interview only (215 MB each),
+  not across the call.
+- **G67-21:** setting or comparing a record's fields is not charged steps; it
+  is bounded by the request size.
+- **G67-22:** custom condition logic lacks `NOT`.
+- **G67-23:** a Get Records with no listed fields selects Id plus every field
+  the flow references on records of that object; this is unobserved and may
+  be wider than Salesforce.
+- **G67-24:** the order of parameters in describe for names that differ only
+  in case is unobserved.
 
 ## Open questions
 
