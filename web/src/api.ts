@@ -62,6 +62,7 @@ export interface Field {
   calculated?: boolean;
   /** The source of a default-value formula (Plan 64). */
   defaultValueFormula?: string | null;
+  calculatedFormula?: string | null;
   nameField?: boolean;
 }
 export interface Description {

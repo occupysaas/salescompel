@@ -35,12 +35,28 @@ const safe = (url: string, schemes: string[], base: string) => allowed(url, sche
 
 const origin = (): string => (globalThis as { location?: { origin?: string } }).location?.origin ?? 'http://localhost';
 
+// A link opens only in one of the four reserved browsing contexts; any other name, or none, is a new tab.
+const targets = ['_blank', '_self', '_parent', '_top'];
+/** The link target the app uses for a HYPERLINK target: a reserved name in lower case, else _blank. */
+export function linkTarget(target?: string): string {
+  const name = (target ?? '').toLowerCase();
+  return targets.includes(name) ? name : '_blank';
+}
+
+/**
+ * Whether a field's value may be HYPERLINK or IMAGE markup: only when its formula's top-level call is
+ * one of them. A formula that passes another field's text through (Name, IF(…)) is always plain text.
+ */
+export function markupFormula(formula?: string | null): boolean {
+  return /^\s*(HYPERLINK|IMAGE)\s*\(/i.test(formula ?? '');
+}
+
 /** Reads a Text formula value: a link, an image or plain text. */
 export function parseMarkup(value: string, base = origin()): Markup {
   const a = linkShape.exec(value);
   if (a) {
     const href = decode(a[1]);
-    if (safe(href, ['http:', 'https:', 'mailto:'], base)) return { kind: 'link', href, target: decode(a[2]), text: decode(a[3]) };
+    if (safe(href, ['http:', 'https:', 'mailto:'], base)) return { kind: 'link', href, target: linkTarget(decode(a[2])), text: decode(a[3]) };
   }
   const img = imageShape.exec(value);
   if (img) {

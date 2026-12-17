@@ -76,8 +76,8 @@ func TestVlookupRefusals(t *testing.T) {
 	s := vlookupSnapshot()
 	v := ContextValidation
 	checkRefused(t, s, []refusal{
-		{vlookupOf(zipCity, "Text__c"), ContextField, CodeUnsupportedFunction, "VLOOKUP is not available in formula fields"},
-		{vlookupOf(zipCity, "'x'"), ContextDefault, CodeUnsupportedFunction, "VLOOKUP is not available in default values"},
+		{vlookupOf(zipCity, "Text__c"), ContextField, CodeFunctionContext, "VLOOKUP is not available in formula fields"},
+		{vlookupOf(zipCity, "'x'"), ContextDefault, CodeFunctionContext, "VLOOKUP is not available in default values"},
 		{"VLOOKUP(" + zipCity + ", " + zipName + ")", v, CodeWrongArgCount, "Expected 3, received 2"},
 		{"VLOOKUP($ObjectType.Account.Fields.Name, $ObjectType.Account.Fields.Name, 'x')", v, CodeWrongArgType, "only look up a custom object, not Account"},
 		{"VLOOKUP(" + zipCity + ", " + zipCity + ", 'x')", v, CodeWrongArgType, "must be the Name field of Zip__c, not City__c"},

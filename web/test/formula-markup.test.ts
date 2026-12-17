@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMarkup } from '../src/records/formula-markup.ts';
+import { linkTarget, markupFormula, parseMarkup } from '../src/records/formula-markup.ts';
 import { mountSfc, type FakeElement } from './support/sfc-renderer.ts';
 
 // The server's HYPERLINK and IMAGE values (internal/formula/funcs_more.go): every part HTML-escaped as html.EscapeString does.
@@ -44,14 +44,38 @@ test('a value that is not exactly one of the two shapes is text', () => {
   }
 });
 
+test('only a formula whose top-level call is HYPERLINK or IMAGE renders markup', () => {
+  for (const formula of ['HYPERLINK("https://x", "n")', ' hyperlink ("https://x")', 'IMAGE("https://x/a.png", "a")', '\n\tImage(Url__c, "a")']) {
+    assert.equal(markupFormula(formula), true, formula);
+  }
+  for (const formula of ['Name', 'IF(x, HYPERLINK("https://x", "n"), "")', 'Name & HYPERLINK("https://x")', 'HYPERLINKS("x")', '', null, undefined]) {
+    assert.equal(markupFormula(formula), false, String(formula));
+  }
+});
+
+test('a link target is a reserved name in lower case, anything else a new tab', () => {
+  for (const [target, want] of [['_TOP', '_top'], ['_Self', '_self'], ['_parent', '_parent'], ['_blank', '_blank'], ['evil', '_blank'], ['', '_blank'], [undefined, '_blank']] as const) {
+    assert.equal(linkTarget(target), want, String(target));
+  }
+  assert.deepEqual(parseMarkup(link('https://example.com', 'Up', '_TOP'), base), { kind: 'link', href: 'https://example.com', target: '_top', text: 'Up' });
+  assert.deepEqual(parseMarkup(link('https://example.com', 'Named', 'evil'), base), { kind: 'link', href: 'https://example.com', target: '_blank', text: 'Named' });
+});
+
 // A lone text child is set as its element's own text.
 const texts = (el: FakeElement): string[] => [el, ...el.findAll(() => true)].map(c => c.text).filter(Boolean);
 test('FormulaMarkup renders a safe link with noopener and a script link as text', async t => {
   const { root } = await mountSfc('/src/records/FormulaMarkup.vue', { value: link('https://example.com/x', 'Example') }, t);
   const [a] = root.find('a');
-  assert.equal(a?.props.href, 'https://example.com/x'); assert.equal(a?.props.target, '_blank'); assert.equal(a?.props.rel, 'noopener');
+  assert.equal(a?.props.href, 'https://example.com/x'); assert.equal(a?.props.target, '_blank'); assert.equal(a?.props.rel, 'noopener noreferrer');
   assert.ok(texts(a!).includes('Example'));
   assert.ok(a!.findAll(c => c.props.class === 'p-sr-only').length, 'a new tab is announced');
+  // The note follows the resolved target: an unknown name opens a new tab, _TOP does not.
+  const { root: named } = await mountSfc('/src/records/FormulaMarkup.vue', { value: link('https://example.com/x', 'Named', 'evil') }, t);
+  const [n] = named.find('a');
+  assert.equal(n?.props.target, '_blank'); assert.ok(n!.findAll(c => c.props.class === 'p-sr-only').length, 'an unknown target is announced as a new tab');
+  const { root: top } = await mountSfc('/src/records/FormulaMarkup.vue', { value: link('https://example.com/x', 'Top', '_TOP') }, t);
+  const [up] = top.find('a');
+  assert.equal(up?.props.target, '_top'); assert.equal(up!.findAll(c => c.props.class === 'p-sr-only').length, 0);
   const script = link('JaVaScRiPt:alert(1)', 'Click');
   const { root: unsafe } = await mountSfc('/src/records/FormulaMarkup.vue', { value: script }, t);
   assert.equal(unsafe.find('a').length, 0); assert.ok(texts(unsafe).includes(script));
@@ -66,11 +90,17 @@ test('FormulaMarkup renders a safe image and a data image as text', async t => {
   assert.equal(unsafe.find('img').length, 0); assert.ok(texts(unsafe).includes(data));
 });
 
-test('FieldValue renders a Text formula value through FormulaMarkup and other text as text', async t => {
+test('FieldValue renders a HYPERLINK formula value through FormulaMarkup and other text as text', async t => {
   const value = link('https://example.com', 'Site');
-  const field = { name: 'Site__c', type: 'string', length: 1300, nillable: true, createable: false, updateable: false, calculated: true };
+  const field = { name: 'Site__c', type: 'string', length: 1300, nillable: true, createable: false, updateable: false, calculated: true, calculatedFormula: 'HYPERLINK("https://example.com", "Site")' };
   const { root } = await mountSfc('/src/records/FieldValue.vue', { object: 'Account', record: { Site__c: value }, field, currency: 'USD' }, t);
   assert.equal(root.find('a')[0]?.props.href, 'https://example.com');
   const { root: plain } = await mountSfc('/src/records/FieldValue.vue', { object: 'Account', record: { Site__c: value }, field: { ...field, calculated: false }, currency: 'USD' }, t);
   assert.equal(plain.find('a').length, 0); assert.ok(texts(plain).includes(value));
+  // A formula that passes a user's text through is text, even when that text has a link's exact shape.
+  const spoof = link('https://evil.example', 'Click', '_top');
+  for (const calculatedFormula of ['Name', 'IF(true, Name, HYPERLINK("https://x", "n"))', undefined]) {
+    const { root: passed } = await mountSfc('/src/records/FieldValue.vue', { object: 'Account', record: { Site__c: spoof }, field: { ...field, calculatedFormula }, currency: 'USD' }, t);
+    assert.equal(passed.find('a').length, 0, String(calculatedFormula)); assert.ok(texts(passed).includes(spoof), String(calculatedFormula));
+  }
 });

@@ -122,6 +122,51 @@ func TestDeployDefaultFormulaRefusedFields(t *testing.T) {
 	}
 }
 
+// A standard field's CustomField component (a source-format file) with a
+// defaultValue is updated as before: the default is reported as not stored,
+// the component stays applied and the field's default formula is unchanged.
+func TestDeployDefaultValueOnStandardField(t *testing.T) {
+	f := setup(t)
+	n, err := mdapi.ParseTree("Account.Phone", []byte(`<fields><fullName>Phone</fullName><type>Phone</type><defaultValue>"1"</defaultValue></fields>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := mdapi.Component{Type: "CustomField", FullName: "Account.Phone", FileName: "objects/Account.object", Parent: "Account", Node: n}
+	ms, step := field(f.ctx, &Snapshot{Snapshot: f.catalog()}, c)
+	if step == nil || len(ms) != 1 || !ms[0].Success || ms[0].ProblemType != "Info" || ms[0].Problem != defaultIgnoredText {
+		t.Fatal(ms, step)
+	}
+	if got := outcome(ms); got != OutcomeApplied {
+		t.Fatal(got)
+	}
+	if got := DefaultStored(Checked{Component: c, Outcome: OutcomeApplied, Messages: ms}); got != "" {
+		t.Fatal("an ignored default is reported as stored", got)
+	}
+	f.rdOwner(func(tx pgx.Tx) error {
+		_, _, err := step.Apply(f.ctx, tx)
+		return err
+	})
+	if fl := defaultOf(t, f.catalog(), "Phone"); fl.DefaultValueFormula != nil {
+		t.Fatalf("%+v", fl)
+	}
+}
+
+// A multi-select picklist takes no default formula: its defaultValue names
+// the default value, as before Plan 64, and a redeploy keeps it.
+func TestDeployMultiselectDefaultValue(t *testing.T) {
+	f := setup(t)
+	tags := fieldXML("Tags__c", "MultiselectPicklist", "<valueSet><valueSetDefinition>"+valueXML("A", false)+valueXML("B", false)+"</valueSetDefinition></valueSet><defaultValue>B</defaultValue>")
+	for range 2 {
+		if r := f.accountFields(tags); !r.Success {
+			t.Fatal(r.ErrorMessage, r.Details)
+		}
+		fl := defaultOf(t, f.catalog(), "Tags__c")
+		if fl.DefaultValueFormula != nil || len(fl.PicklistValues) != 2 || fl.PicklistValues[0].DefaultValue || !fl.PicklistValues[1].DefaultValue {
+			t.Fatalf("%+v", fl)
+		}
+	}
+}
+
 // The catalog owns defaultValue on retrieve: a remainder that still holds
 // one the catalog dropped does not bring it back.
 func TestRetrieveStaleDefaultValue(t *testing.T) {

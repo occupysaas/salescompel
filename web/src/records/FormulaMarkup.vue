@@ -7,7 +7,7 @@ const props = defineProps<{ value: string; dir?: string }>();
 const markup = computed(() => parseMarkup(props.value));
 </script>
 <template>
-  <a v-if="markup.kind === 'link'" :href="markup.href" :target="markup.target" rel="noopener"><bdi>{{ markup.text }}</bdi><span v-if="markup.target === '_blank'" class="p-sr-only"> {{ t('field.opensInNewTab') }}</span></a>
+  <a v-if="markup.kind === 'link'" :href="markup.href" :target="markup.target" rel="noopener noreferrer"><bdi>{{ markup.text }}</bdi><span v-if="markup.target === '_blank'" class="p-sr-only"> {{ t('field.opensInNewTab') }}</span></a>
   <img v-else-if="markup.kind === 'image'" :src="markup.src" :alt="markup.alt" :height="markup.height" :width="markup.width" />
   <bdi v-else :dir="dir">{{ markup.text }}</bdi>
 </template>

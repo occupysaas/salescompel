@@ -180,8 +180,14 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 		f.writeCall(x, t, depth, pickResult)
 		return
 	}
-	if !availableIn(x.Name, f.opts.Context) {
-		f.fail(x.Pos(), CodeUnsupportedFunction, "%s", contextMessage(x.Name, f.opts.Context))
+	// An inlined formula field was saved, and is checked, as a formula field.
+	// A context refusal is final, never deferred to a later plan.
+	ctx := f.opts.Context
+	if len(f.stack) != 0 {
+		ctx = ContextField
+	}
+	if !availableIn(x.Name, ctx) {
+		f.fail(x.Pos(), CodeFunctionContext, "%s", contextMessage(x.Name, ctx))
 		return
 	}
 	if x.Name == "VLOOKUP" {

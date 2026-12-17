@@ -24,9 +24,10 @@ func TestCompileDefault(t *testing.T) {
 		{"Num__c", "Num__c + 1", CodeFieldInDefault},
 		{"Pick__c", `"x"`, ""},
 		{"Text__c", "GEOLOCATION(1,2)", CodeUnsupportedFunction},
-		// The context table refuses IMAGE outside formula fields with
-		// CodeUnsupportedFunction (check.go, call), not CodeFunctionContext.
-		{"Text__c", `IMAGE("a","b")`, CodeUnsupportedFunction},
+		// The context table refuses IMAGE outside formula fields for good,
+		// with CodeFunctionContext (check.go, call): never deferred.
+		{"Text__c", `IMAGE("a","b")`, CodeFunctionContext},
+		{"Text__c", `VLOOKUP()`, CodeFunctionContext},
 		// A Checkbox field carries no default formula.
 		{"Check__c", "true", CodeReturnType},
 	} {
@@ -53,6 +54,14 @@ func TestCompileDefault(t *testing.T) {
 	err := metadata.CheckDefaultFormula(*s, "Probe__c", withDefault(t, s, "Num__c", "Num__c + 1"))
 	if err == nil || !strings.HasPrefix(err.Error(), "invalid field: default value formula: ") {
 		t.Fatal(err)
+	}
+	// A function the documentation refuses in default values is refused at
+	// save, not stored and left unapplied.
+	for _, src := range []string{`IMAGE("a","b")`, `VLOOKUP()`} {
+		err = metadata.CheckDefaultFormula(*s, "Probe__c", withDefault(t, s, "Text__c", src))
+		if err == nil || !strings.Contains(err.Error(), "is not available in default values") {
+			t.Errorf("%s: %v", src, err)
+		}
 	}
 }
 

@@ -6,6 +6,7 @@ import { formatValue } from './fields.ts';
 import { language, languages } from '../i18n';
 import { cell } from './list-state.ts';
 import FormulaMarkup from './FormulaMarkup.vue';
+import { markupFormula } from './formula-markup.ts';
 const props = defineProps<{ object: string; record: RecordData; field: Field; currency: string }>();
 const link = computed(() => {
   if (['Task', 'Event'].includes(props.object) && ['WhoId', 'WhatId'].includes(props.field.name)) {
@@ -25,9 +26,11 @@ const link = computed(() => {
 });
 const raw = computed(() => props.field.name.split('.').reduce<unknown>((row, name) =>
   row && typeof row === 'object' ? (row as RecordData)[name] : undefined, props.record));
-// A Text formula's value may be a HYPERLINK or IMAGE result (Plan 64). A name field is
+// A Text formula's value may be a HYPERLINK or IMAGE result (Plan 64), but only when the formula's
+// top-level call is one: a formula that passes a user's text through stays text. A name field is
 // never one: a related list wraps it in its own link.
-const markup = computed(() => props.field.calculated && !props.field.nameField && props.field.type === 'string' && typeof raw.value === 'string' ? raw.value : null);
+const formula = computed(() => props.field.calculatedFormula);
+const markup = computed(() => props.field.calculated && markupFormula(formula.value) && !props.field.nameField && props.field.type === 'string' && typeof raw.value === 'string' ? raw.value : null);
 const text = computed(() => {
   const value = raw.value;
   if (props.field.type === 'reference') return link.value.text;

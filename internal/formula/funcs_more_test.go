@@ -115,8 +115,8 @@ func TestMoreFunctionChecks(t *testing.T) {
 		}
 	}
 	checkRefused(t, s, []refusal{
-		{"IMAGE('a', 'b')", ContextValidation, CodeUnsupportedFunction, "IMAGE is not available in validation rules"},
-		{"IMAGE('a', 'b')", ContextDefault, CodeUnsupportedFunction, "IMAGE is not available in default values"},
+		{"IMAGE('a', 'b')", ContextValidation, CodeFunctionContext, "IMAGE is not available in validation rules"},
+		{"IMAGE('a', 'b')", ContextDefault, CodeFunctionContext, "IMAGE is not available in default values"},
 		{"HYPERLINK('a')", ContextField, CodeWrongArgCount, "Expected 2 or 3, received 1"},
 		{"HYPERLINK('a', 'b', 'c', 'd')", ContextField, CodeWrongArgCount, "Expected 2 or 3, received 4"},
 		{"HYPERLINK(1, 'b')", ContextField, CodeWrongArgType, "Expected Text, received Number"},

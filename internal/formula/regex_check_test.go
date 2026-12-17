@@ -112,7 +112,7 @@ func TestRegexCompileRefusals(t *testing.T) {
 		{`REGEX(Text__c, '(a+)+')`, ContextValidation, CodeWrongArgType, "already repeated", 16},
 		{`REGEX(Text__c)`, ContextValidation, CodeWrongArgCount, "Expected 2, received 1", 1},
 		{`REGEX(1, 'a')`, ContextValidation, CodeWrongArgType, "Expected Text, received Number", 7},
-		{`REGEX(Text__c, 'a')`, ContextField, CodeUnsupportedFunction, "REGEX is not available in formula fields", 1},
+		{`REGEX(Text__c, 'a')`, ContextField, CodeFunctionContext, "REGEX is not available in formula fields", 1},
 	} {
 		p := Check(probeSnapshot(), "Probe__c", tc.src, Options{Type: TAny, Context: tc.ctx})
 		if len(p) != 1 || p[0].Code != tc.code || !strings.Contains(p[0].Message, tc.msg) || p[0].Pos != (Pos{1, tc.col}) {

@@ -60,14 +60,15 @@ func field(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployM
 		return failure(c, "In field: object - no CustomObject named "+c.Parent+" found")
 	}
 	in := metadata.FieldInput{Object: o.Name, Name: name, Label: n.Value("label"), Type: kind, Length: integer(n, "length"), Precision: integer(n, "precision"), Scale: integer(n, "scale"), VisibleLines: integer(n, "visibleLines"), Required: n.Value("required") == "true", ReferenceTo: n.Value("referenceTo"), ChildRelationshipName: n.Value("relationshipName"), DisplayFormat: n.Value("displayFormat"), StartingNumber: int64(integer(n, "startingNumber")), DeleteBehavior: n.Value("deleteConstraint"), Reparentable: n.Value("reparentableMasterDetail") == "true", ExternalID: n.Value("externalId") == "true", Unique: n.Value("unique") == "true"}
-	// defaultValue is a formula on every type but Checkbox; a picklist marks
-	// its default value on the value set.
+	// defaultValue is a formula on a type that takes one (Plan 64); on any
+	// other it stays a plain default, as before: Checkbox's true or false, a
+	// multi-select picklist's value, or refused by BuildField.
 	if d := n.Child("defaultValue"); d != nil {
 		text := d.Text
-		if k == fieldtype.Checkbox {
-			in.Default = &text
-		} else {
+		if metadata.DefaultFormulaKind(k) {
 			in.DefaultFormula = &text
+		} else {
+			in.Default = &text
 		}
 	}
 	if vs != nil {
@@ -165,21 +166,28 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 	if bad != "" {
 		return failure(c, "SalesCompel cannot change "+bad+" on an existing field yet")
 	}
-	// A field that can carry a default formula takes the node's: none drops it.
+	// A plain default is refused where BuildField refuses it on a new field;
+	// a Checkbox's or multi-select picklist's is kept as it was.
+	if in.Default != nil && f.Kind() != fieldtype.Checkbox && f.Kind() != fieldtype.MultiselectPicklist {
+		return failure(c, "default does not apply to "+string(f.Kind()))
+	}
+	// A custom field that can carry a default formula takes the node's: none
+	// drops it. A standard field or one records cannot set on create keeps
+	// its own; a wanted one is reported, not applied.
 	defaults := metadata.DefaultFormulaKind(f.Kind())
 	wanted := in.DefaultFormula
-	if wanted != nil && !defaults && f.Kind() != fieldtype.Checkbox {
-		return failure(c, "default formula does not apply to "+string(f.Kind()))
-	}
-	if wanted != nil && defaults && (!strings.HasSuffix(f.Name, "__c") || !f.Createable) {
-		return failure(c, "default formula applies only to custom fields that can be created")
+	var messages []mdapi.DeployMessage
+	if defaults && (!strings.HasSuffix(f.Name, "__c") || !f.Createable) {
+		defaults = false
+		if wanted != nil {
+			messages = defaultIgnored(c)
+		}
 	}
 	differs := false
 	if defaults {
 		old := f.DefaultValueFormula
 		differs = (wanted == nil) != (old == nil) || wanted != nil && *wanted != *old
 	}
-	var messages []mdapi.DeployMessage
 	if defaults && wanted != nil {
 		next := f
 		next.DefaultValueFormula = wanted
@@ -214,6 +222,18 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 }
 
 const defaultStoredText = "The default value is stored by SalesCompel and returned on retrieve; not applied."
+
+// defaultIgnoredText is the Info message of an existing standard field, or
+// one records cannot set on create, whose node carries a default formula:
+// the field is updated, its default formula stays as it was.
+const defaultIgnoredText = "The default value is not stored by SalesCompel on a standard field or a field that cannot be created; not applied."
+
+func defaultIgnored(c mdapi.Component) []mdapi.DeployMessage {
+	m := message(c)
+	m.ProblemType = "Info"
+	m.Problem = defaultIgnoredText
+	return []mdapi.DeployMessage{m}
+}
 
 // DefaultStored is the Info message of a checked field whose default-value
 // formula is stored and not applied (the dry run reports it), or "".
