@@ -30,4 +30,7 @@ const (
 	CodeCurrencyCrossObject  = "currency-cross-object"
 )
 
+// CodeFieldInDefault refuses a field of the record in a default value.
+const CodeFieldInDefault = "field-in-default"
+
 func (p *Problem) Error() string { return p.Code + ": " + p.Message }

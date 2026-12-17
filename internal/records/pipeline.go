@@ -110,6 +110,7 @@ type saveState struct {
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
+	formulaDefaulted                    bool // createDefaults evaluated the default formulas
 	rollup                              *rollupWrite
 	transfer                            func() error
 	ctx                                 context.Context // may carry a blob removed from data in access

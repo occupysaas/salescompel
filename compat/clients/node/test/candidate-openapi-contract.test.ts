@@ -35,6 +35,11 @@ import {
 } from "./candidate-openapi-inventory-plan63.ts";
 
 import {
+  plan64Expected,
+  plan64Sources,
+} from "./candidate-openapi-inventory-plan64.ts";
+
+import {
   plan66Expected,
   plan66Sources,
 } from "./candidate-openapi-inventory-plan66.ts";
@@ -52,6 +57,7 @@ const expected = [
   ...plan51Expected,
   ...plan62Expected,
   ...plan63Expected,
+  ...plan64Expected,
   ["/services/data/v65.0/actions/custom", "get", "candidateActionsCustom"],
   ["/services/data/v65.0/actions/custom/flow", "get", "candidateFlowActions"],
   [
@@ -202,6 +208,10 @@ test("candidateContractProvenance", async () => {
     }
     if (plan63Sources[path]) {
       assert.equal(d.paths[path][method]["x-source"], plan63Sources[path]);
+      continue;
+    }
+    if (plan64Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan64Sources[path]);
       continue;
     }
     if (path.startsWith("/services/data/v65.0/actions/custom")) {

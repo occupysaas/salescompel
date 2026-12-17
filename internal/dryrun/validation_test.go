@@ -59,6 +59,27 @@ func TestDryRunRuleClearsDeployPosition(t *testing.T) {
 	}
 }
 
+func TestDryRunGlobalRuleSkipped(t *testing.T) {
+	c := stored(t, "ValidationRule", "Account.R", "<validationRules><fullName>R</fullName><active>true</active><errorConditionFormula>$User.IsActive</errorConditionFormula><errorMessage>Active</errorMessage></validationRules>")
+	catalog := loadSnapshot(t)
+	for _, o := range metadata.SetupObjects() {
+		if o.Name == "User" {
+			catalog.Objects = append(catalog.Objects, o)
+		}
+	}
+	target := Target{Catalog: catalog, Meta: ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)}
+	snap := target.ruleSnapshot()
+	groups := target.compileRules(&snap)
+	it := target.Meta.Items[0]
+	if len(groups) != 0 || it.Classification != Supported || it.Severity != Info || it.Code != "" || it.Message != "This rule can't be tested against the export." {
+		t.Fatalf("groups = %v, item = %+v", groups, it)
+	}
+	checked, p := validation.Check(&snap, validation.Rule{Object: "Account", Formula: "$User.IsActive"})
+	if len(p) > 0 || !checked.ReadsUser || exportTestable(checked) {
+		t.Fatal(p, checked)
+	}
+}
+
 func TestDryRunSetupObjectRuleUnsupported(t *testing.T) {
 	c := stored(t, "ValidationRule", "User.R", "<validationRules><fullName>R</fullName><active>true</active><errorConditionFormula>ISNEW()</errorConditionFormula><errorMessage>New</errorMessage></validationRules>")
 	catalog := loadSnapshot(t)

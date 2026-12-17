@@ -174,8 +174,8 @@ export async function createFieldTypeFixtures(c: GateContext) {
       name: "Score_Formula__c",
       label: "Score formula",
       type: "Formula",
-      // $User is not calculated yet, so this stays stored, not enforced (Plan 61).
-      formula: "Score__c * 2 + LEN($User.Alias)",
+      // $Label is not calculated yet, so this stays stored, not enforced (Plan 61, Plan 64).
+      formula: "Score__c * 2 + LEN($Label.Suffix)",
       returnType: "Percent",
     }),
     { mode: 0o600, flag: "wx" },

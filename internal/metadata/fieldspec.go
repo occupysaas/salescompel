@@ -20,6 +20,7 @@ type FieldInput struct {
 	Reparentable              bool
 	ExternalID, Unique        bool // Text, Number, Email (and AutoNumber for ExternalID)
 	Default                   *string
+	DefaultFormula            *string // default-value formula source (DefaultFormulaKind)
 	ReferenceTo               string
 	DeleteBehavior            string
 	DisplayFormat             string
@@ -74,6 +75,7 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		"visible lines":           in.VisibleLines != 0 && k != fieldtype.LongTextArea && k != fieldtype.MultiselectPicklist,
 		"values":                  (len(in.Values) != 0 || in.Restricted) && !picklist,
 		"default":                 in.Default != nil && k != fieldtype.Checkbox && !picklist,
+		"default formula":         in.DefaultFormula != nil && !DefaultFormulaKind(k),
 		"reference":               (in.ReferenceTo != "" || in.RelationshipName != "") && !reference,
 		"child relationship name": in.ChildRelationshipName != "" && !reference,
 		"delete behavior":         in.DeleteBehavior != "" && k != fieldtype.Lookup,
@@ -94,6 +96,9 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		if bad {
 			return Field{}, ddl, fail("%s does not apply to %s", name, k)
 		}
+	}
+	if in.DefaultFormula != nil && strings.TrimSpace(*in.DefaultFormula) == "" {
+		return Field{}, ddl, fail("default formula is empty")
 	}
 	// Standard objects share one physical table across tenants, so a NOT NULL
 	// or auto-numbered column would affect every tenant's records.
@@ -284,6 +289,10 @@ func BuildField(in FieldInput, target Object, snapshot Snapshot, hasRecords bool
 		return Field{}, ddl, fail("type %q is not creatable", in.Type)
 	}
 	ddl.Type += notNull
+	if in.DefaultFormula != nil {
+		source := *in.DefaultFormula
+		f.DefaultValueFormula = &source
+	}
 	return Complete(f), ddl, nil
 }
 

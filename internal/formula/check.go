@@ -27,6 +27,10 @@ type frame struct {
 	tokens []token
 	ends   []int // character offsets immediately after each token
 	index  map[Pos]int
+
+	// multi is the one reference that may bind a multi-select picklist:
+	// INCLUDES's first argument, directly or through PRIORVALUE.
+	multi *Ref
 }
 
 func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem {
@@ -145,6 +149,14 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 			return nil
 		}
 		f.bind(x, t, depth, pick)
+	case *Global:
+		if f.out.flow {
+			// A flow reads globals as merge fields ({!$User.Id}), which bind
+			// as flow parameters; a bare global has no bound user here.
+			f.fail(x.Pos(), CodeSyntax, "Flow reference $%s requires merge syntax", strings.Join(x.Parts, "."))
+			return nil
+		}
+		f.global(x, t, pick)
 	case *Call:
 		f.call(x, t, depth, pick)
 	case *Unary:
@@ -184,6 +196,20 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 		f.writeCall(x, t, depth, pickResult)
 		return
 	}
+	// An inlined formula field was saved, and is checked, as a formula field.
+	// A context refusal is final, never deferred to a later plan.
+	ctx := f.opts.Context
+	if len(f.stack) != 0 {
+		ctx = ContextField
+	}
+	if !availableIn(x.Name, ctx) {
+		f.fail(x.Pos(), CodeFunctionContext, "%s", contextMessage(x.Name, ctx))
+		return
+	}
+	if x.Name == "VLOOKUP" {
+		f.vlookup(x, t, depth)
+		return
+	}
 	entry, ok := functions[x.Name]
 	if unsupported[x.Name] {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "Function %s is not supported yet", x.Name)
@@ -195,8 +221,12 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 	}
 	var args []Type
 	for i, a := range x.Args {
-		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL")
+		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL" || x.Name == "INCLUDES")
+		if pick && x.Name == "INCLUDES" {
+			f.multi = multiArg(a)
+		}
 		child := f.visit(a, depth+1, pick)
+		f.multi = nil
 		if child == nil {
 			return
 		}
@@ -214,6 +244,9 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 			}
 		}
 		f.fail(pos, code, "%s", err)
+		return
+	}
+	if !f.literalArgs(x, t) {
 		return
 	}
 	t.typ = typ

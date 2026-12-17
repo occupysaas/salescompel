@@ -22,10 +22,18 @@ report names every blocker for your data and metadata.
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
   but never render ([`custom-ui-not-run`](migration/dry-run-codes.md#custom-ui-not-run)).
-- **Formula fields.** A formula field's definition is stored, but its value
-  isn't calculated ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live)).
-  Default-value formulas and global variables such as `$User` aren't
-  supported either (G62-01, [record](compat/plan-62-validation-rules.md)).
+- **Formula fields.** A formula field the engine accepts is calculated on
+  every read; one it refuses is stored but not calculated
+  ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live),
+  [record](compat/plan-61-formula-fields.md)). Default-value formulas apply
+  on create; formulas read `$User`, `$Profile`, `$UserRole`,
+  `$Organization` and `$System.OriginDateTime`; and `INCLUDES`, `REGEX`,
+  `HYPERLINK`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE` work where the
+  documentation allows them. A formula that uses `GEOLOCATION` or
+  `DISTANCE` (G64-12), `TIMEVALUE` or a Time default (G64-14), `$Setup` or
+  `$Label` (G64-16), or `$Permission`, `$Api` or `$ObjectType` outside
+  `VLOOKUP` (G64-17) is stored but not applied
+  ([record](compat/plan-64-formula-functions-defaults.md)).
 - **Service, contract and order objects.** Case, Contract, Order, Asset
   and the objects around them aren't modeled. Their data is reported as
   `object-absent` by the dry run.
@@ -218,9 +226,12 @@ restrictions are the exception, and the first item below.
   [`rollup-not-live`](migration/dry-run-codes.md#rollup-not-live)) and
   fields without a column
   ([`field-type-stored`](migration/dry-run-codes.md#field-type-stored)).
-- **Validation rules** that use global variables (G62-01), that sit on
+- **Validation rules** that use `$Setup` or `$Label` (G64-16), or
+  `$Permission`, `$Api` or `$ObjectType` outside `VLOOKUP` (G64-17), that sit on
   objects SalesCompel doesn't model, such as Case (G62-19), or that sit on
-  setup objects such as User (G62-22).
+  setup objects such as User (G62-22). Rules that use `$User`, `$Profile`,
+  `$UserRole`, `$Organization` or `$System.OriginDateTime` are enforced
+  (G62-01, [record](compat/plan-64-formula-functions-defaults.md)).
 - **Record type settings:** picklist values per record type and layout
   assignments (G35-04).
 - **Activity fields:** reminders and recurrence (G40-01, G40-03).

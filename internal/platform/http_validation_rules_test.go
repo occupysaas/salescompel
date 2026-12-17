@@ -85,7 +85,7 @@ func TestRulesAPICRUD(t *testing.T) {
 	ruleRequest(t, f, "PATCH", "/Account.Renamed", `{"name":"other"}`, 400)
 	ruleRequest(t, f, "GET", "/Account.Renamed", "", 200)
 	// A rule refused only for a later-plan feature is stored but not accepted.
-	later := ruleRequest(t, f, "POST", "", `{"object":"Account","name":"Later","formula":"$User.Id <> null","errorMessage":"m"}`, 201).(map[string]any)
+	later := ruleRequest(t, f, "POST", "", `{"object":"Account","name":"Later","formula":"$Label.Later <> null","errorMessage":"m"}`, 201).(map[string]any)
 	if later["accepted"] != false || later["problem"] == "" {
 		t.Fatal(later)
 	}

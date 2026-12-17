@@ -78,6 +78,14 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
+Plan 64 (default-value formulas, globals and remaining functions, track F) is
+implemented on branch `plan-64-formula-functions-defaults` and awaits review.
+Default-value formulas fill omitted fields on create and pre-fill the app's
+new-record form; formulas read `$User`, `$Profile`, `$UserRole`,
+`$Organization` and `$System.OriginDateTime`; and `INCLUDES`, `REGEX`,
+`HYPERLINK`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE` work.
+[Decisions, gaps and deviations](../compat/plan-64-formula-functions-defaults.md).
+
 Plan 67 (flow runtime core, track G) merged on 2026-12-17
 ([#153](https://github.com/occupysaas/salescompel/pull/153), closing
 [#115](https://github.com/occupysaas/salescompel/issues/115)). Active

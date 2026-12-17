@@ -24,6 +24,12 @@ func Enforce(ctx context.Context, q formula.Querier, p policy.Principal, object 
 	if len(rules) == 0 {
 		return failures, nil
 	}
+	// Globals, VLOOKUP and CURRENCYRATE read the catalog's tenant (for the
+	// principal's user): the two must agree, or a rule could read rows that
+	// are not the principal's.
+	if p.Tenant != p.Catalog.Tenant {
+		return nil, fmt.Errorf("validation: principal tenant differs from its catalog's")
+	}
 	checks := make([]*formula.Checked, len(rules))
 	current, prior := map[string]bool{}, map[string]bool{}
 	for i, r := range rules {
@@ -57,7 +63,7 @@ func Enforce(ctx context.Context, q formula.Querier, p policy.Principal, object 
 			return nil, err
 		}
 	}
-	results, err := formula.EvalAll(ctx, q, p.Catalog, checks, object, formula.Env{Now: time.Now(), Zone: zone}, inputs)
+	results, err := formula.EvalAll(ctx, q, p.Catalog, checks, object, formula.Env{Now: time.Now(), Zone: zone, User: p.User}, inputs)
 	if err != nil {
 		return nil, err
 	}

@@ -19,7 +19,7 @@ func snapshot() *metadata.Snapshot {
 	return &metadata.Snapshot{Objects: []metadata.Object{{Name: "Account", Fields: []metadata.Field{{Name: "Name", Column: "name", Options: metadata.Options{Kind: fieldtype.Text}}}}}}
 }
 func TestCheckRefusesGlobals(t *testing.T) {
-	_, p := Check(snapshot(), Rule{Object: "Account", Formula: "$User.Id <> null"})
+	_, p := Check(snapshot(), Rule{Object: "Account", Formula: "$Label.Later <> null"})
 	if len(p) == 0 {
 		t.Fatal("accepted global")
 	}
@@ -216,7 +216,7 @@ func TestValidationRelationshipReferences(t *testing.T) {
 	}
 }
 func TestDeferredFeature(t *testing.T) {
-	_, global := Check(snapshot(), Rule{Object: "Account", Formula: "$User.Id <> null"})
+	_, global := Check(snapshot(), Rule{Object: "Account", Formula: "$Label.Later <> null"})
 	_, unknown := Check(snapshot(), Rule{Object: "Account", Formula: "NoSuchField__c > 0"})
 	if len(global) != 1 || !DeferredFeature(global[0].Code) {
 		t.Fatal("global not deferred", global)

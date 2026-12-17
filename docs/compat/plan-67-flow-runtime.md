@@ -209,6 +209,10 @@ These change or confirm the design's decisions.
   in case is unobserved.
 - **G67-25:** a dry run checks flows with the catalog-less check, so a dry
   run can pass a flow whose activation then warns about a missing field.
+- **G67-26:** Plan 64's additions are refused in flow formulas: a bare global
+  (`$User.Id`; a flow writes `{!$User.Id}`, which is not a flow resource yet),
+  `REGEX`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE`. A flow formula is evaluated
+  with no running user or tenant bound.
 
 ## Open questions
 

@@ -10,6 +10,7 @@ import { lifecycleSteps } from "./candidate-lifecycle.ts";
 import { bulkSteps } from "./candidate-bulk.ts";
 import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
 import { formulaFieldSteps } from "./candidate-formula-fields.ts";
+import { formulaDefaultSteps } from "./candidate-formula-defaults.ts";
 import { limitSteps } from "./candidate-limits-steps.ts";
 
 /** Steps the OAuth worker records after the quote steps, in run order. */
@@ -27,5 +28,6 @@ export const laterOauthSteps = [
   ...bulkSteps,
   ...accountHierarchySteps,
   ...formulaFieldSteps,
+  ...formulaDefaultSteps,
   ...limitSteps,
 ];

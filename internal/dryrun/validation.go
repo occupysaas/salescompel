@@ -70,8 +70,10 @@ func (t Target) ruleSnapshot() metadata.Snapshot {
 // exportTestable reports whether a rule can be judged from the export alone.
 // Prior values don't exist in an export, and parent reads would follow
 // source-org IDs that never exist in the target, so both are untestable.
+// A global reads the running user or the organization, which an export has
+// no counterpart for, so a rule that reads one is untestable too.
 func exportTestable(c *formula.Checked) bool {
-	if len(c.Prior) > 0 {
+	if len(c.Prior) > 0 || c.ReadsUser {
 		return false
 	}
 	for _, read := range c.Reads {
