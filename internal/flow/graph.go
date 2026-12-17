@@ -3,9 +3,11 @@ package flow
 import (
 	"salescompel/internal/flow/value"
 	"salescompel/internal/formula"
+	"salescompel/internal/metadata"
 )
 
 type Graph struct {
+	Fields                                          map[string]metadata.Field
 	ProcessType, TriggerType, RunInMode, APIVersion string
 	Start                                           string
 	Resources                                       map[string]*Resource

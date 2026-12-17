@@ -1,0 +1,250 @@
+package run
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"salescompel/internal/flow"
+	"salescompel/internal/flow/value"
+	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
+	"salescompel/internal/records"
+)
+
+type input = map[string]json.RawMessage
+
+func probe(t *testing.T) *flow.Graph {
+	t.Helper()
+	b, e := os.ReadFile("../testdata/run/probe-logic.flow")
+	if e != nil {
+		t.Fatal(e)
+	}
+	g, r := flow.Compile(&metadata.Snapshot{}, b)
+	if !r.Supported {
+		t.Fatal(r)
+	}
+	return g
+}
+func TestBasicModeMatchesObservation(t *testing.T) {
+	g := probe(t)
+	q, e := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer q.Close(t.Context())
+	var ins []input
+	e = json.Unmarshal([]byte(`[{"mode":"basic","inName":"Ann","inN":1.234},{"mode":"basic","inMaybe":"","inName":"Bo","inN":2},{"mode":"basic","inMaybe":"z","inN":3}]`), &ins)
+	if e != nil {
+		t.Fatal(e)
+	}
+	tx, err := q.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(t.Context())
+	counter := &countQueries{Tx: tx}
+	bound := records.Bind(counter, policy.ExecutionContext{}, metadata.Snapshot{})
+	got, e := Run(t.Context(), bound, g, ins, time.Now())
+	if counter.calls != 1 {
+		t.Fatalf("formula queries = %d, want 1", counter.calls)
+	}
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(got) != len(ins) {
+		t.Fatalf("got %d results for %d inputs", len(got), len(ins))
+	}
+	for j, r := range got {
+		if !r.OK {
+			t.Fatalf("input %d: %v", j, r.Errors)
+		}
+		for k, w := range map[string]string{"outSum": []string{"3.73", "4.5", "5.5"}[j], "outFormula": []string{"2.47", "4", "6"}[j], "outNullAdd": "1", "outTextAdd": "x", "outText": []string{"Hello Ann, n=1.23", "Hello Bo, n=2.00", "Hello , n=3.00"}[j], "outIsNull": fmt.Sprint(j == 0), "outEqualsEmpty": fmt.Sprint(j == 1)} {
+			if fmt.Sprint(r.Outputs[k]) != w {
+				t.Errorf("%d %s = %v, want %s", j, k, r.Outputs[k], w)
+			}
+		}
+	}
+}
+func TestInputErrorsPerInterview(t *testing.T) {
+	g := probe(t)
+	ins := []input{{"unknown": nil}, {"outText": nil}, {"inN": []byte(`"abc"`)}, {"inN": []byte(`"4.5"`)}, {"inN": []byte("null"), "inMaybe": []byte("null")}, {}}
+	got, e := Run(t.Context(), nil, g, ins, time.Now())
+	if e != nil {
+		t.Fatal(e)
+	}
+	for j, r := range got {
+		if j >= 4 {
+			if !r.OK {
+				t.Fatal(r)
+			}
+			continue
+		}
+		w := `The input parameter "inN" can't accept values of type String.`
+		if j < 2 {
+			w = fmt.Sprintf("The flow doesn't have a variable with the name %q, or the variable isn't available for input.", []string{"unknown", "outText"}[j])
+		}
+		if !reflect.DeepEqual(r.Errors, []Error{{"INVALID_INPUT", w}}) || !reflect.DeepEqual(r.Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
+			t.Fatal(r)
+		}
+	}
+}
+func TestRunawayLoopStops(t *testing.T) {
+	old := maxSteps
+	maxSteps = 3
+	defer func() { maxSteps = old }()
+	g := &flow.Graph{Start: "x", Nodes: map[string]*flow.Node{"x": {Name: "x", Kind: "assignments", Next: "x"}}}
+	rs, e := Run(t.Context(), nil, g, []input{{}, {}}, time.Now())
+	if e != nil {
+		t.Fatal(e)
+	}
+	message := "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
+	for j, w := range []Error{{"UNKNOWN_EXCEPTION", "This interview has been terminated as another interview in the same bulk execution request failed with the following error: " + message}, {"LIMIT_EXCEEDED", message}} {
+		if rs[j].OK || !reflect.DeepEqual(rs[j].Errors, []Error{w}) || !reflect.DeepEqual(rs[j].Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
+			t.Fatal(rs[j])
+		}
+	}
+}
+func TestCustomConditionLogic(t *testing.T) {
+	for j := 0; j < 8; j++ {
+		a, b, c := j&1 != 0, j&2 != 0, j&4 != 0
+		if matches("1 AND (2 OR 3)", []bool{a, b, c}) != (a && (b || c)) {
+			t.Fatal(j)
+		}
+	}
+}
+func TestLoopOverCollection(t *testing.T) {
+	for _, order := range []string{"Asc", "Desc"} {
+		g := &flow.Graph{Start: "item", Resources: map[string]*flow.Resource{"items": {Type: value.Type{Collection: true}, Input: true}, "item": {}, "out": {}}, Outputs: []string{"out"}, Nodes: map[string]*flow.Node{"item": {Name: "item", Kind: "loops", Loop: &flow.Loop{CollectionReference: "items", IterationOrder: order, NextValue: "add"}}, "add": {Name: "add", Kind: "assignments", Next: "item", Assign: []flow.AssignItem{{Target: "out", Operator: "Add", Value: flow.Operand{Ref: "item"}}}}}}
+		rs, e := Run(t.Context(), nil, g, []input{{"items": []byte(`["a","b","c"]`)}}, time.Now())
+		if e != nil || rs[0].Outputs["out"] != map[string]string{"Asc": "abc", "Desc": "cba"}[order] {
+			t.Fatal(rs, e)
+		}
+	}
+}
+func TestInterviewSizeGuard(t *testing.T) {
+	old := maxInterviewBytes
+	maxInterviewBytes = 2048
+	defer func() { maxInterviewBytes = old }()
+	v := value.Text("some text")
+	g := &flow.Graph{Start: "x", Resources: map[string]*flow.Resource{"items": {Type: value.Type{Collection: true}}}, Nodes: map[string]*flow.Node{"x": {Name: "x", Kind: "assignments", Next: "x", Assign: []flow.AssignItem{{Target: "items", Operator: "AddItem", Value: flow.Operand{Literal: &v}}}}}}
+	r := runner{ctx: t.Context(), g: g, now: time.Now(), members: []*interview{{}, {}}}
+	for _, i := range r.members {
+		r.start(i, nil)
+	}
+	r.step()
+	if r.err != nil || !r.limited || r.steps >= maxSteps || r.members[0].result.Errors[0].StatusCode != "LIMIT_EXCEEDED" || r.members[1].result.Errors[0].StatusCode != "UNKNOWN_EXCEPTION" {
+		t.Fatal(r.steps, r.err, r.members)
+	}
+
+}
+
+type countQueries struct {
+	pgx.Tx
+	calls int
+}
+
+func (q *countQueries) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	q.calls++
+	return q.Tx.Query(ctx, sql, args...)
+}
+
+func TestScaleAppliesOnShowAndOutput(t *testing.T) {
+	g := probe(t)
+	// Stop before the formula so this check exercises display and output independently of SQL.
+	g.Nodes["Calc"].Assign = g.Nodes["Calc"].Assign[:4]
+	got, err := Run(t.Context(), nil, g, []input{{"mode": []byte(`"basic"`), "inN": []byte("1.234")}}, time.Now())
+	if err != nil || got[0].Outputs["outSum"] != json.Number("3.73") || got[0].Outputs["outText"] != "Hello , n=1.23" {
+		t.Fatal(got, err)
+	}
+}
+func TestOutputsOnFailure(t *testing.T) {
+	g := probe(t)
+	got, err := Run(t.Context(), nil, g, []input{{"outSum": []byte("2")}}, time.Now())
+	if err != nil || got[0].OK || !reflect.DeepEqual(got[0].Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
+		t.Fatal(got, err)
+	}
+}
+func TestRecordGroupsByFirstMember(t *testing.T) {
+	g := &flow.Graph{Nodes: map[string]*flow.Node{"a": {Name: "a", Record: &flow.RecordOp{}}, "b": {Name: "b", Record: &flow.RecordOp{}}, "jump": {Name: "jump", Kind: "assignments", Next: "b"}}}
+	r := runner{ctx: t.Context(), g: g, members: []*interview{{index: 0, next: "jump"}, {index: 1, next: "a"}, {index: 2, next: "b"}}}
+	groups, waiting := r.step()
+	if !waiting || len(groups) != 2 || groups[0].node.Name != "b" || len(groups[0].members) != 2 || groups[0].members[1].index != 2 || groups[1].node.Name != "a" || r.steps != 4 {
+		t.Fatal(groups, r.steps)
+	}
+}
+
+func TestGlobalsAndInputCount(t *testing.T) {
+	now := time.Date(2026, 12, 16, 10, 30, 0, 0, time.UTC)
+	g := &flow.Graph{Start: "assign", Nodes: map[string]*flow.Node{"assign": {Name: "assign", Kind: "assignments"}}, Resources: map[string]*flow.Resource{}}
+	for name, kind := range map[string]value.Kind{"InterviewGuid": value.KString, "CurrentDate": value.KDate, "CurrentDateTime": value.KDateTime, "InterviewStartTime": value.KDateTime} {
+		g.Resources[name] = &flow.Resource{Type: value.Type{Kind: kind}}
+		g.Outputs = append(g.Outputs, name)
+		g.Nodes["assign"].Assign = append(g.Nodes["assign"].Assign, flow.AssignItem{Target: name, Operator: "Assign", Value: flow.Operand{Ref: "$Flow." + name}})
+	}
+	rs, err := Run(t.Context(), nil, g, []input{{}, {}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		o := r.Outputs
+		if o["InterviewGuid"] != o["Flow__InterviewGuid"] || o["CurrentDate"] != "2026-12-16" || o["CurrentDateTime"] != o["InterviewStartTime"] || o["CurrentDateTime"] != value.DateTime(now).Wire(value.Type{Kind: value.KDateTime}) {
+			t.Fatal(o)
+		}
+	}
+	if rs[0].Outputs["InterviewGuid"] == rs[1].Outputs["InterviewGuid"] {
+		t.Fatal("reused GUID")
+	}
+	rs, err = Run(t.Context(), nil, g, make([]input, 2001), now)
+	if err != nil || len(rs) != 2001 {
+		t.Fatal(len(rs), err)
+	}
+	for _, r := range rs {
+		if !reflect.DeepEqual(r.Errors, []Error{{"UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests"}}) {
+			t.Fatal(r)
+		}
+	}
+	rs, err = Run(t.Context(), nil, g, nil, now)
+	if rs == nil || len(rs) != 0 || err != nil {
+		t.Fatal(rs, err)
+	}
+}
+
+func TestBatchedFormulaReadsObserveEarlierAssignments(t *testing.T) {
+	g := probe(t)
+	g.Start = "Calc"
+	num := value.Num("1")
+	g.Nodes["Calc"].Next = ""
+	g.Nodes["Calc"].Assign = []flow.AssignItem{
+		{Target: "outSum", Operator: "Assign", Value: flow.Operand{Ref: "Doubled"}},
+		{Target: "outNullAdd", Operator: "Assign", Value: flow.Operand{Ref: "Doubled"}},
+		{Target: "inN", Operator: "Add", Value: flow.Operand{Literal: &num}},
+		{Target: "outFormula", Operator: "Assign", Value: flow.Operand{Ref: "Doubled"}},
+	}
+	conn, err := pgx.Connect(t.Context(), os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(t.Context())
+	tx, err := conn.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(t.Context())
+	q := &countQueries{Tx: tx}
+	rs, err := execute(t.Context(), q, g, []input{{"inN": []byte("1.234")}, {"inN": []byte("2")}}, time.Now())
+	if err != nil || q.calls != 2 {
+		t.Fatal(err, q.calls)
+	}
+	for j, r := range rs {
+		if r.Outputs["outFormula"] != []json.Number{"4.47", "6"}[j] || r.Outputs["outSum"] != []json.Number{"2.47", "4"}[j] {
+			t.Fatal(r)
+		}
+	}
+}

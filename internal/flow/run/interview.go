@@ -1,0 +1,141 @@
+package run
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"salescompel/internal/flow/value"
+)
+
+type interview struct {
+	index      int
+	next, guid string
+	values     map[string]value.Value
+	loops      map[string]int
+	size       int
+	result     Result
+}
+
+func (i *interview) fail(code, msg string) {
+	i.result = Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []Error{{code, msg}}}
+}
+func (r *runner) start(i *interview, in map[string]json.RawMessage) {
+	var id [16]byte
+	rand.Read(id[:])
+	id[6] = id[6]&15 | 64
+	id[8] = id[8]&63 | 128
+	i.guid = fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+	i.next = r.g.Start
+	i.loops = map[string]int{}
+	i.values = map[string]value.Value{}
+	for _, name := range slices.Sorted(maps.Keys(in)) {
+		res := r.g.Resources[name]
+		if res == nil || !res.Input {
+			i.fail("INVALID_INPUT", fmt.Sprintf("The flow doesn't have a variable with the name %q, or the variable isn't available for input.", name))
+			return
+		}
+		v, e := value.FromJSON(res.Type, name, in[name])
+		if e != nil {
+			i.fail("INVALID_INPUT", e.Message)
+			return
+		}
+		r.store(i, name, v)
+		if r.limited {
+			return
+		}
+	}
+}
+func (r *runner) store(i *interview, name string, v value.Value) {
+	if old, ok := i.values[name]; ok {
+		i.size -= old.Size()
+	} else {
+		i.size += len(name)
+	}
+	i.values[name] = v
+	i.size += v.Size()
+	if i.size > maxInterviewBytes {
+		r.limit(i)
+	}
+}
+func (r *runner) global(i *interview, name string) value.Value {
+	switch name {
+	case "$Flow.CurrentDate":
+		return value.Date(r.now.UTC().Format(time.DateOnly))
+	case "$Flow.CurrentDateTime", "$Flow.InterviewStartTime":
+		return value.DateTime(r.now)
+	case "$Flow.InterviewGuid":
+		return value.Text(i.guid)
+	}
+	return i.values[name]
+}
+
+// Resolve defaults against the initial input values, before assignments can mutate their sources.
+func (r *runner) defaults() {
+	var members []*interview
+	for _, i := range r.members {
+		if i.result.Outputs == nil {
+			members = append(members, i)
+		}
+	}
+	if len(members) == 0 {
+		return
+	}
+	eval := r.evaluate(members)
+	for _, name := range slices.Sorted(maps.Keys(r.g.Resources)) {
+		if r.g.Resources[name].Default == nil {
+			continue
+		}
+		for j, v := range eval.ref(name) {
+			i := members[j]
+			if i.result.Outputs != nil {
+				continue
+			}
+			if _, ok := i.values[name]; !ok {
+				r.store(i, name, v)
+				if r.limited {
+					return
+				}
+			}
+		}
+	}
+}
+func (r *runner) finish(members []*interview) {
+	if len(members) == 0 {
+		return
+	}
+	outputs := make([]map[string]any, len(members))
+	for j, i := range members {
+		outputs[j] = map[string]any{"Flow__InterviewStatus": "Finished", "Flow__InterviewGuid": i.guid}
+	}
+	eval := r.evaluate(members)
+	for _, name := range r.g.Outputs {
+		for j, v := range eval.ref(name) {
+			outputs[j][name] = v.Wire(r.g.Resources[name].Type)
+		}
+	}
+	for j, i := range members {
+		if i.result.Outputs == nil {
+			i.result = Result{OK: true, Outputs: outputs[j]}
+		}
+	}
+}
+func (r *runner) set(i *interview, target string, v value.Value) {
+	base, _, field := strings.Cut(target, ".")
+	if !field {
+		r.store(i, target, v)
+		return
+	}
+	f := r.g.Fields[target]
+	typ := r.g.Resources[base].Type
+	m, _ := i.values[base].Wire(typ).(map[string]any)
+	if m == nil {
+		m = map[string]any{}
+	}
+	m[f.Name] = v.Field(f)
+	r.store(i, base, value.Rec(typ.Object, m))
+}

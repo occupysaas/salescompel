@@ -84,6 +84,71 @@ func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
 		f.Checked = checked
 		for _, key := range formula.ParamNames(checked) {
 			f.Refs = append(f.Refs, env.names[key])
+			c.reference(at, env.names[key], false)
+		}
+	}
+}
+
+// A strongly connected component is one cycle diagnostic, located at its earliest declaration.
+func (c *compiler) formulaCycles(doc *xmlOption) {
+	elements := map[string]*xmlOption{}
+	for _, e := range doc.Children {
+		if e.XMLName.Local == "formulas" {
+			elements[e.field("name")] = e
+		}
+	}
+	indices, low := map[string]int{}, map[string]int{}
+	stacked := map[string]bool{}
+	var stack []string
+	var visit func(string)
+	visit = func(name string) {
+		indices[name] = len(indices) + 1
+		low[name] = indices[name]
+		stack = append(stack, name)
+		stacked[name] = true
+		self := false
+		if r := c.g.Resources[name]; r != nil && r.Formula != nil {
+			for _, ref := range r.Formula.Refs {
+				if elements[ref] == nil {
+					continue
+				}
+				if ref == name {
+					self = true
+				}
+				if indices[ref] == 0 {
+					visit(ref)
+					low[name] = min(low[name], low[ref])
+				} else if stacked[ref] {
+					low[name] = min(low[name], indices[ref])
+				}
+			}
+		}
+		if indices[name] != low[name] {
+			return
+		}
+		first := elements[name]
+		cyclic := self
+		for {
+			last := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			stacked[last] = false
+			if elements[last].order < first.order {
+				first = elements[last]
+			}
+			if last == name {
+				break
+			}
+			cyclic = true
+		}
+		if cyclic {
+			c.element = first
+			c.reason(first, CodeInvalidReference, "The formula refers to itself")
+		}
+	}
+	for _, e := range doc.Children {
+		n := e.field("name")
+		if e.XMLName.Local == "formulas" && indices[n] == 0 {
+			visit(n)
 		}
 	}
 }

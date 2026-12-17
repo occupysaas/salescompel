@@ -34,3 +34,22 @@ func TestCompileFormulaResources(t *testing.T) {
 		}
 	}
 }
+
+func TestCompileFormulaCycles(t *testing.T) {
+	registerTypeForTest(t, "AutoLaunchedFlow", "")
+	registerForTest(t, "start", "formulas")
+	for _, refs := range [][]string{{"a"}, {"c", "c", "b"}} {
+		xml := "<Flow><processType>AutoLaunchedFlow</processType><start/>"
+		for i, ref := range refs {
+			xml += "<formulas><name>" + string(rune('a'+i)) + "</name><dataType>Number</dataType><expression>{!" + ref + "}</expression></formulas>"
+		}
+		_, r := Compile(&metadata.Snapshot{}, []byte(xml+"</Flow>"))
+		name := "a"
+		if len(refs) > 1 {
+			name = "b"
+		}
+		if len(r.Reasons) != 1 || r.Reasons[0] != (Reason{"formulas", name, "invalid-reference", "The formula refers to itself"}) {
+			t.Fatal(r)
+		}
+	}
+}

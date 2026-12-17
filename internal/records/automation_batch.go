@@ -6,8 +6,12 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/formula"
 	"salescompel/internal/soql"
 )
+
+// FormulaQuerier returns the transaction's database handle for formula evaluation. Formula queries are not counted as SOQL.
+func (t *Tx) FormulaQuerier() formula.Querier { return t.db }
 
 // Automation binds record operations to this transaction and returns a context sharing their governor limits.
 func (t *Tx) Automation(ctx context.Context) (context.Context, *Automation) {

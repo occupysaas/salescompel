@@ -121,6 +121,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	for _, e := range doc.Children {
 		c.checkElement(e)
 	}
+	c.formulaCycles(&doc)
 	sort.SliceStable(c.diagnostics, func(i, j int) bool { return c.diagnostics[i].order < c.diagnostics[j].order })
 	for _, d := range c.diagnostics {
 		reasons = append(reasons, d.reason)

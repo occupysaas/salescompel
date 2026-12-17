@@ -3,6 +3,7 @@ package flow
 import (
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/flow/value"
+	"salescompel/internal/metadata"
 	"strconv"
 	"strings"
 )
@@ -139,6 +140,10 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.invalid(at, ref)
 		return nil
 	}
+	if c.g.Fields == nil {
+		c.g.Fields = map[string]metadata.Field{}
+	}
+	c.g.Fields[ref] = f
 	typ := value.FieldType(f)
 	return &typ
 }

@@ -86,6 +86,8 @@ func paramText(typ Type, value any) (*string, bool) {
 }
 
 // EvalParams evaluates every interview in one ordered query using bound column arrays.
+// Rows use decimal strings for Number and Currency, strings for Text and YYYY-MM-DD dates,
+// bool for Boolean, and RFC3339 strings or time.Time for DateTime. Use nil for null.
 func EvalParams(ctx context.Context, q Querier, c *Checked, env Env, rows []map[string]any) ([]Result, error) {
 	if c == nil || !c.flow {
 		return nil, fmt.Errorf("expected a checked flow formula")
