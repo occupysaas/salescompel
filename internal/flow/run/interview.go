@@ -17,11 +17,15 @@ type interview struct {
 	next, guid string
 	values     map[string]value.Value
 	loops      map[string]int
+	limited    bool
 	size       int
 	result     Result
 }
 
 func (i *interview) fail(code, msg string) {
+	if i.limited {
+		return
+	}
 	i.result = Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []Error{{code, msg}}}
 }
 func (r *runner) start(i *interview, in map[string]json.RawMessage) {
@@ -36,7 +40,7 @@ func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		res := r.g.Resources[name]
 		if res == nil || !res.Input {
-			i.fail("INVALID_INPUT", fmt.Sprintf("The flow doesn't have a variable with the name %q, or the variable isn't available for input.", name))
+			i.fail("INVALID_INPUT", fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", name))
 			return
 		}
 		v, e := value.FromJSON(res.Type, name, in[name])
@@ -115,6 +119,9 @@ func (r *runner) finish(members []*interview) {
 	eval := r.evaluate(members)
 	for _, name := range r.g.Outputs {
 		for j, v := range eval.ref(name) {
+			if !r.walk(members[j], value.ItemsWalked(v.Len())) {
+				return
+			}
 			outputs[j][name] = v.Wire(r.g.Resources[name].Type)
 		}
 	}

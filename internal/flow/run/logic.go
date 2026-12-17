@@ -22,7 +22,11 @@ func (r *runner) logic(g group) {
 				if i.result.Outputs != nil {
 					continue
 				}
-				v, err := value.Assign(a.Operator, left[j], right[j])
+				var walked value.ItemsWalked
+				v, err := walked.AssignOwned(a.Operator, left[j], right[j])
+				if !r.walk(i, walked) {
+					return
+				}
 				if err != nil {
 					i.fail("UNKNOWN_EXCEPTION", err.Error())
 					continue
@@ -51,7 +55,11 @@ func (r *runner) logic(g group) {
 				l := eval.ref(cond.Left)
 				v := eval.operand(cond.Right)
 				for j, i := range m {
-					ok, err := value.Compare(cond.Operator, l[j], v[j])
+					var walked value.ItemsWalked
+					ok, err := walked.Compare(cond.Operator, l[j], v[j])
+					if !r.walk(i, walked) {
+						return
+					}
 					if err != nil {
 						i.fail("UNKNOWN_EXCEPTION", err.Error())
 					}

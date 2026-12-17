@@ -116,9 +116,53 @@ func TestAssignOperators(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkCompare(t, "EqualTo", got, tc.want, true)
+			if got.Size() != tc.want.Size() {
+				t.Fatalf("size = %d, want %d", got.Size(), tc.want.Size())
+			}
 		})
 	}
 	if _, err := Assign("Equals", Text("a"), Text("b")); err == nil {
 		t.Fatal("unsupported operator")
+	}
+}
+
+func TestOwnedCollectionGrowth(t *testing.T) {
+	const n = 4096
+	item := Rec("Account", map[string]any{"Name": "example"})
+	for _, op := range []string{"AddItem", "AddAtStart"} {
+		list := List(item.Type(), nil)
+		baseSize := list.Size()
+		copied := 0
+		for i := 0; i < n; i++ {
+			before := list
+			var err error
+			list, err = AssignOwned(op, list, item)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if i > 0 {
+				pos := 0
+				if op == "AddAtStart" {
+					pos = 1
+				}
+				if &before.items()[0] != &list.items()[pos] {
+					copied += i
+				}
+			}
+			if list.Size() != baseSize+(i+1)*item.Size() {
+				t.Fatalf("%s: incorrect size after %d items", op, i+1)
+			}
+		}
+		if copied > 8*n {
+			t.Fatalf("%s copied %d existing items growing to %d", op, copied, n)
+		}
+		snapshot, err := AssignOwned("Assign", Null(list.Type()), list)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = AssignOwned("RemovePosition", list, Num("1"))
+		if err != nil || snapshot.Item(0).IsNull() {
+			t.Fatal("assignment shared collection storage", err)
+		}
 	}
 }

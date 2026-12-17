@@ -93,7 +93,7 @@ func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
 func (c *compiler) formulaCycles(doc *xmlOption) {
 	elements := map[string]*xmlOption{}
 	for _, e := range doc.Children {
-		if e.XMLName.Local == "formulas" {
+		if resourceKind(e.XMLName.Local) {
 			elements[e.field("name")] = e
 		}
 	}
@@ -107,20 +107,18 @@ func (c *compiler) formulaCycles(doc *xmlOption) {
 		stack = append(stack, name)
 		stacked[name] = true
 		self := false
-		if r := c.g.Resources[name]; r != nil && r.Formula != nil {
-			for _, ref := range r.Formula.Refs {
-				if elements[ref] == nil {
-					continue
-				}
-				if ref == name {
-					self = true
-				}
-				if indices[ref] == 0 {
-					visit(ref)
-					low[name] = min(low[name], low[ref])
-				} else if stacked[ref] {
-					low[name] = min(low[name], indices[ref])
-				}
+		for _, ref := range c.resourceRefs[name] {
+			if elements[ref] == nil {
+				continue
+			}
+			if ref == name {
+				self = true
+			}
+			if indices[ref] == 0 {
+				visit(ref)
+				low[name] = min(low[name], low[ref])
+			} else if stacked[ref] {
+				low[name] = min(low[name], indices[ref])
 			}
 		}
 		if indices[name] != low[name] {
@@ -147,7 +145,7 @@ func (c *compiler) formulaCycles(doc *xmlOption) {
 	}
 	for _, e := range doc.Children {
 		n := e.field("name")
-		if e.XMLName.Local == "formulas" && indices[n] == 0 {
+		if resourceKind(e.XMLName.Local) && indices[n] == 0 {
 			visit(n)
 		}
 	}

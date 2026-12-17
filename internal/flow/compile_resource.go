@@ -121,6 +121,10 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
+	if resourceKind(c.element.XMLName.Local) {
+		owner := c.element.field("name")
+		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+	}
 	if !qualified {
 		return &r.Type
 	}

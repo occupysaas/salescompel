@@ -20,24 +20,43 @@ func (v Value) Type() Type       { return v.typ }
 func (v Value) Len() int         { return len(v.items()) }
 func (v Value) Item(i int) Value { return v.items()[i] }
 
+const valueSlotSize = 48
+
 // Size estimates the retained value including collection entries and record data.
 func (v Value) Size() int {
-	const slot = 48
 	switch x := v.data.(type) {
 	case string:
-		return slot + len(x)
+		return valueSlotSize + len(x)
 	case *big.Rat:
-		return slot + (x.Num().BitLen()+x.Denom().BitLen()+7)/8
-	case []Value:
-		n := slot
-		for _, item := range x {
-			n += item.Size()
+		return valueSlotSize + (x.Num().BitLen()+x.Denom().BitLen()+7)/8
+	case collection:
+		return valueSlotSize + x.size
+	case record:
+		return valueSlotSize + x.size
+	default:
+		return valueSlotSize
+	}
+}
+
+func jsonSize(raw any) int {
+	switch x := raw.(type) {
+	case string:
+		return len(x) + 2
+	case json.Number:
+		return len(x)
+	case map[string]any:
+		n := 2
+		for k, v := range x {
+			n += len(k) + 4 + jsonSize(v)
 		}
 		return n
-	case map[string]any:
-		b, _ := json.Marshal(x)
-		return slot + len(b)
+	case []any:
+		n := 2
+		for _, v := range x {
+			n += 1 + jsonSize(v)
+		}
+		return n
 	default:
-		return slot
+		return 8
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"salescompel/internal/flow"
+	"salescompel/internal/flow/value"
 	"salescompel/internal/formula"
 	"salescompel/internal/records"
 )
@@ -19,7 +20,7 @@ type Result struct {
 }
 type Error struct{ StatusCode, Message string }
 
-var maxSteps = 1_000_000
+var maxSteps int64 = 1_000_000
 var maxInterviewBytes = 215 << 20
 
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
@@ -30,7 +31,7 @@ type runner struct {
 	g       *flow.Graph
 	now     time.Time
 	members []*interview
-	steps   int
+	steps   int64
 	limited bool
 	err     error
 }
@@ -90,6 +91,7 @@ func (r *runner) limit(cause *interview) {
 		} else {
 			i.fail("UNKNOWN_EXCEPTION", "This interview has been terminated as another interview in the same bulk execution request failed with the following error: "+limitMessage)
 		}
+		i.limited = true
 	}
 }
 func add(groups *[]group, idx map[string]int, n *flow.Node, i *interview) {
@@ -157,7 +159,18 @@ func (r *runner) step() ([]group, bool) {
 	return nil, false
 }
 func (r *runner) count(i *interview) bool {
-	r.steps++
+	return r.charge(i, 1)
+}
+
+func (r *runner) walk(i *interview, items value.ItemsWalked) bool {
+	return r.charge(i, (int64(items)+999)/1000)
+}
+
+func (r *runner) charge(i *interview, steps int64) bool {
+	if r.limited {
+		return false
+	}
+	r.steps += steps
 	if r.steps > maxSteps {
 		r.limit(i)
 		return false

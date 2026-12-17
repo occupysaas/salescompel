@@ -109,7 +109,11 @@ func (e *evaluation) ref(name string) []value.Value {
 					defaults = e.operand(*res.Default)
 				}
 				var err error
-				v, err = value.Assign("Assign", v, defaults[j])
+				var walked value.ItemsWalked
+				v, err = walked.AssignOwned("Assign", v, defaults[j])
+				if !e.walk(i, walked) {
+					return out
+				}
 				if err != nil {
 					i.fail("UNKNOWN_EXCEPTION", err.Error())
 				}
@@ -130,6 +134,9 @@ func (e *evaluation) template(parts []flow.Part) []value.Value {
 		for j := range buf {
 			text := p.Text
 			if refs != nil {
+				if !e.walk(e.members[j], value.ItemsWalked(refs[j].Len())) {
+					return make([]value.Value, len(buf))
+				}
 				text = refs[j].Text(refs[j].Type())
 			}
 			if len(text) > maxInterviewBytes-buf[j].Len() {

@@ -87,7 +87,7 @@ func Num(s string) Value {
 	return v
 }
 func Rec(object string, fields map[string]any) Value {
-	return Value{Type{Kind: KRecord, Object: object}, copyJSON(fields)}
+	return Value{Type{Kind: KRecord, Object: object}, record{copyJSON(fields).(map[string]any), jsonSize(fields)}}
 }
 func copyJSON(raw any) any {
 	switch x := raw.(type) {
@@ -107,12 +107,33 @@ func copyJSON(raw any) any {
 		return raw
 	}
 }
-func List(t Type, items []Value) Value { t.Collection = true; return Value{t, slices.Clone(items)} }
+
+type record struct {
+	fields map[string]any
+	size   int
+}
+
+// front reserves room for successive prepends. size counts the live elements.
+type collection struct {
+	buffer      []Value
+	front, size int
+}
+
+func (c collection) items() []Value { return c.buffer[c.front:] }
+func List(t Type, items []Value) Value {
+	t.Collection = true
+	c := collection{buffer: slices.Clone(items)}
+	for _, v := range items {
+		c.size += v.Size()
+	}
+	return Value{t, c}
+}
 func (v Value) Wire(t Type) any {
 	switch x := v.data.(type) {
-	case []Value:
-		out := make([]any, len(x))
-		for i, item := range x {
+	case collection:
+		items := x.items()
+		out := make([]any, len(items))
+		for i, item := range items {
 			out[i] = item.Wire(t.element())
 		}
 		return out
@@ -120,8 +141,8 @@ func (v Value) Wire(t Type) any {
 		return fieldtype.DecimalJSON(x.FloatString(t.Scale))
 	case time.Time:
 		return fieldtype.FormatDateTime(x)
-	case map[string]any:
-		return copyJSON(x)
+	case record:
+		return copyJSON(x.fields)
 	default:
 		return x
 	}

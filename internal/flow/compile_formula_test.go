@@ -53,3 +53,22 @@ func TestCompileFormulaCycles(t *testing.T) {
 		}
 	}
 }
+
+func TestCompileResourceCycles(t *testing.T) {
+	registerTypeForTest(t, "AutoLaunchedFlow", "")
+	registerForTest(t, "start", "formulas", "textTemplates", "variables")
+	form := "<formulas><name>f</name><dataType>String</dataType><expression>{!msg}</expression></formulas>"
+	template := "<textTemplates><name>msg</name><text>{!f}</text></textTemplates>"
+	for _, tc := range []struct{ body, element, name string }{
+		{form + template, "formulas", "f"},
+		{template + form, "textTemplates", "msg"},
+		{`<variables><name>a</name><dataType>String</dataType><value><stringValue>Hello {!b}</stringValue></value></variables>
+		<variables><name>b</name><dataType>String</dataType><value><elementReference>a</elementReference></value></variables>`, "variables", "a"},
+	} {
+		_, r := Compile(&metadata.Snapshot{}, []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>"+tc.body+"</Flow>"))
+		want := Reason{tc.element, tc.name, CodeInvalidReference, "The formula refers to itself"}
+		if r.Supported || len(r.Reasons) != 1 || r.Reasons[0] != want {
+			t.Fatalf("got %+v, want %v", r, want)
+		}
+	}
+}

@@ -13,7 +13,10 @@ func comparisonText(a, b string) (string, string) {
 	return strings.ToLower(a), strings.ToLower(b)
 }
 
-func equal(l, r Value) bool {
+// ItemsWalked counts collection entries visited by one value operation.
+type ItemsWalked int64
+
+func (w *ItemsWalked) equal(l, r Value) bool {
 	if l.IsNull() || r.IsNull() {
 		return l.IsNull() && r.IsNull()
 	}
@@ -26,24 +29,29 @@ func equal(l, r Value) bool {
 		return a == b
 	case *big.Rat:
 		return x.Cmp(r.data.(*big.Rat)) == 0
-	case []Value:
-		return slices.EqualFunc(x, r.data.([]Value), equal)
+	case collection:
+		return slices.EqualFunc(x.items(), r.items(), func(a, b Value) bool { *w++; return w.equal(a, b) })
 	case time.Time:
 		return x.Equal(r.data.(time.Time))
 	default:
 		return reflect.DeepEqual(x, r.data)
 	}
 }
-func index(items []Value, v Value) int {
-	return slices.IndexFunc(items, func(item Value) bool { return equal(item, v) })
+func (w *ItemsWalked) index(items []Value, v Value) int {
+	return slices.IndexFunc(items, func(item Value) bool { *w++; return w.equal(item, v) })
 }
-func (v Value) items() []Value { items, _ := v.data.([]Value); return items }
+func (v Value) items() []Value { c, _ := v.data.(collection); return c.items() }
 func Compare(op string, l, r Value) (bool, error) {
+	var w ItemsWalked
+	return w.Compare(op, l, r)
+}
+
+func (w *ItemsWalked) Compare(op string, l, r Value) (bool, error) {
 	switch op {
 	case "EqualTo":
-		return equal(l, r), nil
+		return w.equal(l, r), nil
 	case "NotEqualTo":
-		return !equal(l, r), nil
+		return !w.equal(l, r), nil
 	case "IsNull", "IsBlank", "IsEmpty":
 		expected, ok := r.data.(bool)
 		if !ok {
@@ -68,10 +76,10 @@ func Compare(op string, l, r Value) (bool, error) {
 		if !r.typ.Collection || !r.typ.element().accepts(l.typ) {
 			break
 		}
-		return (index(r.items(), l) >= 0) == (op == "In"), nil
+		return (w.index(r.items(), l) >= 0) == (op == "In"), nil
 	case "StartsWith", "EndsWith", "Contains":
 		if op == "Contains" && l.typ.Collection && l.typ.element().accepts(r.typ) {
-			return index(l.items(), r) >= 0, nil
+			return w.index(l.items(), r) >= 0, nil
 		}
 		a, ok := l.data.(string)
 		b, valid := r.data.(string)
@@ -123,14 +131,35 @@ func Compare(op string, l, r Value) (bool, error) {
 }
 
 func Assign(op string, target, operand Value) (Value, error) {
+	if c, ok := target.data.(collection); ok && op != "Assign" {
+		c.buffer = slices.Clone(c.items())
+		c.front = 0
+		target.data = c
+	}
+	return AssignOwned(op, target, operand)
+}
+
+// AssignOwned may reuse the target collection storage. The caller must own it.
+func AssignOwned(op string, target, operand Value) (Value, error) {
+	var w ItemsWalked
+	return w.AssignOwned(op, target, operand)
+}
+
+func (w *ItemsWalked) AssignOwned(op string, target, operand Value) (Value, error) {
 	typ := target.typ
 	switch {
 	case op == "Assign" && typ.accepts(operand.typ):
+		if c, ok := operand.data.(collection); ok {
+			*w += ItemsWalked(len(c.items()))
+			c.buffer = slices.Clone(c.items())
+			c.front = 0
+			return Value{typ, c}, nil
+		}
 		return Value{typ, operand.data}, nil
 	case op == "AssignCount" && typ.numeric() && !typ.Collection && operand.typ.Collection:
 		return Value{typ, new(big.Rat).SetInt64(int64(len(operand.items())))}, nil
 	case typ.Collection:
-		return assignList(op, target, operand)
+		return w.assignList(op, target, operand)
 	case typ.textual() && (op == "Add" || op == "Assign" || op == "AddItem" && typ.Kind == KMultipicklist):
 		s := operand.Text(operand.typ)
 		if op != "Assign" {
@@ -183,22 +212,44 @@ func Assign(op string, target, operand Value) (Value, error) {
 	return target, fmt.Errorf("unsupported assignment %q for %v and %v", op, typ, operand.typ)
 }
 
-func assignList(op string, target, operand Value) (Value, error) {
-	items := slices.Clone(target.items())
+func (w *ItemsWalked) assignList(op string, target, operand Value) (Value, error) {
+	c, _ := target.data.(collection)
+	items := c.items()
 	elem := target.typ.element()
 	switch op {
 	case "Add", "AddItem", "AddAtStart":
 		more := []Value{operand}
 		if operand.typ.Collection && target.typ.accepts(operand.typ) {
 			more = operand.items()
+			*w += ItemsWalked(len(more))
 		} else if !elem.accepts(operand.typ) {
 			return target, fmt.Errorf("invalid operand for %s", op)
 		}
-		if op == "AddAtStart" {
-			items = slices.Insert(items, 0, more...)
+		if operand.typ.Collection {
+			c.size += operand.Size() - valueSlotSize
 		} else {
-			items = append(items, more...)
+			c.size += operand.Size()
 		}
+		if op == "AddAtStart" {
+			if c.front < len(more) {
+				front := max(len(items), len(more))
+				buf := make([]Value, front+len(more)+len(items))
+				copy(buf[front+len(more):], items)
+				c.front = front + len(more)
+				c.buffer = buf
+			}
+			c.front -= len(more)
+			copy(c.buffer[c.front:], more)
+		} else {
+			// Drop unused prefix capacity when a moving window fills the tail.
+			if len(more) > cap(c.buffer)-len(c.buffer) && c.front >= len(items) && c.front > 0 {
+				buf := make([]Value, len(items), len(items)+max(len(items), len(more)))
+				copy(buf, items)
+				c.buffer, c.front = buf, 0
+			}
+			c.buffer = append(c.buffer, more...)
+		}
+		return Value{target.typ, c}, nil
 	case "RemovePosition":
 		n, ok := operand.data.(*big.Rat)
 		if !ok || !n.IsInt() {
@@ -207,36 +258,73 @@ func assignList(op string, target, operand Value) (Value, error) {
 		if n.Sign() <= 0 || !n.Num().IsInt64() || n.Num().Int64() > int64(len(items)) {
 			return target, fmt.Errorf("position outside collection")
 		}
-		{
-			i := int(n.Num().Int64()) - 1
-			items = slices.Delete(items, i, i+1)
-		}
+		items = c.removeAt(w, int(n.Num().Int64())-1)
 	case "RemoveAll", "RemoveUncommon":
 		if op == "RemoveAll" && elem.accepts(operand.typ) {
-			items = slices.DeleteFunc(items, func(v Value) bool { return equal(v, operand) })
+			items = slices.DeleteFunc(items, func(v Value) bool {
+				*w++
+				drop := w.equal(v, operand)
+				if drop {
+					c.size -= v.Size()
+				}
+				return drop
+			})
 			break
 		}
 		if !target.typ.accepts(operand.typ) {
 			return target, fmt.Errorf("invalid operand for %s", op)
 		}
-		items = slices.DeleteFunc(items, func(v Value) bool { return (index(operand.items(), v) < 0) == (op == "RemoveUncommon") })
+		items = slices.DeleteFunc(items, func(v Value) bool {
+			*w++
+			drop := (w.index(operand.items(), v) < 0) == (op == "RemoveUncommon")
+			if drop {
+				c.size -= v.Size()
+			}
+			return drop
+		})
 	case "RemoveFirst", "RemoveAfterFirst", "RemoveBeforeFirst":
 		if !elem.accepts(operand.typ) {
 			return target, fmt.Errorf("invalid operand for %s", op)
 		}
-		i := index(items, operand)
+		i := w.index(items, operand)
 		if i >= 0 {
 			switch op {
 			case "RemoveFirst":
-				items = slices.Delete(items, i, i+1)
+				items = c.removeAt(w, i)
 			case "RemoveAfterFirst":
+				*w += ItemsWalked(len(items) - i - 1)
+				for _, v := range items[i+1:] {
+					c.size -= v.Size()
+				}
+				clear(items[i+1:])
 				items = items[:i+1]
 			case "RemoveBeforeFirst":
+				*w += ItemsWalked(i)
+				for _, v := range items[:i] {
+					c.size -= v.Size()
+				}
+				clear(items[:i])
+				c.front += i
 				items = items[i:]
 			}
 		}
 	default:
 		return target, fmt.Errorf("unsupported collection assignment %q", op)
 	}
-	return Value{target.typ, items}, nil
+	c.buffer = c.buffer[:c.front+len(items)]
+	return Value{target.typ, c}, nil
+}
+
+// removeAt shifts the shorter side, so removal at either end is constant time.
+func (c *collection) removeAt(w *ItemsWalked, i int) []Value {
+	items := c.items()
+	*w += ItemsWalked(1 + min(i, len(items)-1-i))
+	c.size -= items[i].Size()
+	if i < len(items)/2 {
+		copy(items[1:i+1], items[:i])
+		items[0] = Value{}
+		c.front++
+		return items[1:]
+	}
+	return slices.Delete(items, i, i+1)
 }

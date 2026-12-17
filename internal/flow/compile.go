@@ -52,12 +52,13 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
-	formulaEnv  *formulaEnv
-	names       map[string]string
-	g           *Graph
-	snap        *metadata.Snapshot
-	element     *xmlOption
-	diagnostics []diagnostic
+	resourceRefs map[string][]string
+	formulaEnv   *formulaEnv
+	names        map[string]string
+	g            *Graph
+	snap         *metadata.Snapshot
+	element      *xmlOption
+	diagnostics  []diagnostic
 }
 
 func (c *compiler) reason(at *xmlOption, code, message string) {
@@ -103,7 +104,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	i := 0
 	doc.index(&i)
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
-	c := compiler{g: g, snap: snap, names: make(map[string]string)}
+	c := compiler{resourceRefs: make(map[string][]string), g: g, snap: snap, names: make(map[string]string)}
 	triggered := c.declare(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)

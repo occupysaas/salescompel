@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,7 +77,7 @@ func TestBasicModeMatchesObservation(t *testing.T) {
 }
 func TestInputErrorsPerInterview(t *testing.T) {
 	g := probe(t)
-	ins := []input{{"unknown": nil}, {"outText": nil}, {"inN": []byte(`"abc"`)}, {"inN": []byte(`"4.5"`)}, {"inN": []byte("null"), "inMaybe": []byte("null")}, {}}
+	ins := []input{{`un"known`: nil}, {"outText": nil}, {"inN": []byte(`"abc"`)}, {"inN": []byte(`"4.5"`)}, {"inN": []byte("null"), "inMaybe": []byte("null")}, {}}
 	got, e := Run(t.Context(), nil, g, ins, time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -88,7 +91,7 @@ func TestInputErrorsPerInterview(t *testing.T) {
 		}
 		w := `The input parameter "inN" can't accept values of type String.`
 		if j < 2 {
-			w = fmt.Sprintf("The flow doesn't have a variable with the name %q, or the variable isn't available for input.", []string{"unknown", "outText"}[j])
+			w = fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", []string{`un"known`, "outText"}[j])
 		}
 		if !reflect.DeepEqual(r.Errors, []Error{{"INVALID_INPUT", w}}) || !reflect.DeepEqual(r.Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
 			t.Fatal(r)
@@ -246,5 +249,94 @@ func TestBatchedFormulaReadsObserveEarlierAssignments(t *testing.T) {
 		if r.Outputs["outFormula"] != []json.Number{"4.47", "6"}[j] || r.Outputs["outSum"] != []json.Number{"2.47", "4"}[j] {
 			t.Fatal(r)
 		}
+	}
+}
+
+func TestDecisionPreservesTemplateLimit(t *testing.T) {
+	old := maxInterviewBytes
+	maxInterviewBytes = 4
+	defer func() { maxInterviewBytes = old }()
+	g := &flow.Graph{Start: "decision", Resources: map[string]*flow.Resource{
+		"flag": {Type: value.Type{Kind: value.KBoolean}},
+		"rhs":  {Kind: flow.TextTemplate, Template: []flow.Part{{Text: "large"}}},
+	}, Nodes: map[string]*flow.Node{"decision": {Name: "decision", Kind: "decisions", Rules: []flow.Rule{{Conditions: []flow.Condition{{Left: "flag", Operator: "IsNull", Right: flow.Operand{Ref: "rhs"}}}}}}}}
+	rs, err := Run(t.Context(), nil, g, []input{{}, {}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"LIMIT_EXCEEDED", "UNKNOWN_EXCEPTION"} {
+		if len(rs[i].Errors) != 1 || rs[i].Errors[0].StatusCode != want || !strings.Contains(rs[i].Errors[0].Message, limitMessage) {
+			t.Fatal(rs)
+		}
+	}
+}
+
+func TestAddItemLoopAllocation(t *testing.T) {
+	const count = 2048
+	old := maxSteps
+	maxSteps = count
+	defer func() { maxSteps = old }()
+	item := value.Rec("Account", map[string]any{"Name": "example"})
+	g := &flow.Graph{Start: "add", Resources: map[string]*flow.Resource{
+		"items": {Type: value.Type{Kind: value.KRecord, Object: "Account", Collection: true}},
+	}, Nodes: map[string]*flow.Node{"add": {Name: "add", Kind: "assignments", Next: "add", Assign: []flow.AssignItem{{Target: "items", Operator: "AddItem", Value: flow.Operand{Literal: &item}}}}}}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	rs, err := Run(t.Context(), nil, g, []input{{}}, time.Now())
+	runtime.ReadMemStats(&after)
+	if err != nil || len(rs[0].Errors) != 1 || rs[0].Errors[0].StatusCode != "LIMIT_EXCEEDED" {
+		t.Fatal(rs, err)
+	}
+	// Allow 8 KiB per step for the scheduler and evaluator. Cloning the list
+	// at each step copies over two million slots for this interview alone.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > count*8192 {
+		t.Fatalf("%d AddItems allocated %d bytes", count, allocated)
+	}
+}
+
+func TestRemoveAllWalkConsumesStepBudget(t *testing.T) {
+	const n = 4001
+	const scanCharge = (n + 999) / 1000
+	const remaining = 10*(1+scanCharge) - 1
+	old := maxSteps
+	maxSteps = 2*n + 1 + remaining // Build loop, including its final exhaustion check.
+	defer func() { maxSteps = old }()
+
+	item, absent, one := value.Text("item"), value.Text("absent"), value.Num("1")
+	list := value.Type{Kind: value.KString, Collection: true}
+	seed := make([]value.Value, n)
+	for j := range seed {
+		seed[j] = item
+	}
+	for _, tc := range []struct {
+		op, target string
+		completed  int
+	}{
+		{"RemoveAll", "items", remaining / (1 + scanCharge)},
+		{"Assign", "scalar", remaining},
+	} {
+		t.Run(tc.op, func(t *testing.T) {
+			g := &flow.Graph{Start: "build", Resources: map[string]*flow.Resource{
+				"seed": {Type: list}, "items": {Type: list}, "scalar": {Type: item.Type()}, "completed": {Type: one.Type()},
+			}, Nodes: map[string]*flow.Node{
+				"build":  {Name: "build", Kind: "loops", Loop: &flow.Loop{CollectionReference: "seed", NextValue: "append", NoMoreValues: "repeat"}},
+				"append": {Name: "append", Kind: "assignments", Next: "build", Assign: []flow.AssignItem{{Target: "items", Operator: "AddItem", Value: flow.Operand{Literal: &item}}}},
+				"repeat": {Name: "repeat", Kind: "assignments", Next: "repeat", Assign: []flow.AssignItem{
+					{Target: tc.target, Operator: tc.op, Value: flow.Operand{Literal: &absent}},
+					{Target: "completed", Operator: "Add", Value: flow.Operand{Literal: &one}},
+				}},
+			}}
+			i := &interview{}
+			r := runner{ctx: t.Context(), g: g, members: []*interview{i}}
+			r.start(i, nil)
+			r.store(i, "seed", value.List(list, seed))
+			r.step()
+			if r.err != nil || !r.limited || len(i.result.Errors) != 1 || i.result.Errors[0].StatusCode != "LIMIT_EXCEEDED" || r.steps != maxSteps+1 {
+				t.Fatalf("steps %d, result %+v, error %v", r.steps, i.result, r.err)
+			}
+			if got := i.values["completed"].Text(one.Type()); got != strconv.Itoa(tc.completed) || i.values["items"].Len() != n {
+				t.Fatalf("completed %s iterations, want %d with %d items", got, tc.completed, n)
+			}
+		})
 	}
 }

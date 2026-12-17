@@ -10,7 +10,8 @@ import (
 	"salescompel/internal/soql"
 )
 
-// FormulaQuerier returns the transaction's database handle for formula evaluation. Formula queries are not counted as SOQL.
+// FormulaQuerier returns the transaction's database handle for formula evaluation only.
+// It bypasses records policy and SOQL accounting.
 func (t *Tx) FormulaQuerier() formula.Querier { return t.db }
 
 // Automation binds record operations to this transaction and returns a context sharing their governor limits.
