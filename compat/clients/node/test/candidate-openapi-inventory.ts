@@ -357,6 +357,7 @@ export const expected = [
     "OpportunityStage",
     "Lead",
     "LeadStatus",
+    "AssignmentRule",
     "Product2",
     "Pricebook2",
     "PricebookEntry",
@@ -380,7 +381,12 @@ export const expected = [
       "get",
       `candidateRead${o}`,
     ],
-    ...(!["OpportunityHistory", "OpportunityStage", "LeadStatus"].includes(o)
+    ...(![
+      "OpportunityHistory",
+      "OpportunityStage",
+      "LeadStatus",
+      "AssignmentRule",
+    ].includes(o)
       ? [
           [`/services/data/v65.0/sobjects/${o}`, "post", `candidateCreate${o}`],
           [
