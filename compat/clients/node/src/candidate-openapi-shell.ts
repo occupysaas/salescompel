@@ -6,6 +6,7 @@ import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
+import { candidateDefaultValueSource } from "./candidate-openapi-default-values.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -157,6 +158,7 @@ export function operationPolicy(
     candidateAnalyticsSource(path, id) ||
     candidateValidationRuleSource(path, id) ||
     candidateRollupSource(path, id) ||
+    candidateDefaultValueSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {

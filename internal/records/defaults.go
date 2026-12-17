@@ -229,3 +229,72 @@ func defaultValue(f Field, r formula.Result) (any, bool) {
 	}
 	return v, true
 }
+
+// DefaultValues evaluates for the transaction's principal, now, the default
+// formulas of object's fields that the principal can read, as a create that
+// names none of them would (the defaultValues endpoint, Plan 64). It writes
+// nothing. An object the principal can't read is unknown (D33-02); one it
+// can't create is refused (D33-06). Values have the shape a record read
+// gives them.
+func (t *Tx) DefaultValues(ctx context.Context, object string) (map[string]any, error) {
+	return defaultValues(ctx, t.db, t.principal, object)
+}
+
+func defaultValues(ctx context.Context, db database, p Principal, object string) (map[string]any, error) {
+	o, err := writeAccess(p, object, "create", nil)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if metadata.IsSetupObject(o.Name) {
+		// Setup objects get no default; the answer still follows the gate a
+		// create there passes (setupWrite, D33-08; share objects have none).
+		if !metadata.IsShareObject(o.Name) && !setupWriteAllowed(p) {
+			return nil, errInsufficientAccess
+		}
+		return out, nil
+	}
+	if p.Load {
+		return out, nil
+	}
+	var fields []Field
+	for _, f := range o.Fields {
+		if acceptedDefault(f) && p.Perms.FieldRead(o.Name, f) {
+			fields = append(fields, f)
+		}
+	}
+	if len(fields) == 0 {
+		return out, nil
+	}
+	values, err := evalDefaults(ctx, db, p, o, fields)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range fields {
+		if v, ok := values[f.Name]; ok {
+			out[f.Name] = readShape(f, v)
+		}
+	}
+	return out, nil
+}
+
+// readShape gives a value defaultValue accepted in the JSON shape a record
+// read gives it: numbers rounded to the field's scale, date-times in the
+// REST layout.
+func readShape(f Field, v any) any {
+	switch f.Kind() {
+	case fieldtype.Number, fieldtype.Currency, fieldtype.Percent:
+		if d, _, err := coerce(f, v); err == nil {
+			if s, ok := d.(string); ok {
+				return fieldtype.DecimalJSON(s)
+			}
+		}
+	case fieldtype.DateTime:
+		if d, _, err := coerce(f, v); err == nil {
+			if at, ok := d.(time.Time); ok {
+				return fieldtype.FormatDateTime(at)
+			}
+		}
+	}
+	return v
+}

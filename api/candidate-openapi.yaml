@@ -5480,6 +5480,43 @@ paths:
           schema:
             type: string
             pattern: ^[A-Za-z][A-Za-z0-9_]*$
+  /services/data/v65.0/candidate/sobjects/{object}/defaultValues:
+    get:
+      operationId: candidateDefaultValues
+      x-source: candidate
+      description: "Candidate-only extension, not a Salesforce resource: evaluates for the caller, now, the default-value formulas of the object's fields that the caller can read, as a create that omits those fields would store them. The app pre-fills its new-record form from it. A field whose formula gives blank or an error is left out. An object the caller cannot read answers 404; one the caller cannot create answers 403."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultValues"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+      parameters:
+        - name: object
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            pattern: ^[A-Za-z][A-Za-z0-9_]*$
   /services/data/v65.0/sobjects/UserRole/describe:
     get:
       operationId: candidateDescribeUserRole
@@ -15622,6 +15659,20 @@ components:
               reason:
                 description: Why a formula field is not calculated.
                 type: string
+    DefaultValues:
+      type: object
+      additionalProperties: false
+      required:
+        - defaultValues
+      properties:
+        defaultValues:
+          description: Each field's evaluated default by field API name, in the shape a record read gives the field.
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            ^[A-Za-z][A-Za-z0-9_]*$:
+              $ref: "#/components/schemas/FieldValue"
     Rollups:
       type: object
       additionalProperties: false
