@@ -1,0 +1,152 @@
+package assignment
+
+import (
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"io"
+	"strings"
+)
+
+// child is one direct child element of an <assignmentRule>, by byte offset:
+// the element spans [start,end) and its content [open,close).
+type child struct {
+	start, open, close, end int
+	text                    []byte
+}
+
+type ruleSpan struct{ name, active *child }
+
+type edit struct {
+	start, end int
+	with       string
+}
+
+// RewriteActive returns the file with each <assignmentRule>'s <active> text
+// set to active[fullName] (names match in any case; a name not in the map is
+// false). A rule without <active> that is active gets <active>true</active>
+// right after its </fullName>, with the indentation of <fullName>. Only those
+// bytes change: comments, white space and every other element stay as they
+// are. When every state already matches, or the file does not parse,
+// RewriteActive returns content itself.
+func RewriteActive(content []byte, active map[string]bool) []byte {
+	want := make(map[string]bool, len(active))
+	for name, on := range active {
+		want[strings.ToLower(name)] = want[strings.ToLower(name)] || on
+	}
+	dec := xml.NewDecoder(bytes.NewReader(content))
+	var edits []edit
+	var rule *ruleSpan
+	var open *child // the <fullName> or <active> being read
+	depth := 0
+	for {
+		before := int(dec.InputOffset())
+		tok, err := dec.Token()
+		if err != nil {
+			if depth == 0 && errors.Is(err, io.EOF) {
+				break
+			}
+			return content
+		}
+		after := int(dec.InputOffset())
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			switch {
+			case depth == 2 && t.Name.Local == "assignmentRule":
+				rule = &ruleSpan{}
+			case depth == 3 && rule != nil && t.Name.Local == "fullName" && rule.name == nil:
+				rule.name = &child{start: before, open: after}
+				open = rule.name
+			case depth == 3 && rule != nil && t.Name.Local == "active" && rule.active == nil:
+				rule.active = &child{start: before, open: after}
+				open = rule.active
+			}
+		case xml.CharData:
+			if open != nil {
+				open.text = append(open.text, t...)
+			}
+		case xml.EndElement:
+			if depth == 3 && open != nil {
+				open.close, open.end = before, after
+				open = nil
+			}
+			if depth == 2 && rule != nil {
+				if e, ok := ruleEdit(content, rule, want); ok {
+					edits = append(edits, e)
+				}
+				rule = nil
+			}
+			depth--
+		}
+	}
+	if len(edits) == 0 {
+		return content
+	}
+	var out bytes.Buffer
+	last := 0
+	for _, e := range edits {
+		out.Write(content[last:e.start])
+		out.WriteString(e.with)
+		last = e.end
+	}
+	out.Write(content[last:])
+	return out.Bytes()
+}
+
+// ruleEdit returns the change one rule needs, if any.
+func ruleEdit(content []byte, r *ruleSpan, want map[string]bool) (edit, bool) {
+	if r.name == nil {
+		return edit{}, false
+	}
+	on := want[strings.ToLower(string(r.name.text))]
+	value := "false"
+	if on {
+		value = "true"
+	}
+	if r.active == nil {
+		if !on {
+			return edit{}, false
+		}
+		qname := tagName(content[r.name.start:r.name.open])
+		prefix := ""
+		if i := strings.IndexByte(qname, ':'); i >= 0 {
+			prefix = qname[:i+1]
+		}
+		element := "<" + prefix + "active>true</" + prefix + "active>"
+		return edit{r.name.end, r.name.end, indent(content, r.name.start) + element}, true
+	}
+	a := r.active
+	if current, ok := parseBool(string(a.text)); ok && current == on {
+		return edit{}, false
+	}
+	startTag := content[a.start:a.open]
+	if bytes.HasSuffix(startTag, []byte("/>")) {
+		qname := tagName(startTag)
+		return edit{a.start, a.end, string(startTag[:len(startTag)-2]) + ">" + value + "</" + qname + ">"}, true
+	}
+	return edit{a.open, a.close, value}, true
+}
+
+// tagName returns the qualified name of a start tag such as <md:active x="1">.
+func tagName(tag []byte) string {
+	s := strings.TrimPrefix(string(tag), "<")
+	if i := strings.IndexAny(s, " \t\r\n/>"); i >= 0 {
+		s = s[:i]
+	}
+	return s
+}
+
+// indent returns the white space before offset back to and including the
+// last line break, or all of it when there is none.
+func indent(content []byte, offset int) string {
+	i := offset
+	for i > 0 && strings.IndexByte(" \t\r\n", content[i-1]) >= 0 {
+		i--
+	}
+	ws := content[i:offset]
+	if j := bytes.LastIndexByte(ws, '\n'); j >= 0 {
+		ws = ws[j:]
+	}
+	return string(ws)
+}
