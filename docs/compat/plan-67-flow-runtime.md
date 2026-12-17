@@ -22,8 +22,8 @@ request and response is in its
 
 The Metadata API reference for `FlowAssignmentOperator` and
 `FlowComparisonOperator` could not be reached on 2026-12-16 (the old URL
-redirects to a new site that does not link it). Reading it is the first step
-of the checker task (Q67-01).
+redirects to a new site that does not link it, and its search returns 404).
+The operator names were taken from the org instead (observation 15).
 
 ## The probe
 
@@ -63,6 +63,8 @@ the org.
 | 13 | A query limit reached by a Get Records element that has a fault connector (`query2`, 101 times). | The interview succeeds: the fault path runs with `$Flow.FaultMessage` `Too many SOQL queries: 101`, `counter` is 100, and the Account it creates afterwards is committed. F1 says the transaction rolls back even when the element has a fault connector; the org did not. |
 
 | 14 | Inputs (version 3 reactivated, then deactivated): an unknown name, an output-only variable, `"abc"` and `"4.5"` for a Number, `null` for a Number and a String, `inputs: []`. | Unknown and output-only names: `INVALID_INPUT` "The flow doesn't have a variable with the name "<name>", or the variable isn't available for input." A JSON string for a Number: `INVALID_INPUT` "The input parameter "inN" can't accept values of type String." (no conversion). Each fails only its own interview (HTTP 200 when another succeeds, 400 when none does). `null` is accepted and is Null: Add 2.5 to a Null Number input gives 2.5, and a text template shows Null as empty (`n=`). `inputs: []` returns HTTP 200 with `[]`. |
+
+| 15 | Operator names, by validate-only deploys of a one-element flow (nothing saved). An unknown name fails parsing with `'<name>' is not a valid value for the enum 'FlowAssignmentOperator'` (or `FlowComparisonOperator`); a known one parses and stops at the org's flow limit. Names tried and the results are in [`operator-names.txt`](../../compat/fixtures/plan-67/operator-names.txt). | Assignment: `Assign`, `Add`, `Subtract`, `AddItem`, `AddAtStart`, `RemoveFirst`, `RemoveAll`, `RemoveAfterFirst`, `RemoveBeforeFirst`, `RemovePosition`, `RemoveUncommon`, `AssignCount` exist (`Equals`, `EqualTo` don't). Comparison: `EqualTo`, `NotEqualTo`, `GreaterThan`, `LessThan`, `GreaterThanOrEqualTo`, `LessThanOrEqualTo`, `StartsWith`, `EndsWith`, `Contains`, `IsNull`, `IsChanged`, `WasSet`, `WasSelected`, `WasVisited`, `In`, `NotIn`, `IsBlank`, `IsEmpty` exist. `IsChanged` in an autolaunched flow is refused: "You can use the Is changed operator only in a flow that's triggered to run when a record i[s …]". The list holds the names tried; the enums may have more. |
 
 Documentation (F1–F3):
 
@@ -146,8 +148,15 @@ These change or confirm the design's decisions.
 
 ## Open questions
 
-- **Q67-01:** the full `FlowAssignmentOperator` and `FlowComparisonOperator`
-  lists (Metadata API reference, not reachable on 2026-12-16).
+- **Q67-01 (answered by observation 15):** operators.
+
+  | Operator | Where | Plan 67 |
+  |---|---|---|
+  | Assign, Add, Subtract, AddItem, AddAtStart, RemoveFirst, RemoveAll, RemoveAfterFirst, RemoveBeforeFirst, RemovePosition, RemoveUncommon, AssignCount | assignment | supported, on the types Salesforce allows each |
+  | EqualTo, NotEqualTo, GreaterThan, LessThan, GreaterThanOrEqualTo, LessThanOrEqualTo, StartsWith, EndsWith, Contains, IsNull, In, NotIn, IsBlank, IsEmpty | decision condition; record filter where Flow Builder offers it | supported |
+  | IsChanged | condition | refused (`unsupported-option`); record-triggered only, Plan 68 |
+  | WasSet, WasSelected, WasVisited | condition | refused; screen flows, Plan 72 |
+  | any other name | | refused at activation |
 - **Q67-02:** whether a limit reached inside a save that a flow element
   started can be caught by that element's fault connector. Plan 65 treats it
   as uncatchable; testing it needs a validation rule or roll-up that queries,

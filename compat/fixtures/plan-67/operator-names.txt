@@ -1,0 +1,34 @@
+asg Assign VALID
+asg Add VALID
+asg Subtract VALID
+asg AddItem VALID
+asg AddAtStart VALID
+asg RemoveFirst VALID
+asg RemoveAll VALID
+asg RemoveAfterFirst VALID
+asg RemoveBeforeFirst VALID
+asg RemovePosition VALID
+asg RemoveUncommon VALID
+asg AssignCount VALID
+asg Equals INVALID
+asg EqualTo INVALID
+cmp EqualTo VALID
+cmp NotEqualTo VALID
+cmp GreaterThan VALID
+cmp LessThan VALID
+cmp GreaterThanOrEqualTo VALID
+cmp LessThanOrEqualTo VALID
+cmp StartsWith VALID
+cmp EndsWith VALID
+cmp Contains VALID
+cmp IsNull VALID
+cmp IsChanged OTHER: Failed to validate the deployment (0Afi80000021pFRCAY). Due To:
+Error in P67_OpProbe - R (Decision Outcome) - You can use the Is changed operator only in a flow that’s triggered to run when a record i
+cmp WasSet VALID
+cmp WasSelected VALID
+cmp WasVisited VALID
+cmp In VALID
+cmp NotIn VALID
+cmp IsBlank VALID
+cmp IsEmpty VALID
+cmp Assign INVALID
