@@ -58,6 +58,10 @@ export interface Field {
   autoNumber?: boolean;
   compoundFieldName?: string | null;
   defaultValue?: unknown;
+  /** A formula field (describe's calculated). */
+  calculated?: boolean;
+  /** The source of a default-value formula (Plan 64). */
+  defaultValueFormula?: string | null;
   nameField?: boolean;
 }
 export interface Description {

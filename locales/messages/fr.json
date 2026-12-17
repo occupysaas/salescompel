@@ -115,6 +115,7 @@
   "field.storedHeading": "Non actif dans SalesCompel",
   "field.storedHint": "Enregistrés à partir d'une définition que SalesCompel ne peut pas encore exécuter. Ces champs ne sont ni affichés, ni calculés, ni enregistrés.",
   "field.calculating": "Calcul en cours",
+  "field.opensInNewTab": "(s’ouvre dans un nouvel onglet)",
   "field.timeZone": "Les dates et heures sont affichées dans le fuseau horaire de votre navigateur.",
   "field.lookupManual": "ID d'enregistrement",
   "field.invalidNumber": "Saisissez un nombre composé de chiffres et d'un point décimal facultatif.",
