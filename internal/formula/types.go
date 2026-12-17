@@ -15,6 +15,8 @@ const (
 	TDateTime
 	TPicklist
 	TAny
+	// TUnsupported marks flow resources without a scalar formula representation.
+	TUnsupported
 )
 
 func (t Type) String() string {
@@ -61,9 +63,11 @@ const (
 	// ContextDefault checks a default-value formula: it reads no field of the
 	// record, which does not exist yet.
 	ContextDefault
+	ContextFlow
 )
 
 type Options struct {
+	Params  map[string]Type
 	Context Context
 	Type    Type
 	Scale   int
@@ -90,6 +94,8 @@ type Checked struct {
 	// or the tenant, not only on the row. A user global needs
 	// TableResolver.BindUser.
 	ReadsUser bool
+	params    []param
+	flow      bool
 	root      *typedNode
 	blanks    Blanks
 }
@@ -101,6 +107,7 @@ type LookupRead struct {
 }
 
 type typedNode struct {
+	paramIndex int
 	node       Node
 	typ        Type
 	children   []*typedNode

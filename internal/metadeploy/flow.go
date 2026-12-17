@@ -109,7 +109,7 @@ func warning(c mdapi.Component, text string) mdapi.DeployMessage {
 
 // activation decides a request to activate version n. A refusal is a Warning:
 // the component is still stored and the deploy succeeds (Q66-03).
-func activation(c mdapi.Component, name string, st *flowState, n int) ([]mdapi.DeployMessage, bool) {
+func (s *Snapshot) activation(c mdapi.Component, name string, st *flowState, n int) ([]mdapi.DeployMessage, bool) {
 	if st.active == n {
 		return nil, false
 	}
@@ -117,7 +117,7 @@ func activation(c mdapi.Component, name string, st *flowState, n int) ([]mdapi.D
 	if !ok {
 		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Flow %s: no such version %d; the active version is unchanged.", name, n))}, false
 	}
-	r := flow.Check(content)
+	_, r := flow.Compile(&s.Snapshot, content)
 	if !r.Supported {
 		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false
 	}
@@ -199,7 +199,7 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	if !s.flowDefinitions[strings.ToLower(base)] {
 		if p, err := flow.Parse(content); err == nil && p.Status == "Active" {
 			var w []mdapi.DeployMessage
-			w, activate = activation(c, base, st, n)
+			w, activate = s.activation(c, base, st, n)
 			ms = append(ms, w...)
 		}
 	}
@@ -253,7 +253,7 @@ func flowDefinition(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdap
 	} else {
 		var w []mdapi.DeployMessage
 		n = *d.ActiveVersionNumber
-		w, activate = activation(c, c.FullName, st, n)
+		w, activate = s.activation(c, c.FullName, st, n)
 		ms = append(ms, w...)
 	}
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {

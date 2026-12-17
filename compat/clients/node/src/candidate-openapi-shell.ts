@@ -165,6 +165,8 @@ export function operationPolicy(
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
     if (source !== "candidate") throw 0;
+  } else if (path.startsWith("/services/data/v65.0/actions/custom")) {
+    if (source !== "docs/compat/plan-67-flow-runtime.md") throw 0;
   } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Quote(?:LineItem)?(?:\/describe|\/\{recordId\})?$/.test(
       path,

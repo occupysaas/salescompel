@@ -292,3 +292,19 @@ func TestMasterQueueDiscardsRolledBackSavepoint(t *testing.T) {
 	})
 	expectMasterRule(t, err, m, 2)
 }
+
+// A batch saved for several callers (flow interviews) attributes each queued master to its row's owner.
+func TestBatchOwnersAttributeMasters(t *testing.T) {
+	r, m := masterFixture(t)
+	other := r.create("Rm__c", map[string]any{"Name": "other"})
+	r.installRule("Rm__c", "Limit", "Total__c > 100", true, false)
+	err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
+		ctx, a := tx.Automation(ctx)
+		results, err := a.SaveBatch(WithBatchOwners(ctx, []int{4, 7}), ModeSystem, "Rd__c", []BatchRow{{Data: detailAmount(other, "50")}, {Data: detailAmount(m, "150")}})
+		if err == nil && (results[0].Err != nil || results[1].Err != nil) {
+			t.Fatal(results)
+		}
+		return err
+	})
+	expectMasterRule(t, err, m, 7)
+}

@@ -162,12 +162,21 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (G62-02, G62-03, [record](compat/plan-62-validation-rules.md)).
 - Metadata API deploys and saves on the Validation Rules Setup page need the
   metadata worker running ([Deployment](deployment.md#metadata-worker)).
-- Flows deploy and retrieve with numbered versions, but no version is ever
-  active: a declared-active flow is stored inactive and its deploy carries
-  a Warning. Retrieve returns the deployed files unchanged, so they may
-  still say `Active`; Setup → Flows, `FlowDefinitionView` and
-  `FlowVersionView` show the real state. The Tooling API flow objects
-  aren't served (G6, [record](compat/plan-66-flow-storage-activation.md)).
+- Flows deploy and retrieve with numbered versions. An active autolaunched
+  flow runs through the actions API: `GET /actions/custom/flow` lists the
+  active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
+  invokes it with up to 2,000 inputs per call. Assignments, decisions,
+  loops, formulas and text templates, Get, Create, Update and Delete
+  Records, fault connectors and partial success work. Record-triggered,
+  screen and scheduled flows, subflows, actions and Apex don't run, and
+  activating one that uses them is refused: it stays inactive and its deploy
+  carries a Warning. All inputs of a call share one transaction and the
+  governor limits of Plan 65; a step guard stands in for the CPU limit and a
+  heap guard for the 215 MB per interview. Retrieve returns the deployed
+  files unchanged, so they may still say `Active`; Setup → Flows,
+  `FlowDefinitionView` and `FlowVersionView` show the real state. The Tooling
+  API flow objects aren't served (G6, [record](compat/plan-66-flow-storage-activation.md);
+  gaps G67-01 to G67-25, [record](compat/plan-67-flow-runtime.md)).
 
 ### Migration
 
@@ -203,12 +212,14 @@ restrictions are the exception, and the first item below.
   processes, approval processes, assignment rules, and duplicate and
   matching rules (see above).
 - **Flows:** every deployed `Flow` version and `FlowDefinition` file is
-  kept, listed in Setup → Flows and in the read-only `FlowDefinitionView`
-  and `FlowVersionView`, but nothing runs and nothing activates until the
-  flow runtime (Plan 67). The dry run names, for each flow, the parts that
-  can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
+  kept and listed in Setup → Flows and in the read-only `FlowDefinitionView`
+  and `FlowVersionView`. Active autolaunched flows run through the actions
+  API; record-triggered, screen and scheduled flows, subflows, actions and
+  Apex don't run (see above). The dry run names, for each flow, the parts
+  that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
-  [record](compat/plan-66-flow-storage-activation.md)).
+  [record](compat/plan-66-flow-storage-activation.md),
+  [Plan 67](compat/plan-67-flow-runtime.md)).
 - **Formula fields**
   ([`formula-not-live`](migration/dry-run-codes.md#formula-not-live)),
   roll-ups SalesCompel doesn't calculate (G63-03, G63-04, G63-09, G63-23,

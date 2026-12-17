@@ -8,12 +8,16 @@ var funcContexts = map[string][]Context{
 	"REGEX":   {ContextValidation, ContextDefault},
 	"IMAGE":   {ContextField},
 	"VLOOKUP": {ContextValidation},
+	// A flow formula is evaluated with no tenant bound (EvalParams), so a
+	// rate would read 1 even in a multi-currency tenant.
+	"CURRENCYRATE": {ContextField, ContextValidation, ContextDefault},
 }
 
 var contextNames = map[Context]string{
 	ContextField:      "formula fields",
 	ContextValidation: "validation rules",
 	ContextDefault:    "default values",
+	ContextFlow:       "flows",
 }
 
 // availableIn reports whether the function name may be called in ctx.

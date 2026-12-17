@@ -59,8 +59,8 @@ test('flows page journey en_US', async ({ page, request, users }) => {
     // Real status Inactive; the file's own <status> shown as declared.
     await expect(fact(version, text['setup.flows.status'])).toHaveText(text['setup.flows.inactive']);
     await expect(fact(version, text['setup.flows.declared'])).toHaveText('Active');
-    // Two reasons while the runtime supports nothing: the flow's type and its start element.
-    const reason = fill('setup.flows.cannotActivate', { count: 2 });
+    // One reason: the screen, which no runtime runs yet (the flow is autolaunched and its start is supported).
+    const reason = fill('setup.flows.cannotActivate', { count: 1 });
     const activate = version.getByRole('button', { name: fill('setup.flows.activate', { number: 1 }), exact: true });
     await expect(activate).toBeDisabled();
     await expect(activate).toHaveAccessibleDescription(reason);

@@ -7,6 +7,7 @@ import (
 )
 
 type lexer struct {
+	flow bool
 	rest string
 	pos  Pos
 }
@@ -51,6 +52,8 @@ func (l *lexer) next() token {
 	}
 	r := l.take()
 	switch {
+	case l.flow && r == '{' && l.peek() == '!':
+		return l.mergeToken(pos)
 	case r == '$':
 		return token{globalReference, "$", pos}
 	case nameStart(r):

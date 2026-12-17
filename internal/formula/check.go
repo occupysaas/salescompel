@@ -2,6 +2,7 @@ package formula
 
 import (
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"salescompel/internal/metadata"
@@ -38,8 +39,11 @@ func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem 
 }
 func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checked, []Problem) {
 	c := checker{snap: snap, opts: opts, spans: map[string]bool{}}
-	if obj, err := snap.Object(object); err == nil {
-		object = obj.Name
+	c.out.flow = opts.Context == ContextFlow
+	if !c.out.flow {
+		if obj, err := snap.Object(object); err == nil {
+			object = obj.Name
+		}
 	}
 	root, size := c.source(object, nil, Definition{src, opts.Type, opts.Scale, opts.Blanks}, 0)
 	if c.problem != nil {
@@ -79,7 +83,7 @@ func (c *checker) source(object string, path []metadata.Field, d Definition, dep
 		return nil, 0
 	}
 	// Keep token positions for individual path components (including trivia between them).
-	l := lexer{d.Source, Pos{1, 1}}
+	l := lexer{rest: d.Source, pos: Pos{1, 1}, flow: c.out.flow}
 	offset := 0
 	for {
 		before := l.rest
@@ -95,7 +99,7 @@ func (c *checker) source(object string, path []metadata.Field, d Definition, dep
 		f.tokens = append(f.tokens, tok)
 		f.ends = append(f.ends, offset)
 	}
-	n, p := Parse(d.Source)
+	n, p := parse(d.Source, c.out.flow)
 	if len(p) > 0 {
 		c.problem = &p[0]
 		return nil, 0
@@ -137,9 +141,21 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 		t.typ = TBool
 	case *Null:
 		t.typ = TAny
+	case *mergeField:
+		f.bindParam(x, t)
 	case *Ref:
+		if f.out.flow {
+			f.fail(x.Pos(), CodeSyntax, "Flow reference %s requires merge syntax", strings.Join(x.Parts, "."))
+			return nil
+		}
 		f.bind(x, t, depth, pick)
 	case *Global:
+		if f.out.flow {
+			// A flow reads globals as merge fields ({!$User.Id}), which bind
+			// as flow parameters; a bare global has no bound user here.
+			f.fail(x.Pos(), CodeSyntax, "Flow reference $%s requires merge syntax", strings.Join(x.Parts, "."))
+			return nil
+		}
 		f.global(x, t, pick)
 	case *Call:
 		f.call(x, t, depth, pick)

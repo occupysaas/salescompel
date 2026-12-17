@@ -30,6 +30,8 @@
     <recordUpdates>
         <name>Mark_Hot</name>
         <label>Mark Hot</label>
+        <object>Lead</object>
+        <inputAssignments><field>Rating</field><value><stringValue>Hot</stringValue></value></inputAssignments>
     </recordUpdates>
     <status>Active</status>
 </Flow>

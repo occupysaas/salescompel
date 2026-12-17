@@ -9,6 +9,7 @@ import (
 
 func TestActivateRefused(t *testing.T) {
 	tx, ctx := ownerTx(t), t.Context()
+	recordCatalog(t, tx)
 	if _, _, err := AddVersion(ctx, tx, "Watch", fixture(t), "005u1"); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +36,7 @@ func TestActivateSupported(t *testing.T) {
 	registerForTest(t, "variables", "start", "decisions", "recordUpdates")
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
 	tx, ctx := ownerTx(t), t.Context()
+	recordCatalog(t, tx)
 	for _, b := range [][]byte{fixture(t), append(fixture(t), '\n')} {
 		if _, _, err := AddVersion(ctx, tx, "Watch", b, "005u1"); err != nil {
 			t.Fatal(err)

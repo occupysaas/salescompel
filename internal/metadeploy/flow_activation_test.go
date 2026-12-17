@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,7 +50,7 @@ func TestFlowActivationJobRefused(t *testing.T) {
 	f.twoFlowVersions()
 	before := f.revision()
 	r := f.runFlowJob("X", 1)
-	if r.Outcome != FlowRefused || r.Report.Supported || len(r.Report.Reasons) != 2 {
+	if r.Outcome != FlowRefused || r.Report.Supported || len(r.Report.Reasons) != 3 {
 		t.Fatal(r)
 	}
 	if f.activeVersion("X") != 0 || f.revision() != before {
@@ -60,12 +61,7 @@ func TestFlowActivationJobRefused(t *testing.T) {
 func TestFlowActivationJobActivates(t *testing.T) {
 	f := setup(t)
 	f.twoFlowVersions()
-	flow.Register("recordUpdates")
-	flow.RegisterType("AutoLaunchedFlow", "")
-	t.Cleanup(func() {
-		flow.Unregister("recordUpdates")
-		flow.UnregisterType("AutoLaunchedFlow", "")
-	})
+	registerFlowUpdate(t)
 	before := f.revision()
 	r := f.runFlowJob("x", 2)
 	if r.Outcome != FlowActivated || !r.Report.Supported || r.Report.Reasons == nil || len(r.Report.Reasons) != 0 {
@@ -233,5 +229,29 @@ func TestFlowActivationNegativeVersion(t *testing.T) {
 	}
 	if f.activeVersion("X") != 1 {
 		t.Fatal("a negative version deactivated the flow")
+	}
+}
+
+func registerFlowUpdate(t *testing.T) {
+	flow.Register("start")
+	t.Cleanup(func() { flow.Unregister("start") })
+	flow.Register("recordUpdates")
+	flow.RegisterType("AutoLaunchedFlow", "")
+	t.Cleanup(func() {
+		flow.Unregister("recordUpdates")
+		flow.UnregisterType("AutoLaunchedFlow", "")
+	})
+}
+
+func TestDeployActiveFlowMissingField(t *testing.T) {
+	registerFlowUpdate(t)
+	f := setup(t)
+	content := strings.Replace(flowFile("one", "Active"), "Description", "NoSuch__c", 1)
+	r := f.flowFiles(map[string]string{"flows/X.flow": content})
+	if w := problems(messages(r, "Flow", "X"), "Warning"); len(w) != 1 || !strings.Contains(w[0], "Account.NoSuch__c") {
+		t.Fatal(w)
+	}
+	if f.versions("X") != "1:one" || f.activeVersion("X") != 0 {
+		t.Fatal(f.versions("X"), f.activeVersion("X"))
 	}
 }

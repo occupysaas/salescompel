@@ -17,7 +17,10 @@ type parser struct {
 }
 
 func Parse(src string) (Node, []Problem) {
-	p := parser{lex: lexer{src, Pos{1, 1}}}
+	return parse(src, false)
+}
+func parse(src string, flow bool) (Node, []Problem) {
+	p := parser{lex: lexer{rest: src, pos: Pos{1, 1}, flow: flow}}
 	p.advance()
 	n := p.expr(1, 0)
 	if len(p.problems) == 0 && p.tok.kind != end {
@@ -85,6 +88,9 @@ func (p *parser) primary(depth int) Node {
 	t := p.tok
 	loc := location{t.pos}
 	switch t.kind {
+	case mergeReference:
+		p.advance()
+		return &mergeField{loc, t.text}
 	case number:
 		p.advance()
 		return &Number{loc, t.text}

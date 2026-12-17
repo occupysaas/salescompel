@@ -54,6 +54,8 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		v = r.Arg(x.Value) + "::boolean"
 	case *Null:
 		v = r.Arg(nil) + "::" + scalarTypes[typ]
+	case *mergeField:
+		v = fmt.Sprintf("flow_row.p%d", n.paramIndex)
 	case *Ref:
 		col, err := r.Column(n.ref.Path, n.ref.Field)
 		if err != nil {

@@ -86,14 +86,21 @@ new-record form; formulas read `$User`, `$Profile`, `$UserRole`,
 `HYPERLINK`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE` work.
 [Decisions, gaps and deviations](../compat/plan-64-formula-functions-defaults.md).
 
-Plan 66 (flow storage, versions and activation, independent in track G) is
-implemented on branch `plan-66-flow-storage-activation` and awaits review.
-Flows deploy and retrieve with numbered versions and show their real,
-inactive state in Setup → Flows, `FlowDefinitionView`, `FlowVersionView`
-and the dry run. It frees nothing until it merges: Plan 67
-([#115](https://github.com/occupysaas/salescompel/issues/115)) needs it to
-merge and [#114](https://github.com/occupysaas/salescompel/issues/114) to
-close. [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+Plan 67 (flow runtime core, track G) merged on 2026-12-17
+([#153](https://github.com/occupysaas/salescompel/pull/153), closing
+[#115](https://github.com/occupysaas/salescompel/issues/115)). Active
+autolaunched flows run through the actions API. Plans 68
+([#116](https://github.com/occupysaas/salescompel/issues/116)) and 72
+([#120](https://github.com/occupysaas/salescompel/issues/120)) are now
+unblocked. [Decisions, gaps and operator
+guide](../compat/plan-67-flow-runtime.md).
+
+Plan 66 (flow storage, versions and activation, independent in track G)
+merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
+[#114](https://github.com/occupysaas/salescompel/issues/114)). Flows deploy
+and retrieve with numbered versions and show their real state in Setup →
+Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
+[Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of

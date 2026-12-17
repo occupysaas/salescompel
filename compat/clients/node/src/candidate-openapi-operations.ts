@@ -418,6 +418,20 @@ export const candidateOperations: readonly (readonly [
   [base + "/query", "get", "candidateQuery", ["200"]],
   [base + "/query/{locator}", "get", "candidateQueryMore", ["200"]],
   [base + "/openapi.yaml", "get", "candidateOpenAPI", ["200"]],
+  [base + "/actions/custom", "get", "candidateActionsCustom", ["200"]],
+  [base + "/actions/custom/flow", "get", "candidateFlowActions", ["200"]],
+  [
+    base + "/actions/custom/flow/{name}",
+    "get",
+    "candidateDescribeFlowAction",
+    ["200"],
+  ],
+  [
+    base + "/actions/custom/flow/{name}",
+    "post",
+    "candidateInvokeFlowAction",
+    ["200"],
+  ],
   [base + "/actions", "get", "candidateActionsIndex", ["200"]],
   [base + "/actions/standard", "get", "candidateActionsStandard", ["200"]],
   [

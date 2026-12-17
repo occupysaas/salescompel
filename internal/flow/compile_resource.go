@@ -1,0 +1,204 @@
+package flow
+
+import (
+	"salescompel/internal/fieldtype"
+	"salescompel/internal/flow/value"
+	"salescompel/internal/metadata"
+	"strconv"
+	"strings"
+)
+
+var dataTypes = map[string]value.Kind{"String": value.KString, "Number": value.KNumber, "Currency": value.KCurrency, "Boolean": value.KBoolean, "Date": value.KDate, "DateTime": value.KDateTime, "Picklist": value.KPicklist, "Multipicklist": value.KMultipicklist, "SObject": value.KRecord}
+var globals = map[string]value.Kind{"CurrentDate": value.KDate, "CurrentDateTime": value.KDateTime, "InterviewStartTime": value.KDateTime, "InterviewGuid": value.KString, "FaultMessage": value.KString}
+
+func (c *compiler) resource(e *xmlOption, r *Resource) {
+	if r.Kind != TextTemplate {
+		if _, ok := dataTypes[e.field("dataType")]; !ok {
+			c.unsupported(e.at("dataType"), e.field("dataType"))
+		}
+	}
+	for _, ch := range e.Children {
+		k := ch.XMLName.Local
+		s := strings.TrimSpace(ch.Text)
+		switch k {
+		case "objectType":
+			if r.Type.Kind != value.KRecord {
+				c.unsupported(ch, k)
+			} else if c.snap != nil {
+				if _, err := c.snap.Object(s); err != nil {
+					c.invalid(ch, s)
+				}
+			}
+		case "scale":
+			if n, err := strconv.Atoi(s); err != nil || n < 0 || n > 18 {
+				c.unsupported(ch, s)
+			}
+		case "isCollection", "isInput", "isOutput", "isViewedAsPlainText":
+			if s != "true" && s != "false" {
+				c.unsupported(ch, s)
+			}
+		case "text":
+			r.Template = c.parts(ch)
+		case "expression":
+			f := &FormulaRef{Source: ch.Text, Type: r.Type}
+			r.Formula = f
+			if c.snap != nil {
+				c.checkFormula(ch, f)
+				break
+			}
+			for _, p := range c.parts(ch) {
+				if p.Ref != "" {
+					f.Refs = append(f.Refs, p.Ref)
+				}
+			}
+		case "value":
+			operand, t := c.operand(ch)
+			r.Default = &operand
+			if t != nil && !r.Type.CanAssign("Assign", *t) {
+				c.unsupported(ch, "default value type")
+			}
+		}
+	}
+	if r.Type.Kind == value.KRecord && r.Type.Object == "" {
+		c.invalid(e, "objectType")
+	}
+	if r.Kind == Formula && r.Formula == nil {
+		c.unsupported(e, "missing expression")
+	}
+}
+func (e *xmlOption) at(k string) *xmlOption {
+	if ch := e.child(k); ch != nil {
+		return ch
+	}
+	return e
+}
+func (c *compiler) parts(e *xmlOption) []Part {
+	var parts []Part
+	s := e.Text
+	for len(s) > 0 {
+		before, tail, found := strings.Cut(s, "{!")
+		if before != "" {
+			parts = append(parts, Part{Text: before})
+		}
+		if !found {
+			break
+		}
+		ref, after, closed := strings.Cut(tail, "}")
+		if !closed {
+			c.invalid(e, "{!"+tail)
+			break
+		}
+		ref = strings.TrimSpace(ref)
+		c.reference(e, ref, false)
+		parts = append(parts, Part{Ref: ref})
+		s = after
+	}
+	return parts
+}
+func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
+	base, field, qualified := strings.Cut(ref, ".")
+	if base == "$Flow" {
+		kind, ok := globals[field]
+		if !ok || write {
+			c.unsupported(at, ref)
+			return nil
+		}
+		return &value.Type{Kind: kind}
+	}
+	if strings.HasPrefix(base, "$") {
+		c.unsupported(at, ref)
+		return nil
+	}
+	if c.unregistered(base) {
+		return nil
+	}
+	r := c.g.Resources[base]
+	if r == nil {
+		c.invalid(at, ref)
+		return nil
+	}
+	if write && r.Kind != Variable {
+		c.unsupported(at, ref)
+		return nil
+	}
+	if resourceKind(c.element.XMLName.Local) {
+		owner := c.element.field("name")
+		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+	}
+	if !qualified {
+		return &r.Type
+	}
+	if strings.Contains(field, ".") {
+		c.unsupported(at, ref)
+		return nil
+	}
+	if field == "" || r.Type.Kind != value.KRecord || r.Type.Collection {
+		c.invalid(at, ref)
+		return nil
+	}
+	if c.snap == nil {
+		return nil
+	}
+	f, err := c.snap.Field(r.Type.Object, field)
+	if err != nil {
+		c.invalid(at, ref)
+		return nil
+	}
+	if c.g.Fields == nil {
+		c.g.Fields = map[string]metadata.Field{}
+	}
+	c.g.Fields[ref] = f
+	typ := value.FieldType(f)
+	return &typ
+}
+func (c *compiler) operand(e *xmlOption) (Operand, *value.Type) {
+	if len(e.Children) != 1 {
+		c.unsupported(e, "value must contain one operand")
+		return Operand{}, nil
+	}
+	ch := e.Children[0]
+	s := strings.TrimSpace(ch.Text)
+	var v value.Value
+	var kind value.Kind
+	switch ch.XMLName.Local {
+	case "elementReference":
+		return Operand{Ref: s}, c.reference(ch, s, false)
+	case "stringValue":
+		v = value.Text(ch.Text)
+		c.parts(ch)
+	case "numberValue":
+		var ok bool
+		v, ok = value.ParseNumber(s)
+		if !ok {
+			c.unsupported(ch, s)
+			return Operand{}, nil
+		}
+		kind = value.KNumber
+	case "booleanValue":
+		if s != "true" && s != "false" {
+			c.unsupported(ch, s)
+			return Operand{}, nil
+		}
+		v = value.Bool(s == "true")
+		kind = value.KBoolean
+	case "dateValue":
+		d, err := fieldtype.ParseDate(s)
+		if err != nil {
+			c.unsupported(ch, s)
+			return Operand{}, nil
+		}
+		v = value.Date(d)
+		kind = value.KDate
+	case "dateTimeValue":
+		d, err := fieldtype.ParseDateTime(s)
+		if err != nil {
+			c.unsupported(ch, s)
+			return Operand{}, nil
+		}
+		v = value.DateTime(d)
+		kind = value.KDateTime
+	default:
+		return Operand{}, nil // schema reports the unknown child
+	}
+	return Operand{Literal: &v}, &value.Type{Kind: kind}
+}

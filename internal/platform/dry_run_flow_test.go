@@ -43,7 +43,7 @@ func TestDryRunFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"Flow":           dryrun.Codes["flow-inactive"] + " It can't run: processType AutoLaunchedFlow, recordUpdates U.",
+		"Flow":           dryrun.Codes["flow-inactive"] + " It can't run: start, recordUpdates U.",
 		"FlowDefinition": dryrun.Codes["flow-inactive"],
 	}
 	for _, it := range rep.Items {
