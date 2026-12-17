@@ -1,6 +1,8 @@
 # Plan 64 — Default-value formulas, globals and remaining functions: compatibility record
 
-Status: 2026-12-16, Task 1. Design in the
+Status: 2026-12-17, final. All 12 tasks of the plan are done. Task 1 wrote
+S1–S11, D64-01…20 and G64-01…18; Tasks 2–11 built the feature; Task 12 added
+G64-19, the deviations, the operator guide and the evidence. Design in the
 [spec](../superpowers/specs/2026-12-16-plan-64-formula-functions-defaults-design.md), tasks
 in the [plan](../superpowers/plans/2026-12-16-plan-64-formula-functions-defaults.md).
 Builds on Plan 60 ([record](plan-60-formula-engine.md)) and Plan 61 ([record](plan-61-formula-fields.md)).
@@ -32,19 +34,19 @@ no access to the reference org (G61-01).
 
 | ID | Question | Decision | Basis |
 |---|---|---|---|
-| D64-01 | Contexts | A third context for default values beside formula fields and validation rules. REGEX: not in formula fields. IMAGE: formula fields only. VLOOKUP: validation rules only. INCLUDES, HYPERLINK and CURRENCYRATE: everywhere. A call elsewhere fails with `unsupported-function` and a message naming the context. | documented for REGEX, IMAGE, VLOOKUP (S1, S2, S5); the other cells assumed (G64-11) |
+| D64-01 | Contexts | A third context for default values beside formula fields and validation rules. REGEX: not in formula fields. IMAGE: formula fields only. VLOOKUP: validation rules only. INCLUDES, HYPERLINK and CURRENCYRATE: everywhere. A call elsewhere fails with `function-context` and a message naming the context, and the save is refused. A formula field read by another formula is checked as a formula field, the context it was saved in. | documented for REGEX, IMAGE, VLOOKUP (S1, S2, S5); the other cells assumed (G64-11) |
 | D64-02 | Field references in a default | Refused: "Default values can't reference fields of the record". | documented (S8) |
 | D64-03 | `$User`, `$Profile`, `$UserRole`, `$Organization` | Any stored field of the catalog's User, Profile, UserRole or Organization object, read for the running user and the tenant without field permissions or sharing. A user without a role reads blank `$UserRole` fields. A relationship path below a global is refused. | documented (S10) for the globals; the blank role and the refusal assumed (G64-13) |
 | D64-04 | `$System.OriginDateTime` | The DateTime 1900-01-01 00:00:00 UTC. | documented (S10) |
 | D64-05 | A formula field that reads `$User` | Each reader sees their own value. | documented (S10: `$User` is the running user) |
 | D64-06 | INCLUDES | True when the semicolon-separated value holds the literal exactly; the first argument a multi-select picklist (or its PRIORVALUE in a validation rule). | documented (S3) |
 | D64-07 | REGEX | Whole-text match; blank text false; the pattern a literal, checked at save. Constructs whose meaning differs between Java and PostgreSQL are refused with a message, and patterns are bounded in length, nesting and repetition. | documented (S2) for the match; the subset and bounds assumed (G64-02) |
-| D64-08 | HYPERLINK | Returns text `<a href="URL" target="TARGET">NAME</a>`, URL and NAME HTML-escaped, TARGET `_blank` when omitted. A `javascript:` URL is a runtime error. The app shows a link for http, https, mailto and relative URLs only. | documented (S4) for no JavaScript; the format assumed (G64-03) |
-| D64-09 | IMAGE | Returns text `<img src="URL" alt="ALT" height="H" width="W" border="0"/>`, height and width omitted when not given. The app shows an image for http, https and relative URLs only. | documented (S5) for the context; the format assumed (G64-03) |
+| D64-08 | HYPERLINK | Returns text `<a href="URL" target="TARGET">NAME</a>`, URL and NAME HTML-escaped, TARGET `_blank` when omitted. A `javascript:` URL is a runtime error. The app shows a link for http, https, mailto and relative URLs only, and only for a field whose formula's top-level call is HYPERLINK; a target other than `_blank`, `_self`, `_parent` or `_top` opens a new tab. | documented (S4) for no JavaScript; the format assumed (G64-03) |
+| D64-09 | IMAGE | Returns text `<img src="URL" alt="ALT" height="H" width="W" border="0"/>`, height and width omitted when not given. The app shows an image for http, https and relative URLs only, and only for a field whose formula's top-level call is IMAGE. | documented (S5) for the context; the format assumed (G64-03) |
 | D64-10 | VLOOKUP | The first matching record by Id, read without sharing, within the tenant; no match or a blank value reads blank. The returned field is one of S1's types and has a stored value (no formula field). The rule's two `$ObjectType` fields count as references, so deleting either field or the object is refused while a rule names them. The dry run skips such a rule, as one that reads a global. | documented (S1) for the contexts, the types, "first record" and deletion; the order assumed (G64-05); the comparison and currency assumed (G64-18) |
 | D64-11 | CURRENCYRATE | The stored conversion rate; an unknown code 1.0; every code 1.0 in a single-currency org. | documented (S6) for unknown codes; inactive codes keep their rate, assumed (G64-09) |
 | D64-12 | Default types | Checkbox (true/false), Currency, Date, DateTime, Email, Number, Percent, Phone, Picklist, Text, TextArea, URL. | documented (S9) for Checkbox; Time out (G64-14) |
-| D64-13 | Storage | The field definition's optional `defaultValueFormula`; no migration. A deploy's `defaultValue` is a formula on every type but Checkbox; retrieve returns it. Forward-only: an older server can't read a definition that carries it. | design |
+| D64-13 | Storage | The field definition's optional `defaultValueFormula`; no migration. A deploy's `defaultValue` is a formula on every type that takes one (D64-12); retrieve returns it. On other types it stays a plain default, as before this plan. Forward-only: an older server can't read a definition that carries it. | design |
 | D64-14 | When | On create, for fields the request does not name. A request that sends the field, null included, keeps what it sent. Never on update. | documented (S9) for create only; explicit null assumed (G64-06) |
 | D64-15 | Where | Every create path (REST, Collections, Composite, Bulk, the app). Not setup objects, system writes or the data load. | documented (S9: lead conversion runs none) for the load by analogy; assumed (G64-15) |
 | D64-16 | Field-level security | A hidden field is still available to the formula, and the target field is set even when the user can't edit it. | documented (S9) for hidden fields; the target assumed (G64-07) |
@@ -75,6 +77,88 @@ no access to the reference org (G61-01).
 | G64-16 | `$Setup` and `$Label`: custom settings and custom labels are stored only as XML. | Plans that store them. |
 | G64-17 | `$Permission`, `$Api` and `$ObjectType` outside VLOOKUP. | Later plans. |
 | G64-18 | VLOOKUP compares Name exactly (case and spaces count), and refuses a currency roll-up in a multi-currency tenant, as a parent's currency field is refused. | An org run. |
+| G64-19 | The dry run tests a validation rule against the raw CSV cell (`ruleCell` in `internal/dryrun/validation.go`). The value check trims each part of a multi-select cell, so `A; B` passes it, but the rule then reads `A; B` as is: `INCLUDES(ms, "B")` sees ` B` and is false. A write stores the canonical `A;B`, where it is true. The dry run can report a rejected row the load would not, or miss one. | Canonicalise a multi-select cell in the dry run as the write path does (a later fix). |
+
+## Deviations from the plan and the spec
+
+1. **Property name.** The spec named the stored property `defaultFormula`.
+   The definition and describe share `defaultValueFormula` instead, as
+   `calculatedFormula` serves both (D61-03). A definition without the key
+   reads as before, so no migration runs (D64-13). The `salescompel schema`
+   input keeps `defaultFormula` and `--default-formula`.
+2. **Compiled per tenant, not stored compiled.** The catalog keeps only the
+   formula's source. The create path compiles each object's defaults once
+   per request and caches the result per tenant; the catalog check keeps
+   only the reason a default stays stored.
+3. **The tenant comes from the snapshot.** A default has no row, so
+   `CURRENCYRATE`, `VLOOKUP` and the globals filter on the snapshot's
+   tenant, bound as an argument, not on a row's `tenant_id`. Only the
+   running user is a new input.
+4. **REGEX is bounded at save, not by a timeout.** The spec's risk section
+   relied on the statement timeout. Instead a pattern is refused at save
+   when it is longer than 1,000 characters, nests groups more than 20 deep,
+   repeats a repeated part (`(a+)+`), counts more than 255 (PostgreSQL's
+   limit, not the plan's 1,000), or expands past 4,000 characters (D64-07,
+   G64-02).
+5. **Deploy reads `defaultValue` as a formula on every type that takes one**
+   (D64-12), not on every type but Checkbox. A Checkbox's or multi-select
+   picklist's `defaultValue` stays a plain default, as before this plan. A
+   picklist's value-list default stays on its value set, so an existing
+   picklist deploy keeps working. On an existing standard field, or one
+   records can't set on create, a `defaultValue` is not applied and the
+   deploy reports an Info message instead of failing. Redeploying an
+   existing field of another type (for example Long Text Area) with a
+   `defaultValue` fails, as creating one does.
+6. **The link and image component** lives in `web/src/records/`, beside the
+   value renderer, with its parsing in a plain `.ts` module that the Node
+   test runner covers.
+7. **Context refusals use `function-context`.** The plan named
+   `unsupported-function` for a function called outside its contexts. That
+   code marks a feature a later plan adds, so the formula would be stored
+   and not applied. `function-context` is used instead, so the save is
+   refused: the documentation refuses these contexts for good (D64-01).
+
+## Operator guide
+
+- A default is deployed as a CustomField's `defaultValue`, which holds a
+  formula on every type but Checkbox; retrieve returns it. `salescompel
+  schema field create --default-formula` sets one too. A redeploy that changes or
+  drops `defaultValue` changes or drops the default.
+- A default with a syntax or type error fails its component. One refused
+  only for a feature a later plan adds is stored with an Info message
+  that says it is not applied and why, and the dry run reports it as `formula-not-live`.
+  A function the context refuses (D64-01) fails the component.
+- In the dry run, `CURRENCYRATE` reads the conversion rates of the dry-run
+  database's tenant, as it reads the stored rates on a live server (D64-11).
+- `GET /services/data/v65.0/candidate/sobjects/{object}/defaultValues`
+  returns the caller's evaluated defaults for the fields they can read. It
+  needs create permission on the object. A field whose formula gives blank
+  or an error is left out.
+- Defaults apply on create only, for fields the request does not name. The
+  data load, setup objects, system writes and lead conversion apply none.
+- **Forward-only.** An older server can't read a field definition that
+  carries `defaultValueFormula`. Don't roll back past this plan once a
+  default is stored.
+
+## Evidence
+
+Go tests unless marked. Commits on branch `plan-64-formula-functions-defaults`.
+
+| Task | Commit | Tests |
+|---|---|---|
+| 1 Record and OpenSpec change | `689ab928`, `3ecbc103` | none (docs) |
+| 2 Globals, default context, function contexts | `10c1b2ce` | `internal/formula`: `TestParseGlobalReferences`, `TestGlobalRefusals`, `TestGlobalTypesAndReads`, `TestDefaultContextRefusesFields`, `TestGlobalUnboundUser`, `TestGlobalEvalSeeded`, `TestGlobalEvalOtherTenant`, `TestFunctionContexts`; `internal/dryrun`: `TestDryRunGlobalRuleSkipped`; `internal/platform`: `TestFormulaFieldGlobalsRead`; `internal/metadeploy`: `TestDeployGlobalUserLive` |
+| 3 INCLUDES, REGEX, HYPERLINK, IMAGE, CURRENCYRATE | `36fdfc1d` | `internal/formula`: `TestIncludesCheck`, `TestIncludesStoredRows`, `TestIncludesEval`, `TestMoreFunctionChecks`, `TestMoreFunctionsSQL`, `TestMarkupEval`, `TestCurrencyRateEval`, `TestRegexRefusals`, `TestRegexAccepted`, `TestRegexBounds`, `TestRegexWalkAllowlist`, `TestRegexCompileRefusals`, `TestRegexEval`; `internal/soql`: `TestCurrencyRateMatchesSOQL` |
+| 4 VLOOKUP | `722891ad` | `internal/formula`: `TestVlookupCheck`, `TestVlookupRefusals`, `TestVlookupSQL`, `TestVlookupEval`; `internal/validation`: `TestValidationVlookupReferences` |
+| 5 Bind the running user | `6d7b316a` | `internal/platform`: `TestGlobalFieldPerReader`, `TestGlobalTenantIsolation`, `TestGlobalProfileRuleRefusesProfile`, `TestRegexRuleOnWritePaths`, `TestGlobalRuleTestPerCaller` |
+| 6 Catalog, deploy, retrieve, describe | `2097a2a2` | `internal/metadata`: `TestDefinitionWithoutDefaultFormula`, `TestDefinitionDefaultFormulaRoundTrip`, `TestDescribeOmitsDefaultFormula`, `TestBuildFieldDefaultFormula`, `TestDefaultFormulaCatalogTx`; `internal/formula`: `TestCompileDefault`, `TestLiveDefaultReasons`; `internal/metadeploy`: `TestDeployDefaultFormulas`, `TestDeployDefaultFormulaRefusedFields`, `TestRetrieveStaleDefaultValue`, `TestDeployPicklistValueSetDefault`, `TestDeployDefaultFormulaProblems`; `cmd/salescompel`: `TestSchemaDefaultFormula` |
+| 7 Defaults on create | `3867b41f` | `internal/records`: `TestDefaultOnlyWhenOmitted`, `TestDefaultPicklistFallback`, `TestDefaultBlankOnBadResult`, `TestDefaultNumberScale`, `TestDefaultUserEmail`, `TestDefaultTodayInUserZone`, `TestDefaultOneNowPerRequest`, `TestDefaultCompileOncePerRequest`, `TestDefaultHiddenField`, `TestDefaultNotInLoadSetupOrSystem`, `TestDefaultOnHookedObject`, `TestDefaultNotInLeadConversion`, `TestDefaultHiddenOnHookedObject` |
+| 8 defaultValues endpoint and create paths | `7effc360` | `internal/records`: `TestDefaultValuesRead`, `TestDefaultValuesAccess`; `internal/platform`: `TestDefaultValuesEndpoint`, `TestCreateDefaultEveryPath`, `TestOpenAPIDefaultValues` |
+| 9 Dry run | `91675457` | `internal/dryrun`: `TestDryRunDefaultFormulas`, `TestStoredDefaultOnlyForDefaultInfo` |
+| 10 Web app | `1d2d0f28` | Web, Node test runner: `web/test/formula-markup.test.ts`, `web/test/form-state-defaults.test.ts` |
+| 11 Acceptance step | `797abd6c` | Node: `compat/clients/node/test/candidate-formula-defaults.test.ts`; acceptance step `formula/default-values` in the oauth gate ([candidate-formula-defaults.ts](../../compat/clients/node/src/candidate-formula-defaults.ts)): deploys two defaulted fields and a REGEX rule on Account, checks describe and `defaultValues`, creates with JSforce and simple-salesforce, and checks that the rule refuses a name. Playwright: the pre-fill test in `web/test/form.spec.ts`. The step and Playwright run in CI only. |
+| 12 Final review fixes | `d046c317` | `internal/formula`: `TestContextRefusalNotDeferred`, `TestInlinedFieldUsesFieldContext`; `internal/metadeploy`: `TestDeployDefaultValueOnStandardField`, `TestDeployMultiselectDefaultValue`; Web: `web/test/formula-markup.test.ts` (top-level call, link targets) |
+| 12 Records and compatibility page | this commit | none (docs) |
 
 ## Sources
 
