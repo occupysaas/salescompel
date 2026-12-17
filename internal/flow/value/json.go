@@ -76,7 +76,7 @@ func input(t Type, name string, raw any) (Value, *InputError) {
 	}
 	return Null(t), &InputError{fmt.Sprintf("The input parameter %q can't accept values of type %s.", name, kind)}
 }
-func fieldType(f metadata.Field) Type {
+func FieldType(f metadata.Field) Type {
 	var k Kind
 	switch f.Type {
 	case "int", "long", "double", "percent", "number":
@@ -99,7 +99,7 @@ func fieldType(f metadata.Field) Type {
 	return Type{Kind: k, Scale: f.Scale}
 }
 func FromField(f metadata.Field, raw any) (Value, error) {
-	t := fieldType(f)
+	t := FieldType(f)
 	if raw == nil {
 		return Null(t), nil
 	}
@@ -123,4 +123,4 @@ func FromField(f metadata.Field, raw any) (Value, error) {
 	}
 	return v, nil
 }
-func (v Value) Field(f metadata.Field) any { return v.Wire(fieldType(f)) }
+func (v Value) Field(f metadata.Field) any { return v.Wire(FieldType(f)) }

@@ -1,0 +1,64 @@
+package flow
+
+import "salescompel/internal/flow/value"
+
+type Graph struct {
+	ProcessType, TriggerType, RunInMode, APIVersion string
+	Start                                           string
+	Resources                                       map[string]*Resource
+	Nodes                                           map[string]*Node
+	Inputs, Outputs                                 []string
+}
+type ResourceKind string
+
+const (
+	Variable     ResourceKind = "variables"
+	Constant     ResourceKind = "constants"
+	Formula      ResourceKind = "formulas"
+	TextTemplate ResourceKind = "textTemplates"
+)
+
+type Resource struct {
+	Name          string
+	Kind          ResourceKind
+	Type          value.Type
+	Input, Output bool
+	Default       *Operand
+	Formula       *FormulaRef
+	Template      []Part
+}
+type FormulaRef struct {
+	Source string
+	Type   value.Type
+	Refs   []string
+}
+type Part struct{ Text, Ref string }
+type Operand struct {
+	Literal *value.Value
+	Ref     string
+}
+type Node struct {
+	Name, Kind  string
+	Next, Fault string
+	Assign      []AssignItem
+	Rules       []Rule
+	DefaultNext string
+	Loop        *Loop
+	Record      *RecordOp
+}
+type AssignItem struct {
+	Target, Operator string
+	Value            Operand
+}
+type Rule struct {
+	Name, ConditionLogic, Next string
+	Conditions                 []Condition
+}
+type Condition struct {
+	Left, Operator string
+	Right          Operand
+}
+type Loop struct{ CollectionReference, IterationOrder, AssignNextValueToReference, NextValue, NoMoreValues string }
+
+// RecordOp is populated by the record element compiler.
+type RecordOp struct{}

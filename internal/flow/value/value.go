@@ -69,13 +69,22 @@ func decimal(s string) (*big.Rat, bool) {
 	return new(big.Rat).SetString(s)
 }
 
+// ParseNumber reads a flow decimal literal without rounding it.
+func ParseNumber(s string) (Value, bool) {
+	n, ok := decimal(s)
+	if !ok {
+		return Value{}, false
+	}
+	return Value{Type{Kind: KNumber}, n}, true
+}
+
 // Num constructs a decimal literal. Invalid literals are programmer errors.
 func Num(s string) Value {
-	n, ok := decimal(s)
+	v, ok := ParseNumber(s)
 	if !ok {
 		panic("invalid decimal: " + s)
 	}
-	return Value{Type{Kind: KNumber}, n}
+	return v
 }
 func Rec(object string, fields map[string]any) Value {
 	return Value{Type{Kind: KRecord, Object: object}, copyJSON(fields)}
