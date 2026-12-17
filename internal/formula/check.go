@@ -189,7 +189,7 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 }
 func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 	if isWriteFunction(x.Name) {
-		if f.opts.Context != ContextValidation || len(f.stack) != 0 {
+		if (f.opts.Context != ContextValidation && !(f.out.flow && f.opts.TriggeredFlow)) || len(f.stack) != 0 {
 			f.fail(x.Pos(), CodeFunctionContext, functionContextMessage, x.Name)
 			return
 		}

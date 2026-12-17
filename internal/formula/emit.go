@@ -55,7 +55,7 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 	case *Null:
 		v = r.Arg(nil) + "::" + scalarTypes[typ]
 	case *mergeField:
-		v = fmt.Sprintf("flow_row.p%d", n.paramIndex)
+		v = flowParamColumn(n.paramIndex)
 	case *Ref:
 		col, err := r.Column(n.ref.Path, n.ref.Field)
 		if err != nil {
@@ -66,33 +66,46 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		v, e = fieldValue(n.global.sql(r), n.global.field.Kind(), typ, blanks)
 	default:
 		if x, ok := n.node.(*Call); ok && isWriteFunction(x.Name) {
-			w, ok := r.(writeResolver)
-			if !ok {
-				return "", fmt.Errorf("%s requires a write row", x.Name)
+			var isNew, current, old string
+			var kind fieldtype.Kind
+			if p := n.flowWrite; p != nil {
+				isNew = flowParamColumn(p.isNew)
+				current = flowParamColumn(p.current)
+				old = flowParamColumn(p.prior)
+			} else {
+				w, ok := r.(writeResolver)
+				if !ok {
+					return "", fmt.Errorf("%s requires a write row", x.Name)
+				}
+				isNew = w.IsNewColumn()
+				if x.Name != "ISNEW" {
+					field := n.children[0].ref.Field
+					kind = field.Kind()
+					var err error
+					old, err = w.PriorColumn(nil, field)
+					if err != nil {
+						return "", err
+					}
+					current, err = r.Column(nil, field)
+					if err != nil {
+						return "", err
+					}
+				}
 			}
 			if x.Name == "ISNEW" {
-				v = w.IsNewColumn()
+				v = isNew
 				break
-			}
-			field := n.children[0].ref.Field
-			old, err := w.PriorColumn(nil, field)
-			if err != nil {
-				return "", err
-			}
-			current, err := r.Column(nil, field)
-			if err != nil {
-				return "", err
 			}
 			if x.Name == "ISCHANGED" {
 				if t := n.children[0].typ; t == TText || t == TPicklist {
 					current = "NULLIF(" + current + ",'')"
 					old = "NULLIF(" + old + ",'')"
 				}
-				v = "(NOT " + w.IsNewColumn() + " AND " + current + " IS DISTINCT FROM " + old + ")"
+				v = "(NOT " + isNew + " AND " + current + " IS DISTINCT FROM " + old + ")"
 				break
 			}
-			v = "(CASE WHEN " + w.IsNewColumn() + " THEN " + current + " ELSE " + old + " END)"
-			v, e = fieldValue(v, field.Kind(), typ, blanks)
+			v = "(CASE WHEN " + isNew + " THEN " + current + " ELSE " + old + " END)"
+			v, e = fieldValue(v, kind, typ, blanks)
 			break
 		}
 

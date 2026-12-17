@@ -56,14 +56,17 @@ func (f *frame) bindParam(x *mergeField, t *typedNode) {
 		return
 	}
 	t.typ = typ
+	t.paramIndex = f.paramIndex(name, typ)
+}
+
+func (f *frame) paramIndex(name string, typ Type) int {
 	for i, p := range f.out.params {
 		if p.name == name {
-			t.paramIndex = i
-			return
+			return i
 		}
 	}
-	t.paramIndex = len(f.out.params)
 	f.out.params = append(f.out.params, param{name, typ})
+	return len(f.out.params) - 1
 }
 
 // ParamNames lists the lower-case row keys needed by EvalParams, in first-use order.
@@ -88,6 +91,8 @@ func paramText(typ Type, value any) (*string, bool) {
 // EvalParams evaluates every interview in one ordered query using bound column arrays.
 // Rows use decimal strings for Number and Currency, strings for Text and YYYY-MM-DD dates,
 // bool for Boolean, and RFC3339 strings or time.Time for DateTime. Use nil for null.
+// For trigger functions, $record__prior must be non-nil on updates. Its field
+// parameters use the same flattened keys as current record fields.
 func EvalParams(ctx context.Context, q Querier, c *Checked, env Env, rows []map[string]any) ([]Result, error) {
 	if c == nil || !c.flow {
 		return nil, fmt.Errorf("expected a checked flow formula")
@@ -109,6 +114,9 @@ func EvalParams(ctx context.Context, q Querier, c *Checked, env Env, rows []map[
 		for j, row := range rows {
 			v := row[p.name]
 			switch p.name {
+			case "$record__prior":
+				// Write functions need only the presence of the prior record.
+				v = v == nil
 			case "$flow.currentdate":
 				v = env.Now.In(r.zone).Format(time.DateOnly)
 			case "$flow.currentdatetime":

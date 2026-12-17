@@ -80,7 +80,13 @@ func (c *compiler) rule(e *xmlOption) Rule {
 		left := c.reference(ch.at("leftValueReference"), cond.Left, false)
 		operand, right := c.requiredOperand(ch, "rightValue")
 		cond.Right = operand
-		if !listed(compareOperators, cond.Operator) || left != nil && right != nil && !left.CanCompare(cond.Operator, *right) {
+		if cond.Operator == "IsChanged" && c.g.Trigger != nil {
+			if !strings.HasPrefix(cond.Left, "$Record.") || right == nil || right.Kind != value.KBoolean || right.Collection {
+				c.unsupported(ch.at("operator"), cond.Operator)
+			} else if left != nil {
+				c.reference(ch, "$Record__Prior."+strings.TrimPrefix(cond.Left, "$Record."), false)
+			}
+		} else if !listed(compareOperators, cond.Operator) || left != nil && right != nil && !left.CanCompare(cond.Operator, *right) {
 			c.unsupported(ch.at("operator"), cond.Operator)
 		}
 		r.Conditions = append(r.Conditions, cond)

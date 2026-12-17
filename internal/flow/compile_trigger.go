@@ -118,6 +118,9 @@ func (c *compiler) triggerStart(e *xmlOption) {
 			v, right := c.requiredOperand(ch, "value")
 			cond.Right = v
 			if cond.Operator == "IsChanged" {
+				if left != nil {
+					c.reference(ch, "$Record__Prior."+ch.field("field"), false)
+				}
 				if right == nil || right.Kind != value.KBoolean || right.Collection || v.Literal == nil {
 					c.unsupported(ch, "IsChanged requires a booleanValue")
 				}

@@ -58,9 +58,20 @@ func (r *runner) logic(g group) {
 			for _, cond := range rule.Conditions {
 				l := eval.ref(cond.Left)
 				v := eval.operand(cond.Right)
+				var prior, records []value.Value
+				if cond.Operator == "IsChanged" {
+					prior = eval.ref("$Record__Prior." + strings.TrimPrefix(cond.Left, "$Record."))
+					records = eval.ref("$Record__Prior")
+				}
 				for j, i := range m {
 					var walked value.ItemsWalked
-					ok, err := walked.Compare(cond.Operator, l[j], v[j])
+					var ok bool
+					var err error
+					if prior != nil {
+						ok, err = walked.IsChanged(l[j], prior[j], v[j], records[j].IsNull())
+					} else {
+						ok, err = walked.Compare(cond.Operator, l[j], v[j])
+					}
 					if !r.walk(i, walked) {
 						return
 					}

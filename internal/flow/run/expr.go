@@ -170,7 +170,14 @@ func (e *evaluation) formula(res *flow.Resource) []value.Value {
 	}
 	for _, ref := range f.Refs {
 		for j, v := range e.ref(ref) {
-			rows[j][strings.ToLower(ref)] = v.Param()
+			if ref == "$Record__Prior" {
+				// EvalParams checks presence without inspecting the record.
+				if !v.IsNull() {
+					rows[j][strings.ToLower(ref)] = v
+				}
+			} else {
+				rows[j][strings.ToLower(ref)] = v.Param()
+			}
 		}
 	}
 	if e.err != nil {
