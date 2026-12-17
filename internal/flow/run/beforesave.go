@@ -107,6 +107,9 @@ func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 		} else {
 			matched, err = value.Compare(cond.Operator, left, right)
 		}
+		if r.limited {
+			return false, &records.LimitError{Message: limitMessage}
+		}
 		if err != nil {
 			return false, err
 		}
@@ -120,7 +123,7 @@ func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 	if r.err != nil {
 		return false, r.err
 	}
-	if i.limited {
+	if r.limited {
 		return false, &records.LimitError{Message: limitMessage}
 	}
 	if len(i.result.Errors) > 0 {

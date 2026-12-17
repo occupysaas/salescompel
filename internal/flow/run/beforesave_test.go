@@ -230,3 +230,24 @@ func TestEntryConditionsChanged(t *testing.T) {
 		})
 	}
 }
+
+func TestBeforeSaveEntryTemplateLimitFailsUnit(t *testing.T) {
+	f := recordProbe(t)
+	template := "<textTemplates><name>Criterion</name><text>threshold</text></textTemplates>"
+	entry := "<filters><field>Name</field><operator>EqualTo</operator><value><elementReference>Criterion</elementReference></value></filters>"
+	installBefore(t, f, "EntryLimit", "Create", template, entry)
+
+	old := maxInterviewBytes
+	maxInterviewBytes = 4
+	defer func() { maxInterviewBytes = old }()
+	ctx, a := f.tx.Automation(t.Context())
+	_, err := f.tx.Create(ctx, "Account", map[string]any{"Name": "other"})
+	var limit *records.LimitError
+	want := "We can't save this record because the “Label EntryLimit” process failed. Give your Salesforce admin these details. CANNOT_EXECUTE_FLOW_TRIGGER: " + limitMessage
+	if !errors.As(err, &limit) || limit.Message != want {
+		t.Fatalf("save error = %v, want LimitError %q", err, want)
+	}
+	if got := a.Reserve(0, 0, 0); got != limit {
+		t.Fatalf("unit error = %v, want save limit %v", got, limit)
+	}
+}
