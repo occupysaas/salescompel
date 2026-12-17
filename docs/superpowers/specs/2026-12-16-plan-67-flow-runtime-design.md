@@ -202,23 +202,27 @@ element, same step" if the org shows nothing finer.
 A flow call is one transaction (`records.BeginUnit`); every interview in it
 counts against the same Plan 65 counters (SOQL 100, DML statements 150, DML
 rows 10,000), and saves that flow DML starts count against them too, as in
-Salesforce. A limit error cannot be caught by a fault connector (Plan 65
-rule) and fails the whole call.
+Salesforce. Task 1 (D67-06a–c in the compatibility record) refined this:
+F1's rows-retrieved (50,000) and duplicate-update (12) limits apply too; a
+filtered Update or Delete counts a query; a limit that a flow element itself
+would exceed fails that element *before* it runs, as a fault its fault
+connector can catch (the org showed this, against the help page); an
+unhandled one fails every interview of the call. A limit reached inside a
+save that the flow started stays Plan 65's uncatchable error.
 
 Salesforce removed the per-interview limit of 2,000 executed elements
 (Spring '23, API 57.0 and later; Task 1 confirms against the documentation).
 What stops a runaway Salesforce flow is the CPU-time limit, which Plan 65
 recorded as a gap. SalesCompel still needs a guard, so: a per-transaction
 budget of 1,000,000 element executions, and a cap on the size of one
-interview's variables (6 MB, Salesforce's synchronous heap figure). Both fail
+interview's variables (215 MB, Salesforce's documented flow heap limit, F2). Both fail
 with Salesforce's CPU-time or heap error text and are recorded as gaps
 (they stand in for limits we can't measure).
 
 ### D67-07 Run modes
 
-`runInMode` absent or `DefaultMode`: the mode Salesforce documents for an
-autolaunched flow started from the API (Task 1 records the source; the brief
-expects user context). The modes map onto Plan 65's `records.SaveMode`,
+`runInMode` absent or `DefaultMode`: user context, which Salesforce
+documents for a flow started from the REST API (F3, D67-07a). The modes map onto Plan 65's `records.SaveMode`,
 which every flow read and write passes:
 
 - user context: `ModeUser` (object, field and sharing checks as the caller);
@@ -303,7 +307,11 @@ statement, not one per interview). Executor tests cross-check Null, blank
 and decimal-scale behavior of conditions against the engine on the same
 inputs, so the two can't drift unnoticed.
 
-## Task 1: observation
+## Task 1: observation (done 2026-12-16)
+
+Results, sources and the decisions they changed are in
+[docs/compat/plan-67-flow-runtime.md](../../compat/plan-67-flow-runtime.md).
+The list below is what was asked.
 
 On the reference trial org, using fixtures under `compat/fixtures/plan-67/`:
 
