@@ -29,7 +29,12 @@ func (a *Automation) FlowTx() pgx.Tx {
 
 // Retry runs a chunk with a transaction bound to each retry attempt.
 func (t *Tx) Retry(ctx context.Context, n int, run func(context.Context, *Tx, map[int]error) error) (map[int]error, error) {
-	return RetryChunk(ctx, t.db, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
+	tx := t.db
+	if _, ok := tx.(interface{ rootTx() pgx.Tx }); !ok {
+		ctx = UnitContext(ctx, tx)
+		tx = &unitTx{Tx: tx, u: unit(ctx)}
+	}
+	return RetryChunk(ctx, tx, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
 		attempt := *t
 		attempt.db = sp
 		return run(ctx, &attempt, failed)
@@ -212,4 +217,30 @@ func (a *Automation) batchRow(ctx context.Context, tx pgx.Tx, p Principal, mode 
 		return BatchResult{}, err
 	}
 	return BatchResult{ID: row.ID, Err: err}, nil
+}
+
+// FlowDefinitions shares the compiled definition listing across saves and
+// savepoints in this unit, while the transaction and catalog revision agree.
+func (a *Automation) FlowDefinitions(load func(*metadata.Snapshot) (any, error)) (any, error) {
+	tx := a.FlowTx()
+	if root, ok := tx.(interface{ rootTx() pgx.Tx }); ok {
+		tx = root.rootTx()
+	}
+	catalog := a.principal.Catalog
+	c := &a.unit.flowDefinitions
+	if c.tx == tx && c.tenant == catalog.Tenant && c.revision == catalog.Revision && c.list != nil {
+		return c.list, nil
+	}
+	list, err := load(catalog)
+	if err == nil {
+		*c = flowDefinitionCache{tx, catalog.Tenant, catalog.Revision, list}
+	}
+	return list, err
+}
+
+type flowDefinitionCache struct {
+	tx       pgx.Tx
+	tenant   string
+	revision int64
+	list     any
 }

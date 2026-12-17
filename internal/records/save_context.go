@@ -41,7 +41,8 @@ type chargeKey struct {
 }
 
 type saveContext struct {
-	charged map[chargeKey]bool
+	flowDefinitions flowDefinitionCache
+	charged         map[chargeKey]bool
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
 	sharedLimits     bool
