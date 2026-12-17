@@ -39,6 +39,7 @@ func (e *xmlOption) field(k string) string {
 	return ""
 }
 func (e *xmlOption) index(i *int) {
+	e.Children = slices.DeleteFunc(e.Children, func(ch *xmlOption) bool { return ch.XMLName.Local == "processMetadataValues" })
 	e.order = *i
 	*i++
 	for _, ch := range e.Children {
@@ -51,6 +52,7 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
+	names       map[string]string
 	g           *Graph
 	snap        *metadata.Snapshot
 	element     *xmlOption
@@ -66,6 +68,8 @@ func (c *compiler) unsupported(at *xmlOption, option string) {
 func (c *compiler) invalid(at *xmlOption, ref string) {
 	c.reason(at, CodeInvalidReference, "Invalid flow reference: "+ref)
 }
+
+const inertHeaders = "areMetricsLoggedToDataCloud isTemplate timeZoneSidKey isAdditionalPermissionRequiredToRun sourceTemplate migratedFromWorkflowRuleName customProperties"
 
 const headers = "apiVersion description environments interviewLabel label processType runInMode status triggerOrder"
 
@@ -98,7 +102,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	i := 0
 	doc.index(&i)
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
-	c := compiler{g: g, snap: snap}
+	c := compiler{g: g, snap: snap, names: make(map[string]string)}
 	triggered := c.declare(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
@@ -109,6 +113,9 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 			name += "/" + g.TriggerType
 		}
 		reasons = append(reasons, Reason{"processType", name, CodeRuntimeMissing, msgRuntimeMissing})
+	}
+	if doc.child("start") == nil {
+		reasons = append(reasons, Reason{Element: "start", Code: CodeInvalidReference, Message: "The flow has no start element"})
 	}
 	for _, e := range doc.Children {
 		c.checkElement(e)
@@ -147,6 +154,8 @@ func (c *compiler) declare(doc *xmlOption) bool {
 					triggered = true
 				}
 			}
+		case listed(inertHeaders, k):
+			continue
 		case listed(headers, k):
 			if singletons[k] && k != "environments" {
 				c.unsupported(e, "duplicate "+k)
@@ -154,11 +163,15 @@ func (c *compiler) declare(doc *xmlOption) bool {
 			singletons[k] = true
 			continue
 		default:
-			if !Supports(k) {
+			if name == "" && !Supports(k) {
 				continue
 			}
-			if name == "" || g.Resources[name] != nil || g.Nodes[name] != nil {
+			if name == "" || c.names[name] != "" {
 				c.invalid(e, name)
+				continue
+			}
+			c.names[name] = k
+			if !Supports(k) {
 				continue
 			}
 			if resourceKind(k) {
@@ -202,6 +215,9 @@ func (c *compiler) checkElement(e *xmlOption) {
 	g := c.g
 	k := e.XMLName.Local
 	c.element = e
+	if listed(inertHeaders, k) {
+		return
+	}
 	if listed(headers, k) {
 		c.schema(e, "")
 		if k == "runInMode" && !listed("DefaultMode SystemModeWithSharing SystemModeWithoutSharing", strings.TrimSpace(e.Text)) {
@@ -284,13 +300,18 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 		c.schema(ch, schemas[k])
 	}
 }
+func (c *compiler) unregistered(name string) bool {
+	kind, ok := c.names[name]
+	return ok && !Supports(kind)
+}
+
 func (c *compiler) connector(e *xmlOption, key string) string {
 	ch := e.child(key)
 	if ch == nil {
 		return ""
 	}
 	ref := ch.field("targetReference")
-	if c.g.Nodes[ref] == nil {
+	if c.g.Nodes[ref] == nil && !c.unregistered(ref) {
 		c.invalid(ch.at("targetReference"), ref)
 	}
 	return ref

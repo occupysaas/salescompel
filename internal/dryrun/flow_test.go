@@ -42,7 +42,7 @@ func TestFlowItemNamesReasons(t *testing.T) {
 		`<recordUpdates><name>U</name></recordUpdates></Flow>`
 	v = flowCheck(t, "D", draft, map[string][]byte{"flows/D.flow": []byte(draft)})
 	if it := v.Items[0]; it.Code != "flow-stored" || it.Severity != Warning ||
-		it.Message != Codes["flow-stored"]+" It can't run: processType AutoLaunchedFlow, recordUpdates U." {
+		it.Message != Codes["flow-stored"]+" It can't run: processType AutoLaunchedFlow, start, recordUpdates U." {
 		t.Fatalf("draft: %+v", it)
 	}
 

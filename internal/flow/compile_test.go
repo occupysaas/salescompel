@@ -41,7 +41,7 @@ func refusal(t *testing.T, body, code, detail string) {
 	t.Fatal(r)
 }
 func TestRefusesUnknownOption(t *testing.T) {
-	_, r := compileSample(t, "<Flow><processType>AutoLaunchedFlow</processType><assignments><name>A</name><foo/></assignments></Flow>")
+	_, r := compileSample(t, "<Flow><processType>AutoLaunchedFlow</processType><start/><assignments><name>A</name><foo/></assignments></Flow>")
 	if !slices.Equal(r.Reasons, []Reason{{"assignments", "A", "unsupported-option", "foo isn't supported in flows yet"}}) {
 		t.Fatal(r)
 	}
@@ -63,7 +63,7 @@ func TestCheckKeepsPlan66Shape(t *testing.T) {
 }
 
 func TestCompileResourceAndRecordConnectors(t *testing.T) {
-	g, r := compileSample(t, `<Flow><processType>AutoLaunchedFlow</processType>
+	g, r := compileSample(t, `<Flow><processType>AutoLaunchedFlow</processType><start/>
  <recordCreates><name>save</name><object>Unknown</object><connector><targetReference>L</targetReference></connector><faultConnector><targetReference>L</targetReference></faultConnector></recordCreates>
  <loops><name>L</name><collectionReference>names</collectionReference><iterationOrder>Desc</iterationOrder><assignNextValueToReference>item</assignNextValueToReference><nextValueConnector><targetReference>save</targetReference></nextValueConnector></loops>
  <variables><name>names</name><dataType>String</dataType><isCollection>true</isCollection></variables>
@@ -84,7 +84,7 @@ func TestCompileResourceAndRecordConnectors(t *testing.T) {
 	}
 }
 func TestCompileOrderedReasons(t *testing.T) {
-	_, r := compileSample(t, `<Flow><processType>Other</processType><assignments><name>A</name><first/><connector><targetReference>missing</targetReference></connector><last/></assignments><screens><name>S</name></screens></Flow>`)
+	_, r := compileSample(t, `<Flow><processType>Other</processType><start/><assignments><name>A</name><first/><connector><targetReference>missing</targetReference></connector><last/></assignments><screens><name>S</name></screens></Flow>`)
 	want := []string{"Other", "first", "missing", "last", "S"}
 	if len(r.Reasons) != len(want) {
 		t.Fatal(r)
@@ -117,8 +117,8 @@ func TestCompileCustomConditionLogic(t *testing.T) {
 
 func TestCompileRecordFieldReference(t *testing.T) {
 	registerTypeForTest(t, "AutoLaunchedFlow", "")
-	registerForTest(t, "variables", "textTemplates")
-	src := []byte(`<Flow><processType>AutoLaunchedFlow</processType><textTemplates><name>t</name><text>{!acct.Name}</text></textTemplates><variables><name>acct</name><dataType>SObject</dataType><objectType>Account</objectType></variables></Flow>`)
+	registerForTest(t, "start", "variables", "textTemplates")
+	src := []byte(`<Flow><processType>AutoLaunchedFlow</processType><start/><textTemplates><name>t</name><text>{!acct.Name}</text></textTemplates><variables><name>acct</name><dataType>SObject</dataType><objectType>Account</objectType></variables></Flow>`)
 	snap := metadata.Snapshot{Objects: []metadata.Object{{Name: "Account", Fields: []metadata.Field{{Name: "Name", Type: "string"}}}}}
 	if _, r := Compile(&snap, src); !r.Supported {
 		t.Fatal(r)
@@ -128,6 +128,51 @@ func TestCompileRecordFieldReference(t *testing.T) {
 		t.Fatal(r)
 	}
 	if _, r := Compile(nil, src); !r.Supported {
+		t.Fatal(r)
+	}
+}
+
+func TestCompileUnregisteredTargets(t *testing.T) {
+	for _, tc := range []struct{ kind, use string }{
+		{"actionCalls", "<assignments><name>A</name><connector><targetReference>X</targetReference></connector></assignments>"},
+		{"choices", "<textTemplates><name>T</name><text>{!X}</text></textTemplates>"},
+		{"dynamicChoiceSets", "<textTemplates><name>T</name><text>{!X}</text></textTemplates>"},
+		{"collectionProcessors", "<textTemplates><name>T</name><text>{!X.Field}</text></textTemplates>"},
+	} {
+		_, r := compileSample(t, "<Flow><processType>AutoLaunchedFlow</processType><start/>"+tc.use+"<"+tc.kind+"><name>X</name></"+tc.kind+"></Flow>")
+		if !slices.Equal(r.Reasons, []Reason{{tc.kind, "X", CodeRuntimeMissing, msgRuntimeMissing}}) {
+			t.Fatal(r)
+		}
+	}
+}
+func TestCompileDuplicateUnregisteredName(t *testing.T) {
+	refusal(t, "<start/><screens><name>X</name></screens><assignments><name>X</name></assignments>", CodeInvalidReference, "X")
+}
+func TestCompileUnsupportedGlobals(t *testing.T) {
+	for _, ref := range strings.Fields("$GlobalConstant.True $GlobalConstant.EmptyString $Record $User $Label $Organization $User.Id") {
+		refusal(t, "<start/><textTemplates><name>T</name><text>{!"+ref+"}</text></textTemplates>", CodeUnsupportedOption, ref)
+	}
+}
+func TestCompileMissingStart(t *testing.T) {
+	g, r := compileSample(t, "<Flow><processType>AutoLaunchedFlow</processType></Flow>")
+	if g != nil || !slices.Equal(r.Reasons, []Reason{{"start", "", CodeInvalidReference, "The flow has no start element"}}) {
+		t.Fatal(g, r)
+	}
+}
+func TestCompileProbeBuilderMetadata(t *testing.T) {
+	registerRecords(t)
+	b, err := os.ReadFile("../../compat/fixtures/plan-67/force-app/main/default/flows/P67_Probe.flow-meta.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := "<processMetadataValues><name>Dispatch</name><value><stringValue>builder</stringValue></value></processMetadataValues>"
+	headers := block + block
+	for _, k := range strings.Fields("areMetricsLoggedToDataCloud isTemplate timeZoneSidKey isAdditionalPermissionRequiredToRun sourceTemplate migratedFromWorkflowRuleName customProperties") {
+		headers += "<" + k + "><name>Dispatch</name></" + k + ">"
+	}
+	src := strings.ReplaceAll(string(b), "<value>", "<value>"+block)
+	src = strings.Replace(src, "</Flow>", headers+"</Flow>", 1)
+	if _, r := Compile(nil, []byte(src)); !r.Supported {
 		t.Fatal(r)
 	}
 }

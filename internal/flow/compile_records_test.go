@@ -31,7 +31,7 @@ func registerRecords(t *testing.T) {
 }
 
 func lookupXML(body string) []byte {
-	return []byte("<Flow><processType>AutoLaunchedFlow</processType><recordLookups><name>Get</name><object>Account</object>" + body + "</recordLookups></Flow>")
+	return []byte("<Flow><processType>AutoLaunchedFlow</processType><start/><recordLookups><name>Get</name><object>Account</object>" + body + "</recordLookups></Flow>")
 }
 
 const missingFilter = "<filters><field>NoSuch__c</field><operator>EqualTo</operator><value><stringValue>x</stringValue></value></filters>"
@@ -111,14 +111,14 @@ func TestActiveAndListActive(t *testing.T) {
 	if r, err := Activate(ctx, tx, "Running", 1); err != nil || !r.Supported {
 		t.Fatal(r, err)
 	}
-	if _, _, err := AddVersion(ctx, tx, "Running", []byte("<Flow><processType>Workflow</processType></Flow>"), "user"); err != nil {
+	if _, _, err := AddVersion(ctx, tx, "Running", []byte("<Flow><processType>Workflow</processType><start/></Flow>"), "user"); err != nil {
 		t.Fatal(err)
 	}
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
 	registerTypeForTest(t, "Workflow", "")
 	for name, xml := range map[string]string{
 		"Triggered": "<Flow><processType>AutoLaunchedFlow</processType><start><triggerType>RecordAfterSave</triggerType></start></Flow>",
-		"Legacy":    "<Flow><processType>Workflow</processType></Flow>",
+		"Legacy":    "<Flow><processType>Workflow</processType><start/></Flow>",
 	} {
 		if _, _, err := AddVersion(ctx, tx, name, []byte(xml), "user"); err != nil {
 			t.Fatal(err)
@@ -145,7 +145,7 @@ func TestActiveAndListActive(t *testing.T) {
 func TestRecordLookupAndDeleteGraph(t *testing.T) {
 	registerRecords(t)
 	snap := recordCatalog(t, ownerTx(t))
-	b := []byte(`<Flow><processType>AutoLaunchedFlow</processType>
+	b := []byte(`<Flow><processType>AutoLaunchedFlow</processType><start/>
  <recordDeletes><name>Remove</name><inputReference>Get</inputReference></recordDeletes>
  <recordLookups><name>Get</name><object>account</object><storeOutputAutomatically>true</storeOutputAutomatically>
  <sortField>nAmE</sortField><sortOrder>Desc</sortOrder><queriedFields>id</queriedFields><queriedFields>name</queriedFields>

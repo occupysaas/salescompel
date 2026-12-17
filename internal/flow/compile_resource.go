@@ -100,6 +100,13 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		}
 		return &value.Type{Kind: kind}
 	}
+	if strings.HasPrefix(base, "$") {
+		c.unsupported(at, ref)
+		return nil
+	}
+	if c.unregistered(base) {
+		return nil
+	}
 	r := c.g.Resources[base]
 	if r == nil {
 		c.invalid(at, ref)
