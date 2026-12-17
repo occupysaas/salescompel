@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <assignments><name>SetDesc</name><label>SetDesc</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.Description</assignToReference><operator>Assign</operator><value><elementReference>desc</elementReference></value></assignmentItems>
+    </assignments>
+    <formulas><name>desc</name><dataType>String</dataType><expression>"flow:" &amp; TEXT({!$Record.P65Total__c})</expression></formulas>
+    <environments>Default</environments>
+    <interviewLabel>P68 Acct {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P68 Acct</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>SetDesc</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P68</stringValue></value></filters>
+        <object>Account</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+</Flow>
