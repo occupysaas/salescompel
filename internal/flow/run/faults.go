@@ -98,7 +98,10 @@ func (r *runner) fault(n *flow.Node, i *interview, code, message string) {
 	i.next = n.Fault
 }
 func (r *runner) reserve(g group, q, d, rows int) bool {
-	err := r.auto.Reserve(q, d, rows)
+	return r.reservationOK(g, r.auto.Reserve(q, d, rows))
+}
+
+func (r *runner) reservationOK(g group, err error) bool {
 	if err == nil {
 		return true
 	}

@@ -59,6 +59,14 @@ func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []stri
 	return a.queryGroup(ctx, mode, nil, texts)
 }
 
+// ReserveQueryGroupOnce checks the prospective charge without changing the unit.
+func (a *Automation) ReserveQueryGroupOnce(key string) error {
+	if a.unit.charged[chargeKey{depth: a.unit.depth, key: key}] {
+		return a.Reserve(0, 0, 0)
+	}
+	return a.Reserve(1, 0, 0)
+}
+
 // QueryGroupOnce charges a nonempty group once per key and save depth in this chunk.
 func (a *Automation) QueryGroupOnce(ctx context.Context, mode SaveMode, key string, texts []string) ([]soql.Result, error) {
 	return a.queryGroup(ctx, mode, &chargeKey{depth: a.unit.depth, key: key}, texts)

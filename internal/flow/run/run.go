@@ -27,18 +27,19 @@ var maxInterviewBytes = 215 << 20
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
 type runner struct {
-	ctx     context.Context
-	q       formula.Querier
-	g       *flow.Graph
-	now     time.Time
-	members []*interview
-	auto    *records.Automation
-	mode    records.SaveMode
-	steps   int64
-	bytes   int // retained by all interviews in this call
-	live    []*interview
-	limited bool
-	err     error
+	ctx        context.Context
+	q          formula.Querier
+	g          *flow.Graph
+	now        time.Time
+	members    []*interview
+	auto       *records.Automation
+	mode       records.SaveMode
+	triggerKey string
+	steps      int64
+	bytes      int // retained by all interviews in this call
+	live       []*interview
+	limited    bool
+	err        error
 }
 type group struct {
 	node    *flow.Node
@@ -82,6 +83,13 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 			break
 		}
 	}
+	r.drive()
+	for _, i := range r.members {
+		out[i.index] = i.result
+	}
+}
+
+func (r *runner) drive() {
 	r.defaults()
 	for {
 		groups, ok := r.step()
@@ -98,9 +106,6 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 				break
 			}
 		}
-	}
-	for _, i := range r.members {
-		out[i.index] = i.result
 	}
 }
 func (r *runner) limit(cause *interview) {
