@@ -593,7 +593,7 @@ paths:
     get:
       operationId: candidateActionsIndex
       x-source: docs/compat/plan-52-activity-email.md
-      description: "Links to the action groups. Only standard actions exist (D52-01)."
+      description: "Links to the standard and custom action groups."
       responses:
         "200":
           description: Current candidate response
@@ -603,6 +603,136 @@ paths:
                 $ref: "#/components/schemas/ActionsIndex"
         "400":
           $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/actions/custom:
+    get:
+      operationId: candidateActionsCustom
+      x-source: docs/compat/plan-67-flow-runtime.md
+      description: Lists custom action groups.
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CustomActionsIndex"}
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/actions/custom/flow:
+    get:
+      operationId: candidateFlowActions
+      x-source: docs/compat/plan-67-flow-runtime.md
+      description: Lists active autolaunched flows without a trigger.
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FlowActionsList"}
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/actions/custom/flow/{name}:
+    get:
+      operationId: candidateDescribeFlowAction
+      x-source: docs/compat/plan-67-flow-runtime.md
+      description: Describes the active flow inputs and outputs.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FlowActionDescribe"}
+        "400":
+          description: The flow lookup, compilation or invocation failed, or the request body was invalid.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/FlowActionResults"
+                  - $ref: "#/components/schemas/Errors"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateInvokeFlowAction
+      x-source: docs/compat/plan-67-flow-runtime.md
+      description: Runs up to 2000 interviews in one transaction.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FlowActionRequest"}
+      responses:
+        "200":
+          description: At least one interview succeeded or the input array was empty.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FlowActionResults"}
+        "400":
+          description: The flow lookup, compilation or invocation failed, or the request body was invalid.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/FlowActionResults"
+                  - $ref: "#/components/schemas/Errors"
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -21989,8 +22119,9 @@ components:
     ActionsIndex:
       type: object
       additionalProperties: false
-      required: [standard]
+      required: [standard, custom]
       properties:
+        custom: {const: /services/data/v65.0/actions/custom}
         standard:
           const: /services/data/v65.0/actions/standard
     StandardActionList:
@@ -22072,6 +22203,154 @@ components:
               logEmailOnSend: {type: [boolean, "null"]}
               addThreadingTokenToBody: {type: [boolean, "null"]}
               addThreadingTokenToSubject: {type: [boolean, "null"]}
+    CustomActionsIndex:
+      type: object
+      additionalProperties: false
+      required: [flow]
+      properties:
+        flow: {const: /services/data/v65.0/actions/custom/flow}
+    FlowActionsList:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      properties:
+        actions: {type: array, items: {$ref: "#/components/schemas/FlowActionSummary"}}
+    FlowActionSummary:
+      type: object
+      additionalProperties: false
+      required: [label, name, type, url]
+      properties:
+        label: {type: string}
+        name: {type: string}
+        type: {const: FLOW}
+        url: {type: string}
+    FlowActionDescribe:
+      type: object
+      additionalProperties: false
+      required: [actionErrorDetail, allowsTransactionControl, capabilityTypes, category, configurationEditor, description, genericTypes, hasCallout, iconId, iconName, inputs, invalidAction, label, methodDescription, methodLabel, methodName, name, outputs, standard, systemGeneratedOuput, targetEntityName, type]
+      properties:
+        actionErrorDetail: {const: null}
+        allowsTransactionControl: {const: false}
+        capabilityTypes: {const: null}
+        category: {const: null}
+        configurationEditor: {const: null}
+        description: {type: [string, "null"]}
+        genericTypes: {const: null}
+        hasCallout: {const: false}
+        iconId: {const: null}
+        iconName: {const: null}
+        inputs: {type: array, items: {$ref: "#/components/schemas/FlowActionInput"}}
+        invalidAction: {const: false}
+        label: {type: string}
+        methodDescription: {const: "Executes the action."}
+        methodLabel: {const: "Execute."}
+        methodName: {const: "Execute."}
+        name: {type: string}
+        outputs: {type: array, items: {$ref: "#/components/schemas/FlowActionOutput"}}
+        standard: {const: false}
+        systemGeneratedOuput: {const: false}
+        targetEntityName: {const: null}
+        type: {const: "FLOW"}
+    FlowActionInput:
+      type: object
+      additionalProperties: false
+      required: [apexClass, bytelength, configuration, defaultValue, description, label, maxOccurs, name, picklistValues, placeholderText, required, sObjectType, setupReferenceType, toolingType, type]
+      properties:
+        apexClass: {const: null}
+        bytelength: {const: 0}
+        configuration: {const: false}
+        defaultValue: {const: null}
+        description: {type: [string, "null"]}
+        label: {type: string}
+        maxOccurs: {type: integer}
+        name: {type: string}
+        picklistValues: {const: null}
+        placeholderText: {const: null}
+        required: {const: false}
+        sObjectType: {type: [string, "null"]}
+        setupReferenceType: {const: null}
+        toolingType: {const: null}
+        type: {enum: [STRING, DOUBLE, BOOLEAN, DATE, DATETIME, SOBJECT]}
+    FlowActionOutput:
+      type: object
+      additionalProperties: false
+      required: [additionalAttributes, apexClass, description, label, maxOccurs, name, picklistValues, sobjectType, type]
+      properties:
+        additionalAttributes: {const: null}
+        apexClass: {const: null}
+        description: {type: [string, "null"]}
+        label: {type: string}
+        maxOccurs: {type: integer}
+        name: {type: string}
+        picklistValues: {type: [array, "null"], items: {$ref: "#/components/schemas/FlowActionChoice"}}
+        sobjectType: {type: [string, "null"]}
+        type: {enum: [STRING, DOUBLE, BOOLEAN, DATE, DATETIME, SOBJECT, PICKLIST]}
+    FlowActionChoice:
+      type: object
+      additionalProperties: false
+      required: [active, defaultValue, label, validFor, value]
+      properties:
+        active: {const: true}
+        defaultValue: {const: false}
+        label: {type: string}
+        validFor: {const: null}
+        value: {type: string}
+    FlowActionRequest:
+      type: object
+      additionalProperties: false
+      required: [inputs]
+      properties:
+        inputs: {type: array, maxItems: 2000, items: {$ref: "#/components/schemas/FlowActionValues"}}
+    FlowActionValues:
+      type: object
+      additionalProperties: false
+      properties: {}
+      patternProperties:
+        "^.*$": {description: A flow variable value.}
+    FlowActionResults:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [actionName, errors, expectedError, invocationId, isSuccess, outcome, outputValues, sortOrder, version]
+        properties:
+          actionName: {type: string}
+          errors:
+            type: [array, "null"]
+            items:
+              type: object
+              additionalProperties: false
+              required: [statusCode, message, fields]
+              properties:
+                statusCode: {type: string, minLength: 1}
+                message: {type: string}
+                fields: {type: array, maxItems: 0}
+          expectedError: {const: false}
+          invocationId: {const: null}
+          isSuccess: {type: boolean}
+          outcome: {const: null}
+          outputValues:
+            anyOf:
+              - {$ref: "#/components/schemas/FlowActionFinishedOutputs"}
+              - {$ref: "#/components/schemas/FlowActionFailedOutputs"}
+              - {type: "null"}
+          sortOrder: {const: -1}
+          version: {const: 1}
+    FlowActionFinishedOutputs:
+      type: object
+      additionalProperties: false
+      required: [Flow__InterviewGuid, Flow__InterviewStatus]
+      properties:
+        Flow__InterviewGuid: {type: string}
+        Flow__InterviewStatus: {const: Finished}
+      patternProperties:
+        "^(?!Flow__Interview(Guid|Status)$).*$": {description: A declared flow output.}
+    FlowActionFailedOutputs:
+      type: object
+      additionalProperties: false
+      required: [Flow__InterviewStatus]
+      properties:
+        Flow__InterviewStatus: {const: Error}
     ActionResults:
       type: array
       items:

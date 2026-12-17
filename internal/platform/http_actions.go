@@ -17,14 +17,21 @@ func (o Options) mailer() mail.Sender {
 	return o.Mailer
 }
 
-// serveActions answers actions, actions/standard (the one standard action)
-// and actions/standard/emailSimple (describe and invoke, D52-01, D52-02).
+// serveActions dispatches the standard and custom action groups.
 func serveActions(s *Store, ctx context.Context, p Principal, o Options, w http.ResponseWriter, r *http.Request, parts []string) {
 	switch {
 	case len(parts) == 1:
 		if method(w, r, "GET") {
-			writeJSON(w, 200, map[string]string{"standard": apiBase + "actions/standard"})
+			writeJSON(w, 200, map[string]string{"standard": apiBase + "actions/standard", "custom": apiBase + "actions/custom"})
 		}
+	case len(parts) == 2 && parts[1] == "custom":
+		if method(w, r, "GET") {
+			writeJSON(w, 200, map[string]string{"flow": apiBase + "actions/custom/flow"})
+		}
+	case len(parts) == 3 && parts[1] == "custom" && parts[2] == "flow":
+		serveFlowActionList(s, ctx, p, w, r)
+	case len(parts) == 4 && parts[1] == "custom" && parts[2] == "flow":
+		serveFlowAction(s, ctx, p, o, w, r, parts[3])
 	case len(parts) == 2 && parts[1] == "standard":
 		if method(w, r, "GET") {
 			writeJSON(w, 200, map[string]any{"actions": []any{map[string]any{

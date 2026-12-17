@@ -30,18 +30,18 @@ func flowDetailOf(t *testing.T, f readFixture, name string) map[string]any {
 	return flowRequest(t, f, "GET", "/"+name, 200).(map[string]any)
 }
 
-// registerFlowViewSupport makes the runtime support every part of flowViewXML
-// until the returned function or the test's end removes it.
-func registerFlowViewSupport(t *testing.T) func() {
+// Simulate a runtime that lacks the fixture's type and element. Restore the
+// installed runtime before the next test, including after a failed assertion.
+func withoutFlowViewSupport(t *testing.T) func() {
 	t.Helper()
-	flow.Register("recordUpdates")
-	flow.RegisterType("AutoLaunchedFlow", "")
-	remove := func() {
-		flow.Unregister("recordUpdates")
-		flow.UnregisterType("AutoLaunchedFlow", "")
+	flow.Unregister("recordUpdates")
+	flow.UnregisterType("AutoLaunchedFlow", "")
+	restore := func() {
+		flow.Register("recordUpdates")
+		flow.RegisterType("AutoLaunchedFlow", "")
 	}
-	t.Cleanup(remove)
-	return remove
+	t.Cleanup(restore)
+	return restore
 }
 
 func TestCandidateFlowsList(t *testing.T) {
@@ -72,6 +72,7 @@ func TestCandidateFlowsList(t *testing.T) {
 }
 
 func TestCandidateFlowDetail(t *testing.T) {
+	withoutFlowViewSupport(t)
 	f := newWriteFixture(t)
 	deployFlowVersions(t, f.readFixture, "X", "one", "two")
 	out := flowDetailOf(t, f.readFixture, "X")
@@ -124,6 +125,7 @@ func TestCandidateFlowDetail(t *testing.T) {
 }
 
 func TestCandidateFlowActivateRefused(t *testing.T) {
+	withoutFlowViewSupport(t)
 	f := newWriteFixture(t)
 	startRuleWorker(t, f.s, f.tenant)
 	deployFlowVersions(t, f.readFixture, "X", "one", "two")
@@ -142,7 +144,6 @@ func TestCandidateFlowActivateSupported(t *testing.T) {
 	f := newWriteFixture(t)
 	startRuleWorker(t, f.s, f.tenant)
 	deployFlowVersions(t, f.readFixture, "X", "one", "two")
-	remove := registerFlowViewSupport(t)
 	out := flowRequest(t, f.readFixture, "POST", "/X/versions/2/activate", 200).(map[string]any)
 	if out["activeVersion"] != float64(2) || out["processType"] != "AutoLaunchedFlow" || out["triggerType"] != "" {
 		t.Fatal(out)
@@ -157,7 +158,7 @@ func TestCandidateFlowActivateSupported(t *testing.T) {
 		t.Fatalf("reasons: %v", report)
 	}
 	// Once the runtime no longer supports it, the check refuses again.
-	remove()
+	withoutFlowViewSupport(t)
 	flowRequest(t, f.readFixture, "POST", "/X/versions/1/activate", 409)
 	if d := flowDetailOf(t, f.readFixture, "X"); d["activeVersion"] != float64(2) {
 		t.Fatalf("refused activation changed the flow: %v", d)
@@ -245,7 +246,6 @@ func TestCandidateFlowsNeedModifyAll(t *testing.T) {
 	def, _ := deployFlowVersions(t, f.readFixture, "X", "one", "two")
 	setActiveFlowVersion(f.readFixture, def, 1)
 	viewAll := flowViewUser(f, "flows-view-all", "Flows_View_All", "PermissionsViewAllData")
-	registerFlowViewSupport(t)
 	// The gate comes before routing, the 404s and the 405.
 	for _, x := range [][2]string{{"GET", ""}, {"GET", "/X"}, {"POST", "/X/versions/2/activate"}, {"POST", "/X/deactivate"},
 		{"GET", "/Nope"}, {"GET", "/X/other"}, {"GET", "/X/deactivate"}, {"POST", "/X/versions/abc/activate"}} {

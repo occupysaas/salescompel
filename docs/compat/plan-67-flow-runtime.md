@@ -123,6 +123,8 @@ These change or confirm the design's decisions.
   mode. Salesforce's run-flow permission is a gap (G67-09) until Q67-03 is
   answered.
 
+- **D67-11a, catalog changes after activation.** Each invocation compiles the active version against the current catalog. If compilation fails, HTTP 400 returns an unhandled failure for each input with `UNKNOWN_EXCEPTION`, the prefix `The flow can't run: ` followed by the reason messages joined with `; `, and only `Flow__InterviewStatus: Error` in its outputs.
+
 ## Gaps
 
 - **G67-01:** no CPU-time limit; the step guard stands in for it, with the
