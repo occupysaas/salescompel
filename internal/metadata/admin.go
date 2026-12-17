@@ -120,10 +120,14 @@ func CreateObject(ctx context.Context, p *pgxpool.Pool, tenant string, in Object
 	return o, err
 }
 
+// storedNameTakenSQL pins pg_c_utf8 so the match does not depend on the
+// database default collation.
+const storedNameTakenSQL = "SELECT EXISTS(SELECT FROM sc_catalog.artifacts WHERE tenant_id=$1 AND object_id=$2 AND lower(api_name COLLATE pg_c_utf8)=lower($3 COLLATE pg_c_utf8))"
+
 // storedNameTaken reports whether a stored-not-enforced definition reserves name.
 func storedNameTaken(ctx context.Context, tx pgx.Tx, tenant, objectID, name string) (bool, error) {
 	var taken bool
-	e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_catalog.artifacts WHERE tenant_id=$1 AND object_id=$2 AND lower(api_name)=lower($3))", tenant, objectID, name).Scan(&taken)
+	e := tx.QueryRow(ctx, storedNameTakenSQL, tenant, objectID, name).Scan(&taken)
 	return taken, e
 }
 
