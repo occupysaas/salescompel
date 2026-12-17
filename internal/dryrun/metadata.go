@@ -164,6 +164,9 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 		return
 	}
 	if c.Outcome == metadeploy.OutcomeApplied {
+		if v.storedDefault(c) {
+			return
+		}
 		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: appliedMessage})
 		return
 	}

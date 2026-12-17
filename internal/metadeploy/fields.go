@@ -215,6 +215,20 @@ func updateField(s *Snapshot, c mdapi.Component, in metadata.FieldInput, f metad
 
 const defaultStoredText = "The default value is stored by SalesCompel and returned on retrieve; not applied."
 
+// DefaultStored is the Info message of a checked field whose default-value
+// formula is stored and not applied (the dry run reports it), or "".
+func DefaultStored(c Checked) string {
+	if c.Component.Type != "CustomField" {
+		return ""
+	}
+	for _, m := range c.Messages {
+		if m.ProblemType == "Info" && strings.HasPrefix(m.Problem, defaultStoredText+" ") {
+			return m.Problem
+		}
+	}
+	return ""
+}
+
 // checkDefault compiles f's default-value formula. When strict, a problem
 // no later plan solves refuses the component with the formula error; any
 // other problem keeps the default stored, with the reason as an Info message.

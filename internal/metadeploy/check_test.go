@@ -172,3 +172,26 @@ func TestDeployUnchanged(t *testing.T) {
 		t.Fatalf("%+v %+v", r, r.Details)
 	}
 }
+
+// TestOutcomeStoredDefault: a field whose default-value formula alone stays
+// stored is applied (the field is created); the stored notice still stores
+// and a failure still fails, whatever Info messages come with it.
+func TestOutcomeStoredDefault(t *testing.T) {
+	info := func(text string) mdapi.DeployMessage {
+		return mdapi.DeployMessage{Success: true, ProblemType: "Info", Problem: text}
+	}
+	for _, c := range []struct {
+		ms   []mdapi.DeployMessage
+		want Outcome
+	}{
+		{[]mdapi.DeployMessage{info(defaultStoredText + " Reason.")}, OutcomeApplied},
+		{[]mdapi.DeployMessage{info(liveFormulaText), info(defaultStoredText + " Reason.")}, OutcomeApplied},
+		{[]mdapi.DeployMessage{info(defaultStoredText)}, OutcomeStored},
+		{[]mdapi.DeployMessage{info(defaultStoredText + " Reason."), info(storedText)}, OutcomeStored},
+		{[]mdapi.DeployMessage{info(defaultStoredText + " Reason."), {Success: false, Problem: "x"}}, OutcomeFailed},
+	} {
+		if got := outcome(c.ms); got != c.want {
+			t.Errorf("%v: %s, want %s", c.ms, got, c.want)
+		}
+	}
+}
