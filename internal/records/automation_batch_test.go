@@ -145,17 +145,53 @@ func TestSystemWithSharingSeesOnlySharedRecords(t *testing.T) {
 	})
 }
 
+func TestSystemWithSharingPreservesViewAllData(t *testing.T) {
+	b := ruleFixture(t)
+	id := b.create("Account", map[string]any{"Name": "private"})
+	p := b.standardUser("005000000000051AAA", map[string]string{"Account": metadata.AccessNone})
+	p.Perms = policy.Union(policy.PermissionSet{System: policy.SystemPerms{ViewAllData: true}})
+	batchFixture(t, b, p, func(ctx context.Context, a *Automation) error {
+		r, err := a.Query(ctx, ModeSystemWithSharing, "SELECT Id FROM Account")
+		if err != nil {
+			return err
+		}
+		if len(r.Records) != 1 || r.Records[0]["Id"] != id {
+			t.Fatal(r)
+		}
+		return nil
+	})
+}
+
+func TestEmptyAutomationGroups(t *testing.T) {
+	a := Automation{unit: &saveContext{}}
+	ctx := context.Background()
+	saved, err := a.SaveBatch(ctx, ModeUser, "Account", nil)
+	if err != nil || len(saved) != 0 || a.unit.dmlStatements != 0 || a.unit.dmlRows != 0 {
+		t.Errorf("empty SaveBatch: %v, %v, unit %v", saved, err, a.unit)
+	}
+	deleted, err := a.DeleteBatch(ctx, ModeUser, "Account", nil)
+	if err != nil || len(deleted) != 0 || a.unit.dmlStatements != 0 || a.unit.dmlRows != 0 {
+		t.Errorf("empty DeleteBatch: %v, %v, unit %v", deleted, err, a.unit)
+	}
+	results, err := a.QueryGroup(ctx, ModeUser, nil)
+	if err != nil || len(results) != 0 || a.unit.queries != 0 || a.unit.queryRows != 0 {
+		t.Errorf("empty QueryGroup: %v, %v, unit %v", results, err, a.unit)
+	}
+}
+
 func TestSystemWithSharingWritesFieldWithoutFLS(t *testing.T) {
 	b := ruleFixture(t)
 	id := b.create("Account", map[string]any{"Name": "own"})
 	p := b.p
-	p.Perms = policy.Union(policy.PermissionSet{Objects: map[string]policy.ObjectAccess{"Account": {Read: true, Edit: true}}})
+	p.Perms = policy.Union(policy.PermissionSet{
+		Objects: map[string]policy.ObjectAccess{"Account": {Read: true, Edit: true}},
+		Fields:  map[string]policy.FieldAccess{"Account.Phone": {Read: true}},
+	})
 	batchFixture(t, b, p, func(ctx context.Context, a *Automation) error {
 		data := map[string]any{"Phone": "555-0123"}
-		if _, e := a.Save(ctx, ModeUser, "Account", id, data); e == nil {
-			t.Fatal("caller could edit Phone")
-		}
-		_, e := a.Save(ctx, ModeSystemWithSharing, "Account", id, data)
+		_, e := a.Save(ctx, ModeUser, "Account", id, data)
+		wantCode(t, e, "INVALID_FIELD_FOR_INSERT_UPDATE")
+		_, e = a.Save(ctx, ModeSystemWithSharing, "Account", id, data)
 		return e
 	})
 }

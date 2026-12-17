@@ -69,12 +69,10 @@ func Union(sets ...PermissionSet) Permissions {
 	return p
 }
 
-// WithRecordPermissions grants record CRUD and field access while leaving visibility to sharing.
+// WithRecordPermissions grants record CRUD and field access and preserves the caller's sharing permissions.
 func (p Permissions) WithRecordPermissions() Permissions {
-	sys := p.system
-	sys.ModifyAllData = false
-	sys.ViewAllData = false
-	return Permissions{system: sys, allRecordPermissions: true}
+	p.allRecordPermissions = true
+	return p
 }
 
 func (p Permissions) System() SystemPerms { return p.system }
@@ -92,9 +90,16 @@ func (p Permissions) Object(object string) ObjectAccess {
 		r := p.system.ModifyAllData || p.system.ViewAllData
 		return ObjectAccess{Read: r || p.allRecordPermissions, ViewAll: r}
 	}
-	if p.allRecordPermissions {
-		return ObjectAccess{Read: true, Create: true, Edit: true, Delete: true}
+	grantCRUD := p.allRecordPermissions
+	p.allRecordPermissions = false
+	a := p.objectAccess(object)
+	if grantCRUD {
+		a.Read, a.Create, a.Edit, a.Delete = true, true, true, true
 	}
+	return a
+}
+
+func (p Permissions) objectAccess(object string) ObjectAccess {
 	if p.system.ModifyAllData {
 		return ObjectAccess{true, true, true, true, true, true}
 	}

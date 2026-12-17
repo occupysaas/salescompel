@@ -9,11 +9,13 @@ import (
 	"salescompel/internal/soql"
 )
 
+// Automation binds record operations to this transaction and returns a context sharing their governor limits.
 func (t *Tx) Automation(ctx context.Context) (context.Context, *Automation) {
 	ctx = UnitContext(ctx, t.db)
 	return ctx, &Automation{db: t.db, principal: t.principal, unit: unit(ctx)}
 }
 
+// Retry runs a chunk with a transaction bound to each retry attempt.
 func (t *Tx) Retry(ctx context.Context, n int, run func(context.Context, *Tx, map[int]error) error) (map[int]error, error) {
 	return RetryChunk(ctx, t.db, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
 		attempt := *t
@@ -40,10 +42,14 @@ func (a *Automation) Reserve(queries, statements, rows int) error {
 	return nil
 }
 
+// QueryGroup runs the texts in order, charging one query for a nonempty group and counting all returned rows.
 func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []string) ([]soql.Result, error) {
 	p, err := a.caller(mode)
 	if err != nil {
 		return nil, err
+	}
+	if len(texts) == 0 {
+		return []soql.Result{}, nil
 	}
 	if err = a.unit.countQuery(0); err != nil {
 		return nil, err
@@ -58,19 +64,24 @@ func (a *Automation) QueryGroup(ctx context.Context, mode SaveMode, texts []stri
 	return results, nil
 }
 
+// BatchRow supplies the fields for a save. An empty ID requests creation.
 type BatchRow struct {
 	ID   string
 	Data map[string]any
 }
+
+// BatchResult holds the record ID and any row-specific error.
 type BatchResult struct {
 	ID  string
 	Err error
 }
 
+// SaveBatch saves rows in order using one DML statement for a nonempty batch. Unit-fatal errors stop the batch.
 func (a *Automation) SaveBatch(ctx context.Context, mode SaveMode, object string, rows []BatchRow) ([]BatchResult, error) {
 	return a.batch(ctx, mode, object, rows, false)
 }
 
+// DeleteBatch deletes IDs in order using one DML statement for a nonempty batch. Unit-fatal errors stop the batch.
 func (a *Automation) DeleteBatch(ctx context.Context, mode SaveMode, object string, ids []string) ([]BatchResult, error) {
 	rows := make([]BatchRow, len(ids))
 	for i, id := range ids {
@@ -83,6 +94,9 @@ func (a *Automation) batch(ctx context.Context, mode SaveMode, object string, ro
 	p, err := a.caller(mode)
 	if err != nil {
 		return nil, err
+	}
+	if len(rows) == 0 {
+		return []BatchResult{}, nil
 	}
 	if err = a.unit.countDML(len(rows)); err != nil {
 		return nil, err
