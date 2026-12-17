@@ -122,14 +122,14 @@ These change or confirm the design's decisions.
   starts, as observation 14: unknown or non-input names and JSON types that
   don't match the variable's type fail that interview with `INVALID_INPUT`
   and the messages above; JSON `null` is Null.
-- **D67-09d, retries:** each attempt of the partial-success retry gets a
-  fresh step budget, and the governor counters also reset per attempt, so
-  the worst case is 3 times `maxSteps` of work per call (G67-06).
 - **D67-09c, who may run a flow:** any user who can use the API may invoke
   an active autolaunched flow; what the flow then does is checked by its run
   mode. Salesforce's run-flow permission is a gap (G67-09) until Q67-03 is
   answered.
 
+- **D67-09d, retries:** each attempt of the partial-success retry gets a
+  fresh step budget, and the governor counters also reset per attempt, so
+  the worst case is 3 times `maxSteps` of work per call (G67-06).
 - **D67-03a, formulas:** relationship paths in flow formulas and merge fields
   (`{!rec.Lookup__r.Field}`) are refused at activation, as in G67-08; only a
   record variable's own fields can be referenced.

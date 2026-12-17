@@ -107,11 +107,9 @@ export function checkCreateFail(
   assert.equal(failed.isSuccess, false, "interview 1 fails");
   assert.equal(failed.errors.length, 1);
   assert.equal(failed.errors[0].statusCode, "REQUIRED_FIELD_MISSING");
-  assert.ok(
-    String(failed.errors[0].message).startsWith(
-      "This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [Name].",
-    ),
-    "the message: " + failed.errors[0].message,
+  assert.equal(
+    failed.errors[0].message,
+    "This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [Name]. You can look up ExceptionCode values in the SOAP API Developer Guide.",
   );
   assert.deepEqual(failed.errors[0].fields, []);
   assert.equal(failed.outputValues.Flow__InterviewStatus, "Error");
@@ -142,7 +140,7 @@ export async function flowRunAutolaunched(
         { [`flowDefinitions/${flow}.flowDefinition`]: definition },
       );
       assert.equal((await deployAndWait(conn, off)).success, true);
-      await destroy(conn, { Flow: [flow] });
+      await destroy(conn, { Flow: [flow], FlowDefinition: [flow] });
     }
     const rows = await conn.query<Row>(
       `SELECT Id FROM Account WHERE Name LIKE '${prefix}%'`,
