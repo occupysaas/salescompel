@@ -160,6 +160,11 @@ checks the supported elements and assignment targets (D68-01a, D68-01b).
 Each flow runs one interview per matching record, in trigger order, using
 the new and prior values to evaluate its entry conditions (D68-02a, D68-03a).
 Assignments change the pending record before validation.
+Under D68-04 (design), `$Record` holds the pending values from the caller,
+defaults and, on update, the stored record, while `$Record__Prior` holds
+the stored record on update and is null on create. Each flow writes its
+changes to the pending record before the next flow runs, so later flows
+see those changes.
 
 Get Records runs in system context without sharing. Each element costs one
 query per chunk, save depth and flow version. The charge resets with the
