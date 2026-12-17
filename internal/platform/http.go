@@ -13,6 +13,7 @@ import (
 	"salescompel/internal/records"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	apicontract "salescompel/api"
@@ -143,6 +144,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		ctx, cancel := timeBound(r)
 		defer cancel()
+		ctx = records.WithRequestTime(ctx, time.Now())
 		r = r.WithContext(ctx)
 		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
 			servePartnerSOAP(s, o, w, r)

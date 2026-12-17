@@ -88,7 +88,11 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 	}
 	var hidden map[string]any
 	if op == "create" {
-		hidden = defaultsFor(p, o, data)
+		given := maps.Clone(data)
+		if err = formulaDefaults(ctx, db, p, o, data); err != nil {
+			return "", err
+		}
+		hidden = defaultsFor(p, o, data, given)
 		defaultCurrency(p, o, data)
 	}
 	if err = Validate(p, object, data, op == "create"); err != nil {
@@ -132,7 +136,8 @@ func hookedWrite(ctx context.Context, db database, p Principal, op, object, id s
 		delete(data, f.Name)
 	}
 	if op == "create" {
-		id, err = insertRecord(ctx, db, p, object, data, id, extra)
+		// Only this insert: a hook's own creates get their defaults.
+		id, err = insertRecord(withoutDefaultFormulas(ctx), db, p, object, data, id, extra)
 	} else {
 		err = updateRecordFrom(ctx, db, p, object, id, data, extra, before)
 	}

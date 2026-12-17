@@ -150,11 +150,12 @@ func applyDefaults(o Object, data map[string]any) {
 }
 
 // defaultsFor applies the defaults of a create to data, except those of
-// fields p can't read, which it returns by field name. Validate refuses such
-// a field in data, as it must when the caller sent it, so the caller of
-// defaultsFor stores these values without the caller's field permissions.
-func defaultsFor(p Principal, o Object, data map[string]any) map[string]any {
-	given := maps.Clone(data)
+// fields p can't read, which it returns by field name. given holds the
+// fields the caller sent, before any default formula (formulaDefaults) was
+// added to data. Validate refuses an unreadable field in data, as it must
+// when the caller sent it, so the caller of defaultsFor stores these values
+// without the caller's field permissions.
+func defaultsFor(p Principal, o Object, data, given map[string]any) map[string]any {
 	applyDefaults(o, data)
 	hidden := map[string]any{}
 	for _, f := range o.Fields {

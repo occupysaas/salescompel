@@ -120,7 +120,11 @@ func insertRecord(ctx context.Context, db database, p Principal, object string, 
 	if err != nil {
 		return "", err
 	}
-	hidden := defaultsFor(p, o, data)
+	given := maps.Clone(data) // the caller's fields, before any default
+	if err = formulaDefaults(ctx, db, p, o, data); err != nil {
+		return "", err
+	}
+	hidden := defaultsFor(p, o, data, given)
 	if extra, err = createCurrency(ctx, db, p, o, data, extra); err != nil {
 		return "", err
 	}
