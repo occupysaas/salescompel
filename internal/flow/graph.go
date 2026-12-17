@@ -1,6 +1,9 @@
 package flow
 
-import "salescompel/internal/flow/value"
+import (
+	"salescompel/internal/flow/value"
+	"salescompel/internal/formula"
+)
 
 type Graph struct {
 	ProcessType, TriggerType, RunInMode, APIVersion string
@@ -28,9 +31,10 @@ type Resource struct {
 	Template      []Part
 }
 type FormulaRef struct {
-	Source string
-	Type   value.Type
-	Refs   []string
+	Checked *formula.Checked
+	Source  string
+	Type    value.Type
+	Refs    []string
 }
 type Part struct{ Text, Ref string }
 type Operand struct {

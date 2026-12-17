@@ -1,0 +1,144 @@
+package formula
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
+)
+
+type mergeField struct {
+	location
+	name string
+}
+
+var mergeName = regexp.MustCompile(`^\$?[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$`)
+
+func (l *lexer) mergeToken(pos Pos) token {
+	l.take() // !
+	src := l.rest
+	for l.rest != "" && l.peek() != '}' {
+		l.take()
+	}
+	name := strings.TrimSpace(src[:len(src)-len(l.rest)])
+	if l.rest == "" {
+		return token{invalid, "Missing '}'", pos}
+	}
+	l.take()
+	if !mergeName.MatchString(name) {
+		return token{invalid, "Invalid merge reference", pos}
+	}
+	return token{mergeReference, name, pos}
+}
+
+type param struct {
+	name string
+	typ  Type
+}
+
+func (f *frame) bindParam(x *mergeField, t *typedNode) {
+	name := strings.ToLower(x.name)
+	typ, ok := f.opts.Params[name]
+	if strings.Count(name, ".") > 1 {
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "Relationship path %s is unsupported", x.name)
+		return
+	}
+	if !ok {
+		f.fail(x.Pos(), CodeUnknownField, "Unknown flow reference %s", x.name)
+		return
+	}
+	if typ < TNumber || typ > TDateTime {
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "Flow reference %s requires a scalar value", x.name)
+		return
+	}
+	t.typ = typ
+	for i, p := range f.out.params {
+		if p.name == name {
+			t.paramIndex = i
+			return
+		}
+	}
+	t.paramIndex = len(f.out.params)
+	f.out.params = append(f.out.params, param{name, typ})
+}
+
+// ParamNames lists the lower-case row keys needed by EvalParams, in first-use order.
+func ParamNames(c *Checked) []string {
+	names := make([]string, len(c.params))
+	for i, p := range c.params {
+		names[i] = p.name
+	}
+	return names
+}
+
+// Flow decimals retain intermediate precision until the executor formats an output.
+var flowDecimal = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
+
+func paramText(typ Type, value any) (*string, bool) {
+	if s, ok := value.(string); ok && typ == TNumber {
+		return &s, flowDecimal.MatchString(s)
+	}
+	return cellText(typ, value)
+}
+
+// EvalParams evaluates every interview in one ordered query using bound column arrays.
+func EvalParams(ctx context.Context, q Querier, c *Checked, env Env, rows []map[string]any) ([]Result, error) {
+	if c == nil || !c.flow {
+		return nil, fmt.Errorf("expected a checked flow formula")
+	}
+	if len(rows) == 0 {
+		return []Result{}, nil
+	}
+	r := NewTableResolver(&metadata.Snapshot{}, "flow_row", env.Now, env.Zone, 1)
+	expr, err := c.SQL(r)
+	if err != nil {
+		return nil, err
+	}
+	// A bound row count also drives constant expressions that read no parameters.
+	count := r.Arg(len(rows))
+	columns := []string{"ord"}
+	arrays := []string{"ARRAY(SELECT generate_series(1," + count + "::integer))"}
+	for i, p := range c.params {
+		values := make([]*string, len(rows))
+		for j, row := range rows {
+			v := row[p.name]
+			switch p.name {
+			case "$flow.currentdate":
+				v = env.Now.In(r.zone).Format(time.DateOnly)
+			case "$flow.currentdatetime":
+				v = env.Now
+			}
+			cell, ok := paramText(p.typ, v)
+			if !ok {
+				return nil, fmt.Errorf("row %d parameter %s: invalid value", j, p.name)
+			}
+			values[j] = cell
+		}
+		columns = append(columns, fmt.Sprintf("p%d", i))
+		arrays = append(arrays, r.Arg(values)+"::text[]::"+scalarTypes[p.typ]+"[]")
+	}
+	value := "(x).v"
+	switch c.Type {
+	case TNumber:
+		value = "trim_scale(" + value + ")::text"
+	case TDate:
+		value = "to_char(" + value + ",'YYYY-MM-DD')"
+	}
+	sql := "SELECT " + value + ",(x).e FROM (SELECT ord," + expr + " AS x FROM unnest(" + strings.Join(arrays, ",") + ") AS flow_row(" + strings.Join(columns, ",") + ") OFFSET 0) q ORDER BY ord"
+	data, err := q.Query(ctx, sql, append([]any{pgx.QueryExecModeExec}, r.Args()...)...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(data, func(row pgx.CollectableRow) (Result, error) {
+		var out Result
+		err := row.Scan(&out.Value, &out.Err)
+		if dt, ok := out.Value.(time.Time); ok {
+			out.Value = dt.UTC()
+		}
+		return out, err
+	})
+}

@@ -40,12 +40,16 @@ func (c *compiler) resource(e *xmlOption, r *Resource) {
 			r.Template = c.parts(ch)
 		case "expression":
 			f := &FormulaRef{Source: ch.Text, Type: r.Type}
+			r.Formula = f
+			if c.snap != nil {
+				c.checkFormula(ch, f)
+				break
+			}
 			for _, p := range c.parts(ch) {
 				if p.Ref != "" {
 					f.Refs = append(f.Refs, p.Ref)
 				}
 			}
-			r.Formula = f
 		case "value":
 			operand, t := c.operand(ch)
 			r.Default = &operand

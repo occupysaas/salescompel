@@ -52,6 +52,7 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
+	formulaEnv  *formulaEnv
 	names       map[string]string
 	g           *Graph
 	snap        *metadata.Snapshot

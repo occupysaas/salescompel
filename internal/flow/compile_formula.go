@@ -1,0 +1,89 @@
+package flow
+
+import (
+	"strings"
+
+	"salescompel/internal/flow/value"
+	"salescompel/internal/formula"
+)
+
+func scalarFormulaType(t value.Type) formula.Type {
+	if t.Collection {
+		return formula.TUnsupported
+	}
+	switch t.Kind {
+	case value.KNumber, value.KCurrency:
+		return formula.TNumber
+	case value.KString, value.KPicklist, value.KMultipicklist:
+		return formula.TText
+	case value.KBoolean:
+		return formula.TBool
+	case value.KDate:
+		return formula.TDate
+	case value.KDateTime:
+		return formula.TDateTime
+	default:
+		return formula.TUnsupported
+	}
+}
+
+type formulaEnv struct {
+	types map[string]formula.Type
+	names map[string]string
+}
+
+func (env *formulaEnv) add(name string, typ formula.Type) {
+	key := strings.ToLower(name)
+	if _, exists := env.types[key]; exists {
+		typ = formula.TUnsupported
+	}
+	env.types[key] = typ
+	env.names[key] = name
+}
+
+func (c *compiler) formulaResources() *formulaEnv {
+	if c.formulaEnv != nil {
+		return c.formulaEnv
+	}
+	env := &formulaEnv{map[string]formula.Type{}, map[string]string{}}
+	for _, r := range c.g.Resources {
+		env.add(r.Name, scalarFormulaType(r.Type))
+		if r.Type.Kind != value.KRecord || r.Type.Collection {
+			continue
+		}
+		obj, err := c.snap.Object(r.Type.Object)
+		if err != nil {
+			continue
+		}
+		for _, field := range obj.Fields {
+			env.add(r.Name+"."+field.Name, scalarFormulaType(value.FieldType(field)))
+		}
+	}
+	for name, k := range globals {
+		env.add("$Flow."+name, scalarFormulaType(value.Type{Kind: k}))
+	}
+	c.formulaEnv = env
+	return env
+}
+func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
+	typ := scalarFormulaType(f.Type)
+	if typ == formula.TUnsupported {
+		c.unsupported(at, "non-scalar formula result")
+		return
+	}
+	env := c.formulaResources()
+	checked, problems := formula.Compile(c.snap, "", f.Source, formula.Options{Context: formula.ContextFlow, Params: env.types, Type: typ, Blanks: formula.BlankAsBlank})
+	for _, p := range problems {
+		code := CodeUnsupportedOption
+		if p.Code == formula.CodeUnknownField {
+			code = CodeInvalidReference
+		}
+		c.reason(at, code, p.Message)
+	}
+	if checked != nil {
+		f.Checked = checked
+		for _, key := range formula.ParamNames(checked) {
+			f.Refs = append(f.Refs, env.names[key])
+		}
+	}
+}
