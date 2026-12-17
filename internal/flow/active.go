@@ -3,6 +3,7 @@ package flow
 import (
 	"context"
 	"errors"
+
 	"github.com/jackc/pgx/v5"
 )
 
@@ -19,7 +20,10 @@ func Active(ctx context.Context, tx pgx.Tx, apiName string) (Version, bool, erro
 
 // ListActive lists tenant flows with an invocable active version.
 func ListActive(ctx context.Context, tx pgx.Tx) ([]Definition, error) {
-	rows, err := tx.Query(ctx, `SELECT `+definitionColumns+` FROM sc_catalog.flow_definitions d
+	rows, err := tx.Query(ctx, `SELECT d.id,d.api_name,coalesce(active.label,''),coalesce(active.description,''),d.active_version,
+ (SELECT max(v.version_number) FROM sc_catalog.flow_versions v WHERE v.tenant_id=d.tenant_id AND v.definition_id=d.id),
+ active.process_type,coalesce(active.trigger_type,''),d.definition_file,d.created_at
+ FROM sc_catalog.flow_definitions d
  JOIN sc_catalog.flow_versions active ON active.tenant_id=d.tenant_id AND active.definition_id=d.id AND active.version_number=d.active_version
  WHERE d.tenant_id=`+tenant+` AND active.process_type='AutoLaunchedFlow' AND coalesce(active.trigger_type,'')=''
  ORDER BY lower(d.api_name COLLATE "C") COLLATE "C",d.api_name COLLATE "C"`)

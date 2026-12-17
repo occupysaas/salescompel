@@ -14,7 +14,7 @@ func flowFile(label, status string) string {
 		s = "<status>" + status + "</status>"
 	}
 	return `<?xml version="1.0" encoding="UTF-8"?><Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>` + label +
-		`</label><processType>AutoLaunchedFlow</processType><recordUpdates><name>Mark</name><object>Account</object><inputAssignments><field>Description</field><value><stringValue>updated</stringValue></value></inputAssignments></recordUpdates>` + s + `</Flow>`
+		`</label><processType>AutoLaunchedFlow</processType><start/><recordUpdates><name>Mark</name><object>Account</object><inputAssignments><field>Description</field><value><stringValue>updated</stringValue></value></inputAssignments></recordUpdates>` + s + `</Flow>`
 }
 
 func definitionFile(active int) string {
@@ -127,7 +127,7 @@ func TestDeployActiveFlowStaysInactive(t *testing.T) {
 		ms := messages(r, "Flow", "X")
 		w := problems(ms, "Warning")
 		if !r.Success || len(ms) != 2 || ms[0].ProblemType != "Info" || len(w) != 1 ||
-			w[0] != "Version 1 of flow X stays inactive. Flows don't run in SalesCompel yet: processType AutoLaunchedFlow, recordUpdates Mark." {
+			w[0] != "Version 1 of flow X stays inactive. Flows don't run in SalesCompel yet: processType AutoLaunchedFlow, start, recordUpdates Mark." {
 			t.Fatalf("check only %v: success %v, %+v", opts.CheckOnly, r.Success, ms)
 		}
 	}

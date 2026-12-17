@@ -30,6 +30,10 @@ func registerRecords(t *testing.T) {
 	registerTypeForTest(t, "AutoLaunchedFlow", "")
 }
 
+func autoLookupXML(body string) []byte {
+	return lookupXML("<storeOutputAutomatically>true</storeOutputAutomatically>" + body)
+}
+
 func lookupXML(body string) []byte {
 	return []byte("<Flow><processType>AutoLaunchedFlow</processType><start/><recordLookups><name>Get</name><object>Account</object>" + body + "</recordLookups></Flow>")
 }
@@ -62,14 +66,14 @@ func wantRecordReason(t *testing.T, r Report, code, name string) {
 func TestRefusesMissingField(t *testing.T) {
 	registerRecords(t)
 	snap := recordCatalog(t, ownerTx(t))
-	_, r := Compile(&snap, lookupXML(missingFilter))
+	_, r := Compile(&snap, autoLookupXML(missingFilter))
 	wantRecordReason(t, r, CodeInvalidReference, "Account.NoSuch__c")
 }
 
 func TestRefusesUnsupportedLookupOption(t *testing.T) {
 	registerRecords(t)
 	for _, key := range []string{"limit", "offset", "unknownOption"} {
-		_, r := Compile(nil, lookupXML("<"+key+">2</"+key+">"))
+		_, r := Compile(nil, autoLookupXML("<"+key+">2</"+key+">"))
 		wantRecordReason(t, r, CodeUnsupportedOption, key)
 	}
 }
@@ -78,7 +82,7 @@ func TestActivateUsesCatalog(t *testing.T) {
 	registerRecords(t)
 	tx, ctx := ownerTx(t), t.Context()
 	recordCatalog(t, tx)
-	for i, b := range [][]byte{lookupXML(""), lookupXML(missingFilter)} {
+	for i, b := range [][]byte{autoLookupXML(""), autoLookupXML(missingFilter)} {
 		if _, _, err := AddVersion(ctx, tx, "Watch", b, "user"); err != nil {
 			t.Fatal(err)
 		}
@@ -104,14 +108,14 @@ func TestActiveAndListActive(t *testing.T) {
 	tx, ctx := ownerTx(t), t.Context()
 	recordCatalog(t, tx)
 	for _, name := range []string{"Running", "Draft"} {
-		if _, _, err := AddVersion(ctx, tx, name, lookupXML(""), "user"); err != nil {
+		if _, _, err := AddVersion(ctx, tx, name, []byte(strings.Replace(string(autoLookupXML("")), "<Flow>", "<Flow><label>Active label</label><description>Active description</description>", 1)), "user"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if r, err := Activate(ctx, tx, "Running", 1); err != nil || !r.Supported {
 		t.Fatal(r, err)
 	}
-	if _, _, err := AddVersion(ctx, tx, "Running", []byte("<Flow><processType>Workflow</processType><start/></Flow>"), "user"); err != nil {
+	if _, _, err := AddVersion(ctx, tx, "Running", []byte("<Flow><label>Draft label</label><description>Draft description</description><processType>Workflow</processType><start><triggerType>RecordAfterSave</triggerType></start></Flow>"), "user"); err != nil {
 		t.Fatal(err)
 	}
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
@@ -130,6 +134,9 @@ func TestActiveAndListActive(t *testing.T) {
 	ds, err := ListActive(ctx, tx)
 	if err != nil || len(ds) != 1 || ds[0].APIName != "Running" {
 		t.Fatal(ds, err)
+	}
+	if d := ds[0]; d.Label != "Active label" || d.Description != "Active description" || d.ProcessType != "AutoLaunchedFlow" || d.TriggerType != "" || d.Latest != 2 {
+		t.Fatal(d)
 	}
 	v, ok, err := Active(ctx, tx, "RUNNING")
 	if err != nil || !ok || v.Number != 1 {
@@ -168,13 +175,13 @@ func TestRecordLookupAndDeleteGraph(t *testing.T) {
 func TestRecordFilterOperatorNames(t *testing.T) {
 	registerRecords(t)
 	for _, op := range strings.Fields("EqualTo NotEqualTo GreaterThan LessThan GreaterThanOrEqualTo LessThanOrEqualTo StartsWith EndsWith Contains IsNull In NotIn") {
-		_, r := Compile(nil, lookupXML(strings.Replace(missingFilter, "EqualTo", op, 1)))
+		_, r := Compile(nil, autoLookupXML(strings.Replace(missingFilter, "EqualTo", op, 1)))
 		if !r.Supported {
 			t.Errorf("%s: %+v", op, r)
 		}
 	}
 	for _, op := range strings.Fields("IsChanged WasSet WasSelected WasVisited IsBlank IsEmpty Equals") {
-		_, r := Compile(nil, lookupXML(strings.Replace(missingFilter, "EqualTo", op, 1)))
+		_, r := Compile(nil, autoLookupXML(strings.Replace(missingFilter, "EqualTo", op, 1)))
 		wantRecordReason(t, r, CodeUnsupportedOption, op)
 	}
 }
@@ -194,6 +201,16 @@ func TestLookupOutputModes(t *testing.T) {
 		op := g.Nodes["Get"].Record
 		if op.Output != tc.want && !(len(op.OutputAssignments) == 1 && op.OutputAssignments[0].Field == "Name" && op.OutputAssignments[0].Target == tc.want) {
 			t.Fatal(op)
+		}
+	}
+}
+
+func TestLookupRequiresOutputMode(t *testing.T) {
+	registerRecords(t)
+	for _, option := range []string{"", "<storeOutputAutomatically>false</storeOutputAutomatically>"} {
+		_, r := Compile(nil, lookupXML(option))
+		if r.Supported || len(r.Reasons) != 1 || r.Reasons[0].Code != CodeUnsupportedOption || r.Reasons[0].Name != "Get" {
+			t.Fatal(r)
 		}
 	}
 }

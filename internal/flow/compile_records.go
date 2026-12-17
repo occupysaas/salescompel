@@ -187,6 +187,9 @@ func (c *compiler) lookupOptions(e *xmlOption, r *RecordOp) {
 			c.unsupported(ch, "outputReference type")
 		}
 	}
+	if !r.OutputAuto && r.Output == "" && len(r.OutputAssignments) == 0 {
+		c.unsupported(e, "lookup without an output mode")
+	}
 	if r.OutputAuto && (r.Output != "" || len(r.OutputAssignments) > 0) || r.Output != "" && len(r.OutputAssignments) > 0 {
 		c.unsupported(e, "multiple lookup output modes")
 	}
