@@ -251,3 +251,10 @@ func TestBeforeSaveEntryTemplateLimitFailsUnit(t *testing.T) {
 		t.Fatalf("unit error = %v, want save limit %v", got, limit)
 	}
 }
+
+func TestBeforeSavePropagatesCancellation(t *testing.T) {
+	err := beforeSaveError("Lookup label", context.Canceled)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("save error = %v, want context.Canceled", err)
+	}
+}

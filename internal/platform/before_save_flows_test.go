@@ -64,7 +64,12 @@ func TestBeforeSaveRest(t *testing.T) {
 	installWonFlow(t, f)
 	checkWon(t, f, f.created("Opportunity", wonBody))
 	id := f.created("Opportunity", strings.Replace(wonBody, "Closed Won", "Prospecting", 1))
-	code, out := f.do("PATCH", "sobjects/Opportunity/"+id, `{"StageName":"Closed Won"}`, false)
+	code, out := f.do("GET", "sobjects/Opportunity/"+id, "", false)
+	row, ok := out.(map[string]any)
+	if code != 200 || !ok || row["Description"] != nil || row["LeadSource"] != nil {
+		t.Fatalf("opportunity before PATCH: %d %v", code, out)
+	}
+	code, out = f.do("PATCH", "sobjects/Opportunity/"+id, `{"StageName":"Closed Won"}`, false)
 	if code != 204 {
 		t.Fatal(code, out)
 	}

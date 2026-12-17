@@ -32,20 +32,29 @@ func beforeSave(ctx context.Context, a *records.Automation, row records.SlotRow)
 			return err
 		}
 		if err := f.apply(ctx, a, row); err != nil {
-			prefix := fmt.Sprintf("We can't save this record because the “%s” process failed. Give your Salesforce admin these details. ", f.label)
-			var limit *records.LimitError
-			if errors.As(err, &limit) {
-				return &records.LimitError{Message: prefix + "CANNOT_EXECUTE_FLOW_TRIGGER: " + limitMessage}
-			}
-			return &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: prefix + err.Error(), Fields: []string{}}
+			return beforeSaveError(f.label, err)
 		}
 	}
 	return nil
 }
 
+func beforeSaveError(label string, err error) error {
+	prefix := fmt.Sprintf("We can't save this record because the “%s” process failed. Give your Salesforce admin these details. ", label)
+	var limit *records.LimitError
+	if errors.As(err, &limit) {
+		return &records.LimitError{Message: prefix + "CANNOT_EXECUTE_FLOW_TRIGGER: " + limitMessage}
+	}
+	var fault *FlowError
+	var api *records.APIError
+	if !errors.As(err, &fault) && !(errors.As(err, &api) && api.Status < 500) {
+		return err
+	}
+	return &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: prefix + err.Error(), Fields: []string{}}
+}
+
 func (f beforeFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {
 	if f.problem != "" {
-		return errors.New(f.problem)
+		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
 	}
 	rec := map[string]any{}
 	var prior map[string]any
@@ -127,7 +136,7 @@ func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 		return false, &records.LimitError{Message: limitMessage}
 	}
 	if len(i.result.Errors) > 0 {
-		return false, errors.New(i.result.Errors[0].Message)
+		return false, &FlowError{Code: i.result.Errors[0].StatusCode, Message: i.result.Errors[0].Message}
 	}
 	return ok, nil
 }

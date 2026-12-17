@@ -30,7 +30,11 @@ func TestIsChangedOperator(t *testing.T) {
 			n := &flow.Node{Kind: "decisions", DefaultNext: "no", Rules: []flow.Rule{{Next: "yes", Conditions: []flow.Condition{{Left: "$Record.Name", Operator: "IsChanged", Right: flow.Operand{Literal: &b}}}}}}
 			r := runner{g: g}
 			r.logic(group{n, []*interview{i}})
-			if r.err != nil || len(i.result.Errors) > 0 || (i.next == "yes") != (tc.changed == expected) {
+			want := "no"
+			if tc.changed == expected {
+				want = "yes"
+			}
+			if r.err != nil || len(i.result.Errors) > 0 || i.next != want {
 				t.Errorf("prior %s expected %v: next %q errors %v %v", tc.prior, expected, i.next, i.result.Errors, r.err)
 			}
 		}
