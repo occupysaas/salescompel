@@ -121,9 +121,10 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 // sharing rules and are neither exported nor loaded (G46-08); the export user
 // cannot list them. The recently viewed list is the running user's. The flow
 // views are metadata, not data, and FlowVersionView can't be queried without
-// a filter.
+// a filter. Assignment rules are metadata too (Plan 76).
 func neverExported(obj metadata.Object) bool {
-	return !obj.Queryable || metadata.IsShareObject(obj.Name) || strings.EqualFold(obj.Name, metadata.RecentlyViewedObject) || metadata.IsFlowView(obj.Name)
+	return !obj.Queryable || metadata.IsShareObject(obj.Name) || strings.EqualFold(obj.Name, metadata.RecentlyViewedObject) || metadata.IsFlowView(obj.Name) ||
+		strings.EqualFold(obj.Name, metadata.AssignmentRuleObject)
 }
 
 func (s *comparison) missingObjects(ctx context.Context) error {
