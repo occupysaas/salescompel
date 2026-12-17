@@ -22,6 +22,9 @@ func (v Value) Item(i int) Value { return v.items()[i] }
 
 const valueSlotSize = 48
 
+// maxItems bounds one collection operand so buffer sizes never overflow.
+const maxItems = 1 << 28
+
 // Size estimates the retained value including collection entries and record data.
 func (v Value) Size() int {
 	switch x := v.data.(type) {

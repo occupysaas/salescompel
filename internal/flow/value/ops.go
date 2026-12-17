@@ -279,6 +279,11 @@ func (w *ItemsWalked) assignList(op string, target, operand Value) (Value, error
 		} else if !elem.accepts(operand.typ) {
 			return target, fmt.Errorf("invalid operand for %s", op)
 		}
+		// The interview's heap guard stops far below this; the bound keeps the
+		// buffer arithmetic below from ever overflowing.
+		if len(items) > maxItems || len(more) > maxItems {
+			return target, fmt.Errorf("collection too large for %s", op)
+		}
 		if operand.typ.Collection {
 			c.size += operand.Size() - valueSlotSize
 		} else {
