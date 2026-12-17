@@ -78,21 +78,21 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
-Plan 67 (flow runtime core, track G,
-[#115](https://github.com/occupysaas/salescompel/issues/115)) is implemented on
-branch `plan-67-flow-runtime` and awaits CI and maintainer merge. Active
-autolaunched flows run through the actions API. It frees nothing until it
-merges: Plans 68 and 72 need it. [Decisions, gaps and operator
+Plan 67 (flow runtime core, track G) merged on 2026-12-17
+([#153](https://github.com/occupysaas/salescompel/pull/153), closing
+[#115](https://github.com/occupysaas/salescompel/issues/115)). Active
+autolaunched flows run through the actions API. Plans 68
+([#116](https://github.com/occupysaas/salescompel/issues/116)) and 72
+([#120](https://github.com/occupysaas/salescompel/issues/120)) are now
+unblocked. [Decisions, gaps and operator
 guide](../compat/plan-67-flow-runtime.md).
 
-Plan 66 (flow storage, versions and activation, independent in track G) is
-implemented on branch `plan-66-flow-storage-activation` and awaits review.
-Flows deploy and retrieve with numbered versions and show their real,
-inactive state in Setup → Flows, `FlowDefinitionView`, `FlowVersionView`
-and the dry run. It frees nothing until it merges: Plan 67
-([#115](https://github.com/occupysaas/salescompel/issues/115)) needs it to
-merge and [#114](https://github.com/occupysaas/salescompel/issues/114) to
-close. [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+Plan 66 (flow storage, versions and activation, independent in track G)
+merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
+[#114](https://github.com/occupysaas/salescompel/issues/114)). Flows deploy
+and retrieve with numbered versions and show their real state in Setup →
+Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
+[Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
