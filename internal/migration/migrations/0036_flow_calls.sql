@@ -48,6 +48,8 @@ CREATE TABLE sc_flow.email_outbox (
  PRIMARY KEY (tenant_id,id)
 );
 CREATE INDEX email_outbox_due ON sc_flow.email_outbox(tenant_id,state,due_at);
+-- The hourly cap on error emails counts a version's recent ones.
+CREATE INDEX email_outbox_errors ON sc_flow.email_outbox(tenant_id,version_id,created_at) WHERE kind='error';
 
 CREATE TABLE sc_flow.settings (
  tenant_id text PRIMARY KEY REFERENCES public.tenants(id) ON DELETE CASCADE,
