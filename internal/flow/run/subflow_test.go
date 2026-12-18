@@ -115,7 +115,7 @@ func TestSubflowBulkified(t *testing.T) {
 	childVersion(f, childLookup, true)
 	parentCall(f, "", "")
 	ctx, a := f.tx.Automation(records.BeginCompositeUnit(t.Context()))
-	rs, e := Run(ctx, f.tx, f.g, make([]input, 150), time.Now())
+	rs, e := Run(ctx, f.tx, f.g, Origin{}, make([]input, 150), time.Now())
 	check(t, e)
 	for _, r := range rs {
 		if !r.OK {
@@ -262,7 +262,7 @@ func TestSubflowQueryLimit(t *testing.T) {
 		}
 	})
 	t.Run("scheduled", func(t *testing.T) {
-		rs, e := RunScheduled(t.Context(), f.tx, f.g, []map[string]any{nil}, time.Now())
+		rs, e := RunScheduled(t.Context(), f.tx, f.g, Origin{}, []map[string]any{nil}, time.Now())
 		check(t, e)
 		if len(rs[0].Errors) != 1 || rs[0].Errors[0].StatusCode != "LIMIT_EXCEEDED" {
 			t.Fatal(rs)

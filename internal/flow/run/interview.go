@@ -36,10 +36,7 @@ func (i *interview) fail(code, msg string) {
 }
 func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 	if i.guid == "" {
-		var id [22]byte
-		rand.Read(id[:])
-		hexID := fmt.Sprintf("%x", id)
-		i.guid = hexID[:39] + "-" + hexID[39:43]
+		i.guid = newInterviewGUID()
 	}
 	i.next = r.g.Start
 	i.loops = map[string]int{}
@@ -177,4 +174,11 @@ func (r *runner) set(i *interview, target string, v value.Value) {
 	}
 	m[f.Name] = v.Field(f)
 	r.store(i, base, value.Rec(typ.Object, m))
+}
+
+func newInterviewGUID() string {
+	var id [22]byte
+	rand.Read(id[:])
+	hexID := fmt.Sprintf("%x", id)
+	return hexID[:39] + "-" + hexID[39:43]
 }

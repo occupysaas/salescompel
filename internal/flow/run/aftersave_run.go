@@ -13,9 +13,10 @@ import (
 )
 
 // RunAfterSave executes one checked after-save interview in the caller's save unit.
-func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, key string, rec, prior map[string]any, now time.Time) error {
+func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) (err error) {
 	i := &interview{}
-	r := runner{ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
+	defer func() { o.triggerFault(a, i, err, now) }()
+	r := runner{origin: o, ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
 	r.start(i, nil)
 	r.store(i, "$Record", value.Rec(g.Trigger.Object, rec))
 	if prior != nil {

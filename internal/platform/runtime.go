@@ -120,7 +120,10 @@ func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, f
 	if e != nil {
 		return e
 	}
-	return records.WithTenantTx(ctx, s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	o := new(records.Outcomes)
+	e = records.WithTenantTx(records.WithOutcomes(ctx, o), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	s.flushOutcomes(ctx, p.Tenant, o, e)
+	return e
 }
 
 // withinSnapshot is withinTx for a long read: the catalog lock is held only

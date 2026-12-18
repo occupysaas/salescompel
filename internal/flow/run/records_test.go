@@ -75,7 +75,7 @@ func recordProbe(t *testing.T) *recordFixture {
 }
 func (f *recordFixture) run(inputs ...input) []Result {
 	f.t.Helper()
-	rs, e := Run(f.t.Context(), f.tx, f.g, inputs, time.Now())
+	rs, e := Run(f.t.Context(), f.tx, f.g, Origin{}, inputs, time.Now())
 	check(f.t, e)
 	return rs
 }
@@ -171,7 +171,7 @@ func TestTwoThousandInterviewsOneQuery(t *testing.T) {
 	for j := range ins {
 		ins[j] = request("query", "loops", 1)
 	}
-	rs, e := Run(ctx, f.tx, f.g, ins, time.Now())
+	rs, e := Run(ctx, f.tx, f.g, Origin{}, ins, time.Now())
 	check(t, e)
 	for _, r := range rs {
 		if !r.OK {

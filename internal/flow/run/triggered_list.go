@@ -12,6 +12,8 @@ import (
 )
 
 type triggerFlow struct {
+	name                    string
+	version                 int
 	key, label, op, problem string
 	definitionID, versionID string
 	location                *time.Location
@@ -55,6 +57,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			if err := rows.Scan(&name, &version, &f.label, &object, &f.op, &trigger, &content, &f.definitionID, &f.versionID, &zone); err != nil {
 				return nil, err
 			}
+			f.name, f.version = name, version
 			f.key = fmt.Sprintf("%s#%d", name, version)
 			g, report := flow.Compile(c, content)
 			f.graph = g

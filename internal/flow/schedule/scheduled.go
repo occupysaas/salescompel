@@ -79,18 +79,19 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 }
 
 func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKey, it item) error {
+	o := run.Origin{DefinitionID: k.definition, Source: "schedule"}
 	var graph *flow.Graph
 	var zone string
 	var cadence flow.Schedule
 	var selected, runnable bool
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		var content []byte
-		err := tx.QueryRow(ctx, `SELECT v.content,coalesce(s.time_zone_sid_key,'UTC'),i.schedule_frequency,i.schedule_start_date,i.schedule_start_time,i.schedule_records IS NOT NULL,
+		err := tx.QueryRow(ctx, `SELECT v.id,v.version_number,d.api_name,v.content,coalesce(s.time_zone_sid_key,'UTC'),i.schedule_frequency,i.schedule_start_date,i.schedule_start_time,i.schedule_records IS NOT NULL,
  EXISTS (SELECT 1 FROM sc_setup.users u WHERE u.tenant_id=i.tenant_id AND u.id=i.run_as AND u.is_active)
  FROM sc_flow.scheduled_items i JOIN sc_catalog.flow_versions v ON (v.tenant_id,v.definition_id,v.id)=(i.tenant_id,i.definition_id,i.version_id)
  JOIN sc_catalog.flow_definitions d ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_catalog.settings s ON s.tenant_id=d.tenant_id
- WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3 FOR UPDATE OF i`, tenant, it.id, token).Scan(&content, &zone, &cadence.Frequency, &cadence.StartDate, &cadence.StartTime, &selected, &runnable)
+ WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3 FOR UPDATE OF i`, tenant, it.id, token).Scan(&o.VersionID, &o.Version, &o.FlowName, &content, &zone, &cadence.Frequency, &cadence.StartDate, &cadence.StartTime, &selected, &runnable)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -156,7 +157,7 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 				return err
 			}
 
-			fault, err := executeScheduleBatch(ctx, tx, a, graph, ids, now)
+			fault, err := executeScheduleBatch(ctx, tx, a, graph, o, ids, now)
 			if err != nil {
 				return err
 			}
@@ -229,7 +230,7 @@ func scheduleRecordIDs(ctx context.Context, tx *records.Tx, g *flow.Graph, now t
 	}
 }
 
-func executeScheduleBatch(ctx context.Context, tx *records.Tx, a *records.Automation, graph *flow.Graph, ids []string, now time.Time) (string, error) {
+func executeScheduleBatch(ctx context.Context, tx *records.Tx, a *records.Automation, graph *flow.Graph, o run.Origin, ids []string, now time.Time) (string, error) {
 	object := graph.Schedule.Object
 	var recs []map[string]any
 	if object == "" {
@@ -244,11 +245,12 @@ func executeScheduleBatch(ctx context.Context, tx *records.Tx, a *records.Automa
 		if err != nil {
 			return "", err
 		}
+		o.RecordIDs = append(o.RecordIDs, id)
 		recs = append(recs, rec)
 	}
 
 	if len(recs) > 0 {
-		results, err := run.RunScheduled(ctx, tx, graph, recs, now)
+		results, err := run.RunScheduled(ctx, tx, graph, o, recs, now)
 		if err != nil {
 			return "", err
 		}

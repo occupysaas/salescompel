@@ -54,7 +54,7 @@ func TestBasicModeMatchesObservation(t *testing.T) {
 	defer tx.Rollback(t.Context())
 	counter := &countQueries{Tx: tx}
 	bound := records.Bind(counter, policy.ExecutionContext{}, metadata.Snapshot{})
-	got, e := Run(t.Context(), bound, g, ins, time.Now())
+	got, e := Run(t.Context(), bound, g, Origin{}, ins, time.Now())
 	if counter.calls != 1 {
 		t.Fatalf("formula queries = %d, want 1", counter.calls)
 	}
@@ -78,7 +78,7 @@ func TestBasicModeMatchesObservation(t *testing.T) {
 func TestInputErrorsPerInterview(t *testing.T) {
 	g := probe(t)
 	ins := []input{{`un"known`: nil}, {"outText": nil}, {"inN": []byte(`"abc"`)}, {"inN": []byte(`"4.5"`)}, {"inN": []byte("null"), "inMaybe": []byte("null")}, {}}
-	got, e := Run(t.Context(), nil, g, ins, time.Now())
+	got, e := Run(t.Context(), nil, g, Origin{}, ins, time.Now())
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -103,7 +103,7 @@ func TestRunawayLoopStops(t *testing.T) {
 	maxSteps = 3
 	defer func() { maxSteps = old }()
 	g := &flow.Graph{Start: "x", Nodes: map[string]*flow.Node{"x": {Name: "x", Kind: "assignments", Next: "x"}}}
-	rs, e := Run(t.Context(), nil, g, []input{{}, {}}, time.Now())
+	rs, e := Run(t.Context(), nil, g, Origin{}, []input{{}, {}}, time.Now())
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -126,7 +126,7 @@ func TestCustomConditionLogic(t *testing.T) {
 func TestLoopOverCollection(t *testing.T) {
 	for _, order := range []string{"Asc", "Desc"} {
 		g := &flow.Graph{Start: "item", Resources: map[string]*flow.Resource{"items": {Type: value.Type{Collection: true}, Input: true}, "item": {}, "out": {}}, Outputs: []string{"out"}, Nodes: map[string]*flow.Node{"item": {Name: "item", Kind: "loops", Loop: &flow.Loop{CollectionReference: "items", IterationOrder: order, NextValue: "add"}}, "add": {Name: "add", Kind: "assignments", Next: "item", Assign: []flow.AssignItem{{Target: "out", Operator: "Add", Value: flow.Operand{Ref: "item"}}}}}}
-		rs, e := Run(t.Context(), nil, g, []input{{"items": []byte(`["a","b","c"]`)}}, time.Now())
+		rs, e := Run(t.Context(), nil, g, Origin{}, []input{{"items": []byte(`["a","b","c"]`)}}, time.Now())
 		if e != nil || rs[0].Outputs["out"] != map[string]string{"Asc": "abc", "Desc": "cba"}[order] {
 			t.Fatal(rs, e)
 		}
@@ -163,14 +163,14 @@ func TestScaleAppliesOnShowAndOutput(t *testing.T) {
 	g := probe(t)
 	// Stop before the formula so this check exercises display and output independently of SQL.
 	g.Nodes["Calc"].Assign = g.Nodes["Calc"].Assign[:4]
-	got, err := Run(t.Context(), nil, g, []input{{"mode": []byte(`"basic"`), "inN": []byte("1.234")}}, time.Now())
+	got, err := Run(t.Context(), nil, g, Origin{}, []input{{"mode": []byte(`"basic"`), "inN": []byte("1.234")}}, time.Now())
 	if err != nil || got[0].Outputs["outSum"] != json.Number("3.73") || got[0].Outputs["outText"] != "Hello , n=1.23" {
 		t.Fatal(got, err)
 	}
 }
 func TestOutputOnlyInputHasNullOutputs(t *testing.T) {
 	g := probe(t)
-	got, err := Run(t.Context(), nil, g, []input{{"outSum": []byte("2")}}, time.Now())
+	got, err := Run(t.Context(), nil, g, Origin{}, []input{{"outSum": []byte("2")}}, time.Now())
 	if err != nil || got[0].OK || got[0].Outputs != nil {
 		t.Fatal(got, err)
 	}
@@ -192,7 +192,7 @@ func TestGlobalsAndInputCount(t *testing.T) {
 		g.Outputs = append(g.Outputs, name)
 		g.Nodes["assign"].Assign = append(g.Nodes["assign"].Assign, flow.AssignItem{Target: name, Operator: "Assign", Value: flow.Operand{Ref: "$Flow." + name}})
 	}
-	rs, err := Run(t.Context(), nil, g, []input{{}, {}}, now)
+	rs, err := Run(t.Context(), nil, g, Origin{}, []input{{}, {}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestGlobalsAndInputCount(t *testing.T) {
 	if rs[0].Outputs["InterviewGuid"] == rs[1].Outputs["InterviewGuid"] {
 		t.Fatal("reused GUID")
 	}
-	rs, err = Run(t.Context(), nil, g, make([]input, 2001), now)
+	rs, err = Run(t.Context(), nil, g, Origin{}, make([]input, 2001), now)
 	if err != nil || len(rs) != 2001 {
 		t.Fatal(len(rs), err)
 	}
@@ -214,7 +214,7 @@ func TestGlobalsAndInputCount(t *testing.T) {
 			t.Fatal(r)
 		}
 	}
-	rs, err = Run(t.Context(), nil, g, nil, now)
+	rs, err = Run(t.Context(), nil, g, Origin{}, nil, now)
 	if rs == nil || len(rs) != 0 || err != nil {
 		t.Fatal(rs, err)
 	}
@@ -242,7 +242,7 @@ func TestBatchedFormulaReadsObserveEarlierAssignments(t *testing.T) {
 	}
 	defer tx.Rollback(t.Context())
 	q := &countQueries{Tx: tx}
-	rs, err := execute(t.Context(), q, g, []input{{"inN": []byte("1.234")}, {"inN": []byte("2")}}, time.Now())
+	rs, err := execute(t.Context(), nil, q, g, Origin{}, []input{{"inN": []byte("1.234")}, {"inN": []byte("2")}}, time.Now())
 	if err != nil || q.calls != 2 {
 		t.Fatal(err, q.calls)
 	}
@@ -261,7 +261,7 @@ func TestDecisionPreservesTemplateLimit(t *testing.T) {
 		"flag": {Type: value.Type{Kind: value.KBoolean}},
 		"rhs":  {Kind: flow.TextTemplate, Template: []flow.Part{{Text: "large"}}},
 	}, Nodes: map[string]*flow.Node{"decision": {Name: "decision", Kind: "decisions", Rules: []flow.Rule{{Conditions: []flow.Condition{{Left: "flag", Operator: "IsNull", Right: flow.Operand{Ref: "rhs"}}}}}}}}
-	rs, err := Run(t.Context(), nil, g, []input{{}, {}}, time.Now())
+	rs, err := Run(t.Context(), nil, g, Origin{}, []input{{}, {}}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestAddItemLoopAllocation(t *testing.T) {
 	}, Nodes: map[string]*flow.Node{"add": {Name: "add", Kind: "assignments", Next: "add", Assign: []flow.AssignItem{{Target: "items", Operator: "AddItem", Value: flow.Operand{Literal: &item}}}}}}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	rs, err := Run(t.Context(), nil, g, []input{{}}, time.Now())
+	rs, err := Run(t.Context(), nil, g, Origin{}, []input{{}}, time.Now())
 	runtime.ReadMemStats(&after)
 	if err != nil || len(rs[0].Errors) != 1 || rs[0].Errors[0].StatusCode != "LIMIT_EXCEEDED" {
 		t.Fatal(rs, err)

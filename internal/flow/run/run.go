@@ -27,6 +27,7 @@ var maxInterviewBytes = 215 << 20
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
 type runner struct {
+	origin          Origin
 	ctx             context.Context
 	q               formula.Querier
 	g               *flow.Graph
@@ -49,7 +50,7 @@ type group struct {
 	members []*interview
 }
 
-func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
+func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
 	var q formula.Querier
 	if tx != nil {
 		q = tx.FormulaQuerier()
@@ -57,15 +58,19 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string
 	// Pure logic has no writes that need rollback.
 	for _, n := range g.Nodes {
 		if n.Boundary() && tx != nil {
-			return runRecords(ctx, tx, g, inputs, now)
+			return runBatch(ctx, tx, g, o, inputs, nil, now)
 		}
 	}
-	return execute(ctx, q, g, inputs, now)
+	return execute(ctx, tx, q, g, o, inputs, now)
 }
-func execute(ctx context.Context, q formula.Querier, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
-	r := runner{ctx: ctx, q: q, g: g, now: now}
+func execute(ctx context.Context, tx *records.Tx, q formula.Querier, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
+	r := runner{origin: o, ctx: ctx, q: q, g: g, now: now}
 	out := make([]Result, len(inputs))
-	r.attempt(inputs, make([]string, len(inputs)), nil, out)
+	guids := make([]string, len(inputs))
+	r.attempt(inputs, guids, nil, out)
+	if r.err == nil {
+		o.report(tx, out, guids, now)
+	}
 	return out, r.err
 }
 func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, failed map[int]error, out []Result) {

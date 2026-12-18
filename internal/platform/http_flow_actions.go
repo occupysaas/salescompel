@@ -69,6 +69,7 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			body = []any{}
 			return nil
 		}
+		origin := run.Origin{DefinitionID: version.DefinitionID, VersionID: version.ID, FlowName: name, Version: version.Number, Source: "api"}
 		graph, report := flow.Compile(p.Catalog, version.Content)
 		if !report.Supported {
 			var reasons []string
@@ -81,7 +82,9 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			}
 			failure := flowResult(name, run.Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []run.Error{{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}}})
 			failed := make([]map[string]any, len(inputs))
+			tx := s.recordTx(p)
 			for i := range failed {
+				tx.AddFlowFailure(origin.Failure(i, "", run.Error{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}, now))
 				failed[i] = failure
 			}
 			status, body = 400, failed
@@ -91,7 +94,7 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			body = describeFlowAction(name, version, graph)
 			return nil
 		}
-		results, err := run.Run(ctx, s.recordTx(p), graph, inputs, now)
+		results, err := run.Run(ctx, s.recordTx(p), graph, origin, inputs, now)
 		if err != nil {
 			return err
 		}

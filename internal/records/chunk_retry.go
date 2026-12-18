@@ -25,7 +25,7 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 	u.charged = nil
 	entryRow := u.row
 	defer func() { u.row = entryRow }()
-	o := outcomes(ctx)
+	o, _ := transactionOutcomes(tx)
 	mark := 0
 	if o != nil {
 		mark = len(o.failures)

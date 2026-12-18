@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // FlowFailure describes one failed flow interview.
@@ -14,6 +16,7 @@ type FlowFailure struct {
 	At                                                                          time.Time
 }
 
+// EmailReservation records allowance charged during a flow transaction.
 type EmailReservation struct {
 	OutboxID string
 	Count    int
@@ -26,6 +29,7 @@ type rowFailure struct {
 }
 
 // Outcomes collects failures and reservations across transaction rollbacks.
+// Like the transaction itself, it is used by one goroutine at a time.
 type Outcomes struct {
 	failures     []rowFailure
 	reservations []EmailReservation
@@ -33,6 +37,7 @@ type Outcomes struct {
 
 type outcomesKey struct{}
 
+// WithOutcomes supplies the sink for the next WithTenantTx call.
 func WithOutcomes(ctx context.Context, o *Outcomes) context.Context {
 	return context.WithValue(ctx, outcomesKey{}, o)
 }
@@ -42,22 +47,43 @@ func outcomes(ctx context.Context) *Outcomes {
 	return o
 }
 
-func AddFlowFailure(ctx context.Context, f FlowFailure) {
-	if o := outcomes(ctx); o != nil {
-		row := 0
-		if u := unit(ctx); u != nil {
-			row = u.row
+func (tx *unitTx) boundOutcomes() (*Outcomes, *saveContext) { return tx.sink, tx.u }
+
+func transactionOutcomes(db database) (*Outcomes, *saveContext) {
+	if tx, ok := db.(interface {
+		boundOutcomes() (*Outcomes, *saveContext)
+	}); ok {
+		return tx.boundOutcomes()
+	}
+	return nil, nil
+}
+
+// AddFlowFailure records a failure on the current automation row.
+func (a *Automation) AddFlowFailure(f FlowFailure) { addFailure(a.db, a.unit, a.principal.User, f) }
+
+// AddFlowFailure records a failure on the bound transaction.
+func (t *Tx) AddFlowFailure(f FlowFailure) { addFailure(t.db, nil, t.principal.User, f) }
+
+func addFailure(db database, u *saveContext, user string, f FlowFailure) {
+	if o, bound := transactionOutcomes(db); o != nil {
+		if u == nil {
+			u = bound
 		}
-		o.failures = append(o.failures, rowFailure{row, f})
+		if f.RunAs == "" {
+			f.RunAs = user
+		}
+		o.failures = append(o.failures, rowFailure{u.row, f})
 	}
 }
 
-func AddEmailReservation(ctx context.Context, r EmailReservation) {
-	if o := outcomes(ctx); o != nil {
+// AddEmailReservation retains a charge even if the attempt rolls back.
+func AddEmailReservation(tx pgx.Tx, r EmailReservation) {
+	if o, _ := transactionOutcomes(tx); o != nil {
 		o.reservations = append(o.reservations, r)
 	}
 }
 
+// Failures returns the failures retained after replay.
 func (o *Outcomes) Failures() []FlowFailure {
 	result := make([]FlowFailure, len(o.failures))
 	for i, f := range o.failures {
@@ -66,6 +92,7 @@ func (o *Outcomes) Failures() []FlowFailure {
 	return result
 }
 
+// Reservations returns the charges from all attempts.
 func (o *Outcomes) Reservations() []EmailReservation {
 	return slices.Clone(o.reservations)
 }

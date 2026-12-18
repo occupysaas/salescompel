@@ -87,7 +87,7 @@ func (r *runner) subflow(g group) {
 		}
 		return
 	}
-	child := runner{ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, depth: r.depth + 1, path: r.path + n.Name + " > "}
+	child := runner{origin: r.origin, ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, depth: r.depth + 1, path: r.path + n.Name + " > "}
 	child.scheduledLimits = r.scheduledLimits
 	child.mode = runMode(d.graph, r.mode)
 	if r.triggerKey != "" {

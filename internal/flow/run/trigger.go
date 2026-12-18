@@ -19,9 +19,10 @@ func (e *FlowError) Error() string { return e.Message }
 
 // RunRecord executes one checked before-save graph in the caller's save unit.
 // key identifies the flow API name and version, joined by "#".
-func RunRecord(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, key string, rec, prior map[string]any, now time.Time) (map[string]any, error) {
+func RunRecord(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) (changes map[string]any, err error) {
 	i := &interview{}
-	r := runner{ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
+	defer func() { o.triggerFault(a, i, err, now) }()
+	r := runner{origin: o, ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
 	r.start(i, nil)
 	r.store(i, "$Record", value.Rec(g.Trigger.Object, rec))
 	if prior != nil {
@@ -39,7 +40,7 @@ func RunRecord(ctx context.Context, a *records.Automation, q formula.Querier, g 
 	}
 	final := i.values["$Record"]
 	fields := final.Wire(final.Type()).(map[string]any)
-	changes := map[string]any{}
+	changes = map[string]any{}
 	for ref, f := range g.Fields {
 		if !strings.HasPrefix(ref, "$Record.") {
 			continue

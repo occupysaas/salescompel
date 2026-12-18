@@ -14,14 +14,10 @@ import (
 	"salescompel/internal/records"
 )
 
-func runRecords(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
-	return runBatch(ctx, tx, g, inputs, nil, now)
-}
-
 // RunScheduled starts each interview with the stored record and system access.
-func RunScheduled(ctx context.Context, tx *records.Tx, g *flow.Graph, recs []map[string]any, now time.Time) ([]Result, error) {
+func RunScheduled(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, recs []map[string]any, now time.Time) ([]Result, error) {
 	ctx = context.WithValue(ctx, scheduledTimeKey{}, now)
-	return runBatch(ctx, tx, g, make([]map[string]json.RawMessage, len(recs)), recs, now)
+	return runBatch(ctx, tx, g, o, make([]map[string]json.RawMessage, len(recs)), recs, now)
 }
 
 func runMode(g *flow.Graph, inherited records.SaveMode) records.SaveMode {
@@ -35,7 +31,7 @@ func runMode(g *flow.Graph, inherited records.SaveMode) records.SaveMode {
 	}
 }
 
-func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, recs []map[string]any, now time.Time) ([]Result, error) {
+func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, recs []map[string]any, now time.Time) ([]Result, error) {
 	out := make([]Result, len(inputs))
 	guids := make([]string, len(inputs))
 	mode := runMode(g, records.ModeUser)
@@ -45,7 +41,7 @@ func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[s
 	failed, err := tx.Retry(ctx, len(inputs), func(ctx context.Context, attempt *records.Tx, failed map[int]error) error {
 		ctx, a := attempt.Automation(ctx)
 		// Each attempt replays from the start, so it gets the whole step budget, as it gets fresh limits.
-		r := runner{ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode, scheduled: recs, scheduledLimits: recs != nil}
+		r := runner{origin: o, ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode, scheduled: recs, scheduledLimits: recs != nil}
 		r.attempt(inputs, guids, failed, out)
 		if r.err != nil {
 			return r.err
@@ -98,6 +94,7 @@ func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[s
 			out[j] = i.result
 		}
 	}
+	o.report(tx, out, guids, now)
 	return out, nil
 }
 
