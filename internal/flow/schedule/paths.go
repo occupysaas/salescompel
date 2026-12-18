@@ -161,12 +161,29 @@ func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string,
 	}
 	fault := run.Error{StatusCode: faultCode, Message: message}
 	now := w.now()
+	// Before execution starts, the queue item identifies the interview across retries.
+	// Its attempt count can include failures from earlier executions.
+	logged := map[string]bool{}
+	if o != nil {
+		rows, err := tx.Query(ctx, `SELECT interview_guid FROM sc_flow.interview_failures
+WHERE tenant_id=$1 AND definition_id=$2 AND source='scheduled-path' AND interview_guid=ANY($3)`, tenant, o.DefinitionID, ids)
+		if err != nil {
+			return err
+		}
+		previous, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for _, id := range previous {
+			logged[id] = true
+		}
+	}
 	var failures []records.FlowFailure
 	for _, id := range ids {
 		it := byID[id]
-		if o != nil && it.attempts == 0 {
+		if o != nil && !logged[id] {
 			o.RecordIDs = []string{it.record}
-			f := o.Failure(0, "", fault, now)
+			f := o.Failure(0, id, fault, now)
 			f.RunAs = user
 			failures = append(failures, f)
 		}

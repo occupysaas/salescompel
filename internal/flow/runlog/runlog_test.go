@@ -81,18 +81,27 @@ func TestRunLogMixedFlush(t *testing.T) {
 			}
 			good := records.FlowFailure{DefinitionID: "d", Source: "api", Message: "good", At: time.Now()}
 			bad := good
+			inputTenant := tenant
 			want := 1
 			if scenario == "deleted" {
 				bad.DefinitionID = "gone"
 			} else {
-				bad.Message = "a\x00b\xff"
+				inputTenant += "\x00"
+				bad = records.FlowFailure{
+					DefinitionID: "d\x00", VersionID: "version\xff", FlowName: "flow\x00", Source: "a\x00pi",
+					Element: "step\xff", ElementKind: "kind\x00", Code: "code\x00", Message: "a\x00b\xff",
+					RecordID: "row\x00", RunAs: "user\xff", InterviewGUID: "guid\x00", At: good.At,
+				}
 				want = 2
 			}
-			if err := Insert(ctx, tx, tenant, []records.FlowFailure{bad, good}, nil); err != nil {
+			if err := Insert(ctx, tx, inputTenant, []records.FlowFailure{bad, good}, map[string]string{"version\xff": "status\x00"}); err != nil {
 				t.Fatal(err)
 			}
 			var total, clean, kept int
-			if err := tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE message='ab�'),count(*) FILTER(WHERE message='good') FROM sc_flow.interview_failures WHERE tenant_id=$1", tenant).Scan(&total, &clean, &kept); err != nil || total != want || kept != 1 || clean != want-1 {
+			if err := tx.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE
+ (definition_id,version_id,flow_name,source,element,element_kind,code,message,record_id,run_as,interview_guid,email_status)
+ = ('d','version�','flow','api','step�','kind','code','ab�','row','user�','guid','status')),
+ count(*) FILTER(WHERE message='good') FROM sc_flow.interview_failures WHERE tenant_id=$1`, tenant).Scan(&total, &clean, &kept); err != nil || total != want || kept != 1 || clean != want-1 {
 				t.Fatal(total, clean, kept, err)
 			}
 		})

@@ -204,7 +204,11 @@ func TestFlowFailureCompositeCauses(t *testing.T) {
 		_, storage := itemError(t.Context(), cause)
 		_, _, err := runComposite(t.Context(), nil, Principal{}, CompositeRequest{}, nil, func(context.Context) (pgx.Tx, error) { return nil, storage })
 		var api *APIError
-		if !errors.Is(err, cause) || !errors.As(err, &api) || api.Status != 500 || api.Message != "Storage operation failed" {
+		var pg *pgconn.PgError
+		if _, ok := cause.(*pgconn.PgError); ok && (!errors.As(err, &pg) || pg.Code != "40P01") {
+			t.Errorf("missing deadlock: %v", err)
+		}
+		if !errors.Is(err, cause) || !errors.As(err, &api) || api.Code != "SERVER_UNAVAILABLE" || api.Status != 500 || api.Message != "Storage operation failed" {
 			t.Errorf("lost %v: %v", cause, err)
 		}
 	}
@@ -219,6 +223,16 @@ func TestFlowFailureCompositeTwo(t *testing.T) {
 	code, body := f.do("POST", "composite", `{"allOrNone":false,"compositeRequest":[`+strings.Join(subs, ",")+"]}", false)
 	if code != 200 {
 		t.Fatal(code, body)
+	}
+	responses := body.(map[string]any)["compositeResponse"].([]any)
+	if len(responses) != 2 {
+		t.Fatal(body)
+	}
+	for i, id := range []string{"a", "b"} {
+		row := responses[i].(map[string]any)
+		if row["referenceId"] != id || row["httpStatusCode"] != float64(400) {
+			t.Fatal(row)
+		}
 	}
 	wantFailures(t, f, "after-save", 2)
 }
