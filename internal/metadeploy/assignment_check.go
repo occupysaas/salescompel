@@ -81,7 +81,7 @@ func checkAssignment(ctx context.Context, q policy.Querier, snap *metadata.Snaps
 		}
 		if len(e.Criteria) > 0 && strings.TrimSpace(e.Formula) != "" {
 			// Parse refuses this, but a file stored before Plan 76 reaches the
-			// tables through migration 0034 unparsed: evaluation would use the
+			// tables through migration 0035 unparsed: evaluation would use the
 			// formula alone and drop the criteria, so the rule can't run.
 			add(&report.Reasons, e, "criteria-unsupported", "has both a formula and criteria items")
 		}

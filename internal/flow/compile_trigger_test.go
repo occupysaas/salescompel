@@ -93,6 +93,9 @@ func TestBeforeSaveRefusals(t *testing.T) {
 			code = CodeRuntimeMissing
 		}
 		want := Reason{k, "X", code, k + " isn't supported in before-save flows"}
+		if k == "scheduledPaths" {
+			want.Message = "Flows with the trigger type RecordBeforeSave can't have scheduled paths."
+		}
 		if len(r.Reasons) != 1 || r.Reasons[0] != want {
 			t.Errorf("%s: %+v", k, r)
 		}
@@ -151,7 +154,6 @@ func TestAfterSaveRefusals(t *testing.T) {
 	snap := beforeCatalog(t)
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
 	for _, tc := range []struct{ start, body, element, code, message string }{
-		{"<scheduledPaths><name>X</name></scheduledPaths>", "", "scheduledPaths", CodeUnsupportedOption, "Scheduled paths aren't supported yet (Plan 70)"},
 		{"", afterAssignment("$Record__Prior.Name"), "assignments", CodeInvalidReference, "Invalid flow reference: $Record__Prior.Name"},
 		{"", afterAssignment("$Record.Missing"), "assignments", CodeInvalidReference, "Invalid flow reference: $Record.Missing"},
 		{"", "<screens><name>X</name></screens>", "screens", CodeRuntimeMissing, ""},

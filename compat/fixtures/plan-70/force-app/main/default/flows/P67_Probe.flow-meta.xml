@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <recordCreates><name>PTask</name><label>PTask</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Subject</field><value><elementReference>factsP</elementReference></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <formulas><name>factsP</name><dataType>String</dataType><expression>LEFT("P70|P|sched_Daily_formula|" &amp; {!$Record.Id} &amp; "|" &amp; TEXT({!$Flow.CurrentDateTime}) &amp; "|" &amp; {!$Record.Name} &amp; "|" &amp; {!$Record.Description} &amp; "|" &amp; TEXT({!$Record.Amount}) &amp; "|" &amp; TEXT({!$Record.P70When__c}) &amp; "|" &amp; {!$User.Username}, 255)</expression></formulas>
+    <environments>Default</environments>
+    <interviewLabel>P70 R sched_Daily_formula {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P70 R sched_Daily_formula</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <start><locationX>0</locationX><locationY>0</locationY><connector><targetReference>PTask</targetReference></connector><filterFormula>BEGINS({!$Record.Name}, 'P70R')</filterFormula>
+        <object>Opportunity</object><schedule><frequency>Daily</frequency><startDate>2027-01-02</startDate><startTime>09:00:00.000Z</startTime></schedule>
+        <triggerType>Scheduled</triggerType>
+    </start>
+</Flow>

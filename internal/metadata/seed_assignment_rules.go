@@ -8,7 +8,7 @@ const AssignmentRuleObject = "AssignmentRule"
 
 // assignmentRuleObject lists the rule's name, state and object. Rules are
 // metadata: they change only through deploy and Setup, never through the
-// record APIs. Migration 0034 inserts the same catalog rows for existing
+// record APIs. Migration 0035 inserts the same catalog rows for existing
 // tenants.
 func assignmentRuleObject() Object {
 	name := setupField("Name", "Name", "name", fieldtype.Text, 120, false, false)

@@ -459,7 +459,7 @@ func TestCheckAssignmentWithoutUsers(t *testing.T) {
 		len(report.Reasons)+len(report.Warnings) != 0 {
 		t.Fatalf("clean rule: %+v", report)
 	}
-	// A valid formula beside valid criteria (stored by migration 0034 without
+	// A valid formula beside valid criteria (stored by migration 0035 without
 	// Parse) can't run: evaluation would drop the criteria.
 	mixed := clean
 	mixed.Entries = []assignment.Entry{clean.Entries[0]}

@@ -130,7 +130,7 @@ BEGIN
    EXCEPTION WHEN others THEN
     -- No rules run for this tenant; its file stays stored. The tenant and
     -- the error code only, never the file's content.
-    RAISE WARNING 'migration 34: tenant %: stored Lead assignment rules not parsed (SQLSTATE %)',tid,SQLSTATE;
+    RAISE WARNING 'migration 35: tenant %: stored Lead assignment rules not parsed (SQLSTATE %)',tid,SQLSTATE;
    END;
   END IF;
 
@@ -141,7 +141,7 @@ BEGIN
   -- rather than a bare unique violation.
   SELECT o.api_name INTO clash FROM sc_catalog.objects o WHERE o.tenant_id=tid AND o.prefix='01Q' ORDER BY o.api_name LIMIT 1;
   IF FOUND THEN
-   RAISE EXCEPTION 'migration 34: tenant % has object % with key prefix 01Q, which AssignmentRule needs; change that object''s prefix first',tid,clash;
+   RAISE EXCEPTION 'migration 35: tenant % has object % with key prefix 01Q, which AssignmentRule needs; change that object''s prefix first',tid,clash;
   END IF;
   INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable)
    VALUES(md5('object:'||tid||':AssignmentRule'),tid,'AssignmentRule','Assignment Rule','Assignment Rules',true,'sc_setup','assignment_rules','01Q',false);

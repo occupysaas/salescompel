@@ -106,6 +106,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
 	c := compiler{resourceRefs: make(map[string][]string), g: g, snap: snap, names: make(map[string]string)}
 	c.declareTrigger(&doc)
+	c.declareSchedule(&doc)
 	triggered := c.declare(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
@@ -124,6 +125,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 		c.checkElement(e)
 	}
 	c.formulaCycles(&doc)
+	c.finishPaths(&doc)
 	sort.SliceStable(c.diagnostics, func(i, j int) bool { return c.diagnostics[i].order < c.diagnostics[j].order })
 	for _, d := range c.diagnostics {
 		reasons = append(reasons, d.reason)
@@ -236,6 +238,10 @@ func (c *compiler) checkElement(e *xmlOption) {
 		}
 		return
 	}
+	if k == "start" && g.Schedule != nil && Supports(k) {
+		c.scheduleStart(e)
+		return
+	}
 	if g.Trigger != nil && c.beforeElement(e) {
 		return
 	}
@@ -281,7 +287,9 @@ var schemas = map[string]string{
 	"filters":           "field operator value",
 	"inputAssignments":  "field value",
 	"outputAssignments": "field assignToReference",
-	"start":             placement + "connector triggerType recordTriggerType object schedule scheduledPaths",
+	"start":             placement + "connector triggerType recordTriggerType object",
+	"scheduledPaths":    "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
+	"schedule":          "frequency startDate startTime",
 	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
 	"constants":         "name description dataType scale value",
 	"formulas":          "name description dataType scale expression",
@@ -303,7 +311,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 	seen := map[string]bool{}
 	for _, ch := range e.Children {
 		k := ch.XMLName.Local
-		if c.g.Trigger != nil && e.XMLName.Local == "start" && k == "scheduledPaths" {
+		if c.g.Trigger != nil && !c.g.Trigger.AfterSave && e.XMLName.Local == "start" && k == "scheduledPaths" {
 			c.refuseBefore(ch, CodeUnsupportedOption)
 			c.element = e
 			continue

@@ -69,17 +69,22 @@ func beforeSaveError(label string, err error) error {
 
 // entered reports whether the record meets the flow's entry conditions.
 func (f triggerFlow) entered(ctx context.Context, a *records.Automation, rec, prior map[string]any, now time.Time) (bool, error) {
+	_, entered, err := f.entryStatus(ctx, a, rec, prior, now)
+	return entered, err
+}
+
+func (f triggerFlow) entryStatus(ctx context.Context, a *records.Automation, rec, prior map[string]any, now time.Time) (matches, entered bool, err error) {
 	r := runner{ctx: ctx, g: f.graph, q: a.FlowTx(), now: now}
 	ok, err := r.entryPass(rec, prior)
 	if err != nil || !ok {
-		return false, err
+		return false, false, err
 	}
 	if prior != nil && f.graph.Trigger.RequireChange {
 		// The prior record must not have met the conditions already.
 		met, err := r.entryPass(prior, prior)
-		return err == nil && !met, err
+		return true, err == nil && !met, err
 	}
-	return true, nil
+	return true, true, nil
 }
 
 func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {
@@ -101,7 +106,7 @@ func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row recor
 			prior[field.Name] = row.Old(field.Name)
 		}
 	}
-	now := time.Now()
+	now := triggerTime(ctx)
 	ok, err := f.entered(ctx, a, rec, prior, now)
 	if err != nil || !ok {
 		return err
@@ -120,6 +125,9 @@ func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row recor
 
 func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 	tr := r.g.Trigger
+	if s := r.g.Schedule; s != nil {
+		tr = &flow.Trigger{Object: s.Object, Filters: s.Filters, FilterLogic: s.FilterLogic}
+	}
 	if len(tr.Filters) == 0 && tr.Formula == nil {
 		return true, nil
 	}
@@ -162,4 +170,10 @@ func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 		return false, &FlowError{Code: i.result.Errors[0].StatusCode, Message: i.result.Errors[0].Message}
 	}
 	return ok, nil
+}
+
+// ScheduleMatches evaluates the compiled start conditions against a stored record.
+func ScheduleMatches(ctx context.Context, a *records.Automation, g *flow.Graph, rec map[string]any, now time.Time) (bool, error) {
+	r := runner{ctx: ctx, g: g, q: a.FlowTx(), now: now}
+	return r.entryPass(rec, nil)
 }

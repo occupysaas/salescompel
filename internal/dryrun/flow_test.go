@@ -128,3 +128,19 @@ func TestDryRunRefusedFlowStillInactive(t *testing.T) {
 		}
 	}
 }
+
+func TestDryRunScheduledFlowsNotInactive(t *testing.T) {
+	registerForTest(t)
+	flow.RegisterType("AutoLaunchedFlow", "Scheduled")
+	t.Cleanup(func() { flow.UnregisterType("AutoLaunchedFlow", "Scheduled") })
+	xml := strings.Replace(activeFlow("AutoLaunchedFlow", "Scheduled"), "<recordTriggerType>Create</recordTriggerType>", "<schedule><frequency>Daily</frequency><startDate>2026-12-18</startDate><startTime>12:00:00.000Z</startTime></schedule>", 1)
+	flow.Register("decisions")
+	t.Cleanup(func() { flow.Unregister("decisions") })
+	path := strings.Replace(activeFlow("AutoLaunchedFlow", "RecordAfterSave"), "</start></Flow>", "<scheduledPaths><connector><targetReference>End</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths></start><decisions><name>End</name></decisions></Flow>", 1)
+	for _, xml := range []string{xml, path} {
+		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+		if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+			t.Fatal(v.Items)
+		}
+	}
+}

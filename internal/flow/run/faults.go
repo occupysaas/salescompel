@@ -15,6 +15,16 @@ import (
 )
 
 func runRecords(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
+	return runBatch(ctx, tx, g, inputs, nil, now)
+}
+
+// RunScheduled starts each interview with the stored record and system access.
+func RunScheduled(ctx context.Context, tx *records.Tx, g *flow.Graph, recs []map[string]any, now time.Time) ([]Result, error) {
+	ctx = context.WithValue(ctx, scheduledTimeKey{}, now)
+	return runBatch(ctx, tx, g, make([]map[string]json.RawMessage, len(recs)), recs, now)
+}
+
+func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, recs []map[string]any, now time.Time) ([]Result, error) {
 	out := make([]Result, len(inputs))
 	guids := make([]string, len(inputs))
 	mode := records.ModeUser
@@ -24,10 +34,13 @@ func runRecords(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map
 	case "SystemModeWithoutSharing":
 		mode = records.ModeSystem
 	}
+	if recs != nil {
+		mode = records.ModeSystem
+	}
 	failed, err := tx.Retry(ctx, len(inputs), func(ctx context.Context, attempt *records.Tx, failed map[int]error) error {
 		ctx, a := attempt.Automation(ctx)
 		// Each attempt replays from the start, so it gets the whole step budget, as it gets fresh limits.
-		r := runner{ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode}
+		r := runner{ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode, scheduled: recs}
 		r.attempt(inputs, guids, failed, out)
 		if r.err != nil {
 			return r.err
@@ -90,7 +103,7 @@ type interviewError struct{ result Result }
 func (e interviewError) Error() string { return e.result.Errors[0].Message }
 
 func (r *runner) fault(n *flow.Node, i *interview, code, message string) {
-	if n.Fault == "" {
+	if n.Fault == "" || code == "SELF_RESCHEDULING_ASYNC_PATH" {
 		i.fail(code, message)
 		return
 	}
@@ -105,7 +118,7 @@ func (r *runner) reservationOK(g group, err error) bool {
 	if err == nil {
 		return true
 	}
-	if g.node.Fault == "" {
+	if g.node.Fault == "" || r.scheduled != nil {
 		r.limit(g.members[0])
 		return false
 	}
