@@ -36,7 +36,7 @@ var (
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
 	// RecentlyViewed and the flow views are read-only views, not data.
-	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView"}
+	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "EmailTemplate"}
 	setupFirst  = []string{"CampaignMemberStatus"}
 	priority    = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
 	// extraEdges are ordering rules no lookup expresses: {before, after}.

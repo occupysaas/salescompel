@@ -33,6 +33,8 @@ var skipNames = map[string]bool{
 	"RecentlyViewed": true,
 	// Flow metadata, not data: flows move as metadata (Plan 66).
 	"FlowDefinitionView": true, "FlowVersionView": true,
+	// Email templates move as metadata (Plan 79).
+	"EmailTemplate": true,
 }
 
 func skipped(name string) bool {
