@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,8 +15,7 @@ import (
 )
 
 func (s *Store) flushOutcomes(ctx context.Context, tenant string, o *records.Outcomes, cause error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
+	ctx = context.WithoutCancel(ctx)
 	if err := s.refundFlowEmails(ctx, tenant, o); err != nil {
 		log.Printf("refund flow email for tenant %s: %v", tenant, err)
 	}
@@ -24,6 +25,8 @@ func (s *Store) flushOutcomes(ctx context.Context, tenant string, o *records.Out
 	if len(fs) == 0 || errors.As(cause, &pg) || errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) || errors.As(cause, &api) && api.Code == "UNABLE_TO_LOCK_ROW" {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
 			return err
@@ -44,6 +47,8 @@ func (s *Store) refundFlowEmails(ctx context.Context, tenant string, o *records.
 	if refunds == nil {
 		refunds = make(map[time.Time]int)
 	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	tx, err := emailTx(ctx, s, tenant)
 	if err != nil {
 		return err
@@ -72,8 +77,8 @@ func (s *Store) refundFlowEmails(ctx context.Context, tenant string, o *records.
 	}
 	scoped := *s
 	scoped.tx = tx
-	for day, n := range refunds {
-		if err := refundEmails(ctx, &scoped, tenant, n, day); err != nil {
+	for _, day := range slices.SortedFunc(maps.Keys(refunds), time.Time.Compare) {
+		if err := refundEmails(ctx, &scoped, tenant, refunds[day], day); err != nil {
 			return err
 		}
 	}

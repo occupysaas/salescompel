@@ -12,6 +12,7 @@ type sidePool struct {
 	pool *pgxpool.Pool
 }
 
+// side lazily shares two connections for reservations while saves hold their own connections.
 func (s *Store) side(ctx context.Context) (*Store, error) {
 	side := s.sidePool
 	side.mu.Lock()

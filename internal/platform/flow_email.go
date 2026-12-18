@@ -1,8 +1,11 @@
 package platform
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +14,7 @@ import (
 	"salescompel/internal/records"
 )
 
+// SetMailer configures the transport used to decide whether flows can queue email.
 func (s *Store) SetMailer(m mail.Sender) {
 	if m == nil {
 		m = mail.Disabled{}
@@ -18,6 +22,7 @@ func (s *Store) SetMailer(m mail.Sender) {
 	s.mailer = m
 }
 
+// QueueFlowEmail reserves recipient allowance independently and queues the message with the save.
 func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Principal, m records.FlowEmail, now time.Time) (err error) {
 	defer func() {
 		var ae *actionError
@@ -31,8 +36,29 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	if !user.Perms.System().EmailSingle {
 		return errEmailPermission
 	}
+	// Decode only candidate strings so a literal backslash followed by u0000 is allowed.
+	for _, raw := range m.Inputs {
+		if !bytes.Contains(raw, []byte(`\u0000`)) {
+			continue
+		}
+		var value string
+		var list []string
+		if json.Unmarshal(raw, &value) == nil {
+			list = []string{value}
+		} else if json.Unmarshal(raw, &list) != nil {
+			continue
+		}
+		for _, text := range list {
+			if strings.ContainsRune(text, 0) {
+				return &actionError{"INVALID_INPUT", "The email can't contain null characters."}
+			}
+		}
+	}
 	in, ae := parseEmailInput(m.Inputs)
 	if ae != nil {
+		if strings.HasPrefix(ae.Message, "Probably Limit Exceeded or 0 recipients. Possible invalid email addresses: ") {
+			return &actionError{ae.StatusCode, ae.Message + "\n"}
+		}
 		return ae
 	}
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
@@ -45,11 +71,6 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	if err != nil {
 		return err
 	}
-	if in.Log {
-		if err := scoped.checkFlowLogTarget(ctx, writer, in); err != nil {
-			return err
-		}
-	}
 	id, err := recordid.New("0EO")
 	if err != nil {
 		return err
@@ -60,7 +81,9 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	}
 	credit := records.TakeEmailCredit(tx, now, n)
 	if credit < n {
-		reserved, err := reserveEmails(ctx, side, user.Tenant, n-credit, now)
+		reserveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		reserved, err := reserveEmails(reserveCtx, side, user.Tenant, n-credit, now)
+		cancel()
 		if err != nil || !reserved {
 			records.GiveEmailCredit(tx, now, credit)
 			if err != nil {
@@ -79,30 +102,4 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	_, err = tx.Exec(ctx, `INSERT INTO sc_flow.email_outbox(tenant_id,id,kind,message,recipients,definition_id,version_id,version_number,flow_name,element,element_kind,record_id,run_as,interview_guid,due_at,created_at,updated_at)
  VALUES($1,$2,'action',$3,$4,$5,$6,$7,$8,$9,$10,nullif($11,''),$12,$13,$14,$14,$14)`, user.Tenant, id, msg, n, f.DefinitionID, f.VersionID, f.Version, f.FlowName, f.Element, f.ElementKind, f.RecordID, user.User, f.InterviewGUID, now)
 	return err
-}
-
-// A bad log target must leave the allowance available to the next interview
-// in this attempt. Plan 52 also checks these targets when it writes the log.
-func (s *Store) checkFlowLogTarget(ctx context.Context, p Principal, in emailInput) error {
-	if in.RelatedID == "" {
-		return nil
-	}
-	if recipient, _ := objectOf(p, in.RecipientID); recipient == "Lead" {
-		return &actionError{"UNKNOWN_EXCEPTION", "WhatId is not available with saveAsActivity for sending emails to Leads."}
-	}
-	related, err := readableObject(ctx, s.recordTx(p), p, in.RelatedID)
-	if err != nil {
-		return err
-	}
-	if related == "" {
-		return &actionError{"INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"}
-	}
-	what, err := p.Catalog.Field("Task", "WhatId")
-	if err != nil {
-		return err
-	}
-	if _, ok := p.Catalog.ReferenceTarget(what, in.RelatedID); !ok {
-		return &actionError{"UNKNOWN_EXCEPTION", "SaveAsActivity is not allowed with whatId that is not supported as a task whatId."}
-	}
-	return nil
 }

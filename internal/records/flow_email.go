@@ -8,15 +8,21 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// FlowEmail carries evaluated inputs and the origin needed to identify the queued row.
 type FlowEmail struct {
 	Inputs  map[string]json.RawMessage
 	Failure FlowFailure
 }
+
+// FlowEmailer lets record automation queue mail in its own transaction.
 type FlowEmailer interface {
-	QueueFlowEmail(context.Context, pgx.Tx, Principal, Principal, FlowEmail, time.Time) error
+	// QueueFlowEmail checks, reserves, logs and queues one message in tx. user's
+	// permission is checked; writer saves the log. A refusal is an *APIError.
+	QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Principal, m FlowEmail, now time.Time) error
 }
 type flowEmailerKey struct{}
 
+// WithFlowEmailer supplies the emailer inherited by the tenant transaction and its savepoints.
 func WithFlowEmailer(ctx context.Context, e FlowEmailer) context.Context {
 	return context.WithValue(ctx, flowEmailerKey{}, e)
 }
@@ -27,6 +33,8 @@ func flowEmailerFrom(ctx context.Context) FlowEmailer {
 }
 
 func (tx *unitTx) boundEmailer() FlowEmailer { return tx.emailer }
+
+// QueueEmail isolates each message so a handled refusal leaves no partial activity log.
 func (a *Automation) QueueEmail(ctx context.Context, mode SaveMode, m FlowEmail, now time.Time) error {
 	leave, err := a.unit.enter()
 	if err != nil {
@@ -46,6 +54,8 @@ func (a *Automation) QueueEmail(ctx context.Context, mode SaveMode, m FlowEmail,
 	}
 	ctx = context.WithValue(ctx, saveContextKey{}, a.unit)
 	ctx = context.WithValue(ctx, automationCallerKey{}, a.principal)
+	ctx = context.WithValue(ctx, withoutRulesKey{}, false)
+	ctx = context.WithValue(ctx, systemWriteKey{}, false)
 	if owners, _ := ctx.Value(batchOwnersKey{}).([]int); len(owners) == 1 {
 		prior := a.unit.row
 		defer func() { a.unit.row = prior }()
@@ -53,10 +63,12 @@ func (a *Automation) QueueEmail(ctx context.Context, mode SaveMode, m FlowEmail,
 	}
 	ctx = context.WithValue(ctx, batchOwnersKey{}, []int(nil))
 	checks := a.unit.postCommitChecks
+	restoreCredit := emailRollbackCredit(tx)
 	err = pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
 		return tx.boundEmailer().QueueFlowEmail(ctx, sp, a.principal, writer, m, now)
 	})
 	if err != nil {
+		restoreCredit()
 		a.unit.postCommitChecks = checks
 	}
 	return err

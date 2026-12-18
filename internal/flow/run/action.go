@@ -3,7 +3,6 @@ package run
 import (
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"salescompel/internal/records"
 )
@@ -43,11 +42,7 @@ func (r *runner) action(g group) {
 		}
 		var api *records.APIError
 		if errors.As(err, &api) && api.Status < 500 {
-			msg := api.Message
-			if strings.HasPrefix(msg, "Probably Limit Exceeded or 0 recipients. Possible invalid email addresses: ") {
-				msg += "\n"
-			}
-			r.fault(g.node, i, api.Code, msg)
+			r.fault(g.node, i, api.Code, api.Message)
 		} else {
 			r.recordError(group{g.node, []*interview{i}}, err)
 			return

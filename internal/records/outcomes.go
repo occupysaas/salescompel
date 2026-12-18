@@ -116,6 +116,7 @@ func (o *Outcomes) beforeReplay(mark int, failed map[int]error) {
 // EmailCredits returns unused allowance from rolled-back attempts by UTC day.
 func (o *Outcomes) EmailCredits() map[time.Time]int { return maps.Clone(o.credits) }
 
+// GiveEmailCredit restores allowance for later messages on the same UTC day.
 func GiveEmailCredit(tx pgx.Tx, at time.Time, n int) {
 	if o, _ := transactionOutcomes(tx); o != nil && n > 0 {
 		if o.credits == nil {
@@ -125,6 +126,7 @@ func GiveEmailCredit(tx pgx.Tx, at time.Time, n int) {
 	}
 }
 
+// TakeEmailCredit reuses already charged allowance before reserving more.
 func TakeEmailCredit(tx pgx.Tx, at time.Time, n int) int {
 	o, _ := transactionOutcomes(tx)
 	if o == nil || n <= 0 {
@@ -139,4 +141,20 @@ func TakeEmailCredit(tx pgx.Tx, at time.Time, n int) int {
 		}
 	}
 	return taken
+}
+
+// emailRollbackCredit captures the reservations that predate a savepoint.
+// Call the returned function on rollback so later messages can reuse its charges.
+func emailRollbackCredit(tx pgx.Tx) func() {
+	o, _ := transactionOutcomes(tx)
+	if o == nil {
+		return func() {}
+	}
+	mark := len(o.reservations)
+	return func() {
+		for _, r := range o.reservations[mark:] {
+			GiveEmailCredit(tx, r.At, r.Count)
+		}
+		o.reservations = o.reservations[:mark]
+	}
 }

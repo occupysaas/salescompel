@@ -184,6 +184,9 @@ func TestFlowEmailFaults(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.queued(0)
+			if used := f.emailUsed(emailDay); used != 0 {
+				t.Fatal(used)
+			}
 		})
 	}
 }
@@ -230,9 +233,11 @@ func TestFlowEmailAllowanceExhausted(t *testing.T) {
 	}
 }
 
-func TestFlowEmailChecksLogTargetBeforeReservation(t *testing.T) {
+func TestFlowEmailCreditAfterLogRefusal(t *testing.T) {
 	f := queueFixture(t)
 	f.emailMax(1)
+	startRuleWorker(t, f.s, f.tenant)
+	ruleRequest(t, f.readFixture, "POST", "", `{"object":"Task","name":"RejectEmail","active":true,"formula":"TRUE","errorMessage":"Task refused"}`, 201)
 	ctx := t.Context()
 	err := f.s.within(ctx, Principal{Tenant: f.tenant, User: f.user}, func(s *Store, p Principal) error {
 		ctx, a := s.recordTx(p).Automation(ctx)
@@ -243,6 +248,21 @@ func TestFlowEmailChecksLogTargetBeforeReservation(t *testing.T) {
 			t.Fatalf("invalid target: %v", err)
 		}
 		delete(inputs, "relatedRecordId")
+		inputs["recipientId"] = json.RawMessage(`"bogus"`)
+		if err := send(); !errors.As(err, &api) || api.Code != "MALFORMED_ID" {
+			t.Fatalf("invalid recipient: %v", err)
+		}
+		delete(inputs, "recipientId")
+		inputs["relatedRecordId"], _ = json.Marshal(f.account)
+		if err := send(); !errors.As(err, &api) || api.Code != "FIELD_CUSTOM_VALIDATION_EXCEPTION" {
+			t.Fatalf("Task rule: %v", err)
+		}
+		delete(inputs, "relatedRecordId")
+		inputs["ccRecipientAddressList"] = json.RawMessage(`"b@example.com"`)
+		if err := send(); !errors.As(err, &api) || api.Message != errEmailAllowance.Message {
+			t.Fatalf("partial credit: %v", err)
+		}
+		delete(inputs, "ccRecipientAddressList")
 		return send()
 	})
 	if err != nil {
@@ -267,4 +287,56 @@ func TestFlowEmailRefundAfterCanceledSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.queued(0)
+}
+
+func TestFlowEmailNullInputFault(t *testing.T) {
+	f := queueFixture(t)
+	nodes := strings.Replace(mailStep("a@example.com", "", mailFault), "<stringValue>Body</stringValue>", "<elementReference>body</elementReference>", 1)
+	nodes += "<variables><name>body</name><dataType>String</dataType><isInput>true</isInput></variables>" + mailCatch
+	seedAction(t, f.readFixture, "Mail", mailActionXML(nodes), true)
+	code, res := f.do("POST", flowActionsPath+"/Mail", `{"inputs":[{"body":"bad\u0000body"},{"body":"valid"}]}`, false)
+	if code != 200 {
+		t.Fatal(code, res)
+	}
+	rows := res.([]any)
+	if rows[0].(map[string]any)["outputValues"].(map[string]any)["errorText"] != "The email can't contain null characters." || rows[1].(map[string]any)["isSuccess"] != true {
+		t.Fatal(rows)
+	}
+	f.queued(1)
+	if used := f.emailUsed(time.Now()); used != 1 {
+		t.Fatal(used)
+	}
+}
+
+func TestFlowEmailCombinedRecipients(t *testing.T) {
+	f := queueFixture(t)
+	nodes := mailStep(strings.Repeat("a@example.com,", 149), mailParam("ccRecipientAddressList", "stringValue", "b@example.com")+mailParam("bccRecipientAddressList", "stringValue", "c@example.com"), mailFault)
+	seedAction(t, f.readFixture, "Mail", mailActionXML(nodes+mailCatch), true)
+	code, res := f.do("POST", flowActionsPath+"/Mail", `{"inputs":[{}]}`, false)
+	if code != 200 || res.([]any)[0].(map[string]any)["outputValues"].(map[string]any)["errorText"] != "You can send an email to at most 150 addresses in each of To, Cc and Bcc." {
+		t.Fatal(code, res)
+	}
+	f.queued(0)
+}
+
+func TestFlowEmailAfterSaveRunningUser(t *testing.T) {
+	f := queueFixture(t)
+	u := f.newUser("sender", "Standard User")
+	installAfterSaveFlow(t, f.readFixture, "Account", mailStep("a@example.com", "", ""))
+	code, res := u.do("POST", "sobjects/Account", `{"Name":"allowed"}`, false)
+	if code != 201 {
+		t.Fatal(code, res)
+	}
+	var correct bool
+	f.sqlScan(&correct, `SELECT o.run_as=u.id AND o.message->>'FromName'=coalesce(u.name,u.username) FROM sc_flow.email_outbox o JOIN sc_setup.users u ON u.tenant_id=o.tenant_id WHERE o.tenant_id=$1 AND u.id=$2`, f.tenant, u.user)
+	if !correct {
+		t.Fatal("wrong sender or run_as")
+	}
+	f.sqlAs(`UPDATE sc_setup.permission_sets SET permissions_email_single=false WHERE tenant_id=$1 AND profile_id=(SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2)`, f.tenant, u.user)
+	f.sqlAs("UPDATE sc_setup.revisions SET revision=revision+1 WHERE tenant_id=$1", f.tenant)
+	code, res = u.do("POST", "sobjects/Account", `{"Name":"denied"}`, false)
+	if code != 400 || !strings.Contains(fmt.Sprint(res), errEmailPermission.Message) {
+		t.Fatal(code, res)
+	}
+	f.queued(1)
 }
