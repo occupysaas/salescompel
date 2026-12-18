@@ -55,8 +55,8 @@ type assignmentRefusal struct {
 	Report    metadeploy.AssignmentReport `json:"report"`
 }
 
-// assignmentCheckbox tells the Lead form whether to show "Assign using active
-// assignment rule" and whether it starts checked (D76-12).
+// assignmentCheckbox tells the Lead form whether to show the checkbox that
+// runs the active assignment rule, and whether it starts checked (D76-12).
 type assignmentCheckbox struct {
 	Show    bool `json:"show"`
 	Default bool `json:"default"`
