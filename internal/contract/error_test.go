@@ -25,3 +25,11 @@ func TestAPIErrorListJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestBeforeSaveFaultJSON(t *testing.T) {
+	e := APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: "flow fault", Fields: []string{}}
+	b, err := json.Marshal(e)
+	if err != nil || string(b) != `{"errorCode":"CANNOT_EXECUTE_FLOW_TRIGGER","message":"flow fault","fields":[]}` {
+		t.Fatalf("marshal = %s, %v", b, err)
+	}
+}

@@ -46,6 +46,15 @@ func Compare(op string, l, r Value) (bool, error) {
 	return w.Compare(op, l, r)
 }
 
+// IsChanged compares a trigger field with its prior value against the Boolean operand.
+func (w *ItemsWalked) IsChanged(current, prior, operand Value, isNew bool) (bool, error) {
+	expected, ok := operand.data.(bool)
+	if !ok {
+		return false, fmt.Errorf("IsChanged requires a Boolean operand")
+	}
+	return (!isNew && !w.equal(current, prior)) == expected, nil
+}
+
 func (w *ItemsWalked) Compare(op string, l, r Value) (bool, error) {
 	switch op {
 	case "EqualTo":

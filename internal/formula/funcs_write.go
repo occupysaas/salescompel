@@ -1,6 +1,15 @@
 package formula
 
-import "salescompel/internal/metadata"
+import (
+	"fmt"
+	"strings"
+
+	"salescompel/internal/metadata"
+)
+
+type flowWriteParams struct{ isNew, current, prior int }
+
+func flowParamColumn(i int) string { return fmt.Sprintf("flow_row.p%d", i) }
 
 func isWriteFunction(name string) bool {
 	return name == "ISNEW" || name == "PRIORVALUE" || name == "ISCHANGED"
@@ -16,6 +25,29 @@ func (f *frame) writeCall(x *Call, t *typedNode, depth int, pick bool) {
 		return
 	}
 	t.typ = TBool
+	if f.out.flow {
+		p := &flowWriteParams{isNew: f.paramIndex("$record__prior", TBool)}
+		t.flowWrite = p
+		if count == 0 {
+			return
+		}
+		ref, ok := x.Args[0].(*mergeField)
+		if !ok || !strings.HasPrefix(strings.ToLower(ref.name), "$record.") || strings.Count(ref.name, ".") != 1 {
+			f.fail(x.Args[0].Pos(), CodeWrongArgType, "Incorrect parameter type for function '%s()'. Expected a direct $Record field reference", x.Name)
+			return
+		}
+		child := f.visit(ref, depth+1, false)
+		if child == nil {
+			return
+		}
+		t.children = []*typedNode{child}
+		p.current = child.paramIndex
+		p.prior = f.paramIndex("$record__prior."+strings.TrimPrefix(strings.ToLower(ref.name), "$record."), child.typ)
+		if x.Name == "PRIORVALUE" {
+			t.typ = child.typ
+		}
+		return
+	}
 	if count == 0 {
 		return
 	}

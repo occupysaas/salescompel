@@ -120,6 +120,21 @@ export function checkCreateFail(
   );
 }
 
+export async function removeRunFlow(conn: Connection, flow: string) {
+  const definition = wrap("FlowDefinition", "");
+  const stored = await conn.query<Row>(
+    `SELECT Id FROM FlowDefinitionView WHERE ApiName = '${flow}'`,
+  );
+  if (stored.records.length > 0) {
+    const off = deployZip(
+      { FlowDefinition: [flow] },
+      { [`flowDefinitions/${flow}.flowDefinition`]: definition },
+    );
+    assert.equal((await deployAndWait(conn, off)).success, true);
+    await destroy(conn, { Flow: [flow], FlowDefinition: [flow] });
+  }
+}
+
 /** flows/run-autolaunched: deploy, activate, invoke, then deactivate and delete. */
 export async function flowRunAutolaunched(
   c: GateContext,
@@ -130,18 +145,7 @@ export async function flowRunAutolaunched(
   const http = bulkHttp(c, conn.accessToken);
   const { flow, prefix } = runNames(c.runId);
   const wipe = async () => {
-    const definition = wrap("FlowDefinition", "");
-    const stored = await conn.query<Row>(
-      `SELECT Id FROM FlowDefinitionView WHERE ApiName = '${flow}'`,
-    );
-    if (stored.records.length > 0) {
-      const off = deployZip(
-        { FlowDefinition: [flow] },
-        { [`flowDefinitions/${flow}.flowDefinition`]: definition },
-      );
-      assert.equal((await deployAndWait(conn, off)).success, true);
-      await destroy(conn, { Flow: [flow], FlowDefinition: [flow] });
-    }
+    await removeRunFlow(conn, flow);
     const rows = await conn.query<Row>(
       `SELECT Id FROM Account WHERE Name LIKE '${prefix}%'`,
     );

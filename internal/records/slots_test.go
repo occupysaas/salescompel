@@ -200,3 +200,60 @@ func TestSlotDeleteAndUndeleteRows(t *testing.T) {
 		t.Fatal(r, ops)
 	}
 }
+
+func TestSlotSetAutomationSkipsEditAccess(t *testing.T) {
+	b := ruleFixture(t)
+	id := b.create("Account", map[string]any{"Name": "test"})
+	t.Cleanup(resetSlotsForTest)
+	// The seed catalog lacks Account.Rating. Bind the fixture field to the Phone column.
+	account := b.object("Account")
+	for i, f := range account.Fields {
+		if f.Name == "Phone" {
+			account.Fields[i].Name = "Rating"
+		}
+	}
+	auto := false
+	RegisterSlot(StageBeforeSaveFlows, "Account", func(ctx context.Context, a *Automation, row SlotRow) error {
+		if auto {
+			if err := row.SetAutomation("Description", "hidden"); err != nil {
+				return err
+			}
+			return row.SetAutomation("Rating", "Hot")
+		}
+		return row.Set("Rating", "Hot")
+	})
+	p := b.p
+	p.Perms = policy.Union(policy.PermissionSet{Objects: map[string]policy.ObjectAccess{"Account": {Read: true, Edit: true}}, Fields: map[string]policy.FieldAccess{"Account.Rating": {Read: true}}})
+	update := func(tx *Tx) error { return tx.Update(b.ctx, "Account", id, map[string]any{}) }
+	wantCode(t, b.binTx(p, update), "INVALID_FIELD_FOR_INSERT_UPDATE")
+	auto = true
+	if err := b.binTx(p, update); err != nil {
+		t.Fatal(err)
+	}
+	for _, principal := range []Principal{p, b.p} {
+		if err := b.binTx(principal, func(tx *Tx) error {
+			execution, err := policy.ForAPI(principal, "65.0")
+			if err != nil {
+				return err
+			}
+			row, err := Bind(tx.db, execution, *principal.Catalog).Read(b.ctx, "Account", id)
+			if err != nil {
+				return err
+			}
+			if row["Rating"] != "Hot" {
+				t.Fatal(row)
+			}
+			description, ok := row["Description"]
+			if principal.Perms.System().ModifyAllData {
+				if description != "hidden" {
+					t.Fatal(row)
+				}
+			} else if ok {
+				t.Fatal(row)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -63,3 +63,12 @@ func TestFlowDecimalPrecision(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestPriorFormulasRefusedOutsideTrigger(t *testing.T) {
+	for _, src := range []string{"ISNEW()", "ISCHANGED({!name})", "PRIORVALUE({!name})"} {
+		_, p := Compile(nil, "", src, Options{Context: ContextFlow, Params: map[string]Type{"name": TText}})
+		if len(p) != 1 || p[0].Code != CodeFunctionContext {
+			t.Fatal(src, p)
+		}
+	}
+}

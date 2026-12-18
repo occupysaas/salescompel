@@ -67,12 +67,13 @@ const (
 )
 
 type Options struct {
-	Params  map[string]Type
-	Context Context
-	Type    Type
-	Scale   int
-	Blanks  Blanks
-	Formula func(object, field string) (Definition, bool)
+	TriggeredFlow bool
+	Params        map[string]Type
+	Context       Context
+	Type          Type
+	Scale         int
+	Blanks        Blanks
+	Formula       func(object, field string) (Definition, bool)
 }
 type FieldRef struct {
 	Path  []metadata.Field
@@ -107,6 +108,7 @@ type LookupRead struct {
 }
 
 type typedNode struct {
+	flowWrite  *flowWriteParams
 	paramIndex int
 	node       Node
 	typ        Type

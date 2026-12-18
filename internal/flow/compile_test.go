@@ -49,8 +49,9 @@ func TestRefusesUnknownOption(t *testing.T) {
 func TestRefusesDanglingConnectorUnreachable(t *testing.T) {
 	refusal(t, "<decisions><name>D</name><defaultConnector><targetReference>missing</targetReference></defaultConnector></decisions>", "invalid-reference", "missing")
 }
-func TestRefusesTriggerOperators(t *testing.T) {
-	refusal(t, "<decisions><name>D</name><rules><conditions><operator>IsChanged</operator></conditions></rules></decisions>", "unsupported-option", "IsChanged")
+func TestRefusesIsChangedOutsideTrigger(t *testing.T) {
+	refusal(t, `<variables><name>rec</name><dataType>SObject</dataType><objectType>Account</objectType></variables>
+<decisions><name>D</name><rules><conditions><leftValueReference>rec.Name</leftValueReference><operator>IsChanged</operator><rightValue><booleanValue>true</booleanValue></rightValue></conditions></rules></decisions>`, "unsupported-option", "IsChanged")
 }
 func TestRefusesRelationshipMerge(t *testing.T) {
 	refusal(t, "<variables><name>acct</name><dataType>SObject</dataType><objectType>Account</objectType></variables><textTemplates><name>T</name><text>{!acct.Owner.Name}</text></textTemplates>", "unsupported-option", "acct.Owner.Name")

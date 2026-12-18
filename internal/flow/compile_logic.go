@@ -17,14 +17,8 @@ func (c *compiler) logic(e *xmlOption, n *Node) {
 		n.Next = c.connector(e, "connector")
 		for _, ch := range e.Children {
 			if ch.XMLName.Local == "assignmentItems" {
-				a := AssignItem{Target: ch.field("assignToReference"), Operator: ch.field("operator")}
-				left := c.reference(ch.at("assignToReference"), a.Target, true)
-				val, right := c.requiredOperand(ch, "value")
-				a.Value = val
-				if !listed(assignOperators, a.Operator) || left != nil && right != nil && !left.CanAssign(a.Operator, *right) {
-					c.unsupported(ch.at("operator"), a.Operator)
-				}
-				n.Assign = append(n.Assign, a)
+				item := c.assignment(ch, "assignToReference", ch.field("assignToReference"), ch.field("operator"))
+				n.Assign = append(n.Assign, item)
 			}
 		}
 	case "decisions":
@@ -59,6 +53,15 @@ func (c *compiler) logic(e *xmlOption, n *Node) {
 		n.Loop = l
 	}
 }
+func (c *compiler) assignment(e *xmlOption, field, target, operator string) AssignItem {
+	left := c.reference(e.at(field), target, true)
+	v, right := c.requiredOperand(e, "value")
+	if !listed(assignOperators, operator) || left != nil && right != nil && !left.CanAssign(operator, *right) {
+		c.unsupported(e.at("operator"), operator)
+	}
+	return AssignItem{Target: target, Operator: operator, Value: v}
+}
+
 func (c *compiler) requiredOperand(e *xmlOption, k string) (Operand, *value.Type) {
 	ch := e.child(k)
 	if ch == nil {
@@ -77,7 +80,13 @@ func (c *compiler) rule(e *xmlOption) Rule {
 		left := c.reference(ch.at("leftValueReference"), cond.Left, false)
 		operand, right := c.requiredOperand(ch, "rightValue")
 		cond.Right = operand
-		if !listed(compareOperators, cond.Operator) || left != nil && right != nil && !left.CanCompare(cond.Operator, *right) {
+		if cond.Operator == "IsChanged" && c.g.Trigger != nil {
+			if !strings.HasPrefix(cond.Left, "$Record.") || right == nil || right.Kind != value.KBoolean || right.Collection {
+				c.unsupported(ch.at("operator"), cond.Operator)
+			} else if left != nil {
+				c.reference(ch, "$Record__Prior."+strings.TrimPrefix(cond.Left, "$Record."), false)
+			}
+		} else if !listed(compareOperators, cond.Operator) || left != nil && right != nil && !left.CanCompare(cond.Operator, *right) {
 			c.unsupported(ch.at("operator"), cond.Operator)
 		}
 		r.Conditions = append(r.Conditions, cond)

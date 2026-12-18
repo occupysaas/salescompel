@@ -38,14 +38,24 @@ func (r *runner) record(g group) {
 		if op.Op == "lookup" {
 			d = 0
 		}
-		if !r.reserve(g, 1, d, 0) {
+		var key string
+		if r.triggerKey != "" && op.Op == "lookup" {
+			key = r.triggerKey + "#" + n.Name
+			if !r.reservationOK(g, r.auto.ReserveQueryGroupOnce(key)) {
+				return
+			}
+		} else if !r.reserve(g, 1, d, 0) {
 			return
 		}
 		texts := r.queryTexts(g, eval, obj)
 		if r.err != nil || r.limited {
 			return
 		}
-		matches, err = r.auto.QueryGroup(r.ctx, r.mode, texts)
+		if key != "" {
+			matches, err = r.auto.QueryGroupOnce(r.ctx, r.mode, key, texts)
+		} else {
+			matches, err = r.auto.QueryGroup(r.ctx, r.mode, texts)
+		}
 		if err != nil {
 			r.recordError(g, err)
 			return

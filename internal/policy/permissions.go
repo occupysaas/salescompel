@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"maps"
 	"strings"
 
 	"salescompel/internal/metadata"
@@ -35,6 +36,22 @@ type Permissions struct {
 	system               SystemPerms
 	objects              map[string]ObjectAccess
 	fields               map[string]FieldAccess // keys lower-cased
+}
+
+// WithFieldRead returns a copy with read access to the named fields on an object.
+func (p Permissions) WithFieldRead(object string, names map[string]bool) Permissions {
+	fields := maps.Clone(p.fields)
+	if fields == nil {
+		fields = make(map[string]FieldAccess)
+	}
+	for name := range names {
+		key := strings.ToLower(object + "." + name)
+		grant := fields[key]
+		grant.Read = true
+		fields[key] = grant
+	}
+	p.fields = fields
+	return p
 }
 
 // Union merges sets additively: any set granting a permission grants it.

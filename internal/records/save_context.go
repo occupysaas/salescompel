@@ -35,7 +35,14 @@ func (e *LimitError) APIError() *APIError {
 
 type saveContextKey struct{}
 
+type chargeKey struct {
+	depth int
+	key   string
+}
+
 type saveContext struct {
+	flowDefinitions flowDefinitionCache
+	charged         map[chargeKey]bool
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
 	sharedLimits     bool
@@ -133,6 +140,7 @@ func (u *saveContext) failLimit(msg string) error {
 }
 
 func (u *saveContext) resetChunk() {
+	clear(u.charged)
 	u.row = 0
 	u.savingRows = nil
 	u.masters = nil

@@ -11,6 +11,10 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 68 (before-save record-triggered flows, track G) is implemented and in review on
+`plan-68-before-save-flows` ([#116](https://github.com/occupysaas/salescompel/issues/116)).
+[Decisions and gaps](../compat/plan-68-before-save-flows.md).
+
 Plan 65 (order of execution, track G) is implemented and in review on
 `plan-65-order-of-execution` ([#113](https://github.com/occupysaas/salescompel/issues/113)).
 Reference-org observation is pending. [Decisions and gaps](../compat/plan-65-order-of-execution.md).

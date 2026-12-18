@@ -22,6 +22,7 @@ func failRemaining(failed map[int]error, rows int, chunk *ChunkError) {
 func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Context, pgx.Tx, map[int]error) error) (map[int]error, error) {
 	ctx = UnitContext(ctx, tx)
 	u := unit(ctx)
+	u.charged = nil
 	initial := *u
 	initial.masters = maps.Clone(u.masters)
 	initial.entries = maps.Clone(u.entries)
@@ -38,6 +39,8 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 		if rb := sp.Rollback(ctx); rb != nil {
 			return nil, rb
 		}
+		// Compiled metadata belongs to the transaction, not the rolled-back rows.
+		initial.flowDefinitions = u.flowDefinitions
 		*u = initial
 		u.masters = maps.Clone(initial.masters)
 		u.entries = maps.Clone(initial.entries)

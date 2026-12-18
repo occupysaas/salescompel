@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <assignments><name>AppendA</name><label>AppendA</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.P68Tag__c</assignToReference><operator>Add</operator><value><stringValue>A</stringValue></value></assignmentItems><connector><targetReference>Access</targetReference></connector>
+    </assignments>
+    <assignments><name>SetAccess</name><label>SetAccess</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.P68Hidden__c</assignToReference><operator>Assign</operator><value><stringValue>hid</stringValue></value></assignmentItems>
+        <assignmentItems><assignToReference>$Record.P68ReadOnly__c</assignToReference><operator>Assign</operator><value><stringValue>ro</stringValue></value></assignmentItems>
+    </assignments>
+    <decisions><name>Access</name><label>Access</label><locationX>0</locationX><locationY>0</locationY><defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules><name>IsAccess</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>access</stringValue></rightValue></conditions>
+            <connector><targetReference>SetAccess</targetReference></connector><label>IsAccess</label></rules>
+    </decisions>
+    <environments>Default</environments>
+    <interviewLabel>P68 Z A {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P68 Z A</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <triggerOrder>5</triggerOrder>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>AppendA</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P68</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+</Flow>

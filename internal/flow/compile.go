@@ -105,6 +105,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	doc.index(&i)
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
 	c := compiler{resourceRefs: make(map[string][]string), g: g, snap: snap, names: make(map[string]string)}
+	c.declareTrigger(&doc)
 	triggered := c.declare(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
@@ -235,6 +236,9 @@ func (c *compiler) checkElement(e *xmlOption) {
 		}
 		return
 	}
+	if g.Trigger != nil && c.beforeElement(e) {
+		return
+	}
 	if !Supports(k) {
 		c.reason(e, CodeRuntimeMissing, msgRuntimeMissing)
 		return
@@ -299,6 +303,11 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 	seen := map[string]bool{}
 	for _, ch := range e.Children {
 		k := ch.XMLName.Local
+		if c.g.Trigger != nil && e.XMLName.Local == "start" && k == "scheduledPaths" {
+			c.refuseBefore(ch, CodeUnsupportedOption)
+			c.element = e
+			continue
+		}
 		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments", k) {
 			c.unsupported(ch, k)
 			continue

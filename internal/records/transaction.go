@@ -112,6 +112,7 @@ func WithTenantSnapshot(ctx context.Context, pool *pgxpool.Pool, execution polic
 // The callback accepts only pgx.Tx. Carry the default unit on that handle
 // so callers using their original request context share the commit guard.
 type unitTx struct {
+	root pgx.Tx
 	pgx.Tx
 	u *saveContext
 }
@@ -134,6 +135,13 @@ func UnitContext(ctx context.Context, tx pgx.Tx) context.Context {
 	}
 	return ctx
 }
+func (tx *unitTx) rootTx() pgx.Tx {
+	if tx.root != nil {
+		return tx.root
+	}
+	return tx.Tx
+}
+
 func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 	sp, err := tx.Tx.Begin(ctx)
 	if err != nil {
@@ -143,7 +151,7 @@ func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 	if u == nil {
 		u = tx.u
 	}
-	return &unitSavepoint{unitTx: &unitTx{Tx: sp, u: u}, before: maps.Clone(u.masters)}, nil
+	return &unitSavepoint{unitTx: &unitTx{Tx: sp, u: u, root: tx.rootTx()}, before: maps.Clone(u.masters)}, nil
 }
 
 // A rolled-back subrequest must also discard its master snapshots and row

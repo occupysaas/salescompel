@@ -11,12 +11,16 @@ import (
 
 // SlotRow exposes the values of the record currently passing through a slot.
 type SlotRow interface {
+	Writable() bool
+	LoadSnapshot(context.Context) error
 	Object() string
 	Op() string
 	ID() string
 	New(field string) any
 	Old(field string) any
 	Set(field string, value any) error
+	// SetAutomation writes an automation-supplied value during a writable slot.
+	SetAutomation(field string, value any) error
 }
 
 type SlotFunc func(context.Context, *Automation, SlotRow) error
@@ -26,10 +30,22 @@ type slotKey struct {
 	object string
 }
 
+// SlotOption configures preparation of the row passed to a slot.
+type SlotOption int
+
+// DeferredSnapshot lets a before-save slot call LoadSnapshot after it has
+// found applicable automation, avoiding a record read on unrelated updates.
+const DeferredSnapshot SlotOption = 1
+
+type registeredSlot struct {
+	run              SlotFunc
+	deferredSnapshot bool
+}
+
 var slots = struct {
 	sync.RWMutex
-	byKey map[slotKey][]SlotFunc
-}{byKey: make(map[slotKey][]SlotFunc)}
+	byKey map[slotKey][]registeredSlot
+}{byKey: make(map[slotKey][]registeredSlot)}
 
 var (
 	nonSlotStages    = stagesMask(StageAccess, StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups, StageSharing)
@@ -42,14 +58,21 @@ var (
 )
 
 // RegisterSlot adds automation for one object or "*" for every object.
-func RegisterSlot(stage Stage, object string, fn SlotFunc) {
+func RegisterSlot(stage Stage, object string, fn SlotFunc, options ...SlotOption) {
 	if !maskFull[stage] || nonSlotStages[stage] {
 		panic(fmt.Sprintf("invalid automation stage %q", stage))
 	}
 	slots.Lock()
 	defer slots.Unlock()
 	key := slotKey{stage, object}
-	slots.byKey[key] = append(slots.byKey[key], fn)
+	slot := registeredSlot{run: fn}
+	for _, opt := range options {
+		if opt != DeferredSnapshot || stage != StageBeforeSaveFlows {
+			panic("invalid slot option")
+		}
+		slot.deferredSnapshot = true
+	}
+	slots.byKey[key] = append(slots.byKey[key], slot)
 }
 
 // errMasterRowReadOnly refuses a slot's Set during a master save, which does
@@ -67,6 +90,9 @@ type slotRow struct {
 	writable bool
 }
 
+func (r *slotRow) LoadSnapshot(ctx context.Context) error { return r.s.slotSnapshot(ctx) }
+
+func (r *slotRow) Writable() bool { return r.writable }
 func (r *slotRow) Object() string { return r.s.object }
 func (r *slotRow) Op() string     { return r.s.op }
 func (r *slotRow) ID() string     { return r.s.id }
@@ -78,12 +104,14 @@ func (r *slotRow) Old(field string) any {
 }
 func (r *slotRow) New(field string) any {
 	s := r.s
-	for _, f := range s.o.Fields {
-		if f.Name == field {
-			if v, ok := s.extra[f.Column]; ok {
-				return v
+	if len(s.extra) > 0 {
+		for _, f := range s.o.Fields {
+			if f.Name == field {
+				if v, ok := s.extra[f.Column]; ok {
+					return v
+				}
+				break
 			}
-			break
 		}
 	}
 	if v, ok := s.data[field]; ok {
@@ -95,6 +123,14 @@ func (r *slotRow) New(field string) any {
 	return r.Old(field)
 }
 func (r *slotRow) Set(name string, value any) error {
+	return r.set(name, value, false)
+}
+
+func (r *slotRow) SetAutomation(name string, value any) error {
+	return r.set(name, value, true)
+}
+
+func (r *slotRow) set(name string, value any, automation bool) error {
 	if !r.writable {
 		if !r.s.mask[StageSave] {
 			return fmt.Errorf("%w: %s.%s", errMasterRowReadOnly, r.s.object, name)
@@ -102,17 +138,34 @@ func (r *slotRow) Set(name string, value any) error {
 		return fmt.Errorf("slot row is read-only")
 	}
 	s := r.s
-	f, err := field(s.p, s.object, name)
+	p := s.p
+	if automation {
+		p.Perms = p.Perms.WithRecordPermissions()
+	}
+	f, err := field(p, s.object, name)
 	if err != nil {
 		return err
+	}
+	if automation {
+		if s.automationFields == nil {
+			s.automationFields = make(map[string]bool)
+		}
+		s.automationFields[f.Name] = true
+		delete(s.slotUserFields, f.Name)
+	} else {
+		delete(s.automationFields, f.Name)
+		if s.slotUserFields == nil {
+			s.slotUserFields = make(map[string]any)
+		}
+		s.slotUserFields[f.Name] = value
 	}
 	if s.data == nil {
 		s.data = map[string]any{}
 	}
-	if s.caller != nil {
-		if !s.slotChanged {
-			s.caller = maps.Clone(s.caller)
-		}
+	if !s.slotChanged {
+		s.caller = maps.Clone(s.caller)
+	}
+	if !automation && s.caller != nil {
 		key := f.Name
 		for supplied := range s.caller {
 			if strings.EqualFold(supplied, f.Name) {
@@ -149,9 +202,6 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 			return err
 		}
 	}
-	if err := s.slotSnapshot(ctx); err != nil {
-		return err
-	}
 	// A save without a save stage (the master save after a roll-up) writes
 	// nothing, so its before-save row is read-only too.
 	row := &slotRow{s: s, writable: s.mask[StageSave] && s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
@@ -160,9 +210,18 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
 		a.principal = caller
 	}
-	for _, group := range [][]SlotFunc{specific, all} {
-		for _, fn := range group {
-			err := fn(ctx, a, row)
+	for _, group := range [][]registeredSlot{specific, all} {
+		for _, slot := range group {
+			if !slot.deferredSnapshot {
+				if err := row.LoadSnapshot(ctx); err != nil {
+					return err
+				}
+			}
+			err := slot.run(ctx, a, row)
+			var limit *LimitError
+			if errors.As(err, &limit) {
+				a.unit.limit = limit
+			}
 			if a.unit.limit != nil {
 				return a.unit.limit
 			}

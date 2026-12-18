@@ -40,17 +40,7 @@ func (c *compiler) resource(e *xmlOption, r *Resource) {
 		case "text":
 			r.Template = c.parts(ch)
 		case "expression":
-			f := &FormulaRef{Source: ch.Text, Type: r.Type}
-			r.Formula = f
-			if c.snap != nil {
-				c.checkFormula(ch, f)
-				break
-			}
-			for _, p := range c.parts(ch) {
-				if p.Ref != "" {
-					f.Refs = append(f.Refs, p.Ref)
-				}
-			}
+			r.Formula = c.compileFormula(ch, r.Type)
 		case "value":
 			operand, t := c.operand(ch)
 			r.Default = &operand
@@ -105,7 +95,16 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		}
 		return &value.Type{Kind: kind}
 	}
-	if strings.HasPrefix(base, "$") {
+	if c.g.Trigger != nil && (base == "$Record" || base == "$Record__Prior") {
+		if write && base == "$Record__Prior" {
+			c.invalid(at, ref)
+			return nil
+		}
+		if write && !qualified {
+			c.unsupported(at, ref)
+			return nil
+		}
+	} else if strings.HasPrefix(base, "$") {
 		c.unsupported(at, ref)
 		return nil
 	}
@@ -141,6 +140,10 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 	}
 	f, err := c.snap.Field(r.Type.Object, field)
 	if err != nil {
+		c.invalid(at, ref)
+		return nil
+	}
+	if write && base == "$Record" && (strings.EqualFold(f.Name, "Id") || !f.Updateable || f.Calculated || f.AutoNumber || f.Formula != nil || f.CalculatedFormula != nil) {
 		c.invalid(at, ref)
 		return nil
 	}
@@ -201,4 +204,19 @@ func (c *compiler) operand(e *xmlOption) (Operand, *value.Type) {
 		return Operand{}, nil // schema reports the unknown child
 	}
 	return Operand{Literal: &v}, &value.Type{Kind: kind}
+}
+
+func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
+	f := &FormulaRef{Source: ch.Text, Type: typ}
+
+	if c.snap != nil {
+		c.checkFormula(ch, f)
+		return f
+	}
+	for _, p := range c.parts(ch) {
+		if p.Ref != "" {
+			f.Refs = append(f.Refs, p.Ref)
+		}
+	}
+	return f
 }

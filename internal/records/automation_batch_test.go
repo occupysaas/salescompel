@@ -259,3 +259,89 @@ func TestTxRetryRebindsAttempt(t *testing.T) {
 		t.Fatal(ids)
 	}
 }
+
+func runChargedQuery(t *testing.T, ctx context.Context, a *Automation, key string, queries, rows int) {
+	t.Helper()
+	result, err := a.QueryGroupOnce(ctx, ModeUser, key, []string{"SELECT Id FROM Account LIMIT 1"})
+	if err != nil || len(result) != 1 || result[0].TotalSize != 1 || a.unit.queries != queries || a.unit.queryRows != rows {
+		t.Fatalf("key %q: result %v, error %v, counts (%d,%d), want (%d,%d)", key, result, err, a.unit.queries, a.unit.queryRows, queries, rows)
+	}
+}
+
+func TestQueryGroupOnceChargesOnce(t *testing.T) {
+	b := ruleFixture(t)
+	b.create("Account", map[string]any{"Name": "visible"})
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		runChargedQuery(t, ctx, a, "first", 1, 1)
+		runChargedQuery(t, ctx, a, "first", 1, 2)
+		runChargedQuery(t, ctx, a, "second", 2, 3)
+		return nil
+	})
+}
+
+func TestQueryGroupOncePerDepth(t *testing.T) {
+	b := ruleFixture(t)
+	b.create("Account", map[string]any{"Name": "visible"})
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		runChargedQuery(t, ctx, a, "get", 1, 1)
+		leave, err := a.unit.enter()
+		if err != nil {
+			return err
+		}
+		runChargedQuery(t, ctx, a, "get", 2, 2)
+		leave()
+		runChargedQuery(t, ctx, a, "get", 2, 3)
+		return nil
+	})
+}
+
+func TestQueryGroupOnceResetsPerChunk(t *testing.T) {
+	b := ruleFixture(t)
+	b.create("Account", map[string]any{"Name": "visible"})
+	for _, tc := range []struct {
+		name  string
+		begin func(context.Context) context.Context
+		count int
+	}{
+		{"Bulk", BeginBulkUnit, 1}, {"Composite", BeginCompositeUnit, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := b.binTx(b.p, func(tx *Tx) error {
+				ctx, a := tx.Automation(tc.begin(b.ctx))
+				if a.FlowTx() != tx.db {
+					t.Fatal("wrong bound transaction")
+				}
+				runChargedQuery(t, ctx, a, "get", 1, 1)
+				if err := tx.EndChunk(ctx); err != nil {
+					return err
+				}
+				runChargedQuery(t, ctx, a, "get", tc.count, tc.count)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestQueryGroupOnceResetsPerAttempt(t *testing.T) {
+	b := ruleFixture(t)
+	b.create("Account", map[string]any{"Name": "visible"})
+	err := b.binTx(b.p, func(tx *Tx) error {
+		ctx, a := tx.Automation(b.ctx)
+		runChargedQuery(t, ctx, a, "get", 1, 1)
+		_, err := tx.Retry(ctx, 2, func(ctx context.Context, attempt *Tx, failed map[int]error) error {
+			ctx, a := attempt.Automation(ctx)
+			runChargedQuery(t, ctx, a, "get", 2, 2)
+			if len(failed) == 0 {
+				return &ChunkError{Failures: []MasterFailure{{Rows: []int{0}, Err: errors.New("retry")}}}
+			}
+			return nil
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

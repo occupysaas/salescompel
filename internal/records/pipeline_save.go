@@ -153,8 +153,17 @@ func (s *saveState) createDefaults(ctx context.Context) error {
 	return nil
 }
 
+// writeFields exposes automation-supplied values to field validation and storage.
+func (s *saveState) writeFields() Principal {
+	p := s.p
+	if len(s.automationFields) != 0 {
+		p.Perms = p.Perms.WithFieldRead(s.object, s.automationFields)
+	}
+	return p
+}
+
 func (s *saveState) prepareRecord(ctx context.Context) error {
-	db, p, object := s.db, s.p, s.object
+	db, p, object := s.db, s.writeFields(), s.object
 	create := s.op == "create"
 	var err error
 	if !create {
@@ -215,6 +224,11 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 // the record ID and columns and running the update precondition here keeps them
 // ahead of the rule check, as required by the existing write order (D30-23, D62-16).
 func (s *saveState) validate(ctx context.Context) error {
+	if len(s.slotUserFields) > 0 {
+		if err := fieldWriteAccess(s.p, s.o, s.slotUserFields); err != nil {
+			return err
+		}
+	}
 	if s.slotChanged || s.hasHook() || !s.mask[StagePrepare] {
 		if err := s.prepareRecord(ctx); err != nil {
 			return err
@@ -255,7 +269,7 @@ func (s *saveState) validate(ctx context.Context) error {
 			}
 		}
 	}
-	if s.cols, s.values, s.casts, err = columns(p, s.object, s.data); err != nil {
+	if s.cols, s.values, s.casts, err = columns(s.writeFields(), s.object, s.data); err != nil {
 		return err
 	}
 	// D30-23: after field validation, before validation rules and the write.
