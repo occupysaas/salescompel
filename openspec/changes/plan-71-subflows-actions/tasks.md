@@ -7,8 +7,8 @@ Mirrors [the implementation plan](../../../docs/superpowers/plans/2026-12-18-pla
 - [x] 3. Records: outcomes sink.
 - [x] 4. Subflows at run time.
 - [x] 5. Run log storage and flush.
-- [ ] 6. The Send Email action.
-- [ ] 7. The mail worker.
+- [x] 6. The Send Email action.
+- [x] 7. The mail worker.
 - [ ] 8. Error emails and the Go API.
 - [ ] 9. Setup page.
 - [ ] 10. Acceptance, docs, close-out.
