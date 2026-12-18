@@ -117,9 +117,15 @@ func readRule(dec *xml.Decoder, position int) (Rule, error) {
 				if err != nil {
 					return r, err
 				}
-				if t.Name.Local == "fullName" && !named {
+				// A second fullName or active is refused: a retrieve rewrites
+				// only one <active>, so a repeated one could show a rule
+				// active that does not run (D76-02).
+				switch {
+				case t.Name.Local == "fullName" && named, t.Name.Local == "active" && hasActive:
+					return r, fmt.Errorf("assignment rule %d has more than one %s", position+1, t.Name.Local)
+				case t.Name.Local == "fullName":
 					r.Name, named = s, true
-				} else if t.Name.Local == "active" && !hasActive {
+				default:
 					active, hasActive = s, true
 				}
 			case "ruleEntry":

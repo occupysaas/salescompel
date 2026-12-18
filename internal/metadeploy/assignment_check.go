@@ -79,6 +79,12 @@ func checkAssignment(ctx context.Context, q policy.Querier, snap *metadata.Snaps
 				add(&report.Reasons, e, code, "assigns to %q, who can't read leads", e.AssignedTo)
 			}
 		}
+		if len(e.Criteria) > 0 && strings.TrimSpace(e.Formula) != "" {
+			// Parse refuses this, but a file stored before Plan 76 reaches the
+			// tables through migration 0034 unparsed: evaluation would use the
+			// formula alone and drop the criteria, so the rule can't run.
+			add(&report.Reasons, e, "criteria-unsupported", "has both a formula and criteria items")
+		}
 		if len(e.Criteria) > 0 {
 			if msg := criteriaProblem(lead, leadErr, e.Criteria); msg != "" {
 				add(&report.Reasons, e, "criteria-unsupported", "has criteria SalesCompel can't evaluate: %s", msg)

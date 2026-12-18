@@ -15,14 +15,20 @@ type child struct {
 	text                    []byte
 }
 
-type ruleSpan struct{ name, active *child }
+// ruleSpan is one rule's <fullName> and every <active> it holds: Parse
+// refuses a second <active>, but a file stored before Plan 76 never passed
+// it, so each one is set (D76-02).
+type ruleSpan struct {
+	name    *child
+	actives []*child
+}
 
 type edit struct {
 	start, end int
 	with       string
 }
 
-// RewriteActive returns the file with each <assignmentRule>'s <active> text
+// RewriteActive returns the file with each <assignmentRule>'s <active> texts
 // set to active[fullName] (names match in any case; a name not in the map is
 // false). A rule without <active> that is active gets <active>true</active>
 // right after its </fullName>, with the indentation of <fullName>. Only those
@@ -58,9 +64,10 @@ func RewriteActive(content []byte, active map[string]bool) []byte {
 			case depth == 3 && rule != nil && t.Name.Local == "fullName" && rule.name == nil:
 				rule.name = &child{start: before, open: after}
 				open = rule.name
-			case depth == 3 && rule != nil && t.Name.Local == "active" && rule.active == nil:
-				rule.active = &child{start: before, open: after}
-				open = rule.active
+			case depth == 3 && rule != nil && t.Name.Local == "active":
+				a := &child{start: before, open: after}
+				rule.actives = append(rule.actives, a)
+				open = a
 			}
 		case xml.CharData:
 			if open != nil {
@@ -72,9 +79,7 @@ func RewriteActive(content []byte, active map[string]bool) []byte {
 				open = nil
 			}
 			if depth == 2 && rule != nil {
-				if e, ok := ruleEdit(content, rule, want); ok {
-					edits = append(edits, e)
-				}
+				edits = append(edits, ruleEdits(content, rule, want)...)
 				rule = nil
 			}
 			depth--
@@ -94,19 +99,19 @@ func RewriteActive(content []byte, active map[string]bool) []byte {
 	return out.Bytes()
 }
 
-// ruleEdit returns the change one rule needs, if any.
-func ruleEdit(content []byte, r *ruleSpan, want map[string]bool) (edit, bool) {
+// ruleEdits returns the changes one rule needs, in file order.
+func ruleEdits(content []byte, r *ruleSpan, want map[string]bool) []edit {
 	if r.name == nil {
-		return edit{}, false
+		return nil
 	}
 	on := want[strings.ToLower(string(r.name.text))]
 	value := "false"
 	if on {
 		value = "true"
 	}
-	if r.active == nil {
+	if len(r.actives) == 0 {
 		if !on {
-			return edit{}, false
+			return nil
 		}
 		qname := tagName(content[r.name.start:r.name.open])
 		prefix := ""
@@ -114,18 +119,22 @@ func ruleEdit(content []byte, r *ruleSpan, want map[string]bool) (edit, bool) {
 			prefix = qname[:i+1]
 		}
 		element := "<" + prefix + "active>true</" + prefix + "active>"
-		return edit{r.name.end, r.name.end, indent(content, r.name.start) + element}, true
+		return []edit{{r.name.end, r.name.end, indent(content, r.name.start) + element}}
 	}
-	a := r.active
-	if current, ok := parseBool(string(a.text)); ok && current == on {
-		return edit{}, false
+	var edits []edit
+	for _, a := range r.actives {
+		if current, ok := parseBool(string(a.text)); ok && current == on {
+			continue
+		}
+		startTag := content[a.start:a.open]
+		if bytes.HasSuffix(startTag, []byte("/>")) {
+			qname := tagName(startTag)
+			edits = append(edits, edit{a.start, a.end, string(startTag[:len(startTag)-2]) + ">" + value + "</" + qname + ">"})
+			continue
+		}
+		edits = append(edits, edit{a.open, a.close, value})
 	}
-	startTag := content[a.start:a.open]
-	if bytes.HasSuffix(startTag, []byte("/>")) {
-		qname := tagName(startTag)
-		return edit{a.start, a.end, string(startTag[:len(startTag)-2]) + ">" + value + "</" + qname + ">"}, true
-	}
-	return edit{a.open, a.close, value}, true
+	return edits
 }
 
 // tagName returns the qualified name of a start tag such as <md:active x="1">.

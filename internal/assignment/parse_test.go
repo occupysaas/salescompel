@@ -87,6 +87,8 @@ func TestParseAssignmentRefusals(t *testing.T) {
 		{"active not a boolean", `"Odd"`, file(rule("Odd", "yes", "")), false},
 		{"unknown assignee type", `"Typed"`, file(rule("Typed", "false",
 			`<ruleEntry><assignedTo>rep1@example.com</assignedTo><assignedToType>Team</assignedToType></ruleEntry>`)), false},
+		{"two actives", "assignment rule 1 has more than one active", file(`<assignmentRule><fullName>Twice</fullName><active>false</active><active>true</active></assignmentRule>`), false},
+		{"two fullNames", "assignment rule 1 has more than one fullName", file(`<assignmentRule><fullName>A</fullName><fullName>B</fullName><active>false</active></assignmentRule>`), false},
 		{"name too long", strings.Repeat("n", 121), file(rule(strings.Repeat("n", 121), "false", "")), false},
 	} {
 		_, err := Parse("Lead", c.file)

@@ -34,6 +34,16 @@ func TestRewriteActive(t *testing.T) {
 		t.Fatal("the rewritten file:", rules, err)
 	}
 
+	// A file stored before Plan 76 may repeat <active>: each one is set, so a
+	// client reading any of them sees the real state (D76-02).
+	twice := []byte("<AssignmentRules" + metadataNamespace + "><assignmentRule><fullName>Twice</fullName>" +
+		"<active>false</active><active>true</active><active/></assignmentRule></AssignmentRules>")
+	wantTwice := "<AssignmentRules" + metadataNamespace + "><assignmentRule><fullName>Twice</fullName>" +
+		"<active>false</active><active>false</active><active>false</active></assignmentRule></AssignmentRules>"
+	if out := RewriteActive(twice, map[string]bool{}); string(out) != wantTwice {
+		t.Fatalf("repeated <active>:\n%s", out)
+	}
+
 	// An absent <active> is inserted after </fullName> with its indentation
 	// when the rule is active; comments and odd white space stay.
 	absent := []byte("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- head -->\n<AssignmentRules" + metadataNamespace + ">\n" +
