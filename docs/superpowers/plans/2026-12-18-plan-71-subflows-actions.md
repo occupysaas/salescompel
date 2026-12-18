@@ -258,7 +258,8 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   - Order inside the emailer: transport on, permission (per D71-03a), `parseEmailInput`, message, reservation on the side pool, `AddEmailReservation`, log rows, outbox insert. `*actionError` becomes `*APIError{Status: 400}` with the same code and message. More than 150 recipients over To, CC and BCC together is refused with Plan 52's recipient message (D71-03a).
   - The Message-ID is fixed when the row is queued.
   - The flow element handles one message per interview; a refusal is `r.fault` for that interview. Outputs follow D71-03a.
-  - `flushOutcomes` refunds each reservation whose `OutboxID` has no row, whatever `cause` is.
+  - **Replays (R11).** When `RetryChunk` rolls an attempt back, the reservations made in that attempt leave the sink's list and become credit, per UTC day. A message takes credit of its own day first and reserves only the rest; its `EmailReservation.Count` is still its full recipient count. If the rest is refused, the credit it took goes back.
+  - `flushOutcomes` refunds each reservation whose `OutboxID` has no row, and all leftover credit, whatever `cause` is.
   - `serve` calls `SetMailer` on the request store and both worker stores; `salescompel bulk worker` reads the same environment with `emailFromEnv`.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -266,7 +267,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   - `TestFlowEmailRolledBack`: Send Email, then a failing Create Records; no row, no log rows, `used` back to its start. Cover a rolled-back save and a replayed partial success.
   - `TestFlowEmailRefundSkipsSent`: the row is marked `sent` before the flush; nothing is refunded.
   - `TestFlowEmailFaults`: transport off, no permission, bad address, no recipients; each takes the fault path with Plan 52's message.
-  - `TestFlowEmailAllowanceExhausted` (Review Focus 4): allowance 3, five interviews; three rows, two faults, `used` is 3.
+  - `TestFlowEmailAllowanceExhausted` (Review Focus 4): allowance 3, five interviews; three rows, two faults, `used` is 3. Run it with a fault connector, without one (the two refusals replay the batch), and with a later unhandled failure that replays it.
   - `TestFlowEmailLogged`: the EmailMessage and completed Task. `TestFlowEmailLogRecursionStops` (Review Focus 1).
   - `TestFlowEmailOnOneConnection`: a store whose main pool has one connection completes.
 - [ ] **Step 2:** `go test -p 1 ./internal/flow/run ./internal/platform -run FlowEmail -count=1` fails.
