@@ -15,9 +15,10 @@ report names every blocker for your data and metadata.
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
 - **Automation.** Flow, Process Builder, Workflow Rules, approval
-  processes, assignment rules, and duplicate and matching rules are stored
-  but never run. An imported active one becomes inactive, and the dry run
-  reports it as a blocker. They're on the
+  processes, Case assignment rules, and duplicate and matching rules are
+  stored but never run. An imported active one becomes inactive, and the dry
+  run reports it as a blocker. Lead assignment rules run (see
+  [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -66,6 +67,18 @@ report names every blocker for your data and metadata.
   [record](compat/plan-51-composite-graph-batch.md)).
 - Files can't be created with a multipart request; send JSON with a
   base64 body (G45-17, [record](compat/plan-45-data-load.md)).
+- Lead assignment rules: once a Lead rule is active, every REST create
+  **and update** that doesn't send `Sforce-Auto-Assign: FALSE` may change
+  the lead's owner, because no header means `TRUE`, as the REST API
+  documentation says (S2 in the record). This covers sObject
+  writes, Composite, Collections, Tree, Graph and Batch. There's no "Do Not
+  Reassign Owner" option, so a matching entry also reassigns on update
+  (G76-05). Send `FALSE` from integrations that must keep the owner. Bulk
+  jobs assign only with `assignmentRuleId`, and only on `insert` and
+  `upsert`. The SOAP `AssignmentRuleHeader` isn't supported (G76-03), and a
+  header inside a Composite subrequest's `httpHeaders` isn't supported
+  (G76-07,
+  [record](compat/plan-76-lead-assignment-rules.md)).
 - Many error messages are SalesCompel's own wording. Match on `errorCode`
   and the HTTP status, not the text (G33-12,
   [record](compat/plan-33-users-profiles-permissions.md)).
@@ -160,6 +173,11 @@ See the [record](compat/plan-43-reports-dashboards.md).
   still say `Active`; Setup → Flows, `FlowDefinitionView` and
   `FlowVersionView` show the real state. The Tooling API flow objects
   aren't served (G6, [record](compat/plan-66-flow-storage-activation.md)).
+- A Lead assignment rule deployed active is stored inactive when SalesCompel
+  can't run it, for example when an assignee isn't a user yet; the deploy
+  carries a Warning. Load the users, then activate it in Setup → Assignment
+  rules. Setup can't create or edit rules, and Case rules aren't run
+  (G76-10, G76-04, [record](compat/plan-76-lead-assignment-rules.md)).
 
 ### Migration
 
@@ -192,8 +210,15 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, flows, workflow rules,
-  processes, approval processes, assignment rules, and duplicate and
+  processes, approval processes, Case assignment rules, and duplicate and
   matching rules (see above).
+- **Lead assignment rules, in part:** a rule that assigns to a queue is
+  stored inactive and can't be activated (G76-01). An entry's notification
+  email (`template`) and `notifyCcRecipients` are stored but no email is
+  sent; the deploy warns about both only for the rule declared active, and
+  the dry run about that rule's template
+  ([`assignment-email-not-sent`](migration/dry-run-codes.md#assignment-email-not-sent),
+  G76-02, [record](compat/plan-76-lead-assignment-rules.md)).
 - **Flows:** every deployed `Flow` version and `FlowDefinition` file is
   kept, listed in Setup → Flows and in the read-only `FlowDefinitionView`
   and `FlowVersionView`, but nothing runs and nothing activates until the
@@ -290,6 +315,15 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [account hierarchy](compat/plan-57-account-hierarchy.md),
   [recently viewed](compat/plan-58-recently-viewed.md),
   [translations](compat/plan-55-translations.md)).
+- **Lead assignment rules:** `Lead.assignmentRules` deploys and retrieves
+  (retrieve shows each rule's real active state), a rule activates on deploy
+  or in Setup → Assignment rules when SalesCompel can run it, and the active
+  rule sets the owner after the after triggers. REST writes follow
+  `Sforce-Auto-Assign` (absent or `TRUE`, `FALSE`, or a rule ID), Bulk API
+  2.0 Lead `insert` and `upsert` jobs follow `assignmentRuleId`, and the
+  app's Lead form offers a checkbox to run the rule; other app saves don't
+  assign. `AssignmentRule` is queryable read-only
+  ([record](compat/plan-76-lead-assignment-rules.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see

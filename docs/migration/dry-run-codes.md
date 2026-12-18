@@ -204,15 +204,15 @@ The same kinds of automation, with no active entry.
 
 ## assignment-users-missing
 
-The metadata holds an active Lead assignment rule that SalesCompel can run, but it assigns to users the target doesn't have yet.
+The metadata holds an active Lead assignment rule that SalesCompel can run, but the deploy check against the target refused it only because of its user assignees: a user the target doesn't have, or one who is inactive or can't read leads there.
 
 **After a load:** The rule is stored inactive, because the load creates users after the metadata. New leads keep the owner they are created with until the rule is activated. This is a warning.
 
-**To remove it:** Activate the rule in Setup → Assignment rules after the users are loaded.
+**To remove it:** After the users are loaded, make sure each assignee is active and can read leads, then activate the rule in Setup → Assignment rules.
 
 ## assignment-email-not-sent
 
-The metadata holds an assignment rule whose entry names an email template.
+The metadata holds an active Lead assignment rule whose entry names an email template.
 
 **After a load:** The template name is stored and comes back on retrieve, but SalesCompel sends no email when the rule assigns a record. This is a warning.
 

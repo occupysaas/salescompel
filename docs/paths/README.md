@@ -87,6 +87,16 @@ and the dry run. It frees nothing until it merges: Plan 67
 merge and [#114](https://github.com/occupysaas/salescompel/issues/114) to
 close. [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
 
+Plan 76 (Lead assignment rules, independent in track H) is implemented on
+branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead
+rule that SalesCompel can run activates and sets the owner after the after
+triggers, on REST writes as `Sforce-Auto-Assign` says, on Bulk jobs with
+`assignmentRuleId` and from the app's Lead form checkbox; Setup →
+Assignment rules shows and switches the active rule. No plan in the Needs
+table needs it, so it frees nothing; it closes
+[#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
+[Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)

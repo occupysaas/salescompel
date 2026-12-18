@@ -1,11 +1,13 @@
 # Plan 76 — Lead assignment rules: sources and decisions
 
-Status: 2026-12-17, Task 1 of
-[Plan 76](../superpowers/plans/2026-12-17-plan-76-lead-assignment-rules.md).
+Status: 2026-12-17, implemented (Tasks 1–11) on branch
+`plan-76-lead-assignment-rules`; this record is ready for review, but not
+final: the release-notes review (Task 1 Step 1) is still open, see below
+(Task 12 of
+[Plan 76](../superpowers/plans/2026-12-17-plan-76-lead-assignment-rules.md)).
 Plan 76 is a Short plan without a spec; the plan holds the design. Builds on
 [Plan 65](plan-65-order-of-execution.md) (the order of execution) and
 [Plan 66](plan-66-flow-storage-activation.md) (never active without running).
-Later tasks add the deviations met while building and the test list.
 
 Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). The maintainer has authorized
 no Salesforce org for this plan, so nothing here is newly observed. Behavior
@@ -31,32 +33,34 @@ plugin or library source was read.
 | S8 | Salesforce Help, article 000385203, [Salesforce Entity Key Prefix Decoder](https://help.salesforce.com/s/articleView?id=000385203&type=1) | Lists key prefixes; `01Q` is not among them. | documented (absence) |
 | O1 | [Plan 32 record](plan-32-bulk-api.md), reference org | A Bulk ingest job with an invalid `assignmentRuleId` fails with `400 INVALIDJOB`, "InvalidJob : Invalid assignment rule id: <value>" (G32-03; fixture `internal/platform/testdata/bulk/errors.json`, case `bad-assignment-rule`). | observed (Plan 32) |
 
-Release-notes review: pending (Task 12 before the push). Nothing in this
+Release-notes review (Task 1 Step 1): pending, before the push. Nothing in this
 record rests on release notes.
 
 ## Decisions
 
 | ID | Decision | Mark | Source or reason |
 |---|---|---|---|
-| D76-01 | Lead only: only `Lead.assignmentRules` is parsed and can run; every other object's file (Case) stays stored as today. | documented | Plan brief; roadmap item 14 |
+| D76-01 | Lead only: only `Lead.assignmentRules` is parsed and can run; every other object's file (Case) stays stored as today. | assumed | A SalesCompel scope choice: plan brief; roadmap item 14 |
 | D76-02 | The file's bytes stay in `sc_setup.metadata_components`; the parsed rules go to `sc_setup.assignment_rules` and `sc_setup.assignment_rule_entries`. Retrieve returns the stored bytes with each rule's `<active>` set to its real state, and the bytes unchanged when the states agree. | assumed | Plan 66's rule that nothing shows active without running |
 | D76-03 | A deployed `Lead.assignmentRules` is Lead's whole set: a rule missing from it is removed; a rule whose name matches in any case keeps its ID, so header and Bulk IDs survive a redeploy. | assumed | S1 does not say |
 | D76-04 | At most one active rule per object, enforced by a partial unique index. A file declaring two active rules fails as a component ("Only one assignment rule can be active for Lead."). Activating one in Setup deactivates the other. | documented; message assumed | S3 |
-| D76-05 | A declared-active rule becomes active only when the support check passes; otherwise it is stored inactive and the deploy adds a `Warning` per reason: `queue-unsupported`, `user-not-found`, `user-inactive`, `user-cannot-read`, `criteria-unsupported`, `formula-invalid`, `boolean-filter-invalid`. | assumed | Plan 66 pattern |
+| D76-05 | A declared-active rule becomes active only when the support check passes; otherwise it is stored inactive and the deploy adds one `Warning` per refused rule that names each of its reasons with its code, joined: `queue-unsupported`, `user-not-found`, `user-inactive`, `user-cannot-read`, `criteria-unsupported`, `formula-invalid`, `boolean-filter-invalid`. A database error during the user lookup (`user-lookup-failed`) is not a reason to store the rule inactive: the deploy fails. | assumed | Plan 66 pattern |
 | D76-06 | Entries are tried in order; the first match wins and ends the evaluation. | documented | S3 |
 | D76-07 | No matching entry keeps the owner on an API or app create and update. | assumed | S3 covers only Web-to-Lead and import defaults, which SalesCompel lacks |
-| D76-08 | After the after triggers (stage `assignment-rules`), a matching entry with another owner resaves the Lead in system mode with only `OwnerId` (`maskAssignmentResave`: before and after update triggers and hooks, `validate` without custom rules, `save`, `sharing`). Only its transfer check runs with the caller's principal plus Modify All Data, so record access can't refuse the owner change; its stages, and the automation of its trigger stages, run as the caller. `checkOwner` still applies; `LastModifiedById` stays the running user; a before trigger in the resave may set another owner, which the outer save then sees. Manual shares go as on an owner transfer. It does not run `assignment-rules` again, counts against no limit (D65-03) and is not an after-save re-entry. The outer save's later stages see the new owner. | step documented; the rest assumed | S5 for the step; update triggers firing again, skipped custom rules and the stamps are our choice, as on a workflow resave |
-| D76-09 | The header is read once per request on every REST-family write: sObject create, update and upsert, Composite, Collections, Tree, Graph and Batch. Absent or `TRUE` runs the active rule, `FALSE` none. Any other value is an `AssignmentRule` ID, active or not, applied on create and update. An ID that names no Lead rule of the tenant fails each Lead write with 400 `INVALID_CROSS_REFERENCE_KEY`, "Invalid assignment rule ID". Other objects ignore the header. | values, default and `TRUE`/`FALSE` on update documented; the ID on update, an inactive named rule and the invalid-value error assumed | S2 words `TRUE`/`FALSE` for created or updated records but the ID form for created records only, and says nothing on an invalid value |
-| D76-10 | Bulk API 2.0: `assignmentRuleId` is validated at job creation (O1's error, also for a non-Lead job) and kept in the job's `options`; it applies to the rows of Lead `insert` and `upsert` jobs; a job without it assigns nothing. | an active or inactive rule documented (S7); the error observed (O1); limiting it to insert and upsert assumed | S4 names create and upsert; S7 excludes only `refresh` and `consentImport` |
+| D76-08 | After the after triggers (stage `assignment-rules`), a matching entry with another owner resaves the Lead in system mode with only `OwnerId` (`maskAssignmentResave`: before and after update triggers and hooks, `validate` without custom rules, `save`, `sharing`). Only its transfer check runs with the caller's principal plus Modify All Data, so record access can't refuse the owner change; its stages, and the automation of its trigger stages, run as the caller. `checkOwner` still applies; `LastModifiedById` stays the running user; a before trigger in the resave may set another owner, which the outer save then sees. Manual shares go as on an owner transfer. It does not run `assignment-rules` again, counts against no limit (D65-03) and is not an after-save re-entry. The outer save's later stages see the new owner. | step documented; the rest assumed | S5 for the step; update triggers firing again, skipped custom rules and the stamps are our choice, as on a workflow resave. Limiting Modify All Data to the transfer check was found in the Task 5 review (`reassign` in `internal/records/assignment.go`; `TestAssignmentResavePrincipal`) |
+| D76-09 | The header is read once per request on every REST-family write: sObject create, update and upsert, Composite, Collections, Tree, Graph and Batch. The value is trimmed of surrounding spaces; absent, empty (also after trimming) or `TRUE` runs the active rule, `FALSE` none, both in any case. Any other value is an `AssignmentRule` ID, active or not, applied on create and update; a 15-character ID is widened to 18. An ID that names no Lead rule of the tenant fails each Lead write with 400 `INVALID_CROSS_REFERENCE_KEY`, "Invalid assignment rule ID". Other objects ignore the header. | values, default and `TRUE`/`FALSE` on update documented; the ID on update, an inactive named rule, the invalid-value error, an empty value counting as absent and the trimming assumed | S2 words `TRUE`/`FALSE` for created or updated records but the ID form for created records only, and says nothing on an invalid value |
+| D76-10 | Bulk API 2.0: `assignmentRuleId` is validated at job creation (O1's error, also for a non-Lead job) and kept in the job's `options`; it applies to the rows of Lead `insert` and `upsert` jobs; a job without it assigns nothing. The value is trimmed, and a blank one (empty or only spaces) counts as no ID; a 15-character ID is widened to 18. | an active or inactive rule documented (S7); the error observed (O1); limiting it to insert and upsert, and a blank value counting as no ID, assumed | S4 names create and upsert; S7 excludes only `refresh` and `consentImport` |
 | D76-11 | No assignment in data load (`p.Load`), lead conversion, the other system writes or a master save. | assumed | Load replays the source org's owners; the masks of D65-12 exclude the stage |
-| D76-12 | The Lead create and edit forms show the checkbox when an active Lead rule exists and the user's Lead layout does not hide it, starting at the layout's default, or unchecked when the layout sets none. The app sends `Sforce-Auto-Assign: FALSE` on every write, and `TRUE` from a form whose box is checked. | layout fields documented; the fallback assumed | S6 |
+| D76-12 | The Lead create and edit forms show the checkbox when an active Lead rule exists and the user's Lead layout does not hide it, starting at the layout's default, or unchecked when the layout sets none. The app sends `Sforce-Auto-Assign: FALSE` on every write (`api()` in `web/src/api.ts`, unless the caller names the header), and `TRUE` from a Lead form whose box is shown and checked (`web/src/records/form-state.ts`). The box's label is our own wording, locale key `record.assignRule` in every catalog. | layout fields documented; the fallback and the app's `FALSE` default assumed | S6 |
 | D76-13 | `assignedTo` is a username or a `005` ID, resolved without regard to case at activation and at evaluation. An assignee who is no longer an active Lead reader at evaluation fails the write with `INVALID_CROSS_REFERENCE_KEY` on `OwnerId` (`checkOwner`). | assumed | Fail closed; S1's sample uses a username and S3 requires an active reader |
 | D76-14 | Criteria behave like list-view filters, through the roll-up filter builder; formula entries run in the formula engine's validation context (`ISNEW`, `ISCHANGED`, `PRIORVALUE`). On text and picklist fields `equals ""` matches no blank field and `notEqual ""` matches every record; on other field types an empty value is not supported (activation refuses the rule). A formula entry whose evaluation fails for a record does not match it. A rule named by ID with an item, filter or formula that can't be evaluated fails the write with "Invalid assignment rule ID". | criteria and formulas documented; value semantics, the empty value, the evaluation error and the refusal assumed | S3; the roll-up filter builder's existing value forms; fail closed for a rule activation would refuse |
-| D76-15 | `template` and `notifyCcRecipients` are stored and never sent; they give a `Warning` on deploy and a note in Setup and the dry run. | assumed | Director's choice: a gap until Plan 79 (G76-02) |
+| D76-15 | `template` and `notifyCcRecipients` are stored and never sent. The deploy gives a `Warning` for them only on the rule declared active; Setup shows a note for both; the dry run gives `assignment-email-not-sent` only for a `template` on the declared-active Lead rule. | assumed | Director's choice: a gap until Plan 79 (G76-02) |
 | D76-16 | Upgrades never activate: migration 0034 parses each tenant's stored Lead file into the tables with every rule inactive and its declared state kept. | assumed | Plan 66 precedent: only activation activates |
-| D76-17 | Setup's endpoints (list, detail, activate, deactivate) need Modify All Data, as `candidate/flows` and `candidate/validationRules` do; View All Data alone gets 403. SOQL, describe and REST reads of `AssignmentRule` follow the setup-object rule (Modify All Data, View All Data or Manage Users, else `INVALID_TYPE`). The checkbox endpoint needs Lead create or edit. This deviates from S3, which gates both on "View Setup and Configuration"; SalesCompel has neither of S3's permissions, so SOQL is wider (Manage Users) and Setup narrower (View All Data refused). | assumed | Existing SalesCompel precedents; recorded as a deviation |
+| D76-17 | Setup's endpoints (list, detail, activate, deactivate) need Modify All Data, as `candidate/flows` and `candidate/validationRules` do; View All Data alone gets 403. SOQL, describe and REST reads of `AssignmentRule` follow the setup-object rule (Modify All Data, View All Data or Manage Users, else `INVALID_TYPE`). The checkbox endpoint does not refuse: a caller without Lead create or edit gets 200 with `show` false. This deviates from S3, which gates both on "View Setup and Configuration"; SalesCompel has neither of S3's permissions, so SOQL is wider (Manage Users) and Setup narrower (View All Data refused). | assumed | Existing SalesCompel precedents; recorded as a deviation |
 | D76-18 | `AssignmentRule` is a read-only setup object over `sc_setup.assignment_rules` with `Id`, `Name`, `Active`, `SobjectType`, key prefix `01Q`. | fields documented; prefix assumed | S4 for the fields; `01Q` is not in S8, and the only evidence is the rule ID in Plan 32's observed Bulk error fixture (`errors.json`, case `bad-assignment-rule`) |
 | D76-19 | An `Automation.Save` (Plan 65) inherits the request's choice. G65-11's recursion skip for the other stages stays with Plans 68–69. | documented | S2 (indirect writes) |
+| D76-20 | Activate and Deactivate in Setup run as a metadata worker job of kind `assignment-activation` (`internal/metadeploy/assignment_activation.go`), as flow activations do (Plan 66, Q66-05). The request checks read-only that the rule exists, queues the job and waits up to 30 seconds; on timeout it answers 503 `SERVER_UNAVAILABLE` and the job may still finish later. The worker runs the support check, the user assignee check included, in the job's own owner transaction (`metadata.OwnerTx`), the one that then writes the new state, so a refused activation writes nothing. | assumed | The runtime login can't take the owner role (Plan 66, Q66-05) |
+| D76-21 | The dry run (Task 10) reports a Lead file's declared-active rule by what the deploy check does with it. The deploy check runs with users against the target tenant; when it applied the rule, the item is the applied `Info`. Otherwise the support check runs again without users: a reason it finds gives the `Blocker` `automation-inactive` naming the first three reasons and how many more; none, with a user assignee, gives the `Warning` `assignment-users-missing` (the load creates users later, so the rule is activated in Setup afterwards). An entry with a `template` adds the `Warning` `assignment-email-not-sent`. Without a target catalog, criteria and formulas count as refused. Case files and a file `assignment.Parse` refuses keep their earlier item. | assumed | Plan 66's `flowReasons` pattern; Decisions for the Director, 3 |
 
 ## Gaps
 
@@ -78,20 +82,66 @@ record rests on release notes.
 
 ## Decisions for the Director
 
-1. **A rule editor in the app** (open). Setup lists, shows, activates and
+All three decided as recommended (Director, 2026-12-17: "Yes all 3").
+
+1. **A rule editor in the app** (decided). Setup lists, shows, activates and
    deactivates rules but cannot create or edit entries; S4 says rules are
-   built in the UI. Recommendation: a later item, not this plan.
-2. **Guarding assignees** (open). S3 says a user's Read on Lead can't be
+   built in the UI. Decided: a later item, not this plan (G76-10).
+2. **Guarding assignees** (decided). S3 says a user's Read on Lead can't be
    removed while a rule assigns to them. Enforcing that changes user and
    permission-set writes, beyond the brief. This plan fails the Lead write
-   instead (D76-13, G76-12). Recommendation: keep it a gap.
-3. **The dry-run fixture's expectation** (open).
-   `compat/fixtures/plan-44/types/AssignmentRules/expected.json` expects a
-   `Blocker` for a Lead rule without entries. Once such a rule runs (Task 10),
-   the honest outcome is the applied `Info` item. Changing the expectation is
-   a changed assertion and needs the Director's word. Recommendation: change
-   it, and keep a `Blocker` covered by the queue test.
+   instead (D76-13). Decided: it stays a gap (G76-12).
+3. **The dry-run fixture's expectation** (decided).
+   `compat/fixtures/plan-44/types/AssignmentRules/expected.json` expected a
+   `Blocker` (`automation-inactive`) for a Lead rule without entries. Such a
+   rule now runs, so Task 10 changed the expectation to the applied `Info`
+   item (D76-21). The `Blocker` stays covered by
+   `TestDryRunAssignmentQueueBlocker`.
+
+## Deviations met while building
+
+- The owner resave's rights were narrowed in the Task 5 review: only its
+  transfer check runs with the caller plus Modify All Data; its stages run as
+  the caller (D76-08).
+- Setup's Activate and Deactivate run as a worker job of kind
+  `assignment-activation`, not in the request (D76-20).
+- The header and Bulk values are trimmed, and an empty or blank value counts
+  as absent (D76-09, D76-10).
+- The dry run judges users against the target only through the deploy
+  check, and reports a rule stopped only by missing users as a `Warning`, not
+  a `Blocker` (D76-21).
+
+## Operator note: a deployed active rule may be stored inactive
+
+A deployed active rule may be stored inactive: read the deploy Warning, load
+the users, then activate it in Setup → Assignment rules.
+
+The deploy succeeds either way; its Warning names each reason the rule can't
+run (D76-05). In an import, assignees usually don't exist yet when the
+metadata is deployed, so the rule arrives inactive and the dry run says so
+(`assignment-users-missing`). Activate and Deactivate need the metadata
+worker running ([Deployment](../deployment.md#metadata-worker)). While a
+Lead rule is active, integrations that must keep a lead's owner send
+`Sforce-Auto-Assign: FALSE` on every create and update (D76-09, G76-05).
 
 ## Tests
 
-Later tasks fill this section with the tests they add.
+Go (database tests need `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and
+`TEST_IDENTITY_URL` on a throwaway PostgreSQL 17):
+
+- `internal/migration`: `TestAssignmentRulesMigration`, `TestAssignmentRulesIsolation`, `TestAssignmentRuleObjectUpgrade`, `TestAssignmentRulesOneActive`, `TestAssignmentRulesBadFileKeepsCatalog`, `TestAssignmentRulePrefixClash`, `TestAssignmentRulesUpgradeEqualsFresh`, `TestAssignmentActivationJobKind`.
+- `internal/assignment`: `TestParseAssignmentRules`, `TestParseAssignmentRefusals`, `TestBooleanFilter`, `TestRewriteActive`, `TestAssignmentReplaceKeepsIDs`, `TestAssignmentSetActiveSwitches`, `TestAssignmentActiveFollowsRevision`, `TestAssignmentStoreIsolation`.
+- `internal/metadeploy`: `TestDeployAssignmentRulesActivates`, `TestDeployAssignmentQueueStaysInactive`, `TestDeployAssignmentUserReasons`, `TestDeployAssignmentCriteriaReasons`, `TestDeployAssignmentTemplateWarns`, `TestDeployAssignmentTwoActiveFails`, `TestDeployAssignmentReplaces`, `TestDeployCaseAssignmentRulesStored`, `TestDestructiveAssignmentRules`, `TestDeployAssignmentFieldDeletedAfter`, `TestCheckAssignmentMatchesCheckOwner`, `TestCheckAssignmentWithoutUsers`, `TestRetrieveAssignmentRulesBytes`, `TestDescribeListsAssignmentRules`, `TestLayoutAssignmentCheckboxFlags`, `TestAssignmentActivationJob`.
+- `internal/records`: `TestAssignmentAssignsOnCreate`, `TestAssignmentNoneKeepsOwner`, `TestAssignmentNamedRule`, `TestAssignmentStageOrder`, `TestAssignmentResaveSkipsAccess`, `TestAssignmentInactiveAssigneeFails`, `TestAssignmentReassignRemovesManualShares`, `TestAssignmentSkipsLoadConvertAndMasterSave`, `TestAssignmentCountsNoLimits`, `TestAssignmentResavePrincipal`, `TestAssignmentTenantIsolation`, `TestAutoAssignReachesAutomationSave`, `TestAssignmentResaveTriggerOwner`, `TestAssignmentFirstMatchWins`, `TestAssignmentNoMatchKeepsOwner`, `TestAssignmentOnUpdate`, `TestAssignmentCriteriaOperations`.
+- `internal/platform`: `TestAutoAssignHeaderParse`, `TestRESTCreateLeadAssigns`, `TestRESTCreateLeadHeaderFalse`, `TestRESTCreateLeadHeaderRuleID`, `TestRESTPatchLeadReassigns`, `TestRESTInvalidAssignmentRuleID`, `TestAutoAssignEveryRESTPath`, `TestAssignmentRuleObjectReadOnly`, `TestBulkAssignmentRuleID`, `TestBulkAssignmentRuleIDInvalid`, `TestBulkRefusesAssignmentRuleWrites`, `TestCandidateAssignmentRulesList`, `TestCandidateAssignmentRuleDetail`, `TestCandidateAssignmentRuleActivateRefused`, `TestCandidateAssignmentRuleActivateSwitches`, `TestCandidateAssignmentRuleDeactivate`, `TestCandidateAssignmentRulesNeedModifyAll`, `TestCandidateAssignmentRulesOtherTenant`, `TestCandidateAssignmentRuleUnknown`, `TestCandidateAssignmentCheckbox`, `TestOpenAPIDescribesAssignmentRules`.
+- `internal/dryrun`: `TestDryRunAssignmentRuleRuns`, `TestDryRunAssignmentQueueBlocker`, `TestDryRunAssignmentUsersMissing`, `TestDryRunAssignmentTemplateWarning`, `TestDryRunCaseAssignmentUnchanged`, `TestDryRunAssignmentUnparsedUnchanged`, `TestDryRunAssignmentCriteriaNoCatalog`, and `TestKnownTypesCovered` with the fixture `compat/fixtures/plan-44/types/AssignmentRules/`.
+- Exclusions: `TestExtractSkipsAssignmentRule` (extract), `TestLoadPlanSkipsAssignmentRule` (load), `TestReconcileSkipsAssignmentRule` (reconcile).
+
+Clients and browser:
+
+- Node acceptance steps (`compat/clients/node/src/candidate-assignment-steps.ts`, fixtures in `compat/fixtures/plan-76/`): `assignment/deploy-retrieve`, `assignment/rest-header`, `assignment/bulk-rule-id`, `assignment/queue-warning`. Unit tests in `test/candidate-assignment-steps.test.ts`; step names in `test/candidate-acceptance-contract.test.ts`.
+- Python probe: `probe.py --assign-header-false` creates a Lead through simple-salesforce with `Sforce-Auto-Assign: FALSE` and reads its owner (run from `assignment/rest-header`).
+- Playwright (CI only): "assignment rules journey en_US" in `web/test/assignment-rules.spec.ts`.
+- Web unit tests: `web/test/assignment-rules.test.ts` (the client's encoded ids; the list; a failed list load; criteria as text; the full-page detail modal and its closing rules; Activate disabled with its reasons; activation, a refused activation (409) and other failures; Deactivate only for the active rule; the modal's fallback page) and `web/test/assign-checkbox.test.ts` (`api()` sends `FALSE` on every write and nothing on a read, keeps a caller's header in any case of its name, and resends the headers after a 401; the Lead create and edit forms send `TRUE` only when the box is checked; the layout default; a hidden box or a failed checkbox read; no box on Account; a stale checkbox read is dropped; the rendered checkbox).
+
+Acceptance and Playwright run in CI only; this record claims no result for them.

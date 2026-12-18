@@ -6,7 +6,7 @@ A deployed `Lead.assignmentRules` file is one stored row today: no rule runs, th
 
 ## What Changes
 
-Parse the Lead file into two setup tables and serve them as the read-only `AssignmentRule` object. Deploy, retrieve and destructively delete the file, activating a declared-active rule only when the support check passes and naming each reason in a `Warning` otherwise. Run the active rule in the `assignment-rules` stage after the after triggers, changing the owner through a system-mode resave. Honor `Sforce-Auto-Assign` on every REST-family write and `assignmentRuleId` on Bulk API 2.0 Lead jobs. Add Setup → Assignment rules, the Lead form's assign checkbox and the dry-run reasons. The [compatibility record](../../../docs/compat/plan-76-lead-assignment-rules.md) holds the sources, decisions D76-01…19 and gaps G76-01…13.
+Parse the Lead file into two setup tables and serve them as the read-only `AssignmentRule` object. Deploy, retrieve and destructively delete the file, activating a declared-active rule only when the support check passes and naming each reason in a `Warning` otherwise. Run the active rule in the `assignment-rules` stage after the after triggers, changing the owner through a system-mode resave. Honor `Sforce-Auto-Assign` on every REST-family write and `assignmentRuleId` on Bulk API 2.0 Lead jobs. Add Setup → Assignment rules, the Lead form's assign checkbox and the dry-run reasons. The [compatibility record](../../../docs/compat/plan-76-lead-assignment-rules.md) holds the sources, decisions D76-01…21 and gaps G76-01…13.
 
 ## Capabilities
 

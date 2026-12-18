@@ -76,7 +76,8 @@ test('assignment rules journey en_US', async ({ page, request, users }) => {
 
     // A Lead created with the box checked: the rule's assignee becomes its owner.
     await page.goto('/#/o/Lead/new');
-    const form = page.getByRole('dialog').last();
+    // RecordForm names its dialog by the title and the object's label (Lead's label is "Lead").
+    const form = page.getByRole('dialog', { name: `${text['editor.new']} Lead`, exact: true });
     await form.locator('[data-field=LastName]').fill(lastName);
     await form.locator('[data-field=Company]').fill(company);
     const box = form.getByLabel(text['record.assignRule'], { exact: true });
@@ -92,7 +93,11 @@ test('assignment rules journey en_US', async ({ page, request, users }) => {
     expect(stored.records).toHaveLength(1);
     expect(stored.records[0].OwnerId).toBe(users.restricted.id);
   }, async () => {
-    for (const id of leads) await api(request, `sobjects/Lead/${id}`, 'DELETE');
+    // Also every Lead with the run's Company, so one created when save() failed before its id was kept is removed.
+    const soql = `SELECT Id FROM Lead WHERE Company = '${company.replaceAll("'", "\\'")}'`;
+    const found = await api(request, `query?q=${encodeURIComponent(soql)}`);
+    const ids = new Set([...leads, ...found.records.map((record: { Id: string }) => record.Id)]);
+    for (const id of ids) await api(request, `sobjects/Lead/${id}`, 'DELETE');
     // An active rule can't be deleted: the file goes inactive first.
     await deploy(request, rulesZip(rules.replaceAll('<active>true</active>', '<active>false</active>')));
     await deploy(request, destructiveZip({ AssignmentRules: ['Lead'] }));

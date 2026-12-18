@@ -61,7 +61,7 @@ Every REST-family write SHALL read `Sforce-Auto-Assign` once per request: absent
 
 ### Requirement: The app's assign checkbox
 
-The app SHALL send `Sforce-Auto-Assign: FALSE` on every write, and `TRUE` only from a Lead form whose "Assign using active assignment rule" box is checked. The Lead create and edit forms SHALL show the box when an active Lead rule exists and the user's Lead layout does not hide it, starting at the layout's default or unchecked. Setup SHALL list, show, activate and deactivate Lead rules for users with Modify All Data, and SHALL refuse an activation the support check refuses.
+The app SHALL send `Sforce-Auto-Assign: FALSE` on every write, and `TRUE` only from a Lead form whose "Run the active assignment rule on save" box (locale key `record.assignRule`) is checked. The Lead create and edit forms SHALL show the box when an active Lead rule exists and the user's Lead layout does not hide it, starting at the layout's default or unchecked. Setup SHALL list, show, activate and deactivate Lead rules for users with Modify All Data, and SHALL refuse an activation the support check refuses.
 
 #### Scenario: unchecked box and Sales Path
 
