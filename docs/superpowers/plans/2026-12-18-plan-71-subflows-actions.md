@@ -6,7 +6,7 @@
 
 **Architecture:**
 - **`internal/flow`** compiles `subflows` and `actionCalls` into new boundary nodes, beside record elements.
-- **`internal/flow/run`** runs a subflow as a nested batch on the parent's budget, inside a savepoint that replays without its failed interviews.
+- **`internal/flow/run`** runs a subflow as a nested batch on the parent's budget, limits and transaction.
 - **`internal/records`** carries an `Outcomes` sink on the context (flow failures and email reservations) that survives rollback, and an email seam that `internal/platform` implements.
 - **`Store.withinTx`**, the one owner of REST, Composite, Bulk and scheduler transactions, flushes the sink after commit or rollback.
 - **`internal/mail/outbox`**, a leased worker modeled on `internal/flow/schedule`, sends committed outbox rows from `serve`.
@@ -19,13 +19,14 @@
 
 ## Refinements of the spec
 
-Reading the code changed five details. Where they differ, this plan wins.
+Reading the code changed five details, and Task 1's observations a sixth. Where they differ, this plan wins.
 
 1. **Sent outbox rows stay for 24 hours as `sent`, with the message cleared.** The spec deletes them at once. The flush refunds a reservation whose outbox row is gone, so deleting a row the worker already sent would refund mail that went out. The hourly error-email cap also counts these rows.
 2. **The allowance is reserved on a small pool of its own** (2 connections). A save already holds a connection; taking a second from the same pool deadlocks when the pool is full, and always with one scheduler worker.
 3. **The routes are `candidate/flowFailures` and `candidate/flowErrorEmail`**, beside `candidate/flows` and not under it, where they would collide with flows of those names.
 4. **The error-email setting lives in `sc_flow.settings`.** The request role can't write `sc_catalog.settings`.
 5. **Before-save failures are logged too**, with source `before-save`. The spec's list of sources omits them, but its goal is every failed interview.
+6. **A subflow has no fault path and no savepoint of its own** (D71-01a, D71-02a). A failed child always fails its parent, and the existing replay undoes that interview. `Automation.Nested` is dropped.
 
 ## Global Constraints
 
@@ -48,7 +49,7 @@ Reading the code changed five details. Where they differ, this plan wins.
 2. **A Collections create of 3, `allOrNone` false, where row 2's flow fails.** Expect one log entry for row 2 and none for rows 1 and 3, however often the chunk replays. Pinned by `TestFlowFailureLoggedOncePerRow` (Task 5).
 3. **The worker dies after the relay accepted a message.** Expect the retry to carry the same Message-ID, so mail systems can drop the duplicate. Pinned by `TestOutboxReclaimKeepsMessageID` (Task 7).
 4. **The daily allowance used up halfway through a batch.** Expect the remaining interviews to take their fault path, and the count never to pass the maximum. Pinned by `TestFlowEmailAllowanceExhausted` (Task 6).
-5. **A child flow changed after the parent activated so that an input no longer exists.** Expect a fault on the Subflow element naming the variable, not a server error. Pinned by `TestSubflowChangedChildFaults` (Task 4).
+5. **A child flow changed after the parent activated so that an input no longer exists.** Expect the parent to run with that input ignored (D71-02a), and a changed type to fail the interview naming the variable, never a server error. Pinned by `TestSubflowChangedChild` (Task 4).
 
 ---
 
@@ -84,19 +85,19 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   ```go
   type CallParam struct { Name string; Value Operand }
   type CallOutput struct { Name, Target string }
-  type SubflowOp struct { Flow string; Inputs []CallParam; Outputs []CallOutput; Auto bool }
+  type SubflowOp struct { Flow string; Inputs []CallParam; Outputs []CallOutput; Auto bool } // no fault connector
   type ActionOp struct { Type, Name string; Inputs []CallParam; Outputs []CallOutput; Auto bool }
   // Node gains Subflow *SubflowOp and Action *ActionOp.
   func (n *Node) Boundary() bool // Record, Subflow or Action is set
-  // Graph gains Deferred map[string]bool: references to automatic outputs, whose type is known only at run time.
-  func CheckTargets(ctx context.Context, tx pgx.Tx, g *Graph, deploying map[string]bool) ([]Reason, error)
+  // Graph gains Deferred map[string]bool: references `<Element>.<variable>` to automatic outputs, whose type is known only at run time.
+  func CheckTargets(ctx context.Context, tx pgx.Tx, g *Graph, self string, deploying map[string]bool) ([]Reason, error)
   func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying ...string) (Report, error)
   ```
 - Rules:
-  - `CheckTargets` gives `invalid-reference` for a target neither stored nor in `deploying` (lower-case names), and `unsupported-option` for a stored target whose active version, or latest when none is active, has a trigger or isn't `AutoLaunchedFlow`. An inactive target passes.
+  - `CheckTargets` gives `invalid-reference` for a target neither stored nor in `deploying` (lower-case names), and `unsupported-option` for a stored target whose active version, or latest when none is active, has a trigger or isn't `AutoLaunchedFlow`. An inactive target passes. A flow whose Subflow names itself is `invalid-reference` in `Compile`'s caller, which knows the name: `CheckTargets` takes it as `self string` after `g`. Messages are D71-01a's.
   - `reference` returns a nil type (the existing "unknown" result) for a `Deferred` reference and refuses writing to one. A formula that uses one is refused with `unsupported-option`.
   - `actionCalls`: `actionType` and `actionName` must both be `emailSimple`, else `unsupported-option` "<actionType> actions aren't supported in flows yet".
-  - Input names outside Plan 52's 20 are `invalid-reference`. `emailTemplateId`, `attachmentId`, `attachmentIdCollection`, `senderAddress`, `addThreadingTokenToBody` and `addThreadingTokenToSubject` are `unsupported-option`, as is a literal `senderType` other than `CurrentUser`.
+  - Accepted fields are D71-01a's. An `emailSimple` with none of the recipient inputs is refused with observation 1h's message; unknown input names are accepted and ignored. `emailTemplateId`, `attachmentId`, `attachmentIdCollection`, `senderAddress`, `addThreadingTokenToBody` and `addThreadingTokenToSubject` are `unsupported-option`, as is a literal `senderType` other than `CurrentUser`.
   - The kinds are **not** registered here: Tasks 4 and 6 register `subflows` and `actionCalls` when they can run. Tests register them and clean up with `Unregister`.
 - Deploy: `Snapshot` collects the names of every Flow component in the package before validation, as it does `flowDefinitions`. `Snapshot.activation` and `applyFlow` both pass them, so a parent applied before its child doesn't fail the deploy.
 
@@ -106,16 +107,16 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   - `TestEmailActionCompiled`; `TestActionRefusals` (table: `emailAlert`, `chatterPost`, `quickAction`, `submit`, `apex`, each naming its type; each unsupported email input).
   - `TestCallsRefusedBeforeSave`: both kinds.
   - `TestCheckTargets`: missing, in `deploying`, inactive, record-triggered, screen flow.
-  - `TestDeployParentAndChildTogether`: names chosen so the parent is applied first; both end active. `TestDeployFlowCycle`: A calls B, B calls A; both end active.
+  - `TestDeployParentAndChildTogether`: names chosen so the parent is applied first; both end active. `TestDeployFlowCycle`: A calls B, B calls A; both end active. A flow that calls itself stays inactive with the cycle message.
 - [ ] **Step 2:** `go test ./internal/flow ./internal/metadeploy -run 'Subflow|Action|Calls|Targets|DeployParent|DeployFlowCycle' -count=1` fails.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Those pass, and so does `go test -p 1 ./internal/flow/... ./internal/metadeploy ./internal/dryrun -count=1`.
 - [ ] **Step 5:** Commit `flow: check subflows, Send Email actions and subflow targets`.
 
-### Task 3: Records — outcomes sink and nested replay
+### Task 3: Records — outcomes sink
 
 **Files:**
-- Create: `internal/records/outcomes.go`, `internal/records/outcomes_test.go`, `internal/records/automation_nested.go`, `internal/records/automation_nested_test.go`
+- Create: `internal/records/outcomes.go`, `internal/records/outcomes_test.go`
 - Modify: `internal/records/chunk_retry.go`
 
 **Interfaces:**
@@ -135,23 +136,17 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   func (o *Outcomes) Failures() []FlowFailure
   func (o *Outcomes) Reservations() []EmailReservation
 
-  // Nested runs rows of nested work in a savepoint and replays it without
-  // the rows that failed, like RetryChunk, keeping the unit's charge-once keys.
-  func (a *Automation) Nested(ctx context.Context, rows int, run func(context.Context, *Automation, map[int]error) error) (map[int]error, error)
   ```
 - **Replay rule.** Each failure stores the unit's current row. `RetryChunk` marks the sink before its first attempt. Before each replay it drops entries made since the mark, except those whose row is in `failed` (that row won't run again). When it returns, the entries it kept take the row the unit had on entry, so an outer chunk judges them by its own rows. Reservations are never dropped: the flush decides by outbox row.
-- `Nested` and `RetryChunk` share one loop. `RetryChunk` still clears `u.charged`; `Nested` restores a clone of it on each replay.
 
 - [ ] **Step 1: Write the failing tests:**
   - `TestOutcomesSurviveRollback`; `TestOutcomesWithoutSink` (no panic).
   - `TestRetryChunkDropsReplayedFailures`: attempt 1 records rows 0 and 1 and fails row 1; attempt 2 records row 0 again; expect exactly one entry each.
   - `TestNestedOutcomesTakeOuterRow`.
-  - `TestNestedRollsBackFailedRowOnly`: 3 rows write; row 1 fails; rows 0 and 2 stay, row 1's write is gone, and the caller's earlier write stays.
-  - `TestNestedKeepsChargeOnce`: a key charged before `Nested` is not charged again inside it or after a replay.
-- [ ] **Step 2:** `go test ./internal/records -run 'Outcomes|RetryChunkDrops|Nested' -count=1` fails.
+- [ ] **Step 2:** `go test ./internal/records -run 'Outcomes|RetryChunkDrops' -count=1` fails.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Those pass, and so does `go test -p 1 ./internal/records ./internal/bulk -count=1`.
-- [ ] **Step 5:** Commit `records: flow outcomes sink and nested replay`.
+- [ ] **Step 5:** Commit `records: flow outcomes sink that survives replay`.
 
 ### Task 4: Subflows at run time
 
@@ -160,7 +155,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
 - Modify: `internal/flow/run/{run.go,interview.go,expr.go,faults.go,aftersave_run.go,triggered_list.go,register.go}`
 
 **Interfaces:**
-- Consumes: `Node.Subflow`, `Node.Boundary`, `Graph.Deferred` (Task 2); `Automation.Nested` (Task 3).
+- Consumes: `Node.Subflow`, `Node.Boundary`, `Graph.Deferred` (Task 2).
 - Produces:
   ```go
   type budget struct { steps int64; bytes int } // runner.budget *budget, shared with child runners
@@ -171,22 +166,21 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   ```
 - Behavior:
   - `step`, `drive`, `Run`'s "pure logic" test and `RunAfterSave` use `Boundary()` and `element` where they use `Record` and `record` today.
-  - The child's active version is loaded with `flow.Active` through `a.FlowTx()`, compiled once, and cached on `triggeredFlows` (one transaction and catalog revision).
-  - The group runs through `Nested` as one child runner: same context, clock, automation and budget, `depth+1`. Its `triggerKey`, when the parent has one, is `<parent key>#<element>/<child>#<version>`, so charge-once still works one record at a time.
+  - The child's active version is loaded with `flow.Active` through `a.FlowTx()`, compiled once, and cached on `triggeredFlows` (one transaction and catalog revision). With no active version, the latest runs when the running user has Modify All Data (D71-02a); otherwise the interview fails with `UNKNOWN_EXCEPTION` "The flow <name> has no active version." A missing child fails the same way with D71-01a's message.
+  - The group runs as one child runner: same context, clock, automation and budget, `depth+1`. Its `triggerKey`, when the parent has one, is `<parent key>#<element>/<child>#<version>`, so charge-once still works one record at a time.
   - Child memory returns to the budget when the child ends; steps don't.
   - The child's mode is its own `runInMode`, or the parent's for `DefaultMode`, unless D71-02a differs.
-  - Inputs: an unknown name or a type `CanAssign("Assign", …)` rejects faults that interview only, with D67-09b's `INVALID_INPUT` texts. Unset inputs keep the child's defaults.
-  - Outputs: each `CallOutput` is set on the parent. With `Auto`, every child output is stored under its `Deferred` reference name. `expr.go` reads those names from `i.values`, Null when absent.
-  - A child failure calls `r.fault` on the Subflow node. A child that reaches a governor limit ends the parent batch through `r.limit`.
+  - Inputs: an unknown name is ignored. A type `CanAssign("Assign", …)` rejects fails that interview only, with `INVALID_INPUT` and observation 1f's message. A null assigned to a single String, Picklist or Multipicklist input becomes `""`. Inputs the parent doesn't assign keep the child's defaults.
+  - Outputs: each `CallOutput` the child has is set on the parent; an unknown one is ignored. With `Auto`, every child output is stored under its `Deferred` reference name. `expr.go` reads those names from `i.values`, Null when absent.
+  - A child failure fails the parent interview with the child's code and message unchanged. A child that reaches a governor limit ends the parent batch through `r.limit`.
   - `interview.fail` records the element being run. For a child failure it is the path, e.g. `Call_Child > Create_Task`, with the innermost element's kind.
 
 - [ ] **Step 1: Write the failing tests:**
   - `TestSubflowInputsOutputs`, `TestSubflowAutoOutputs`, `TestSubflowDefaults`.
   - `TestSubflowBulkified`: 150 parent interviews, a child with one Get Records; expect 1 query charged and all to succeed.
   - `TestSubflowAfterSaveChargedOnce`: 150 records saved in one chunk; no `LIMIT_EXCEEDED`.
-  - `TestSubflowFaultPath`: the child creates an Account, then fails; the parent's earlier write and fault path stay, the child's Account doesn't. Adjust to D71-02a.
-  - `TestSubflowUnhandledFault`: 3 interviews, one child fails; the other two commit, and the failed result's `Element` is `Call_Child > Bad`.
-  - `TestSubflowInactiveOrMissingChild`, `TestSubflowChangedChildFaults`.
+  - `TestSubflowFailure` (observation 2c): 3 interviews write an Account before the call; the second child writes one, then fails. Interviews 1 and 3 commit, none of the second's Accounts exist, its error is the child's, and its `Element` is `Call_Child > Bad`.
+  - `TestSubflowInactiveChild` (with and without Modify All Data), `TestSubflowMissingChild`, `TestSubflowNullText`, `TestSubflowChangedChild` (Review Focus 5).
   - `TestSubflowCycleStops`: A calls B calls A; fails at the nesting limit.
   - `TestSubflowSharesStepBudget`: lower `maxSteps`; a loop in the child ends the call.
 - [ ] **Step 2:** `go test -p 1 ./internal/flow/run -run Subflow -count=1` fails.
@@ -259,7 +253,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   ```
 - Behavior:
   - `Automation.QueueEmail` enters the unit's save depth (as `writeRow` does) and runs the emailer in a savepoint, so a refused message leaves nothing behind. No emailer on the context is Plan 52's "not turned on" error.
-  - Order inside the emailer: transport on, permission (per D71-03a), `parseEmailInput`, message, reservation on the side pool, `AddEmailReservation`, log rows, outbox insert. `*actionError` becomes `*APIError{Status: 400}` with the same code and message.
+  - Order inside the emailer: transport on, permission (per D71-03a), `parseEmailInput`, message, reservation on the side pool, `AddEmailReservation`, log rows, outbox insert. `*actionError` becomes `*APIError{Status: 400}` with the same code and message. More than 150 recipients over To, CC and BCC together is refused with Plan 52's recipient message (D71-03a).
   - The Message-ID is fixed when the row is queued.
   - The flow element handles one message per interview; a refusal is `r.fault` for that interview. Outputs follow D71-03a.
   - `flushOutcomes` refunds each reservation whose `OutboxID` has no row, whatever `cause` is.
