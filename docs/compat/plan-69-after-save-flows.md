@@ -90,14 +90,16 @@ These change or confirm the design's decisions.
   save in one transaction, Salesforce runs neither its before-save flows nor
   its after-save flows, and does run validation (3a, 3b, 4a). The skip set
   is therefore G65-11's stages (assignment, auto-response, workflow,
-  escalation, processes, after-save flows, entitlement, roll-ups) plus
-  before-save flows. Before triggers, validation, duplicate rules, the save
-  and after triggers still run. The skip is decided when the save starts,
-  from whether the record has already been saved in this transaction.
-  Observation 8 can't tell whether roll-ups follow a second save, because
-  the first save's roll-up stage already reads the flow's stored change;
-  roll-ups stay in the skip as G65-11 says, and a test pins that the
-  parent's total follows a flow's self-update (60 in observation 8).
+  escalation, processes, after-save flows, entitlement) plus before-save
+  flows. Before triggers, validation, duplicate rules, the save and after
+  triggers still run. The skip is decided when the save starts, from whether
+  the record has already been saved in this transaction. Roll-ups are left
+  out of the skip: observation 8 can't tell whether Salesforce recalculates
+  them on a second save (the first save's roll-up stage already reads the
+  flow's stored change), and skipping them here would leave a master's total
+  stale when the first save changed no summarized field or the second save
+  moves the record to another master (G69-05). A test pins that the parent's
+  total follows a flow's self-update (60 in observation 8).
 - **D69-04a, counting.** Confirmed: a 200-row Collections create and a
   400-row Bulk create whose flow creates one record each succeed (5a, 5b).
   Salesforce charges a Create Records in a loop once per pass for the batch
@@ -128,6 +130,7 @@ These change or confirm the design's decisions.
 | G69-01 | Custom Error elements in after-save flows are refused at activation; Salesforce accepts them. |
 | G69-02 | A Create, Update or Delete Records inside a loop is charged once per chunk, not once per pass. |
 | G69-03 | The error for an unhandled fault other than a record element or a limit is built from the observed shapes, not observed. |
+| G69-05 | Roll-ups are recalculated on a record's second save in a transaction, though S1 lists them among the stages Salesforce skips (G65-11). |
 | G69-04 | A Delete Records failure's message uses the verb `delete` by Plan 67's pattern; only `create` and `update` were observed. |
 
 ## Open questions
