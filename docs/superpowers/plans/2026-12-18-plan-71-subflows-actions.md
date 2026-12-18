@@ -7,7 +7,7 @@
 **Architecture:**
 - **`internal/flow`** compiles `subflows` and `actionCalls` into new boundary nodes, beside record elements.
 - **`internal/flow/run`** runs a subflow as a nested batch on the parent's budget, limits and transaction.
-- **`internal/records`** carries an `Outcomes` sink on the context (flow failures and email reservations) that survives rollback, and an email seam that `internal/platform` implements.
+- **`internal/records`** binds an `Outcomes` sink to the transaction (flow failures and email reservations) that survives rollback, and an email seam that `internal/platform` implements.
 - **`Store.withinTx`**, the one owner of REST, Composite, Bulk and scheduler transactions, flushes the sink after commit or rollback.
 - **`internal/mail/outbox`**, a leased worker modeled on `internal/flow/schedule`, sends committed outbox rows from `serve`.
 
@@ -131,8 +131,10 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   type EmailReservation struct { OutboxID string; Count int; At time.Time }
   type Outcomes struct{ /* unexported */ }
   func WithOutcomes(ctx context.Context, o *Outcomes) context.Context
-  func AddFlowFailure(ctx context.Context, f FlowFailure)           // no-op without a sink
-  func AddEmailReservation(ctx context.Context, r EmailReservation) // no-op without a sink
+  // WithTenantTx binds the context's sink to its transaction; savepoints share it (Task 5).
+  func (a *Automation) AddFlowFailure(f FlowFailure)          // no-op without a sink
+  func (t *Tx) AddFlowFailure(f FlowFailure)                  // no-op without a sink
+  func AddEmailReservation(tx pgx.Tx, r EmailReservation)     // no-op without a sink
   func (o *Outcomes) Failures() []FlowFailure
   func (o *Outcomes) Reservations() []EmailReservation
 
@@ -214,7 +216,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   ```
 - Behavior:
   - `Run` and `RunScheduled` add one failure per failed interview after their replays finish. `afterSave` and `beforeSave` add one when their flow fails with a fault or a limit, not for an infrastructure error. `RecordID` stays empty on a create, whose record never existed.
-  - `withinTx`, when it opens the transaction, puts a fresh `Outcomes` on the context and flushes it afterwards in a new transaction, with `context.WithoutCancel` and a 10-second bound. An empty sink opens none. A flush error is logged on the server and never changes the request's result.
+  - `withinTx`, when it opens the transaction, passes a fresh `Outcomes` to `WithTenantTx`, which binds it to the transaction, and flushes it afterwards in a new transaction, with `context.WithoutCancel` and a 10-second bound. An empty sink opens none. A flush error is logged on the server and never changes the request's result.
   - Failures are dropped when `cause` holds a `*pgconn.PgError`, a context error or code `UNABLE_TO_LOCK_ROW`: the caller retries those or they aren't the flow's fault.
   - The scheduler worker prunes each tenant at most once an hour.
 
