@@ -62,17 +62,11 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 			removed[name] = true
 			continue
 		}
-		fallback := codeDirs[dir]
-		if fallback == "" || strings.HasSuffix(name, "-meta.xml") {
-			continue
-		}
-		meta, ok := a.Files[name+"-meta.xml"]
-		if !ok {
-			continue
-		}
-		removed[name], removed[name+"-meta.xml"] = true, true
-		full := strings.TrimSuffix(rel, path.Ext(rel))
-		code = append(code, component(fallback, full, name, meta))
+	}
+	pairs, used := mdapi.ContentPairs(names, a.Files, codeDirs)
+	maps.Copy(removed, used)
+	for _, p := range pairs {
+		code = append(code, component(codeDirs[p.Dir], p.FullName, p.Content, a.Files[p.Meta]))
 	}
 	for _, key := range bundleOrder {
 		dir, bundle, _ := strings.Cut(key, "/")
