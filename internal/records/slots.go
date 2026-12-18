@@ -21,6 +21,8 @@ type SlotRow interface {
 	Set(field string, value any) error
 	// SetAutomation writes an automation-supplied value during a writable slot.
 	SetAutomation(field string, value any) error
+	// MasterSave reports the master save after a roll-up, which writes nothing.
+	MasterSave() bool
 }
 
 type SlotFunc func(context.Context, *Automation, SlotRow) error
@@ -37,9 +39,14 @@ type SlotOption int
 // found applicable automation, avoiding a record read on unrelated updates.
 const DeferredSnapshot SlotOption = 1
 
+// SnapshotNeed decides, before the write, whether an after-stage slot needs
+// the pre-write row of this object and operation.
+type SnapshotNeed func(ctx context.Context, a *Automation, object, op string) (bool, error)
+
 type registeredSlot struct {
 	run              SlotFunc
 	deferredSnapshot bool
+	need             SnapshotNeed
 }
 
 var slots = struct {
@@ -75,6 +82,16 @@ func RegisterSlot(stage Stage, object string, fn SlotFunc, options ...SlotOption
 	slots.byKey[key] = append(slots.byKey[key], slot)
 }
 
+// RegisterSlotSnapshot adds after-stage automation whose need for the
+// pre-write row is asked before the write, so unrelated updates read nothing.
+func RegisterSlotSnapshot(stage Stage, object string, fn SlotFunc, need SnapshotNeed) {
+	RegisterSlot(stage, object, fn)
+	slots.Lock()
+	defer slots.Unlock()
+	group := slots.byKey[slotKey{stage, object}]
+	group[len(group)-1].need = need
+}
+
 // errMasterRowReadOnly refuses a slot's Set during a master save, which does
 // not write the master record.
 var errMasterRowReadOnly = errors.New("the master record saved after a roll-up is read-only; automation cannot set its fields")
@@ -92,10 +109,11 @@ type slotRow struct {
 
 func (r *slotRow) LoadSnapshot(ctx context.Context) error { return r.s.slotSnapshot(ctx) }
 
-func (r *slotRow) Writable() bool { return r.writable }
-func (r *slotRow) Object() string { return r.s.object }
-func (r *slotRow) Op() string     { return r.s.op }
-func (r *slotRow) ID() string     { return r.s.id }
+func (r *slotRow) Writable() bool   { return r.writable }
+func (r *slotRow) MasterSave() bool { return !r.s.mask[StageSave] }
+func (r *slotRow) Object() string   { return r.s.object }
+func (r *slotRow) Op() string       { return r.s.op }
+func (r *slotRow) ID() string       { return r.s.id }
 func (r *slotRow) Old(field string) any {
 	if r.s.before != nil {
 		return r.s.before[field]
@@ -206,13 +224,11 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 	// nothing, so its before-save row is read-only too.
 	row := &slotRow{s: s, writable: s.mask[StageSave] && s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
 	defer func() { row.writable = false }()
-	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
-	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
-		a.principal = caller
-	}
+	a := s.automation(ctx)
 	for _, group := range [][]registeredSlot{specific, all} {
 		for _, slot := range group {
-			if !slot.deferredSnapshot {
+			// A slot with a SnapshotNeed got its row before the write, if it needed one.
+			if !slot.deferredSnapshot && slot.need == nil {
 				if err := row.LoadSnapshot(ctx); err != nil {
 					return err
 				}
@@ -259,16 +275,32 @@ func (s *saveState) snapshotForAfterSlots(ctx context.Context, remaining []Stage
 		return nil
 	}
 	slots.RLock()
-	needed := false
+	var pending []registeredSlot
 	for _, st := range remaining {
-		if s.mask[st] && (len(slots.byKey[slotKey{st, s.object}]) != 0 || len(slots.byKey[slotKey{st, "*"}]) != 0) {
-			needed = true
-			break
+		if s.mask[st] {
+			pending = append(append(pending, slots.byKey[slotKey{st, s.object}]...), slots.byKey[slotKey{st, "*"}]...)
 		}
 	}
 	slots.RUnlock()
-	if needed {
-		return s.slotSnapshot(ctx)
+	for _, slot := range pending {
+		needed := slot.need == nil
+		if !needed {
+			var err error
+			if needed, err = slot.need(ctx, s.automation(ctx), s.object, s.op); err != nil {
+				return err
+			}
+		}
+		if needed {
+			return s.slotSnapshot(ctx)
+		}
 	}
 	return nil
+}
+
+func (s *saveState) automation(ctx context.Context) *Automation {
+	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
+	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
+		a.principal = caller
+	}
+	return a
 }

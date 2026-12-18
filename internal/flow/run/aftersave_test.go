@@ -140,11 +140,12 @@ func TestAfterSaveSeesStoredRecord(t *testing.T) {
 
 func TestAfterSaveMasterSaveRunsNoFlow(t *testing.T) {
 	f := afterProbe(t)
-	ctx := records.BeginUnit(t.Context())
 	rollupPair(t, f, "count", "")
 	installAfter(t, f, "Hit", "Account", "Update", "", "", createTask("Step", "Hit", ""))
-	id, err := f.tx.Create(ctx, "Account", map[string]any{"Name": "master"})
+	id, err := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "master"})
 	check(t, err)
+	// A unit of its own, so the recursive-save skip can't hide the master save.
+	ctx := records.BeginUnit(t.Context())
 	_, err = f.tx.Create(ctx, "Detail__c", map[string]any{"Name": "detail", "Master__c": id})
 	check(t, err)
 	check(t, f.tx.EndUnit(ctx))
@@ -161,14 +162,25 @@ func TestAfterSaveNoFlowsNoCost(t *testing.T) {
 	// A flow on another object lists definitions but costs Account nothing.
 	installAfter(t, f, "Other", "Contact", "CreateAndUpdate", "", "", createTask("Step", "Other", ""))
 	reloadBefore(t, f)
-	ctx, a := f.tx.Automation(t.Context())
+	var ids []string
 	for range 3 {
-		id, err := f.tx.Create(ctx, "Account", map[string]any{"Name": "test"})
+		id, err := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "test"})
 		check(t, err)
-		check(t, f.tx.Update(ctx, "Account", id, map[string]any{"Name": "updated"}))
+		ids = append(ids, id)
 	}
-	if counter.listings != 1 {
-		t.Fatalf("listed active definitions %d times", counter.listings)
+	// Updates in a fresh unit, where the recursive-save skip doesn't apply.
+	counter.listings = 0
+	ctx, a := f.tx.Automation(t.Context())
+	for _, id := range ids {
+		check(t, f.tx.Update(ctx, "Account", id, map[string]any{"Name": "updated"}))
+		check(t, f.tx.Update(t.Context(), "Account", id, map[string]any{"Name": "again"}))
+	}
+	if counter.listings != 4 {
+		t.Fatalf("listed active definitions %d times, want once per unit", counter.listings)
+	}
+	// No stored-row read either: Account has no after-save flow.
+	if counter.rowReads != 0 {
+		t.Fatalf("read stored rows %d times", counter.rowReads)
 	}
 	check(t, a.Reserve(100, 150, 10000))
 	wantTasks(t, f)

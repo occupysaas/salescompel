@@ -1,9 +1,7 @@
 package run
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -11,31 +9,51 @@ import (
 )
 
 func init() {
-	records.RegisterSlot(records.StageAfterSaveFlows, "*", afterSave)
+	records.RegisterSlotSnapshot(records.StageAfterSaveFlows, "*", afterSave, afterSaveApplies)
+}
+
+// afterSaveApplies tells records, before the write, whether an update needs
+// its pre-write row for $Record__Prior: only when an after-save flow applies.
+func afterSaveApplies(ctx context.Context, a *records.Automation, object, op string) (bool, error) {
+	flows, err := afterFlows(ctx, a, object, op)
+	return len(flows) > 0, err
+}
+
+func afterFlows(ctx context.Context, a *records.Automation, object, op string) ([]triggerFlow, error) {
+	if op != "create" && op != "update" {
+		return nil, nil
+	}
+	list, err := activeFlows(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	var out []triggerFlow
+	for _, f := range list.after[strings.ToLower(object)] {
+		if f.runsOn(op) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
 }
 
 // afterSave runs the object's active after-save flows for a created or
-// updated record. A master save after a roll-up never reaches this stage
-// (its mask leaves out StageAfterSaveFlows, D68-08), nor does a record's
-// second save in one transaction (D69-03a).
+// updated record, but not on a master save after a roll-up (D68-08). A
+// record's second save in one transaction never reaches this stage (D69-03a).
 func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) error {
-	if row.Op() != "create" && row.Op() != "update" {
+	if row.MasterSave() {
 		return nil
 	}
-	list, err := activeFlows(ctx, a)
+	flows, err := afterFlows(ctx, a, row.Object(), row.Op())
 	if err != nil {
 		return err
 	}
 	var rec, prior map[string]any
-	for _, f := range list.after[strings.ToLower(row.Object())] {
-		if !f.runsOn(row.Op()) {
-			continue
-		}
+	for _, f := range flows {
 		if f.problem != "" {
 			return afterSaveError(f.label, &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem})
 		}
 		if rec == nil {
-			if rec, prior, err = storedRecord(ctx, a, list.tenant, row); err != nil {
+			if rec, prior, err = storedRecord(ctx, a, row); err != nil {
 				return err
 			}
 		}
@@ -70,33 +88,14 @@ func afterSaveError(label string, err error) error {
 
 // storedRecord reads the record as the save stored it, with its Id, system
 // fields and before-save changes, and its prior values on update.
-func storedRecord(ctx context.Context, a *records.Automation, tenant string, row records.SlotRow) (rec, prior map[string]any, err error) {
-	object, err := a.Object(row.Object())
-	if err != nil {
+func storedRecord(ctx context.Context, a *records.Automation, row records.SlotRow) (rec, prior map[string]any, err error) {
+	if rec, err = a.StoredRecord(ctx, row.Object(), row.ID()); err != nil {
 		return nil, nil, err
 	}
-	id := row.ID()
-	if old, ok := row.Old("Id").(string); ok && old != "" {
-		id = old
-	}
-	var raw []byte
-	if err := a.FlowTx().QueryRow(ctx, "SELECT to_jsonb(r) FROM "+object.TableSQL()+" r WHERE tenant_id=$1 AND id=$2", tenant, id).Scan(&raw); err != nil {
-		return nil, nil, err
-	}
-	var physical map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(&physical); err != nil {
-		return nil, nil, err
-	}
-	rec = map[string]any{}
 	if row.Op() == "update" {
 		prior = map[string]any{}
-	}
-	for _, f := range object.Fields {
-		rec[f.Name] = physical[f.Column]
-		if prior != nil {
-			prior[f.Name] = row.Old(f.Name)
+		for field := range rec {
+			prior[field] = row.Old(field)
 		}
 	}
 	return rec, prior, nil

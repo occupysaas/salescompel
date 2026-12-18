@@ -182,7 +182,15 @@ func TestMasterSaveRunsNoFlow(t *testing.T) {
 
 type listingCounter struct {
 	pgx.Tx
-	listings int
+	listings, rowReads int
+}
+
+// QueryRow counts whole-row reads (records' stored-row snapshot).
+func (c *listingCounter) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if strings.Contains(sql, "to_jsonb(r)") {
+		c.rowReads++
+	}
+	return c.Tx.QueryRow(ctx, sql, args...)
 }
 
 func (c *listingCounter) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
