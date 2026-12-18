@@ -20,12 +20,12 @@ func beforeSave(ctx context.Context, a *records.Automation, row records.SlotRow)
 	if !row.Writable() || (row.Op() != "create" && row.Op() != "update") {
 		return nil
 	}
-	list, err := activeBefore(ctx, a)
+	list, err := activeFlows(ctx, a)
 	if err != nil {
 		return err
 	}
-	for _, f := range list[strings.ToLower(row.Object())] {
-		if row.Op() == "create" && f.op == "Update" || row.Op() == "update" && f.op == "Create" {
+	for _, f := range list.before[strings.ToLower(row.Object())] {
+		if !f.runsOn(row.Op()) {
 			continue
 		}
 		if err := row.LoadSnapshot(ctx); err != nil {
@@ -38,21 +38,51 @@ func beforeSave(ctx context.Context, a *records.Automation, row records.SlotRow)
 	return nil
 }
 
-func beforeSaveError(label string, err error) error {
-	prefix := fmt.Sprintf("We can't save this record because the “%s” process failed. Give your Salesforce admin these details. ", label)
-	var limit *records.LimitError
-	if errors.As(err, &limit) {
-		return &records.LimitError{Message: prefix + "CANNOT_EXECUTE_FLOW_TRIGGER: " + limitMessage}
-	}
-	var fault *FlowError
-	var api *records.APIError
-	if !errors.As(err, &fault) && !(errors.As(err, &api) && api.Status < 500) {
-		return err
-	}
-	return &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: prefix + err.Error(), Fields: []string{}}
+func flowPrefix(label string) string {
+	return fmt.Sprintf("We can't save this record because the “%s” process failed. Give your Salesforce admin these details. ", label)
 }
 
-func (f beforeFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {
+// triggerFailure sorts a flow's error for a save: a limit, a flow fault or
+// client error (ok), or an infrastructure error to pass through (!ok).
+func triggerFailure(label string, err error) (limit error, fault *FlowError, ok bool) {
+	var l *records.LimitError
+	if errors.As(err, &l) {
+		return &records.LimitError{Message: flowPrefix(label) + "CANNOT_EXECUTE_FLOW_TRIGGER: " + limitMessage}, nil, true
+	}
+	var api *records.APIError
+	if errors.As(err, &fault) || errors.As(err, &api) && api.Status < 500 {
+		return nil, fault, true
+	}
+	return nil, nil, false
+}
+
+func beforeSaveError(label string, err error) error {
+	limit, _, ok := triggerFailure(label, err)
+	switch {
+	case !ok:
+		return err
+	case limit != nil:
+		return limit
+	}
+	return &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: flowPrefix(label) + err.Error(), Fields: []string{}}
+}
+
+// entered reports whether the record meets the flow's entry conditions.
+func (f triggerFlow) entered(ctx context.Context, a *records.Automation, rec, prior map[string]any, now time.Time) (bool, error) {
+	r := runner{ctx: ctx, g: f.graph, q: a.FlowTx(), now: now}
+	ok, err := r.entryPass(rec, prior)
+	if err != nil || !ok {
+		return false, err
+	}
+	if prior != nil && f.graph.Trigger.RequireChange {
+		// The prior record must not have met the conditions already.
+		met, err := r.entryPass(prior, prior)
+		return err == nil && !met, err
+	}
+	return true, nil
+}
+
+func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {
 	if f.problem != "" {
 		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
 	}
@@ -72,16 +102,9 @@ func (f beforeFlow) apply(ctx context.Context, a *records.Automation, row record
 		}
 	}
 	now := time.Now()
-	r := runner{ctx: ctx, g: f.graph, q: a.FlowTx(), now: now}
-	ok, err := r.entryPass(rec, prior)
+	ok, err := f.entered(ctx, a, rec, prior, now)
 	if err != nil || !ok {
 		return err
-	}
-	if prior != nil && f.graph.Trigger.RequireChange {
-		ok, err = r.entryPass(prior, prior)
-		if err != nil || ok {
-			return err
-		}
 	}
 	changes, err := RunRecord(ctx, a, a.FlowTx(), f.graph, f.key, rec, prior, now)
 	if err != nil {
