@@ -7,6 +7,7 @@ import (
 )
 
 type Trigger struct {
+	AfterSave          bool
 	Object             string
 	OnCreate, OnUpdate bool
 	Filters            []Condition
@@ -18,11 +19,11 @@ type Trigger struct {
 
 func (c *compiler) declareTrigger(doc *xmlOption) {
 	start := doc.child("start")
-	if start == nil || start.field("triggerType") != "RecordBeforeSave" || c.g.ProcessType != "AutoLaunchedFlow" {
+	if start == nil || !listed("RecordBeforeSave RecordAfterSave", start.field("triggerType")) || c.g.ProcessType != "AutoLaunchedFlow" {
 		return
 	}
 	c.element = start
-	tr := &Trigger{Object: start.field("object")}
+	tr := &Trigger{Object: start.field("object"), AfterSave: start.field("triggerType") == "RecordAfterSave"}
 	c.g.Trigger = tr
 	if tr.Object == "" {
 		c.invalid(start.at("object"), "object")
@@ -55,15 +56,37 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 
 func (c *compiler) refuseBefore(e *xmlOption, code string) {
 	c.element = e
+	if c.g.Trigger.AfterSave && e.XMLName.Local == "scheduledPaths" {
+		c.reason(e, code, "Scheduled paths aren't supported yet (Plan 70)")
+		return
+	}
 	c.reason(e, code, e.XMLName.Local+" isn't supported in before-save flows")
 }
 
 // Return true when this element needs trigger-specific compilation.
 func (c *compiler) beforeElement(e *xmlOption) bool {
 	k := e.XMLName.Local
-	switch k {
-	case "start":
+	if k == "start" {
+		if c.g.Trigger.AfterSave && !Supports(k) {
+			return false
+		}
 		c.triggerStart(e)
+		return true
+	}
+	if c.g.Trigger.AfterSave {
+		if k != "recordUpdates" || e.field("inputReference") != "$Record" || !Supports(k) {
+			return false
+		}
+		c.schema(e, placement+"connector faultConnector inputReference inputAssignments")
+		if n := c.g.Nodes[e.field("name")]; n != nil {
+			n.Record = &RecordOp{Op: "update", Object: c.g.Trigger.Object, Input: "$Record", FilterLogic: "and"}
+			c.recordFields(e, n.Record)
+			n.Next = c.connector(e, "connector")
+			n.Fault = c.connector(e, "faultConnector")
+		}
+		return true
+	}
+	switch k {
 	case "recordUpdates":
 		if e.field("inputReference") != "$Record" || e.child("inputAssignments") == nil || e.child("object") != nil || e.child("filters") != nil || e.child("filterLogic") != nil {
 			c.refuseBefore(e, CodeUnsupportedOption)

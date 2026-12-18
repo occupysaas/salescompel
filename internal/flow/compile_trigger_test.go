@@ -17,6 +17,7 @@ func beforeCatalog(t *testing.T) *metadata.Snapshot {
 	registerRecords(t)
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordBeforeSave")
 	return &metadata.Snapshot{Objects: []metadata.Object{{Name: "Account", Fields: []metadata.Field{
+		{Name: "Description", Type: "string", Updateable: true},
 		{Name: "Name", Type: "string", Updateable: true},
 		{Name: "Id", Type: "string", Updateable: true},
 		{Name: "Calc", Calculated: true, Updateable: true},
@@ -110,10 +111,80 @@ func TestBeforeSaveRefusals(t *testing.T) {
 	}
 }
 
-func TestAfterSaveStillRefused(t *testing.T) {
+func TestBeforeDeleteStillRefused(t *testing.T) {
 	beforeCatalog(t)
-	_, r := Compile(nil, []byte(strings.Replace(string(beforeXML("Update", "", "")), "RecordBeforeSave", "RecordAfterSave", 1)))
+	_, r := Compile(nil, []byte(strings.Replace(string(beforeXML("Update", "", "")), "RecordBeforeSave", "RecordBeforeDelete", 1)))
 	if len(r.Reasons) != 1 || r.Reasons[0].Code != CodeRuntimeMissing {
 		t.Fatal(r)
+	}
+}
+
+func afterXML(event, start, body string) []byte {
+	return []byte(strings.Replace(string(beforeXML(event, start, body)), "RecordBeforeSave", "RecordAfterSave", 1))
+}
+
+func TestAfterSaveStartParsed(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
+	filter := "<filters><field>Name</field><operator>IsChanged</operator><value><booleanValue>true</booleanValue></value></filters>"
+	for _, event := range []string{"Create", "Update", "CreateAndUpdate"} {
+		g, r := Compile(snap, afterXML(event, filter+filter+"<filterLogic>or</filterLogic><doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>", "<triggerOrder>5</triggerOrder>"))
+		if !r.Supported {
+			t.Fatal(r)
+		}
+		tr := g.Trigger
+		if tr == nil || !tr.AfterSave || tr.Object != "Account" || tr.OnCreate != (event != "Update") || tr.OnUpdate != (event != "Create") || len(tr.Filters) != 2 || tr.Filters[0].Left != "$Record.Name" || tr.Filters[0].Operator != "IsChanged" || tr.FilterLogic != "or" || !tr.RequireChange || tr.Order == nil || *tr.Order != 5 {
+			t.Fatal(tr)
+		}
+	}
+	g, r := Compile(snap, afterXML("Update", "<filterFormula>{!$Record.Name} = 'x'</filterFormula>", ""))
+	if !r.Supported || g.Trigger.Formula == nil || g.Trigger.Formula.Checked == nil {
+		t.Fatal(r)
+	}
+}
+
+func afterAssignment(target string) string {
+	return "<assignments><name>Edit</name><assignmentItems><assignToReference>" + target + "</assignToReference><operator>Assign</operator><value><stringValue>x</stringValue></value></assignmentItems></assignments>"
+}
+
+func TestAfterSaveRefusals(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
+	for _, tc := range []struct{ start, body, element, code, message string }{
+		{"<scheduledPaths><name>X</name></scheduledPaths>", "", "scheduledPaths", CodeUnsupportedOption, "Scheduled paths aren't supported yet (Plan 70)"},
+		{"", afterAssignment("$Record__Prior.Name"), "assignments", CodeInvalidReference, "Invalid flow reference: $Record__Prior.Name"},
+		{"", afterAssignment("$Record.Missing"), "assignments", CodeInvalidReference, "Invalid flow reference: $Record.Missing"},
+		{"", "<screens><name>X</name></screens>", "screens", CodeRuntimeMissing, ""},
+		{"", "<subflows><name>X</name></subflows>", "subflows", CodeRuntimeMissing, ""},
+		{"", "<customErrors><name>X</name></customErrors>", "customErrors", CodeRuntimeMissing, ""},
+	} {
+		_, r := Compile(snap, afterXML("Update", tc.start, tc.body))
+		if len(r.Reasons) != 1 || r.Reasons[0].Code != tc.code || r.Reasons[0].Element != tc.element || tc.message != "" && r.Reasons[0].Message != tc.message {
+			t.Errorf("%s: %+v", tc.element, r)
+		}
+	}
+}
+
+func TestAfterSaveRecordElements(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
+	const field = "<inputAssignments><field>Description</field><value><stringValue>x</stringValue></value></inputAssignments>"
+	const filter = "<filters><field>Name</field><operator>EqualTo</operator><value><stringValue>x</stringValue></value></filters>"
+	body := afterAssignment("$Record.Description") +
+		"<recordCreates><name>Create</name><object>Account</object>" + field + "</recordCreates>" +
+		"<recordUpdates><name>Filtered</name><object>Account</object>" + filter + field + "</recordUpdates>" +
+		"<recordUpdates><name>Self</name><inputReference>$Record</inputReference></recordUpdates>" +
+		"<recordUpdates><name>Explicit</name><inputReference>$Record</inputReference>" + field + "</recordUpdates>" +
+		"<recordDeletes><name>Delete</name><object>Account</object>" + filter + "</recordDeletes>" +
+		"<recordLookups><name>Get</name><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically></recordLookups>"
+	g, r := Compile(snap, afterXML("Update", "", body))
+	if !r.Supported {
+		t.Fatal(r)
+	}
+	for name, count := range map[string]int{"Self": 0, "Explicit": 1} {
+		n := g.Nodes[name]
+		if n.Kind != "recordUpdates" || n.Record == nil || n.Record.Op != "update" || n.Record.Object != "Account" || n.Record.Input != "$Record" || len(n.Record.Assignments) != count {
+			t.Fatal(n)
+		}
 	}
 }
