@@ -7,6 +7,7 @@ import (
 )
 
 type Trigger struct {
+	Paths              []ScheduledPath
 	AfterSave          bool
 	Object             string
 	OnCreate, OnUpdate bool
@@ -56,8 +57,8 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 
 func (c *compiler) refuseBefore(e *xmlOption, code string) {
 	c.element = e
-	if c.g.Trigger.AfterSave && e.XMLName.Local == "scheduledPaths" {
-		c.reason(e, code, "Scheduled paths aren't supported yet (Plan 70)")
+	if e.XMLName.Local == "scheduledPaths" {
+		c.reason(e, code, "Flows with the trigger type RecordBeforeSave can't have scheduled paths.")
 		return
 	}
 	c.reason(e, code, e.XMLName.Local+" isn't supported in before-save flows")
@@ -133,6 +134,14 @@ func (c *compiler) triggerStart(e *xmlOption) {
 	default:
 		c.unsupported(e.at("recordTriggerType"), "recordTriggerType")
 	}
+	c.entryFilters(e, tr)
+	if tr.AfterSave {
+		c.scheduledPaths(e, tr)
+	}
+	c.g.Start = c.connector(e, "connector")
+}
+
+func (c *compiler) entryFilters(e *xmlOption, tr *Trigger) {
 	for _, ch := range e.Children {
 		switch ch.XMLName.Local {
 		case "filters":
@@ -140,7 +149,7 @@ func (c *compiler) triggerStart(e *xmlOption) {
 			left := c.reference(ch.at("field"), cond.Left, false)
 			v, right := c.requiredOperand(ch, "value")
 			cond.Right = v
-			if cond.Operator == "IsChanged" {
+			if cond.Operator == "IsChanged" && c.g.Trigger != nil {
 				if left != nil {
 					c.reference(ch, "$Record__Prior."+ch.field("field"), false)
 				}
@@ -152,11 +161,14 @@ func (c *compiler) triggerStart(e *xmlOption) {
 			}
 			tr.Filters = append(tr.Filters, cond)
 		case "filterFormula":
+			if c.g.Schedule != nil {
+				c.reason(ch, CodeUnsupportedOption, "The formula expression is invalid.")
+				continue
+			}
 			tr.Formula = c.compileFormula(ch, value.Type{Kind: value.KBoolean})
 		}
 	}
 	if !validConditionLogic(tr.FilterLogic, len(tr.Filters)) {
 		c.unsupported(e.at("filterLogic"), tr.FilterLogic)
 	}
-	c.g.Start = c.connector(e, "connector")
 }
