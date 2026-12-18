@@ -71,7 +71,8 @@ test('assignment rules journey en_US', async ({ page, request, users }) => {
     // An active rule can be deactivated, not activated.
     await expect(dialog.getByRole('button', { name: text['setup.assignmentRules.deactivate'], exact: true })).toBeVisible();
     await expect(dialog.getByRole('button', { name: text['setup.assignmentRules.activate'], exact: true })).toHaveCount(0);
-    await dialog.getByRole('button', { name: text['action.close'], exact: true }).click();
+    // The footer's Close; the X carries the same accessible name.
+    await dialog.locator('footer').getByRole('button', { name: text['action.close'], exact: true }).click();
     await expect(dialog).toBeHidden();
 
     // A Lead created with the box checked: the rule's assignee becomes its owner.
