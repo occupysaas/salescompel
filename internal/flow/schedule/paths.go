@@ -16,6 +16,14 @@ import (
 )
 
 func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, items []item) error {
+	if k.kind == "schedule" {
+		for _, it := range items {
+			if err := w.runSchedule(ctx, tenant, token, k, it); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	var path *flow.ScheduledPath
 	var user string
 	e := w.scoped(ctx, tenant, func(tx pgx.Tx) error {

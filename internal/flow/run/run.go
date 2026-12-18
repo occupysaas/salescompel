@@ -79,8 +79,14 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 			continue
 		}
 		r.start(i, inputs[i.index])
-		if r.scheduled != nil {
-			r.store(i, "$Record", value.Rec(r.g.Trigger.Object, r.scheduled[i.index]))
+		if r.scheduled != nil && r.scheduled[i.index] != nil {
+			var object string
+			if r.g.Schedule != nil {
+				object = r.g.Schedule.Object
+			} else {
+				object = r.g.Trigger.Object
+			}
+			r.store(i, "$Record", value.Rec(object, r.scheduled[i.index]))
 		}
 		guids[i.index] = i.guid
 		if r.limited {

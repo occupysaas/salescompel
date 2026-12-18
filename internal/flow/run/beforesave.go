@@ -125,6 +125,9 @@ func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row recor
 
 func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 	tr := r.g.Trigger
+	if s := r.g.Schedule; s != nil {
+		tr = &flow.Trigger{Object: s.Object, Filters: s.Filters, FilterLogic: s.FilterLogic}
+	}
 	if len(tr.Filters) == 0 && tr.Formula == nil {
 		return true, nil
 	}
@@ -167,4 +170,10 @@ func (r *runner) entryPass(rec, prior map[string]any) (bool, error) {
 		return false, &FlowError{Code: i.result.Errors[0].StatusCode, Message: i.result.Errors[0].Message}
 	}
 	return ok, nil
+}
+
+// ScheduleMatches evaluates the compiled start conditions against a stored record.
+func ScheduleMatches(ctx context.Context, a *records.Automation, g *flow.Graph, rec map[string]any, now time.Time) (bool, error) {
+	r := runner{ctx: ctx, g: g, q: a.FlowTx(), now: now}
+	return r.entryPass(rec, nil)
 }
