@@ -71,6 +71,10 @@ func TestFlowFailuresList(t *testing.T) {
 	if first := items[0].(map[string]any); len(first) != len(entry) || fmt.Sprint(first) != fmt.Sprint(entry) {
 		t.Fatal(first)
 	}
+	one := lvRequest(t, f.readFixture, "GET", flowFailuresPath+"/0IC000000000000001", nil, 200).(map[string]any)
+	if len(one) != len(entry) || fmt.Sprint(one) != fmt.Sprint(entry) {
+		t.Fatal(one)
+	}
 	for _, q := range []string{"?flow=Nope", "?flow=%00"} {
 		if ids, more, _ := f.failurePage(q); len(ids) != 0 || more {
 			t.Fatal(q, ids)
@@ -89,18 +93,30 @@ func TestFlowFailuresAccess(t *testing.T) {
 	f.addFailures("0IA", "X", 2, now, time.Second)
 	other.addFailures("0IZ", "X", 1, now, 0)
 	viewer := flowViewUser(f.writeFixture, "failures-view-all", "Failures_View_All", "PermissionsViewAllData")
-	for _, x := range [][2]string{{"GET", flowFailuresPath}, {"DELETE", flowFailuresPath + "/0IA000000000000001"}, {"GET", flowErrorEmailPath}, {"PUT", flowErrorEmailPath}} {
+	for _, x := range [][2]string{{"GET", flowFailuresPath}, {"GET", flowFailuresPath + "/0IA000000000000001"}, {"DELETE", flowFailuresPath + "/0IA000000000000001"}, {"GET", flowErrorEmailPath}, {"PUT", flowErrorEmailPath}} {
 		code, body := viewer.do(x[0], x[1], `{"recipients":[]}`, false)
 		wantFailure(t, x[0]+" "+x[1], code, body, 403, "INSUFFICIENT_ACCESS")
 	}
 	for _, id := range []string{"0IZ000000000000001", "nope"} {
-		code, body := f.do("DELETE", flowFailuresPath+"/"+id, "", false)
-		wantFailure(t, "delete "+id, code, body, 404, "NOT_FOUND")
+		for _, verb := range []string{"GET", "DELETE"} {
+			code, body := f.do(verb, flowFailuresPath+"/"+id, "", false)
+			wantFailure(t, verb+" "+id, code, body, 404, "NOT_FOUND")
+			if !strings.Contains(fmt.Sprint(body), "Log entry not found") {
+				t.Fatal(verb, id, body)
+			}
+		}
+	}
+	for _, id := range []string{"%00", "%ff"} {
+		for _, verb := range []string{"GET", "DELETE"} {
+			code, body := f.do(verb, flowFailuresPath+"/"+id, "", false)
+			wantFailure(t, verb+" "+id, code, body, 400, "INVALID_FIELD")
+		}
 	}
 	code, body := f.do("GET", flowFailuresPath+"?before=0IZ000000000000001", "", false)
 	wantFailure(t, "another tenant's before", code, body, 400, "INVALID_INPUT")
 	lvRequest(t, f.readFixture, "DELETE", flowFailuresPath+"/0IA000000000000001", nil, 204)
 	lvRequest(t, f.readFixture, "DELETE", flowFailuresPath+"/0IA000000000000001", nil, 404)
+	lvRequest(t, f.readFixture, "GET", flowFailuresPath+"/0IA000000000000001", nil, 404)
 	if ids, _, _ := f.failurePage(""); !slices.Equal(ids, []string{"0IA000000000000002"}) {
 		t.Fatal(ids)
 	}
@@ -108,7 +124,7 @@ func TestFlowFailuresAccess(t *testing.T) {
 		t.Fatal(ids)
 	}
 	lvRequest(t, f.readFixture, "POST", flowFailuresPath, nil, 405)
-	lvRequest(t, f.readFixture, "GET", flowFailuresPath+"/0IA000000000000002", nil, 405)
+	lvRequest(t, f.readFixture, "POST", flowFailuresPath+"/0IA000000000000002", nil, 405)
 	lvRequest(t, f.readFixture, "GET", flowFailuresPath+"/a/b", nil, 404)
 }
 

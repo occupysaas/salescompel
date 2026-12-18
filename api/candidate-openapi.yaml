@@ -2845,6 +2845,39 @@ paths:
         '503':
           $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/flowFailures/{id}:
+    get:
+      operationId: candidateFlowFailuresGet
+      x-source: candidate
+      description: Returns one entry of the run log, as the list shows it. An unknown id returns 404. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowFailure'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
     delete:
       operationId: candidateFlowFailuresDelete
       x-source: candidate

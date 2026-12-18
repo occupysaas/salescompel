@@ -9,6 +9,7 @@ export const plan71Sources: Record<string, string> = {
 };
 export const plan71Expected = [
   [failures, "get", "candidateFlowFailuresList"],
+  [failure, "get", "candidateFlowFailuresGet"],
   [failure, "delete", "candidateFlowFailuresDelete"],
   [errorEmail, "get", "candidateFlowErrorEmailGet"],
   [errorEmail, "put", "candidateFlowErrorEmailPut"],

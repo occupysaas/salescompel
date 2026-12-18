@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"salescompel/internal/flow/runlog"
 	"salescompel/internal/mail"
 	"salescompel/internal/records"
 )
@@ -224,56 +223,6 @@ func TestFlowErrorEmailGroupsAndCaps(t *testing.T) {
 	}
 	f.flush(f.failure(start.Add(time.Hour)))
 	if s := f.statuses(); s["queued"] != 211 || s["capped"] != 2 {
-		t.Fatal(s)
-	}
-}
-
-// A flush waits for another one of the same version, so together they keep
-// to the hourly cap.
-func TestFlowErrorEmailCapConcurrent(t *testing.T) {
-	f := newErrorMailFixture(t)
-	ctx, now := t.Context(), time.Now()
-	for range 9 {
-		f.flush(f.failure(now))
-	}
-	first, err := f.s.pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer first.Rollback(ctx)
-	var pid int
-	if err := first.QueryRow(ctx, "SELECT pg_backend_pid() FROM set_config('salescompel.tenant_id',$1,true)", f.tenant).Scan(&pid); err != nil {
-		t.Fatal(err)
-	}
-	if err := runlog.Record(ctx, first, f.tenant, []records.FlowFailure{f.failure(now)}, f.s.errorMail()); err != nil {
-		t.Fatal(err)
-	}
-	second := make(chan error, 1)
-	go func() {
-		second <- f.s.within(ctx, Principal{Tenant: f.tenant, User: f.runner}, func(s *Store, p Principal) error {
-			s.recordTx(p).AddFlowFailure(f.failure(now))
-			return nil
-		})
-	}()
-	deadline := time.Now().Add(time.Minute) // hang guard
-	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
-		select {
-		case err := <-second:
-			t.Fatal("the second flush didn't wait for the first", err)
-		default:
-		}
-		f.sqlScan(&waiting, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)))", pid)
-		if time.Now().After(deadline) {
-			t.Fatal("the second flush never waited")
-		}
-	}
-	if err := first.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-second; err != nil {
-		t.Fatal(err)
-	}
-	if s := f.statuses(); s["queued"] != 10 || s["capped"] != 1 {
 		t.Fatal(s)
 	}
 }

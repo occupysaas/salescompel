@@ -15,6 +15,7 @@ export const flowOperations = [
   ],
   [flow + "/deactivate", "post", "candidateFlowsDeactivate", ["200"]],
   [failures, "get", "candidateFlowFailuresList", ["200"]],
+  [failures + "/{id}", "get", "candidateFlowFailuresGet", ["200"]],
   [failures + "/{id}", "delete", "candidateFlowFailuresDelete", ["204"]],
   [errorEmail, "get", "candidateFlowErrorEmailGet", ["200"]],
   [errorEmail, "put", "candidateFlowErrorEmailPut", ["200"]],

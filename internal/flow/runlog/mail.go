@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/flow"
 	"salescompel/internal/mail"
 	"salescompel/internal/recordid"
@@ -29,6 +31,11 @@ const (
 	mailErrorSize   = 1000
 )
 
+// mailLockWait is how long one Record call waits for locks in all. The log
+// matters more than the email, so it is far below the caller's limit. Tests
+// raise it.
+var mailLockWait = time.Second
+
 // Mail is the state of the transport that error emails go out by. The zero
 // value means that email is off.
 type Mail struct {
@@ -38,7 +45,8 @@ type Mail struct {
 
 // Record logs failures and queues one error email for each flow version
 // among them, in tx. The log entries say what became of the email: queued,
-// off, no-recipient or capped.
+// off, no-recipient or capped. An email that can't be queued never costs the
+// log entries: their status stays "" and the server log gets a line.
 func Record(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFailure, m Mail) error {
 	byVersion := make(map[string][]records.FlowFailure)
 	for _, f := range fs {
@@ -47,6 +55,7 @@ func Record(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFail
 		}
 	}
 	status := make(map[string]string, len(byVersion))
+	wait := mailLockWait
 	// The sorted order keeps two transactions from taking the versions' locks
 	// in opposite orders.
 	for _, version := range slices.Sorted(maps.Keys(byVersion)) {
@@ -54,17 +63,36 @@ func Record(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFail
 			status[version] = "off"
 			continue
 		}
-		var err error
-		if status[version], err = queueMail(ctx, tx, cleanText(tenant), byVersion[version], m.EnvelopeFrom); err != nil {
-			return fmt.Errorf("queue flow error email: %w", err)
+		var s string
+		err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) (e error) {
+			s, e = queueMail(ctx, sp, cleanText(tenant), byVersion[version], m.EnvelopeFrom, &wait)
+			return e
+		})
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
+		if err != nil {
+			log.Printf("queue flow error email for tenant %s, flow version %s: %s", tenant, version, errorKind(err))
+			continue
+		}
+		status[version] = s
 	}
 	return Insert(ctx, tx, tenant, fs, status)
 }
 
+// errorKind describes err without its text, which can hold addresses or values.
+func errorKind(err error) string {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return "SQLSTATE " + pg.Code
+	}
+	return fmt.Sprintf("error of type %T", err)
+}
+
 // queueMail queues one email about failures of one flow version and returns
-// their email status, "" when the flow is deleted.
-func queueMail(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFailure, envelopeFrom string) (string, error) {
+// their email status, "" when the flow is deleted. It takes the time it spends
+// waiting for the version's lock from wait.
+func queueMail(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFailure, envelopeFrom string, wait *time.Duration) (string, error) {
 	definition, version := cleanText(fs[0].DefinitionID), cleanText(fs[0].VersionID)
 	var deployer, zone string
 	var to []string
@@ -104,15 +132,21 @@ func queueMail(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowF
 			now = f.At
 		}
 	}
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text||' '||$2::text,71))", tenant, version); err != nil {
-		return "", err
-	}
-	var recent int
-	if err := tx.QueryRow(ctx, "SELECT count(*) FROM sc_flow.email_outbox WHERE tenant_id=$1 AND kind='error' AND version_id=$2 AND created_at>$3", tenant, version, now.Add(-time.Hour)).Scan(&recent); err != nil {
-		return "", err
-	}
-	if recent >= mailPerHour {
-		return "capped", nil
+	// Counting before the lock lets a capped flow skip it; counting again under
+	// it sees what the last holder queued.
+	for _, locked := range []bool{false, true} {
+		if locked {
+			if err := lockVersion(ctx, tx, tenant, version, wait); err != nil {
+				return "", err
+			}
+		}
+		var recent int
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM sc_flow.email_outbox WHERE tenant_id=$1 AND kind='error' AND version_id=$2 AND created_at>$3", tenant, version, now.Add(-time.Hour)).Scan(&recent); err != nil {
+			return "", err
+		}
+		if recent >= mailPerHour {
+			return "capped", nil
+		}
 	}
 	if msg.Text, err = mailText(ctx, tx, tenant, fs, flow.OrgLocation(zone)); err != nil {
 		return "", err
@@ -120,6 +154,29 @@ func queueMail(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowF
 	_, err = tx.Exec(ctx, `INSERT INTO sc_flow.email_outbox(tenant_id,id,kind,message,recipients,definition_id,version_id,version_number,flow_name,due_at,created_at,updated_at)
  VALUES($1,$2,'error',$3,$4,$5,$6,$7,$8,$9,$9,$9)`, tenant, id, msg, len(to), definition, version, fs[0].Version, cleanText(fs[0].FlowName), now)
 	return "queued", err
+}
+
+// lockVersion serializes the emails of one flow version until tx ends. It
+// waits at most wait, which it reduces by the time taken, and leaves
+// lock_timeout as it was; on an error the caller's savepoint restores it.
+func lockVersion(ctx context.Context, tx pgx.Tx, tenant, version string, wait *time.Duration) error {
+	var before string
+	if err := tx.QueryRow(ctx, "SELECT current_setting('lock_timeout')").Scan(&before); err != nil {
+		return err
+	}
+	// 0 would mean no limit.
+	limit := fmt.Sprintf("%dms", max(wait.Milliseconds(), 1))
+	if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout',$1,true)", limit); err != nil {
+		return err
+	}
+	start := time.Now()
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1::text||' '||$2::text,71))", tenant, version)
+	*wait -= time.Since(start)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, "SELECT set_config('lock_timeout',$1,true)", before)
+	return err
 }
 
 // mailText is the plain-text body: the flow, then each failure.

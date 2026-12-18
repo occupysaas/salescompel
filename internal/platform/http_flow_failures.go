@@ -16,6 +16,8 @@ const (
 	flowErrorRecipientsMax = 20
 )
 
+var errNoLogEntry = problem(404, "NOT_FOUND", "Log entry not found")
+
 // flowFailureView is one entry of the flow run log. Values that an entry
 // doesn't have are "".
 type flowFailureView struct {
@@ -68,7 +70,20 @@ func serveFlowFailures(s *Store, p Principal, w http.ResponseWriter, r *http.Req
 	}
 	ctx := r.Context()
 	if len(rest) == 1 {
-		if !method(w, r, "DELETE") {
+		if !method(w, r, "GET", "DELETE") {
+			return
+		}
+		if r.Method == "GET" {
+			var entry flowFailureView
+			err := readOnlyFlowTx(ctx, s, p, func(tx pgx.Tx) (e error) {
+				entry, e = getFlowFailure(ctx, tx, p.Tenant, rest[0])
+				return e
+			})
+			if err != nil {
+				writeError(w, err)
+				return
+			}
+			writeJSON(w, 200, entry)
 			return
 		}
 		err := s.withinTx(ctx, p, pgx.TxOptions{}, func(sc *Store, p Principal) error {
@@ -100,6 +115,28 @@ func serveFlowFailures(s *Store, p Principal, w http.ResponseWriter, r *http.Req
 // storableText reports whether PostgreSQL can hold s, so whether any row can match it.
 func storableText(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
 
+// selectFlowFailures reads log entries as scanFlowFailure takes them.
+const selectFlowFailures = `SELECT f.id,f.flow_name,f.version_number,f.element,f.element_kind,f.code,f.message,f.source,coalesce(f.record_id,''),
+ f.run_as,coalesce(u.name,''),f.interview_guid,coalesce(f.email_status,''),f.failed_at
+ FROM sc_flow.interview_failures f LEFT JOIN sc_setup.users u ON (u.tenant_id,u.id)=(f.tenant_id,f.run_as)
+ WHERE f.tenant_id=$1 AND `
+
+func scanFlowFailure(row pgx.Row) (flowFailureView, error) {
+	var v flowFailureView
+	err := row.Scan(&v.ID, &v.Flow, &v.Version, &v.Element, &v.ElementKind, &v.Code, &v.Message, &v.Source, &v.RecordID,
+		&v.RunAs, &v.RunAsName, &v.InterviewGUID, &v.EmailStatus, &v.FailedAt)
+	v.FailedAt = v.FailedAt.UTC()
+	return v, err
+}
+
+func getFlowFailure(ctx context.Context, tx pgx.Tx, tenant, id string) (flowFailureView, error) {
+	v, err := scanFlowFailure(tx.QueryRow(ctx, selectFlowFailures+"f.id=$2", tenant, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return v, errNoLogEntry
+	}
+	return v, err
+}
+
 // listFlowFailures is one page of the log, newest first, after the entry
 // before. The flow filter matches the name an entry was logged with, which a
 // renamed flow keeps.
@@ -121,10 +158,7 @@ func listFlowFailures(ctx context.Context, tx pgx.Tx, tenant, flowName, before s
 	if !storableText(flowName) {
 		return page, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT f.id,f.flow_name,f.version_number,f.element,f.element_kind,f.code,f.message,f.source,coalesce(f.record_id,''),
- f.run_as,coalesce(u.name,''),f.interview_guid,coalesce(f.email_status,''),f.failed_at
- FROM sc_flow.interview_failures f LEFT JOIN sc_setup.users u ON (u.tenant_id,u.id)=(f.tenant_id,f.run_as)
- WHERE f.tenant_id=$1 AND ($2::text='' OR lower(f.flow_name)=lower($2))
+	rows, err := tx.Query(ctx, selectFlowFailures+`($2::text='' OR lower(f.flow_name)=lower($2))
  AND ($3::timestamptz IS NULL OR f.failed_at<=$3 AND (f.failed_at<$3 OR f.id>$4))
  ORDER BY f.failed_at DESC,f.id LIMIT $5`, tenant, flowName, after, before, flowFailuresPage+1)
 	if err != nil {
@@ -132,12 +166,10 @@ func listFlowFailures(ctx context.Context, tx pgx.Tx, tenant, flowName, before s
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var v flowFailureView
-		if err := rows.Scan(&v.ID, &v.Flow, &v.Version, &v.Element, &v.ElementKind, &v.Code, &v.Message, &v.Source, &v.RecordID,
-			&v.RunAs, &v.RunAsName, &v.InterviewGUID, &v.EmailStatus, &v.FailedAt); err != nil {
+		v, err := scanFlowFailure(rows)
+		if err != nil {
 			return page, err
 		}
-		v.FailedAt = v.FailedAt.UTC()
 		page.Items = append(page.Items, v)
 	}
 	if len(page.Items) > flowFailuresPage {
@@ -151,7 +183,7 @@ func deleteFlowFailure(ctx context.Context, tx pgx.Tx, tenant, id string) error 
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
 	}
-	return problem(404, "NOT_FOUND", "Log entry not found")
+	return errNoLogEntry
 }
 
 // serveFlowErrorEmail is candidate/flowErrorEmail: who gets flow error emails.
