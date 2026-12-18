@@ -128,3 +128,14 @@ func TestRunAfterSaveSelfUpdate(t *testing.T) {
 		})
 	}
 }
+
+func TestRunAfterSaveSelfUpdateNoChangeCharges(t *testing.T) {
+	f := recordProbe(t)
+	id, err := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "Stored"})
+	check(t, err)
+	g := afterGraph("Account", &flow.RecordOp{Op: "update", Object: "Account", Input: "$Record"})
+	ctx, a := f.tx.Automation(t.Context())
+	check(t, RunAfterSave(ctx, a, f.db, g, "NoChange#1", map[string]any{"Id": id, "Name": "Stored"}, nil, time.Now()))
+	// The whole DML budget (150 statements, 10000 rows) is still free.
+	check(t, a.Reserve(0, 150, 10000))
+}

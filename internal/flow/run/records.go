@@ -161,6 +161,9 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 				if selfUpdate {
 					id, _ = original["Id"].(string)
 					changedRecordFields(data, original, fields)
+					if len(data) == 0 {
+						continue // nothing changed: no DML, no charge
+					}
 				} else {
 					writable(op.Op, data, fields)
 				}
