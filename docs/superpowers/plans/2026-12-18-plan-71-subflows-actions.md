@@ -296,7 +296,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   - `--mail-workers`, default 1; 0 turns them off, and they don't start when email is off. Size `serve`'s worker result channel for a third pool.
   - Claim one row at a time with `FOR UPDATE SKIP LOCKED`, tenant by tenant with rotation and a panic guard, as `schedule.Worker` does. No transaction is open while sending. Each send is bounded to half the lease (default lease 2 minutes).
   - Marking a row requires still holding its lease.
-  - Success: state `sent`, `message` cleared. Failure: `attempts+1` and retry after 1, 5, 15 and 40 minutes; the fifth failure is `failed`.
+  - Success: state `sent`, `message` cleared. A final failure clears `message` too. Failure: `attempts+1` and retry after 1, 5, 15 and 40 minutes; the fifth failure is `failed`.
   - A failed `action` row adds a run log entry with source `email-delivery`, code `UNKNOWN_EXCEPTION` and message "The email could not be sent: " plus `mail.Category`. It queues no error email. A failed `error` row is only logged on the server.
   - An expired lease counts as an attempt and is sent again with the stored Message-ID.
   - `sent` rows older than 24 hours and `failed` rows older than 30 days are deleted, at most once an hour per tenant.
