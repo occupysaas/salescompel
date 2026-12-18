@@ -123,6 +123,38 @@ These change or confirm the design's decisions.
 - **Depth.** Not observed: the skip in D69-03a stops the chains the probes
   could build (4a). Plan 65's depth limit stands.
 
+## Built
+
+Active after-save flows run on every create and update path, including REST,
+Collections, Composite and Bulk API 2.0. Data loads and roll-up master saves
+skip them. Each matching flow runs one interview per record in trigger order
+(D68-02a). Its entry conditions and `$Record` use the stored row, including
+its Id, system fields and before-save changes. `$Record__Prior` is null on
+create and holds the pre-update row on update.
+
+Assignments change the interview copy. Update Records on `$Record` saves
+the named fields or, when none are named, the changed updateable fields.
+On a second save of the same Id in the transaction, validation, triggers,
+duplicate checks and roll-ups still run. Before-save flows and the later
+automation stages listed in D69-03a are skipped.
+
+Record elements run in system context without sharing. Each Get costs one
+query and each Create, Update or Delete costs one DML statement per chunk,
+save depth, flow version and element. Rows count on every execution.
+Charges reset with the counters, including retries and Composite subrequest
+chunks.
+
+A fault connector receives the row message with its help link. An unhandled
+row error keeps the element's code and uses the flow label and row message
+without the link. Other unhandled flow faults use
+`CANNOT_EXECUTE_FLOW_TRIGGER`. Limits keep their limit error and infrastructure
+errors pass through. With partial success, a failed row's writes roll back
+and successful rows keep theirs.
+
+The migration dry run marks an active flow as supported when it compiles
+against the target catalog. This also covers a FlowDefinition when its
+active version is in the deploy. Refused active flows get `flow-inactive`.
+
 ## Gaps
 
 | Id | Gap |
@@ -132,6 +164,8 @@ These change or confirm the design's decisions.
 | G69-03 | The error for an unhandled fault other than a record element or a limit is built from the observed shapes, not observed. |
 | G69-05 | Roll-ups are recalculated on a record's second save in a transaction, though S1 lists them among the stages Salesforce skips (G65-11). |
 | G69-04 | A Delete Records failure's message uses the verb `delete` by Plan 67's pattern; only `create` and `update` were observed. |
+| G69-06 | An Update Records on `$Record` that changes no field issues no save; Salesforce's behavior wasn't observed. |
+| G69-07 | All after-save flows on one save read one copy of the stored record, so a later flow's `$Record` doesn't show an earlier flow's self-update (its Get Records does); not observed. |
 
 ## Open questions
 

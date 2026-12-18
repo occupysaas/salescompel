@@ -11,6 +11,10 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 69 (after-save record-triggered flows, track G) is implemented and in
+review on `plan-69-after-save-flows` ([#117](https://github.com/occupysaas/salescompel/issues/117)).
+[Decisions and gaps](../compat/plan-69-after-save-flows.md).
+
 Plan 68 (before-save record-triggered flows, track G) merged on 2026-12-17
 ([#157](https://github.com/occupysaas/salescompel/pull/157), closing
 [#116](https://github.com/occupysaas/salescompel/issues/116)). Active fast
