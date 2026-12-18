@@ -444,7 +444,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | --- | --- | --- |
 | G32-01 | S3-compatible storage behind `bulkstore.Files` (maintainer follow-up) | a later plan |
 | G32-02 | The "Bulk Data Load Jobs" setup page in the web app | a later plan |
-| G32-03 | Assignment rules: an invalid `assignmentRuleId` is `400 INVALIDJOB` in Salesforce; SalesCompel accepts any value and ignores it | assignment rules in the product |
+| G32-03 | Assignment rules: an invalid `assignmentRuleId` is `400 INVALIDJOB` in Salesforce; SalesCompel accepts any value and ignores it. **Closed for Lead by [Plan 76](plan-76-lead-assignment-rules.md) (D76-10):** an ID that names no Lead rule of the tenant is now `400 INVALIDJOB` at job creation, and a valid one is applied to the rows of Lead `insert` and `upsert` jobs. Any non-blank `assignmentRuleId` on a job for another object is now refused with `400 INVALIDJOB` (D76-10). Other objects still have no assignment rules (G76-04) | done for Lead (Plan 76); Case rules with roadmap item 14 |
 | G32-04 | Narrowed by Plan 48: new jobs over the daily counts are refused (D48-25); what can still pass is G48-12 and G48-13 | see those rows |
 | G32-05 | An events publisher reading `sc_bulk.job_events` | an events plan |
 | G32-06 | Aborting a running job was not observed (jobs finished in seconds): the exact `numberRecords*`, the contents of the three result files and the time to reach `Aborted` are assumed | a job large enough to be caught `InProgress`; for example 200,000 rows |
@@ -524,7 +524,7 @@ deleted and sits in the deleted-fields list for 15 days.
 ## Follow-ups
 
 S3-compatible storage behind `bulkstore.Files` (G32-01), a bulk jobs setup page
-(G32-02), assignment rules (G32-03), limit enforcement (done in Plan 48), and an events
+(G32-02), assignment rules (G32-03, done for Lead in Plan 76), limit enforcement (done in Plan 48), and an events
 publisher reading `sc_bulk.job_events` (G32-05).
 
 ## Test evidence

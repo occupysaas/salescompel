@@ -99,6 +99,10 @@ var (
 	// updateRecord did before the save stages.
 	maskRecord = stagesMask(StagePrepare, StageValidate, StageSave, StageRollups)
 	maskHooked = stagesMask(StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups)
+
+	// The owner change of an assignment rule (D76-08): update triggers and
+	// hooks run again, then sharing, which drops manual shares on a transfer.
+	maskAssignmentResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageSharing)
 )
 
 type saveState struct {
@@ -114,6 +118,7 @@ type saveState struct {
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
+	resave                              bool // the owner resave of an assignment rule
 	formulaDefaulted                    bool // createDefaults evaluated the default formulas
 	rollup                              *rollupWrite
 	transfer                            func() error
@@ -194,6 +199,10 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		return s.rollup.finish(ctx, s.db, s.p)
 	case StageSharing:
 		err = s.share(ctx)
+	case StageAssignmentRules:
+		if err = s.assign(ctx); err == nil {
+			err = s.runSlots(ctx, st)
+		}
 	default:
 		err = s.runSlots(ctx, st)
 	}
@@ -220,7 +229,8 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
 		}
-		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") {
+		// The owner resave is part of the save that entered (D76-08).
+		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") && !s.resave {
 			u.entered(s.id)
 		}
 		if observe := observer(); observe != nil {

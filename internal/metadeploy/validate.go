@@ -132,7 +132,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
 					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
 				}
-				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {

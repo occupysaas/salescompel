@@ -11,13 +11,21 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
+([#162](https://github.com/occupysaas/salescompel/pull/162), closing
+[#124](https://github.com/occupysaas/salescompel/issues/124)).
+[Decisions and gaps](../compat/plan-76-lead-assignment-rules.md).
+
+Plan 70 (scheduled paths and schedule-triggered flows, track G) merged on
+2026-12-18 ([#161](https://github.com/occupysaas/salescompel/pull/161),
+closing [#118](https://github.com/occupysaas/salescompel/issues/118)).
+[Decisions and gaps](../compat/plan-70-scheduled-flows.md).
+
 Plan 69 (after-save record-triggered flows, track G) merged on 2026-12-18
 ([#160](https://github.com/occupysaas/salescompel/pull/160), closing
 [#117](https://github.com/occupysaas/salescompel/issues/117)). Active after-save
-flows run on every create and update path. Plan 70
-([#118](https://github.com/occupysaas/salescompel/issues/118), scheduled paths
-and schedule-triggered flows) is implemented and in review; the independent
-Plans 71, 86 and 87 are unblocked.
+flows run on every create and update path. The independent Plans 71, 86 and 87
+are unblocked.
 [Decisions and gaps](../compat/plan-69-after-save-flows.md).
 
 Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
@@ -122,6 +130,16 @@ merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
 and retrieve with numbered versions and show their real state in Setup →
 Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
 [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+
+Plan 76 (Lead assignment rules, independent in track H) is implemented on
+branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead
+rule that SalesCompel can run activates and sets the owner after the after
+triggers, on REST writes as `Sforce-Auto-Assign` says, on Bulk jobs with
+`assignmentRuleId` and from the app's Lead form checkbox; Setup →
+Assignment rules shows and switches the active rule. No plan in the Needs
+table needs it, so it frees nothing; it closes
+[#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
+[Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of

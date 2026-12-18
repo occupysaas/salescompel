@@ -36,8 +36,10 @@ const stateDeleted State = "Deleted"
 const DefaultAPIVersion = "65.0"
 
 // JobSpec is a job as a submitter asks for it. Empty options take the wire
-// defaults (COMMA, LF, CSV, DefaultAPIVersion). AssignmentRuleID is accepted
-// and ignored (G32-03). APIVersion is the request's version, as "65.0".
+// defaults (COMMA, LF, CSV, DefaultAPIVersion). AssignmentRuleID is
+// validated at creation and kept in the job's Options; it applies to the
+// rows of Lead insert and upsert jobs (D76-10). APIVersion is the request's
+// version, as "65.0".
 type JobSpec struct {
 	Kind                                      Kind
 	Object, Operation, ExternalIDField, Query string

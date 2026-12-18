@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AssignmentRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- Synthetic fixture: invented names and users only. -->
+    <assignmentRule>
+        <fullName>Inbound Routing</fullName>
+        <active>true</active>
+        <ruleEntry>
+            <assignedTo>rep1@example.com</assignedTo>
+            <assignedToType>User</assignedToType>
+            <booleanFilter>1 AND 2</booleanFilter>
+            <criteriaItems>
+                <field>Lead.LeadSource</field>
+                <operation>equals</operation>
+                <value>Web,Phone</value>
+            </criteriaItems>
+            <criteriaItems>
+                <field>Lead.Country</field>
+                <operation>equals</operation>
+                <value>US</value>
+            </criteriaItems>
+            <template>unfiled$public/Lead_Notice</template>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>rep2@example.com</assignedTo>
+            <overrideExistingTeams>false</overrideExistingTeams>
+        </ruleEntry>
+    </assignmentRule>
+    <assignmentRule>
+        <fullName>Fallback Routing</fullName>
+        <active>false</active>
+        <ruleEntry>
+            <assignedTo>rep3@example.com</assignedTo>
+            <formula>AND(ISPICKVAL(Status, &quot;Open&quot;), AnnualRevenue &gt; 1000)</formula>
+            <notifyCcRecipients>cc1@example.com</notifyCcRecipients>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>Synthetic_Queue</assignedTo>
+            <assignedToType>Queue</assignedToType>
+            <criteriaItems>
+                <field>Lead.Rating</field>
+                <operation>notEqual</operation>
+                <value></value>
+            </criteriaItems>
+        </ruleEntry>
+    </assignmentRule>
+</AssignmentRules>

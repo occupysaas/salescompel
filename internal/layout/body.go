@@ -6,6 +6,17 @@ type Body struct {
 	Detail  []Section     `json:"detailSections"`
 	Edit    []Section     `json:"editSections"`
 	Related []RelatedList `json:"relatedLists"`
+
+	// AssignmentCheckbox is the layout's assignment rule checkbox settings
+	// (Plan 76, D76-12); nil when the layout sets none.
+	AssignmentCheckbox *AssignmentCheckbox `json:"assignmentCheckbox,omitempty"`
+}
+
+// AssignmentCheckbox is a layout's showRunAssignmentRulesCheckbox (Show) and
+// runAssignmentRulesDefault (Default).
+type AssignmentCheckbox struct {
+	Show    bool `json:"show"`
+	Default bool `json:"default"`
 }
 type Section struct {
 	Heading    string     `json:"heading"`

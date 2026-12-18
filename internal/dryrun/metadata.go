@@ -100,6 +100,9 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 			continue
 		}
 		v.classify(c, hasData)
+		if cp.Type == "AssignmentRules" {
+			v.assignmentReasons(c, r.Files[cp.FileName], r.Catalog)
+		}
 		if cp.Type == "Flow" {
 			v.flowReasons(r.Files[cp.FileName])
 		}

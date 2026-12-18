@@ -11,6 +11,8 @@ export class ApiError extends Error {
   problems?: { message: string; line: number; col: number }[];
   /** Why the support check refused a flow version, from a candidate/flows activation's 409 FLOW_NOT_SUPPORTED body. */
   flowReport?: { supported: boolean; reasons: { element: string; name: string; code: string; message: string }[] };
+  /** Why the support check refused an assignment rule, from a candidate/assignmentRules activation's 409 ASSIGNMENT_RULE_NOT_SUPPORTED body. */
+  assignmentReport?: { runs: boolean; reasons: AssignmentReason[]; warnings: AssignmentReason[] };
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
     this.name = "ApiError";
@@ -20,6 +22,7 @@ export class ApiError extends Error {
     this.filterIndex = filterIndex;
   }
 }
+export interface AssignmentReason { rule: string; entry: number; code: string; message: string }
 function throttled(refusal: ThrottledError): ApiError {
   const error = new ApiError(429, "REQUEST_LIMIT_EXCEEDED");
   error.retryAfter = refusal.retryAfter;
@@ -78,13 +81,28 @@ export interface Description {
   fields: Field[];
 }
 export type RecordData = Record<string, unknown>;
+const autoAssign = "sforce-auto-assign";
+/**
+ * The caller's extra headers for a request, without Authorization (the session's token always wins).
+ * A write that doesn't name Sforce-Auto-Assign sends FALSE, so the app never runs a Lead assignment
+ * rule unless a form asks for it (D76-12); the REST default would be TRUE.
+ */
+function extraHeaders(method: string, headers: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) if (name.toLowerCase() !== "authorization") out[name] = value;
+  const read = method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
+  if (!read && !Object.keys(out).some(name => name.toLowerCase() === autoAssign)) out["Sforce-Auto-Assign"] = "FALSE";
+  return out;
+}
 export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<T> {
   try {
+    const extra = extraHeaders(method, headers);
     let token = await accessToken();
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetch(`/services/data/v65.0/${path}`, {
@@ -92,6 +110,7 @@ export async function api<T>(
         headers: {
           Authorization: `Bearer ${token}`,
           ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
+          ...extra,
         },
         body: data !== undefined ? serializeBody(data) : undefined,
       });
@@ -108,6 +127,7 @@ export async function api<T>(
         let reportMessage: string | undefined;
         let problems: ApiError['problems'];
         let flowReport: ApiError['flowReport'];
+        let assignmentReport: ApiError['assignmentReport'];
         try {
           const errors = await response.json();
           // Validation rule and formula field saves answer a formula error with {message, problems}.
@@ -120,6 +140,12 @@ export async function api<T>(
             code = errors.errorCode;
             if (typeof errors.message === 'string') reportMessage = errors.message;
             if (typeof errors.report?.supported === 'boolean' && Array.isArray(errors.report.reasons)) flowReport = errors.report;
+          }
+          // A refused assignment rule activation answers 409 with {errorCode, message, report}.
+          if (response.status === 409 && /^candidate\/assignmentRules(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.errorCode === 'string') {
+            code = errors.errorCode;
+            if (typeof errors.message === 'string') reportMessage = errors.message;
+            if (typeof errors.report?.runs === 'boolean' && Array.isArray(errors.report.reasons) && Array.isArray(errors.report.warnings)) assignmentReport = errors.report;
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
           if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
@@ -138,6 +164,7 @@ export async function api<T>(
         if (reportMessage) error.message = reportMessage;
         if (problems) error.problems = problems;
         if (flowReport) error.flowReport = flowReport;
+        if (assignmentReport) error.assignmentReport = assignmentReport;
         throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;

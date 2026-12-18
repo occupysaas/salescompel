@@ -1021,3 +1021,9 @@ sources:
     version: Public mutable SOAP API guide read 2026-12-11 in a browser session
     claim: "CIRCULAR_DEPENDENCY is a status code for a circular dependency between records; independently summarized"
     extraction: documentation-reviewed
+  - id: plan76-assignmentrule-object
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-assignmentrule.html
+    accessedAt: 2026-12-17
+    version: Public mutable Object Reference read 2026-12-17 in a browser session (S4 in docs/compat/plan-76-lead-assignment-rules.md)
+    claim: "AssignmentRule is a read-only object (describe, query, retrieve) with Active, Name and SobjectType; independently summarized"
+    extraction: documentation-reviewed
