@@ -11,6 +11,8 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
+
 Plan 68 (before-save record-triggered flows, track G) merged on 2026-12-17
 ([#157](https://github.com/occupysaas/salescompel/pull/157), closing
 [#116](https://github.com/occupysaas/salescompel/issues/116)). Active fast
@@ -170,7 +172,7 @@ except for items marked *independent*.
 | D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export → Plan 83 Delta extraction → Plan 84 Delta load → Plan 85 Cutover rehearsal; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
 | F — Formulas | Plan 60 Formula engine → Plan 64 Default values, globals and remaining functions; Plans 61 Formula fields, 62 Validation rules and 63 Roll-up summary fields (independent) | `internal/formula`, field reads, write-path validation, roll-ups |
-| G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage and 71 Subflows and actions (independent) | the save pipeline in `internal/records`, `internal/flow` |
+| G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage, 71 Subflows and actions, 86 Flow custom errors and 87 Delete-triggered flows (independent) | the save pipeline in `internal/records`, `internal/flow` |
 | H — Other automation (each item independent) | Plan 72 Screen flows; Plan 73 Workflow Rules; Plan 74 Process Builder; Plan 75 Approval processes; Plan 76 Lead assignment rules; Plan 77 Duplicate and matching rules | varies; see each brief |
 | O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
@@ -232,6 +234,8 @@ except for items marked *independent*.
 | 83 Delta extraction | D | 47 | [brief](plan-83-delta-extraction.md) | [#145](https://github.com/occupysaas/salescompel/issues/145) |
 | 84 Delta load | D | 46, 83 | [brief](plan-84-delta-load.md) | [#146](https://github.com/occupysaas/salescompel/issues/146) |
 | 85 Cutover rehearsal | D | 84 | [brief](plan-85-cutover-rehearsal.md) | [#147](https://github.com/occupysaas/salescompel/issues/147) |
+| 86 Custom Error elements in record-triggered flows | G (independent) | 69 | [brief](plan-86-flow-custom-errors.md) | [#158](https://github.com/occupysaas/salescompel/issues/158) |
+| 87 Delete-triggered flows | G (independent) | 69 | [brief](plan-87-delete-triggered-flows.md) | [#159](https://github.com/occupysaas/salescompel/issues/159) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
@@ -275,7 +279,7 @@ An item is **free** when all of these hold:
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
 Independent items (Plans 31, 51 and 56, every track C, H and O item, Plans
-61, 62, 63, 66 and 71, and Plan 47) ignore the track
+61, 62, 63, 66, 71, 86 and 87, and Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 
