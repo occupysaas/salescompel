@@ -72,7 +72,7 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	if err != nil {
 		return dryrun.Report{}, err
 	}
-	view := dryrun.ClassifyMetadata(check, code, namespace, recordsExist(in))
+	view := dryrun.ClassifyMetadataIn(&snap, check, code, namespace, recordsExist(in))
 	target := dryrun.Target{Catalog: snap, Meta: view}
 	if err := target.EvaluateRules(ctx, tx, in, o.Now); err != nil {
 		return dryrun.Report{}, err
