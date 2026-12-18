@@ -1,8 +1,13 @@
 <script setup lang="ts">
 // Who gets the emails about failed flows, and the modal that changes it: the last modifier or a list of addresses.
-import { computed, ref, useId } from 'vue';
+// The modal's address is the page's own query (errorEmail=edit), as the list view editor's is.
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { t } from '../i18n';
+import { onSessionEnded } from '../session.ts';
+import { go, layers, pageRoute } from '../app/route-modal.ts';
 import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
+import { usePageUpdate } from '../app/page-update.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
@@ -14,15 +19,35 @@ const opened = ref(false), toList = ref(false), addresses = ref('');
 const stored = computed(() => props.state.recipients ?? []);
 const dirty = computed(() => opened.value && (toList.value !== stored.value.length > 0 || addresses.value !== stored.value.join('\n')));
 const ready = computed(() => !toList.value || parseRecipients(addresses.value).length > 0);
+const route = useRoute(), router = useRouter();
+const updatePage = usePageUpdate();
+// The page's own route, even while a detail modal is open over it.
+const page = computed(() => (layers.value ? pageRoute.value : route));
+const editing = computed(() => page.value.query.errorEmail === 'edit');
+// Opens once the setting has loaded, so a reload or a direct link starts from the stored choice.
+function follow() {
+  if (editing.value && props.state.recipients && !opened.value) open();
+  else if (!editing.value && opened.value) { opened.value = false; modal.value?.close(); }
+}
+onMounted(follow);
+watch([editing, () => props.state.recipients], follow, { flush: 'post' });
 function open() {
   toList.value = stored.value.length > 0; addresses.value = stored.value.join('\n');
   props.state.saveError = ''; opened.value = true;
   modal.value?.open();
+  void updatePage();
 }
-function close() { opened.value = false; modal.value?.close(); }
-useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? true, dirty: () => dirty.value, close: async () => close() });
+const change = () => router.push({ path: page.value.path, query: { ...page.value.query, errorEmail: 'edit' } });
+async function close() {
+  if (!editing.value) return;
+  const { errorEmail: _, ...query } = page.value.query;
+  await go(router.resolve({ path: page.value.path, query }).fullPath);
+}
+const ended = ref(false);
+onBeforeUnmount(onSessionEnded(() => { ended.value = true; }));
+const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? true, dirty: () => dirty.value, close, skip: () => ended.value });
 async function save() {
-  if (ready.value && await props.state.saveRecipients(toList.value ? parseRecipients(addresses.value) : [])) close();
+  if (ready.value && await props.state.saveRecipients(toList.value ? parseRecipients(addresses.value) : [])) await discard();
 }
 </script>
 <template>
@@ -32,8 +57,8 @@ async function save() {
       <button type="button" @click="state.loadRecipients()">{{ t('app.retry') }}</button></p>
     <p v-else-if="state.recipients">{{ t('setup.flowFailures.emailsTo') }}{{ ' ' }}<template v-if="!state.recipients.length">{{ t('setup.flowFailures.lastModifier') }}</template><template
       v-for="(address, i) in state.recipients" :key="address"><template v-if="i">{{ ', ' }}</template><bdi dir="ltr">{{ address }}</bdi></template>{{ ' ' }}
-      <button type="button" @click="open">{{ t('setup.flowFailures.change') }}</button></p>
-    <AppModal ref="modal" :title="t('setup.flowFailures.recipientsTitle')" :busy="state.saving" :dirty="dirty" :error="state.saveError" @close="close">
+      <button type="button" @click="change">{{ t('setup.flowFailures.change') }}</button></p>
+    <AppModal ref="modal" :title="t('setup.flowFailures.recipientsTitle')" :busy="state.saving" :dirty="dirty" :error="state.saveError" @close="closed">
       <form :id="`${id}-form`" @submit.prevent="save">
         <fieldset :disabled="state.saving">
           <legend>{{ t('setup.flowFailures.recipientsWho') }}</legend>
@@ -47,7 +72,7 @@ async function save() {
         </fieldset>
       </form>
       <template #footer>
-        <button type="button" :disabled="state.saving" @click="close">{{ t('action.cancel') }}</button>
+        <button type="button" :disabled="state.saving" @click="discard">{{ t('action.cancel') }}</button>
         <button type="submit" class="p-primary" :form="`${id}-form`" :disabled="state.saving || !ready">{{ t('action.save') }}</button>
       </template>
     </AppModal>

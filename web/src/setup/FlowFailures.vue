@@ -22,7 +22,9 @@ onModalClosed(() => { void state.load(undefined, true); });
 onBeforeUnmount(() => { if (props.state) state.cancel(); else releaseFlowFailures(); });
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
 const time = (entry: FlowFailure) => failureTime(entry.failedAt, locale.value);
-const names = (entry: FlowFailure | null) => ({ flow: entry?.flow ?? '', time: entry ? time(entry) : '' });
+// Isolated from the sentence around them (U+2068, U+2069), so right-to-left languages read in order.
+const isolate = (value: string) => `\u2068${value}\u2069`;
+const names = (entry: FlowFailure | null) => ({ flow: isolate(entry?.flow ?? ''), time: isolate(entry ? time(entry) : '') });
 const choose = (event: Event) => {
   const flow = (event.target as HTMLSelectElement).value;
   return router.push({ path: '/setup/flow-failures', query: flow ? { flow } : {} });

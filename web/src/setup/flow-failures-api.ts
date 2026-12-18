@@ -36,6 +36,8 @@ export const flowFailuresApi = (request: Request = api) => ({
     const query = new URLSearchParams({ ...(flow ? { flow } : {}), ...(before ? { before } : {}) }).toString();
     return request(query ? `${base}?${query}` : base) as Promise<FlowFailurePage>;
   },
+  /** One entry; 404 when it is gone. */
+  get: (id: string) => request(`${base}/${encodeURIComponent(id)}`) as Promise<FlowFailure>,
   remove: async (id: string) => { await request(`${base}/${encodeURIComponent(id)}`, 'DELETE'); },
   /** An empty list means the user who last modified the flow. */
   recipients: async () => recipientsOf(await request(errorEmail)),

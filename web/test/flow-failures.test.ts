@@ -10,25 +10,9 @@ import { ApiError } from '../src/api.ts';
 import { bootstrap, endSession } from '../src/session.ts';
 import { appRoutes } from '../src/app/routes.ts';
 import { fallbackLayers, isModal, type RouteLike } from '../src/app/modal-layers.ts';
-import { EMAIL_STATUSES, SOURCES, flowFailuresApi, type FlowFailure, type FlowFailuresApi } from '../src/setup/flow-failures-api.ts';
-import { FlowFailuresState, acquireFlowFailures, emailStatusKey, parseRecipients, releaseFlowFailures, sourceKey } from '../src/setup/flow-failures.ts';
-import { mountSfc, startServer, type FakeElement } from './support/sfc-renderer.ts';
-
-const t = (key: string) => key;
-const entry = (id: string, over: Partial<FlowFailure> = {}): FlowFailure => ({
-  id, flow: 'Case_Notify', version: 3, element: 'Call_Child > Send_Mail', elementKind: 'actionCalls', code: 'INVALID_INPUT', message: '0 recipients',
-  source: 'after-save', recordId: '500000000000001AAA', runAs: '005000000000001AAA', runAsName: 'Ada', interviewGuid: 'guid-1', emailStatus: 'queued', failedAt: '2026-12-18T11:30:00Z', ...over });
-const page = (ids: string[], more = false) => ({ items: ids.map(id => entry(id)), more });
-const flows = [{ apiName: 'Case_Notify', label: 'Case notify' }, { apiName: 'Intake', label: 'Intake' }];
-function fakeApi(over: Partial<FlowFailuresApi> = {}): FlowFailuresApi {
-  return { list: async () => page(['a', 'b']), remove: async () => {}, recipients: async () => [], setRecipients: async list => list, ...over };
-}
-const make = (over: Partial<FlowFailuresApi> = {}, listFlows: () => Promise<unknown> = async () => flows) => Vue.reactive(new FlowFailuresState(t, fakeApi(over), { list: listFlows } as never)) as FlowFailuresState;
-function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
-const refusal = (status: number, code: string, message: string) => Object.assign(new ApiError(status, code), { message });
-const settle = async () => { await new Promise(r => setImmediate(r)); await Vue.nextTick(); };
-const ids = (state: FlowFailuresState) => state.items.map(i => i.id);
-const routerAt = async (path: string) => { const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] }); await router.push(path); return router; };
+import { EMAIL_STATUSES, SOURCES, flowFailuresApi, type FlowFailure } from '../src/setup/flow-failures-api.ts';
+import { FlowFailureState, FlowFailuresState, acquireFlowFailures, emailStatusKey, parseRecipients, releaseFlowFailures, sourceKey } from '../src/setup/flow-failures.ts';
+import { t, entry, page, flows, make, deferred, refusal, settle, ids, routerAt } from './support/flow-failures.ts';
 
 async function withServer(run: (load: (path: string) => Promise<any>, render: (c: unknown, props: Record<string, unknown>) => Promise<string>) => Promise<void>) {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
@@ -46,13 +30,14 @@ const text = (html: string) => stripMarkup(html).replace(/&#39;/g, "'").replace(
 test('the failed interviews client builds its requests', async () => {
   const seen: unknown[] = [];
   const api = flowFailuresApi(async (path, method = 'GET', data) => { seen.push([method, path, data]); return path.endsWith('Email') ? { recipients: ['a'] } : { items: [], more: false }; });
-  await api.list(); await api.list('My Flow/x', 'id 1'); await api.remove('a/b');
+  await api.list(); await api.list('My Flow/x', 'id 1'); await api.remove('a/b'); await api.get('a/b');
   assert.deepEqual(await api.recipients(), ['a']);
   assert.deepEqual(await api.setRecipients([]), ['a']);
   assert.deepEqual(seen, [
     ['GET', 'candidate/flowFailures', undefined],
     ['GET', 'candidate/flowFailures?flow=My+Flow%2Fx&before=id+1', undefined],
     ['DELETE', 'candidate/flowFailures/a%2Fb', undefined],
+    ['GET', 'candidate/flowFailures/a%2Fb', undefined],
     ['GET', 'candidate/flowErrorEmail', undefined],
     ['PUT', 'candidate/flowErrorEmail', { recipients: [] }],
   ]);
@@ -73,7 +58,7 @@ test('failed interviews load, page after the last entry and filter by flow', asy
   assert.deepEqual(calls, [['', ''], ['', 'b'], ['Intake', '']]);
 });
 
-test('a refresh keeps the rows on screen and reloads as many as were shown', async () => {
+test('a refresh keeps the rows on screen and reloads to the end of the log when the last one is gone', async () => {
   let second = page(['c']);
   const state = make({ list: async (_flow = '', before = '') => before ? second : page(['a', 'b'], true) });
   await state.load('Intake'); await state.more();
@@ -82,6 +67,47 @@ test('a refresh keeps the rows on screen and reloads as many as were shown', asy
   assert.deepEqual(ids(state), ['a', 'b', 'c']);
   await refreshing;
   assert.deepEqual([ids(state), state.flow], [['a', 'b', 'd'], 'Intake']);
+});
+
+test('a refresh reaches the last row shown even when new failures pushed it down', async () => {
+  const log = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const state = make({ list: async (_flow = '', before = '') => { const at = before ? log.indexOf(before) + 1 : 0; return page(log.slice(at, at + 2), at + 2 < log.length); } });
+  await state.load(); await state.more();
+  assert.deepEqual(ids(state), ['a', 'b', 'c', 'd']);
+  log.unshift('new1');
+  await state.load(undefined, true);
+  assert.deepEqual([ids(state), state.hasMore], [['new1', 'a', 'b', 'c', 'd', 'e'], true], 'it stops at the page that holds the last row');
+});
+
+test('a refresh stops at the first older entry when the last row is gone', async () => {
+  const at = (id: string, minute: number) => entry(id, { failedAt: `2026-12-18T11:${String(minute).padStart(2, '0')}:00Z` });
+  let log = [at('a', 50), at('b', 40), at('c', 30), at('d', 20), at('e', 10), at('f', 5)], calls = 0;
+  const state = make({ list: async (_flow = '', before = '') => { calls++; const from = before ? log.findIndex(e => e.id === before) + 1 : 0; return { items: log.slice(from, from + 1), more: from + 1 < log.length }; } });
+  await state.load(); await state.more();
+  log = log.filter(e => e.id !== 'b'); calls = 0;
+  await state.load(undefined, true);
+  assert.deepEqual([ids(state), state.hasMore, calls], [['a', 'c'], true, 2]);
+});
+
+test('an entry the list does not hold is fetched; only a 404 is not found', async () => {
+  const asked: string[] = [];
+  const state = (get: (id: string) => Promise<FlowFailure>) => new FlowFailureState(t, { get: id => { asked.push(id); return get(id); } });
+  const held = state(async id => entry(id));
+  await held.load('a', entry('a'));
+  assert.deepEqual([held.entry?.id, asked], ['a', []]);
+  await held.load('b');
+  assert.deepEqual([held.entry?.id, held.loading, asked], ['b', false, ['b']]);
+  const gone = state(async () => { throw refusal(404, 'NOT_FOUND', 'Log entry not found'); });
+  await gone.load('x');
+  assert.deepEqual([gone.entry, gone.notFound, gone.error, gone.loading], [null, true, '', false]);
+  const denied = state(async () => { throw new ApiError(403, 'X'); });
+  await denied.load('x');
+  assert.deepEqual([denied.entry, denied.notFound, denied.error], [null, false, 'setup.flows.noAccess']);
+  const late = deferred<FlowFailure>();
+  const stale = state(id => id === 'old' ? late.promise : Promise.resolve(entry(id)));
+  const old = stale.load('old'); await stale.load('new');
+  late.resolve(entry('old')); await old;
+  assert.equal(stale.entry?.id, 'new');
 });
 
 test('a stale page of failed interviews is ignored', async () => {
@@ -192,6 +218,11 @@ test('each email status and source has a label in every catalog', async () => {
     const catalog = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
     for (const key of [...EMAIL_STATUSES.map(emailStatusKey), ...SOURCES.map(sourceKey)]) assert.ok(catalog[key], `${code}: ${key}`);
   }
+  const named: Record<string, string[]> = { en_US: ['Source', 'Time'], de: ['Quelle', 'Zeit'], fr: ['Source', 'Date et heure'], pt_BR: ['Origem', 'Data e hora'], iw: ['מקור', 'תאריך ושעה'] };
+  for (const [code, words] of Object.entries(named)) {
+    const catalog = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
+    assert.deepEqual([catalog['setup.flowFailures.sourceLabel'], catalog['setup.flowFailures.time']], words, code);
+  }
   const spec = await readFile(new URL('../../api/candidate-openapi.yaml', import.meta.url), 'utf8');
   const schema = spec.slice(spec.indexOf('\n    CandidateFlowFailure:'), spec.indexOf('\n    CandidateFlowErrorEmail:'));
   const enums = [...schema.matchAll(/enum: \[([^\]]*)\]/g)].map(m => m[1]!.split(',').map(v => v.trim().replace(/^"|"$/g, '')));
@@ -230,6 +261,7 @@ test('the failed interviews page shows rows, the filter, the recipients and mess
     assert.deepEqual(rows, [[when, 'Case_Notify', 'Call_Child > Send_Mail', 'Bad <b>bold</b>', 'Delete'], [when, 'Case_Notify', 'The flow didn’t start', 'INVALID_INPUT', 'Delete']]);
     assert.doesNotMatch(html, /<b>/);
     assert.match(html, /href="[^"]*\/setup\/flow-failures\/a"/);
+    for (const name of [/aria-label="Failed interview of \u2068Case_Notify\u2069, \u2068[^"\u2069]+\u2069"/, /aria-label="Delete failed interview of \u2068Case_Notify\u2069, \u2068[^"\u2069]+\u2069"/]) assert.match(html, name);
     assert.match(text(html), /Error emails go to: the user who last deployed the flow Change/);
     assert.match(text(html), /All flows Case_Notify Intake Gone/);
     assert.match(html, /data-load-more[^>]*>Show more</);
@@ -262,106 +294,18 @@ test('the failed interview detail shows every field, or the not-found message', 
     assert.match(html, /<dialog\b[^>]*class="sc-modal full"/);
     assert.doesNotMatch(html, /<b>/);
     const shown = text(html);
-    for (const value of ['Case_Notify', 'Version 3', 'Call_Child > Send_Mail', 'actionCalls', 'INVALID_INPUT', 'Bad <b>bold</b>', 'Record saved, after the save', '500000000000001AAA', 'Ada', '005000000000001AAA', 'guid-1', 'Not sent: this flow version reached its hourly limit of error emails'])
+    for (const value of ['Case_Notify', 'Version 3', 'Call_Child > Send_Mail', 'actionCalls', 'INVALID_INPUT', 'Bad <b>bold</b>', 'Source After a record is saved', '500000000000001AAA', 'Ada', '005000000000001AAA', 'guid-1', 'Not sent: this flow version reached its hourly limit of error emails'])
       assert.ok(shown.includes(value), `${value} in ${shown}`);
     assert.match(text(await render(Detail, { id: 'b', state })), /Error email No error email was queued/);
-    const missing = await render(Detail, { id: 'zzz', state });
+    const detail = async (get: () => Promise<FlowFailure>) => { const one = new FlowFailureState(t, { get }); await one.load('zzz'); return render(Detail, { id: 'zzz', state, detail: one }); };
+    const missing = await detail(async () => { throw new ApiError(404, 'NOT_FOUND'); });
     assert.match(text(missing), /Page not found/);
     assert.doesNotMatch(missing, /INVALID_INPUT/);
-    const waiting = make({ list: () => new Promise(() => {}) });
-    void waiting.load();
-    const busy = await render(Detail, { id: 'a', state: waiting });
+    const waiting = new FlowFailureState(t, { get: () => new Promise(() => {}) });
+    void waiting.load('zzz');
+    const busy = await render(Detail, { id: 'zzz', state, detail: waiting });
     assert.match(busy, /aria-busy="true"/); assert.match(busy, /aria-label="Loading…"/); assert.doesNotMatch(busy, /Page not found/);
-    const failed = make({ list: async () => { throw new ApiError(403, 'X'); } });
-    await failed.load();
-    const error = await render(Detail, { id: 'a', state: failed });
-    assert.match(error, /role="alert"/); assert.doesNotMatch(error, /Page not found/);
+    const error = await detail(async () => { throw new ApiError(403, 'X'); });
+    assert.match(error, /role="alert"/); assert.match(error, />Try again</); assert.doesNotMatch(error, /Page not found/);
   });
-});
-
-const label = (el: FakeElement): string => el.text || el.children.map(label).join('');
-const button = (root: FakeElement, name: string) => root.find('button').find(b => label(b) === name)!;
-async function mountPage(ctx: Parameters<typeof mountSfc>[2], state: FlowFailuresState) {
-  const router = await routerAt('/setup/flow-failures');
-  return { router, ...await mountSfc('/src/setup/FlowFailures.vue', { flow: '', state }, ctx, await startServer(ctx), app => { app.use(router); }) };
-}
-
-test('a detail opened by its link loads the list first', async ctx => {
-  const calls: string[] = [];
-  const state = make({ list: async (flow = '') => { calls.push(flow); return page(['a']); } });
-  const router = await routerAt('/setup/flow-failures/a');
-  const { root } = await mountSfc('/src/setup/FlowFailureDetail.vue', { id: 'a', state }, ctx, await startServer(ctx), app => { app.use(router); });
-  await settle();
-  assert.deepEqual(calls, ['']);
-  assert.ok(label(root).includes('0 recipients'));
-});
-
-test('the recipients form sends [] for the last modifier and the typed addresses for a list', async ctx => {
-  const sent: string[][] = [];
-  let refuse = false;
-  const state = make({ recipients: async () => ['a@example.com'], setRecipients: async list => { sent.push(list); if (refuse) throw refusal(400, 'INVALID_INPUT', 'Refused address'); return list; } });
-  await Promise.all([state.load(), state.loadRecipients()]);
-  const { root } = await mountPage(ctx, state);
-  const dialog = root.find('dialog').find(d => d.find('form').length)!;
-  const open = async () => { button(root, 'setup.flowFailures.change').props.onClick(); await Vue.nextTick(); };
-  const submit = async () => { await dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} }); await Vue.nextTick(); };
-  const radios = () => dialog.find('input'), typed = () => dialog.find('textarea')[0]!;
-  await open();
-  assert.equal(dialog.open, true);
-  assert.deepEqual(radios().map(r => r.props.checked), [false, true], 'the form starts from the stored choice');
-  assert.equal(typed().props.value, 'a@example.com');
-  radios()[0]!.props.onChange(); await Vue.nextTick();
-  await submit();
-  assert.deepEqual([sent, dialog.open, state.recipients], [[[]], false, []]);
-  await open();
-  radios()[1]!.props.onChange(); await Vue.nextTick();
-  assert.equal(button(dialog, 'action.save').props.disabled, true, 'a list needs an address');
-  await submit();
-  assert.equal(sent.length, 1);
-  typed().props.onInput({ target: { value: ' b@example.com \n\n c@example.com' } }); await Vue.nextTick();
-  refuse = true; await submit();
-  assert.equal(dialog.open, true, 'a refusal keeps the form open');
-  assert.ok(dialog.find('p').some(p => p.props.role === 'alert' && label(p) === 'Refused address'));
-  assert.equal(typed().props.value, ' b@example.com \n\n c@example.com');
-  refuse = false; await submit();
-  assert.deepEqual([sent.at(-1), dialog.open], [['b@example.com', 'c@example.com'], false]);
-});
-
-test('closing the changed recipients form with the X asks first; Cancel does not', async ctx => {
-  const state = make();
-  await Promise.all([state.load(), state.loadRecipients()]);
-  const { root } = await mountPage(ctx, state);
-  const dialogs = root.find('dialog'), at = dialogs.findIndex(d => d.find('form').length), dialog = dialogs[at]!, leave = dialogs[at + 1]!;
-  button(root, 'setup.flowFailures.change').props.onClick(); await Vue.nextTick();
-  dialog.find('input')[1]!.props.onChange(); await Vue.nextTick();
-  dialog.find('button').find(b => b.props['aria-label'] === 'action.close')!.props.onClick(); await Vue.nextTick();
-  assert.deepEqual([dialog.open, leave.open], [true, true]);
-  await leave.find('button')[1]!.props.onClick(); await Vue.nextTick();
-  assert.equal(dialog.open, true, 'Keep editing keeps the form');
-  button(dialog, 'action.cancel').props.onClick(); await Vue.nextTick();
-  assert.deepEqual([dialog.open, leave.open], [false, false]);
-});
-
-test('deleting a failed interview from the page confirms first, with the focus on Cancel', async ctx => {
-  const removed: string[] = [];
-  const state = make({ remove: async id => { removed.push(id); } });
-  await state.load();
-  const { root, focused } = await mountPage(ctx, state);
-  button(root, 'setup.delete').props.onClick(); await Vue.nextTick();
-  const confirm = root.find('dialog').find(d => d.open)!;
-  assert.equal(focused(), button(confirm, 'action.cancel'));
-  assert.deepEqual(removed, []);
-  await button(confirm, 'setup.delete').props.onClick(); await Vue.nextTick();
-  assert.deepEqual([removed, confirm.open, ids(state)], [['a'], false, ['b']]);
-});
-
-test('choosing a flow changes the address', async ctx => {
-  const state = make();
-  await Promise.all([state.load(), state.loadFlows()]);
-  const { root, router } = await mountPage(ctx, state);
-  const choose = (value: string) => root.find('select')[0]!.props.onChange({ target: { value } });
-  await choose('Intake');
-  assert.equal(router.currentRoute.value.fullPath, '/setup/flow-failures?flow=Intake');
-  await choose('');
-  assert.equal(router.currentRoute.value.fullPath, '/setup/flow-failures');
 });

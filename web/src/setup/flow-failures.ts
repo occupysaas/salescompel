@@ -1,6 +1,7 @@
 // State for Setup → Failed flow interviews: the run log, its flow filter and who gets the error emails.
 // Every message here is plain text: the components render it with {{ }}, never as HTML.
 import { reactive } from 'vue';
+import { ApiError } from '../api.ts';
 import { flowFailure } from './flow-state.ts';
 import { flowsApi, type FlowsApi } from './flows-api.ts';
 import { flowFailuresApi, type FlowFailure, type FlowFailuresApi } from './flow-failures-api.ts';
@@ -18,8 +19,6 @@ export function failureTime(value: string, locale: string): string {
 
 export class FlowFailuresState {
   flow = ''; items: FlowFailure[] = []; hasMore = false;
-  /** Whether a load has finished, so an entry that isn't in items doesn't exist here. */
-  loaded = false;
   loading = false; error = ''; deleting = false; deleteError = '';
   flows: string[] = []; flowsLoading = false; flowsError = '';
   /** Who gets the error emails: [] is the user who last modified the flow, null is not loaded. */
@@ -31,31 +30,33 @@ export class FlowFailuresState {
   constructor(t: Translate, api: FlowFailuresApi = flowFailuresApi(), flowList: Pick<FlowsApi, 'list'> = flowsApi()) { this.t = t; this.api = api; this.flowList = flowList; }
   cancel(): void { this.version++; }
 
-  /** The first page. refresh keeps the rows on screen meanwhile and reloads as many as they are. */
+  /** The first page. refresh keeps the rows on screen meanwhile and reloads until the last of them, or the log's end. */
   async load(flow = this.flow, refresh = false): Promise<void> {
-    const shown = refresh ? this.items.length : 0;
+    const last = refresh ? this.items.at(-1) : undefined;
     this.flow = flow;
-    if (!refresh) { this.items = []; this.hasMore = false; this.loaded = false; }
-    await this.fetch([], shown);
+    if (!refresh) { this.items = []; this.hasMore = false; }
+    await this.fetch([], last);
   }
   /** The page after the last entry still shown. */
   async more(): Promise<void> {
-    if (this.hasMore && !this.loading) await this.fetch(this.items, 0);
+    if (this.hasMore && !this.loading) await this.fetch(this.items);
   }
-  private async fetch(items: FlowFailure[], atLeast: number): Promise<void> {
+  private async fetch(items: FlowFailure[], until?: FlowFailure): Promise<void> {
     const version = ++this.version;
     this.loading = true; this.error = '';
     try {
-      let more: boolean;
+      let more: boolean, reached = !until;
       do {
         const page = await this.api.list(this.flow, items.at(-1)?.id);
         if (version !== this.version) return;
         // A row deleted meanwhile must neither return nor be the one the next page follows.
         items = [...items, ...page.items].filter(i => !this.removed.has(i.id));
+        // An older entry means that the row is gone: another admin deleted it.
+        reached ||= page.items.some(i => i.id === until!.id || Date.parse(i.failedAt) < Date.parse(until!.failedAt));
         more = page.more && page.items.length > 0;
-      } while (more && items.length < atLeast);
+      } while (more && !reached);
       this.items = items;
-      this.hasMore = more; this.loaded = true;
+      this.hasMore = more;
     } catch (e) {
       // Never leave old rows next to an error.
       if (version === this.version) { this.items = []; this.hasMore = false; this.error = flowFailure(e, this.t); }
@@ -98,6 +99,28 @@ export class FlowFailuresState {
     try { this.recipients = await this.api.setRecipients(list); return true; }
     catch (e) { this.saveError = flowFailure(e, this.t); return false; }
     finally { this.saving = false; }
+  }
+}
+
+/** The entry a detail shows: the one the list holds, else fetched by its id. */
+export class FlowFailureState {
+  entry: FlowFailure | null = null; loading = false; error = ''; notFound = false;
+  private version = 0;
+  private t: Translate; private api: Pick<FlowFailuresApi, 'get'>;
+  constructor(t: Translate, api: Pick<FlowFailuresApi, 'get'> = flowFailuresApi()) { this.t = t; this.api = api; }
+  cancel(): void { this.version++; }
+  async load(id: string, held?: FlowFailure): Promise<void> {
+    const version = ++this.version;
+    Object.assign(this, { entry: held ?? null, loading: !held, error: '', notFound: false });
+    if (held) return;
+    try {
+      const entry = await this.api.get(id);
+      if (version === this.version) this.entry = entry;
+    } catch (e) {
+      if (version !== this.version) return;
+      if (e instanceof ApiError && e.status === 404) this.notFound = true;
+      else this.error = flowFailure(e, this.t);
+    } finally { if (version === this.version) this.loading = false; }
   }
 }
 

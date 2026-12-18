@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One failed flow interview: a full-page modal over the list (docs/ui-ux.md). It shows the entry the list
-// holds; opened directly by its link, it waits for the list. It closes from its X, Escape or the footer's Close.
+// holds, or fetches it when the list doesn't hold it, as when opened directly by its link. It closes from its X, Escape or the footer's Close.
 import { computed, onBeforeUnmount, reactive, watch } from 'vue';
 import { t, language, languages } from '../i18n';
 import { useRouteModal } from '../app/route-modal.ts';
@@ -8,22 +8,26 @@ import { usePageUpdate } from '../app/page-update.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
-import { FlowFailuresState, acquireFlowFailures, emailStatusKey, failureTime, releaseFlowFailures, sourceKey } from './flow-failures.ts';
-const props = defineProps<{ id: string; state?: FlowFailuresState }>();
-const state = props.state ? reactive(props.state) as FlowFailuresState : acquireFlowFailures(t);
+import { FlowFailureState, FlowFailuresState, acquireFlowFailures, emailStatusKey, failureTime, releaseFlowFailures, sourceKey } from './flow-failures.ts';
+const props = defineProps<{ id: string; state?: FlowFailuresState; detail?: FlowFailureState }>();
+const list = props.state ?? acquireFlowFailures(t);
+const state = reactive(props.detail ?? new FlowFailureState(t));
 const { close } = useRouteModal();
-if (!state.loaded && !state.loading && !state.error) void state.load();
-onBeforeUnmount(() => { if (!props.state) releaseFlowFailures(); });
-const entry = computed(() => state.items.find(i => i.id === props.id));
-const notFound = computed(() => !entry.value && state.loaded && !state.loading && !state.error);
-// The tab's title follows the modal's once the list answers.
+onBeforeUnmount(() => { state.cancel(); if (!props.state) releaseFlowFailures(); });
+const entry = computed(() => state.entry);
+// The tab's title follows the modal's once a fetched entry answers.
 const updatePage = usePageUpdate();
-watch(notFound, missing => { if (missing) void updatePage(); });
+async function load() {
+  const held = list.items.find(i => i.id === props.id);
+  await state.load(props.id, held);
+  if (!held) await updatePage();
+}
+watch(() => props.id, () => { if (!props.detail) void load(); }, { immediate: true });
 const time = (value: string) => failureTime(value, languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
 </script>
 <template>
-  <AppModal size="full" :title="t(notFound ? 'app.notFound' : 'setup.flowFailures.detailTitle')" :title-detail="entry?.flow" open-on-mount @close="close()">
-    <section :aria-busy="state.loading && !entry">
+  <AppModal size="full" :title="t(state.notFound ? 'app.notFound' : 'setup.flowFailures.detailTitle')" :title-detail="entry?.flow" open-on-mount @close="close()">
+    <section :aria-busy="state.loading">
       <dl v-if="entry" class="failure-facts">
         <dt>{{ t('setup.flowFailures.time') }}</dt><dd><bdi>{{ time(entry.failedAt) }}</bdi></dd>
         <dt>{{ t('setup.flowFailures.flow') }}</dt><dd><bdi dir="ltr">{{ entry.flow }}</bdi></dd>
@@ -40,8 +44,8 @@ const time = (value: string) => failureTime(value, languages.find(l => l.code ==
         <dt>{{ t('setup.flowFailures.entryId') }}</dt><dd><bdi dir="ltr">{{ entry.id }}</bdi></dd>
       </dl>
       <p v-else-if="state.error" role="alert" class="p-error"><RequestError :code="state.error" bare />
-        <button type="button" @click="state.load()">{{ t('app.retry') }}</button></p>
-      <template v-else-if="notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
+        <button type="button" @click="load()">{{ t('app.retry') }}</button></p>
+      <template v-else-if="state.notFound"><p>{{ t('app.notFoundHint') }}</p><RouterLink to="/">{{ t('app.home') }}</RouterLink></template>
       <LoadingSpinner v-else />
     </section>
     <template #footer><button type="button" @click="close()">{{ t('action.close') }}</button></template>
