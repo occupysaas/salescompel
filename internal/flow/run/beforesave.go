@@ -69,17 +69,22 @@ func beforeSaveError(label string, err error) error {
 
 // entered reports whether the record meets the flow's entry conditions.
 func (f triggerFlow) entered(ctx context.Context, a *records.Automation, rec, prior map[string]any, now time.Time) (bool, error) {
+	_, entered, err := f.entryStatus(ctx, a, rec, prior, now)
+	return entered, err
+}
+
+func (f triggerFlow) entryStatus(ctx context.Context, a *records.Automation, rec, prior map[string]any, now time.Time) (matches, entered bool, err error) {
 	r := runner{ctx: ctx, g: f.graph, q: a.FlowTx(), now: now}
 	ok, err := r.entryPass(rec, prior)
 	if err != nil || !ok {
-		return false, err
+		return false, false, err
 	}
 	if prior != nil && f.graph.Trigger.RequireChange {
 		// The prior record must not have met the conditions already.
 		met, err := r.entryPass(prior, prior)
-		return err == nil && !met, err
+		return true, err == nil && !met, err
 	}
-	return true, nil
+	return true, true, nil
 }
 
 func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {

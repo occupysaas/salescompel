@@ -58,9 +58,12 @@ func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) 
 			}
 		}
 		now := time.Now()
-		ok, err := f.entered(ctx, a, rec, prior, now)
-		if err == nil && ok {
+		matches, entered, err := f.entryStatus(ctx, a, rec, prior, now)
+		if err == nil && entered && f.graph.Start != "" {
 			err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, f.key, rec, prior, now)
+		}
+		if err == nil && len(f.graph.Trigger.Paths) > 0 {
+			err = f.schedulePaths(ctx, a, row.ID(), rec, prior, now, matches, entered)
 		}
 		if err != nil {
 			return afterSaveError(f.label, err)
