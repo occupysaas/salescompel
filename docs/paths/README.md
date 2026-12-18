@@ -11,13 +11,21 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
+([#162](https://github.com/occupysaas/salescompel/pull/162), closing
+[#124](https://github.com/occupysaas/salescompel/issues/124)).
+[Decisions and gaps](../compat/plan-76-lead-assignment-rules.md).
+
+Plan 70 (scheduled paths and schedule-triggered flows, track G) merged on
+2026-12-18 ([#161](https://github.com/occupysaas/salescompel/pull/161),
+closing [#118](https://github.com/occupysaas/salescompel/issues/118)).
+[Decisions and gaps](../compat/plan-70-scheduled-flows.md).
+
 Plan 69 (after-save record-triggered flows, track G) merged on 2026-12-18
 ([#160](https://github.com/occupysaas/salescompel/pull/160), closing
 [#117](https://github.com/occupysaas/salescompel/issues/117)). Active after-save
-flows run on every create and update path. Plan 70
-([#118](https://github.com/occupysaas/salescompel/issues/118), scheduled paths
-and schedule-triggered flows) is implemented and in review; the independent
-Plans 71, 86 and 87 are unblocked.
+flows run on every create and update path. The independent Plans 71, 86 and 87
+are unblocked.
 [Decisions and gaps](../compat/plan-69-after-save-flows.md).
 
 Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
