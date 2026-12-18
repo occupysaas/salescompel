@@ -243,6 +243,12 @@ func manifest() []change {
 	}
 	sum33 := sha256.Sum256(sql33)
 	m = append(m, change{Entry{33, "flow storage", hex.EncodeToString(sum33[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql33)); return e }})
+	sql34, err := sources.ReadFile("migrations/0034_email_templates.sql")
+	if err != nil {
+		panic("migration: embedded 0034_email_templates.sql unreadable")
+	}
+	sum34 := sha256.Sum256(sql34)
+	m = append(m, change{Entry{34, "email templates", hex.EncodeToString(sum34[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql34)); return e }})
 	return m
 
 }
