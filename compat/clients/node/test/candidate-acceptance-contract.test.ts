@@ -355,6 +355,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "flows/run-autolaunched",
     "flows/before-save",
     "flows/after-save",
+    "flows/scheduled-path",
     "order/master-rule",
     "import/dry-run-fixtures",
     "import/dry-run-read-only",

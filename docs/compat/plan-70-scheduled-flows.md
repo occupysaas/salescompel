@@ -176,7 +176,32 @@ design where they differ.
 
 ## Built
 
-Filled in by Task 9.
+Activation accepts scheduled paths on after-save flows and schedule-triggered
+flows with Once, Daily and Weekly schedules, and refuses the rest as D70-01a
+lists. The dry run no longer reports these flows as `flow-inactive`.
+
+A save that enters a flow queues its path items in `sc_flow.scheduled_items`
+through the save's own transaction, so a failed save, a rollback or a
+partial-success replay leaves none, and a pending item per record and path is
+unique. Updates cancel and re-time items as D70-03a says, and a delete
+removes the record's pending items.
+
+`serve` starts `--scheduler-workers` workers (default 1, 0 none) on their own
+pool. Each turn they keep one schedule row per active Scheduled version, then
+claim due items tenant by tenant with `FOR UPDATE SKIP LOCKED` and a
+two-minute lease, renewed before each batch. Path items run under the
+definition's active version, grouped by definition, path and running user,
+in batches of the path's batch size, as the user who queued them (or the
+version's deploying user). A schedule runs over its object's matching
+records in batches of 200, each batch its own unit, resumes after a crash
+from the last committed batch, and then moves to its next occurrence after
+now; a Once row is deleted. A version that no longer compiles is skipped,
+and its items fail and retry like faults. Faults retry 15, 30, 60, 120 and
+240 minutes later and then stay failed; a lease reclaimed more than ten
+times fails its item.
+
+The flow's Setup page lists its pending, running and failed items, and an
+admin can delete one.
 
 ## Gaps
 
@@ -189,6 +214,10 @@ Filled in by Task 9.
 | G70-05 | Paths run at the worker's next poll after their time, not on Salesforce's minute grid, and items due within the same minute but claimed in different turns run in different batches. |
 | G70-06 | The daily limit of 250,000 scheduled-path or schedule interviews (S1, S3) isn't enforced. |
 | G70-07 | Error emails for failed interviews (S1) aren't sent; the app's list shows the error. |
+| G70-08 | Updates never cancel or re-time items of a flow that runs on create only; the flow isn't evaluated on update here. Not observed. |
+| G70-09 | When a flow's immediate path changes its own record's time field, the item keeps the time computed before that change: the record's second save skips after-save flows (D69-03a). Not observed. |
+| G70-10 | A completed Once schedule is re-created if a worker first sees its version at exactly its start instant. |
+| G70-11 | One worker turn claims at most 2,000 due items; the rest wait for the next turn. |
 
 ## Open questions
 
@@ -196,3 +225,7 @@ Filled in by Task 9.
    when the item becomes due (for example with a formula that reads related
    records or `TODAY()`). The probes changed records only through updates,
    which cancel (3b).
+2. Whether a change to a path's time field schedules the path for a record
+   that matches the conditions but never entered the flow (for example one
+   created before the flow was activated). This build does, reading S1's
+   "whether or not currently scheduled" literally.
