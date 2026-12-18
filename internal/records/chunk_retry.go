@@ -23,6 +23,14 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 	ctx = UnitContext(ctx, tx)
 	u := unit(ctx)
 	u.charged = nil
+	entryRow := u.row
+	defer func() { u.row = entryRow }()
+	o := outcomes(ctx)
+	mark := 0
+	if o != nil {
+		mark = len(o.failures)
+		defer o.reparent(mark, entryRow)
+	}
 	initial := *u
 	initial.masters = maps.Clone(u.masters)
 	initial.entries = maps.Clone(u.entries)
@@ -74,6 +82,9 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 			// first master failure of the last attempt.
 			failRemaining(failed, rows, chunk)
 			return failed, nil
+		}
+		if o != nil {
+			o.beforeReplay(mark, failed)
 		}
 	}
 }
