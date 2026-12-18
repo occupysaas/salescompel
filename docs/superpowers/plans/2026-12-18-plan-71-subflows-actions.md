@@ -94,7 +94,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying ...string) (Report, error)
   ```
 - Rules:
-  - `CheckTargets` gives `invalid-reference` for a target neither stored nor in `deploying` (lower-case names), and `unsupported-option` for a stored target whose active version, or latest when none is active, has a trigger or isn't `AutoLaunchedFlow`. An inactive target passes. A flow whose Subflow names itself is `invalid-reference` in `Compile`'s caller, which knows the name: `CheckTargets` takes it as `self string` after `g`. Messages are D71-01a's.
+  - `CheckTargets` gives `invalid-reference` for a target neither stored nor in `deploying` (lower-case names), and `unsupported-option` for a stored target whose active version, or latest when none is active, has a trigger or isn't `AutoLaunchedFlow`. An inactive target passes, and so does any target in `deploying`, whatever it is: validation and apply must agree whatever the order, and Task 4 refuses an unusable child at run time. A flow whose Subflow names itself is `invalid-reference` in `Compile`'s caller, which knows the name: `CheckTargets` takes it as `self string` after `g`. Messages are D71-01a's.
   - `reference` returns a nil type (the existing "unknown" result) for a `Deferred` reference and refuses writing to one. A formula that uses one is refused with `unsupported-option`.
   - `actionCalls`: `actionType` and `actionName` must both be `emailSimple`, else `unsupported-option` "<actionType> actions aren't supported in flows yet".
   - Accepted fields are D71-01a's. An `emailSimple` with none of the recipient inputs is refused with observation 1h's message; unknown input names are accepted and ignored. `emailTemplateId`, `attachmentId`, `attachmentIdCollection`, `senderAddress`, `addThreadingTokenToBody` and `addThreadingTokenToSubject` are `unsupported-option`, as is a literal `senderType` other than `CurrentUser`.
@@ -166,7 +166,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   ```
 - Behavior:
   - `step`, `drive`, `Run`'s "pure logic" test and `RunAfterSave` use `Boundary()` and `element` where they use `Record` and `record` today.
-  - The child's active version is loaded with `flow.Active` through `a.FlowTx()`, compiled once, and cached on `triggeredFlows` (one transaction and catalog revision). With no active version, the latest runs when the running user has Modify All Data (D71-02a); otherwise the interview fails with `UNKNOWN_EXCEPTION` "The flow <name> has no active version." A missing child fails the same way with D71-01a's message.
+  - The child's active version is loaded with `flow.Active` through `a.FlowTx()`, compiled once, and cached on `triggeredFlows` (one transaction and catalog revision). With no active version, the latest runs when the running user has Modify All Data (D71-02a); otherwise the interview fails with `UNKNOWN_EXCEPTION` "The flow <name> has no active version." A missing child fails the same way with D71-01a's message. A child version with a trigger, or of another process type, fails with `UNKNOWN_EXCEPTION` "The flow <name> can't be called as a subflow."
   - The group runs as one child runner: same context, clock, automation and budget, `depth+1`. Its `triggerKey`, when the parent has one, is `<parent key>#<element>/<child>#<version>`, so charge-once still works one record at a time.
   - Child memory returns to the budget when the child ends; steps don't.
   - The child's mode is its own `runInMode`, or the parent's for `DefaultMode`, unless D71-02a differs.
@@ -180,7 +180,7 @@ Done by the controller (`sf` for the org, a browser for the docs); no subagent.
   - `TestSubflowBulkified`: 150 parent interviews, a child with one Get Records; expect 1 query charged and all to succeed.
   - `TestSubflowAfterSaveChargedOnce`: 150 records saved in one chunk; no `LIMIT_EXCEEDED`.
   - `TestSubflowFailure` (observation 2c): 3 interviews write an Account before the call; the second child writes one, then fails. Interviews 1 and 3 commit, none of the second's Accounts exist, its error is the child's, and its `Element` is `Call_Child > Bad`.
-  - `TestSubflowInactiveChild` (with and without Modify All Data), `TestSubflowMissingChild`, `TestSubflowNullText`, `TestSubflowChangedChild` (Review Focus 5).
+  - `TestSubflowInactiveChild` (with and without Modify All Data), `TestSubflowMissingChild`, `TestSubflowTriggeredChild`, `TestSubflowNullText`, `TestSubflowChangedChild` (Review Focus 5).
   - `TestSubflowCycleStops`: A calls B calls A; fails at the nesting limit.
   - `TestSubflowSharesStepBudget`: lower `maxSteps`; a loop in the child ends the call.
 - [ ] **Step 2:** `go test -p 1 ./internal/flow/run -run Subflow -count=1` fails.
