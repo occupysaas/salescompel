@@ -5,7 +5,7 @@ Mirrors [the implementation plan](../../../docs/superpowers/plans/2026-12-18-pla
 - [x] 1. Observation, compatibility record, this change.
 - [x] 2. Checker: subflows, Send Email, activation targets.
 - [x] 3. Records: outcomes sink.
-- [ ] 4. Subflows at run time.
+- [x] 4. Subflows at run time.
 - [ ] 5. Run log storage and flush.
 - [ ] 6. The Send Email action.
 - [ ] 7. The mail worker.
