@@ -136,7 +136,7 @@ design where they differ.
 | G71-08 | A wrong input type fails when the flow runs, not when it is activated (1f). |
 | G71-09 | Unknown subflow input and output names are ignored when the flow runs. Salesforce's run-time behavior wasn't observed. |
 | G71-10 | Flow mail is charged to the daily single-email allowance. Salesforce charges `DailyWorkflowEmails` (3a). |
-| G71-11 | A crash between the reservation and the refund leaves the day's allowance over-charged. |
+| G71-11 | A crash between the reservation and the refund leaves the day's allowance over-charged. If the connection is lost while a save commits, the refund may look before the commit lands, and the day is then under-charged by that save's messages. |
 | G71-12 | A send that fails after the commit shows in the run log; the flow has finished by then, and `logEmailOnSend` rows stay. |
 | G71-13 | An automatic output can't be used in a flow formula, as a variable's or constant's default, or as a record element's `inputReference`: its type is known only when the child has run. Store it in a variable first. |
 | G71-14 | Error emails don't list every element the interview ran and have no link to a builder or debugger (S3). The second recipient choice is a list of addresses. |
