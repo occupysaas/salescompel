@@ -28,7 +28,7 @@
 
 Nothing here is `observed` except Plan 52's captures (O52).
 
-The developer.salesforce.com pages refused automated reading on 2026-12-18, and the Help pages loaded without their text. The rows below therefore come from search-result summaries of the named pages and say what each page is expected to settle. Every claim taken from them is `assumed` until Task 1 step 1 reads the page's text in a browser (page text only, `CLEAN_ROOM.md`). Only then may the record mark it `documented`, and a decision the page contradicts changes there.
+The developer.salesforce.com pages refused automated reading on 2026-12-18, and the Help pages loaded without their text. The rows below came from search-result summaries of the named pages. Task 1 read every page's text in a browser on 2026-12-18 (page text only, `CLEAN_ROOM.md`); the [record](../../compat/plan-79-email-templates.md) holds what each says and the marks. Decisions D79-02, 04, 05, 06, 08, 09, 10 and 11 below were changed or re-marked by that reading.
 
 | Ref | Source | Expected to settle |
 |---|---|---|
@@ -48,79 +48,80 @@ The developer.salesforce.com pages refused automated reading on 2026-12-18, and 
 
 ## Decisions made while planning
 
-Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, every mark below is `assumed`. The source named is the page Task 1 reads to confirm it.
+Each is recorded in Task 1 as a D79 row. The marks below are those of the record after Task 1's reading (2026-12-18).
 
-- **D79-01 Merge syntax.** Classic `{!Object.Field}` and `{!Object.Field, default}` (any case in object and field; spaces around the comma ignored) are merged in the subject, the text part and the HTML part. Lightning `{{{…}}}` text is stored as written and never merged. assumed (S4, S5; Director scope); merging the subject assumed.
+- **D79-01 Merge syntax.** Classic `{!Object.Field}` and `{!Object.Field, default}` (any case in object and field; spaces around the comma ignored) are merged in the subject, the text part and the HTML part. Lightning `{{{…}}}` text is stored as written and never merged. Syntax and default documented (S4, S5); case, spaces and merging the subject assumed; Director scope.
 - **D79-02 Merge sources.** The object part decides the record:
   - the object of `recipientId` (Contact or Lead): the recipient;
   - the object of `relatedRecordId`: the related record;
   - `User`: the sender;
-  - any other object: the parent of the related record, else of the recipient, through the one lookup field to that object (the standard `<Object>Id` field when there are several), one hop only;
+  - any other object: the parent of the recipient, else of the related record, through the one lookup field to that object (the standard `<Object>Id` field when there are several), one hop only. Recipient first because S4 says a Case email's Account fields come from the To contact's account, not the case's (changed in Task 1);
   - otherwise no value, also for `Receiving_User`.
   - `{!Organization.…}` merges blank (G79-08). That is cut: it is beyond the brief's "the record, its parent and the sender".
-  - Marks: assumed (S4, S10; brief).
+  - Marks: blank for unmatched objects, the sender, one parent hop and recipient-first documented (S4, S10); the lookup choice assumed.
 - **D79-03 The sender's access decides (Review Focus 1).** Every read runs as the sender, through `records.Tx.Query` with SOQL the server builds, so FLS and sharing are the ones REST and SOQL apply.
   - A field the sender's field-level security hides, an unknown field, and a non-API name (Classic's `OwnerFullName`, `Link`) merge as blank, so the default text applies.
   - A `recipientId` or `relatedRecordId` that the sender can't read, that belongs to another tenant, or that is malformed refuses the input with `INVALID_CROSS_REFERENCE_KEY` "invalid cross reference id". That is the message O52 observed for a missing record, so hidden and missing look alike.
   - A parent the sender can't read, or whose lookup field FLS hides, merges blank.
   - Field names in a query come from the catalog entry the token matched, never from template text. IDs pass `recordid.Normalize` first.
-  - Marks: assumed (S4 for FLS; the rest is our fail-closed rule).
-- **D79-04 Values.** A value merges as the REST API returns it: dates and times ISO 8601, numbers plain, checkboxes `true`/`false`, a lookup its ID, null blank. In the subject, CR and LF become spaces, so a merged value can't add a header. The merge is one pass over the template's own tokens. A merged value that contains `{!User.Email}` comes out literally and is never merged again. assumed.
+  - Marks: FLS hiding fields documented (S4); the rest is our fail-closed rule, assumed.
+- **D79-04 Values.** A value merges as the REST API returns it: dates and times ISO 8601, numbers plain, checkboxes `true`/`false`, a lookup its ID, null blank. `CreatedDate` and `LastModifiedDate` merge as the date only (documented, S4). In the subject, CR and LF become spaces, so a merged value can't add a header, and the merged subject is cut to 230 characters (documented, S1 and S4: the Classic limit, excess removed). The merge is one pass over the template's own tokens. A merged value that contains `{!User.Email}` comes out literally and is never merged again. The rest assumed. Changed in Task 1: the two dates and the cut.
 - **D79-05 Template types and the parts.**
   - **Types.** `text` sends plain text; `html` and `custom` send an HTML part and a text part. `visualforce` and Lightning (`uiType` SFX or SFX_Sample) are refused at send with `INVALID_INPUT` "Visualforce email templates aren't supported." and "Lightning email templates aren't supported yet." (our wording). A letterhead is not applied and template attachments are not sent.
   - **The HTML part** is the template's HTML merged with HTML-escaped values.
-  - **The text part** is merged from unescaped source with unescaped values: the template's `Body` when it has one, else `stripTags` (D52-14) of the unmerged HTML. It is never derived from the merged, escaped HTML, so a value with `<` or `&` reads the same in the text part as in the record.
-  - Marks: assumed (S1 for the type values; Director scope for stored-only).
+  - **The text part** is merged from unescaped source with unescaped values: the template's `Body` when it has one (the content of a `text` template; S1's `textOnly` of an `html` or `custom` one), else `stripTags` (D52-14) of the unmerged HTML. It is never derived from the merged, escaped HTML, so a value with `<` or `&` reads the same in the text part as in the record.
+  - Marks: type values, content by type and `textOnly` documented (S1); the rest assumed; Director scope for stored-only. Changed in Task 1: `textOnly` fills `Body`.
 - **D79-06 `emailSimple` with a template.**
   - `emailSubject`, `emailBody` and `sendRichBody` are ignored.
   - `recipientId` is required. Without it the input fails with `REQUIRED_FIELD_MISSING` "Because you specified an Email Template ID, the Recipient ID parameter is required." (our wording after D52-05).
   - A template that is missing, of another tenant, hidden from the sender (D79-08) or inactive (`available` false) fails with O52's `INVALID_INPUT` "email template id not found: `<id>`".
-  - Recipients still come only from the address inputs.
-  - Marks: assumed (S6); the missing-template message observed (O52); recipients observed without a template (D52-03).
+  - **The recipient is addressed.** S6 and S7 say that with a template `recipientId` is the person the email is sent to. The recipient's `Email`, read as the sender through `tx.Query` with FLS, joins the To addresses when not already listed (in any case), and counts toward the 150 and the allowance. A hidden or blank email adds nothing; with no address at all the input fails as D52-03 (`EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR`, "0 recipients"). Without a template, recipients still come only from the address inputs (D52-03, observed).
+  - Marks: `recipientId` required and addressed documented (S6, S7); the missing-template message observed (O52); our wording and the hidden-email rule assumed. Changed in Task 1: the plan kept recipients to the address inputs.
 - **D79-07 Storage.**
   - The setup tables hold the parsed form, and a template row also holds the content file's bytes.
   - The `-meta.xml` bytes stay in `sc_setup.metadata_components`: type `EmailTemplate`, full name `Folder/Name`, path the content file.
   - Only `EmailTemplate` is an sObject, read-only on every API path (Decisions for the Director, 1). The `Folder` sObject is cut: folders are a table that feeds `EmailTemplate.FolderName` and the read rule (G79-13), which keeps the plan Short.
   - `DeveloperName` is the file name and `Name` the `<name>` element.
   - Marks: assumed (Plan 76 precedent).
-- **D79-08 Who reads templates.** Every API-enabled user reads templates whose folder's `accessType` is `Public` or `PublicInternal` (SalesCompel has no portal users), and templates in `unfiled$public`. Templates in a `Shared` folder are read only by View All Data or Modify All Data: `sharedTo` is stored, not enforced, so the rule fails closed (G79-05). Writes go through the Metadata API, which already needs Modify All Data. Planner's decision: fail closed rather than show templates to users the source org didn't share them with. assumed (S2).
-- **D79-09 Folders.** `EmailFolder` is applied. `EmailTemplateFolder` (Lightning) stays stored only, as today. `unfiled$public` is not a row: its templates have a null `FolderId` and `FolderName` `unfiled$public`, unless Task 1 finds `FolderId` holds the organization's ID, in which case Task 2 serves that. assumed (S2, S3, S11).
+- **D79-08 Who reads templates.** Every API-enabled user reads templates whose folder's `accessType` is `Public` or `PublicInternal` (SalesCompel has no portal users), and templates in `unfiled$public`. Templates in a `Shared` or `Hidden` folder are read only by View All Data or Modify All Data: `sharedTo` is stored, not enforced, so the rule fails closed (G79-05). Writes go through the Metadata API, which already needs Modify All Data. Planner's decision: fail closed rather than show templates to users the source org didn't share them with. Access types documented (S2, which lists `Hidden` as well); the rule assumed. Changed in Task 1: `Hidden` added.
+- **D79-09 Folders.** `EmailFolder` is applied. `EmailTemplateFolder` (Lightning) stays stored only, as today. `unfiled$public` is not a row: its templates have `FolderName` `unfiled$public` and a `FolderId` that is the tenant's Organization ID (`00D`). S3 documents `FolderId` as not nillable and as naming a Folder, Organization or User; that the unfiled folder maps to the Organization is assumed. Changed in Task 1: the plan had a null `FolderId`.
 - **D79-10 Metadata API behaviour.**
-  - **package.xml.** Folder members may be listed under `EmailTemplate` (`<members>F</members>` beside `<members>F/T</members>`), as the `sf` client writes them and as `internal/extract/metadata.go`'s `folderTypes` ties `EmailFolder` to `EmailTemplate`. An `EmailFolder` types entry is accepted too.
-  - **Deploy.** A content file without its `-meta.xml`, or the reverse, fails as a component. A template whose folder is neither stored nor in the same deploy fails with "Cannot find folder: `<folder>`".
+  - **package.xml.** Folder members may be listed under `EmailTemplate` (`<members>F</members>` beside `<members>F/T</members>`), as S2's example does for documents and as `internal/extract/metadata.go`'s `folderTypes` ties `EmailFolder` to `EmailTemplate`. An `EmailFolder` types entry is accepted too, as S11 lists a folder under its folder type.
+  - **Folder file.** S2 names the folder's meta file `<F>.<folderType>-meta.xml` in its text and `<F>-meta.xml` in its example. Both `email/<F>-meta.xml` and `email/<F>.emailFolder-meta.xml` are accepted; the stored path is what a retrieve returns.
+  - **Deploy.** A content file without its `-meta.xml`, or the reverse, fails as a component. A template whose folder is neither stored nor in the same deploy fails with "Cannot find folder: `<folder>`". A nested path (`email/A/B/T.email`) fails with "Nested email folders aren't supported." A `DeveloperName` already used by a template in another folder fails with "An email template named `<name>` already exists."
   - **Destructive changes.** Templates are applied before folders. A folder that still holds templates fails with "Folder `<folder>` is not empty.".
   - **Retrieve and list.** A retrieve returns the stored `-meta.xml` bytes and the content bytes. `*` selects no `EmailTemplate`. `listMetadata` with `folder` lists that folder's templates. A `metadata_components` row of type `EmailTemplate` with no template row (D79-19) is skipped by list and retrieve.
-  - **`DeveloperName`.** Unique org-wide or per folder, as Task 1 finds in S3. Task 2's index follows.
-  - **Marks.** assumed (S1, S2, S11); the failure texts are ours.
+  - **`DeveloperName`.** Unique in the org (S3). Task 2's index is per tenant.
+  - **Marks.** Both package.xml forms, both file names, nesting, org-wide uniqueness and no `*` documented (S1, S2, S3, S11); neither page gives a message for `*`, so `*` selecting nothing is assumed; the failure texts are ours.
 - **D79-11 Attachment IDs.** `attachmentId` (comma list) and `attachmentIdCollection` together take ContentVersion (`068`) IDs only, read as the sender.
   - A missing, hidden or other-tenant ID, or any other kind of ID (ContentDocument `069`, Attachment `00P`, Document `015`), fails with O52's `INVALID_CROSS_REFERENCE_KEY` "invalid cross reference id". Duplicates are attached once.
-  - Planner's cut: ContentDocument IDs and Attachment copies are left out to keep the plan Short (G79-10).
-  - Marks: assumed (S6, S7).
-- **D79-12 Limits.** At most 10 attachments and 25 MiB of file bytes per input. Beyond either the input fails with `INVALID_INPUT` "You can attach at most 10 files." or "Email attachments can total at most 25 MB." (our wording). assumed (S9, for the composer; applied to the API by our choice).
+  - Planner's cut: S6 and S7 document Document, ContentVersion and Attachment IDs; only ContentVersion is accepted to keep the plan Short (G79-10).
+  - Marks: the accepted kinds documented (S6, S7), ContentVersion-only a deviation; the error observed (O52).
+- **D79-12 Limits.** At most 10 attachments and 25 MiB of file bytes per input. Beyond either the input fails with `INVALID_INPUT` "You can attach at most 10 files." or "Email attachments can total at most 25 MB." (our wording). Documented for the Lightning composer (S9); applied to the API by our choice, assumed.
 - **D79-13 Logged attachments.**
   - **Links.** With `logEmailOnSend`, each attached file whose ContentDocument the sender owns gets a `ContentDocumentLink` to the EmailMessage (`ShareType` V, `Visibility` AllUsers), created through `tx.Create` as the sender.
   - **A file the sender reads but doesn't own** (for example C's file linked to an Account the sender reads) is sent, since reading is enough to download it. It is named in the Task line but not linked, because Plan 45 gives link writes on a document to its owner only. No `systemWrite` and no `maskFileWrite` is used to get round that (G79-11).
   - **`HasAttachment`** is not createable (`seed_email.go:69`). It is set true when the sent email had any attachment, through one named records option, `records.WithSentAttachments(ctx)`, that only `logEmail` sets. A REST create can still not set it.
   - **The Task line** reads `Attachment: <title>, <title>` (`--none--` without).
   - **Parents.** `EmailMessage` joins the polymorphic targets in `resolvePolymorphic`, so a link can name it. Today's sharing gives a file linked to a logged email to its owner and to View All Data only: email access follows the Task, there is no TaskShare, and `sharer.clause` returns FALSE past depth 4. Nothing else reads it. That fail-closed result is kept, tested and recorded (G79-12); the sharing depth is not changed.
-  - **Marks.** assumed (S8); the Task line's format is ours.
+  - **Marks.** The link to the EmailMessage and `HasAttachment` not createable documented (S8); the rest assumed; the Task line's format is ours.
 - **D79-14 Uploads.** The dialog uploads with the existing REST `ContentVersion` create (JSON, base64 `VersionData`, no publish location, so the uploader owns it, Plan 45). That create is under the 1 MiB REST body limit, about 750 KB of file. Larger files are gap G79-14. Planner's cut: no new upload endpoint, which keeps `http.go` and the body limits untouched. The brief's "uploaded with the message" is met.
 - **D79-15 `EmailMessage.EmailTemplateId`: cut.** The field stays absent (G52-07 keeps it). Adding it would touch the email bin table of migration 0031, undelete and a delete rule outside `internal/records`, which is too much for a Short plan.
 - **D79-16 The app.** The dialog offers templates on Contact and Lead pages, where a recipient exists (D79-06; G52-08 has no Who picker elsewhere). Choosing one shows the template's name and its unmerged subject, read with SOQL, in place of the subject and body inputs. "Remove template" restores them. The send carries `emailTemplateId`, and the merged result shows in Activity History. assumed (our UI).
 - **D79-17 No preview endpoint.** The dialog merges at send instead (D79-16). A preview would add a route to `http.go` (496 lines), an OpenAPI operation and its own access tests for a convenience. The merged email is visible right after sending. Gap G79-15.
-- **D79-18 Encoding.** Mail is always sent as UTF-8; `encodingKey` is stored. assumed (G79-09).
+- **D79-18 Encoding.** Mail is always sent as UTF-8; `encodingKey` is stored. The values and the UTF-8 default documented (S1); sending UTF-8 always assumed (G79-09).
 - **D79-19 Rows stored before this plan.** Today's split parses every `email/` file as XML.
   - **What earlier deploys left.** An HTML content file parsed and was stored as an `EmailTemplate` row named `F/T` holding the content bytes. Its `-meta.xml` became a component named `F/T.email-meta` that a named manifest dropped. A plain-text template failed to deploy.
   - **The migration** leaves those rows as they are and creates no template from them.
   - **List and retrieve** skip a row with no template row.
   - **A redeploy** of `F/T` replaces the row, since the key is the same.
   - assumed (no data is deleted).
-- **D79-20 Allowance.** A send with a template or attachments counts against Plan 52's `SingleEmail` allowance as before. assumed (G79-16).
+- **D79-20 Allowance.** A send with a template or attachments counts against Plan 52's `SingleEmail` allowance as before. Documented (S6: with a template the single-email limit applies) (G79-16).
 - **D79-21 Migration paths.** `EmailTemplate` is metadata: the load skips its CSV, extraction skips it, and reconciliation never compares it. assumed (Plan 76 precedent).
 
 ## Decisions for the Director
 
-1. **REST writes and an editor.** S3 is expected to list create, update and delete for `EmailTemplate`. This plan keeps it read-only and has no template editor in the app; templates arrive through the Metadata API (and so through migration). Recommendation: a later item.
+1. **REST writes and an editor.** S3 lists create, update and delete for `EmailTemplate` (documented 2026-12-18). This plan keeps it read-only and has no template editor in the app; templates arrive through the Metadata API (and so through migration). Recommendation: a later item.
 2. **Changed test expectations.** Behaviour this plan replaces is pinned by tests that change:
    - `internal/platform/email_inputs_test.go`: the "template", "attachment" and "attachment collection" rows expect "aren't supported yet".
    - `compat/clients/node/src/candidate-email-support.ts` `refusedInputs`: the same three cases.
@@ -136,15 +137,15 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 | G79-02 | Visualforce templates: stored; refused at send. |
 | G79-03 | Letterheads stored, not applied; `Letterhead` stays `presentation-stored`. |
 | G79-04 | Template attachments (`attachments`, `attachedDocuments`) stored, not sent; deploy gives a `Warning`. |
-| G79-05 | `Shared` folders and `sharedTo` are not enforced as sharing: such templates are visible to View All Data and Modify All Data users only. No personal folders or private templates. |
+| G79-05 | `Shared` and `Hidden` folders and `sharedTo` are not enforced as sharing: such templates are visible to View All Data and Modify All Data users only. No personal folders or private templates. |
 | G79-06 | `EmailTemplate` is read-only through REST, Composite, Collections and Bulk; no template editor (Director decision 1). |
 | G79-07 | Merge names that aren't API names (`OwnerFullName`, `Link`, …), more than one hop, and `Receiving_User` merge blank; page layouts don't limit merge fields; values are not formatted for the sender's locale. |
 | G79-08 | `{!Organization.…}` merges blank. |
 | G79-09 | Mail is always UTF-8. |
-| G79-10 | Attachments are ContentVersion IDs only: no ContentDocument, Attachment or Document IDs; no files sent as links; 10 files and 25 MiB per email. |
+| G79-10 | Attachments are ContentVersion IDs only: no ContentDocument, Attachment or Document IDs, although S6 accepts Document and Attachment; no files sent as links; 10 files and 25 MiB per email. |
 | G79-11 | An attached file the sender doesn't own is sent but not linked to the logged email. |
 | G79-12 | A file linked to a logged email is readable only by its owner and View All Data (no TaskShare; sharing depth). |
-| G79-13 | No `Folder` sObject; `EmailTemplateFolder` (Lightning folders) stored only. |
+| G79-13 | No `Folder` sObject; `EmailTemplateFolder` (Lightning folders) stored only; no nested email folders. |
 | G79-14 | Uploads from the dialog are limited by the 1 MiB REST body (about 750 KB of file); G45-04's multipart create stays open. |
 | G79-15 | No preview of the merged email before sending; templates in the app only on Contact and Lead pages (G52-08). |
 | G79-16 | Sends with templates or attachments use the `SingleEmail` allowance; `EmailMessage.EmailTemplateId` stays absent (G52-07). |
@@ -226,27 +227,28 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 
 **Schema:**
 - `sc_setup.email_folders`:
-  - Columns: `tenant_id text REFERENCES public.tenants(id) ON DELETE CASCADE`, `id varchar(18) CHECK (length(id)=18 AND left(id,3)='00l')`, `developer_name text NOT NULL`, `name varchar(80) NOT NULL`, `access_type text NOT NULL CHECK (access_type IN ('Public','PublicInternal','Shared'))`, `public_folder_access text CHECK (public_folder_access IN ('ReadOnly','ReadWrite'))`, `modified_by text`, `modified_at timestamptz NOT NULL DEFAULT now()`.
+  - Columns: `tenant_id text REFERENCES public.tenants(id) ON DELETE CASCADE`, `id varchar(18) CHECK (length(id)=18 AND left(id,3)='00l')`, `developer_name text NOT NULL`, `name varchar(80) NOT NULL`, `access_type text NOT NULL CHECK (access_type IN ('Public','PublicInternal','Shared','Hidden'))`, `public_folder_access text CHECK (public_folder_access IN ('ReadOnly','ReadWrite'))`, `modified_by text`, `modified_at timestamptz NOT NULL DEFAULT now()`.
   - Key and index: `PRIMARY KEY (tenant_id, id)`; unique index on `(tenant_id, lower(developer_name))`.
   - Internal IDs only; no sObject.
 - `sc_setup.email_templates`:
-  - Identity and folder: `tenant_id`, `id varchar(18) CHECK (… '00X')`, `folder_name text NOT NULL` (the folder's developer name or `unfiled$public`, written by deploy), `folder_id varchar(18)` (null for `unfiled$public`; `FOREIGN KEY (tenant_id, folder_id) REFERENCES sc_setup.email_folders`, no action, so a folder in use can't be deleted), `developer_name text NOT NULL`, `name varchar(80) NOT NULL`.
+  - Identity and folder: `tenant_id`, `id varchar(18) CHECK (… '00X')`, `folder_name text NOT NULL` (the folder's developer name or `unfiled$public`, written by deploy), `folder_id varchar(18) NOT NULL` (the catalog's `FolderId`: the folder row's `00l` ID, or the tenant's Organization `00D` ID for `unfiled$public`, D79-09), `email_folder_id varchar(18)` (the folder row's ID, null for `unfiled$public`; `CHECK (email_folder_id IS NULL OR email_folder_id = folder_id)`; `FOREIGN KEY (tenant_id, email_folder_id) REFERENCES sc_setup.email_folders`, no action, so a folder in use can't be deleted), `developer_name varchar(80) NOT NULL`, `name varchar(80) NOT NULL`.
   - Type and state: `template_type text NOT NULL CHECK (IN ('text','html','custom','visualforce'))`, `ui_type text NOT NULL DEFAULT 'Aloha' CHECK (IN ('Aloha','SFX','SFX_Sample'))`, `is_active boolean NOT NULL DEFAULT false`.
   - Content: `subject varchar(1000)`, `body text`, `html_value text`, `markup text`, `content bytea NOT NULL`.
   - Stored settings: `encoding text`, `description varchar(4000)`, `related_entity_type text`, `letterhead text`, `api_version numeric`, `has_attachments boolean NOT NULL DEFAULT false`.
   - Audit: `created_by`, `created_at`, `modified_by`, `modified_at`.
-  - Unique index on `(tenant_id, lower(developer_name))` if Task 1 finds `DeveloperName` org-wide, else on `(tenant_id, lower(folder_name), lower(developer_name))`.
+  - Unique index on `(tenant_id, lower(developer_name))`: `DeveloperName` is unique in the org (S3, Task 1).
 - Both tables: owner `salescompel_owner`, RLS enabled and forced, one `tenant_isolation` policy with the expression of `runtime_privileges.go:20`, `GRANT SELECT TO salescompel_records`.
-- `EmailTemplate` catalog (`Table: "email_templates"`, `Prefix: "00X"`, not createable, updateable or deletable):
-  - Fields: `Id`, `Name`, `DeveloperName`, `FolderId` (Text 18, read-only; no Folder object), `FolderName`, `TemplateType`, `UiType`, `IsActive`, `Subject`, `Body`, `HtmlValue`, `Markup`, `Encoding`, `Description`, `RelatedEntityType`, `ApiVersion`, `CreatedById`, `CreatedDate`, `LastModifiedById`, `LastModifiedDate`.
-  - `content`, `letterhead` and `has_attachments` are storage only.
+- `EmailTemplate` catalog (`Table: "email_templates"`, `Prefix: "00X"` (assumed; no source gives it), not createable, updateable or deletable):
+  - Fields: `Id`, `Name`, `DeveloperName`, `FolderId` (Text 18, read-only, never null; no Folder object), `FolderName`, `TemplateType`, `UiType`, `IsActive`, `Subject`, `Body`, `HtmlValue`, `Markup`, `Encoding`, `Description`, `RelatedEntityType`, `ApiVersion`, `CreatedById`, `CreatedDate`, `LastModifiedById`, `LastModifiedDate`.
+  - `content`, `email_folder_id`, `letterhead` and `has_attachments` are storage only.
   - Per tenant the migration inserts the same `sc_catalog` rows a new tenant gets, as 0015 does for `LeadStatus`.
 
 - [ ] **Step 1: Failing tests** (pattern `flow_storage_test.go`: `up(ctx, p, manifest()[:33])`, seed, `Up`):
   - `TestEmailTemplatesUpgrade` (Review Focus 6). An upgraded tenant's `EmailTemplate` catalog rows equal a tenant seeded after `Up`, ignoring tenant IDs. A seeded legacy row is byte-identical after the upgrade, and no template row exists. The legacy row has type `EmailTemplate`, full name `F/T`, path `email/F/T.email`, and the HTML content bytes as content (D79-19).
   - `TestEmailTemplatesIsolation`: as `salescompel_records` with tenant T1, each table shows only T1's rows; an insert fails with 42501.
   - `TestEmailTemplateFolderInUse`: deleting a folder row that a template names fails with 23503.
-  - `TestEmailTemplateChecks`: an unknown `template_type`, `ui_type`, `access_type` or `public_folder_access` fails with 23514.
+  - `TestEmailTemplateChecks`: an unknown `template_type`, `ui_type`, `access_type` or `public_folder_access`, and an `email_folder_id` other than `folder_id`, fail with 23514; `Hidden` is accepted.
+  - `TestEmailTemplateDeveloperNameUnique`: a second template with the same developer name in another folder, in any case, fails with 23505; another tenant may use it.
 - [ ] **Step 2:** `go test -p 2 ./internal/migration -run 'EmailTemplate' -count=1`. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Step 2 passes, and so do `./internal/platform -run 'RuntimeTables|Privilege'` and `./internal/metadata -run 'Seed|Setup|Email'`.
@@ -276,12 +278,12 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
   - Node: `compat/clients/node/src/candidate-openapi-operations.ts` (beside `LeadStatus`).
 
 **Behaviour** of the clause, at Read (D79-08):
-- A template is admitted when `folder_id IS NULL OR EXISTS (SELECT 1 FROM sc_setup.email_folders f WHERE f.tenant_id = … AND f.id = folder_id AND f.access_type IN ('Public','PublicInternal'))`.
+- A template is admitted when `email_folder_id IS NULL OR EXISTS (SELECT 1 FROM sc_setup.email_folders f WHERE f.tenant_id = … AND f.id = email_folder_id AND f.access_type IN ('Public','PublicInternal'))`. `Shared` and `Hidden` folders admit nothing.
 - View All Data and Modify All Data bypass it, as `Perms.Bypass` does for files.
 - Edit and Delete admit nothing.
 
 - [ ] **Step 1: Failing tests:**
-  - `TestEmailTemplateVisibilityEveryPath` (Review Focus 2). Templates in a Public folder, a Shared folder and `unfiled$public`, in T1 and T2. A standard user sees the Public and unfiled ones in SOQL, REST `GET sobjects/EmailTemplate/{id}`, Composite, Collections retrieve and a Bulk query job. Each path gives the Shared one as not found. View All Data sees all three; T2's never appear.
+  - `TestEmailTemplateVisibilityEveryPath` (Review Focus 2). Templates in a Public folder, a Shared folder, a Hidden folder and `unfiled$public`, in T1 and T2; the unfiled one's `FolderId` is T1's Organization ID. A standard user sees the Public and unfiled ones in SOQL, REST `GET sobjects/EmailTemplate/{id}`, Composite, Collections retrieve and a Bulk query job. Each path gives the Shared and Hidden ones as not found. View All Data sees all four; T2's never appear.
   - `TestEmailTemplateObjectReadOnly`: describe is queryable, not createable, updateable or deletable; create, update and delete through REST, Composite and Collections fail even with Modify All Data.
   - `TestEmailLinkedFileFailsClosed` (Review Focus 3, G79-12). A's ContentDocument is linked only to A's logged EmailMessage. B reads that email through the role hierarchy, and still can't read the file, its version or its link. A and a View All Data user can. The test documents the depth limit in a comment; it doesn't change it.
   - `TestLinkedEntityTargetsIncludeEmailMessage`: describe of `ContentDocumentLink.LinkedEntityId` lists EmailMessage, not EmailMessageRelation.
@@ -296,7 +298,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 - Create: `internal/emailtemplate/{meta.go,merge.go}`, tests `meta_test.go`, `merge_test.go`, `testdata/{Text.email,Text.email-meta.xml,Html.email,Html.email-meta.xml,Folder-meta.xml}` (our own words)
 
 **Interfaces** (standard library only):
-- `type Meta struct{ Name, Subject, Type, UIType, Encoding, Description, Letterhead, RelatedEntityType, APIVersion string; Available, HasAttachments bool }`.
+- `type Meta struct{ Name, Subject, TextOnly, Type, UIType, Encoding, Description, Letterhead, RelatedEntityType, APIVersion string; Available, HasAttachments bool }`. `TextOnly` is S1's text body of an html or custom template.
   - `func ParseMeta(b []byte) (Meta, error)`: namespace optional, local names, as `internal/flow/parse.go`.
   - `Type` is required and must be one of S1's values.
   - `UIType` defaults to `Aloha`.
@@ -308,7 +310,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 - `func SubjectSafe(v string) string`: CR and LF become spaces.
 
 - [ ] **Step 1: Failing tests:**
-  - `TestParseEmailTemplateMeta`: each testdata file gives the expected `Meta`; no namespace parses equal; a missing or unknown `type` is an error.
+  - `TestParseEmailTemplateMeta`: each testdata file gives the expected `Meta` (the HTML one with a `textOnly`); no namespace parses equal; a missing or unknown `type` is an error.
   - `TestParseEmailFolder`: Public and Shared folders; an `EmailTemplateFolder` root is reported as such.
   - `TestMergeTokens`: `{!Contact.FirstName}`, `{!contact.firstname}`, `{! Contact.FirstName , Friend }`, `{!Contact.Account.Name}` (field `""`), `{!Contact.FirstName` (text), `{{{Recipient.FirstName}}}` (no token), two tokens next to each other.
   - `TestMergeDefaults`: a blank value uses the default; no default gives `""`.
@@ -346,20 +348,21 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
   - `validate.go`: no `op.xml` remainder for both types, as for `Flow`.
 
 **Behaviour:**
-- **Split.** A pair `email/<F>/<T>.email` + `-meta.xml` is one `EmailTemplate` component. Its `FullName` is `F/T`, its `FileName` the content path, and its `Node` the parsed meta. A folder companion file (`email/<F>-meta.xml`, or Task 1's name) is one component whose type is its root element (`EmailFolder` or `EmailTemplateFolder`). Half a pair is a failure message on the file present.
+- **Split.** A pair `email/<F>/<T>.email` + `-meta.xml` is one `EmailTemplate` component. Its `FullName` is `F/T`, its `FileName` the content path, and its `Node` the parsed meta. A folder companion file (`email/<F>-meta.xml` or `email/<F>.emailFolder-meta.xml`, D79-10) is one component whose type is its root element (`EmailFolder` or `EmailTemplateFolder`) and whose `FileName` is the path as deployed. Half a pair is a failure message on the file present. A template path with more than one folder level is a failure ("Nested email folders aren't supported.").
 - **Deploy `EmailTemplate`.**
   - Validate parses the meta (`emailtemplate.ParseMeta`; a failure is `failure(c, …)`) and resolves the folder from the deploy or the table.
   - Apply, inside `metadata.OwnerTx`: `storeBytes` for the meta under `(EmailTemplate, F/T)`, which replaces a legacy row (D79-19). Then an upsert of the template row by developer name, keeping its ID.
-  - The row gets `is_active` from `available` and `content` as the bytes. `body`, `html_value` or `markup` come from the content by type: `text` → `body`; `html` and `custom` → `html_value`; `visualforce` → `markup`; SFX → `html_value`.
+  - The row gets `is_active` from `available` and `content` as the bytes. `body`, `html_value` or `markup` come from the content by type: `text` → `body`; `html` and `custom` → `html_value`, and `textOnly` → `body`; `visualforce` → `markup`; SFX → `html_value`. `folder_id` is the folder row's ID, or the tenant's Organization ID for `unfiled$public` (D79-09). A developer name used by a template in another folder fails as a component (D79-10).
   - It adds `Info` for a sendable template. Visualforce, Lightning, a letterhead or template attachments each add a `Warning` naming what is not sent.
 - **Deploy `EmailFolder`.** Store bytes; upsert the folder row. `EmailTemplateFolder` stays on today's stored path.
 
 - [ ] **Step 1: Failing tests:**
-  - `TestSplitEmailPairs` (mdapi): pairs, half pairs, a folder file; non-email directories unchanged.
+  - `TestSplitEmailPairs` (mdapi): pairs, half pairs, a folder file under both names, a nested path; non-email directories unchanged.
   - `TestDeployEmailTemplates`: a folder, text and HTML templates and an unfiled one. The package.xml lists `F` and `F/T` under `EmailTemplate`, as `testdata/email_sf_package.xml` (the `sf` client's shape, confirmed in Task 1). Rows and the `EmailTemplate` SOQL fields are as expected; a redeploy keeps IDs.
   - `TestDeployEmailFolderOwnType`: a package.xml with an `EmailFolder` types entry deploys the same.
   - `TestDeployEmailTemplateWarnings`: Visualforce, Lightning, letterhead and attachments each give their `Warning`; `success` stays true.
-  - `TestDeployEmailTemplateMissingFolder`, `TestDeployEmailTemplateHalfPair`: each fails as a component.
+  - `TestDeployEmailTemplateMissingFolder`, `TestDeployEmailTemplateHalfPair`, `TestDeployEmailTemplateNameTaken`: each fails as a component.
+  - `TestDeployEmailTemplateTextOnly`: an HTML template's `textOnly` reads as `Body`; the unfiled one's `FolderId` is the Organization ID.
   - `TestDeployEmailTemplateReplacesLegacyRow`: the legacy row of D79-19 is replaced by the meta bytes.
   - `TestDeployEmailTemplateTenantIsolation`.
 - [ ] **Step 2:** `go test -p 2 ./internal/mdapi ./internal/metadeploy -run 'Email' -count=1`. Expected: FAIL.
@@ -379,7 +382,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
   - `describe.go`: `EmailTemplate` with `email`/`email`, `InFolder` and `MetaFile` true.
 
 - [ ] **Step 1: Failing tests:**
-  - `TestRetrieveEmailTemplateBytes` (Review Focus 5): text, HTML, Visualforce and Lightning templates, plus the folder, through the `sf`-shaped package.xml. All files are byte-identical. `*` selects no template, while a named member does.
+  - `TestRetrieveEmailTemplateBytes` (Review Focus 5): text, HTML, Visualforce and Lightning templates, plus the folder, through the `sf`-shaped package.xml. All files are byte-identical, and the folder file comes back under the name it was deployed with. `*` selects no template, while a named member does.
   - `TestListMetadataEmailTemplates`: by folder and `unfiled$public`; a legacy row is not listed.
   - `TestDescribeListsEmailTemplate`.
   - `TestDestructiveEmailTemplatesBeforeFolder`: one destructive package removing a folder and its templates succeeds. A folder that still holds templates is refused.
@@ -404,7 +407,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 7. Values are formatted (D79-04), then `Merge`: `html.EscapeString` for HTML, no escaping for the text part, and `SubjectSafe` for the subject.
 
 - [ ] **Step 1: Failing tests** (users A admin, B standard with a permission set hiding `Contact.Phone`; Private org-wide default on Contact and Account):
-  - `TestMergeSources`: recipient Contact with `relatedRecordId` Opportunity. The template uses `{!Contact.FirstName}`, `{!Opportunity.Name}`, `{!Account.Name}` (the Opportunity's account), `{!User.FirstName}`, `{!Organization.Name}` (blank), `{!Case.Subject}` (blank) and `{!Receiving_User.FirstName}` (blank).
+  - `TestMergeSources`: recipient Contact with `relatedRecordId` Opportunity on another Account. The template uses `{!Contact.FirstName}`, `{!Opportunity.Name}`, `{!Account.Name}` (the Contact's account, D79-02; the Opportunity's when the Contact has none), `{!Contact.CreatedDate}` (date only, D79-04), `{!User.FirstName}`, `{!Organization.Name}` (blank), `{!Case.Subject}` (blank) and `{!Receiving_User.FirstName}` (blank).
   - `TestMergeHiddenFieldBlank`, `TestMergeHiddenRecordRefused`, `TestMergeHiddenParentBlank` (Review Focus 1).
   - `TestMergeLookupHiddenParentBlank`: FLS hides `Contact.AccountId`.
   - `TestMergeValuesFormatted`: date, datetime, checkbox, currency, null.
@@ -429,6 +432,8 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
   - `TestTemplateSendText`, `TestTemplateSendHTML`: the transport and the logged EmailMessage get the merged subject and parts, and the Task's description gets the merged text.
   - `TestTemplateTextPartUnescaped` (Review Focus 4): a Contact name `Tom & <Jerry>` is `Tom &amp; &lt;Jerry&gt;` in the HTML part and `Tom & <Jerry>` in the text part, for an HTML template with and without `Body`.
   - `TestTemplateIgnoresSubjectBody`, `TestTemplateNeedsRecipient`.
+  - `TestTemplateRecipientAddressed` (D79-06): with only `recipientId`, the Contact's email is the To address; listed again in `emailAddresses` in another case, it is sent once; hidden by FLS or blank, with no address inputs, the input fails as D52-03.
+  - `TestTemplateSubjectCut`: a merged subject of 300 characters is sent as its first 230.
   - `TestTemplateNotFoundRefused`: O52's message; the allowance is refunded.
   - `TestTemplateVisualforceRefused`, `TestTemplateLightningRefused`.
   - `TestTemplateSubjectNoHeaderInjection` (Review Focus 4).
@@ -516,7 +521,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 | `EmailTemplate`, `type` visualforce or `uiType` SFX/SFX_Sample | StoredNotEnforced / Warning | `email-template-not-sent` |
 | `EmailTemplate` with `letterhead`, `attachments` or `attachedDocuments` | Supported / Warning | `email-template-partial` |
 | `EmailTemplate`, other | Supported / Info | `email-template-supported` |
-| `EmailFolder`, `accessType` Shared | Supported / Warning | `email-folder-admins-only` |
+| `EmailFolder`, `accessType` Shared or Hidden | Supported / Warning | `email-folder-admins-only` |
 | `EmailFolder`, other | Supported / Info | `email-folder-supported` |
 
 - [ ] **Step 1: Failing tests:** one per row; `TestKnownTypesCovered`; `go test -p 2 ./internal/demand -run TestMapCoversEveryCode -count=1`.
@@ -553,7 +558,7 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 ### Task 15: Documentation and final review
 
 **Files:**
-- `docs/compat/plan-79-email-templates.md`: final decisions, deviations met while building, the test list, and an operator note. The note covers: templates arrive by Metadata API; Shared folders are admin-only; redeploy templates stored before this plan; uploads from the dialog are limited to about 750 KB; large attachments and the 15-second request bound (Plan 52, "Time limits").
+- `docs/compat/plan-79-email-templates.md`: final decisions, deviations met while building, the test list, and an operator note. The note covers: templates arrive by Metadata API; Shared and Hidden folders are admin-only; redeploy templates stored before this plan; uploads from the dialog are limited to about 750 KB; large attachments and the 15-second request bound (Plan 52, "Time limits").
 - `docs/compat/plan-52-activity-email.md`: G52-01 narrowed.
 - `docs/compatibility.md`:
   - "What works": Classic templates and attachments.
@@ -563,6 +568,6 @@ Each is recorded in Task 1 as a D79 row. Until Task 1 step 1 confirms a source, 
 - `docs/paths/README.md`: Plan 79 status line.
 - `openspec/changes/plan-79-email-templates/tasks.md`: ticked.
 
-- [ ] **Step 1:** Update the docs. `docs/compatibility.md` says plainly that a merge shows only what the sender can read, and that a template in a Shared folder is visible to administrators only.
+- [ ] **Step 1:** Update the docs. `docs/compatibility.md` says plainly that a merge shows only what the sender can read, and that a template in a Shared or Hidden folder is visible to administrators only.
 - [ ] **Step 2:** Whole-branch review by strong models, split by area (migration, access and metadeploy; platform merge, send and attachments; web, clients and docs); fold in the must-fix items.
 - [ ] **Step 3:** Every check of the Global Constraints, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-79): record, compatibility page and paths`. Then push `plan-79-email-templates` to the fork; the pull request says `Closes #141`, and CI runs the acceptance.

@@ -6,10 +6,10 @@ Plan 52 sends single plain emails. `emailSimple` refuses `emailTemplateId` and a
 
 ## What Changes
 
-- **Storage.** Parse Classic email templates and email folders into two setup tables. Templates are served as the read-only `EmailTemplate` object; folders are internal and give `FolderName`. One read rule applies on every path: public and unfiled templates for every API user, `Shared` folders for View All Data and Modify All Data only.
-- **Metadata API.** Deploy, retrieve, list and delete the `email/` content-and-meta pairs, byte for byte, with folder members listed under `EmailTemplate` as the `sf` client writes them.
-- **Merge.** Merge `{!Object.Field}` fields from the recipient, the related record, one parent and the sender, through SOQL as the sender, in one pass. A field hidden by field-level security merges blank, and a hidden recipient or related record refuses the send.
-- **Sending.** Send templates and ContentVersion attachments through `emailSimple`. A logged email links the attached files the sender owns.
+- **Storage.** Parse Classic email templates and email folders into two setup tables. Templates are served as the read-only `EmailTemplate` object; folders are internal and give `FolderName`. One read rule applies on every path: public and unfiled templates for every API user, `Shared` and `Hidden` folders for View All Data and Modify All Data only.
+- **Metadata API.** Deploy, retrieve, list and delete the `email/` content-and-meta pairs, byte for byte, with folder members listed under `EmailTemplate` or under `EmailFolder`.
+- **Merge.** Merge `{!Object.Field}` fields from the recipient, the related record, one parent (the recipient's first) and the sender, through SOQL as the sender, in one pass. A field hidden by field-level security merges blank, and a hidden recipient or related record refuses the send.
+- **Sending.** Send templates and ContentVersion attachments through `emailSimple`; with a template the recipient's email is addressed. A logged email links the attached files the sender owns.
 - **App.** Add a template picker and an attachment list (the record's files and REST uploads) to the dialog.
 - **Dry run.** Report templates and folders by what is sent.
 

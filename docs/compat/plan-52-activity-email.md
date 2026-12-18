@@ -55,6 +55,8 @@ The `ToAddress` order for two addresses plus a `recipientId` put the recipient's
 | G52-12 | The compose dialog shows the server's English message. It isn't translated; Plan 59 owns that. |
 | G52-13 | The web app reads the email settings once and keeps them for the whole browser session. A change to the transport or to the user's permission shows after a reload. The server still refuses a send that is no longer allowed. |
 
+G52-01 is closed for templates and attachments by [Plan 79](plan-79-email-templates.md); org-wide and workflow-user senders, threading tokens and `EmailMessage.EmailTemplateId` stay open.
+
 SalesCompel supplies the wording for these messages. Each is ours and unobserved in the reference; the first six replace behavior the reference doesn't have:
 
 - Email templates (`INVALID_INPUT`): `Email templates aren't supported yet.`
