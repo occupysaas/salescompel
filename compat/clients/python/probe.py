@@ -194,6 +194,30 @@ def main():
             # Exit 0 so the parent reads the error type, as --opportunities-query does.
             print(json.dumps({'error': type(exc).__name__}))
             return 0
+    if sys.argv[1:] == ['--assign-header-false']:
+        # Plan 76: a Lead created with Sforce-Auto-Assign: FALSE through
+        # simple-salesforce's public calls keeps the running user as owner.
+        # Only ids and a flag are printed; the Lead is deleted again.
+        lead_id = None
+        out = {}
+        try:
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            created = sf.Lead.create({'LastName': body['lastName'], 'Company': body['company']}, headers={'Sforce-Auto-Assign': 'FALSE'})
+            lead_id = created['id']
+            row = sf.Lead.get(lead_id)
+            out = {'ownerId': row.get('OwnerId'), 'createdById': row.get('CreatedById')}
+        except Exception as exc:
+            out['error'] = type(exc).__name__
+        finally:
+            out['deleted'] = False
+            if lead_id:
+                try:
+                    out['deleted'] = sf.Lead.delete(lead_id) == 204
+                except Exception as exc:
+                    out['error'] = out.get('error') or type(exc).__name__
+        # Exit 0 so the parent reads the error type, as --flow-views does.
+        print(json.dumps(out))
+        return 0
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:
