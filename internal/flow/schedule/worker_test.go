@@ -48,7 +48,7 @@ func probe(t *testing.T, path, step string) *fixture {
 	runtime, err := pgxpool.New(ctx, os.Getenv("TEST_RECORDS_URL"))
 	must(t, err)
 	t.Cleanup(runtime.Close)
-	f.w = Worker{Pool: runtime, Records: f, Now: func() time.Time { return f.now }, tenantScope: f.tenant}
+	f.w = Worker{Pool: runtime, Records: f, Now: func() time.Time { return f.now }, TenantScope: f.tenant}
 	_, err = pool.Exec(ctx, "INSERT INTO tenants(id) VALUES($1)", f.tenant)
 	must(t, err)
 	t.Cleanup(func() {

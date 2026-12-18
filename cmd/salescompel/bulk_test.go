@@ -35,3 +35,16 @@ func TestBulkServeFlag(t *testing.T) {
 		t.Fatal("negative bulk workers accepted")
 	}
 }
+
+func TestSchedulerWorkersFlag(t *testing.T) {
+	f, err := parseServeFlags([]string{"--scheduler-workers=0"})
+	if err != nil || f.schedulerWorkers != 0 {
+		t.Fatalf("disabled workers = %d, err = %v", f.schedulerWorkers, err)
+	}
+	if f, err = parseServeFlags(nil); err != nil || f.schedulerWorkers != 1 {
+		t.Fatalf("default workers = %d, err = %v", f.schedulerWorkers, err)
+	}
+	if _, err = parseServeFlags([]string{"--scheduler-workers=-1"}); err == nil {
+		t.Fatal("negative scheduler workers accepted")
+	}
+}

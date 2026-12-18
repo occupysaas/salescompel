@@ -22,12 +22,13 @@ type Records interface {
 	Within(context.Context, string, string, func(*records.Tx) error) error
 }
 type Worker struct {
-	Pool              *pgxpool.Pool
-	Records           Records
-	Name              string
-	Lease, Poll       time.Duration
-	Now               func() time.Time
-	last, tenantScope string
+	Pool        *pgxpool.Pool
+	Records     Records
+	Name        string
+	Lease, Poll time.Duration
+	Now         func() time.Time
+	TenantScope string // Empty scans all tenants.
+	last        string
 }
 
 func (w *Worker) now() time.Time {
@@ -75,7 +76,7 @@ type item struct {
 }
 
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE $1='' OR id=$1 ORDER BY id COLLATE \"C\"", w.tenantScope)
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE $1='' OR id=$1 ORDER BY id COLLATE \"C\"", w.TenantScope)
 	if e != nil {
 		return false, e
 	}
