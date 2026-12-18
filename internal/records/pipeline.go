@@ -92,7 +92,7 @@ func stagesMask(stages ...Stage) stageMask {
 
 var (
 	maskFull             = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
-	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups)
+	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
 	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
 	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
 	// System and setup writes calculate roll-ups, as insertRecord and
