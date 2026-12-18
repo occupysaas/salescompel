@@ -35,7 +35,7 @@ func (r schedulerRecords) Within(ctx context.Context, tenant, user string, fn fu
 }
 
 func (s *Store) schedulerWorker(i int) *schedule.Worker {
-	return &schedule.Worker{Pool: s.pool, Records: schedulerRecords{s}, Name: fmt.Sprintf("scheduler-%d", i)}
+	return &schedule.Worker{Pool: s.pool, Records: schedulerRecords{s}, Name: fmt.Sprintf("scheduler-%d", i), ErrorMail: s.errorMail()}
 }
 
 func (s *Store) RunSchedulerWorkers(ctx context.Context, n int) error {

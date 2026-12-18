@@ -30,7 +30,8 @@ type Worker struct {
 	Name        string
 	Lease, Poll time.Duration
 	Now         func() time.Time
-	TenantScope string // Scans the tenants whose id starts with it; empty scans all.
+	TenantScope string      // Scans the tenants whose id starts with it; empty scans all.
+	ErrorMail   runlog.Mail // For flows that can't start; other failures are Records' to log.
 	pruned      map[string]time.Time
 	last        string
 }

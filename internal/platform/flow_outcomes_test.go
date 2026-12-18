@@ -138,7 +138,7 @@ func scheduledFailure(t *testing.T, path bool, unavailable bool) {
 			t.Fatal(err)
 		}
 		var total, matching int
-		err := f.s.pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE source=$2 AND element='' AND element_kind='' AND message LIKE '%available%') FROM sc_flow.interview_failures WHERE tenant_id=$1`, f.tenant, source).Scan(&total, &matching)
+		err := f.s.pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE source=$2 AND element='' AND element_kind='' AND message LIKE '%available%' AND email_status='off') FROM sc_flow.interview_failures WHERE tenant_id=$1`, f.tenant, source).Scan(&total, &matching)
 		if err != nil || total != 1 || matching != 1 {
 			t.Fatal(total, matching, err)
 		}

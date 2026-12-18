@@ -31,7 +31,7 @@ func (s *Store) flushOutcomes(ctx context.Context, tenant string, o *records.Out
 		if _, err := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
 			return err
 		}
-		return runlog.Insert(ctx, tx, tenant, fs, nil)
+		return runlog.Record(ctx, tx, tenant, fs, s.errorMail())
 	})
 	if err != nil {
 		log.Printf("flush flow failures for tenant %s: %v", tenant, err)

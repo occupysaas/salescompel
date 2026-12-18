@@ -15,10 +15,16 @@ import (
 	"salescompel/internal/records"
 )
 
+// Insert logs failures with the email status of their version. Entries whose
+// flow was deleted are skipped.
 func Insert(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFailure, emailStatus map[string]string) error {
 	byDefinition := make(map[string]*pgx.Batch)
 	tenant = cleanText(tenant)
 	for _, f := range fs {
+		status := emailStatus[f.VersionID]
+		if f.Source == deliverySource {
+			status = ""
+		}
 		id, err := recordid.New("0IF")
 		if err != nil {
 			return err
@@ -35,7 +41,7 @@ func Insert(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFail
 			tenant, id, definition, cleanText(f.VersionID), f.Version, cleanText(f.FlowName),
 			cleanText(f.Element), cleanText(f.ElementKind), cleanText(f.Code), cleanText(f.Message),
 			cleanText(f.Source), cleanText(f.RecordID), cleanText(f.RunAs), cleanText(f.InterviewGUID),
-			cleanText(emailStatus[f.VersionID]), f.At)
+			cleanText(status), f.At)
 	}
 	// Each definition has its own savepoint so a concurrent cascading deletion
 	// can reject its batch without rolling back any other definition's failures.

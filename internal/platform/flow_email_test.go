@@ -46,7 +46,7 @@ func queueFixture(t *testing.T) emailFixture {
 func (f emailFixture) queued(n int) {
 	f.t.Helper()
 	var rows int
-	f.sqlScan(&rows, "SELECT count(*) FROM sc_flow.email_outbox WHERE tenant_id=$1", f.tenant)
+	f.sqlScan(&rows, "SELECT count(*) FROM sc_flow.email_outbox WHERE tenant_id=$1 AND kind='action'", f.tenant)
 	if rows != n || len(f.sink.Messages()) != 0 {
 		f.t.Fatal(rows, len(f.sink.Messages()))
 	}

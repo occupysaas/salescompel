@@ -191,7 +191,7 @@ WHERE tenant_id=$1 AND definition_id=$2 AND source='scheduled-path' AND intervie
 			return err
 		}
 	}
-	return runlog.Insert(ctx, tx, tenant, failures, nil)
+	return runlog.Record(ctx, tx, tenant, failures, w.ErrorMail)
 }
 func deleteItem(ctx context.Context, tx pgx.Tx, tenant, id string) error {
 	_, e := tx.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2", tenant, id)

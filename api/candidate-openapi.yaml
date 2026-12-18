@@ -2803,6 +2803,138 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flowFailures:
+    get:
+      operationId: candidateFlowFailuresList
+      x-source: candidate
+      description: Lists the failed flow interviews in the run log, newest first, 100 a page; more says whether older entries follow. The log keeps 30 days and at most 10,000 entries. Requires Modify All Data.
+      parameters:
+      - name: flow
+        in: query
+        required: false
+        description: Only entries logged under this flow API name, without regard to case. A name without entries gives an empty list.
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: The id of the previous page's last entry; the page holds the entries after it. An unknown id returns 400 INVALID_INPUT.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowFailures'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flowFailures/{id}:
+    delete:
+      operationId: candidateFlowFailuresDelete
+      x-source: candidate
+      description: Deletes one entry of the run log. An unknown id returns 404. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted; no body
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flowErrorEmail:
+    get:
+      operationId: candidateFlowErrorEmailGet
+      x-source: candidate
+      description: Returns who gets the emails about failed flows. An empty list means the user who last modified the flow. Requires Modify All Data.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowErrorEmail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    put:
+      operationId: candidateFlowErrorEmailPut
+      x-source: candidate
+      description: Replaces the whole list of recipients and returns it. Addresses that differ only in case are kept once. Anything but a bare email address, or more than 20, returns 400 INVALID_INPUT and changes nothing. Requires Modify All Data.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateFlowErrorEmail'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowErrorEmail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/assignmentRules:
     get:
       operationId: candidateAssignmentRulesList
@@ -13258,6 +13390,87 @@ components:
       - errorCode
       - message
       - report
+      additionalProperties: false
+    CandidateFlowFailures:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateFlowFailure'
+        more:
+          type: boolean
+      required:
+      - items
+      - more
+      additionalProperties: false
+    CandidateFlowFailure:
+      type: object
+      description: One failed flow interview.
+      properties:
+        id:
+          type: string
+        flow:
+          type: string
+          description: 'The flow''s API name when the interview failed.'
+        version:
+          type: integer
+        element:
+          type: string
+          description: '"" when the flow didn''t start.'
+        elementKind:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+        source:
+          type: string
+          enum: [api, before-save, after-save, scheduled-path, schedule, email-delivery]
+          description: 'What started the interview; email-delivery is an email of the flow that could not be sent.'
+        recordId:
+          type: string
+          description: '"" when no stored record started the interview.'
+        runAs:
+          type: string
+          description: 'The id of the user the interview ran as.'
+        runAsName:
+          type: string
+          description: '"" when the user no longer exists.'
+        interviewGuid:
+          type: string
+        emailStatus:
+          type: string
+          enum: ["", queued, "off", no-recipient, capped]
+          description: 'What became of the error email. "" when none applies.'
+        failedAt:
+          type: string
+          description: 'RFC 3339 time of the failure.'
+      required:
+      - id
+      - flow
+      - version
+      - element
+      - elementKind
+      - code
+      - message
+      - source
+      - recordId
+      - runAs
+      - runAsName
+      - interviewGuid
+      - emailStatus
+      - failedAt
+      additionalProperties: false
+    CandidateFlowErrorEmail:
+      type: object
+      properties:
+        recipients:
+          type: array
+          items:
+            type: string
+      required:
+      - recipients
       additionalProperties: false
     CandidateAssignmentRule:
       type: object

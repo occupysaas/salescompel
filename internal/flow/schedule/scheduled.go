@@ -103,7 +103,7 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 			now := w.now()
 			f := o.Failure(0, "", run.Error{StatusCode: faultCode, Message: message}, now)
 			f.RunAs = k.user
-			if err := runlog.Insert(ctx, tx, tenant, []records.FlowFailure{f}, nil); err != nil {
+			if err := runlog.Record(ctx, tx, tenant, []records.FlowFailure{f}, w.ErrorMail); err != nil {
 				return err
 			}
 			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, lastError, now)
