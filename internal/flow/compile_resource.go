@@ -88,7 +88,7 @@ func (c *compiler) parts(e *xmlOption) []Part {
 func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
 	base, field, qualified := strings.Cut(ref, ".")
 	if c.autoSubflows[base] && qualified && field != "" && !strings.Contains(field, ".") {
-		if write || c.element.XMLName.Local == "formulas" {
+		if write || listed("variables constants formulas", c.element.XMLName.Local) {
 			c.unsupported(at, ref)
 		} else {
 			c.g.Deferred[ref] = true

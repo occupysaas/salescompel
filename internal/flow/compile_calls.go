@@ -52,7 +52,11 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 		n.Action = &ActionOp{Type: e.field("actionType"), Name: e.field("actionName"), Auto: auto}
 		n.Fault = c.connector(e, "faultConnector")
 		if n.Action.Type != "emailSimple" || n.Action.Name != "emailSimple" {
-			c.reason(e, CodeUnsupportedOption, n.Action.Type+" actions aren't supported in flows yet")
+			unsupported := n.Action.Type
+			if unsupported == "emailSimple" {
+				unsupported = n.Action.Name
+			}
+			c.reason(e, CodeUnsupportedOption, unsupported+" actions aren't supported in flows yet")
 			return
 		}
 		if model := e.child("flowTransactionModel"); model != nil && !listed("CurrentTransaction Automatic", e.field("flowTransactionModel")) {

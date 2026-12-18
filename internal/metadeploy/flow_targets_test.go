@@ -51,3 +51,12 @@ func TestDeployParentWithStoredScreenTarget(t *testing.T) {
 		t.Fatal(job)
 	}
 }
+
+func TestDeployParentAndChildVersionedTargets(t *testing.T) {
+	f := targetFixture(t)
+	child := strings.Replace(flowFile("child", "Draft"), "AutoLaunchedFlow", "Flow", 1)
+	r := f.flowFiles(map[string]string{"flows/Z_Parent-1.flow": parentFile("A_Child"), "flows/A_Child-1.flow": child})
+	if f.versions("A_Child") != "1:child" || f.activeVersion("A_Child") != 0 || f.activeVersion("Z_Parent") != 1 {
+		t.Fatal(r)
+	}
+}

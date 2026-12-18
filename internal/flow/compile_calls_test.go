@@ -74,3 +74,59 @@ func TestCallsRefusedBeforeSave(t *testing.T) {
 		}
 	}
 }
+
+func TestSubflowDeferredReferenceContexts(t *testing.T) {
+	snap := scheduleCatalog(t)
+	registerForTest(t, "subflows")
+	const ref = "<elementReference>Call.y</elementReference>"
+	const merge = "<stringValue>value={!Call.y}</stringValue>"
+	defaultXML := func(kind, operand string) string {
+		return "<" + kind + "><name>Default</name><dataType>String</dataType><value>" + operand + "</value></" + kind + ">"
+	}
+	assign := func(operand string) string {
+		return strings.Replace(afterAssignment("x"), "<stringValue>x</stringValue>", operand, 1)
+	}
+	for _, tc := range []struct{ name, body, path, refused string }{
+		{"loop collection", "<loops><name>L</name><collectionReference>Call.y</collectionReference></loops>", "", ""},
+		{"filter value", "<recordDeletes><name>D</name><object>Account</object><filters><field>Name</field><operator>EqualTo</operator><value>" + ref + "</value></filters></recordDeletes>", "", ""},
+		{"input assignment", "<recordCreates><name>C</name><object>Account</object><inputAssignments><field>Name</field><value>" + ref + "</value></inputAssignments></recordCreates>", "", ""},
+		{"inputReference", "<recordCreates><name>C</name><inputReference>Call.y</inputReference></recordCreates>", "", "inputReference"},
+		{"text template", "<textTemplates><name>T</name><text>{!Call.y}</text></textTemplates>", "", ""},
+		{"string literal", assign(merge), "", ""},
+		{"variable default reference", defaultXML("variables", ref), "", "Call.y"},
+		{"variable default merge", defaultXML("variables", merge), "", "Call.y"},
+		{"constant default reference", defaultXML("constants", ref), "", "Call.y"},
+		{"constant default merge", defaultXML("constants", merge), "", "Call.y"},
+		{"scheduled path element", assign(ref), timedPath, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := callVar + tc.body + subCall + "</subflows>"
+			xml := []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>" + body + "</Flow>")
+			if tc.path != "" {
+				xml = afterXML("Create", tc.path, body)
+			}
+			g, r := Compile(snap, xml)
+			if tc.refused != "" {
+				if g != nil || len(r.Reasons) != 1 || r.Reasons[0].Code != CodeUnsupportedOption || !strings.Contains(r.Reasons[0].Message, tc.refused) {
+					t.Fatalf("expected unsupported-option naming %s, got %+v", tc.refused, r)
+				}
+				return
+			}
+			if !r.Supported {
+				t.Fatal(r)
+			}
+			if tc.path != "" {
+				g = g.Trigger.Paths[0].Graph
+			}
+			if !g.Deferred["Call.y"] {
+				t.Fatal("missing deferred reference")
+			}
+		})
+	}
+}
+
+func TestActionRefusesMismatchedEmailName(t *testing.T) {
+	registerForTest(t, "actionCalls")
+	body := strings.Replace(mailCall("emailSimple", ""), "<actionName>emailSimple", "<actionName>otherMail", 1)
+	refusal(t, "<start/>"+body, CodeUnsupportedOption, "otherMail actions aren't supported in flows yet")
+}
