@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <recordUpdates><name>TouchOpps</name><label>TouchOpps</label><locationX>0</locationX><locationY>0</locationY>
+        <filterLogic>and</filterLogic><filters><field>AccountId</field><operator>EqualTo</operator><value><elementReference>$Record.Id</elementReference></value></filters><filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P69</stringValue></value></filters><inputAssignments><field>P68Tag__c</field><value><stringValue>a</stringValue></value></inputAssignments><object>Opportunity</object>
+    </recordUpdates>
+    <environments>Default</environments>
+    <interviewLabel>P69 AcctAS {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P69 AcctAS</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>TouchOpps</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P69</stringValue></value></filters>
+        <filters><field>Description</field><operator>Contains</operator><value><stringValue>chain</stringValue></value></filters>
+        <object>Account</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+</Flow>

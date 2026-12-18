@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <decisions><name>Mode</name><label>Mode</label><locationX>0</locationX><locationY>0</locationY><defaultConnectorLabel>Other</defaultConnectorLabel>
+        <rules><name>IsOrder</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>order</stringValue></rightValue></conditions><connector><targetReference>OrderTask</targetReference></connector><label>IsOrder</label></rules>
+    </decisions>
+    <recordCreates><name>OrderTask</name><label>OrderTask</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Subject</field><value><stringValue>P69 order Y</stringValue></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <environments>Default</environments>
+    <interviewLabel>P69 Y {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P69 Y</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <triggerOrder>10</triggerOrder>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Mode</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P69</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+</Flow>
