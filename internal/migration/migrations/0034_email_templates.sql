@@ -72,7 +72,7 @@ CREATE POLICY tenant_isolation ON sc_setup.email_templates
 GRANT SELECT ON sc_setup.email_templates TO salescompel_records;
 
 -- The EmailTemplate catalog rows a new tenant gets (metadata.SeedTenant,
--- emailTemplateObject). Stored metadata_components rows are left as they are
+-- emailTemplateObject), and the file lookups' new EmailMessage target. Stored metadata_components rows are left as they are
 -- and no template is made from them (D79-19).
 DO $$
 DECLARE tid text; oid text;
@@ -104,5 +104,14 @@ BEGIN
   INSERT INTO sc_catalog.fields(id,tenant_id,object_id,api_name,physical_column,definition,ordinal) VALUES(md5('field:'||tid||':EmailTemplate:CreatedDate'),tid,oid,'CreatedDate','created_at','{"v":2,"field":{"name":"CreatedDate","label":"Created Date","type":"datetime","soapType":"xsd:dateTime","nillable":false,"createable":false,"updateable":false,"externalId":false,"length":0,"precision":0,"scale":0,"digits":0,"referenceTo":[],"relationshipName":null,"relationshipOrder":null,"cascadeDelete":false,"restrictedDelete":false,"picklistValues":[],"restrictedPicklist":false,"dependentPicklist":false,"autoNumber":false,"calculated":false,"defaultValue":null,"defaultedOnCreate":false,"nameField":false,"compoundFieldName":null,"htmlFormatted":false,"filterable":true,"sortable":true,"groupable":false,"unique":false},"options":{"kind":"DateTime"}}',17);
   INSERT INTO sc_catalog.fields(id,tenant_id,object_id,api_name,physical_column,definition,ordinal) VALUES(md5('field:'||tid||':EmailTemplate:LastModifiedById'),tid,oid,'LastModifiedById','modified_by','{"v":2,"field":{"name":"LastModifiedById","label":"Last Modified By ID","type":"reference","soapType":"tns:ID","nillable":false,"createable":false,"updateable":false,"externalId":false,"length":18,"precision":0,"scale":0,"digits":0,"referenceTo":["User"],"relationshipName":"LastModifiedBy","relationshipOrder":null,"cascadeDelete":false,"restrictedDelete":true,"picklistValues":[],"restrictedPicklist":false,"dependentPicklist":false,"autoNumber":false,"calculated":false,"defaultValue":null,"defaultedOnCreate":false,"nameField":false,"compoundFieldName":null,"htmlFormatted":false,"filterable":true,"sortable":true,"groupable":true,"unique":false},"options":{"kind":"Lookup","deleteBehavior":"Restrict"}}',18);
   INSERT INTO sc_catalog.fields(id,tenant_id,object_id,api_name,physical_column,definition,ordinal) VALUES(md5('field:'||tid||':EmailTemplate:LastModifiedDate'),tid,oid,'LastModifiedDate','modified_at','{"v":2,"field":{"name":"LastModifiedDate","label":"Last Modified Date","type":"datetime","soapType":"xsd:dateTime","nillable":false,"createable":false,"updateable":false,"externalId":false,"length":0,"precision":0,"scale":0,"digits":0,"referenceTo":[],"relationshipName":null,"relationshipOrder":null,"cascadeDelete":false,"restrictedDelete":false,"picklistValues":[],"restrictedPicklist":false,"dependentPicklist":false,"autoNumber":false,"calculated":false,"defaultValue":null,"defaultedOnCreate":false,"nameField":false,"compoundFieldName":null,"htmlFormatted":false,"filterable":true,"sortable":true,"groupable":false,"unique":false},"options":{"kind":"DateTime"}}',19);
+  -- A logged email may hold files (D79-13): the file lookups gain
+  -- EmailMessage on upgrade as on a fresh seed; EmailMessageRelation never.
+  UPDATE sc_catalog.fields f SET definition=jsonb_set(f.definition,'{field,referenceTo}',
+   ((f.definition#>'{field,referenceTo}') - 'User') || '["EmailMessage"]'::jsonb ||
+   CASE WHEN o.api_name='Attachment' THEN '[]'::jsonb ELSE '["User"]'::jsonb END)
+  FROM sc_catalog.objects o
+  WHERE f.tenant_id=tid AND o.tenant_id=tid AND o.id=f.object_id AND o.standard
+   AND (o.api_name,f.api_name) IN (('Attachment','ParentId'),('ContentDocumentLink','LinkedEntityId'),('ContentVersion','FirstPublishLocationId'))
+   AND NOT ((f.definition#>'{field,referenceTo}') ? 'EmailMessage');
  END LOOP;
 END $$;

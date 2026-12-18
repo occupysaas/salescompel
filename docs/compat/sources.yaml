@@ -1021,3 +1021,15 @@ sources:
     version: Public mutable SOAP API guide read 2026-12-11 in a browser session
     claim: "CIRCULAR_DEPENDENCY is a status code for a circular dependency between records; independently summarized"
     extraction: documentation-reviewed
+  - id: plan79-emailtemplate-object
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-emailtemplate.html
+    accessedAt: 2026-12-18
+    version: Public mutable Object Reference read 2026-12-18 in a browser session (S3 in docs/compat/plan-79-email-templates.md)
+    claim: "EmailTemplate calls, fields, lengths and picklists; independently summarized; no key prefix given"
+    extraction: documentation-reviewed
+  - id: plan79-emailtemplate-fields
+    url: https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-emailtemplate.html
+    accessedAt: 2026-12-18
+    version: Public mutable field reference read 2026-12-18 in a browser session (S3 in docs/compat/plan-79-email-templates.md)
+    claim: "EmailTemplate field types, nillability and the FolderId reference targets; independently summarized"
+    extraction: documentation-reviewed

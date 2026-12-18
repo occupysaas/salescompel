@@ -90,7 +90,7 @@ The key-prefix decoder (Help article 000385203, read 2026-12-18) lists no
 | G79-09 | Mail is always UTF-8. |
 | G79-10 | Attachments are ContentVersion IDs only: no ContentDocument, Attachment or Document IDs, although S6 accepts Document and Attachment; no files sent as links; 10 files and 25 MiB per email. |
 | G79-11 | An attached file the sender doesn't own is sent but not linked to the logged email. |
-| G79-12 | A file linked to a logged email is readable only by its owner and View All Data (no TaskShare; sharing depth). |
+| G79-12 | A link to a logged email gives no one access to the file: the document clause skips email targets (`internal/soql/sharing_files.go`, `document`). The file stays readable by whoever reads it otherwise: its owner and the owner's role superiors, View All Data and Modify All Data, and readers of another record it is linked to. The sharing depth alone would not close it: from a ContentDocument query the email's Account is reached at depth 4 (shown in Task 4). An Attachment whose parent is the email follows the email (Plan 45, D79-13). |
 | G79-13 | No `Folder` sObject; `EmailTemplateFolder` (Lightning folders) stored only; no nested email folders. |
 | G79-14 | Uploads from the dialog are limited by the 1 MiB REST body (about 750 KB of file); G45-04's multipart create stays open. |
 | G79-15 | No preview of the merged email before sending; templates in the app only on Contact and Lead pages (G52-08). |
