@@ -149,6 +149,7 @@ func (u *saveContext) resetChunk() {
 	if u.sharedLimits {
 		return
 	}
+	clear(u.entries)
 	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0
