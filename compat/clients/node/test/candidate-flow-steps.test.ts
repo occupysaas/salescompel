@@ -36,6 +36,7 @@ test("flows/* are required oauth coverage after the roll-up step", () => {
     "flows/views",
     "flows/run-autolaunched",
     "flows/before-save",
+    "flows/after-save",
   ]);
   const at = laterOauthSteps.indexOf("flows/versions-roundtrip");
   assert.equal(laterOauthSteps[at - 1], "rollup-summary/calculated");
