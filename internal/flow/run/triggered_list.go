@@ -23,7 +23,11 @@ type flowsByObject map[string][]triggerFlow
 
 // triggeredFlows is the one listing of active record-triggered flows that
 // before-save and after-save slots share per transaction and catalog.
-type triggeredFlows struct{ before, after flowsByObject }
+type triggeredFlows struct {
+	before, after flowsByObject
+	catalog       *metadata.Snapshot
+	children      map[string]childDefinition
+}
 
 func (f triggerFlow) runsOn(op string) bool {
 	return !(op == "create" && f.op == "Update" || op == "update" && f.op == "Create")
@@ -42,7 +46,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			return nil, err
 		}
 		defer rows.Close()
-		list := &triggeredFlows{before: flowsByObject{}, after: flowsByObject{}}
+		list := &triggeredFlows{catalog: c, children: map[string]childDefinition{}, before: flowsByObject{}, after: flowsByObject{}}
 		for rows.Next() {
 			var f triggerFlow
 			var name, object, trigger, zone string

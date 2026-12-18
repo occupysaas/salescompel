@@ -13,7 +13,7 @@ import (
 )
 
 // FlowError carries the unhandled interview fault for a record save.
-type FlowError struct{ Code, Message string }
+type FlowError struct{ Code, Message, Element, ElementKind string }
 
 func (e *FlowError) Error() string { return e.Message }
 
@@ -35,7 +35,7 @@ func RunRecord(ctx context.Context, a *records.Automation, q formula.Querier, g 
 		return nil, &records.LimitError{Message: limitMessage}
 	}
 	if faults := i.result.Errors; len(faults) > 0 {
-		return nil, &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message}
+		return nil, &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
 	}
 	final := i.values["$Record"]
 	fields := final.Wire(final.Type()).(map[string]any)

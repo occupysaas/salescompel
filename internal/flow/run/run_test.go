@@ -93,7 +93,7 @@ func TestInputErrorsPerInterview(t *testing.T) {
 		if j < 2 {
 			w = fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", []string{`un"known`, "outText"}[j])
 		}
-		if !reflect.DeepEqual(r.Errors, []Error{{"INVALID_INPUT", w}}) || r.OK || r.Outputs != nil {
+		if !reflect.DeepEqual(r.Errors, []Error{{StatusCode: "INVALID_INPUT", Message: w}}) || r.OK || r.Outputs != nil {
 			t.Fatal(r)
 		}
 	}
@@ -108,7 +108,8 @@ func TestRunawayLoopStops(t *testing.T) {
 		t.Fatal(e)
 	}
 	message := "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
-	for j, w := range []Error{{"UNKNOWN_EXCEPTION", "This interview has been terminated as another interview in the same bulk execution request failed with the following error: " + message}, {"LIMIT_EXCEEDED", message}} {
+	for j, w := range []Error{{StatusCode: "UNKNOWN_EXCEPTION", Message: "This interview has been terminated as another interview in the same bulk execution request failed with the following error: " + message}, {StatusCode: "LIMIT_EXCEEDED", Message: message}} {
+		w.Element, w.ElementKind = "x", "assignments"
 		if rs[j].OK || !reflect.DeepEqual(rs[j].Errors, []Error{w}) || !reflect.DeepEqual(rs[j].Outputs, map[string]any{"Flow__InterviewStatus": "Error"}) {
 			t.Fatal(rs[j])
 		}
@@ -209,7 +210,7 @@ func TestGlobalsAndInputCount(t *testing.T) {
 		t.Fatal(len(rs), err)
 	}
 	for _, r := range rs {
-		if !reflect.DeepEqual(r.Errors, []Error{{"UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests"}}) {
+		if !reflect.DeepEqual(r.Errors, []Error{{StatusCode: "UNKNOWN_EXCEPTION", Message: "Cannot specify more than 2000 requests"}}) {
 			t.Fatal(r)
 		}
 	}

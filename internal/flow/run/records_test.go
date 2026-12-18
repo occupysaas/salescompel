@@ -109,10 +109,10 @@ func TestQueryLoopBulkified(t *testing.T) {
 	}
 	for _, ins := range [][]input{{request("query", "loops", 101)}, {q, request("query2", "loops", 60)}} {
 		rs := f.run(ins...)
-		if !reflect.DeepEqual(rs[0].Errors, []Error{{"LIMIT_EXCEEDED", limitMessage}}) {
+		if !reflect.DeepEqual(rs[0].Errors, []Error{{StatusCode: "LIMIT_EXCEEDED", Message: limitMessage, Element: "GetAnchor", ElementKind: "recordLookups"}}) {
 			t.Fatal(rs)
 		}
-		if len(rs) > 1 && !reflect.DeepEqual(rs[1].Errors, []Error{{"UNKNOWN_EXCEPTION", "This interview has been terminated as another interview in the same bulk execution request failed with the following error: " + limitMessage}}) {
+		if len(rs) > 1 && !reflect.DeepEqual(rs[1].Errors, []Error{{StatusCode: "UNKNOWN_EXCEPTION", Element: "GetAnchor2", ElementKind: "recordLookups", Message: "This interview has been terminated as another interview in the same bulk execution request failed with the following error: " + limitMessage}}) {
 			t.Fatal(rs)
 		}
 	}
@@ -139,7 +139,7 @@ func TestFilteredUpdateCountsQuery(t *testing.T) {
 func TestUnhandledFailureRollsBackOnlyItsInterview(t *testing.T) {
 	f := recordProbe(t)
 	rs := f.run(request("createfail", "name", "P67 CF1"), request("createfail", "name", "P67 CF2", "failMe", true), request("createfail", "name", "P67 CF3"))
-	want := Error{"REQUIRED_FIELD_MISSING", "This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [Name]. You can look up ExceptionCode values in the SOAP API Developer Guide."}
+	want := Error{Element: "CreateBad", ElementKind: "recordCreates", StatusCode: "REQUIRED_FIELD_MISSING", Message: "This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [Name]. You can look up ExceptionCode values in the SOAP API Developer Guide."}
 	if !rs[0].OK || !rs[2].OK || !reflect.DeepEqual(rs[1].Errors, []Error{want}) {
 		t.Fatal(rs)
 	}

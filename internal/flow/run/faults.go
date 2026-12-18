@@ -24,16 +24,21 @@ func RunScheduled(ctx context.Context, tx *records.Tx, g *flow.Graph, recs []map
 	return runBatch(ctx, tx, g, make([]map[string]json.RawMessage, len(recs)), recs, now)
 }
 
+func runMode(g *flow.Graph, inherited records.SaveMode) records.SaveMode {
+	switch g.RunInMode {
+	case "SystemModeWithSharing":
+		return records.ModeSystemWithSharing
+	case "SystemModeWithoutSharing":
+		return records.ModeSystem
+	default:
+		return inherited
+	}
+}
+
 func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, recs []map[string]any, now time.Time) ([]Result, error) {
 	out := make([]Result, len(inputs))
 	guids := make([]string, len(inputs))
-	mode := records.ModeUser
-	switch g.RunInMode {
-	case "SystemModeWithSharing":
-		mode = records.ModeSystemWithSharing
-	case "SystemModeWithoutSharing":
-		mode = records.ModeSystem
-	}
+	mode := runMode(g, records.ModeUser)
 	if recs != nil {
 		mode = records.ModeSystem
 	}
@@ -77,7 +82,7 @@ func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[s
 		case errors.As(e, &failure):
 			out[j] = failure.result
 		case errors.As(e, &limit):
-			if len(out[j].Errors) == 0 || out[j].Errors[0].Message != limitMessage {
+			if len(out[j].Errors) == 0 || out[j].Errors[0].Message != limitMessage && out[j].Errors[0].Message != terminatedMessage {
 				i := interview{}
 				i.fail("UNKNOWN_EXCEPTION", terminatedMessage)
 				out[j] = i.result
@@ -118,7 +123,7 @@ func (r *runner) reservationOK(g group, err error) bool {
 	if err == nil {
 		return true
 	}
-	if g.node.Fault == "" || r.scheduled != nil {
+	if g.node.Fault == "" || r.scheduled != nil || r.depth > 0 {
 		r.limit(g.members[0])
 		return false
 	}

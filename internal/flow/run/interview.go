@@ -13,13 +13,14 @@ import (
 )
 
 type interview struct {
-	index      int
-	next, guid string
-	values     map[string]value.Value
-	loops      map[string]int
-	limited    bool
-	size       int
-	result     Result
+	element, elementKind string
+	index                int
+	next, guid           string
+	values               map[string]value.Value
+	loops                map[string]int
+	limited              bool
+	size                 int
+	result               Result
 }
 
 func (i *interview) done() bool { return i.result.OK || len(i.result.Errors) > 0 }
@@ -28,7 +29,7 @@ func (i *interview) fail(code, msg string) {
 	if i.limited {
 		return
 	}
-	i.result = Result{Errors: []Error{{code, msg}}}
+	i.result = Result{Errors: []Error{{code, msg, i.element, i.elementKind}}}
 	if code != "INVALID_INPUT" {
 		i.result.Outputs = map[string]any{"Flow__InterviewStatus": "Error"}
 	}
@@ -63,6 +64,7 @@ func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 
 // store charges the change in size to the interview and to the call, which share one cap.
 func (r *runner) store(i *interview, name string, v value.Value) {
+	r.ensureBudget()
 	before := i.size
 	if old, ok := i.values[name]; ok {
 		i.size -= old.Size()
@@ -120,6 +122,26 @@ func (r *runner) defaults() {
 }
 func (r *runner) finish(members []*interview) {
 	if len(members) == 0 {
+		return
+	}
+	if r.depth > 0 {
+		eval := r.evaluate(members)
+		for _, name := range r.g.Outputs {
+			for j, v := range eval.ref(name) {
+				i := members[j]
+				if _, ok := i.values[name]; !ok {
+					r.store(i, name, v)
+				}
+				if r.limited || r.err != nil {
+					return
+				}
+			}
+		}
+		for _, i := range members {
+			if !i.done() {
+				i.result.OK = true
+			}
+		}
 		return
 	}
 	outputs := make([]map[string]any, len(members))

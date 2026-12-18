@@ -19,7 +19,7 @@ type Result struct {
 	Outputs map[string]any
 	Errors  []Error
 }
-type Error struct{ StatusCode, Message string }
+type Error struct{ StatusCode, Message, Element, ElementKind string }
 
 var maxSteps int64 = 1_000_000
 var maxInterviewBytes = 215 << 20
@@ -36,11 +36,12 @@ type runner struct {
 	mode       records.SaveMode
 	triggerKey string
 	scheduled  []map[string]any
-	steps      int64
-	bytes      int // retained by all interviews in this call
-	live       []*interview
-	limited    bool
-	err        error
+	*budget
+	depth   int
+	path    string
+	live    []*interview
+	limited bool
+	err     error
 }
 type group struct {
 	node    *flow.Node
@@ -54,7 +55,7 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string
 	}
 	// Pure logic has no writes that need rollback.
 	for _, n := range g.Nodes {
-		if n.Record != nil && tx != nil {
+		if n.Boundary() && tx != nil {
 			return runRecords(ctx, tx, g, inputs, now)
 		}
 	}
@@ -111,7 +112,7 @@ func (r *runner) drive() {
 			break
 		}
 		for _, g := range groups {
-			r.record(g)
+			r.element(g, nil)
 			if r.err != nil || r.limited {
 				break
 			}
@@ -168,7 +169,8 @@ func (r *runner) step() ([]group, bool) {
 			}
 			live = append(live, i)
 			n := r.g.Nodes[i.next]
-			if n.Record != nil {
+			i.element, i.elementKind = r.path+n.Name, n.Kind
+			if n.Boundary() {
 				add(&records, ri, n, i)
 				continue
 			}
@@ -215,6 +217,7 @@ func (r *runner) charge(i *interview, steps int64) bool {
 	if r.limited {
 		return false
 	}
+	r.ensureBudget()
 	r.steps += steps
 	if r.steps > maxSteps {
 		r.limit(i)

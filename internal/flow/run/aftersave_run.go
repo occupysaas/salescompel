@@ -24,7 +24,7 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 	r.defaults()
 	for groups, ok := r.step(); ok; groups, ok = r.step() {
 		// A single interview can reach only one record element per step.
-		r.recordWithOriginal(groups[0], rec)
+		r.element(groups[0], rec)
 	}
 	if r.err != nil {
 		return r.err
@@ -33,7 +33,11 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 		return &records.LimitError{Message: limitMessage}
 	}
 	if faults := i.result.Errors; len(faults) > 0 {
-		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message}
+		code := "CANNOT_EXECUTE_FLOW_TRIGGER"
+		if i.elementKind == "subflows" {
+			code = faults[0].StatusCode
+		}
+		return &FlowError{Code: code, Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
 	}
 	return nil
 }

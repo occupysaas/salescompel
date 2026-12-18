@@ -22,6 +22,10 @@ func (r *runner) logic(g group) {
 				if i.done() {
 					continue
 				}
+				if r.g.Deferred[a.Value.Ref] && !left[j].Type().CanAssign(a.Operator, right[j].Type()) {
+					i.fail("UNKNOWN_EXCEPTION", a.Operator+" cannot use the value of "+a.Value.Ref)
+					continue
+				}
 				reserved := value.MembershipWork(a.Operator, left[j], right[j])
 				if !r.walk(i, reserved) {
 					return
@@ -67,6 +71,10 @@ func (r *runner) logic(g group) {
 					var walked value.ItemsWalked
 					var ok bool
 					var err error
+					if prior == nil && (r.g.Deferred[cond.Left] || r.g.Deferred[cond.Right.Ref]) && !l[j].Type().CanCompare(cond.Operator, v[j].Type()) {
+						i.fail("UNKNOWN_EXCEPTION", cond.Operator+" cannot compare these value types")
+						continue
+					}
 					if prior != nil {
 						ok, err = walked.IsChanged(l[j], prior[j], v[j], records[j].IsNull())
 					} else {
@@ -98,6 +106,10 @@ func (r *runner) logic(g group) {
 		l := n.Loop
 		items := r.read(m, flow.Operand{Ref: l.CollectionReference})
 		for j, i := range m {
+			if !items[j].Type().Collection {
+				i.fail("UNKNOWN_EXCEPTION", l.CollectionReference+" is not a collection")
+				continue
+			}
 			k := i.loops[n.Name]
 			if k >= items[j].Len() {
 				delete(i.loops, n.Name)
@@ -114,6 +126,17 @@ func (r *runner) logic(g group) {
 				return
 			}
 			if l.AssignNextValueToReference != "" {
+				if r.g.Deferred[l.CollectionReference] {
+					target := l.AssignNextValueToReference
+					typ := value.FieldType(r.g.Fields[target])
+					if res := r.g.Resources[target]; res != nil {
+						typ = res.Type
+					}
+					if !typ.Accepts(v.Type()) {
+						i.fail("UNKNOWN_EXCEPTION", "Incompatible loop item type for "+target)
+						continue
+					}
+				}
 				r.set(i, l.AssignNextValueToReference, v)
 				if r.limited {
 					return

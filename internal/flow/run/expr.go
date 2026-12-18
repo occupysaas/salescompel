@@ -74,6 +74,10 @@ func (e *evaluation) ref(name string) []value.Value {
 		for j, i := range e.members {
 			out[j] = e.global(i, name)
 		}
+	case e.g.Deferred[name]:
+		for j, i := range e.members {
+			out[j] = i.values[name]
+		}
 	case res == nil:
 		base, _, _ := strings.Cut(name, ".")
 		f, ok := e.g.Fields[name]
@@ -126,6 +130,7 @@ func (e *evaluation) ref(name string) []value.Value {
 }
 func (e *evaluation) template(parts []flow.Part) []value.Value {
 	buf := make([]strings.Builder, len(e.members))
+	e.ensureBudget()
 	built := 0 // Text built for all members counts against the call's cap with what they hold.
 	for _, p := range parts {
 		var refs []value.Value

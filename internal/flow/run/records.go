@@ -11,11 +11,7 @@ import (
 	"slices"
 )
 
-func (r *runner) record(g group) {
-	r.recordWithOriginal(g, nil)
-}
-
-func (r *runner) recordWithOriginal(g group, original map[string]any) {
+func (r *runner) record(g group, original map[string]any) {
 	n := g.node
 	op := n.Record
 	obj, err := r.auto.Object(op.Object)
@@ -32,6 +28,25 @@ func (r *runner) recordWithOriginal(g group, original map[string]any) {
 			r.recordError(g, &records.APIError{Status: 400, Code: "INVALID_FIELD", Message: "Field is unavailable: " + a.Field})
 			return
 		}
+	}
+	// Automatic subflow outputs acquire their type only at run time.
+	for _, f := range op.Filters {
+		if !r.g.Deferred[f.Value.Ref] {
+			continue
+		}
+		typ := value.FieldType(fields[f.Field])
+		live := g.members[:0]
+		for _, i := range g.members {
+			if !typ.CanCompare(f.Operator, i.values[f.Value.Ref].Type()) {
+				i.fail("UNKNOWN_EXCEPTION", f.Operator+" cannot compare "+f.Field+" with "+f.Value.Ref)
+				continue
+			}
+			live = append(live, i)
+		}
+		g.members = live
+	}
+	if len(g.members) == 0 {
+		return
 	}
 	eval := r.evaluate(g.members)
 	key := ""
@@ -186,6 +201,11 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			for k, a := range op.Assignments {
 				v := assignments[k][j]
 				f := fields[a.Field]
+				if r.g.Deferred[a.Value.Ref] && !value.FieldType(f).CanAssign("Assign", v.Type()) {
+					i.fail("UNKNOWN_EXCEPTION", "Cannot assign "+a.Value.Ref+" to "+a.Field)
+					failed = true
+					break
+				}
 				converted, err := value.Assign("Assign", value.Null(value.FieldType(f)), v)
 				if err != nil {
 					r.fault(n, i, "UNKNOWN_EXCEPTION", err.Error())
@@ -271,7 +291,7 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			}
 			message := rowMessage(n, api, rows[k].Data, obj)
 			if r.scheduled == nil && r.g.Trigger != nil && r.g.Trigger.AfterSave && n.Fault == "" {
-				r.err = &FlowError{Code: api.Code, Message: message}
+				r.err = &FlowError{Code: api.Code, Message: message, Element: i.element, ElementKind: i.elementKind}
 				return
 			}
 			r.fault(n, i, api.Code, message)
