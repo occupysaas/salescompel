@@ -20,9 +20,10 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 	var user string
 	e := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		var content []byte
-		e := tx.QueryRow(ctx, `SELECT v.content,coalesce(u.id,v.deployed_by) FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
+		e := tx.QueryRow(ctx, `SELECT v.content,coalesce(u.id,deployer.id,'') FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
  ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_setup.users u ON u.tenant_id=d.tenant_id AND u.id=$3 AND u.is_active
+ LEFT JOIN sc_setup.users deployer ON deployer.tenant_id=d.tenant_id AND deployer.id=v.deployed_by AND deployer.is_active
  WHERE d.tenant_id=$1 AND d.id=$2`, tenant, k.definition, k.user).Scan(&content, &user)
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return e
@@ -34,11 +35,14 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 			}
 			g, r := flow.Compile(&c, content)
 			if !r.Supported {
-				return fmt.Errorf("active flow %s: %v", k.definition, r.Reasons)
+				return w.failGroup(ctx, tx, tenant, token, items, fmt.Sprintf("active flow %s: %v", k.definition, r.Reasons))
 			}
 			if g.Trigger != nil {
 				for _, p := range g.Trigger.Paths {
 					if p.Async && k.kind == "async" || !p.Async && k.kind == "path" && p.Name == k.path {
+						if user == "" {
+							return w.failGroup(ctx, tx, tenant, token, items, "Neither the queued user nor the active flow deployer is available")
+						}
 						path = &p
 						return nil
 					}
@@ -52,20 +56,17 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		return e
 	}
 	for chunk := range slices.Chunk(items, path.BatchSize) {
+		e = w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "UPDATE sc_flow.scheduled_items SET lease_until=$3 WHERE tenant_id=$1 AND lease_owner=$2", tenant, token, w.now().Add(w.leaseDuration()))
+			return err
+		})
+		if e != nil {
+			return e
+		}
 		e = w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
 			ctx, a := tx.Automation(ctx)
 			db := a.FlowTx()
-			var ids []string
-			for _, it := range chunk {
-				ids = append(ids, it.id)
-			}
-			// Hold the fenced queue rows until their record effects commit. A reclaimer
-			// skips these locks, and an old owner ignores rows already reclaimed.
-			rows, e := db.Query(ctx, `SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner=$2 AND id=ANY($3) ORDER BY id FOR UPDATE`, tenant, token, ids)
-			if e != nil {
-				return e
-			}
-			locked, e := pgx.CollectRows(rows, pgx.RowTo[string])
+			locked, e := ownedIDs(ctx, db, tenant, token, chunk)
 			if e != nil {
 				return e
 			}
@@ -120,6 +121,37 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		})
 		if e != nil {
 			return e
+		}
+	}
+	return nil
+}
+
+// Row locks fence queue transitions and record effects against a new owner.
+func ownedIDs(ctx context.Context, tx pgx.Tx, tenant, token string, items []item) ([]string, error) {
+	ids := make([]string, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.id)
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner=$2 AND id=ANY($3) ORDER BY id FOR UPDATE`, tenant, token, ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, message string) error {
+	ids, err := ownedIDs(ctx, tx, tenant, token, items)
+	if err != nil {
+		return err
+	}
+	attempts := make(map[string]int, len(items))
+	for _, it := range items {
+		attempts[it.id] = it.attempts
+	}
+	fault := run.Error{StatusCode: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: message}
+	now := w.now()
+	for _, id := range ids {
+		if err := failItem(ctx, tx, tenant, item{id: id, attempts: attempts[id]}, fault, now); err != nil {
+			return err
 		}
 	}
 	return nil

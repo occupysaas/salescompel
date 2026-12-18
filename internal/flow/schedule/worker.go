@@ -99,25 +99,24 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 			continue
 		}
 		w.last = tenant
-		for k, items := range groups {
+		var groupErr error
+		for _, group := range groups {
+			k, items := group.key, group.items
 			if e = w.process(ctx, tenant, token, k, items); e != nil {
 				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-				defer cancel()
-				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, w.now()) })
-				return true, errors.Join(e, release)
+
+				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, items, w.now()) })
+				cancel()
+				groupErr = errors.Join(groupErr, e, release)
 			}
 		}
-		return true, nil
+		return true, groupErr
 	}
 	return false, nil
 }
 
-func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, now time.Time) error {
-	rows, err := tx.Query(ctx, "SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner=$2 ORDER BY id FOR UPDATE", tenant, token)
-	if err != nil {
-		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, now time.Time) error {
+	ids, err := ownedIDs(ctx, tx, tenant, token, items)
 	if err != nil {
 		return err
 	}
@@ -129,22 +128,31 @@ func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, now time
 	return nil
 }
 
-func (w *Worker) claim(ctx context.Context, tenant, token string) (map[pathKey][]item, bool, error) {
-	groups := map[pathKey][]item{}
+type pathGroup struct {
+	key   pathKey
+	items []item
+}
+
+func (w *Worker) leaseDuration() time.Duration {
+	if w.Lease > 0 {
+		return w.Lease
+	}
+	return 2 * time.Minute
+}
+
+func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, bool, error) {
+	var groups []pathGroup
 	did := false
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
-		lease := w.Lease
-		if lease <= 0 {
-			lease = 2 * time.Minute
-		}
+		lease := w.leaseDuration()
 		now := w.now()
 		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path') AND
  ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
- ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED)
+ ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED), claimed AS (
  UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
  last_error=CASE WHEN c.n>$5 THEN 'Maximum lease reclaims exceeded' ELSE s.last_error END,
  lease_owner=CASE WHEN c.n<=$5 THEN $3 END,lease_until=CASE WHEN c.n<=$5 THEN $4::timestamptz END,updated_at=$2
- FROM due c WHERE s.tenant_id=$1 AND s.id=c.id RETURNING s.id,s.record_id,s.attempts,s.definition_id,s.path_name,s.run_as,s.kind,s.state`, tenant, now, token, now.Add(lease), MaxReclaims)
+ FROM due c WHERE s.tenant_id=$1 AND s.id=c.id RETURNING s.id,s.record_id,s.attempts,s.definition_id,s.path_name,s.run_as,s.kind,s.state) SELECT * FROM claimed ORDER BY definition_id COLLATE "C",path_name COLLATE "C",run_as COLLATE "C",kind COLLATE "C",id COLLATE "C"`, tenant, now, token, now.Add(lease), MaxReclaims)
 		if e != nil {
 			return e
 		}
@@ -158,7 +166,11 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) (map[pathKey][
 			}
 			did = true
 			if state == "running" {
-				groups[k] = append(groups[k], it)
+				if len(groups) == 0 || groups[len(groups)-1].key != k {
+					groups = append(groups, pathGroup{key: k})
+				}
+				group := &groups[len(groups)-1]
+				group.items = append(group.items, it)
 			}
 		}
 		return rows.Err()

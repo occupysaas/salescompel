@@ -115,6 +115,9 @@ func (f *fixture) use(fn func(*records.Tx) error) {
 	must(f.t, f.bind(f.t.Context(), f.pool, f.tenant, f.user, fn))
 }
 func (f *fixture) activate(path, step string) {
+	f.activateNamed("Probe", path, step)
+}
+func (f *fixture) activateNamed(name, path, step string) {
 	ctx := f.t.Context()
 	op := "Create"
 	if strings.Contains(path, "AsyncAfterCommit") {
@@ -124,11 +127,11 @@ func (f *fixture) activate(path, step string) {
 	f.use(func(tx *records.Tx) error {
 		_, a := tx.Automation(ctx)
 		db := a.FlowTx()
-		n, _, e := flow.AddVersion(ctx, db, "Probe", []byte(xml), f.user)
+		n, _, e := flow.AddVersion(ctx, db, name, []byte(xml), f.user)
 		if e != nil {
 			return e
 		}
-		r, e := flow.Activate(ctx, db, "Probe", n)
+		r, e := flow.Activate(ctx, db, name, n)
 		if e == nil && !r.Supported {
 			return fmt.Errorf("%v", r)
 		}
