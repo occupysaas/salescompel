@@ -87,6 +87,14 @@ func (c *compiler) parts(e *xmlOption) []Part {
 }
 func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
 	base, field, qualified := strings.Cut(ref, ".")
+	if c.autoSubflows[base] && qualified && field != "" && !strings.Contains(field, ".") {
+		if write || c.element.XMLName.Local == "formulas" {
+			c.unsupported(at, ref)
+		} else {
+			c.g.Deferred[ref] = true
+		}
+		return nil
+	}
 	if base == "$Flow" {
 		kind, ok := globals[field]
 		if !ok || write {
@@ -214,6 +222,7 @@ func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
 	f := &FormulaRef{Source: ch.Text, Type: typ}
 
 	if c.snap != nil {
+		c.declareFormulaCallRefs(ch.Text)
 		c.checkFormula(ch, f)
 		return f
 	}
