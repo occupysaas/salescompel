@@ -90,6 +90,9 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 			createdObjects[strings.ToLower(cp.FullName)] = true
 		}
 		v.classify(c, hasData)
+		if cp.Type == "AssignmentRules" {
+			v.assignmentReasons(c, r.Files[cp.FileName], r.Catalog)
+		}
 		if cp.Type == "Flow" {
 			v.flowReasons(r.Files[cp.FileName])
 		}

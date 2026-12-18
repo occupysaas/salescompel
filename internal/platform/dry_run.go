@@ -110,6 +110,7 @@ func (s *Store) dryRunRead(ctx context.Context, tx pgx.Tx, tenant string, rest [
 		if check, err = (&metadeploy.Engine{Pool: s.pool}).Check(ctx, tx, tenant, "", rest); err != nil {
 			return metadata.Snapshot{}, check, err
 		}
+		check.Catalog = &snap
 	}
 	return snap, check, nil
 }
