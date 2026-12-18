@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"salescompel/internal/flow"
-	"salescompel/internal/flow/schedule"
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 )
@@ -56,7 +55,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			g, report := flow.Compile(c, content)
 			f.graph = g
 			if report.Supported && g.Trigger != nil && len(g.Trigger.Paths) > 0 {
-				f.location = schedule.OrgLocation(zone)
+				f.location = flow.OrgLocation(zone)
 			}
 			if !report.Supported {
 				var reasons []string

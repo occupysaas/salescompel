@@ -35,6 +35,7 @@ type runner struct {
 	auto       *records.Automation
 	mode       records.SaveMode
 	triggerKey string
+	scheduled  []map[string]any
 	steps      int64
 	bytes      int // retained by all interviews in this call
 	live       []*interview
@@ -78,6 +79,9 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 			continue
 		}
 		r.start(i, inputs[i.index])
+		if r.scheduled != nil {
+			r.store(i, "$Record", value.Rec(r.g.Trigger.Object, r.scheduled[i.index]))
+		}
 		guids[i.index] = i.guid
 		if r.limited {
 			break

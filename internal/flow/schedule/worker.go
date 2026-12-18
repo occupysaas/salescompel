@@ -1,0 +1,167 @@
+// Package schedule executes due flow work under tenant-scoped leases.
+package schedule
+
+import (
+	"context"
+	"errors"
+	"log"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/recordid"
+	"salescompel/internal/records"
+)
+
+const MaxReclaims = 10
+
+// Records opens a transaction bound to the given tenant and user. Returning an
+// error from fn rolls back both the record writes and the item transitions.
+type Records interface {
+	Within(context.Context, string, string, func(*records.Tx) error) error
+}
+type Worker struct {
+	Pool              *pgxpool.Pool
+	Records           Records
+	Name              string
+	Lease, Poll       time.Duration
+	Now               func() time.Time
+	last, tenantScope string
+}
+
+func (w *Worker) now() time.Time {
+	if w.Now != nil {
+		return w.Now()
+	}
+	return time.Now()
+}
+func (w *Worker) Run(ctx context.Context) error {
+	poll := w.Poll
+	if poll <= 0 {
+		poll = time.Second
+	}
+	for {
+		did, e := w.RunOnce(ctx)
+		if e != nil && ctx.Err() == nil {
+			log.Printf("schedule worker %s: %v", w.Name, e)
+		}
+		if did && e == nil {
+			continue
+		}
+		timer := time.NewTimer(poll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
+		_, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant)
+		if e != nil {
+			return e
+		}
+		return fn(tx)
+	})
+}
+
+type pathKey struct{ definition, path, user, kind string }
+type item struct {
+	id, record string
+	attempts   int
+}
+
+func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE $1='' OR id=$1 ORDER BY id COLLATE \"C\"", w.tenantScope)
+	if e != nil {
+		return false, e
+	}
+	tenants, e := pgx.CollectRows(rows, pgx.RowTo[string])
+	if e != nil {
+		return false, e
+	}
+	token, e := recordid.New("0SI")
+	if e != nil {
+		return false, e
+	}
+	token = w.Name + ":" + token
+	start := sort.Search(len(tenants), func(i int) bool { return tenants[i] > w.last })
+	for i := range tenants {
+		tenant := tenants[(start+i)%len(tenants)]
+		groups, did, e := w.claim(ctx, tenant, token)
+		if e != nil {
+			return false, e
+		}
+		if !did {
+			continue
+		}
+		w.last = tenant
+		for k, items := range groups {
+			if e = w.process(ctx, tenant, token, k, items); e != nil {
+				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+				defer cancel()
+				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, w.now()) })
+				return true, errors.Join(e, release)
+			}
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
+func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, now time.Time) error {
+	rows, err := tx.Query(ctx, "SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner=$2 ORDER BY id FOR UPDATE", tenant, token)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := setPending(ctx, tx, tenant, id, "updated_at=$3", now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *Worker) claim(ctx context.Context, tenant, token string) (map[pathKey][]item, bool, error) {
+	groups := map[pathKey][]item{}
+	did := false
+	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+		lease := w.Lease
+		if lease <= 0 {
+			lease = 2 * time.Minute
+		}
+		now := w.now()
+		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path') AND
+ ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED)
+ UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
+ last_error=CASE WHEN c.n>$5 THEN 'Maximum lease reclaims exceeded' ELSE s.last_error END,
+ lease_owner=CASE WHEN c.n<=$5 THEN $3 END,lease_until=CASE WHEN c.n<=$5 THEN $4::timestamptz END,updated_at=$2
+ FROM due c WHERE s.tenant_id=$1 AND s.id=c.id RETURNING s.id,s.record_id,s.attempts,s.definition_id,s.path_name,s.run_as,s.kind,s.state`, tenant, now, token, now.Add(lease), MaxReclaims)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var k pathKey
+			var it item
+			var state string
+			if e := rows.Scan(&it.id, &it.record, &it.attempts, &k.definition, &k.path, &k.user, &k.kind, &state); e != nil {
+				return e
+			}
+			did = true
+			if state == "running" {
+				groups[k] = append(groups[k], it)
+			}
+		}
+		return rows.Err()
+	})
+	return groups, did, err
+}

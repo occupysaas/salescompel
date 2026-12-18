@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"time"
 
-	"salescompel/internal/flow/schedule"
+	"salescompel/internal/flow"
 	"salescompel/internal/records"
 )
 
@@ -15,7 +15,7 @@ func (f triggerFlow) schedulePaths(ctx context.Context, a *records.Automation, i
 	}
 	var items []records.ScheduledItem
 	for _, path := range f.graph.Trigger.Paths {
-		due, ok := schedule.DueAt(path, rec, now, f.location)
+		due, ok := flow.DueAt(path, rec, now, f.location)
 		if prior != nil && path.Source != "" && !reflect.DeepEqual(prior[path.Source], rec[path.Source]) {
 			newDue := due
 			if !ok || !due.After(now) {
@@ -35,4 +35,14 @@ func (f triggerFlow) schedulePaths(ctx context.Context, a *records.Automation, i
 		items = append(items, records.ScheduledItem{Kind: kind, DefinitionID: f.definitionID, VersionID: f.versionID, RecordID: id, PathName: name, DueAt: due})
 	}
 	return a.QueueScheduled(ctx, items)
+}
+
+type scheduledTimeKey struct{}
+
+// Nested trigger slots share the clock of the scheduled interview.
+func triggerTime(ctx context.Context) time.Time {
+	if now, ok := ctx.Value(scheduledTimeKey{}).(time.Time); ok {
+		return now
+	}
+	return time.Now()
 }

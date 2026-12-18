@@ -1,10 +1,8 @@
-package schedule
+package flow
 
 import (
 	"testing"
 	"time"
-
-	"salescompel/internal/flow"
 )
 
 func newYork(t *testing.T) *time.Location {
@@ -33,7 +31,7 @@ func TestDueAtOffsets(t *testing.T) {
 		{"date at midnight", "Months", 1, "2027-01-31", "2027-03-03T00:00:00-05:00"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := flow.ScheduledPath{Unit: tc.unit, Offset: tc.offset}
+			p := ScheduledPath{Unit: tc.unit, Offset: tc.offset}
 			if tc.value != nil {
 				p.Source = "When__c"
 			}
@@ -43,7 +41,7 @@ func TestDueAtOffsets(t *testing.T) {
 			}
 		})
 	}
-	got, ok := DueAt(flow.ScheduledPath{Async: true}, nil, trigger, loc)
+	got, ok := DueAt(ScheduledPath{Async: true}, nil, trigger, loc)
 	if !ok || !got.Equal(trigger) {
 		t.Fatalf("async got %v, %t; want %v", got, ok, trigger)
 	}
@@ -51,7 +49,7 @@ func TestDueAtOffsets(t *testing.T) {
 
 func TestDueAtEmptySource(t *testing.T) {
 	for _, v := range []any{nil, "", "invalid", 123} {
-		if got, ok := DueAt(flow.ScheduledPath{Source: "When", Unit: "Days"}, map[string]any{"When": v}, time.Time{}, time.UTC); ok {
+		if got, ok := DueAt(ScheduledPath{Source: "When", Unit: "Days"}, map[string]any{"When": v}, time.Time{}, time.UTC); ok {
 			t.Errorf("source %v scheduled at %v", v, got)
 		}
 	}
@@ -67,7 +65,7 @@ func checkOccurrence(t *testing.T, frequency, start, clock, after, want string) 
 		}
 		return v
 	}
-	got, ok := NextOccurrence(flow.Schedule{Frequency: frequency, StartDate: start, StartTime: clock}, parse(after), loc)
+	got, ok := NextOccurrence(Schedule{Frequency: frequency, StartDate: start, StartTime: clock}, parse(after), loc)
 	if want == "" {
 		if ok {
 			t.Errorf("unexpected occurrence %v", got)

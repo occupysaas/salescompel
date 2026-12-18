@@ -1,11 +1,9 @@
-// Package schedule computes run times for scheduled flows and paths.
-package schedule
+package flow
 
 import (
 	"time"
 
 	"salescompel/internal/fieldtype"
-	"salescompel/internal/flow"
 )
 
 // OrgLocation resolves an org's time zone, defaulting to UTC.
@@ -18,7 +16,7 @@ func OrgLocation(tz string) *time.Location {
 }
 
 // DueAt computes a path's due time from the triggering event or record field.
-func DueAt(p flow.ScheduledPath, rec map[string]any, trigger time.Time, loc *time.Location) (time.Time, bool) {
+func DueAt(p ScheduledPath, rec map[string]any, trigger time.Time, loc *time.Location) (time.Time, bool) {
 	if p.Async {
 		return trigger, true
 	}
@@ -64,7 +62,7 @@ func DueAt(p flow.ScheduledPath, rec map[string]any, trigger time.Time, loc *tim
 }
 
 // NextOccurrence returns the first scheduled wall-clock time strictly after after.
-func NextOccurrence(s flow.Schedule, after time.Time, loc *time.Location) (time.Time, bool) {
+func NextOccurrence(s Schedule, after time.Time, loc *time.Location) (time.Time, bool) {
 	start, err := time.Parse(time.DateOnly, s.StartDate)
 	if err != nil {
 		return time.Time{}, false

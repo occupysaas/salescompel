@@ -14,6 +14,9 @@ CREATE TABLE sc_flow.scheduled_items (
  state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','running','failed')),
  lease_owner text,
  lease_until timestamptz,
+ -- Normally one pending save owns the queue slot. A displaced retry keeps its own slot.
+ pending_slot text NOT NULL DEFAULT '',
+ reclaims int NOT NULL DEFAULT 0,
  attempts int NOT NULL DEFAULT 0,
  last_error text,
  created_at timestamptz NOT NULL DEFAULT now(),
@@ -25,7 +28,7 @@ CREATE INDEX scheduled_items_due ON sc_flow.scheduled_items(tenant_id,state,due_
 CREATE INDEX scheduled_items_record ON sc_flow.scheduled_items(tenant_id,definition_id,record_id);
 CREATE INDEX scheduled_items_definition ON sc_flow.scheduled_items(tenant_id,definition_id,state);
 CREATE UNIQUE INDEX scheduled_items_pending_path
- ON sc_flow.scheduled_items(tenant_id,definition_id,record_id,path_name,kind) WHERE state='pending';
+ ON sc_flow.scheduled_items(tenant_id,definition_id,record_id,path_name,kind,pending_slot) WHERE state='pending';
 
 ALTER TABLE sc_flow.scheduled_items OWNER TO salescompel_owner;
 ALTER TABLE sc_flow.scheduled_items ENABLE ROW LEVEL SECURITY;

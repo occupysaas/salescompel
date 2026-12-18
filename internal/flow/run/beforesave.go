@@ -106,7 +106,7 @@ func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row recor
 			prior[field.Name] = row.Old(field.Name)
 		}
 	}
-	now := time.Now()
+	now := triggerTime(ctx)
 	ok, err := f.entered(ctx, a, rec, prior, now)
 	if err != nil || !ok {
 		return err
