@@ -7,6 +7,7 @@ import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import { validationRuleOperations } from "./candidate-openapi-validation-rules.ts";
 import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
+import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -47,6 +48,7 @@ export const candidateOperations: readonly (readonly [
   ...validationRuleOperations,
   ...rollupOperations,
   ...flowOperations,
+  ...assignmentRuleOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),

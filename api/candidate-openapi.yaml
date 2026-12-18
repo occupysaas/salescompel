@@ -2676,6 +2676,172 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/assignmentRules:
+    get:
+      operationId: candidateAssignmentRulesList
+      x-source: candidate
+      description: Lists the tenant's Lead assignment rules in file order, each with whether it runs, whether its file declares it active, and its number of entries. Requires Modify All Data (D76-17).
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateAssignmentRule'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/assignmentRules/checkbox:
+    get:
+      operationId: candidateAssignmentRulesCheckbox
+      x-source: candidate
+      description: Says whether the caller's Lead create and edit forms show the box that runs the active assignment rule, and whether it starts checked. show is true when the caller can create or edit leads, a Lead rule is active, and the caller's Lead layout does not hide the box; default is the layout's runAssignmentRulesDefault, false when the layout sets none or show is false (D76-12). Needs no Modify All Data.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateAssignmentCheckbox'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/assignmentRules/{ruleId}:
+    get:
+      operationId: candidateAssignmentRulesGet
+      x-source: candidate
+      description: Returns one Lead assignment rule by its exact 18-character ID, with its entries in order, the name of each user assignee, and the support check's report computed at read time. A missing ID, or a rule of another object, returns 404. Requires Modify All Data.
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateAssignmentRuleDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/assignmentRules/{ruleId}/activate:
+    post:
+      operationId: candidateAssignmentRulesActivate
+      x-source: candidate
+      description: Makes the rule Lead's active rule when the support check passes at this moment, turning the previously active rule off, and returns the rule. When the check refuses, nothing changes and the answer is 409 ASSIGNMENT_RULE_NOT_SUPPORTED with the report. A missing ID returns 404. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateAssignmentRuleDetail'
+        '409':
+          description: The support check refused the rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateAssignmentRefusal'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/assignmentRules/{ruleId}/deactivate:
+    post:
+      operationId: candidateAssignmentRulesDeactivate
+      x-source: candidate
+      description: Turns the rule off, so that no Lead rule runs until another is activated, and returns the rule. An inactive rule is returned unchanged. A missing ID returns 404. Requires Modify All Data. The metadata worker applies the change; if it hasn't finished when the request runs out of time, the answer is 503 and the change may still apply.
+      parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateAssignmentRuleDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/formulaFields:
     get:
       operationId: candidateFormulaFieldsList
@@ -12928,6 +13094,182 @@ components:
       - errorCode
       - message
       - report
+      additionalProperties: false
+    CandidateAssignmentRule:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+          description: True only for the rule that runs.
+        declaredActive:
+          type: boolean
+          description: The active state the deployed file declares. It never makes the rule run.
+        entries:
+          type: integer
+          description: The number of rule entries.
+      required:
+      - id
+      - object
+      - name
+      - active
+      - declaredActive
+      - entries
+      additionalProperties: false
+    CandidateAssignmentRuleDetail:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+          description: True only for the rule that runs.
+        declaredActive:
+          type: boolean
+          description: The active state the deployed file declares. It never makes the rule run.
+        entries:
+          type: array
+          description: The rule entries in order.
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentRuleEntry'
+        report:
+          $ref: '#/components/schemas/CandidateAssignmentReport'
+      required:
+      - id
+      - object
+      - name
+      - active
+      - declaredActive
+      - entries
+      - report
+      additionalProperties: false
+    CandidateAssignmentRuleEntry:
+      type: object
+      properties:
+        order:
+          type: integer
+          description: The entry's 1-based position.
+        assignedTo:
+          type: string
+          description: The user's ID or username, or the queue's name, as the file gives it.
+        assignedToName:
+          type: string
+          description: The user's Name, "" for a queue or a user that isn't found.
+        assignedToType:
+          type: string
+          enum: [User, Queue]
+        criteria:
+          type: array
+          description: The criteria items in order, empty for a formula entry or a catch-all.
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentCriterion'
+        booleanFilter:
+          type: string
+          description: The filter logic over the criteria items, "" when they are joined by AND.
+        formula:
+          type: string
+        template:
+          type: string
+          description: The notification email template; stored, not sent.
+      required:
+      - order
+      - assignedTo
+      - assignedToName
+      - assignedToType
+      - criteria
+      - booleanFilter
+      - formula
+      - template
+      additionalProperties: false
+    CandidateAssignmentCriterion:
+      type: object
+      properties:
+        field:
+          type: string
+        operation:
+          type: string
+        value:
+          type: string
+        valueField:
+          type: string
+      required:
+      - field
+      - operation
+      - value
+      - valueField
+      additionalProperties: false
+    CandidateAssignmentReport:
+      type: object
+      description: The support check's outcome. runs is true only when reasons is empty; warnings never stop a rule.
+      properties:
+        runs:
+          type: boolean
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentReason'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentReason'
+      required:
+      - runs
+      - reasons
+      - warnings
+      additionalProperties: false
+    CandidateAssignmentReason:
+      type: object
+      description: One reason a rule can't run, or one thing it stores but does not do.
+      properties:
+        rule:
+          type: string
+        entry:
+          type: integer
+          description: The entry's 1-based position.
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - rule
+      - entry
+      - code
+      - message
+      additionalProperties: false
+    CandidateAssignmentRefusal:
+      type: object
+      properties:
+        errorCode:
+          type: string
+          enum: [ASSIGNMENT_RULE_NOT_SUPPORTED]
+        message:
+          type: string
+        report:
+          $ref: '#/components/schemas/CandidateAssignmentReport'
+      required:
+      - errorCode
+      - message
+      - report
+      additionalProperties: false
+    CandidateAssignmentCheckbox:
+      type: object
+      properties:
+        show:
+          type: boolean
+        default:
+          type: boolean
+      required:
+      - show
+      - default
       additionalProperties: false
     LeadConvertRequest:
       type: object

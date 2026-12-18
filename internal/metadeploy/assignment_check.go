@@ -21,16 +21,18 @@ const assignmentObject = "Lead"
 // AssignmentReason is one reason an assignment rule can't run, or one note
 // on something it stores but does not do. Entry is the 1-based entry number.
 type AssignmentReason struct {
-	Rule          string
-	Entry         int
-	Code, Message string
+	Rule    string `json:"rule"`
+	Entry   int    `json:"entry"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // AssignmentReport is the support check of one rule. Runs is true when no
 // reason stops the rule; warnings never do. Neither slice is nil.
 type AssignmentReport struct {
-	Runs              bool
-	Reasons, Warnings []AssignmentReason
+	Runs     bool               `json:"runs"`
+	Reasons  []AssignmentReason `json:"reasons"`
+	Warnings []AssignmentReason `json:"warnings"`
 }
 
 // CheckAssignmentRule reports whether rule r of Lead can run in SalesCompel
@@ -111,8 +113,7 @@ func checkAssignment(ctx context.Context, q policy.Querier, snap *metadata.Snaps
 func assigneeProblem(ctx context.Context, q policy.Querier, tenant, assignee string) (string, error) {
 	var id string
 	var active bool
-	err := q.QueryRow(ctx, `SELECT id,is_active FROM sc_setup.users WHERE tenant_id=$1 AND (id=$2 OR username_canonical=lower($2))
- ORDER BY id=$2 DESC,id LIMIT 1`, tenant, strings.TrimSpace(assignee)).Scan(&id, &active)
+	err := q.QueryRow(ctx, `SELECT id,is_active `+assigneeMatch, tenant, strings.TrimSpace(assignee)).Scan(&id, &active)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "user-not-found", nil
 	}
@@ -130,6 +131,26 @@ func assigneeProblem(ctx context.Context, q policy.Querier, tenant, assignee str
 		return "user-cannot-read", nil
 	}
 	return "", nil
+}
+
+// assigneeMatch finds a user assignee, an ID or a username in any case, in
+// the tenant ($1, the assignee $2). assigneeProblem and AssignmentAssigneeName
+// share it, so Setup names the user the check judged.
+const assigneeMatch = `FROM sc_setup.users WHERE tenant_id=$1 AND (id=$2 OR username_canonical=lower($2))
+ ORDER BY id=$2 DESC,id LIMIT 1`
+
+// AssignmentAssigneeName returns the Name of the user a User entry assigns
+// to, found as CheckAssignmentRule finds it; found is false when no user of
+// the tenant matches. A user without a name gives "".
+func AssignmentAssigneeName(ctx context.Context, q policy.Querier, tenant, assignee string) (name string, found bool, err error) {
+	err = q.QueryRow(ctx, `SELECT coalesce(name,'') `+assigneeMatch, tenant, strings.TrimSpace(assignee)).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return name, true, nil
 }
 
 // criteriaProblem checks criteria items as roll-up filters over Lead, which

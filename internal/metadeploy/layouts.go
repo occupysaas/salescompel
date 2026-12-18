@@ -91,6 +91,12 @@ func deployLayout(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 			b.Related = append(b.Related, v)
 		}
 	}
+	// The assignment rule checkbox (D76-12): the default counts only with the
+	// show flag, as the Layout type documents them together.
+	if show := c.Node.Child("showRunAssignmentRulesCheckbox"); show != nil {
+		b.AssignmentCheckbox = &layout.AssignmentCheckbox{Show: strings.TrimSpace(show.Text) == "true",
+			Default: strings.TrimSpace(c.Node.Value("runAssignmentRulesDefault")) == "true"}
+	}
 	if err := layout.Validate(s.Snapshot, obj, b); err != nil {
 		return failure(c, err.Error())
 	}

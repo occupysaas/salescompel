@@ -152,3 +152,8 @@ BEGIN
  END LOOP;
 END $$;
 DROP FUNCTION sc_setup.assignment_seed_id(text);
+
+-- Setup's assignment rule Activate and Deactivate run in the owner-role metadata worker, as flows' do (0033).
+ALTER TABLE sc_setup.metadata_jobs DROP CONSTRAINT metadata_jobs_kind_check;
+ALTER TABLE sc_setup.metadata_jobs ADD CONSTRAINT metadata_jobs_kind_check
+ CHECK(kind IN ('deploy','retrieve','flow-activation','assignment-activation'));

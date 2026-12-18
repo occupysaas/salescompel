@@ -7,6 +7,7 @@ import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
+import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -159,6 +160,7 @@ export function operationPolicy(
     candidateValidationRuleSource(path, id) ||
     candidateRollupSource(path, id) ||
     candidateFlowSource(path, id) ||
+    candidateAssignmentRuleSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {

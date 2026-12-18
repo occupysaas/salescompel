@@ -334,6 +334,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveFlows(s, p, w, r, parts[2:])
 			return
 		}
+		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "assignmentRules" {
+			serveAssignmentRules(s, p, w, r, parts[2:])
+			return
+		}
 		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "formulaFields" {
 			serveFormulaFields(s, p, w, r, parts[2:])
 			return
