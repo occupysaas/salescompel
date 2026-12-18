@@ -172,6 +172,8 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 **After a load:** The flow is stored but never starts. Whatever it automated no longer happens. This is a blocker. For a flow, the message names up to three parts that SalesCompel can't run yet (the flow's type, or an element and its name) and counts the rest. Setup → Flows lists them all.
 
+The dry run doesn't check the flows that a subflow calls. If one is missing or starts from a trigger, the calling flow isn't reported here, and it stays inactive after the load with a Warning on its deploy.
+
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
 ## flow-stored

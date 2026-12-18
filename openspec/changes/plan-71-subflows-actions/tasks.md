@@ -9,6 +9,6 @@ Mirrors [the implementation plan](../../../docs/superpowers/plans/2026-12-18-pla
 - [x] 5. Run log storage and flush.
 - [x] 6. The Send Email action.
 - [x] 7. The mail worker.
-- [ ] 8. Error emails and the Go API.
-- [ ] 9. Setup page.
-- [ ] 10. Acceptance, docs, close-out.
+- [x] 8. Error emails and the Go API.
+- [x] 9. Setup page.
+- [x] 10. Acceptance, docs, close-out.

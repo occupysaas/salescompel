@@ -103,6 +103,9 @@ design where they differ.
     child's error unchanged, and the parent interview's writes are rolled
     back with the child's, as Plan 67 does for any unhandled failure (1d,
     2c). No savepoint per child is needed.
+  - In an after-save flow the refused save carries the child's own error
+    code, such as `REQUIRED_FIELD_MISSING`, where a failure in the parent's
+    own logic gives `CANNOT_EXECUTE_FLOW_TRIGGER` (D69-05a; not observed).
   - An unset or null input of type String, Picklist or Multipicklist that
     isn't a collection becomes `""` when the parent assigns it (2b, S1). An
     input the parent doesn't assign keeps the child's default.
@@ -120,7 +123,10 @@ design where they differ.
   list. Mail goes out only after the commit.
 - **D71-06a, error emails (confirms D71-06).** One email per flow version
   and flush, with one error for each failure (S3). The subject and body are
-  SalesCompel's own.
+  SalesCompel's own. The entry and the email name the flow that was started
+  and the element that failed; a child's element is written
+  `<Subflow element> > <element>`. A call refused for its inputs before any
+  element ran isn't logged.
 
 ## Gaps
 
@@ -142,3 +148,28 @@ design where they differ.
 | G71-13 | An automatic output can't be used in a flow formula, as a variable's or constant's default, or as a record element's `inputReference`: its type is known only when the child has run. Store it in a variable first. |
 | G71-14 | Error emails don't list every element the interview ran and have no link to a builder or debugger (S3). The second recipient choice is a list of addresses. |
 | G71-15 | `DefaultWorkflowUser` and `OrgWideEmailAddress` senders, email templates, attachments and threading tokens are refused (as Plan 52). |
+| G71-17 | The import dry run doesn't check the flows a subflow calls. A flow whose target is missing or has a trigger is reported as supported, and its deploy then leaves it inactive with a Warning. |
+| G71-18 | More than 150 recipients together fail with Plan 52's message, which says 150 in each of To, Cc and Bcc. Salesforce's message wasn't observed. |
+
+## Tests
+
+Where to start reading, by decision. Database tests need `TEST_DATABASE_URL`,
+`TEST_RECORDS_URL` and `TEST_IDENTITY_URL`.
+
+| Decision | Tests |
+|---|---|
+| D71-01a, subflow activation | `TestSubflowCompiled`, `TestSubflowAutoOutputReference`, `TestSubflowDeferredReferenceContexts`, `TestCheckTargets` (`internal/flow`); `TestDeployParentAndChildTogether`, `TestDeployFlowCycle` (`internal/metadeploy`) |
+| D71-01a, action activation | `TestEmailActionCompiled`, `TestActionRefusals`, `TestCallsRefusedBeforeSave` (`internal/flow`) |
+| D71-02a, values | `TestSubflowInputsOutputs`, `TestSubflowDefaults`, `TestSubflowNullText`, `TestSubflowAutoOutputs`, `TestSubflowChangedChild` (`internal/flow/run`) |
+| D71-02a, failures | `TestSubflowFailure`, `TestSubflowAfterSaveChildFault`, `TestSubflowInactiveChild`, `TestSubflowTriggeredChild` (`internal/flow/run`) |
+| D71-02a, limits | `TestSubflowBulkified`, `TestSubflowAfterSaveChargedOnce`, `TestSubflowCycleStops`, `TestSubflowSharesStepBudget` (`internal/flow/run`) |
+| D71-03a, Send Email | `TestFlowEmailQueuedWithSave`, `TestFlowEmailRolledBack`, `TestFlowEmailFaults`, `TestFlowEmailCombinedRecipients`, `TestFlowEmailAllowanceExhausted`, `TestFlowEmailAfterSaveRunningUser` (`internal/platform`) |
+| D71-03a, delivery | `TestMailWorkerSendsFlowEmailToSink` (`internal/platform`); `TestOutboxIgnoresUncommitted`, `TestOutboxRetriesThenFails`, `TestOutboxReclaimKeepsMessageID` (`internal/mail/outbox`) |
+| D71-06a, run log | `TestFlowFailureLoggedREST` and its siblings, `TestFlowFailureLoggedOncePerRow`, `TestFlowFailureSubflowInvalidInput`, `TestFlowFailuresList`, `TestFlowFailuresAccess` (`internal/platform`); `TestRunLogPrune` (`internal/flow/runlog`) |
+| D71-06a, error emails | `TestFlowErrorEmailRecipients`, `TestFlowErrorEmailGroupsAndCaps`, `TestFlowErrorEmailNotCharged`, `TestFlowErrorEmailSetting` (`internal/platform`) |
+
+The acceptance steps `flows/subflow-email` and `flows/failure-log`
+(`compat/clients/node/src/candidate-subflow-steps.ts`, fixtures in
+`compat/fixtures/plan-71/acceptance/`) and the Playwright case "failed flow
+interviews journey en_US" (`web/test/flows.spec.ts`) run in CI only; this
+record claims no result for them.

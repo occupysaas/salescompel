@@ -1,8 +1,9 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { messagesFor, signIn, test } from './helpers/app-session';
+import { api, messagesFor, signIn, test } from './helpers/app-session';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
-import { deployZip, destructiveZip } from '../../compat/clients/node/src/metadata-zip.ts';
+import { deployZip, destructiveZip, wrap } from '../../compat/clients/node/src/metadata-zip.ts';
 
 // Plan 66: a flow that declares itself Active is stored inactive. Setup → Flows lists it, its detail shows the real
 // and the declared status, and Activate stays disabled with the support check's reason as its description.
@@ -69,5 +70,72 @@ test('flows page journey en_US', async ({ page, request, users }) => {
     await expect(dialog.getByRole('button', { name: text['setup.flows.deactivate'], exact: true })).toHaveCount(0);
   }, async () => {
     await deploy(request, destructiveZip({ Flow: [name] }));
+  });
+});
+
+// Plan 71: a flow that refuses a save leaves an entry in Setup → Failed flow interviews. An admin opens it from Setup,
+// reads which element failed and deletes it.
+const failingFlow = readFileSync(new URL('../../compat/fixtures/plan-71/acceptance/P71_Failing.flow-meta.xml', import.meta.url), 'utf8');
+
+test('failed flow interviews journey en_US', async ({ page, request, users }) => {
+  // Three metadata deploys (up to 60 s each) and the page journey: a deadline only a hang reaches.
+  test.setTimeout(240000);
+  const text = messagesFor('en_US');
+  const suffix = process.env.CANDIDATE_RUN_ID!.replace(/[^A-Za-z0-9]/g, '').slice(-12);
+  const name = `Compat_P71_Web_${suffix}`;
+  const log = `candidate/flowFailures?flow=${name}`;
+  const scan = async (label: string) => {
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    const results = await new AxeBuilder({ page }).analyze();
+    await test.info().attach(`flow-failures-axe-${label}`, { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
+    const failures = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+    expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+  };
+  await withReportCleanup(async () => {
+    // The file says Active, so deploying it activates it. Its entry condition matches only names that start with "P71 Fail".
+    await deploy(request, deployZip({ Flow: [name] }, { [`flows/${name}.flow`]: failingFlow }));
+    const refused = await request.post(`${process.env.CANDIDATE_URL}/services/data/v65.0/sobjects/Opportunity`, {
+      headers: { Authorization: `Bearer ${process.env.CANDIDATE_TOKEN}` },
+      data: { Name: `P71 Fail Web ${suffix}`, StageName: 'Prospecting', CloseDate: '2027-01-01' },
+    });
+    expect(refused.status()).toBe(400);
+
+    await signIn(page, users.admin);
+    await page.goto('/#/setup');
+    await page.locator('main').getByRole('link', { name: text['setup.flowFailures.title'], exact: true }).click();
+    await expect(page).toHaveURL(/#\/setup\/flow-failures$/);
+    await expect(page.getByRole('heading', { level: 1, name: text['setup.flowFailures.title'], exact: true })).toBeVisible();
+    // Other flows of the run may have failed too.
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole('cell', { name: 'Create_Contact', exact: true })).toBeVisible();
+    await scan('list');
+
+    await row.getByRole('link').click();
+    await expect(page).toHaveURL(/#\/setup\/flow-failures\/[A-Za-z0-9]{18}$/);
+    const detail = page.getByRole('dialog', { name: `${text['setup.flowFailures.detailTitle']} ${name}`, exact: true });
+    await expect(detail).toBeVisible();
+    await expect(fact(detail, text['setup.flowFailures.element'])).toHaveText('Create_Contact');
+    await expect(fact(detail, text['setup.flowFailures.code'])).toHaveText('REQUIRED_FIELD_MISSING');
+    await expect(fact(detail, text['setup.flowFailures.message'])).toContainText('[LastName]');
+    await expect(fact(detail, text['setup.flowFailures.sourceLabel'])).toHaveText(text['setup.flowFailures.source.after-save']);
+    await scan('detail');
+    // The footer's Close; the X carries the same accessible name.
+    await detail.locator('footer').getByRole('button', { name: text['action.close'], exact: true }).click();
+    await expect(detail).toBeHidden();
+
+    // Delete asks first.
+    await row.getByRole('button').click();
+    const confirm = page.getByRole('dialog', { name: text['setup.flowFailures.deleteTitle'], exact: true });
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText(name);
+    await confirm.locator('footer').getByRole('button', { name: text['setup.delete'], exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(row).toHaveCount(0);
+    expect(await api(request, log)).toEqual({ items: [], more: false });
+  }, async () => {
+    // An active flow can't be deleted: an empty definition deactivates it first. Its log entries go with it.
+    await deploy(request, deployZip({ FlowDefinition: [name] }, { [`flowDefinitions/${name}.flowDefinition`]: wrap('FlowDefinition', '') }));
+    await deploy(request, destructiveZip({ Flow: [name], FlowDefinition: [name] }));
   });
 });

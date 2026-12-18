@@ -181,9 +181,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
   invokes it with up to 2,000 inputs per call. Assignments, decisions,
   loops, formulas and text templates, Get, Create, Update and Delete
-  Records, fault connectors and partial success work. Screen flows, subflows, actions and Apex don't run, and
-  activating one that uses them is refused: it stays inactive and its deploy
-  carries a Warning. All inputs of a call share one transaction and the
+  Records, fault connectors and partial success work. Screen flows, Apex and
+  every core action except Send Email don't run, and activating a flow that
+  uses them is refused: it stays inactive and its deploy carries a Warning. All inputs of a call share one transaction and the
   governor limits of Plan 65; a step guard stands in for the CPU limit and a
   heap guard for the 215 MB per interview. Retrieve returns the deployed
   files unchanged, so they may still say `Active`; Setup → Flows,
@@ -215,7 +215,27 @@ See the [record](compat/plan-43-reports-dashboards.md).
   runs late after downtime; a missed schedule runs once. Paths run as the
   user who saved the record and schedules as the flow's deploying user;
   failed interviews retry five times and show on the flow's Setup page
-  (G70-01 to G70-11, [record](compat/plan-70-scheduled-flows.md#gaps)).
+  (G70-01 to G70-14, [record](compat/plan-70-scheduled-flows.md#gaps)).
+- Subflows and the Send Email action (`emailSimple`) run in every active flow
+  except before-save flows, where Salesforce doesn't allow them either. A
+  subflow shares its parent's transaction and limits, and a failed subflow
+  fails its parent. These core actions are refused at activation: email alerts
+  (`emailAlert`), Chatter posts (`chatterPost`), custom notifications
+  (`customNotificationAction`), quick actions (`quickAction`) and
+  `createTask`, submit for approval (`submit`), Apex actions, external
+  services and every other type. Send Email refuses templates, attachments,
+  threading tokens and any sender but the running user (G71-01 to G71-18,
+  [record](compat/plan-71-subflows-actions.md#gaps)).
+- Email from a flow is sent after the save commits. It needs
+  `SALESCOMPEL_SMTP_URL` and a running mail worker, which `serve` starts
+  (`--mail-workers`, default 1). Without the URL, the Send Email action fails.
+  Without a worker, the mail waits. It counts toward the daily single-email
+  allowance ([Deployment](deployment.md#mail-workers)).
+- A flow run that fails without a fault path is listed in Setup → Failed flow
+  interviews for 30 days, at most 10,000 entries per tenant. An error email
+  goes to the user who deployed the flow version, or to the addresses set on
+  that page, at most 10 an hour for each version. It doesn't list every
+  element the flow ran (G71-14).
 - A Lead assignment rule deployed active is stored inactive when SalesCompel
   can't run it, for example when an assignee isn't a user yet; the deploy
   carries a Warning. Load the users, then activate it in Setup → Assignment
@@ -267,8 +287,9 @@ restrictions are the exception, and the first item below.
   and `FlowVersionView`. Active autolaunched flows run through the actions
   API. Active before- and after-save flows run on every create and update path.
   Scheduled paths and schedule-triggered flows run from the scheduler
-  workers. Delete-triggered and screen flows, subflows, actions and
-  Apex don't run (see above). The dry run names, for each flow, the parts
+  workers. Subflows and the Send Email action run in them, except before
+  save. Delete-triggered and screen flows, other core actions and Apex don't
+  run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
   [record](compat/plan-66-flow-storage-activation.md),

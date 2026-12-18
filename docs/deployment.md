@@ -188,6 +188,12 @@ commits. The first attempt is immediate. Retries follow after 1, 5, 15 and
 app clock, so keep host clocks in sync. A message from a Send Email action
 that fails for good is logged in the flow's run log with the failure
 category. A failed flow error email appears only in the server log.
+With email on and `--mail-workers=0`, flows still queue mail, and it waits
+until a `serve` process with a mail worker runs. With email off, a Send Email
+action fails with "Email sending is not turned on for this SalesCompel
+deployment.", and failed flows are logged without an error email. The run log
+is in Setup → Failed flow interviews, where an administrator also chooses who
+gets the error emails.
 Sent rows are kept for 24 hours and failed rows for 30 days.
 
 ## Backups, upgrade and rollback
