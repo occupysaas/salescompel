@@ -1,9 +1,7 @@
 # Plan 76 — Lead assignment rules: sources and decisions
 
 Status: 2026-12-17, implemented (Tasks 1–11) on branch
-`plan-76-lead-assignment-rules`; this record is ready for review, but not
-final: the release-notes review (Task 1 Step 1) is still open, see below
-(Task 12 of
+`plan-76-lead-assignment-rules`; this record is ready for review (Task 12 of
 [Plan 76](../superpowers/plans/2026-12-17-plan-76-lead-assignment-rules.md)).
 Plan 76 is a Short plan without a spec; the plan holds the design. Builds on
 [Plan 65](plan-65-order-of-execution.md) (the order of execution) and
@@ -33,8 +31,20 @@ plugin or library source was read.
 | S8 | Salesforce Help, article 000385203, [Salesforce Entity Key Prefix Decoder](https://help.salesforce.com/s/articleView?id=000385203&type=1) | Lists key prefixes; `01Q` is not among them. | documented (absence) |
 | O1 | [Plan 32 record](plan-32-bulk-api.md), reference org | A Bulk ingest job with an invalid `assignmentRuleId` fails with `400 INVALIDJOB`, "InvalidJob : Invalid assignment rule id: <value>" (G32-03; fixture `internal/platform/testdata/bulk/errors.json`, case `bad-assignment-rule`). | observed (Plan 32) |
 
-Release-notes review (Task 1 Step 1): pending, before the push. Nothing in this
-record rests on release notes.
+Release-notes review (Task 1 Step 1), 2026-12-17: the contents pages of the
+Salesforce release notes for Spring '26, Summer '26 and Winter '27 (Salesforce
+Help, `release-notes.salesforce_release_notes.htm`, releases 260, 262 and 264;
+Plan 60 covered the releases up to Winter '26) were read in a browser, page
+text only, for "assign", "assignment rule", "Sforce-Auto-Assign" and
+"Web-to-Lead". None found on Lead assignment rules, the
+`AssignmentRules` metadata type, the `Sforce-Auto-Assign` header or Bulk
+`assignmentRuleId`. The items that name assignment rules belong to other
+products, judged by their titles and sections: Spring '26, two Agentforce IT
+Service items on assignment rules for service requests and rule templates;
+Summer '26, referral assignment rules (Financial Services Cloud), assignment
+rule mappings (Agentforce IT Service) and community cases with standard
+assignment rules (Case, outside D76-01); Winter '27, assignment rule changes in
+Territory Planning. Nothing in this record changes.
 
 ## Decisions
 
