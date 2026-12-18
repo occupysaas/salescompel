@@ -118,7 +118,7 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.StringVar(&f.key, "tls-key", "", "TLS private key")
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
 	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) with at least one connection per worker")
-	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with one connection per worker")
+	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with at least one connection per worker. A message is sent at once, with up to four retries after 1, 5, 15 and 40 minutes")
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
 	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")

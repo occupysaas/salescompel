@@ -26,10 +26,14 @@ type fakeSender struct {
 	sent  []mail.Message
 	fail  func(mail.Message) error
 	panic bool
+	hook  func(context.Context, mail.Message) // runs first in Send
 }
 
 func (s *fakeSender) Enabled() bool { return true }
-func (s *fakeSender) Send(_ context.Context, m mail.Message) error {
+func (s *fakeSender) Send(ctx context.Context, m mail.Message) error {
+	if s.hook != nil {
+		s.hook(ctx, m)
+	}
 	if s.panic {
 		panic("sender bug")
 	}

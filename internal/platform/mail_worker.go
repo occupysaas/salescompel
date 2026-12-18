@@ -31,12 +31,15 @@ func OpenMailWorker(ctx context.Context, recordsURL string, n int, m mail.Sender
 	return &Store{sidePool: new(sidePool), pool: pool, perms: &policy.Cache{}, mailer: m}, nil
 }
 
+func (s *Store) mailWorker(i int) *outbox.Worker {
+	return &outbox.Worker{Pool: s.pool, Sender: s.mailer, Name: fmt.Sprintf("mail-%d", i)}
+}
+
 // RunMailWorkers runs n workers until ctx ends.
 func (s *Store) RunMailWorkers(ctx context.Context, n int) error {
 	var wg sync.WaitGroup
 	for i := range n {
-		w := &outbox.Worker{Pool: s.pool, Sender: s.mailer, Name: fmt.Sprintf("mail-%d", i)}
-		wg.Go(func() { w.Run(ctx) })
+		wg.Go(func() { s.mailWorker(i).Run(ctx) })
 	}
 	wg.Wait()
 	return nil

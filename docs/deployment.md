@@ -181,11 +181,13 @@ the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 Email that flows queue (Send Email actions and flow error emails) is sent by
 mail workers inside `salescompel serve`: `--mail-workers=N` sets how many
 (default 1, `0` turns them off). They don't start when email is off
-(`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of one
+(`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of at least one
 connection per worker. A message is sent only after the flow's transaction
-commits, with up to five attempts at 1, 5, 15 and 40 minutes. Leases last
-2 minutes on the app clock, so keep host clocks in sync. A message that
-fails for good is logged in the flow's run log with the failure category.
+commits. The first attempt is immediate. Retries follow after 1, 5, 15 and
+40 minutes, so a message gets five attempts. Leases last 2 minutes on the
+app clock, so keep host clocks in sync. A message from a Send Email action
+that fails for good is logged in the flow's run log with the failure
+category. A failed flow error email appears only in the server log.
 Sent rows are kept for 24 hours and failed rows for 30 days.
 
 ## Backups, upgrade and rollback
