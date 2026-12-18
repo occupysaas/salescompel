@@ -2,7 +2,6 @@ package run
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
@@ -13,6 +12,10 @@ import (
 )
 
 func (r *runner) record(g group) {
+	r.recordWithOriginal(g, nil)
+}
+
+func (r *runner) recordWithOriginal(g group, original map[string]any) {
 	n := g.node
 	op := n.Record
 	obj, err := r.auto.Object(op.Object)
@@ -31,6 +34,10 @@ func (r *runner) record(g group) {
 		}
 	}
 	eval := r.evaluate(g.members)
+	key := ""
+	if r.triggerKey != "" {
+		key = r.triggerKey + "#" + n.Name
+	}
 	var matches []soql.Result
 	filtered := op.Op != "create" && op.Input == ""
 	if filtered {
@@ -38,10 +45,8 @@ func (r *runner) record(g group) {
 		if op.Op == "lookup" {
 			d = 0
 		}
-		var key string
-		if r.triggerKey != "" && op.Op == "lookup" {
-			key = r.triggerKey + "#" + n.Name
-			if !r.reservationOK(g, r.auto.ReserveQueryGroupOnce(key)) {
+		if key != "" {
+			if !r.reservationOK(g, r.auto.ReserveOnce(key, 1, d, 0)) {
 				return
 			}
 		} else if !r.reserve(g, 1, d, 0) {
@@ -70,7 +75,7 @@ func (r *runner) record(g group) {
 		}
 		return
 	}
-	r.write(g, eval, obj, fields, matches)
+	r.write(g, eval, obj, fields, matches, key, original)
 }
 func (r *runner) lookup(n *flow.Node, i *interview, rows []map[string]any, fields map[string]metadata.Field) {
 	op := n.Record
@@ -116,7 +121,7 @@ func (r *runner) lookup(n *flow.Node, i *interview, rows []map[string]any, field
 	}
 }
 
-func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[string]metadata.Field, matches []soql.Result) {
+func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[string]metadata.Field, matches []soql.Result, key string, original map[string]any) {
 	n, op := g.node, g.node.Record
 	var refs []value.Value
 	if op.Input != "" {
@@ -138,7 +143,8 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 		}
 		i.next = n.Next
 		var batch []records.BatchRow
-		if op.Input != "" {
+		selfUpdate := r.g.Trigger != nil && r.g.Trigger.AfterSave && op.Op == "update" && op.Input == "$Record"
+		if op.Input != "" && !(selfUpdate && len(op.Assignments) > 0) {
 			v := refs[j]
 			count := 1
 			if v.Type().Collection {
@@ -152,7 +158,12 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 				data, _ := item.Wire(item.Type()).(map[string]any)
 				id, _ := data["Id"].(string)
 				delete(data, "Id")
-				writable(op.Op, data, fields)
+				if selfUpdate {
+					id, _ = original["Id"].(string)
+					changedRecordFields(data, original, fields)
+				} else {
+					writable(op.Op, data, fields)
+				}
 				if op.Op != "create" && id == "" {
 					r.fault(n, i, "MISSING_ARGUMENT", "The record ID is required.")
 					batch = nil
@@ -182,6 +193,13 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			}
 			if op.Op == "create" {
 				batch = append(batch, records.BatchRow{Data: data})
+			} else if selfUpdate {
+				id, _ := original["Id"].(string)
+				if id == "" {
+					r.fault(n, i, "MISSING_ARGUMENT", "The record ID is required.")
+					continue
+				}
+				batch = append(batch, records.BatchRow{ID: id, Data: data})
 			} else {
 				for _, row := range matches[j].Records {
 					id := row["Id"].(string)
@@ -198,8 +216,16 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 	if len(rows) == 0 {
 		return
 	}
-	if !r.reserve(g, 0, 1, len(rows)) {
+	if key != "" {
+		if !r.reservationOK(g, r.auto.ReserveOnce(key, 0, 1, len(rows))) {
+			return
+		}
+	} else if !r.reserve(g, 0, 1, len(rows)) {
 		return
+	}
+	// Nested trigger writes belong to the outer save's current row.
+	if key != "" {
+		owners = nil
 	}
 	ctx := records.WithBatchOwners(r.ctx, owners)
 	var results []records.BatchResult
@@ -209,7 +235,13 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 		for j, row := range rows {
 			ids[j] = row.ID
 		}
-		results, err = r.auto.DeleteBatch(ctx, r.mode, op.Object, ids)
+		if key != "" {
+			results, err = r.auto.DeleteBatchOnce(ctx, r.mode, key, op.Object, ids)
+		} else {
+			results, err = r.auto.DeleteBatch(ctx, r.mode, op.Object, ids)
+		}
+	} else if key != "" {
+		results, err = r.auto.SaveBatchOnce(ctx, r.mode, key, op.Object, rows)
 	} else {
 		results, err = r.auto.SaveBatch(ctx, r.mode, op.Object, rows)
 	}
@@ -227,11 +259,16 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 		}
 		if res.Err != nil {
 			var api *records.APIError
-			if !errors.As(res.Err, &api) {
-				r.err = fmt.Errorf("unexpected row error: %w", res.Err)
+			if !errors.As(res.Err, &api) || api.Status >= 500 {
+				r.err = res.Err
 				return
 			}
-			r.fault(n, i, api.Code, rowMessage(n, api, rows[k].Data, obj))
+			message := rowMessage(n, api, rows[k].Data, obj)
+			if r.g.Trigger != nil && r.g.Trigger.AfterSave && n.Fault == "" {
+				r.err = &FlowError{Code: api.Code, Message: message}
+				return
+			}
+			r.fault(n, i, api.Code, message)
 			faulted[j] = true
 			continue
 		}
