@@ -35,10 +35,15 @@ func bulkCommand(args []string, out io.Writer) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	mailer, _, err := emailFromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
 	s, err := platform.OpenBulkWorker(ctx, os.Getenv("DATABASE_URL"), *workers)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
+	s.SetMailer(mailer)
 	return s.RunBulkWorkers(ctx, *workers)
 }

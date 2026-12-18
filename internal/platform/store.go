@@ -16,6 +16,7 @@ import (
 	"salescompel/internal/files"
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
+	"salescompel/internal/mail"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -26,6 +27,8 @@ import (
 var schema string
 
 type Store struct {
+	sidePool     *sidePool
+	mailer       mail.Sender
 	pool         *pgxpool.Pool
 	auth         *pgxpool.Pool
 	tx           pgx.Tx
@@ -54,10 +57,13 @@ func OpenOperator(ctx context.Context, url string) (*Store, error) {
 		return nil, e
 	}
 	records.SetBlobStore(files.NewPostgres(pool)) // file bodies, for requests and the bulk worker
-	return &Store{pool: pool, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: pool, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 func (s *Store) Close() {
 	s.pool.Close()
+	if s.sidePool != nil {
+		s.sidePool.close()
+	}
 	if s.auth != nil && s.auth != s.pool {
 		s.auth.Close()
 	}

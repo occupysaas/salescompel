@@ -116,3 +116,8 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 		n.Subflow.Inputs, n.Subflow.Outputs = inputs, outputs
 	}
 }
+
+// EmailInputNames returns the emailSimple inputs recognized during activation.
+func EmailInputNames() []string {
+	return strings.Fields(emailRecipients + " " + emailUnsupported + " " + emailOther)
+}

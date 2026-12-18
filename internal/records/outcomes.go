@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -31,6 +32,7 @@ type rowFailure struct {
 // Outcomes collects failures and reservations across transaction rollbacks.
 // Like the transaction itself, it is used by one goroutine at a time.
 type Outcomes struct {
+	credits      map[time.Time]int
 	failures     []rowFailure
 	reservations []EmailReservation
 }
@@ -76,7 +78,7 @@ func addFailure(db database, u *saveContext, user string, f FlowFailure) {
 	}
 }
 
-// AddEmailReservation retains a charge even if the attempt rolls back.
+// AddEmailReservation tracks the allowance backing one outbox row.
 func AddEmailReservation(tx pgx.Tx, r EmailReservation) {
 	if o, _ := transactionOutcomes(tx); o != nil {
 		o.reservations = append(o.reservations, r)
@@ -92,7 +94,7 @@ func (o *Outcomes) Failures() []FlowFailure {
 	return result
 }
 
-// Reservations returns the charges from all attempts.
+// Reservations returns charges still associated with individual rows.
 func (o *Outcomes) Reservations() []EmailReservation {
 	return slices.Clone(o.reservations)
 }
@@ -109,4 +111,32 @@ func (o *Outcomes) beforeReplay(mark int, failed map[int]error) {
 		return !ok
 	})
 	o.failures = o.failures[:mark+len(kept)]
+}
+
+// EmailCredits returns unused allowance from rolled-back attempts by UTC day.
+func (o *Outcomes) EmailCredits() map[time.Time]int { return maps.Clone(o.credits) }
+
+func GiveEmailCredit(tx pgx.Tx, at time.Time, n int) {
+	if o, _ := transactionOutcomes(tx); o != nil && n > 0 {
+		if o.credits == nil {
+			o.credits = make(map[time.Time]int)
+		}
+		o.credits[at.UTC().Truncate(24*time.Hour)] += n
+	}
+}
+
+func TakeEmailCredit(tx pgx.Tx, at time.Time, n int) int {
+	o, _ := transactionOutcomes(tx)
+	if o == nil || n <= 0 {
+		return 0
+	}
+	day := at.UTC().Truncate(24 * time.Hour)
+	taken := min(n, o.credits[day])
+	if taken > 0 {
+		o.credits[day] -= taken
+		if o.credits[day] == 0 {
+			delete(o.credits, day)
+		}
+	}
+	return taken
 }

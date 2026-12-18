@@ -25,7 +25,7 @@ func OpenSchedulerWorker(ctx context.Context, recordsURL string, n int) (*Store,
 	if err != nil {
 		return nil, err
 	}
-	return &Store{pool: pool, perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: pool, perms: &policy.Cache{}}, nil
 }
 
 type schedulerRecords struct{ store *Store }

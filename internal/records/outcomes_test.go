@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,7 +25,7 @@ func TestOutcomesSurviveRollback(t *testing.T) {
 		AddEmailReservation(tx, r)
 		return refused
 	})
-	if err != refused || tx.rollbacks != 1 || !slices.Equal(o.Failures(), []FlowFailure{f}) || !slices.Equal(o.Reservations(), []EmailReservation{r}) {
+	if err != refused || tx.rollbacks != 1 || !slices.Equal(o.Failures(), []FlowFailure{f}) || len(o.Reservations()) != 0 || o.EmailCredits()[r.At] != 2 {
 		t.Fatal(err, o)
 	}
 }
@@ -48,7 +49,7 @@ func TestRetryChunkDropsReplayedFailures(t *testing.T) {
 		(&Tx{db: tx}).AddFlowFailure(FlowFailure{Message: "replayed"})
 		return nil
 	})
-	if err != nil || !slices.Equal(o.Failures(), []FlowFailure{{Message: "rejected"}, {Message: "replayed"}}) || len(o.Reservations()) != 2 {
+	if err != nil || !slices.Equal(o.Failures(), []FlowFailure{{Message: "rejected"}, {Message: "replayed"}}) || len(o.Reservations()) != 1 || o.EmailCredits()[time.Time{}] != 1 {
 		t.Fatal(err, o)
 	}
 }
@@ -111,5 +112,33 @@ func TestOutcomesBoundToTransaction(t *testing.T) {
 	})
 	if err != nil || len(o.Failures()) != 1 || len(o.Reservations()) != 1 {
 		t.Fatal(err, o)
+	}
+}
+
+func TestFlowEmailNestedReplayCredit(t *testing.T) {
+	day := time.Date(2026, 12, 18, 23, 59, 0, 0, time.UTC)
+	tx := &unitTx{Tx: new(retryTestTx), u: unit(BeginUnit(t.Context())), sink: new(Outcomes)}
+	_, err := RetryChunk(t.Context(), tx, 2, func(ctx context.Context, outer pgx.Tx, failed map[int]error) error {
+		if failed[1] == nil {
+			_, err := RetryChunk(ctx, outer, 1, func(_ context.Context, inner pgx.Tx, _ map[int]error) error {
+				AddEmailReservation(inner, EmailReservation{At: day, Count: 3})
+				return rejectOutcomesRow(0)
+			})
+			if err != nil {
+				return err
+			}
+			if TakeEmailCredit(outer, day.Add(time.Minute), 3) != 0 || TakeEmailCredit(outer, day, 2) != 2 {
+				t.Fatal("inner rollback credit")
+			}
+			AddEmailReservation(outer, EmailReservation{At: day, Count: 2})
+			return rejectOutcomesRow(1)
+		}
+		if TakeEmailCredit(outer, day, 7) != 3 || TakeEmailCredit(outer, day, 1) != 0 {
+			t.Fatal("outer rollback credit")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

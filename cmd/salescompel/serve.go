@@ -184,6 +184,7 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		return err
 	}
 	opts := f.options(resolvedURL)
+	s.SetMailer(mailer)
 	opts.Mailer = mailer
 	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, opts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// Join every started pool, including when opening the next pool fails.
@@ -202,6 +203,7 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		if err != nil {
 			return err
 		}
+		ws.SetMailer(mailer)
 		workerCount++
 		go func() {
 			err := ws.RunBulkWorkers(workers, f.bulkWorkers)
@@ -214,6 +216,7 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		if err != nil {
 			return err
 		}
+		ws.SetMailer(mailer)
 		workerCount++
 		go func() {
 			err := ws.RunSchedulerWorkers(workers, f.schedulerWorkers)

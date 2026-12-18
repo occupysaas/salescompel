@@ -40,12 +40,22 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 		if err != nil {
 			return nil, err
 		}
+		reservationMark := 0
+		if o != nil {
+			reservationMark = len(o.reservations)
+		}
 		err = run(ctx, sp, failed)
 		if err == nil {
 			return failed, sp.Commit(ctx)
 		}
 		if rb := sp.Rollback(ctx); rb != nil {
 			return nil, rb
+		}
+		if o != nil {
+			for _, r := range o.reservations[reservationMark:] {
+				GiveEmailCredit(tx, r.At, r.Count)
+			}
+			o.reservations = o.reservations[:reservationMark]
 		}
 		// Compiled metadata belongs to the transaction, not the rolled-back rows.
 		initial.flowDefinitions = u.flowDefinitions

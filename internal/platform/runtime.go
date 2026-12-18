@@ -93,7 +93,7 @@ func OpenRuntime(ctx context.Context, c StoreConfig) (*Store, error) {
 		return nil, errors.New("record and identity logins must differ")
 	}
 	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
-	return &Store{pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 func (s *Store) authPool() *pgxpool.Pool {
 	if s.auth != nil {
@@ -121,7 +121,7 @@ func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, f
 		return e
 	}
 	o := new(records.Outcomes)
-	e = records.WithTenantTx(records.WithOutcomes(ctx, o), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	e = records.WithTenantTx(records.WithFlowEmailer(records.WithOutcomes(ctx, o), s), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
 	s.flushOutcomes(ctx, p.Tenant, o, e)
 	return e
 }

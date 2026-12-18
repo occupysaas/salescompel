@@ -22,7 +22,7 @@ func (r *runner) element(g group, original map[string]any) {
 	case g.node.Subflow != nil:
 		r.subflow(g)
 	default:
-		r.err = fmt.Errorf("unsupported action element %s", g.node.Name)
+		r.action(g)
 	}
 }
 
