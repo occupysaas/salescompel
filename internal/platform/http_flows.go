@@ -127,6 +127,10 @@ func serveFlows(s *Store, p Principal, w http.ResponseWriter, r *http.Request, r
 		return
 	}
 	notFound := problem(404, "NOT_FOUND", "The requested resource does not exist")
+	if len(rest) >= 2 && rest[1] == "scheduled" && len(rest) <= 3 && rest[0] != "" {
+		serveFlowScheduled(s, p, w, r, rest)
+		return
+	}
 	var action, apiName string
 	n := 0
 	switch {

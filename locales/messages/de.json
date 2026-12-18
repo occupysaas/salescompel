@@ -541,5 +541,22 @@
   "setup.flows.activate": "Version {number} aktivieren",
   "setup.flows.deactivate": "Deaktivieren",
   "setup.flows.showMore": "Mehr anzeigen",
-  "setup.flows.refused": "Version {number} wurde nicht aktiviert. Noch nicht unterstützte Teile: {count}."
+  "setup.flows.refused": "Version {number} wurde nicht aktiviert. Noch nicht unterstützte Teile: {count}.",
+  "setup.flows.scheduled": "Geplante Arbeit",
+  "setup.flows.scheduledType": "Typ",
+  "setup.flows.scheduledPath": "Pfad",
+  "setup.flows.scheduledRecord": "Datensatz",
+  "setup.flows.scheduledDue": "Fällig",
+  "setup.flows.scheduledAttempts": "Versuche",
+  "setup.flows.scheduledError": "Letzter Fehler",
+  "setup.flows.scheduledEmpty": "Keine ausstehende oder fehlgeschlagene geplante Arbeit",
+  "setup.flows.scheduledDeleteNamed": "Geplante Arbeit {name} löschen",
+  "setup.flows.scheduledDeleteTitle": "Geplante Arbeit löschen",
+  "setup.flows.scheduledDeleteConfirm": "Die geplante Arbeit {name} löschen? Der Flow führt sie dann nicht aus.",
+  "setup.flows.scheduledKind.path": "Geplanter Pfad",
+  "setup.flows.scheduledKind.async": "Später ausführen",
+  "setup.flows.scheduledKind.schedule": "Zeitplan",
+  "setup.flows.scheduledState.pending": "Ausstehend",
+  "setup.flows.scheduledState.running": "Läuft",
+  "setup.flows.scheduledState.failed": "Fehlgeschlagen"
 }

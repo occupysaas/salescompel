@@ -27,7 +27,7 @@ const threeVersions = () => detail([
   version(3, { report: { supported: true, reasons: [] } }),
 ], { activeVersion: 1 });
 function fakeApi(over: Partial<FlowsApi> = {}): FlowsApi {
-  return { list: async () => [], get: async () => threeVersions(), activate: async () => threeVersions(), deactivate: async () => threeVersions(), ...over };
+  return { list: async () => [], get: async () => threeVersions(), activate: async () => threeVersions(), deactivate: async () => threeVersions(), listScheduled: async () => [], removeScheduled: async () => {}, ...over };
 }
 
 async function withServer(run: (load: (path: string) => Promise<any>, render: (c: unknown, props: Record<string, unknown>) => Promise<string>) => Promise<void>) {

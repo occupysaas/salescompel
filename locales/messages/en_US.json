@@ -541,5 +541,22 @@
   "setup.flows.activate": "Activate version {number}",
   "setup.flows.deactivate": "Deactivate",
   "setup.flows.showMore": "Show more",
-  "setup.flows.refused": "Version {number} was not activated. Parts not supported yet: {count}."
+  "setup.flows.refused": "Version {number} was not activated. Parts not supported yet: {count}.",
+  "setup.flows.scheduled": "Scheduled work",
+  "setup.flows.scheduledType": "Type",
+  "setup.flows.scheduledPath": "Path",
+  "setup.flows.scheduledRecord": "Record",
+  "setup.flows.scheduledDue": "Due",
+  "setup.flows.scheduledAttempts": "Attempts",
+  "setup.flows.scheduledError": "Last error",
+  "setup.flows.scheduledEmpty": "No pending or failed scheduled work",
+  "setup.flows.scheduledDeleteNamed": "Delete scheduled work {name}",
+  "setup.flows.scheduledDeleteTitle": "Delete scheduled work",
+  "setup.flows.scheduledDeleteConfirm": "Delete the scheduled work {name}? The flow will not run it.",
+  "setup.flows.scheduledKind.path": "Scheduled path",
+  "setup.flows.scheduledKind.async": "Run later",
+  "setup.flows.scheduledKind.schedule": "Schedule",
+  "setup.flows.scheduledState.pending": "Pending",
+  "setup.flows.scheduledState.running": "Running",
+  "setup.flows.scheduledState.failed": "Failed"
 }
