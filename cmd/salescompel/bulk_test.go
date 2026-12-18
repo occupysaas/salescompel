@@ -48,3 +48,16 @@ func TestSchedulerWorkersFlag(t *testing.T) {
 		t.Fatal("negative scheduler workers accepted")
 	}
 }
+
+func TestServeMailWorkersFlag(t *testing.T) {
+	f, err := parseServeFlags([]string{"--mail-workers=0"})
+	if err != nil || f.mailWorkers != 0 {
+		t.Fatalf("disabled workers = %d, err = %v", f.mailWorkers, err)
+	}
+	if f, err = parseServeFlags(nil); err != nil || f.mailWorkers != 1 {
+		t.Fatalf("default workers = %d, err = %v", f.mailWorkers, err)
+	}
+	if _, err = parseServeFlags([]string{"--mail-workers=-1"}); err == nil {
+		t.Fatal("negative mail workers accepted")
+	}
+}

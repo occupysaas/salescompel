@@ -176,6 +176,18 @@ pool of 2N+2 connections. To run them in a separate process, start
 Leases last 2 minutes on the app clock, so keep host clocks in sync. See
 the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 
+### Mail workers
+
+Email that flows queue (Send Email actions and flow error emails) is sent by
+mail workers inside `salescompel serve`: `--mail-workers=N` sets how many
+(default 1, `0` turns them off). They don't start when email is off
+(`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of one
+connection per worker. A message is sent only after the flow's transaction
+commits, with up to five attempts at 1, 5, 15 and 40 minutes. Leases last
+2 minutes on the app clock, so keep host clocks in sync. A message that
+fails for good is logged in the flow's run log with the failure category.
+Sent rows are kept for 24 hours and failed rows for 30 days.
+
 ## Backups, upgrade and rollback
 
 Back up the database regularly with your usual PostgreSQL tools, and always

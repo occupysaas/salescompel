@@ -25,6 +25,7 @@ type serveFlags struct {
 	addr, publicURL, assets, cert, key string
 	accessTTL                          time.Duration
 	bulkWorkers, schedulerWorkers      int
+	mailWorkers                        int
 	authRate, authBurst                int
 	authLimiter                        *ratelimit.Limiter // nil when authRate is 0
 	trustedProxies                     []netip.Prefix
@@ -117,6 +118,7 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.StringVar(&f.key, "tls-key", "", "TLS private key")
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
 	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) with at least one connection per worker")
+	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with one connection per worker")
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
 	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")
@@ -140,6 +142,9 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	}
 	if f.schedulerWorkers < 0 {
 		return f, errors.New("scheduler-workers must not be negative")
+	}
+	if f.mailWorkers < 0 {
+		return f, errors.New("mail-workers must not be negative")
 	}
 	if f.bulkWorkers < 0 {
 		return f, errors.New("bulk-workers must not be negative")
@@ -190,7 +195,7 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	// Join every started pool, including when opening the next pool fails.
 	workers, stopWorkers := context.WithCancel(done)
 
-	pool := make(chan error, 2)
+	pool := make(chan error, 3)
 	var workerCount int
 	defer func() {
 		stopWorkers()
@@ -220,6 +225,18 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		workerCount++
 		go func() {
 			err := ws.RunSchedulerWorkers(workers, f.schedulerWorkers)
+			ws.Close()
+			pool <- err
+		}()
+	}
+	if f.mailWorkers > 0 && mailer.Enabled() {
+		ws, err := platform.OpenMailWorker(done, os.Getenv("DATABASE_URL"), f.mailWorkers, mailer)
+		if err != nil {
+			return err
+		}
+		workerCount++
+		go func() {
+			err := ws.RunMailWorkers(workers, f.mailWorkers)
 			ws.Close()
 			pool <- err
 		}()
