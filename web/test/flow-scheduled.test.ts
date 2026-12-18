@@ -25,7 +25,8 @@ async function withServer(run: (load: (path: string) => Promise<any>, render: (c
     await run(async path => (await server.ssrLoadModule(path)).default, render);
   } finally { await server.close(); }
 }
-const text = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const stripMarkup = (html: string) => { let prev: string; do { prev = html; html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' '); } while (html !== prev); return html; };
+const text = (html: string) => stripMarkup(html).replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 test('the client lists and deletes scheduled work with encoded names', async () => {
   const seen: string[] = [];
