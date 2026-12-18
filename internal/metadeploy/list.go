@@ -15,6 +15,9 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		byName := map[string]mdapi.FileProperties{}
 		propertyQuery := "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=$2"
 		args := []any{tenant, kind}
+		if email, ok := emailListQuery(kind); ok { // legacy rows skipped (D79-19)
+			propertyQuery = email
+		}
 		if kind == "ValidationRule" {
 			propertyQuery += " union all select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
 		}
