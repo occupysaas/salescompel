@@ -291,19 +291,26 @@ func TestFlowEmailRefundAfterCanceledSave(t *testing.T) {
 
 func TestFlowEmailNullInputFault(t *testing.T) {
 	f := queueFixture(t)
-	nodes := strings.Replace(mailStep("a@example.com", "", mailFault), "<stringValue>Body</stringValue>", "<elementReference>body</elementReference>", 1)
-	nodes += "<variables><name>body</name><dataType>String</dataType><isInput>true</isInput></variables>" + mailCatch
+	nodes := strings.Replace(mailStep("a@example.com", mailParam("ccRecipientAddressCollection", "elementReference", "cc"), mailFault), "<stringValue>Body</stringValue>", "<elementReference>body</elementReference>", 1)
+	nodes += "<variables><name>body</name><dataType>String</dataType><isInput>true</isInput></variables>" + "<variables><name>cc</name><dataType>String</dataType><isCollection>true</isCollection><isInput>true</isInput></variables>" + mailCatch
 	seedAction(t, f.readFixture, "Mail", mailActionXML(nodes), true)
-	code, res := f.do("POST", flowActionsPath+"/Mail", `{"inputs":[{"body":"bad\u0000body"},{"body":"valid"}]}`, false)
+	code, res := f.do("POST", flowActionsPath+"/Mail", `{"inputs":[{"body":"bad\u0000body"},{"body":"valid","cc":["bad\u0000item"]},{"body":"literal\\u0000body"},{"body":"valid"}]}`, false)
 	if code != 200 {
 		t.Fatal(code, res)
 	}
 	rows := res.([]any)
-	if rows[0].(map[string]any)["outputValues"].(map[string]any)["errorText"] != "The email can't contain null characters." || rows[1].(map[string]any)["isSuccess"] != true {
-		t.Fatal(rows)
+	for _, row := range rows[:2] {
+		if row.(map[string]any)["outputValues"].(map[string]any)["errorText"] != "The email can't contain null characters." {
+			t.Fatal(row)
+		}
 	}
-	f.queued(1)
-	if used := f.emailUsed(time.Now()); used != 1 {
+	for _, row := range rows[2:] {
+		if row.(map[string]any)["isSuccess"] != true {
+			t.Fatal(rows)
+		}
+	}
+	f.queued(2)
+	if used := f.emailUsed(time.Now()); used != 2 {
 		t.Fatal(used)
 	}
 }

@@ -142,3 +142,57 @@ func TestFlowEmailNestedReplayCredit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+type emailRollbackTestTx struct {
+	retryTestTx
+	rollbackErr error
+}
+
+func (tx *emailRollbackTestTx) Begin(context.Context) (pgx.Tx, error) { return tx, nil }
+
+func (tx *emailRollbackTestTx) Rollback(ctx context.Context) error {
+	tx.rollbacks++
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.rollbackErr
+}
+
+type refusingTestEmailer struct {
+	cancel  context.CancelFunc
+	refusal *APIError
+}
+
+func (e refusingTestEmailer) QueueFlowEmail(ctx context.Context, sp pgx.Tx, _, _ Principal, _ FlowEmail, now time.Time) error {
+	AddEmailReservation(sp, EmailReservation{At: now, Count: 1})
+	u := unit(ctx)
+	u.postCommitChecks = append(u.postCommitChecks, func() error { return nil })
+	e.cancel()
+	return e.refusal
+}
+
+func TestFlowEmailRefusalRollback(t *testing.T) {
+	refused := &APIError{Status: 400, Message: "refused"}
+	rollbackErr := errors.New("rollback failed")
+	for _, tc := range []struct {
+		name                 string
+		rollbackErr, wantErr error
+		credit, remaining    int
+	}{
+		{"failed rollback", rollbackErr, rollbackErr, 0, 1},
+		{"successful rollback", nil, refused, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(BeginUnit(t.Context()))
+			defer cancel()
+			fake := &emailRollbackTestTx{rollbackErr: tc.rollbackErr}
+			tx := &unitTx{Tx: fake, sink: new(Outcomes), u: unit(ctx), emailer: refusingTestEmailer{cancel, refused}}
+			a := Automation{db: tx, unit: tx.u}
+			day := time.Time{}
+			err := a.QueueEmail(ctx, ModeUser, FlowEmail{}, day)
+			if err != tc.wantErr || fake.rollbacks != 1 || tx.sink.EmailCredits()[day] != tc.credit || len(tx.sink.Reservations()) != tc.remaining || len(tx.u.postCommitChecks) != tc.remaining {
+				t.Fatalf("error=%v rollbacks=%d credits=%v reservations=%v checks=%d", err, fake.rollbacks, tx.sink.EmailCredits(), tx.sink.Reservations(), len(tx.u.postCommitChecks))
+			}
+		})
+	}
+}

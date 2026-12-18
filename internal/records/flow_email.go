@@ -64,12 +64,18 @@ func (a *Automation) QueueEmail(ctx context.Context, mode SaveMode, m FlowEmail,
 	ctx = context.WithValue(ctx, batchOwnersKey{}, []int(nil))
 	checks := a.unit.postCommitChecks
 	restoreCredit := emailRollbackCredit(tx)
-	err = pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
-		return tx.boundEmailer().QueueFlowEmail(ctx, sp, a.principal, writer, m, now)
-	})
+	sp, err := tx.Begin(ctx)
 	if err != nil {
+		return err
+	}
+	if err = tx.boundEmailer().QueueFlowEmail(ctx, sp, a.principal, writer, m, now); err != nil {
+		// A rollback that failed may leave the outbox row, so keep the charge.
+		if rb := sp.Rollback(context.WithoutCancel(ctx)); rb != nil {
+			return rb
+		}
 		restoreCredit()
 		a.unit.postCommitChecks = checks
+		return err
 	}
-	return err
+	return sp.Commit(ctx)
 }
