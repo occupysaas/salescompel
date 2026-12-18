@@ -45,7 +45,7 @@ func runBatch(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[s
 	failed, err := tx.Retry(ctx, len(inputs), func(ctx context.Context, attempt *records.Tx, failed map[int]error) error {
 		ctx, a := attempt.Automation(ctx)
 		// Each attempt replays from the start, so it gets the whole step budget, as it gets fresh limits.
-		r := runner{ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode, scheduled: recs}
+		r := runner{ctx: ctx, q: attempt.FormulaQuerier(), g: g, now: now, auto: a, mode: mode, scheduled: recs, scheduledLimits: recs != nil}
 		r.attempt(inputs, guids, failed, out)
 		if r.err != nil {
 			return r.err
@@ -123,7 +123,7 @@ func (r *runner) reservationOK(g group, err error) bool {
 	if err == nil {
 		return true
 	}
-	if g.node.Fault == "" || r.scheduled != nil || r.depth > 0 {
+	if g.node.Fault == "" || r.scheduledLimits {
 		r.limit(g.members[0])
 		return false
 	}

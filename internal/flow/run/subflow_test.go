@@ -2,6 +2,7 @@ package run
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +103,7 @@ func TestSubflowChangedChild(t *testing.T) {
 	}
 	childVersion(f, "<start/><variables><name>x</name><dataType>Number</dataType><isInput>true</isInput></variables>", true)
 	r := f.run(nil)[0]
-	if len(r.Errors) != 1 || r.Errors[0].StatusCode != "INVALID_INPUT" || r.Errors[0].Message != `Call_Child (Subflow) - The type for the input parameter "x" doesn't match the type for the assigned value.` {
+	if len(r.Errors) != 1 || r.Errors[0].StatusCode != "INVALID_INPUT" || r.Outputs["Flow__InterviewStatus"] != "Error" || r.Errors[0].Message != `Call_Child (Subflow) - The type for the input parameter "x" doesn't match the type for the assigned value.` {
 		t.Fatal(r)
 	}
 }
@@ -129,7 +130,7 @@ func TestSubflowBulkified(t *testing.T) {
 func TestSubflowAfterSaveChargedOnce(t *testing.T) {
 	f := recordProbe(t)
 	childVersion(f, childLookup, true)
-	installAfter(t, f, "Parent", "Account", "Create", "", "", strings.Replace(childCall, "Call_Child", "Step", 1)+"</subflows>")
+	installAfter(t, f, "Parent", "Account", "Create", "", "", strings.Replace(childCall, "Call_Child", "Step", 1)+"<connector><targetReference>Again</targetReference></connector></subflows>"+strings.Replace(childCall, "Call_Child", "Again", 1)+"</subflows>")
 	ctx, a := f.tx.Automation(t.Context())
 	rows := make([]records.BatchRow, 150)
 	for j := range rows {
@@ -143,8 +144,8 @@ func TestSubflowAfterSaveChargedOnce(t *testing.T) {
 	for _, row := range results {
 		check(t, row.Err)
 	}
-	check(t, a.Reserve(99, 0, 0))
-	if a.Reserve(100, 0, 0) == nil {
+	check(t, a.Reserve(98, 0, 0))
+	if a.Reserve(99, 0, 0) == nil {
 		t.Fatal("child lookup did not run")
 	}
 }
@@ -208,5 +209,98 @@ func TestSubflowAfterSaveChildFault(t *testing.T) {
 	var fault *FlowError
 	if !errors.As(err, &fault) || fault.Code != "REQUIRED_FIELD_MISSING" || fault.Message != missingLastName || fault.Element != "Call_Child > Bad" || fault.ElementKind != "recordCreates" {
 		t.Fatal(err)
+	}
+}
+
+func TestSubflowAbsentAutoOutput(t *testing.T) {
+	f := recordProbe(t)
+	const num = "<variables><name>num</name><dataType>Number</dataType><isOutput>true</isOutput></variables>"
+	const ref = "<elementReference>Call_Child.x</elementReference>"
+	const skip = "<decisions><name>Skip</name><rules><name>Call</name><conditions><leftValueReference>out</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>yes</stringValue></rightValue></conditions><connector><targetReference>Call_Child</targetReference></connector></rules><defaultConnector><targetReference>A</targetReference></defaultConnector></decisions>"
+	assign := strings.Replace(copyAuto, ">out<", ">num<", 1)
+	childVersion(f, "<start/>"+strings.Replace(num, "<name>num</name>", "<name>x</name><isInput>true</isInput>", 1), true)
+	decision := "<decisions><name>A</name><rules><name>Match</name><conditions><leftValueReference>num</leftValueReference><operator>%s</operator><rightValue>" + ref + "</rightValue></conditions><connector><targetReference>Mark</targetReference></connector></rules></decisions>"
+	mark := strings.NewReplacer(">A<", ">Mark<", ref, "<stringValue>yes</stringValue>").Replace(copyAuto)
+	for _, tc := range []struct {
+		name, body string
+		want       any
+	}{
+		{"assignment", assign, nil},
+		{"decision", fmt.Sprintf(decision, "EqualTo") + mark, "yes"},
+		{"In", fmt.Sprintf(decision, "In") + mark, nil},
+		{"NotIn", fmt.Sprintf(decision, "NotIn") + mark, "yes"},
+		{"loop", "<loops><name>A</name><collectionReference>Call_Child.x</collectionReference><noMoreValuesConnector><targetReference>Mark</targetReference></noMoreValuesConnector></loops>" + mark, "yes"},
+		{"filter", "<recordLookups><name>A</name><object>Account</object><filters><field>AnnualRevenue</field><operator>EqualTo</operator><value>" + ref + "</value></filters><getFirstRecordOnly>true</getFirstRecordOnly><storeOutputAutomatically>true</storeOutputAutomatically></recordLookups>", nil},
+		{"field", "<recordCreates><name>A</name><object>Account</object><inputAssignments><field>Name</field><value><stringValue>Test</stringValue></value></inputAssignments><inputAssignments><field>AnnualRevenue</field><value>" + ref + "</value></inputAssignments></recordCreates>", nil},
+		{"input", strings.Replace(childCall, "Call_Child", "A", 1) + strings.Replace(passX, "<stringValue>hello</stringValue>", ref, 1) + "</subflows>", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parentCall(f, autoNext, num+skip+tc.body)
+			f.g.Start = "Skip"
+			if r := f.run(nil)[0]; !r.OK || r.Outputs["num"] != nil || r.Outputs["out"] != tc.want {
+				t.Fatal(r)
+			}
+		})
+	}
+	parentCall(f, autoNext, num+assign)
+	childVersion(f, "<start/>", true)
+	if r := f.run(nil)[0]; !r.OK || r.Outputs["num"] != nil {
+		t.Fatal(r)
+	}
+}
+
+func TestSubflowQueryLimit(t *testing.T) {
+	f := recordProbe(t)
+	setup := func(mode string) {
+		parentCall(f, strings.NewReplacer(">x<", ">mode<", ">hello<", ">"+mode+"<").Replace(passX)+"<inputAssignments><name>loops</name><value><numberValue>101</numberValue></value></inputAssignments>"+strings.Replace(mapOut, ">x<", ">outFault<", 1), "")
+		f.g.Nodes["Call_Child"].Subflow.Flow = "P67_Probe"
+	}
+	setup("query2")
+	t.Run("caught", func(t *testing.T) {
+		if r := f.run(nil)[0]; !r.OK || r.Outputs["out"] != "Too many SOQL queries: 101" {
+			t.Fatal(r)
+		}
+	})
+	t.Run("scheduled", func(t *testing.T) {
+		rs, e := RunScheduled(t.Context(), f.tx, f.g, []map[string]any{nil}, time.Now())
+		check(t, e)
+		if len(rs[0].Errors) != 1 || rs[0].Errors[0].StatusCode != "LIMIT_EXCEEDED" {
+			t.Fatal(rs)
+		}
+	})
+	setup("query")
+	rs := f.run(nil, nil, nil)
+	for j, r := range rs {
+		want := terminatedMessage
+		if j == 0 {
+			want = limitMessage
+		}
+		if r.OK || len(r.Errors) != 1 || r.Errors[0].Message != want || r.Outputs["Flow__InterviewStatus"] != "Error" {
+			t.Fatal(rs)
+		}
+	}
+}
+
+func TestSubflowSequentialMemory(t *testing.T) {
+	f := recordProbe(t)
+	payload := strings.Repeat("x", 1024)
+	childVersion(f, "<start/>"+strings.Replace(childVar, ">default<", ">"+payload+"<", 1), true)
+	const next = "<connector><targetReference>%s</targetReference></connector>"
+	var calls strings.Builder
+	for j := 1; j <= 12; j++ {
+		calls.WriteString(strings.Replace(childCall, "Call_Child", fmt.Sprintf("Child%d", j), 1))
+		if j == 12 {
+			calls.WriteString(mapOut)
+		} else {
+			fmt.Fprintf(&calls, next, fmt.Sprintf("Child%d", j+1))
+		}
+		calls.WriteString("</subflows>")
+	}
+	parentCall(f, fmt.Sprintf(next, "Child1"), calls.String())
+	old := maxInterviewBytes
+	defer func() { maxInterviewBytes = old }()
+	maxInterviewBytes = 1600
+	if r := f.run(nil)[0]; !r.OK || r.Outputs["out"] != payload {
+		t.Fatal(r)
 	}
 }

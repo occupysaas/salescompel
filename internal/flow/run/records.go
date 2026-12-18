@@ -37,7 +37,7 @@ func (r *runner) record(g group, original map[string]any) {
 		typ := value.FieldType(fields[f.Field])
 		live := g.members[:0]
 		for _, i := range g.members {
-			if !typ.CanCompare(f.Operator, i.values[f.Value.Ref].Type()) {
+			if v, stored := i.values[f.Value.Ref]; stored && !typ.CanCompare(f.Operator, v.Type()) {
 				i.fail("UNKNOWN_EXCEPTION", f.Operator+" cannot compare "+f.Field+" with "+f.Value.Ref)
 				continue
 			}
@@ -201,6 +201,9 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			for k, a := range op.Assignments {
 				v := assignments[k][j]
 				f := fields[a.Field]
+				if r.missingOutput(i, a.Value.Ref) {
+					v = value.Null(value.FieldType(f))
+				}
 				if r.g.Deferred[a.Value.Ref] && !value.FieldType(f).CanAssign("Assign", v.Type()) {
 					i.fail("UNKNOWN_EXCEPTION", "Cannot assign "+a.Value.Ref+" to "+a.Field)
 					failed = true

@@ -27,15 +27,16 @@ var maxInterviewBytes = 215 << 20
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
 type runner struct {
-	ctx        context.Context
-	q          formula.Querier
-	g          *flow.Graph
-	now        time.Time
-	members    []*interview
-	auto       *records.Automation
-	mode       records.SaveMode
-	triggerKey string
-	scheduled  []map[string]any
+	ctx             context.Context
+	q               formula.Querier
+	g               *flow.Graph
+	now             time.Time
+	members         []*interview
+	auto            *records.Automation
+	mode            records.SaveMode
+	triggerKey      string
+	scheduled       []map[string]any
+	scheduledLimits bool
 	*budget
 	depth   int
 	path    string

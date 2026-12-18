@@ -88,6 +88,7 @@ func (r *runner) subflow(g group) {
 		return
 	}
 	child := runner{ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, depth: r.depth + 1, path: r.path + n.Name + " > "}
+	child.scheduledLimits = r.scheduledLimits
 	child.mode = runMode(d.graph, r.mode)
 	if r.triggerKey != "" {
 		child.triggerKey = fmt.Sprintf("%s#%s/%s#%d", r.triggerKey, n.Name, op.Flow, d.version)
@@ -97,17 +98,16 @@ func (r *runner) subflow(g group) {
 		child.members = append(child.members, i)
 		child.start(i, nil)
 	}
-	defer func() {
-		for _, i := range child.members {
-			r.bytes -= i.size
-		}
-	}()
 	r.bindInputs(&child, g)
+	if r.err == nil && !r.limited && !child.limited {
+		child.drive()
+	}
+	// The child frame has ended. Only outputs retained by the parent count from here.
+	for _, i := range child.members {
+		r.bytes -= i.size
+	}
 	if r.err != nil || r.limited {
 		return
-	}
-	if !child.limited {
-		child.drive()
 	}
 	if child.err != nil {
 		r.err = child.err
@@ -200,6 +200,9 @@ func (r *runner) bindInputs(child *runner, g group) {
 				continue
 			}
 			typ := res.Type
+			if r.missingOutput(parent, p.Value.Ref) {
+				v = value.Null(typ)
+			}
 			if !typ.CanAssign("Assign", v.Type()) {
 				parent.fail("INVALID_INPUT", fmt.Sprintf("%s (Subflow) - The type for the input parameter %q doesn't match the type for the assigned value.", n.Name, p.Name))
 				i.result = parent.result

@@ -30,7 +30,7 @@ func (i *interview) fail(code, msg string) {
 		return
 	}
 	i.result = Result{Errors: []Error{{code, msg, i.element, i.elementKind}}}
-	if code != "INVALID_INPUT" {
+	if code != "INVALID_INPUT" || i.element != "" {
 		i.result.Outputs = map[string]any{"Flow__InterviewStatus": "Error"}
 	}
 }
