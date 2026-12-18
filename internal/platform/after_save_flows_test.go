@@ -90,6 +90,7 @@ func wantFollowedUp(t *testing.T, f readFixture) {
 
 // statementsUsed reads the unit's DML statement count without consuming any.
 func statementsUsed(a *records.Automation) int {
+	// 150 is maxDMLStatements in the records package.
 	for k := 150; k >= 0; k-- {
 		if a.Reserve(0, k, 0) == nil {
 			return 150 - k
@@ -283,7 +284,8 @@ func TestAfterSaveDataLoadRunsNoFlow(t *testing.T) {
 	f := newLoadFixture(t, map[string]string{"Account.csv": "Id,Name,Description\n001000000000001AAA,P69 import,original\n"})
 	nodes := "<recordCreates><name>Step</name><connector><targetReference>Mark</targetReference></connector><object>Task</object><inputAssignments><field>Subject</field><value><stringValue>P69 imported</stringValue></value></inputAssignments></recordCreates>" +
 		"<recordUpdates><name>Mark</name><inputReference>$Record</inputReference><inputAssignments><field>Description</field><value><stringValue>changed</stringValue></value></inputAssignments></recordUpdates>"
-	installAfterSaveFlow(t, readFixture{s: f.s, tenant: f.p.Tenant, user: f.p.User}, "Account", nodes)
+	rest := readFixture{t: t, s: f.s, h: NewHandler(f.s, ""), tenant: f.p.Tenant, user: f.p.User, token: "token-" + f.p.Tenant}
+	installAfterSaveFlow(t, rest, "Account", nodes)
 	res, err := f.s.Load(f.ctx, f.opts())
 	if err != nil || res.Exit != 0 {
 		t.Fatal(res.Exit, err)
@@ -293,5 +295,9 @@ func TestAfterSaveDataLoadRunsNoFlow(t *testing.T) {
 	}
 	if n := f.count("SELECT count(*) FROM public.tasks WHERE tenant_id=$1"); n != 0 {
 		t.Fatalf("tasks = %d", n)
+	}
+	id := rest.created("Account", `{"Name":"P69 REST control","Description":"original"}`)
+	if got := rest.one("SELECT Description FROM Account WHERE Id = '"+id+"'", "Description"); got != "changed" {
+		t.Fatalf("REST account description = %q, want changed", got)
 	}
 }

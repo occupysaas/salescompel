@@ -166,6 +166,7 @@ active version is in the deploy. Refused active flows get `flow-inactive`.
 | G69-04 | A Delete Records failure's message uses the verb `delete` by Plan 67's pattern; only `create` and `update` were observed. |
 | G69-06 | An Update Records on `$Record` that changes no field issues no save; Salesforce's behavior wasn't observed. |
 | G69-07 | All after-save flows on one save read one copy of the stored record, so a later flow's `$Record` doesn't show an earlier flow's self-update (its Get Records does); not observed. |
+| G69-08 | The recursive-save skip applies to every later save of a record in the transaction, including across Composite subrequests that share it and after a roll-up master save; observation 4b suggests Salesforce's rule may be narrower. |
 
 ## Open questions
 

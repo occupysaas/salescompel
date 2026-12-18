@@ -194,7 +194,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no
   save. Later flows see an earlier flow's self-update through Get Records
-  only (G69-01 to G69-07, [record](compat/plan-69-after-save-flows.md#gaps)).
+  only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
 
 ### Migration
 

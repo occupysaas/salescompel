@@ -151,21 +151,27 @@ func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 	if u == nil {
 		u = tx.u
 	}
-	return &unitSavepoint{unitTx: &unitTx{Tx: sp, u: u, root: tx.rootTx()}, before: maps.Clone(u.masters)}, nil
+	return &unitSavepoint{
+		unitTx:  &unitTx{Tx: sp, u: u, root: tx.rootTx()},
+		masters: maps.Clone(u.masters),
+		entries: maps.Clone(u.entries),
+	}, nil
 }
 
-// A rolled-back subrequest must also discard its master snapshots and row
-// indexes. Queue entries retain immutable first-entry rows and append indexes.
+// A rollback restores the queued masters and the record entry counts that
+// determine which flow stages run on the next save.
 type unitSavepoint struct {
 	*unitTx
-	before map[masterKey]queuedMaster
+	masters map[masterKey]queuedMaster
+	entries map[string]int
 }
 
 func (sp *unitSavepoint) Rollback(ctx context.Context) error {
 	if err := sp.Tx.Rollback(ctx); err != nil {
 		return err
 	}
-	sp.u.masters = sp.before
+	sp.u.masters = sp.masters
+	sp.u.entries = sp.entries
 	return nil
 }
 func (tx *unitTx) saveUnit() *saveContext { return tx.u }
