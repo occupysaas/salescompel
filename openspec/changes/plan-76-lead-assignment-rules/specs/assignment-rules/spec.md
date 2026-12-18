@@ -37,7 +37,7 @@ When a Lead is created or updated with a rule chosen, the rule SHALL be evaluate
 
 ### Requirement: The header and Bulk API 2.0 choose the rule
 
-Every REST-family write SHALL read `Sforce-Auto-Assign` once per request: absent or `TRUE` (any case) SHALL run the active Lead rule, `FALSE` SHALL run none, and any other value SHALL name an `AssignmentRule`, active or not. A value that names no Lead rule of the tenant SHALL fail each Lead write with 400 `INVALID_CROSS_REFERENCE_KEY`; other objects SHALL ignore the header. A Bulk API 2.0 job's `assignmentRuleId` SHALL be validated at job creation and SHALL apply to every row of Lead `insert` and `upsert` jobs.
+Every REST-family write SHALL read `Sforce-Auto-Assign` once per request: absent or `TRUE` (any case) SHALL run the active Lead rule, `FALSE` SHALL run none, and any other value SHALL name the tenant's active Lead `AssignmentRule`. A value that names no Lead rule of the tenant, or an inactive one, SHALL fail each Lead write with 400 `INVALID_CROSS_REFERENCE_KEY`; other objects SHALL ignore the header. A Bulk API 2.0 job's `assignmentRuleId` SHALL be validated at job creation, SHALL name the active Lead rule, and SHALL apply to every row of Lead `insert` and `upsert` jobs; a row whose rule is no longer active SHALL fail with the header's error.
 
 #### Scenario: REST create without the header
 

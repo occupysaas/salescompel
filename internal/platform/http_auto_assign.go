@@ -10,7 +10,8 @@ import (
 
 // autoAssignHeader reads the request's Sforce-Auto-Assign header (Plan 76,
 // D76-09). Absent, empty or TRUE (any case) runs the active Lead rule; FALSE
-// runs none; any other value names an AssignmentRule. A 15-character ID is
+// runs none; any other value names an AssignmentRule, which the records stage
+// runs only when it is the active Lead rule. A 15-character ID is
 // widened to 18; a value that is no ID at all is passed on unchanged, so the
 // records stage refuses it at the first Lead write and other objects ignore it.
 func autoAssignHeader(r *http.Request) records.AutoAssign {

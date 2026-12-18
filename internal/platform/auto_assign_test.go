@@ -77,19 +77,34 @@ func TestRESTCreateLeadHeaderFalse(t *testing.T) {
 	f.wantLeadOwner("false", "Assign lower false", f.user)
 }
 
-// TestRESTCreateLeadHeaderRuleID: an inactive rule named by its 18- or
-// 15-character ID runs instead of the active one.
+// TestRESTCreateLeadHeaderRuleID: the active rule named by its 18- or
+// 15-character ID runs; the inactive R2 is refused like an unknown ID and
+// stores nothing (D76-09).
 func TestRESTCreateLeadHeaderRuleID(t *testing.T) {
 	f := newAssignHTTP(t)
-	id := f.one("SELECT Id FROM AssignmentRule WHERE Name = 'R2'", "Id")
-	if id != f.rules["R2"] {
-		t.Fatalf("R2 is %s by SOQL, %s stored", id, f.rules["R2"])
+	id := f.one("SELECT Id FROM AssignmentRule WHERE Name = 'R1'", "Id")
+	if id != f.rules["R1"] {
+		t.Fatalf("R1 is %s by SOQL, %s stored", id, f.rules["R1"])
 	}
-	// R1 would give B for this source; R2 gives A.
-	f.postLead("Assign R2 long", "Other", hdr(id))
-	f.wantLeadOwner("18-character ID", "Assign R2 long", f.ua.user)
-	f.postLead("Assign R2 short", "Other", hdr(id[:15]))
-	f.wantLeadOwner("15-character ID", "Assign R2 short", f.ua.user)
+	// R1 gives B for this source.
+	f.postLead("Assign R1 long", "Other", hdr(id))
+	f.wantLeadOwner("18-character ID", "Assign R1 long", f.ub.user)
+	f.postLead("Assign R1 short", "Other", hdr(id[:15]))
+	f.wantLeadOwner("15-character ID", "Assign R1 short", f.ub.user)
+	// R2 would give A.
+	for i, value := range []string{f.rules["R2"], f.rules["R2"][:15]} {
+		company := fmt.Sprintf("Assign R2 %d", i)
+		code, out := f.assignDo("POST", "sobjects/Lead", "{"+leadFields(company, "Other")+"}", hdr(value))
+		wantFailure(t, "Lead create naming the inactive R2", code, out, 400, "INVALID_CROSS_REFERENCE_KEY")
+		if owners := f.leadsNamed(company); len(owners) != 0 {
+			t.Fatalf("%s stored: %v", company, owners)
+		}
+	}
+	// An update naming R2 is refused too and keeps the owner.
+	kept := f.postLead("Assign R2 patch", "Other", hdr("FALSE"))
+	code, out := f.assignDo("PATCH", "sobjects/Lead/"+kept, `{"LeadSource":"Web"}`, hdr(f.rules["R2"]))
+	wantFailure(t, "Lead update naming the inactive R2", code, out, 400, "INVALID_CROSS_REFERENCE_KEY")
+	f.wantLeadOwner("update naming R2", "Assign R2 patch", f.user)
 }
 
 // TestRESTPatchLeadReassigns: an update without the header runs the active

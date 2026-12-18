@@ -319,8 +319,8 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   (retrieve shows each rule's real active state), a rule activates on deploy
   or in Setup → Assignment rules when SalesCompel can run it, and the active
   rule sets the owner after the after triggers. REST writes follow
-  `Sforce-Auto-Assign` (absent or `TRUE`, `FALSE`, or a rule ID), Bulk API
-  2.0 Lead `insert` and `upsert` jobs follow `assignmentRuleId`, and the
+  `Sforce-Auto-Assign` (absent or `TRUE`, `FALSE`, or the active rule's ID), Bulk API
+  2.0 Lead `insert` and `upsert` jobs follow `assignmentRuleId` (the active rule only), and the
   app's Lead form offers a checkbox to run the rule; other app saves don't
   assign. `AssignmentRule` is queryable read-only
   ([record](compat/plan-76-lead-assignment-rules.md)).

@@ -12623,7 +12623,7 @@ components:
       name: Sforce-Auto-Assign
       in: header
       required: false
-      description: "Lead assignment on create and update, read once per request (Plan 76, D76-09): absent, empty or TRUE (any case) runs the active Lead rule, FALSE runs none, an AssignmentRule ID runs that rule; an ID naming no Lead rule of the tenant fails each Lead write with 400 INVALID_CROSS_REFERENCE_KEY. Other objects ignore it. Provenance: documented, REST API Developer Guide, Assignment Rule Header (https://developer.salesforce.com/docs/platform/api-rest/guide/headers-autoassign.html), for absent, TRUE, FALSE and an ID on create; assumed: surrounding spaces ignored, an empty value read as absent, an ID on update, an inactive named rule running, and the error."
+      description: "Lead assignment on create and update, read once per request (Plan 76, D76-09): absent, empty or TRUE (any case) runs the active Lead rule, FALSE runs none, the active Lead rule's AssignmentRule ID runs that rule; an ID naming no active Lead rule of the tenant (an inactive rule included) fails each Lead write with 400 INVALID_CROSS_REFERENCE_KEY. Other objects ignore it. Provenance: documented, REST API Developer Guide, Assignment Rule Header (https://developer.salesforce.com/docs/platform/api-rest/guide/headers-autoassign.html), for absent, TRUE, FALSE and an ID on create; assumed: surrounding spaces ignored, an empty value read as absent, an ID on update and the error; deviation: an inactive named rule is refused, so that the caller can't choose a rule whose entries pick the new owner without the caller's transfer right."
       schema:
         type: string
     SessionHeader:

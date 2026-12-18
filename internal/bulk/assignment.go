@@ -24,9 +24,11 @@ type jobOptions struct {
 }
 
 // checkAssignmentRule validates spec's assignmentRuleId at job creation and
-// keeps its 18-character form in j.Options (D76-10). The ID must name a Lead
-// rule of p's tenant, active or not, on a Lead job; anything else is O1's
-// INVALIDJOB with the value as sent. No ID leaves the options empty.
+// keeps its 18-character form in j.Options (D76-10). The ID must name the
+// active Lead rule of p's tenant, on a Lead job; anything else, an inactive
+// rule included, is O1's INVALIDJOB with the value as sent. A rule
+// deactivated after the job was created fails each row at the records stage
+// (D76-09). No ID leaves the options empty.
 func (s *Service) checkAssignmentRule(ctx context.Context, p policy.Principal, spec JobSpec, j *Job) error {
 	v := strings.TrimSpace(spec.AssignmentRuleID)
 	if v == "" {
@@ -40,7 +42,7 @@ func (s *Service) checkAssignmentRule(ctx context.Context, p policy.Principal, s
 	found := false
 	err = s.Records.Within(ctx, p, func(tx pgx.Tx, _ func(pgx.Tx) RecordOps) error {
 		rule, ok, err := assignment.Get(ctx, tx, id)
-		found = ok && strings.EqualFold(rule.Object, assignmentObject)
+		found = ok && rule.Active && strings.EqualFold(rule.Object, assignmentObject)
 		return err
 	})
 	if err != nil {

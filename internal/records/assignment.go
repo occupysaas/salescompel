@@ -19,7 +19,8 @@ const (
 	AutoAssignNone AutoAssignMode = iota
 	// AutoAssignActive runs the object's active rule, if it has one.
 	AutoAssignActive
-	// AutoAssignRule runs the rule named by RuleID, active or not.
+	// AutoAssignRule runs the rule named by RuleID, which must be the
+	// object's active rule (D76-09).
 	AutoAssignRule
 )
 
@@ -50,8 +51,8 @@ const assignmentObject = "Lead"
 // assignmentRulePrefix is the key prefix of AssignmentRule IDs.
 const assignmentRulePrefix = "01Q"
 
-// invalidAssignmentRule is the error for a rule ID that names no Lead rule of
-// the tenant, and for a named rule that can't be evaluated. A function, so
+// invalidAssignmentRule is the error for a rule ID that names no active Lead
+// rule of the tenant, and for a named rule that can't be evaluated. A function, so
 // each failure gets its own error value.
 func invalidAssignmentRule() error {
 	return invalid("INVALID_CROSS_REFERENCE_KEY", "Invalid assignment rule ID")
@@ -114,14 +115,17 @@ func (s *saveState) assignmentRule(ctx context.Context) (*assignment.Rule, error
 		if err != nil {
 			return nil, invalidAssignmentRule()
 		}
-		rule, found, err := assignment.Get(ctx, s.db, id)
+		// Only the active rule may be named (D76-09): an inactive rule could
+		// name any Lead reader, and the resave moves the Lead without the
+		// caller's transfer right.
+		rule, err := assignment.Active(ctx, s.db, s.p.Catalog, assignmentObject)
 		if err != nil {
 			return nil, dbError(err)
 		}
-		if !found || !strings.EqualFold(rule.Object, assignmentObject) {
+		if rule == nil || rule.ID != id {
 			return nil, invalidAssignmentRule()
 		}
-		return &rule, nil
+		return rule, nil
 	}
 	// An unknown mode is a caller's mistake: fail closed.
 	return nil, invalidAssignmentRule()

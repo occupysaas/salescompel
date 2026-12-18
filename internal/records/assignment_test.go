@@ -50,21 +50,35 @@ func TestAssignmentNamedRule(t *testing.T) {
 	b.leadUser(a)
 	b.leadUser(c)
 	queue := assignment.Entry{AssignedTo: "Inbound", AssignedToType: "Queue"}
-	ids := b.installAssignment([]assignment.Rule{leadRule("R1", toUser(a)), leadRule("R2", toUser(c)), leadRule("R3", queue)}, "R1")
-	// R2 is inactive and runs when named, by its 18- and 15-character ID.
-	for _, ref := range []string{ids["R2"], ids["R2"][:15]} {
+	ids := b.installAssignment([]assignment.Rule{leadRule("R1", toUser(a)), leadRule("R2", toUser(c))}, "R1")
+	// The active R1 runs when named, by its 18- and 15-character ID.
+	for _, ref := range []string{ids["R1"], ids["R1"][:15]} {
 		id := b.mustAssignCreate(b.p, AutoAssign{Mode: AutoAssignRule, RuleID: ref}, newLead("Named"))
-		b.wantOwner(id, c, "rule "+ref)
+		b.wantOwner(id, a, "rule "+ref)
 	}
 	other := b.otherTenant(testUserID("005000000000AN3"))
-	foreign := other.installAssignment([]assignment.Rule{leadRule("R9", toUser(leadUsername(c)))}, "")
+	foreign := other.installAssignment([]assignment.Rule{leadRule("R9", toUser(leadUsername(c)))}, "R9")
 	before := b.leadCount()
-	for _, ref := range []string{foreign["R9"], "01Qbad", testUserID("005000000000XYZ")} {
+	// The inactive R2 is refused like an unknown ID (D76-09): it would make
+	// c the owner without the caller's transfer right.
+	for _, ref := range []string{ids["R2"], ids["R2"][:15], foreign["R9"], "01Qbad", testUserID("005000000000XYZ")} {
 		_, err := b.assignCreate(b.p, AutoAssign{Mode: AutoAssignRule, RuleID: ref}, newLead("Refused"))
 		wantInvalidRule(t, err)
 	}
+	if n := b.leadCount(); n != before {
+		t.Fatalf("%d leads after the refused creates, want %d", n, before)
+	}
+	// R1 deactivated (it keeps its ID): its ID is refused too.
+	r1 := ids["R1"]
+	ids = b.installAssignment([]assignment.Rule{leadRule("R1", toUser(a))}, "")
+	if ids["R1"] != r1 {
+		t.Fatalf("R1 is %s after the reinstall, was %s", ids["R1"], r1)
+	}
+	_, err := b.assignCreate(b.p, AutoAssign{Mode: AutoAssignRule, RuleID: ids["R1"]}, newLead("None active"))
+	wantInvalidRule(t, err)
 	// A queue can't own a Lead yet (G76-01): the named rule fails the write.
-	_, err := b.assignCreate(b.p, AutoAssign{Mode: AutoAssignRule, RuleID: ids["R3"]}, newLead("Queued"))
+	ids = b.installAssignment([]assignment.Rule{leadRule("R3", queue)}, "R3")
+	_, err = b.assignCreate(b.p, AutoAssign{Mode: AutoAssignRule, RuleID: ids["R3"]}, newLead("Queued"))
 	if api := apiError(t, err); api.Code != "INVALID_CROSS_REFERENCE_KEY" || !slices.Equal(api.Fields, []string{"OwnerId"}) {
 		t.Fatalf("queue entry: got %s %v, want INVALID_CROSS_REFERENCE_KEY on OwnerId", api.Code, api.Fields)
 	}

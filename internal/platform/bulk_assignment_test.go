@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/assignment"
 	"salescompel/internal/bulk"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
@@ -90,25 +92,25 @@ func (f readFixture) bulkJobCount() int {
 // nothing (Review Focus 5).
 func TestBulkAssignmentRuleID(t *testing.T) {
 	f := newAssignHTTP(t)
-	r2 := f.rules["R2"]
+	r1 := f.rules["R1"]
 
-	// 401 rows: chunks of 200, 200 and 1. R2 gives A; R1, the active rule,
-	// would give B for LeadSource Other.
+	// 401 rows: chunks of 200, 200 and 1. R1, the active rule, gives B for
+	// LeadSource Other.
 	var csv strings.Builder
 	csv.WriteString("LastName,Company,LeadSource\n")
 	for i := 1; i <= 401; i++ {
 		fmt.Fprintf(&csv, "Bulk %03d,Bulk Assign %03d,Other\n", i, i)
 	}
-	id := f.runAssignJob(`{"object":"Lead","operation":"insert","assignmentRuleId":"`+r2+`"}`, csv.String(), 401)
-	if got := f.bulkRuleOption(id); got != r2 {
-		t.Fatalf("options of the 18-character job: %q, want %q", got, r2)
+	id := f.runAssignJob(`{"object":"Lead","operation":"insert","assignmentRuleId":"`+r1+`"}`, csv.String(), 401)
+	if got := f.bulkRuleOption(id); got != r1 {
+		t.Fatalf("options of the 18-character job: %q, want %q", got, r1)
 	}
-	f.wantBulkOwners("insert with R2", "Bulk Assign ", 401, f.ua.user)
+	f.wantBulkOwners("insert with R1", "Bulk Assign ", 401, f.ub.user)
 
 	// The 15-character form is accepted and stored in its 18-character form.
-	short := f.newIngest(`{"object":"Lead","operation":"insert","assignmentRuleId":"` + r2[:15] + `"}`)
-	if got := f.bulkRuleOption(short); got != r2 {
-		t.Fatalf("options of the 15-character job: %q, want %q", got, r2)
+	short := f.newIngest(`{"object":"Lead","operation":"insert","assignmentRuleId":"` + r1[:15] + `"}`)
+	if got := f.bulkRuleOption(short); got != r1 {
+		t.Fatalf("options of the 15-character job: %q, want %q", got, r1)
 	}
 
 	// Upsert by an external ID assigns the rows it creates and the row that
@@ -121,16 +123,16 @@ func TestBulkAssignmentRuleID(t *testing.T) {
 		t.Fatalf("existing Lead: %d %v", code, out)
 	}
 	f.wantLeadOwner("existing Lead before the upsert", "Bulk Upsert 3", f.user)
-	f.runAssignJob(`{"object":"Lead","operation":"upsert","externalIdFieldName":"Assign_Key__c","assignmentRuleId":"`+r2+`"}`,
+	f.runAssignJob(`{"object":"Lead","operation":"upsert","externalIdFieldName":"Assign_Key__c","assignmentRuleId":"`+r1+`"}`,
 		"LastName,Company,LeadSource,Assign_Key__c\nUp 1,Bulk Upsert 1,Other,bulk-up-1\nUp 2,Bulk Upsert 2,Other,bulk-up-2\nUp 3,Bulk Upsert 3,Other,bulk-up-3\n", 3)
-	f.wantBulkOwners("upsert with R2", "Bulk Upsert ", 3, f.ua.user)
+	f.wantBulkOwners("upsert with R1", "Bulk Upsert ", 3, f.ub.user)
 
 	// An update job with the ID is accepted but assigns nothing, although
-	// both R2 and the active R1 would give A for Web.
+	// R1 would give A for Web.
 	a := f.postLead("Bulk Update 1", "Other", hdr("FALSE"))
 	b := f.postLead("Bulk Update 2", "Other", hdr("FALSE"))
-	f.runAssignJob(`{"object":"Lead","operation":"update","assignmentRuleId":"`+r2+`"}`, "Id,LeadSource\n"+a+",Web\n"+b+",Web\n", 2)
-	f.wantBulkOwners("update with R2", "Bulk Update ", 2, f.user)
+	f.runAssignJob(`{"object":"Lead","operation":"update","assignmentRuleId":"`+r1+`"}`, "Id,LeadSource\n"+a+",Web\n"+b+",Web\n", 2)
+	f.wantBulkOwners("update with R1", "Bulk Update ", 2, f.user)
 
 	// Without the ID nothing assigns, although R1 is active.
 	plain := f.runAssignJob(`{"object":"Lead","operation":"insert"}`, "LastName,Company,LeadSource\nP 1,Bulk Plain 1,Web\nP 2,Bulk Plain 2,Web\n", 2)
@@ -140,8 +142,31 @@ func TestBulkAssignmentRuleID(t *testing.T) {
 	f.wantBulkOwners("insert without the ID", "Bulk Plain ", 2, f.user)
 }
 
-// TestBulkAssignmentRuleIDInvalid: an ID that names no Lead rule of the
-// tenant, or any ID on a job of another object, refuses the job with O1's
+// TestBulkAssignmentRuleDeactivated: a job whose rule is deactivated after
+// creation fails each row with the header's error and stores no Lead
+// (D76-09).
+func TestBulkAssignmentRuleDeactivated(t *testing.T) {
+	f := newAssignHTTP(t)
+	id := f.closedIngest(`{"object":"Lead","operation":"insert","assignmentRuleId":"`+f.rules["R1"]+`"}`,
+		"LastName,Company,LeadSource\nOff 1,Bulk Off 1,Other\nOff 2,Bulk Off 2,Other\n")
+	err := metadata.OwnerTx(context.Background(), f.s.pool, f.tenant, func(tx pgx.Tx) error {
+		return assignment.SetActive(context.Background(), tx, f.rules["R1"], false)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.runBulkJob(id)
+	m := f.bulkMap(f.bulkJSON("GET", "jobs/ingest/"+id, ""), 200)
+	failed := f.bulkJSON("GET", "jobs/ingest/"+id+"/failedResults", "").Body.String()
+	if m["state"] != "JobComplete" || m["numberRecordsProcessed"] != float64(2) || m["numberRecordsFailed"] != float64(2) ||
+		strings.Count(failed, "INVALID_CROSS_REFERENCE_KEY:Invalid assignment rule ID") != 2 {
+		t.Fatalf("job %s: %v\nfailed: %s", id, m, failed)
+	}
+	f.wantBulkOwners("rows of the deactivated rule", "Bulk Off ", 0, "")
+}
+
+// TestBulkAssignmentRuleIDInvalid: an ID that names no active Lead rule of
+// the tenant, or any ID on a job of another object, refuses the job with O1's
 // error, and no job is stored.
 func TestBulkAssignmentRuleIDInvalid(t *testing.T) {
 	f := newAssignHTTP(t)
@@ -159,6 +184,8 @@ func TestBulkAssignmentRuleIDInvalid(t *testing.T) {
 		{"another tenant's rule", "Lead", theirs},
 		{"another tenant's rule, 15 characters", "Lead", theirs[:15]},
 		{"not an ID", "Lead", "notAnId"},
+		{"an inactive rule (D76-09)", "Lead", f.rules["R2"]},
+		{"an inactive rule, 15 characters", "Lead", f.rules["R2"][:15]},
 		{"a Lead rule on an Account job", "Account", f.rules["R1"]},
 	} {
 		before := f.bulkJobCount()
