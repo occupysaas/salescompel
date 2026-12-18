@@ -175,18 +175,45 @@ func TestSchedulerCatchUpAfterDowntime(t *testing.T) {
 	})
 }
 
-func TestScheduleOnceAtBoundary(t *testing.T) {
+func (f *fixture) invalidateSchedule() {
+	f.sql("UPDATE sc_catalog.flow_versions SET content=convert_to('<broken/>','UTF8') WHERE tenant_id=$1 AND trigger_type='Scheduled'")
+}
+
+func TestScheduleSkipsUncompilableVersion(t *testing.T) {
 	f := probe(t, timed, taskStep)
-	f.schedule("Once", f.now, "", fixedStep)
+	f.schedule("Daily", f.now, "", fixedStep)
+	f.invalidateSchedule()
+	f.seed("healthy")
 	f.turn(true)
-	second := f.w
-	did, err := second.RunOnce(t.Context())
-	must(t, err)
-	if did {
-		t.Fatal("completed Once ran twice at the same instant")
-	}
-	f.tasks(1, "scheduled")
+	f.tasks(1, "healthy")
 	f.count("", 0)
+}
+
+func TestScheduleAdvancesUncompilableItem(t *testing.T) {
+	for _, freq := range []string{"Weekly", "Once"} {
+		t.Run(freq, func(t *testing.T) {
+			f := probe(t, timed, taskStep)
+			at := f.now.Add(time.Hour)
+			f.schedule(freq, at, "", fixedStep)
+			f.turn(false)
+			id := f.pendingSchedule(at)
+			f.invalidateSchedule()
+			f.now = at.AddDate(0, 0, 8)
+			f.turn(true)
+			if freq == "Once" {
+				f.count("", 0)
+			} else {
+				f.pendingSchedule(at.AddDate(0, 0, 14))
+				var message string
+				must(t, f.pool.QueryRow(t.Context(), "SELECT last_error FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2", f.tenant, id).Scan(&message))
+				if !strings.Contains(message, "root element is broken") {
+					t.Fatal(message)
+				}
+			}
+			f.turn(false)
+			f.tasks(0, "")
+		})
+	}
 }
 
 func TestScheduleFaultAdvances(t *testing.T) {

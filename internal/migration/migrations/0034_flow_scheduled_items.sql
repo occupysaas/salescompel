@@ -19,6 +19,12 @@ CREATE TABLE sc_flow.scheduled_items (
  reclaims int NOT NULL DEFAULT 0,
  attempts int NOT NULL DEFAULT 0,
  last_error text,
+ -- Keep the cadence available even if the flow stops compiling.
+ schedule_frequency text,
+ schedule_start_date text,
+ schedule_start_time text,
+ schedule_records text[],
+ schedule_offset integer NOT NULL DEFAULT 0,
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now(),
  CHECK (record_id IS NOT NULL OR kind='schedule'),

@@ -24,12 +24,10 @@ const activeSchedules = ` FROM sc_catalog.flow_definitions d JOIN sc_catalog.flo
 type scheduleVersion struct {
 	definition, version, user, zone string
 	content                         []byte
-	completed                       *time.Time
 }
 
 func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) error {
-	// Serialize first sightings. A slow observer must not insert its stale Once
-	// candidate after another worker has already inserted, run and deleted it.
+	// Serialize maintenance so concurrent observers create only one pending row.
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,70))", tenant); err != nil {
 		return err
 	}
@@ -38,14 +36,14 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT d.id,v.id,v.deployed_by,coalesce(s.time_zone_sid_key,'UTC'),v.content,v.completed_once_at`+activeSchedules+`
+	rows, err := tx.Query(ctx, `SELECT d.id,v.id,v.deployed_by,coalesce(s.time_zone_sid_key,'UTC'),v.content`+activeSchedules+`
  AND NOT EXISTS (SELECT 1 FROM sc_flow.scheduled_items i WHERE i.tenant_id=d.tenant_id AND i.kind='schedule' AND (i.definition_id,i.version_id)=(d.id,v.id)) ORDER BY d.id`, tenant)
 	if err != nil {
 		return err
 	}
 	missing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (scheduleVersion, error) {
 		var v scheduleVersion
-		err := row.Scan(&v.definition, &v.version, &v.user, &v.zone, &v.content, &v.completed)
+		err := row.Scan(&v.definition, &v.version, &v.user, &v.zone, &v.content)
 		return v, err
 	})
 	if err != nil || len(missing) == 0 {
@@ -58,18 +56,18 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 	for _, v := range missing {
 		g, r := flow.Compile(&catalog, v.content)
 		if !r.Supported || g.Schedule == nil {
-			return fmt.Errorf("active Scheduled version %s: %v", v.version, r.Reasons)
+			continue
 		}
 		due, ok := flow.NextOccurrence(*g.Schedule, now.Add(-time.Nanosecond), flow.OrgLocation(v.zone))
-		if !ok || (g.Schedule.Frequency == "Once" && v.completed != nil && due.Equal(*v.completed)) {
+		if !ok {
 			continue
 		}
 		id, err := recordid.New("0SI")
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO sc_flow.scheduled_items (tenant_id,id,kind,definition_id,version_id,path_name,run_as,due_at)
- VALUES ($1,$2,'schedule',$3,$4,'',$5,$6)`, tenant, id, v.definition, v.version, v.user, due)
+		_, err = tx.Exec(ctx, `INSERT INTO sc_flow.scheduled_items (tenant_id,id,kind,definition_id,version_id,path_name,run_as,due_at,schedule_frequency,schedule_start_date,schedule_start_time)
+ VALUES ($1,$2,'schedule',$3,$4,'',$5,$6,$7,$8,$9)`, tenant, id, v.definition, v.version, v.user, due, g.Schedule.Frequency, g.Schedule.StartDate, g.Schedule.StartTime)
 		if err != nil {
 			return err
 		}
@@ -80,15 +78,15 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKey, it item) error {
 	var graph *flow.Graph
 	var zone string
-	var due time.Time
+	var cadence flow.Schedule
 	var selected bool
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		var content []byte
-		err := tx.QueryRow(ctx, `SELECT v.content,coalesce(s.time_zone_sid_key,'UTC'),i.due_at,i.schedule_records IS NOT NULL
+		err := tx.QueryRow(ctx, `SELECT v.content,coalesce(s.time_zone_sid_key,'UTC'),i.schedule_frequency,i.schedule_start_date,i.schedule_start_time,i.schedule_records IS NOT NULL
  FROM sc_flow.scheduled_items i JOIN sc_catalog.flow_versions v ON (v.tenant_id,v.definition_id,v.id)=(i.tenant_id,i.definition_id,i.version_id)
  JOIN sc_catalog.flow_definitions d ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_catalog.settings s ON s.tenant_id=d.tenant_id
- WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3`, tenant, it.id, token).Scan(&content, &zone, &due, &selected)
+ WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3 FOR UPDATE OF i`, tenant, it.id, token).Scan(&content, &zone, &cadence.Frequency, &cadence.StartDate, &cadence.StartTime, &selected)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -101,7 +99,8 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 		}
 		g, r := flow.Compile(&catalog, content)
 		if !r.Supported || g.Schedule == nil {
-			return fmt.Errorf("active Scheduled flow %s: %v", k.definition, r.Reasons)
+			fault := fmt.Sprintf("active Scheduled flow %s: %v", k.definition, r.Reasons)
+			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, fault, w.now())
 		}
 		graph = g
 		return nil
@@ -160,26 +159,26 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
  last_error=coalesce(NULLIF($3,''),last_error),lease_until=$4 WHERE tenant_id=$1 AND id=$2`, tenant, it.id, fault, completed.Add(w.leaseDuration()))
 				return err
 			}
-			next, ok := flow.NextOccurrence(*graph.Schedule, completed, flow.OrgLocation(zone))
-			if graph.Schedule.Frequency == "Once" {
-				_, err = db.Exec(ctx, `UPDATE sc_catalog.flow_versions SET completed_once_at=$3 WHERE tenant_id=$1 AND id=(SELECT version_id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2)`, tenant, it.id, due)
-				if err != nil {
-					return err
-				}
-				return deleteItem(ctx, db, tenant, it.id)
-			}
-			if !ok {
-				return fmt.Errorf("no next occurrence for schedule %s", it.id)
-			}
-			_, err = db.Exec(ctx, `UPDATE sc_flow.scheduled_items SET due_at=$3,state='pending',
- last_error=CASE WHEN schedule_offset=0 THEN NULLIF($4,'') ELSE coalesce(NULLIF($4,''),last_error) END,
- schedule_offset=0,schedule_records=NULL,reclaims=0,lease_owner=NULL,lease_until=NULL,updated_at=$5 WHERE tenant_id=$1 AND id=$2`, tenant, it.id, next, fault, completed)
-			return err
+			return finishSchedule(ctx, db, tenant, it.id, cadence, zone, fault, completed)
 		})
 		if err != nil || final {
 			return err
 		}
 	}
+}
+
+func finishSchedule(ctx context.Context, db pgx.Tx, tenant, id string, cadence flow.Schedule, zone, fault string, completed time.Time) error {
+	if cadence.Frequency == "Once" {
+		return deleteItem(ctx, db, tenant, id)
+	}
+	next, ok := flow.NextOccurrence(cadence, completed, flow.OrgLocation(zone))
+	if !ok {
+		return fmt.Errorf("no next occurrence for schedule %s", id)
+	}
+	_, err := db.Exec(ctx, `UPDATE sc_flow.scheduled_items SET due_at=$3,state='pending',
+ last_error=CASE WHEN schedule_offset=0 THEN NULLIF($4,'') ELSE coalesce(NULLIF($4,''),last_error) END,
+ schedule_offset=0,schedule_records=NULL,reclaims=0,lease_owner=NULL,lease_until=NULL,updated_at=$5 WHERE tenant_id=$1 AND id=$2`, tenant, id, next, fault, completed)
+	return err
 }
 
 // Select the occurrence's membership before executing any flow writes. Page the
