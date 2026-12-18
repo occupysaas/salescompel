@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/run"
+	"salescompel/internal/flow/runlog"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
@@ -98,8 +99,18 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 		if err != nil {
 			return err
 		}
+		failStart := func(message, lastError string) error {
+			now := w.now()
+			f := o.Failure(0, "", run.Error{StatusCode: faultCode, Message: message}, now)
+			f.RunAs = k.user
+			if err := runlog.Insert(ctx, tx, tenant, []records.FlowFailure{f}, nil); err != nil {
+				return err
+			}
+			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, lastError, now)
+		}
 		if !runnable {
-			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, faultCode+": The active flow deployer is not available", w.now())
+			const reason = "The active flow deployer is not available"
+			return failStart(reason, faultCode+": "+reason)
 		}
 		catalog, err := metadata.Load(ctx, tx, tenant)
 		if err != nil {
@@ -108,7 +119,7 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 		g, r := flow.Compile(&catalog, content)
 		if !r.Supported || g.Schedule == nil {
 			fault := fmt.Sprintf("active Scheduled flow %s: %v", k.definition, r.Reasons)
-			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, fault, w.now())
+			return failStart(fault, fault)
 		}
 		graph = g
 		return nil

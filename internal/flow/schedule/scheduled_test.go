@@ -211,6 +211,7 @@ func TestScheduleAdvancesUncompilableItem(t *testing.T) {
 				}
 			}
 			f.turn(false)
+			f.wantStartFailure("schedule", "root element is broken")
 			f.tasks(0, "")
 		})
 	}

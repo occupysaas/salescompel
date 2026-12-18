@@ -19,6 +19,8 @@ CREATE TABLE sc_flow.interview_failures (
  FOREIGN KEY (tenant_id,definition_id) REFERENCES sc_catalog.flow_definitions(tenant_id,id) ON DELETE CASCADE
 );
 CREATE INDEX interview_failures_time ON sc_flow.interview_failures(tenant_id,failed_at DESC,id);
+-- Deleting a flow deletes its entries.
+CREATE INDEX interview_failures_definition ON sc_flow.interview_failures(tenant_id,definition_id);
 
 CREATE TABLE sc_flow.email_outbox (
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,

@@ -117,7 +117,7 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 			}
 			w.pruned[tenant] = now
 			if err := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return runlog.Prune(ctx, tx, tenant, now) }); err != nil {
-				claimErr = errors.Join(claimErr, err)
+				claimErr = errors.Join(claimErr, fmt.Errorf("prune flow failures for tenant %s: %w", tenant, err))
 			}
 		}
 		groups, did, e := w.claim(ctx, tenant, token)

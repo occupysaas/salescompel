@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/migration"
+	"salescompel/internal/records"
 )
 
 func TestRunLogPrune(t *testing.T) {
@@ -52,5 +53,48 @@ func TestRunLogPrune(t *testing.T) {
 	}
 	if err := tx.QueryRow(ctx, "SELECT count(*),min(id::int) FROM sc_flow.interview_failures WHERE tenant_id=$1", tenant).Scan(&n, &minID); err != nil || n != 9999 || minID != 3 {
 		t.Fatal(n, minID, err)
+	}
+}
+
+func TestRunLogMixedFlush(t *testing.T) {
+	ctx := t.Context()
+	p, err := pgxpool.New(ctx, os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err = migration.Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	for _, scenario := range []string{"text", "deleted"} {
+		t.Run(scenario, func(t *testing.T) {
+			tx, err := p.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback(ctx)
+			tenant := "mixed-flush"
+			for _, q := range []string{"INSERT INTO tenants(id) VALUES($1)", "INSERT INTO sc_catalog.flow_definitions(tenant_id,id,api_name) VALUES($1,'d','flow'),($1,'gone','deleted')", "DELETE FROM sc_catalog.flow_definitions WHERE tenant_id=$1 AND id='gone'"} {
+				if _, err := tx.Exec(ctx, q, tenant); err != nil {
+					t.Fatal(err)
+				}
+			}
+			good := records.FlowFailure{DefinitionID: "d", Source: "api", Message: "good", At: time.Now()}
+			bad := good
+			want := 1
+			if scenario == "deleted" {
+				bad.DefinitionID = "gone"
+			} else {
+				bad.Message = "a\x00b\xff"
+				want = 2
+			}
+			if err := Insert(ctx, tx, tenant, []records.FlowFailure{bad, good}, nil); err != nil {
+				t.Fatal(err)
+			}
+			var total, clean, kept int
+			if err := tx.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE message='ab�'),count(*) FILTER(WHERE message='good') FROM sc_flow.interview_failures WHERE tenant_id=$1", tenant).Scan(&total, &clean, &kept); err != nil || total != want || kept != 1 || clean != want-1 {
+				t.Fatal(total, clean, kept, err)
+			}
+		})
 	}
 }

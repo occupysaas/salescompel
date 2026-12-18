@@ -24,6 +24,8 @@ type Error struct{ StatusCode, Message, Element, ElementKind string }
 var maxSteps int64 = 1_000_000
 var maxInterviewBytes = 215 << 20
 
+const maxRequests = 2000
+
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
 type runner struct {
@@ -81,7 +83,7 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 		r.members = append(r.members, &interview{index: j, guid: guids[j]})
 	}
 	for _, i := range r.members {
-		if len(inputs) > 2000 {
+		if len(inputs) > maxRequests {
 			i.fail("UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests")
 			continue
 		}

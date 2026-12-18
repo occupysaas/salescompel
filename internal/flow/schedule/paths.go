@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/run"
+	"salescompel/internal/flow/runlog"
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 )
@@ -44,13 +45,13 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 			}
 			g, r := flow.Compile(&c, content)
 			if !r.Supported {
-				return w.failGroup(ctx, tx, tenant, token, items, fmt.Sprintf("active flow %s: %v", k.definition, r.Reasons))
+				return w.failGroup(ctx, tx, tenant, token, &o, k.user, items, fmt.Sprintf("active flow %s: %v", k.definition, r.Reasons))
 			}
 			if g.Trigger != nil {
 				for _, p := range g.Trigger.Paths {
 					if p.Async && k.kind == "async" || !p.Async && k.kind == "path" && p.Name == k.path {
 						if user == "" {
-							return w.failGroup(ctx, tx, tenant, token, items, "Neither the queued user nor the active flow deployer is available")
+							return w.failGroup(ctx, tx, tenant, token, &o, k.user, items, "Neither the queued user nor the active flow deployer is available")
 						}
 						path = &p
 						return nil
@@ -149,23 +150,31 @@ func ownedIDs(ctx context.Context, tx pgx.Tx, tenant, token string, items []item
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
-func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, message string) error {
+func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string, o *run.Origin, user string, items []item, message string) error {
 	ids, err := ownedIDs(ctx, tx, tenant, token, items)
 	if err != nil {
 		return err
 	}
-	attempts := make(map[string]int, len(items))
+	byID := make(map[string]item, len(items))
 	for _, it := range items {
-		attempts[it.id] = it.attempts
+		byID[it.id] = it
 	}
 	fault := run.Error{StatusCode: faultCode, Message: message}
 	now := w.now()
+	var failures []records.FlowFailure
 	for _, id := range ids {
-		if err := failItem(ctx, tx, tenant, item{id: id, attempts: attempts[id]}, fault, now); err != nil {
+		it := byID[id]
+		if o != nil && it.attempts == 0 {
+			o.RecordIDs = []string{it.record}
+			f := o.Failure(0, "", fault, now)
+			f.RunAs = user
+			failures = append(failures, f)
+		}
+		if err := failItem(ctx, tx, tenant, it, fault, now); err != nil {
 			return err
 		}
 	}
-	return nil
+	return runlog.Insert(ctx, tx, tenant, failures, nil)
 }
 func deleteItem(ctx context.Context, tx pgx.Tx, tenant, id string) error {
 	_, e := tx.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2", tenant, id)

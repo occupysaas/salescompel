@@ -28,7 +28,7 @@ func (w *Worker) processGuarded(ctx context.Context, tenant, token string, k pat
 			if k.kind == "schedule" {
 				return w.faultSchedules(cleanup, tx, tenant, token, items, faultCode+": "+message)
 			}
-			return w.failGroup(cleanup, tx, tenant, token, items, message)
+			return w.failGroup(cleanup, tx, tenant, token, nil, "", items, message)
 		})
 	}()
 	return w.process(ctx, tenant, token, k, items)
