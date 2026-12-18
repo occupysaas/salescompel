@@ -142,8 +142,10 @@ export class FormState {
       }
       if (!this.id && this.recordTypeId) data.RecordTypeId = this.recordTypeId;
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
-      // A Lead save runs the active assignment rule only when the offered box is checked; api() sends FALSE otherwise.
-      const headers = this.object === 'Lead' ? { 'Sforce-Auto-Assign': this.assign && this.assignBox?.show ? 'TRUE' : 'FALSE' } : undefined;
+      // A Lead save runs the active assignment rule when the offered box is checked, or when the layout hides
+      // the box but defaults it on; api() sends FALSE otherwise.
+      const box = this.assignBox, run = box ? (box.show ? this.assign : box.default) : false;
+      const headers = this.object === 'Lead' ? { 'Sforce-Auto-Assign': run ? 'TRUE' : 'FALSE' } : undefined;
       const result = this.object === 'Quote' && !this.id ? await createQuote(data)
         : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data, undefined, headers);
       if (version !== this.version) return null;

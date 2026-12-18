@@ -106,8 +106,18 @@ test('a layout default of true starts the box checked', async () => {
   assert.deepEqual(autoAssign(seen, 'POST'), ['TRUE']);
 });
 
-test('a hidden box or a failed checkbox read offers nothing, shows no error and saves with FALSE', async () => {
-  for (const checkbox of [() => Response.json({ show: false, default: true }), () => Response.json([{ errorCode: 'SERVER_ERROR' }], { status: 500 })]) {
+test('a hidden box that defaults on offers nothing and runs the rule on every save', async () => {
+  const seen = await serve(() => Response.json({ show: false, default: true }));
+  const state = await openLead();
+  assert.equal(state.assignBox?.show, false);
+  assert.equal(state.assign, false);
+  assert.equal(await state.save(), leadId);
+  assert.deepEqual(autoAssign(seen, 'POST'), ['TRUE']);
+  await signOut();
+});
+
+test('a hidden box that defaults off or a failed checkbox read offers nothing, shows no error and saves with FALSE', async () => {
+  for (const checkbox of [() => Response.json({ show: false, default: false }), () => Response.json([{ errorCode: 'SERVER_ERROR' }], { status: 500 })]) {
     const seen = await serve(checkbox);
     const state = await openLead();
     assert.equal(state.assignBox?.show ?? false, false);

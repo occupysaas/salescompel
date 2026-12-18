@@ -183,7 +183,8 @@ func serveAssignmentRules(s *Store, p Principal, w http.ResponseWriter, r *http.
 // serveAssignmentCheckbox answers whether the caller's Lead form shows the
 // assignment checkbox: the caller can create or edit leads, a Lead rule is
 // active, and the caller's Lead layout does not hide the box (a layout
-// without the flags shows it, unchecked).
+// without the flags shows it, unchecked). Default is the layout's default
+// even when the box is hidden: the app then runs the rule on every save.
 func serveAssignmentCheckbox(s *Store, p Principal, w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var out assignmentCheckbox
@@ -209,7 +210,7 @@ func serveAssignmentCheckbox(s *Store, p Principal, w http.ResponseWriter, r *ht
 		}
 		box := l.Body.AssignmentCheckbox
 		out.Show = box == nil || box.Show
-		out.Default = out.Show && box != nil && box.Default
+		out.Default = box != nil && box.Default
 		return nil
 	})
 	if err != nil {

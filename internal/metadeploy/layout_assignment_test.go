@@ -65,7 +65,7 @@ func TestLayoutAssignmentCheckboxFlags(t *testing.T) {
 	if r := f.component("Layout", "layouts/Lead-AssignDefault.layout", string(defaultOnly)); !r.Success {
 		t.Fatal(r.ErrorMessage, r.Details)
 	}
-	if b := f.storedBody("AssignDefault"); b.AssignmentCheckbox != nil {
+	if b := f.storedBody("AssignDefault"); b.AssignmentCheckbox == nil || *b.AssignmentCheckbox != (layout.AssignmentCheckbox{Show: false, Default: true}) {
 		t.Fatalf("default only: %+v", b.AssignmentCheckbox)
 	}
 	none := leadLayoutFile()
