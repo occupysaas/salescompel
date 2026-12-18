@@ -24,7 +24,12 @@ type Error struct{ StatusCode, Message, Element, ElementKind string }
 var maxSteps int64 = 1_000_000
 var maxInterviewBytes = 215 << 20
 
-const maxRequests = 2000
+// MaxRequests is how many inputs one call may carry.
+const MaxRequests = 2000
+
+// TooManyRequests refuses each input of a call with more than MaxRequests.
+// It is the caller's mistake, so it isn't logged as a failed flow.
+var TooManyRequests = Error{StatusCode: "UNKNOWN_EXCEPTION", Message: "Cannot specify more than 2000 requests"}
 
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
@@ -83,8 +88,8 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 		r.members = append(r.members, &interview{index: j, guid: guids[j]})
 	}
 	for _, i := range r.members {
-		if len(inputs) > maxRequests {
-			i.fail("UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests")
+		if len(inputs) > MaxRequests {
+			i.fail(TooManyRequests.StatusCode, TooManyRequests.Message)
 			continue
 		}
 		r.start(i, inputs[i.index])

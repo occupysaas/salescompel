@@ -80,11 +80,18 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			if r.Method == "GET" {
 				return invalid("UNKNOWN_EXCEPTION", msg)
 			}
-			failure := flowResult(name, run.Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []run.Error{{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}}})
+			cause := run.Error{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}
+			tooMany := len(inputs) > run.MaxRequests
+			if tooMany {
+				cause = run.TooManyRequests
+			}
+			failure := flowResult(name, run.Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []run.Error{cause}})
 			failed := make([]map[string]any, len(inputs))
 			tx := s.recordTx(p)
 			for i := range failed {
-				tx.AddFlowFailure(origin.Failure(i, "", run.Error{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}, now))
+				if !tooMany {
+					tx.AddFlowFailure(origin.Failure(i, "", cause, now))
+				}
 				failed[i] = failure
 			}
 			status, body = 400, failed

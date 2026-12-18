@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"io"
+	"log"
 	"strings"
 	"testing"
 )
@@ -59,5 +61,24 @@ func TestServeMailWorkersFlag(t *testing.T) {
 	}
 	if _, err = parseServeFlags([]string{"--mail-workers=-1"}); err == nil {
 		t.Fatal("negative mail workers accepted")
+	}
+}
+
+// The worker sends flow email itself, so it says whether email is on, as serve does.
+func TestBulkWorkerPrintsEmailLine(t *testing.T) {
+	var out bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(old) })
+	t.Setenv("DATABASE_URL", "postgres://bad url") // ends the command after the line
+	for url, want := range map[string]string{"": "email: off", "smtp://user:secret@mail.example.com:2525": "email: on (SMTP)"} {
+		out.Reset()
+		t.Setenv("SALESCOMPEL_SMTP_URL", url)
+		if err := dispatch([]string{"bulk", "worker"}, io.Discard); err == nil {
+			t.Fatal("a bad DATABASE_URL was accepted")
+		}
+		if got := out.String(); !strings.Contains(got, want) || strings.Contains(got, "secret") {
+			t.Fatalf("SMTP URL %q: log %q, want %q", url, got, want)
+		}
 	}
 }

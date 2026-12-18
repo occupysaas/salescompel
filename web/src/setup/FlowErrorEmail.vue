@@ -24,13 +24,14 @@ const updatePage = usePageUpdate();
 // The page's own route, even while a detail modal is open over it.
 const page = computed(() => (layers.value ? pageRoute.value : route));
 const editing = computed(() => page.value.query.errorEmail === 'edit');
-// Opens once the setting has loaded, so a reload or a direct link starts from the stored choice.
+// Opens once the setting has loaded, so a reload or a direct link starts from the stored choice,
+// and never on top of an entry opened meanwhile: then it opens once that closes.
 function follow() {
-  if (editing.value && props.state.recipients && !opened.value) open();
+  if (editing.value && props.state.recipients && !opened.value && !layers.value) open();
   else if (!editing.value && opened.value) { opened.value = false; modal.value?.close(); }
 }
 onMounted(follow);
-watch([editing, () => props.state.recipients], follow, { flush: 'post' });
+watch([editing, () => props.state.recipients, layers], follow, { flush: 'post' });
 function open() {
   toList.value = stored.value.length > 0; addresses.value = stored.value.join('\n');
   props.state.saveError = ''; opened.value = true;

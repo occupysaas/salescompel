@@ -70,6 +70,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 	for _, c := range all {
 		seen[c.Component.Type+"/"+c.Component.FullName] = true
 	}
+	calls := flowTargets(r)
 	createdObjects := map[string]bool{}
 	packages := map[string]int{}
 	var order []string
@@ -96,7 +97,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
 			createdObjects[strings.ToLower(cp.FullName)] = true
 		}
-		if v.flowRuns(snap, c, r.Files) {
+		if v.flowRuns(snap, c, r.Files, calls) {
 			continue
 		}
 		v.classify(c, hasData)

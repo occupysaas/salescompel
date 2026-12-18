@@ -285,7 +285,10 @@ test('a flow’s detail links to its failed interviews', async () => {
   });
 });
 
-test('the failed interview detail shows every field, or the not-found message', async () => {
+test('the failed interview detail shows every field, or the not-found message', async ctx => {
+  // A loaded entry updates the tab's title; the server render has no page to update.
+  (globalThis as any).document = { querySelector: () => null, querySelectorAll: () => [] };
+  ctx.after(() => { delete (globalThis as any).document; });
   await withServer(async (load, render) => {
     const Detail = await load('/src/setup/FlowFailureDetail.vue');
     const state = make({ list: async () => ({ items: [entry('a', { message: 'Bad <b>bold</b>', emailStatus: 'capped' }), entry('b', { recordId: '', runAsName: '', emailStatus: '' })], more: false }) });

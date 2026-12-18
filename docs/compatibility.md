@@ -224,7 +224,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (`customNotificationAction`), quick actions (`quickAction`) and
   `createTask`, submit for approval (`submit`), Apex actions, external
   services and every other type. Send Email refuses templates, attachments,
-  threading tokens and any sender but the running user (G71-01 to G71-18,
+  threading tokens and any sender but the running user (G71-01 to G71-16,
   [record](compat/plan-71-subflows-actions.md#gaps)).
 - Email from a flow is sent after the save commits. It needs
   `SALESCOMPEL_SMTP_URL` and a running mail worker, which `serve` starts

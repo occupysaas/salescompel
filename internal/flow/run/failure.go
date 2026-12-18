@@ -33,7 +33,7 @@ func (o Origin) Failure(index int, guid string, e Error, now time.Time) records.
 
 func (o Origin) report(tx *records.Tx, out []Result, guids []string, now time.Time) {
 	// The action rejects the entire input list before starting any interview.
-	if tx == nil || o.Source == "api" && len(out) > maxRequests {
+	if tx == nil || o.Source == "api" && len(out) > MaxRequests {
 		return
 	}
 	for j, r := range out {

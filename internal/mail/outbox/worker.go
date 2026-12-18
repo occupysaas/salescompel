@@ -271,39 +271,53 @@ func (w *Worker) send(ctx context.Context, m mail.Message) (err error) {
 // markPause is the wait between tries to record an outcome.
 var markPause = time.Second
 
+// markLimit bounds one try to record an outcome.
+var markLimit = 10 * time.Second
+
 // shutdownMark bounds how long an outcome is recorded after shutdown began.
-const shutdownMark = 10 * time.Second
+var shutdownMark = 10 * time.Second
 
 // finish records the outcome. A transaction that fails is tried again until
-// the lease runs out (or, once shutdown began, for at most shutdownMark),
+// the lease runs out or, once shutdown began, until shutdownMark after that,
 // because an unrecorded success would be sent a second time.
 func (w *Worker) finish(ctx context.Context, tenant, token string, c *claimed, category string, final bool) error {
-	var stopAt time.Time
+	// Outlives ctx by shutdownMark, cancelling a try in progress then.
+	marks, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	defer context.AfterFunc(ctx, func() {
+		select {
+		case <-time.After(shutdownMark):
+			cancel()
+		case <-marks.Done():
+		}
+	})()
+	shutdown := ctx.Done()
 	for {
-		if ctx.Err() != nil && stopAt.IsZero() {
-			stopAt = time.Now().Add(shutdownMark)
-		}
-		limit := shutdownMark
-		if !stopAt.IsZero() {
-			limit = time.Until(stopAt)
-		}
-		err := w.mark(ctx, limit, tenant, token, c, category, final)
+		err := w.mark(marks, tenant, token, c, category, final)
 		if err == nil {
 			return nil
 		}
-		if !w.now().Before(c.leaseEnd) || (!stopAt.IsZero() && !time.Now().Before(stopAt)) {
-			log.Printf("mail worker %s: could not record the outcome of email %s for tenant %s, which may be sent again: %v", w.Name, c.id, tenant, err)
-			return err
+		if w.now().Before(c.leaseEnd) && marks.Err() == nil {
+			select {
+			case <-time.After(markPause):
+			case <-shutdown:
+				shutdown = nil // Wakes one pause only.
+			case <-marks.Done():
+			}
+			if marks.Err() == nil {
+				continue
+			}
 		}
-		time.Sleep(markPause)
+		log.Printf("mail worker %s: could not record the outcome of email %s for tenant %s, which may be sent again: %v", w.Name, c.id, tenant, err)
+		return err
 	}
 }
 
 // mark records the outcome in one transaction while this worker still holds
-// the lease, within limit even when ctx has ended. An empty category is a
-// success. A final failure skips the retries.
-func (w *Worker) mark(ctx context.Context, limit time.Duration, tenant, token string, c *claimed, category string, final bool) error {
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
+// the lease, within markLimit. An empty category is a success. A final
+// failure skips the retries.
+func (w *Worker) mark(ctx context.Context, tenant, token string, c *claimed, category string, final bool) error {
+	cleanup, cancel := context.WithTimeout(ctx, markLimit)
 	defer cancel()
 	return w.scoped(cleanup, tenant, func(tx pgx.Tx) error {
 		now := w.now()

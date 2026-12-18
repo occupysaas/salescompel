@@ -126,7 +126,9 @@ design where they differ.
   SalesCompel's own. The entry and the email name the flow that was started
   and the element that failed; a child's element is written
   `<Subflow element> > <element>`. A call refused for its inputs before any
-  element ran isn't logged.
+  element ran isn't logged. A scheduled path's retries are separate runs, so
+  each failed try logs an entry and may send an email, up to six for each
+  item.
 
 ## Gaps
 
@@ -148,8 +150,6 @@ design where they differ.
 | G71-13 | An automatic output can't be used in a flow formula, as a variable's or constant's default, or as a record element's `inputReference`: its type is known only when the child has run. Store it in a variable first. |
 | G71-14 | Error emails don't list every element the interview ran and have no link to a builder or debugger (S3). The second recipient choice is a list of addresses. |
 | G71-15 | `DefaultWorkflowUser` and `OrgWideEmailAddress` senders, email templates, attachments and threading tokens are refused (as Plan 52). |
-| G71-17 | The import dry run doesn't check the flows a subflow calls. A flow whose target is missing or has a trigger is reported as supported, and its deploy then leaves it inactive with a Warning. |
-| G71-18 | More than 150 recipients together fail with Plan 52's message, which says 150 in each of To, Cc and Bcc. Salesforce's message wasn't observed. |
 
 ## Tests
 

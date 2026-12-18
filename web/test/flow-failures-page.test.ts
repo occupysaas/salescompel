@@ -96,6 +96,16 @@ test('a detail shows the entry the list holds without fetching it', async ctx =>
   assert.ok(label(root).includes('0 recipients'));
 });
 
+test('Retry updates the tab’s title also when the list holds the entry by then', async ctx => {
+  const state = make();
+  const { root } = await mountAt(ctx, `${listPage}/a`, { id: 'a', state }, 'FlowFailureDetail', () => Response.json([{ errorCode: 'INSUFFICIENT_ACCESS', message: 'No' }], { status: 403 }));
+  const document = (globalThis as any).document;
+  Object.assign(document, { title: '', getElementById: () => null, querySelectorAll: () => [{ querySelector: () => ({ textContent: label(root.querySelector('[data-modal-title]')!) }) }] });
+  await state.load();
+  await button(root, 'app.retry').props.onClick(); await settle();
+  assert.match(document.title, /Case_Notify/);
+});
+
 test('the recipients form sends [] for the last modifier and the typed addresses for a list', async ctx => {
   const sent: string[][] = [];
   let refuse = false;
@@ -153,6 +163,20 @@ test('a link to the recipients form opens it once the setting has loaded, and Ca
   assert.deepEqual([dialog.open, typed().props.value], [true, 'a@example.com']);
   button(dialog, 'action.cancel').props.onClick(); await settle();
   assert.deepEqual([dialog.open, address()], [false, listPage]);
+});
+
+test('the recipients form waits for an entry opened before the setting had loaded', async ctx => {
+  const answer = deferred<string[]>();
+  const state = make({ recipients: () => answer.promise });
+  await state.load();
+  const loading = state.loadRecipients();
+  const { root, address, router } = await mountPage(ctx, state, editor);
+  const { dialog, typed } = formOf(root);
+  await router.push(`${listPage}/a`); await settle();
+  answer.resolve(['a@example.com']); await loading; await settle();
+  assert.deepEqual([dialog.open, address()], [false, `${listPage}/a`], 'the entry stays on top');
+  router.back(); await settle();
+  assert.deepEqual([dialog.open, address(), typed().props.value], [true, editor, 'a@example.com']);
 });
 
 test('leaving the changed recipients form asks first, by the X or Back; Cancel does not ask', async ctx => {

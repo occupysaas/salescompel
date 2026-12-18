@@ -63,7 +63,7 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	}
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
 	if n > emailMaxAddresses {
-		return &actionError{"INVALID_INPUT", "You can send an email to at most 150 addresses in each of To, Cc and Bcc."}
+		return &actionError{"INVALID_INPUT", "You can send an email to at most 150 addresses in To, Cc and Bcc together."}
 	}
 	scoped := *s
 	scoped.tx = tx

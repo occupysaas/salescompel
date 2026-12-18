@@ -15,12 +15,11 @@ const state = reactive(props.detail ?? new FlowFailureState(t));
 const { close } = useRouteModal();
 onBeforeUnmount(() => { state.cancel(); if (!props.state) releaseFlowFailures(); });
 const entry = computed(() => state.entry);
-// The tab's title follows the modal's once a fetched entry answers.
+// The tab's title follows the modal's after every load.
 const updatePage = usePageUpdate();
 async function load() {
-  const held = list.items.find(i => i.id === props.id);
-  await state.load(props.id, held);
-  if (!held) await updatePage();
+  await state.load(props.id, list.items.find(i => i.id === props.id));
+  await updatePage();
 }
 watch(() => props.id, () => { if (!props.detail) void load(); }, { immediate: true });
 const time = (value: string) => failureTime(value, languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');

@@ -192,11 +192,28 @@ func TestFlowFailureUnavailableSchedule(t *testing.T) { scheduledFailure(t, fals
 func TestFlowFailureOversizedAction(t *testing.T) {
 	f := newReadFixture(t)
 	seedAction(t, f, "TooMany", actionXML, true)
-	code, body := f.do("POST", flowActionsPath+"/TooMany", `{"inputs":[`+strings.Repeat("{},", 2000)+"{}]}", false)
-	if code != 400 || !strings.Contains(fmt.Sprint(body), "Cannot specify more than 2000 requests") {
-		t.Fatal(code)
+	// An active flow that no longer compiles refuses the list the same way.
+	seedAction(t, f, "TooManyBroken", strings.Replace(actionXML, "<start/>", "<start/><assignments><name>A</name><first/></assignments>", 1), true)
+	for _, name := range []string{"TooMany", "TooManyBroken"} {
+		code, body := f.do("POST", flowActionsPath+"/"+name, `{"inputs":[`+strings.Repeat("{},", 2000)+"{}]}", false)
+		rows, _ := body.([]any)
+		if code != 400 || len(rows) != 2001 {
+			t.Fatal(name, code, len(rows))
+		}
+		for _, row := range rows {
+			r := row.(map[string]any)
+			if fmt.Sprint(r["errors"]) != "[map[fields:[] message:Cannot specify more than 2000 requests statusCode:UNKNOWN_EXCEPTION]]" || fmt.Sprint(r["outputValues"]) != "map[Flow__InterviewStatus:Error]" {
+				t.Fatal(name, r)
+			}
+		}
+		wantFailures(t, f, "api", 0)
 	}
-	wantFailures(t, f, "api", 0)
+	// Within the limit, each failed input of the broken flow is logged.
+	f.do("POST", flowActionsPath+"/TooManyBroken", `{"inputs":[{},{}]}`, false)
+	var logged int
+	if err := f.s.pool.QueryRow(t.Context(), "SELECT count(*) FROM sc_flow.interview_failures WHERE tenant_id=$1", f.tenant).Scan(&logged); err != nil || logged != 2 {
+		t.Fatal(logged, err)
+	}
 }
 
 func TestFlowFailureCompositeCauses(t *testing.T) {

@@ -81,6 +81,16 @@ func flowName(fullName string) (string, int, error) {
 	return m[1], n, nil
 }
 
+// FlowName is the flow a Flow component names and its version number, 0 for a
+// bare name.
+func FlowName(fullName string) (string, int) {
+	base, n, err := flowName(fullName)
+	if err != nil {
+		return fullName, 0
+	}
+	return base, n
+}
+
 // flowLess orders Flow components by base name, then X-n by n, then the
 // bare X, so a pre-44.0 package numbers its versions in order.
 func flowLess(a, b mdapi.Component) bool {

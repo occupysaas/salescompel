@@ -320,7 +320,7 @@ func TestFlowEmailCombinedRecipients(t *testing.T) {
 	nodes := mailStep(strings.Repeat("a@example.com,", 149), mailParam("ccRecipientAddressList", "stringValue", "b@example.com")+mailParam("bccRecipientAddressList", "stringValue", "c@example.com"), mailFault)
 	seedAction(t, f.readFixture, "Mail", mailActionXML(nodes+mailCatch), true)
 	code, res := f.do("POST", flowActionsPath+"/Mail", `{"inputs":[{}]}`, false)
-	if code != 200 || res.([]any)[0].(map[string]any)["outputValues"].(map[string]any)["errorText"] != "You can send an email to at most 150 addresses in each of To, Cc and Bcc." {
+	if code != 200 || res.([]any)[0].(map[string]any)["outputValues"].(map[string]any)["errorText"] != "You can send an email to at most 150 addresses in To, Cc and Bcc together." {
 		t.Fatal(code, res)
 	}
 	f.queued(0)

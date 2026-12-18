@@ -171,8 +171,13 @@ one is created or changed.
 
 `salescompel serve` runs Bulk API 2.0 workers itself: `--bulk-workers=N`
 sets how many (default 2, `0` turns them off). They use their own database
-pool of 2N+2 connections. To run them in a separate process, start
-`salescompel bulk worker [--workers N]` with the same `DATABASE_URL`.
+pool of 2N+2 connections, plus up to 2 more once flows in their jobs send
+email. To run them in a separate process, start
+`salescompel bulk worker [--workers N]` with the same `DATABASE_URL`. For
+flows that send email in Bulk jobs, also give it the same
+`SALESCOMPEL_SMTP_URL`, `SALESCOMPEL_SMTP_PASSWORD` and
+`SALESCOMPEL_SMTP_ENVELOPE_FROM` as `serve`. It prints whether email is on at
+its start.
 Leases last 2 minutes on the app clock, so keep host clocks in sync. See
 the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 
@@ -195,6 +200,14 @@ deployment.", and failed flows are logged without an error email. The run log
 is in Setup → Failed flow interviews, where an administrator also chooses who
 gets the error emails.
 Sent rows are kept for 24 hours and failed rows for 30 days.
+
+The run log keeps entries for 30 days, at most 10,000 for each tenant. The
+scheduler worker enforces both limits, so with `--scheduler-workers=0` the
+log isn't pruned.
+
+Once flows send email, the request, bulk and scheduler pools each open up to
+2 more connections to `DATABASE_URL`. Allow for them in the database's
+connection limit.
 
 ## Backups, upgrade and rollback
 
