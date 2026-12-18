@@ -76,13 +76,28 @@ export interface Description {
   fields: Field[];
 }
 export type RecordData = Record<string, unknown>;
+const autoAssign = "sforce-auto-assign";
+/**
+ * The caller's extra headers for a request, without Authorization (the session's token always wins).
+ * A write that doesn't name Sforce-Auto-Assign sends FALSE, so the app never runs a Lead assignment
+ * rule unless a form asks for it (D76-12); the REST default would be TRUE.
+ */
+function extraHeaders(method: string, headers: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) if (name.toLowerCase() !== "authorization") out[name] = value;
+  const read = method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
+  if (!read && !Object.keys(out).some(name => name.toLowerCase() === autoAssign)) out["Sforce-Auto-Assign"] = "FALSE";
+  return out;
+}
 export async function api<T>(
   path: string,
   method = "GET",
   data?: unknown,
   signal?: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<T> {
   try {
+    const extra = extraHeaders(method, headers);
     let token = await accessToken();
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetch(`/services/data/v65.0/${path}`, {
@@ -90,6 +105,7 @@ export async function api<T>(
         headers: {
           Authorization: `Bearer ${token}`,
           ...(data !== undefined ? { "Content-Type": "application/json" } : {}),
+          ...extra,
         },
         body: data !== undefined ? serializeBody(data) : undefined,
       });

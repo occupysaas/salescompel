@@ -12,6 +12,7 @@ import { useModalLeaveGuard } from '../app/modal-leave-guard.ts';
 import { TABBABLE, tabStops } from '../app/focus-trap.ts';
 import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
+import AssignCheckbox from './AssignCheckbox.vue';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ object: string; id?: string }>();
@@ -108,6 +109,7 @@ function cancel() { void discard(); }
               </div>
             </div>
           </section>
+          <AssignCheckbox v-if="state.assignBox?.show" v-model="state.assign" :disabled="state.loading || state.saving" />
         </fieldset>
       </form>
     </section>
