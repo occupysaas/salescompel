@@ -23,10 +23,13 @@ func (f *fixture) failUpdates(tenant string, n int) {
 	}
 	must(f.t, f.exec(fmt.Sprintf(`CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN IF %s THEN RAISE EXCEPTION 'injected failure'; END IF; RETURN NEW; END $$`, name, cond)))
 	must(f.t, f.exec(fmt.Sprintf(`CREATE TRIGGER %s BEFORE UPDATE ON sc_flow.email_outbox FOR EACH ROW WHEN (OLD.tenant_id='%s') EXECUTE FUNCTION public.%s()`, name, tenant, name)))
+	// Leftovers would fail the runtime's privilege check in other packages.
 	f.t.Cleanup(func() {
-		f.admin.Exec(ctx, "DROP TRIGGER "+name+" ON sc_flow.email_outbox")
-		f.admin.Exec(ctx, "DROP FUNCTION public."+name)
-		f.admin.Exec(ctx, "DROP SEQUENCE IF EXISTS public."+name+"_seq")
+		for _, q := range []string{"DROP TRIGGER " + name + " ON sc_flow.email_outbox", "DROP FUNCTION public." + name, "DROP SEQUENCE IF EXISTS public." + name + "_seq"} {
+			if _, err := f.admin.Exec(ctx, q); err != nil {
+				f.t.Errorf("%s: %v", q, err)
+			}
+		}
 	})
 }
 
