@@ -1,0 +1,7 @@
+Hello {!Contact.FirstName, there},
+
+Thanks for the time on the phone today. I wrote down the points we covered
+and will send the numbers for {!Account.Name} by the end of the week.
+
+Kind regards,
+{!User.FirstName}
