@@ -31,6 +31,18 @@ export interface FlowVersion {
 /** A flow with every version in number order (CandidateFlowDetail). */
 export interface FlowDetail extends Flow { versions: FlowVersion[] }
 
+/** One pending, running or failed item of a flow's scheduled work (CandidateFlowScheduledItem). recordId is '' for a schedule. */
+export interface ScheduledItem {
+  id: string;
+  kind: 'path' | 'async' | 'schedule';
+  path: string;
+  recordId: string;
+  dueAt: string;
+  state: 'pending' | 'running' | 'failed';
+  attempts: number;
+  error: string;
+}
+
 const base = 'candidate/flows';
 const enc = encodeURIComponent;
 export const flowsApi = (request: Request = api) => ({
@@ -38,5 +50,8 @@ export const flowsApi = (request: Request = api) => ({
   get: (apiName: string) => request(`${base}/${enc(apiName)}`) as Promise<FlowDetail>,
   activate: (apiName: string, n: number) => request(`${base}/${enc(apiName)}/versions/${enc(String(n))}/activate`, 'POST') as Promise<FlowDetail>,
   deactivate: (apiName: string) => request(`${base}/${enc(apiName)}/deactivate`, 'POST') as Promise<FlowDetail>,
+  /** Newest due first, at most 200. */
+  listScheduled: async (apiName: string) => ((await request(`${base}/${enc(apiName)}/scheduled`)) as { items: ScheduledItem[] }).items,
+  removeScheduled: async (apiName: string, id: string) => { await request(`${base}/${enc(apiName)}/scheduled/${enc(id)}`, 'DELETE'); },
 });
 export type FlowsApi = ReturnType<typeof flowsApi>;

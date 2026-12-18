@@ -541,5 +541,22 @@
   "setup.flows.activate": "Activer la version {number}",
   "setup.flows.deactivate": "Désactiver",
   "setup.flows.showMore": "Afficher plus",
-  "setup.flows.refused": "La version {number} n’a pas été activée. Parties pas encore prises en charge : {count}."
+  "setup.flows.refused": "La version {number} n’a pas été activée. Parties pas encore prises en charge : {count}.",
+  "setup.flows.scheduled": "Travail planifié",
+  "setup.flows.scheduledType": "Type",
+  "setup.flows.scheduledPath": "Chemin",
+  "setup.flows.scheduledRecord": "Enregistrement",
+  "setup.flows.scheduledDue": "Échéance",
+  "setup.flows.scheduledAttempts": "Tentatives",
+  "setup.flows.scheduledError": "Dernière erreur",
+  "setup.flows.scheduledEmpty": "Aucun travail planifié en attente ou en échec",
+  "setup.flows.scheduledDeleteNamed": "Supprimer le travail planifié {name}",
+  "setup.flows.scheduledDeleteTitle": "Supprimer le travail planifié",
+  "setup.flows.scheduledDeleteConfirm": "Supprimer le travail planifié {name} ? Le flux ne l’exécutera pas.",
+  "setup.flows.scheduledKind.path": "Chemin planifié",
+  "setup.flows.scheduledKind.async": "Exécuter plus tard",
+  "setup.flows.scheduledKind.schedule": "Planification",
+  "setup.flows.scheduledState.pending": "En attente",
+  "setup.flows.scheduledState.running": "En cours",
+  "setup.flows.scheduledState.failed": "Échec"
 }

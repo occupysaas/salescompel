@@ -7,6 +7,7 @@ import (
 )
 
 type Graph struct {
+	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
 	ProcessType, TriggerType, RunInMode, APIVersion string

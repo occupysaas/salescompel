@@ -95,7 +95,11 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		}
 		return &value.Type{Kind: kind}
 	}
-	if c.g.Trigger != nil && (base == "$Record" || base == "$Record__Prior") {
+	if c.g.Schedule != nil && base == "$Record" && c.g.Schedule.Object == "" {
+		c.invalid(at, ref)
+		return nil
+	}
+	if (c.g.Schedule != nil && base == "$Record") || c.g.Trigger != nil && (base == "$Record" || base == "$Record__Prior") {
 		if write && base == "$Record__Prior" {
 			c.invalid(at, ref)
 			return nil
@@ -120,7 +124,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if resourceKind(c.element.XMLName.Local) {
+	if resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil {
 		owner := c.element.field("name")
 		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
 	}

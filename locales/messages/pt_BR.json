@@ -541,5 +541,22 @@
   "setup.flows.activate": "Ativar versão {number}",
   "setup.flows.deactivate": "Desativar",
   "setup.flows.showMore": "Mostrar mais",
-  "setup.flows.refused": "A versão {number} não foi ativada. Partes ainda não suportadas: {count}."
+  "setup.flows.refused": "A versão {number} não foi ativada. Partes ainda não suportadas: {count}.",
+  "setup.flows.scheduled": "Trabalho agendado",
+  "setup.flows.scheduledType": "Tipo",
+  "setup.flows.scheduledPath": "Caminho",
+  "setup.flows.scheduledRecord": "Registro",
+  "setup.flows.scheduledDue": "Vencimento",
+  "setup.flows.scheduledAttempts": "Tentativas",
+  "setup.flows.scheduledError": "Último erro",
+  "setup.flows.scheduledEmpty": "Nenhum trabalho agendado pendente ou com falha",
+  "setup.flows.scheduledDeleteNamed": "Excluir trabalho agendado {name}",
+  "setup.flows.scheduledDeleteTitle": "Excluir trabalho agendado",
+  "setup.flows.scheduledDeleteConfirm": "Excluir o trabalho agendado {name}? O fluxo não o executará.",
+  "setup.flows.scheduledKind.path": "Caminho agendado",
+  "setup.flows.scheduledKind.async": "Executar depois",
+  "setup.flows.scheduledKind.schedule": "Agendamento",
+  "setup.flows.scheduledState.pending": "Pendente",
+  "setup.flows.scheduledState.running": "Em execução",
+  "setup.flows.scheduledState.failed": "Com falha"
 }

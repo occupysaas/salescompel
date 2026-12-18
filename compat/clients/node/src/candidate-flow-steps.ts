@@ -23,6 +23,7 @@ import {
 import { deployZip, packageXml, type Members } from "./metadata-zip.ts";
 import { flowBeforeSave } from "./candidate-before-save-steps.ts";
 import { flowAfterSave } from "./candidate-after-save-steps.ts";
+import { flowScheduledPath } from "./candidate-scheduled-steps.ts";
 import { flowRunAutolaunched } from "./candidate-flow-run-steps.ts";
 import { ROOT } from "./versions.ts";
 
@@ -33,6 +34,7 @@ export const flowSteps = [
   "flows/run-autolaunched",
   "flows/before-save",
   "flows/after-save",
+  "flows/scheduled-path",
 ];
 
 export const FLOW_FIXTURES = join(ROOT, "compat/fixtures/plan-66");
@@ -342,4 +344,5 @@ export async function flowFlows(c: GateContext, o: Options) {
   await flowRunAutolaunched(c, o);
   await flowBeforeSave(c, o);
   await flowAfterSave(c, o);
+  await flowScheduledPath(c, o);
 }

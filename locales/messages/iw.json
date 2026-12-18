@@ -541,5 +541,22 @@
   "setup.flows.activate": "הפעלת גרסה {number}",
   "setup.flows.deactivate": "השבתה",
   "setup.flows.showMore": "הצגת עוד",
-  "setup.flows.refused": "גרסה {number} לא הופעלה. חלקים שעדיין אינם נתמכים: {count}."
+  "setup.flows.refused": "גרסה {number} לא הופעלה. חלקים שעדיין אינם נתמכים: {count}.",
+  "setup.flows.scheduled": "עבודה מתוזמנת",
+  "setup.flows.scheduledType": "סוג",
+  "setup.flows.scheduledPath": "נתיב",
+  "setup.flows.scheduledRecord": "רשומה",
+  "setup.flows.scheduledDue": "מועד",
+  "setup.flows.scheduledAttempts": "ניסיונות",
+  "setup.flows.scheduledError": "שגיאה אחרונה",
+  "setup.flows.scheduledEmpty": "אין עבודה מתוזמנת ממתינה או שנכשלה",
+  "setup.flows.scheduledDeleteNamed": "מחיקת עבודה מתוזמנת {name}",
+  "setup.flows.scheduledDeleteTitle": "מחיקת עבודה מתוזמנת",
+  "setup.flows.scheduledDeleteConfirm": "למחוק את העבודה המתוזמנת {name}? הזרימה לא תריץ אותה.",
+  "setup.flows.scheduledKind.path": "נתיב מתוזמן",
+  "setup.flows.scheduledKind.async": "הרצה מאוחרת",
+  "setup.flows.scheduledKind.schedule": "תזמון",
+  "setup.flows.scheduledState.pending": "ממתין",
+  "setup.flows.scheduledState.running": "פועל",
+  "setup.flows.scheduledState.failed": "נכשל"
 }

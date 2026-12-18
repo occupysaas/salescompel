@@ -142,6 +142,9 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			continue
 		}
 		i.next = n.Next
+		if r.scheduled != nil {
+			original = r.scheduled[i.index]
+		}
 		var batch []records.BatchRow
 		selfUpdate := r.g.Trigger != nil && r.g.Trigger.AfterSave && op.Op == "update" && op.Input == "$Record"
 		if op.Input != "" && !(selfUpdate && len(op.Assignments) > 0) {
@@ -267,7 +270,7 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 				return
 			}
 			message := rowMessage(n, api, rows[k].Data, obj)
-			if r.g.Trigger != nil && r.g.Trigger.AfterSave && n.Fault == "" {
+			if r.scheduled == nil && r.g.Trigger != nil && r.g.Trigger.AfterSave && n.Fault == "" {
 				r.err = &FlowError{Code: api.Code, Message: message}
 				return
 			}

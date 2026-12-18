@@ -79,8 +79,9 @@ These change or confirm the design's decisions.
   An assignment to `$Record__Prior` is refused with `invalid-reference`
   (1a). An assignment to an unknown `$Record` field is refused with
   `invalid-reference`, as Plan 68 does. Scheduled paths, which Salesforce
-  accepts, are refused with `unsupported-option`, "Scheduled paths aren't
-  supported yet (Plan 70)". Custom Error, which Salesforce accepts, is
+  accepts, were refused with `unsupported-option`, "Scheduled paths aren't
+  supported yet (Plan 70)", until Plan 70 added them
+  ([record](plan-70-scheduled-flows.md)). Custom Error, which Salesforce accepts, is
   refused with `runtime-missing` as in Plan 68 (G69-01). Screens,
   subflows and actions stay refused as Plan 67 refuses them.
 - **D69-02a, `$Record`.** Confirmed: `$Record` is the stored record with its
