@@ -39,12 +39,15 @@ func must(t *testing.T, err error) {
 	}
 }
 func probe(t *testing.T, path, step string) *fixture {
+	return probeTenant(t, fmt.Sprintf("schedule-%d", time.Now().UnixNano()), "005000000000051AAA", path, step)
+}
+func probeTenant(t *testing.T, tenant, user, path, step string) *fixture {
 	ctx := t.Context()
 	pool, err := pgxpool.New(ctx, os.Getenv("TEST_DATABASE_URL"))
 	must(t, err)
 	t.Cleanup(pool.Close)
 	must(t, migration.Up(ctx, pool))
-	f := &fixture{t: t, pool: pool, user: "005000000000051AAA", tenant: fmt.Sprintf("schedule-%d", time.Now().UnixNano()), now: time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC)}
+	f := &fixture{t: t, pool: pool, user: user, tenant: tenant, now: time.Date(2040, 1, 1, 0, 0, 0, 0, time.UTC)}
 	runtime, err := pgxpool.New(ctx, os.Getenv("TEST_RECORDS_URL"))
 	must(t, err)
 	t.Cleanup(runtime.Close)
@@ -370,12 +373,18 @@ func TestSchedulerReleasesLeaseAfterStorageFailure(t *testing.T) {
 	}
 	f.count("pending", 2)
 	f.tasks(0, "")
+	// The released item backs off a minute and counts a reclaim; the newer save is untouched.
 	var n int
-	must(t, f.pool.QueryRow(t.Context(), "SELECT count(*) FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND (lease_owner IS NOT NULL OR lease_until IS NOT NULL OR attempts<>0 OR last_error IS NOT NULL)", f.tenant).Scan(&n))
-	if n != 0 {
+	must(t, f.pool.QueryRow(t.Context(), `SELECT count(*) FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner IS NULL AND lease_until IS NULL AND attempts=0
+ AND (id='newer' AND reclaims=0 AND last_error IS NULL AND due_at=$2 OR id<>'newer' AND reclaims=1 AND last_error LIKE '%storage failed%' AND due_at=$3)`, f.tenant, f.now, f.now.Add(time.Minute)).Scan(&n))
+	if n != 2 {
 		t.Fatal(n)
 	}
 	f.w.Records = f
+	f.turn(true)
+	f.tasks(1, "")
+	f.turn(false)
+	f.now = f.now.Add(time.Minute)
 	f.turn(true)
 	f.tasks(2, "")
 }

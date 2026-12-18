@@ -155,7 +155,7 @@ func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string,
 	for _, it := range items {
 		attempts[it.id] = it.attempts
 	}
-	fault := run.Error{StatusCode: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: message}
+	fault := run.Error{StatusCode: faultCode, Message: message}
 	now := w.now()
 	for _, id := range ids {
 		if err := failItem(ctx, tx, tenant, item{id: id, attempts: attempts[id]}, fault, now); err != nil {

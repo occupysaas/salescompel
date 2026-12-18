@@ -198,10 +198,16 @@ from the last committed batch, and then moves to its next occurrence after
 now; a Once row is deleted. A version that no longer compiles is skipped,
 and its items fail and retry like faults. Faults retry 15, 30, 60, 120 and
 240 minutes later and then stay failed; a lease reclaimed more than ten
-times fails its item.
+times fails its item. An infrastructure error releases the items a minute
+later and counts a reclaim, so a persistent one fails them with its error. A
+panic in a run fails its items like a fault and the worker keeps running. A
+schedule whose deploying user is inactive records the error and moves to its
+next occurrence, and a failed recurring schedule row moves to its next
+occurrence at the next turn, keeping its error.
 
-The flow's Setup page lists its pending, running and failed items, and an
-admin can delete one.
+The flow's Setup page lists its failed items first, then pending and running
+ones, and an admin can delete a pending or failed path item. A flow's
+schedule row can't be deleted: deactivating the flow removes it.
 
 ## Gaps
 
@@ -218,6 +224,9 @@ admin can delete one.
 | G70-09 | When a flow's immediate path changes its own record's time field, the item keeps the time computed before that change: the record's second save skips after-save flows (D69-03a). Not observed. |
 | G70-10 | A completed Once schedule is re-created if a worker first sees its version at exactly its start instant. |
 | G70-11 | One worker turn claims at most 2,000 due items; the rest wait for the next turn. |
+| G70-12 | A schedule run selects its object's matching records in the worker, page by page, in one transaction, and stores the ids with the row; very large objects make it slow. |
+| G70-13 | While an async path runs for a batch, a save that would queue the same async path for any record of that batch, not only the interview's own record, fails with `SELF_RESCHEDULING_ASYNC_PATH`. |
+| G70-14 | Deleting a record removes its pending items only; its failed items stay on the flow's page until an admin deletes them. |
 
 ## Open questions
 

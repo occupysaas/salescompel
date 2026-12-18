@@ -7,14 +7,14 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 export interface ScheduledRow {
   id: string; kind: string; target: string; record: string; due: string; state: string; attempts: number; error: string;
-  /** A running item belongs to the scheduler and can't be deleted. */
+  /** A running item belongs to the scheduler, and a schedule row is the flow's schedule: neither can be deleted. */
   canDelete: boolean;
 }
 
 /** The table rows: kind and state in words, the due time through format. */
 export function scheduledRows(items: ScheduledItem[], t: Translate, format: (dueAt: string) => string): ScheduledRow[] {
   return items.map(i => ({ id: i.id, kind: t(`setup.flows.scheduledKind.${i.kind}`), target: i.path, record: i.recordId, due: format(i.dueAt),
-    state: t(`setup.flows.scheduledState.${i.state}`), attempts: i.attempts, error: i.error, canDelete: i.state !== 'running' }));
+    state: t(`setup.flows.scheduledState.${i.state}`), attempts: i.attempts, error: i.error, canDelete: i.state !== 'running' && i.kind !== 'schedule' }));
 }
 
 export class FlowScheduledState {

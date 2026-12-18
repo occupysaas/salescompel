@@ -39,10 +39,12 @@ test('rows show the path or schedule, the record, the due time, the state, attem
   const rows = scheduledRows([
     item('a', { error: 'Limit Exceeded', state: 'failed', attempts: 3 }),
     item('b', { kind: 'schedule', path: '', recordId: '', state: 'running' }),
+    item('c', { kind: 'schedule', path: '', recordId: '', state: 'pending' }),
   ], t, v => `at ${v}`);
   assert.deepEqual(rows, [
     { id: 'a', kind: 'setup.flows.scheduledKind.path', target: 'Later', record: '006000000000001AAA', due: 'at 2030-01-02T03:04:05Z', state: 'setup.flows.scheduledState.failed', attempts: 3, error: 'Limit Exceeded', canDelete: true },
     { id: 'b', kind: 'setup.flows.scheduledKind.schedule', target: '', record: '', due: 'at 2030-01-02T03:04:05Z', state: 'setup.flows.scheduledState.running', attempts: 0, error: '', canDelete: false },
+    { id: 'c', kind: 'setup.flows.scheduledKind.schedule', target: '', record: '', due: 'at 2030-01-02T03:04:05Z', state: 'setup.flows.scheduledState.pending', attempts: 0, error: '', canDelete: false },
   ]);
 });
 
@@ -70,18 +72,20 @@ test('the state loads items, removes one and reports failures', async () => {
 test('the Scheduled work section renders a table with delete actions, or the empty state', async () => {
   await withServer(async (load, render) => {
     const Scheduled = await load('/src/setup/FlowScheduled.vue');
-    const api = { listScheduled: async () => [item('a', { state: 'failed', attempts: 2, error: 'Boom' }), item('b', { kind: 'schedule', path: '', recordId: '', state: 'running' })], removeScheduled: async () => {} };
+    const api = { listScheduled: async () => [item('a', { state: 'failed', attempts: 2, error: 'Boom' }), item('b', { kind: 'schedule', path: '', recordId: '', state: 'running' }), item('c', { kind: 'schedule', path: '', recordId: '', state: 'pending' })], removeScheduled: async () => {} };
     const state = new FlowScheduledState(t, api as never);
     await state.load('Close_Won');
     const html = await render(Scheduled, { name: 'Close_Won', state });
     assert.match(text(html), /Scheduled work/);
     const rows = [...html.slice(html.indexOf('<tbody')).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(r => [...r[1]!.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(c => text(c[1]!)));
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 3);
     assert.deepEqual(rows[0]!.slice(0, 2), ['Scheduled path', 'Later']);
     assert.equal(rows[0]![2], '006000000000001AAA');
     assert.deepEqual(rows[0]!.slice(4), ['Failed', '2', 'Boom', 'Delete']);
     assert.equal(rows[1]![4], 'Running');
     assert.equal(rows[1]![7], '', 'a running item has no delete action');
+    assert.equal(rows[2]![4], 'Pending');
+    assert.equal(rows[2]![7], '', 'a schedule row has no delete action');
     assert.match(html, /aria-label="Delete scheduled work Later"/);
     const empty = new FlowScheduledState(t, { ...api, listScheduled: async () => [] } as never);
     await empty.load('Close_Won');

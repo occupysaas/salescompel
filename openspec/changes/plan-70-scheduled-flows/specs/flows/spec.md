@@ -71,6 +71,9 @@ the active version lacks SHALL be deleted. A faulted interview SHALL fail
 only its item, which is retried 15, 30, 60, 120 and 240 minutes later and
 then stays failed; a limit SHALL fail the batch's items the same way. An
 expired lease SHALL be reclaimed, and an item reclaimed too often SHALL fail.
+An infrastructure error SHALL release the group's items a minute later and
+count a reclaim, a panic SHALL fail them like a fault and leave the worker
+running, and one tenant's claim error SHALL NOT stop the other tenants.
 
 #### Scenario: running
 - **WHEN** items are due, not due, or more than a batch
@@ -79,6 +82,10 @@ expired lease SHALL be reclaimed, and an item reclaimed too often SHALL fail.
 #### Scenario: failures
 - **WHEN** one interview faults, a batch hits a limit, or a lease expires
 - **THEN** only that item fails and is retried, the batch fails, or the item is reclaimed (TestSchedulerItemFaultIsolated, TestSchedulerRetriesFailedItem, TestSchedulerLimitFailsBatch, TestSchedulerReclaimsExpiredLease)
+
+#### Scenario: errors and panics
+- **WHEN** storage fails, a step panics, a tenant's claim fails, or Run panics
+- **THEN** the items back off and fail after ten reclaims, the items fail like a fault, the next tenant still runs, and the worker keeps polling (TestSchedulerReleasesLeaseAfterStorageFailure, TestSchedulerReleaseFailsAfterMaxReclaims, TestSchedulerPanickingStepFailsItem, TestScheduleRunPanicAdvances, TestSchedulerClaimErrorSkipsTenant, TestSchedulerRunRecoversPanic)
 
 #### Scenario: two workers
 - **WHEN** two workers poll the same tenant
@@ -96,11 +103,17 @@ run one interview per matching record in batches of 200, each batch its own
 unit, or one interview without an object, then store the first occurrence
 after now or, for Once, be deleted. A row of an inactive version SHALL be
 deleted. After downtime, a missed schedule SHALL run once and overdue path
-items each once.
+items each once. A schedule whose deploying user is inactive SHALL record
+the error and move to its next occurrence, and a failed recurring schedule
+row SHALL move to its next occurrence, keeping its error.
 
 #### Scenario: schedules
 - **WHEN** a Scheduled version is activated, runs over 450 matching records, has no object, is Once, is deactivated or replaced
 - **THEN** its row is created, three batches run, one interview runs, the row is deleted or re-created (TestScheduleRowCreatedOnActivation, TestScheduleRunsOverMatchingRecords, TestScheduleNoObjectRunsOnce, TestScheduleOnceDeletedAfterRun, TestScheduleRowRemovedOnDeactivate, TestScheduleNewVersionNewRow)
+
+#### Scenario: unavailable deployer or failed row
+- **WHEN** the deploying user is inactive, or the row has failed
+- **THEN** the row records the error and moves to its next occurrence, or a Once row is deleted (TestScheduleInactiveDeployerAdvances, TestScheduleFailedRowAdvances)
 
 #### Scenario: downtime
 - **WHEN** the server was off for 3 days with a daily schedule and 5 overdue path items
@@ -128,8 +141,9 @@ Collections and Bulk saves, and not from data loads.
 
 ### Requirement: Pending and failed work in the app
 <!-- id: flow-37 -->
-The app SHALL list a flow's pending and failed scheduled items (newest due
-first, at most 200) and SHALL let a user with Modify All Data delete one.
+The app SHALL list a flow's pending and failed scheduled items (failed
+first, then newest due first, at most 200) and SHALL let a user with Modify
+All Data delete one, except a running item or a flow's schedule row.
 
 #### Scenario: list and delete
 - **WHEN** an admin opens a flow with scheduled work, deletes an item, or a user without Modify All Data asks

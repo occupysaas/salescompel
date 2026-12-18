@@ -31,7 +31,7 @@ CREATE TABLE sc_flow.scheduled_items (
  PRIMARY KEY (tenant_id,id)
 );
 CREATE INDEX scheduled_items_due ON sc_flow.scheduled_items(tenant_id,state,due_at);
-CREATE INDEX scheduled_items_record ON sc_flow.scheduled_items(tenant_id,definition_id,record_id);
+CREATE INDEX scheduled_items_record ON sc_flow.scheduled_items(tenant_id,record_id,definition_id);
 CREATE INDEX scheduled_items_definition ON sc_flow.scheduled_items(tenant_id,definition_id,state);
 CREATE UNIQUE INDEX scheduled_items_pending_path
  ON sc_flow.scheduled_items(tenant_id,definition_id,record_id,path_name,kind,pending_slot) WHERE state='pending';

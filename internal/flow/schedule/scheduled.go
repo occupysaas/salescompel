@@ -36,6 +36,9 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 	if err != nil {
 		return err
 	}
+	if err := advanceFailedSchedules(ctx, tx, tenant, now); err != nil {
+		return err
+	}
 	rows, err := tx.Query(ctx, `SELECT d.id,v.id,v.deployed_by,coalesce(s.time_zone_sid_key,'UTC'),v.content`+activeSchedules+`
  AND NOT EXISTS (SELECT 1 FROM sc_flow.scheduled_items i WHERE i.tenant_id=d.tenant_id AND i.kind='schedule' AND (i.definition_id,i.version_id)=(d.id,v.id)) ORDER BY d.id`, tenant)
 	if err != nil {
@@ -79,19 +82,23 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 	var graph *flow.Graph
 	var zone string
 	var cadence flow.Schedule
-	var selected bool
+	var selected, runnable bool
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		var content []byte
-		err := tx.QueryRow(ctx, `SELECT v.content,coalesce(s.time_zone_sid_key,'UTC'),i.schedule_frequency,i.schedule_start_date,i.schedule_start_time,i.schedule_records IS NOT NULL
+		err := tx.QueryRow(ctx, `SELECT v.content,coalesce(s.time_zone_sid_key,'UTC'),i.schedule_frequency,i.schedule_start_date,i.schedule_start_time,i.schedule_records IS NOT NULL,
+ EXISTS (SELECT 1 FROM sc_setup.users u WHERE u.tenant_id=i.tenant_id AND u.id=i.run_as AND u.is_active)
  FROM sc_flow.scheduled_items i JOIN sc_catalog.flow_versions v ON (v.tenant_id,v.definition_id,v.id)=(i.tenant_id,i.definition_id,i.version_id)
  JOIN sc_catalog.flow_definitions d ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_catalog.settings s ON s.tenant_id=d.tenant_id
- WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3 FOR UPDATE OF i`, tenant, it.id, token).Scan(&content, &zone, &cadence.Frequency, &cadence.StartDate, &cadence.StartTime, &selected)
+ WHERE i.tenant_id=$1 AND i.id=$2 AND i.lease_owner=$3 FOR UPDATE OF i`, tenant, it.id, token).Scan(&content, &zone, &cadence.Frequency, &cadence.StartDate, &cadence.StartTime, &selected, &runnable)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if !runnable {
+			return finishSchedule(ctx, tx, tenant, it.id, cadence, zone, faultCode+": The active flow deployer is not available", w.now())
 		}
 		catalog, err := metadata.Load(ctx, tx, tenant)
 		if err != nil {

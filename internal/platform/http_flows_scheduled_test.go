@@ -56,10 +56,11 @@ func TestFlowScheduledList(t *testing.T) {
 	for _, it := range items {
 		ids = append(ids, it.(map[string]any)["id"].(string))
 	}
-	if len(ids) != 3 || ids[0] != later || ids[1] != failed || ids[2] != running {
-		t.Fatalf("order %v, want %v (flow Y's %s excluded)", ids, []string{later, failed, running}, other)
+	// Failed items come first, so the list limit never hides them; then newest due first.
+	if len(ids) != 3 || ids[0] != failed || ids[1] != later || ids[2] != running {
+		t.Fatalf("order %v, want %v (flow Y's %s excluded)", ids, []string{failed, later, running}, other)
 	}
-	first := items[0].(map[string]any)
+	first := items[1].(map[string]any)
 	want := map[string]any{"id": later, "kind": "path", "path": "Later", "recordId": "006000000000001AAA", "dueAt": "2030-01-02T04:04:05Z",
 		"state": "pending", "attempts": float64(0), "error": ""}
 	if len(first) != len(want) {
@@ -70,7 +71,7 @@ func TestFlowScheduledList(t *testing.T) {
 			t.Fatalf("%s: got %v, want %v in %v", k, first[k], v, first)
 		}
 	}
-	if g := items[1].(map[string]any); g["state"] != "failed" || g["error"] != "Limit Exceeded" || g["attempts"] != float64(3) {
+	if g := items[0].(map[string]any); g["state"] != "failed" || g["error"] != "Limit Exceeded" || g["attempts"] != float64(3) {
 		t.Fatalf("failed item: %v", g)
 	}
 	if g := items[2].(map[string]any); g["state"] != "running" || g["kind"] != "schedule" || g["recordId"] != "" {
@@ -105,6 +106,12 @@ func TestFlowScheduledListLimit(t *testing.T) {
 	if len(items) != 200 || items[0].(map[string]any)["id"] != "0Sc000000000000205" || items[199].(map[string]any)["id"] != "0Sc000000000000006" {
 		t.Fatalf("%d items, first %v", len(items), items[0])
 	}
+	// A failed item due before all 205 pending ones still makes the list, first.
+	failed := addScheduledItem(t, f.readFixture, x, 999, "path", "failed", base.Add(-time.Hour), 5, "boom")
+	items = flowRequest(t, f.readFixture, "GET", "/X/scheduled", 200).(map[string]any)["items"].([]any)
+	if len(items) != 200 || items[0].(map[string]any)["id"] != failed || items[1].(map[string]any)["id"] != "0Sc000000000000205" {
+		t.Fatalf("%d items, first %v", len(items), items[0])
+	}
 }
 
 func TestFlowScheduledDelete(t *testing.T) {
@@ -117,6 +124,7 @@ func TestFlowScheduledDelete(t *testing.T) {
 	failed := addScheduledItem(t, f.readFixture, x, 2, "path", "failed", due, 2, "boom")
 	running := addScheduledItem(t, f.readFixture, x, 3, "path", "running", due, 1, "")
 	other := addScheduledItem(t, f.readFixture, y, 4, "path", "pending", due, 0, "")
+	schedule := addScheduledItem(t, f.readFixture, x, 5, "schedule", "pending", due, 0, "")
 	for _, id := range []string{pending, failed} {
 		if code, body := f.do("DELETE", flowsPath+"/X/scheduled/"+id, "", false); code != 204 || body != nil {
 			t.Fatalf("delete %s: %d %v", id, code, body)
@@ -130,6 +138,12 @@ func TestFlowScheduledDelete(t *testing.T) {
 	wantFailure(t, "running", code, body, 409, "CONFLICT")
 	if scheduledItemCount(t, f.readFixture, running) != 1 {
 		t.Fatal("running item was removed")
+	}
+	// A schedule row is the flow's schedule itself; the worker would recreate it.
+	code, body = f.do("DELETE", flowsPath+"/X/scheduled/"+schedule, "", false)
+	wantFailure(t, "schedule", code, body, 409, "CONFLICT")
+	if scheduledItemCount(t, f.readFixture, schedule) != 1 {
+		t.Fatal("schedule row was removed")
 	}
 	// Unknown ids, deleted ids, another flow's id and an unknown flow are all 404 and change nothing.
 	for _, x := range [][2]string{{"X", "0Sc999999999999999"}, {"X", pending}, {"X", other}, {"Nope", other}, {"X", "bad%20id"}} {

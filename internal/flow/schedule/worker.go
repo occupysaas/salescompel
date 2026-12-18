@@ -4,7 +4,9 @@ package schedule
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"runtime/debug"
 	"sort"
 	"time"
 
@@ -27,7 +29,7 @@ type Worker struct {
 	Name        string
 	Lease, Poll time.Duration
 	Now         func() time.Time
-	TenantScope string // Empty scans all tenants.
+	TenantScope string // Scans the tenants whose id starts with it; empty scans all.
 	last        string
 }
 
@@ -43,7 +45,7 @@ func (w *Worker) Run(ctx context.Context) error {
 		poll = time.Second
 	}
 	for {
-		did, e := w.RunOnce(ctx)
+		did, e := w.runOnceGuarded(ctx)
 		if e != nil && ctx.Err() == nil {
 			log.Printf("schedule worker %s: %v", w.Name, e)
 		}
@@ -58,6 +60,19 @@ func (w *Worker) Run(ctx context.Context) error {
 		case <-timer.C:
 		}
 	}
+}
+
+// runOnceGuarded keeps the worker alive after a panic outside a group's run
+// (process recovers those itself). Leases of claimed items expire and are
+// reclaimed.
+func (w *Worker) runOnceGuarded(ctx context.Context) (did bool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("schedule worker %s: panic: %v\n%s", w.Name, r, debug.Stack())
+			did, err = false, fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return w.RunOnce(ctx)
 }
 func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
@@ -76,7 +91,7 @@ type item struct {
 }
 
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE $1='' OR id=$1 ORDER BY id COLLATE \"C\"", w.TenantScope)
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) ORDER BY id COLLATE \"C\"", w.TenantScope)
 	if e != nil {
 		return false, e
 	}
@@ -90,39 +105,55 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	}
 	token = w.Name + ":" + token
 	start := sort.Search(len(tenants), func(i int) bool { return tenants[i] > w.last })
+	var claimErr error
 	for i := range tenants {
 		tenant := tenants[(start+i)%len(tenants)]
 		groups, did, e := w.claim(ctx, tenant, token)
 		if e != nil {
-			return false, e
+			// One failing tenant must not starve the tenants after it.
+			w.last = tenant
+			claimErr = errors.Join(claimErr, fmt.Errorf("tenant %s: %w", tenant, e))
+			continue
 		}
 		if !did {
 			continue
 		}
 		w.last = tenant
-		var groupErr error
+		groupErr := claimErr
 		for _, group := range groups {
 			k, items := group.key, group.items
-			if e = w.process(ctx, tenant, token, k, items); e != nil {
+			if e = w.processGuarded(ctx, tenant, token, k, items); e != nil {
 				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-
-				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, items, w.now()) })
+				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, items, e, w.now()) })
 				cancel()
 				groupErr = errors.Join(groupErr, e, release)
 			}
 		}
 		return true, groupErr
 	}
-	return false, nil
+	return false, claimErr
 }
 
-func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, now time.Time) error {
+// releaseBackoff delays an item released after an infrastructure error, so a
+// persistent error retries at most once a minute until MaxReclaims fails it.
+const releaseBackoff = time.Minute
+
+func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, cause error, now time.Time) error {
 	ids, err := ownedIDs(ctx, tx, tenant, token, items)
 	if err != nil {
 		return err
 	}
+	msg := cause.Error()
 	for _, id := range ids {
-		if err := setPending(ctx, tx, tenant, id, "updated_at=$3", now); err != nil {
+		tag, err := tx.Exec(ctx, `UPDATE sc_flow.scheduled_items SET state='failed',last_error=$3,lease_owner=NULL,lease_until=NULL,updated_at=$4
+ WHERE tenant_id=$1 AND id=$2 AND reclaims>=$5`, tenant, id, "Maximum lease reclaims exceeded: "+msg, now, MaxReclaims)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() > 0 {
+			continue
+		}
+		if err := setPending(ctx, tx, tenant, id, "reclaims=reclaims+1,last_error=$3,due_at=$4,updated_at=$5", msg, now.Add(releaseBackoff), now); err != nil {
 			return err
 		}
 	}

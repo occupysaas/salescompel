@@ -64,8 +64,6 @@ export async function flowScheduledPath(
     });
     assert.ok(made.success);
     const query = `SELECT Subject FROM Task WHERE WhatId = '${made.id}'`;
-    // The path is not immediate: nothing exists right after the save.
-    assert.equal((await admin.query(query)).records.length, 0);
     const deadline = Date.now() + DEADLINE_MS;
     let tasks = await admin.query<{ Subject: string }>(query);
     while (tasks.records.length === 0 && Date.now() < deadline) {

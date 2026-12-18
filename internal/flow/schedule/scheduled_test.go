@@ -275,7 +275,11 @@ func TestScheduleResumesCommittedBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.w.Records = f
+	// The interrupted run backs off a minute before it resumes.
+	start := f.now
+	f.turn(false)
+	f.now = start.Add(time.Minute)
 	f.turn(true)
 	f.tasks(205, "match")
-	f.pendingSchedule(f.now.AddDate(0, 0, 1))
+	f.pendingSchedule(start.AddDate(0, 0, 1))
 }

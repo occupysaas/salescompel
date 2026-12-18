@@ -9,7 +9,8 @@ import (
 	"salescompel/internal/flow"
 )
 
-// scheduledListLimit is how many items the list returns, newest due first.
+// scheduledListLimit is how many items the list returns: failed items first,
+// so the limit never hides them, then newest due first.
 const scheduledListLimit = 200
 
 type scheduledItemView struct {
@@ -76,7 +77,7 @@ func listScheduledItems(ctx context.Context, tx pgx.Tx, tenant, apiName string) 
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id,kind,path_name,coalesce(record_id,''),due_at,state,attempts,coalesce(last_error,'')
- FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 ORDER BY due_at DESC,id DESC LIMIT $3`, tenant, def, scheduledListLimit)
+ FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 ORDER BY state='failed' DESC,due_at DESC,id DESC LIMIT $3`, tenant, def, scheduledListLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -94,14 +95,15 @@ func listScheduledItems(ctx context.Context, tx pgx.Tx, tenant, apiName string) 
 }
 
 // deleteScheduledItem removes a pending or failed item of the flow. A running
-// item belongs to the worker (409); an unknown id or another flow's is a 404.
+// item belongs to the worker and a schedule row is the flow's schedule, which
+// the worker recreates (409); an unknown id or another flow's is a 404.
 func deleteScheduledItem(ctx context.Context, tx pgx.Tx, tenant, apiName, id string) error {
 	def, err := flowDefinitionID(ctx, tx, apiName)
 	if err != nil {
 		return err
 	}
-	var state string
-	err = tx.QueryRow(ctx, "SELECT state FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 AND id=$3 FOR UPDATE", tenant, def, id).Scan(&state)
+	var state, kind string
+	err = tx.QueryRow(ctx, "SELECT state,kind FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 AND id=$3 FOR UPDATE", tenant, def, id).Scan(&state, &kind)
 	if err == pgx.ErrNoRows {
 		return problem(404, "NOT_FOUND", "Scheduled item not found")
 	}
@@ -110,6 +112,9 @@ func deleteScheduledItem(ctx context.Context, tx pgx.Tx, tenant, apiName, id str
 	}
 	if state == "running" {
 		return problem(409, "CONFLICT", "A running item can't be deleted. Try again when it finishes.")
+	}
+	if kind == "schedule" {
+		return problem(409, "CONFLICT", "A flow's schedule can't be deleted. Deactivate the flow to stop it.")
 	}
 	_, err = tx.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 AND id=$3", tenant, def, id)
 	return err
