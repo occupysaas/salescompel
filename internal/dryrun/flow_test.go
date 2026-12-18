@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadeploy"
 )
@@ -27,7 +28,7 @@ func TestFlowItemNamesReasons(t *testing.T) {
 		t.Fatalf("items = %+v", v.Items)
 	}
 	it := v.Items[0]
-	want := Codes["flow-inactive"] + " It can't run: processType AutoLaunchedFlow/RecordAfterSave, start, recordUpdates U1 and 3 more."
+	want := Codes["flow-inactive"] + " It can't run: processType AutoLaunchedFlow/RecordAfterSave, start, start and 4 more."
 	if it.Code != "flow-inactive" || it.Severity != Blocker || it.Message != want {
 		t.Fatalf("item = %+v\nwant message %q", it, want)
 	}
@@ -80,6 +81,50 @@ func TestFlowDefinitionRules(t *testing.T) {
 		}
 		if it := v.Items[0]; it.Type != "FlowDefinition" || it.Classification != StoredNotEnforced || it.Severity != tc.sev || it.Code != tc.code || it.Message != Codes[tc.code] {
 			t.Fatalf("%s: %+v", tc.xml, it)
+		}
+	}
+}
+
+func registerForTest(t *testing.T) {
+	t.Helper()
+	for _, tt := range [][2]string{{"AutoLaunchedFlow", ""}, {"AutoLaunchedFlow", "RecordBeforeSave"}, {"AutoLaunchedFlow", "RecordAfterSave"}} {
+		flow.RegisterType(tt[0], tt[1])
+		t.Cleanup(func() { flow.UnregisterType(tt[0], tt[1]) })
+	}
+	flow.Register("start")
+	t.Cleanup(func() { flow.Unregister("start") })
+}
+
+func activeFlow(processType, trigger string) string {
+	return `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>F</label><status>Active</status>` +
+		`<processType>` + processType + `</processType><start><object>Account</object><recordTriggerType>Create</recordTriggerType><triggerType>` + trigger + `</triggerType></start></Flow>`
+}
+
+func TestDryRunAcceptedFlowsNotInactive(t *testing.T) {
+	registerForTest(t)
+	for _, trig := range []string{"RecordBeforeSave", "RecordAfterSave"} {
+		xml := activeFlow("AutoLaunchedFlow", trig)
+		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+		for _, it := range v.Items {
+			if it.Code == "flow-inactive" {
+				t.Fatalf("%s: %+v", trig, it)
+			}
+		}
+		if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+			t.Fatalf("%s: %+v", trig, v.Items)
+		}
+	}
+}
+
+func TestDryRunRefusedFlowStillInactive(t *testing.T) {
+	registerForTest(t)
+	for name, xml := range map[string]string{
+		"screen":       activeFlow("Flow", ""),
+		"beforeDelete": activeFlow("AutoLaunchedFlow", "RecordBeforeDelete"),
+	} {
+		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+		if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
+			t.Fatalf("%s: %+v", name, v.Items)
 		}
 	}
 }

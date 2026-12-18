@@ -92,7 +92,7 @@ func TestResetChunk(t *testing.T) {
 	if err := u.countDML(1); err != nil {
 		t.Fatal(err)
 	}
-	if u.dmlStatements != 1 || u.depth != 1 || u.entered("001A") != 2 {
+	if u.dmlStatements != 1 || u.depth != 1 || u.entered("001A") != 1 {
 		t.Fatal("unexpected DML statement count, depth or entry count after reset")
 	}
 }

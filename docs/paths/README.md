@@ -11,6 +11,10 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 69 (after-save record-triggered flows, track G) is implemented and in
+review on `plan-69-after-save-flows` ([#117](https://github.com/occupysaas/salescompel/issues/117)).
+[Decisions and gaps](../compat/plan-69-after-save-flows.md).
+
 Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
 
 Plan 68 (before-save record-triggered flows, track G) merged on 2026-12-17

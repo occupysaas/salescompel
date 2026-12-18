@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"maps"
 	"slices"
 )
 
@@ -90,9 +91,10 @@ func stagesMask(stages ...Stage) stageMask {
 }
 
 var (
-	maskFull           = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
-	maskWorkflowResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
-	maskMasterSave     = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
+	maskFull             = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
+	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
+	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
+	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
 	// System and setup writes calculate roll-ups, as insertRecord and
 	// updateRecord did before the save stages.
 	maskRecord = stagesMask(StagePrepare, StageValidate, StageSave, StageRollups)
@@ -203,12 +205,23 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 	if unit(s.ctx) == nil {
 		s.ctx = BeginUnit(s.ctx)
 	}
+	// D65-07 counts entries at after-triggers. Freeze the mask before any
+	// stage runs so an earlier entry also suppresses before-save flows.
+	u := unit(s.ctx)
+	if s.op == "update" && len(u.entries) > 0 {
+		if id, err := normalizeID(s.p, s.object, s.id); err == nil && u.entries[id] > 0 {
+			s.mask = maps.Clone(s.mask)
+			for st := range recursiveSaveSkipped {
+				delete(s.mask, st)
+			}
+		}
+	}
 	for i, st := range stages {
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
 		}
 		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") {
-			unit(s.ctx).entered(s.id)
+			u.entered(s.id)
 		}
 		if observe := observer(); observe != nil {
 			observe(s.ctx, st, s)

@@ -45,7 +45,7 @@ func TestMasterSavedAgainWhenRollupChangesAfterSave(t *testing.T) {
 	r, m := masterFixture(t)
 	t.Cleanup(resetSlotsForTest)
 	var calls []string
-	RegisterSlot(StageAfterSaveFlows, "Rm__c", func(ctx context.Context, a *Automation, row SlotRow) error {
+	RegisterSlot(StageAfterTriggers, "Rm__c", func(ctx context.Context, a *Automation, row SlotRow) error {
 		calls = append(calls, row.ID())
 		if len(calls) > 1 {
 			return nil
@@ -70,7 +70,7 @@ func TestMasterSavedAgainWhenRollupChangesAfterSave(t *testing.T) {
 func TestMasterDrainLoopIsBounded(t *testing.T) {
 	r, m := masterFixture(t)
 	t.Cleanup(resetSlotsForTest)
-	RegisterSlot(StageAfterSaveFlows, "Rm__c", func(ctx context.Context, a *Automation, row SlotRow) error {
+	RegisterSlot(StageAfterTriggers, "Rm__c", func(ctx context.Context, a *Automation, row SlotRow) error {
 		_, err := a.Save(ctx, ModeUser, "Rd__c", "", detailAmount(m, "1"))
 		return err
 	})

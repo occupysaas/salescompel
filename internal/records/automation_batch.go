@@ -135,19 +135,48 @@ type BatchResult struct {
 
 // SaveBatch saves rows in order using one DML statement for a nonempty batch. Unit-fatal errors stop the batch.
 func (a *Automation) SaveBatch(ctx context.Context, mode SaveMode, object string, rows []BatchRow) ([]BatchResult, error) {
-	return a.batch(ctx, mode, object, rows, false)
+	return a.batch(ctx, mode, nil, object, rows, false)
 }
 
 // DeleteBatch deletes IDs in order using one DML statement for a nonempty batch. Unit-fatal errors stop the batch.
 func (a *Automation) DeleteBatch(ctx context.Context, mode SaveMode, object string, ids []string) ([]BatchResult, error) {
+	return a.batch(ctx, mode, nil, object, deleteRows(ids), true)
+}
+
+// ReserveOnce checks a prospective element charged once per key and save depth, without changing the unit.
+// Queries are charged under the query key, statements under the DML key; rows always count.
+func (a *Automation) ReserveOnce(key string, queries, statements, rows int) error {
+	if queries > 0 && a.unit.charged[chargeKey{depth: a.unit.depth, key: key}] {
+		queries = 0
+	}
+	if statements > 0 && a.unit.charged[chargeKey{depth: a.unit.depth, key: dmlChargeKey(key)}] {
+		statements = 0
+	}
+	return a.Reserve(queries, statements, rows)
+}
+
+// dmlChargeKey keeps DML charges apart from query charges of the same key.
+func dmlChargeKey(key string) string { return "dml:" + key }
+
+// SaveBatchOnce is SaveBatch charging the DML statement once per key and save depth in this chunk. Rows always count.
+func (a *Automation) SaveBatchOnce(ctx context.Context, mode SaveMode, key, object string, rows []BatchRow) ([]BatchResult, error) {
+	return a.batch(ctx, mode, &chargeKey{depth: a.unit.depth, key: dmlChargeKey(key)}, object, rows, false)
+}
+
+// DeleteBatchOnce is DeleteBatch charging the DML statement once per key and save depth in this chunk. Rows always count.
+func (a *Automation) DeleteBatchOnce(ctx context.Context, mode SaveMode, key, object string, ids []string) ([]BatchResult, error) {
+	return a.batch(ctx, mode, &chargeKey{depth: a.unit.depth, key: dmlChargeKey(key)}, object, deleteRows(ids), true)
+}
+
+func deleteRows(ids []string) []BatchRow {
 	rows := make([]BatchRow, len(ids))
 	for i, id := range ids {
 		rows[i].ID = id
 	}
-	return a.batch(ctx, mode, object, rows, true)
+	return rows
 }
 
-func (a *Automation) batch(ctx context.Context, mode SaveMode, object string, rows []BatchRow, deleting bool) ([]BatchResult, error) {
+func (a *Automation) batch(ctx context.Context, mode SaveMode, key *chargeKey, object string, rows []BatchRow, deleting bool) ([]BatchResult, error) {
 	p, err := a.caller(mode)
 	if err != nil {
 		return nil, err
@@ -155,8 +184,18 @@ func (a *Automation) batch(ctx context.Context, mode SaveMode, object string, ro
 	if len(rows) == 0 {
 		return []BatchResult{}, nil
 	}
-	if err = a.unit.countDML(len(rows)); err != nil {
+	statements := 1
+	if key != nil && a.unit.charged[*key] {
+		statements = 0
+	}
+	if err = a.unit.countDMLStatements(statements, len(rows)); err != nil {
 		return nil, err
+	}
+	if statements == 1 && key != nil {
+		if a.unit.charged == nil {
+			a.unit.charged = make(map[chargeKey]bool)
+		}
+		a.unit.charged[*key] = true
 	}
 	tx, ok := a.db.(pgx.Tx)
 	if !ok {

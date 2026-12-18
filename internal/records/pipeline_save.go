@@ -237,13 +237,15 @@ func (s *saveState) validate(ctx context.Context) error {
 	db, p, o := s.db, s.p, s.o
 	create := s.op == "create"
 	var err error
-	if create {
-		s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
-	} else {
-		s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
-	}
-	if err != nil {
-		return err
+	if s.mask[StageRollups] {
+		if create {
+			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
+		} else {
+			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	if metadata.Recyclable(o) {
 		user, err := auditUser(ctx, db, p)

@@ -140,3 +140,16 @@ func (a *Automation) writeRow(ctx context.Context, p Principal, mode SaveMode, o
 
 // EnteredAfterSave reports how often this record reached the after-save stages.
 func (a *Automation) EnteredAfterSave(id string) int { return a.unit.entries[id] }
+
+// StoredRecord reads a record's stored values by field name, in the form
+// slots see as a row's old values.
+func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[string]any, error) {
+	o, err := a.principal.Catalog.Object(object)
+	if err != nil {
+		return nil, err
+	}
+	if id, err = normalizeID(a.principal, object, id); err != nil {
+		return nil, err
+	}
+	return hookRow(ctx, a.db, a.principal, o, id, false)
+}

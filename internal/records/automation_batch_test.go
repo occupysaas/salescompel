@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -344,4 +345,102 @@ func TestQueryGroupOnceResetsPerAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func saveOnce(t *testing.T, ctx context.Context, a *Automation, key string, names []string, statements, rows int) []BatchResult {
+	t.Helper()
+	r, err := a.SaveBatchOnce(ctx, ModeUser, key, "Account", accountBatch(names...))
+	if err != nil || a.unit.dmlStatements != statements || a.unit.dmlRows != rows {
+		t.Fatalf("key %q: error %v, counts (%d,%d), want (%d,%d)", key, err, a.unit.dmlStatements, a.unit.dmlRows, statements, rows)
+	}
+	return r
+}
+
+func TestSaveBatchOnceChargesOnce(t *testing.T) {
+	b := ruleFixture(t)
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		saveOnce(t, ctx, a, "create", []string{"A"}, 1, 1)
+		saveOnce(t, ctx, a, "create", []string{"B"}, 1, 2)
+		return nil
+	})
+}
+
+func TestSaveBatchOnceKeysSeparate(t *testing.T) {
+	b := ruleFixture(t)
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		saveOnce(t, ctx, a, "one", []string{"A"}, 1, 1)
+		saveOnce(t, ctx, a, "two", []string{"B"}, 2, 2)
+		return nil
+	})
+}
+
+func TestBatchOnceKeysApartFromQueries(t *testing.T) {
+	b := ruleFixture(t)
+	b.create("Account", map[string]any{"Name": "visible"})
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		runChargedQuery(t, ctx, a, "same", 1, 1)
+		saveOnce(t, ctx, a, "same", []string{"A"}, 1, 1)
+		if err := a.ReserveOnce("same", 1, 1, 0); err != nil {
+			return err
+		}
+		return nil
+	})
+}
+
+func TestDeleteBatchOnceChargesOnce(t *testing.T) {
+	b := ruleFixture(t)
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		var ids []string
+		for _, r := range saveOnce(t, ctx, a, "create", []string{"A", "B"}, 1, 2) {
+			ids = append(ids, r.ID)
+		}
+		for i, id := range ids {
+			r, err := a.DeleteBatchOnce(ctx, ModeUser, "delete", "Account", []string{id})
+			if err != nil || len(r) != 1 || r[0].Err != nil || a.unit.dmlStatements != 2 || a.unit.dmlRows != 3+i {
+				return fmt.Errorf("delete %d: %v %v counts (%d,%d)", i, r, err, a.unit.dmlStatements, a.unit.dmlRows)
+			}
+		}
+		return nil
+	})
+}
+
+func TestBatchOnceResetsPerChunk(t *testing.T) {
+	b := ruleFixture(t)
+	for _, tc := range []struct {
+		name  string
+		begin func(context.Context) context.Context
+		count int
+	}{
+		{"Bulk", BeginBulkUnit, 1}, {"Composite", BeginCompositeUnit, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := b.binTx(b.p, func(tx *Tx) error {
+				ctx, a := tx.Automation(tc.begin(b.ctx))
+				saveOnce(t, ctx, a, "create", []string{"A"}, 1, 1)
+				if err := tx.EndChunk(ctx); err != nil {
+					return err
+				}
+				saveOnce(t, ctx, a, "create", []string{"B"}, tc.count, tc.count)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestBatchOncePerDepth(t *testing.T) {
+	b := ruleFixture(t)
+	batchFixture(t, b, b.p, func(ctx context.Context, a *Automation) error {
+		saveOnce(t, ctx, a, "create", []string{"A"}, 1, 1)
+		leave, err := a.unit.enter()
+		if err != nil {
+			return err
+		}
+		saveOnce(t, ctx, a, "create", []string{"B"}, 2, 2)
+		leave()
+		saveOnce(t, ctx, a, "create", []string{"C"}, 2, 3)
+		return nil
+	})
 }

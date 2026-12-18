@@ -104,11 +104,13 @@ func (u *saveContext) countQueryRows(rows int) error {
 	return nil
 }
 
-func (u *saveContext) countDML(rows int) error {
+func (u *saveContext) countDML(rows int) error { return u.countDMLStatements(1, rows) }
+
+func (u *saveContext) countDMLStatements(statements, rows int) error {
 	if u.limit != nil {
 		return u.limit
 	}
-	u.dmlStatements++
+	u.dmlStatements += statements
 	u.dmlRows += rows
 	if u.dmlStatements > maxDMLStatements {
 		return u.failLimit(fmt.Sprintf("Too many DML statements: %d", u.dmlStatements))
@@ -147,6 +149,7 @@ func (u *saveContext) resetChunk() {
 	if u.sharedLimits {
 		return
 	}
+	clear(u.entries)
 	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0

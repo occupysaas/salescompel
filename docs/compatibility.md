@@ -14,7 +14,7 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** After-save, scheduled and screen flows, Process Builder, Workflow Rules, approval
+- **Automation.** Delete-triggered, scheduled and screen flows, Process Builder, Workflow Rules, approval
   processes, assignment rules, and duplicate and matching rules are stored
   but never run. An imported active one becomes inactive, and the dry run
   reports it as a blocker. They're on the
@@ -167,8 +167,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
   invokes it with up to 2,000 inputs per call. Assignments, decisions,
   loops, formulas and text templates, Get, Create, Update and Delete
-  Records, fault connectors and partial success work. After-save,
-  screen and scheduled flows, subflows, actions and Apex don't run, and
+  Records, fault connectors and partial success work. Screen and scheduled flows, subflows, actions and Apex don't run, and
   activating one that uses them is refused: it stays inactive and its deploy
   carries a Warning. All inputs of a call share one transaction and the
   governor limits of Plan 65; a step guard stands in for the CPU limit and a
@@ -187,6 +186,15 @@ See the [record](compat/plan-43-reports-dashboards.md).
   message is inferred, fault messages omit the Error ID, and other rows in
   a failed batch receive the unit's limit error (G68-01 to G68-09,
   [record](compat/plan-68-before-save-flows.md)).
+- Active after-save record-triggered flows run on the same write paths.
+  Data loads and roll-up master saves skip both kinds of flow. Scheduled
+  paths (Plan 70), delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
+  and Custom Error ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
+  are refused at activation. DML in a loop costs one statement per chunk.
+  The non-row fault code and the Delete Records fault wording are inferred.
+  Roll-ups run on a second save. An unchanged update on `$Record` issues no
+  save. Later flows see an earlier flow's self-update through Get Records
+  only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
 
 ### Migration
 
@@ -224,8 +232,8 @@ restrictions are the exception, and the first item below.
 - **Flows:** every deployed `Flow` version and `FlowDefinition` file is
   kept and listed in Setup → Flows and in the read-only `FlowDefinitionView`
   and `FlowVersionView`. Active autolaunched flows run through the actions
-  API. Active before-save flows run on record writes. After-save, screen
-  and scheduled flows, subflows, actions and
+  API. Active before- and after-save flows run on every create and update path.
+  Delete-triggered, screen and scheduled flows, subflows, actions and
   Apex don't run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
