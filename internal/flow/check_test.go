@@ -22,7 +22,7 @@ func TestCheckEmptyRegistry(t *testing.T) {
 		t.Fatalf("message %q", m)
 	}
 	// A flow without elements still needs its type.
-	if r = Check([]byte(`<Flow/>`)); r.Supported || len(r.Reasons) != 1 || r.Reasons[0].Element != "processType" {
+	if r = Check([]byte(`<Flow/>`)); r.Supported || len(r.Reasons) != 2 || r.Reasons[0].Element != "processType" || r.Reasons[1].Element != "start" {
 		t.Fatalf("<Flow/>: %+v", r)
 	}
 }

@@ -6,6 +6,7 @@ import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
 import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import { validationRuleOperations } from "./candidate-openapi-validation-rules.ts";
 import { rollupOperations } from "./candidate-openapi-rollups.ts";
+import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import {
@@ -47,6 +48,7 @@ export const candidateOperations: readonly (readonly [
   ...analyticsOperations,
   ...validationRuleOperations,
   ...rollupOperations,
+  ...defaultValueOperations,
   ...flowOperations,
   ...assignmentRuleOperations,
   ...sessionOperations.map(
@@ -423,6 +425,20 @@ export const candidateOperations: readonly (readonly [
   [base + "/query", "get", "candidateQuery", ["200"]],
   [base + "/query/{locator}", "get", "candidateQueryMore", ["200"]],
   [base + "/openapi.yaml", "get", "candidateOpenAPI", ["200"]],
+  [base + "/actions/custom", "get", "candidateActionsCustom", ["200"]],
+  [base + "/actions/custom/flow", "get", "candidateFlowActions", ["200"]],
+  [
+    base + "/actions/custom/flow/{name}",
+    "get",
+    "candidateDescribeFlowAction",
+    ["200"],
+  ],
+  [
+    base + "/actions/custom/flow/{name}",
+    "post",
+    "candidateInvokeFlowAction",
+    ["200"],
+  ],
   [base + "/actions", "get", "candidateActionsIndex", ["200"]],
   [base + "/actions/standard", "get", "candidateActionsStandard", ["200"]],
   [

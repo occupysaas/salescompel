@@ -30,6 +30,10 @@ func (r *rootResolver) Arg(v any) string {
 }
 func (r *rootResolver) Now() string  { return r.Arg(time.Unix(0, 0)) + "::timestamptz" }
 func (r *rootResolver) Zone() string { return r.Arg("UTC") + "::text" }
+func (r *rootResolver) User() string { return r.Arg(nil) + "::text" }
+func (r *rootResolver) Tenant() string {
+	return r.Arg(nil) + "::text"
+}
 
 func newProbeTenant(t *testing.T) (pgx.Tx, string, *metadata.Snapshot) {
 	t.Helper()

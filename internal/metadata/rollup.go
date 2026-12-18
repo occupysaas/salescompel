@@ -104,6 +104,7 @@ func buildRollup(in FieldInput, target Object, snapshot Snapshot) (Field, Column
 		{"precision", in.Precision != 0},
 		{"scale", in.Scale != 0},
 		{"default", in.Default != nil},
+		{"default formula", in.DefaultFormula != nil},
 		{"values", len(in.Values) > 0},
 		{"restricted", in.Restricted},
 		{"unique", in.Unique},

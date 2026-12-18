@@ -35,6 +35,11 @@ import {
 } from "./candidate-openapi-inventory-plan63.ts";
 
 import {
+  plan64Expected,
+  plan64Sources,
+} from "./candidate-openapi-inventory-plan64.ts";
+
+import {
   plan66Expected,
   plan66Sources,
 } from "./candidate-openapi-inventory-plan66.ts";
@@ -57,6 +62,19 @@ const expected = [
   ...plan51Expected,
   ...plan62Expected,
   ...plan63Expected,
+  ...plan64Expected,
+  ["/services/data/v65.0/actions/custom", "get", "candidateActionsCustom"],
+  ["/services/data/v65.0/actions/custom/flow", "get", "candidateFlowActions"],
+  [
+    "/services/data/v65.0/actions/custom/flow/{name}",
+    "get",
+    "candidateDescribeFlowAction",
+  ],
+  [
+    "/services/data/v65.0/actions/custom/flow/{name}",
+    "post",
+    "candidateInvokeFlowAction",
+  ],
   ...plan66Expected,
   ...plan76Expected,
   [
@@ -198,6 +216,17 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan63Sources[path]);
       continue;
     }
+    if (plan64Sources[path]) {
+      assert.equal(d.paths[path][method]["x-source"], plan64Sources[path]);
+      continue;
+    }
+    if (path.startsWith("/services/data/v65.0/actions/custom")) {
+      assert.equal(
+        d.paths[path][method]["x-source"],
+        "docs/compat/plan-67-flow-runtime.md",
+      );
+      continue;
+    }
     if (plan66Sources[path]) {
       assert.equal(d.paths[path][method]["x-source"], plan66Sources[path]);
       continue;
@@ -272,7 +301,35 @@ test("candidateContractShapes", async () => {
       $defs: definitions,
       $ref: "#/$defs/" + name,
     })(data);
+  const describe =
+    d.paths["/services/data/v65.0/actions/custom/flow/{name}"].get;
+  assert.deepEqual(
+    describe.responses["400"].content["application/json"].schema,
+    {
+      $ref: "#/components/schemas/Errors",
+    },
+  );
+  assert.ok(check("FlowActionRequest", { inputs: Array(2001).fill({}) }));
   for (const [schema, good, bad] of [
+    [
+      "FlowActionRequest",
+      { inputs: [{ count: 2, flag: true }] },
+      { inputs: [null] },
+    ],
+    [
+      "FlowActionFinishedOutputs",
+      {
+        Flow__InterviewStatus: "Finished",
+        Flow__InterviewGuid: "example",
+        total: null,
+      },
+      { Flow__InterviewStatus: "Finished" },
+    ],
+    [
+      "FlowActionFailedOutputs",
+      { Flow__InterviewStatus: "Error" },
+      { Flow__InterviewStatus: "Error", total: 0 },
+    ],
     [
       "CompositeTreeRequest",
       {

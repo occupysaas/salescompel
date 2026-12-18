@@ -7,6 +7,8 @@ import (
 
 	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 )
 
 // shownFlowReasons is how many of the support check's reasons a Flow item's
@@ -22,6 +24,42 @@ func activeVersionSet(_ string, n *mdapi.Node) bool {
 	v, err := strconv.Atoi(strings.TrimSpace(n.Value("activeVersionNumber")))
 	return err == nil && v > 0
 }
+
+// flowRuns adds a supported item for an active Flow, or an active
+// FlowDefinition whose version file is in the deploy, that the runtime
+// accepts when compiled with the target catalog, and reports true. Any
+// other flow is left to the rule table, which reports flow-inactive.
+func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte) bool {
+	cp := c.Component
+	if c.Outcome == metadeploy.OutcomeApplied || cp.Node == nil {
+		return false
+	}
+	var content []byte
+	switch cp.Type {
+	case "Flow":
+		if !valueIs("Active", "status")(cp.FullName, cp.Node) {
+			return false
+		}
+		content = files[cp.FileName]
+	case "FlowDefinition":
+		if !activeVersionSet(cp.FullName, cp.Node) {
+			return false
+		}
+		content = files["flows/"+cp.FullName+".flow"]
+	default:
+		return false
+	}
+	if len(content) == 0 {
+		return false
+	}
+	if _, report := flow.Compile(snap, content); !report.Supported {
+		return false
+	}
+	v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: flowRunsMessage})
+	return true
+}
+
+const flowRunsMessage = "The runtime accepts this active flow."
 
 // flowReasons adds to the last item, a stored Flow, why SalesCompel can't
 // run it: the support check's first reasons on the deployed file. Nothing

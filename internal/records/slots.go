@@ -11,12 +11,18 @@ import (
 
 // SlotRow exposes the values of the record currently passing through a slot.
 type SlotRow interface {
+	Writable() bool
+	LoadSnapshot(context.Context) error
 	Object() string
 	Op() string
 	ID() string
 	New(field string) any
 	Old(field string) any
 	Set(field string, value any) error
+	// SetAutomation writes an automation-supplied value during a writable slot.
+	SetAutomation(field string, value any) error
+	// MasterSave reports the master save after a roll-up, which writes nothing.
+	MasterSave() bool
 }
 
 type SlotFunc func(context.Context, *Automation, SlotRow) error
@@ -26,10 +32,27 @@ type slotKey struct {
 	object string
 }
 
+// SlotOption configures preparation of the row passed to a slot.
+type SlotOption int
+
+// DeferredSnapshot lets a before-save slot call LoadSnapshot after it has
+// found applicable automation, avoiding a record read on unrelated updates.
+const DeferredSnapshot SlotOption = 1
+
+// SnapshotNeed decides, before the write, whether an after-stage slot needs
+// the pre-write row of this object and operation.
+type SnapshotNeed func(ctx context.Context, a *Automation, object, op string) (bool, error)
+
+type registeredSlot struct {
+	run              SlotFunc
+	deferredSnapshot bool
+	need             SnapshotNeed
+}
+
 var slots = struct {
 	sync.RWMutex
-	byKey map[slotKey][]SlotFunc
-}{byKey: make(map[slotKey][]SlotFunc)}
+	byKey map[slotKey][]registeredSlot
+}{byKey: make(map[slotKey][]registeredSlot)}
 
 var (
 	nonSlotStages    = stagesMask(StageAccess, StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups, StageSharing)
@@ -42,14 +65,31 @@ var (
 )
 
 // RegisterSlot adds automation for one object or "*" for every object.
-func RegisterSlot(stage Stage, object string, fn SlotFunc) {
+func RegisterSlot(stage Stage, object string, fn SlotFunc, options ...SlotOption) {
 	if !maskFull[stage] || nonSlotStages[stage] {
 		panic(fmt.Sprintf("invalid automation stage %q", stage))
 	}
 	slots.Lock()
 	defer slots.Unlock()
 	key := slotKey{stage, object}
-	slots.byKey[key] = append(slots.byKey[key], fn)
+	slot := registeredSlot{run: fn}
+	for _, opt := range options {
+		if opt != DeferredSnapshot || stage != StageBeforeSaveFlows {
+			panic("invalid slot option")
+		}
+		slot.deferredSnapshot = true
+	}
+	slots.byKey[key] = append(slots.byKey[key], slot)
+}
+
+// RegisterSlotSnapshot adds after-stage automation whose need for the
+// pre-write row is asked before the write, so unrelated updates read nothing.
+func RegisterSlotSnapshot(stage Stage, object string, fn SlotFunc, need SnapshotNeed) {
+	RegisterSlot(stage, object, fn)
+	slots.Lock()
+	defer slots.Unlock()
+	group := slots.byKey[slotKey{stage, object}]
+	group[len(group)-1].need = need
 }
 
 // errMasterRowReadOnly refuses a slot's Set during a master save, which does
@@ -67,9 +107,13 @@ type slotRow struct {
 	writable bool
 }
 
-func (r *slotRow) Object() string { return r.s.object }
-func (r *slotRow) Op() string     { return r.s.op }
-func (r *slotRow) ID() string     { return r.s.id }
+func (r *slotRow) LoadSnapshot(ctx context.Context) error { return r.s.slotSnapshot(ctx) }
+
+func (r *slotRow) Writable() bool   { return r.writable }
+func (r *slotRow) MasterSave() bool { return !r.s.mask[StageSave] }
+func (r *slotRow) Object() string   { return r.s.object }
+func (r *slotRow) Op() string       { return r.s.op }
+func (r *slotRow) ID() string       { return r.s.id }
 func (r *slotRow) Old(field string) any {
 	if r.s.before != nil {
 		return r.s.before[field]
@@ -78,12 +122,14 @@ func (r *slotRow) Old(field string) any {
 }
 func (r *slotRow) New(field string) any {
 	s := r.s
-	for _, f := range s.o.Fields {
-		if f.Name == field {
-			if v, ok := s.extra[f.Column]; ok {
-				return v
+	if len(s.extra) > 0 {
+		for _, f := range s.o.Fields {
+			if f.Name == field {
+				if v, ok := s.extra[f.Column]; ok {
+					return v
+				}
+				break
 			}
-			break
 		}
 	}
 	if v, ok := s.data[field]; ok {
@@ -95,6 +141,14 @@ func (r *slotRow) New(field string) any {
 	return r.Old(field)
 }
 func (r *slotRow) Set(name string, value any) error {
+	return r.set(name, value, false)
+}
+
+func (r *slotRow) SetAutomation(name string, value any) error {
+	return r.set(name, value, true)
+}
+
+func (r *slotRow) set(name string, value any, automation bool) error {
 	if !r.writable {
 		if !r.s.mask[StageSave] {
 			return fmt.Errorf("%w: %s.%s", errMasterRowReadOnly, r.s.object, name)
@@ -102,17 +156,34 @@ func (r *slotRow) Set(name string, value any) error {
 		return fmt.Errorf("slot row is read-only")
 	}
 	s := r.s
-	f, err := field(s.p, s.object, name)
+	p := s.p
+	if automation {
+		p.Perms = p.Perms.WithRecordPermissions()
+	}
+	f, err := field(p, s.object, name)
 	if err != nil {
 		return err
+	}
+	if automation {
+		if s.automationFields == nil {
+			s.automationFields = make(map[string]bool)
+		}
+		s.automationFields[f.Name] = true
+		delete(s.slotUserFields, f.Name)
+	} else {
+		delete(s.automationFields, f.Name)
+		if s.slotUserFields == nil {
+			s.slotUserFields = make(map[string]any)
+		}
+		s.slotUserFields[f.Name] = value
 	}
 	if s.data == nil {
 		s.data = map[string]any{}
 	}
-	if s.caller != nil {
-		if !s.slotChanged {
-			s.caller = maps.Clone(s.caller)
-		}
+	if !s.slotChanged {
+		s.caller = maps.Clone(s.caller)
+	}
+	if !automation && s.caller != nil {
 		key := f.Name
 		for supplied := range s.caller {
 			if strings.EqualFold(supplied, f.Name) {
@@ -149,20 +220,24 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 			return err
 		}
 	}
-	if err := s.slotSnapshot(ctx); err != nil {
-		return err
-	}
 	// A save without a save stage (the master save after a roll-up) writes
 	// nothing, so its before-save row is read-only too.
 	row := &slotRow{s: s, writable: s.mask[StageSave] && s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
 	defer func() { row.writable = false }()
-	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
-	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
-		a.principal = caller
-	}
-	for _, group := range [][]SlotFunc{specific, all} {
-		for _, fn := range group {
-			err := fn(ctx, a, row)
+	a := s.automation(ctx)
+	for _, group := range [][]registeredSlot{specific, all} {
+		for _, slot := range group {
+			// A slot with a SnapshotNeed got its row before the write, if it needed one.
+			if !slot.deferredSnapshot && slot.need == nil {
+				if err := row.LoadSnapshot(ctx); err != nil {
+					return err
+				}
+			}
+			err := slot.run(ctx, a, row)
+			var limit *LimitError
+			if errors.As(err, &limit) {
+				a.unit.limit = limit
+			}
 			if a.unit.limit != nil {
 				return a.unit.limit
 			}
@@ -204,16 +279,32 @@ func (s *saveState) snapshotForAfterSlots(ctx context.Context, remaining []Stage
 		return s.slotSnapshot(ctx)
 	}
 	slots.RLock()
-	needed := false
+	var pending []registeredSlot
 	for _, st := range remaining {
-		if s.mask[st] && (len(slots.byKey[slotKey{st, s.object}]) != 0 || len(slots.byKey[slotKey{st, "*"}]) != 0) {
-			needed = true
-			break
+		if s.mask[st] {
+			pending = append(append(pending, slots.byKey[slotKey{st, s.object}]...), slots.byKey[slotKey{st, "*"}]...)
 		}
 	}
 	slots.RUnlock()
-	if needed {
-		return s.slotSnapshot(ctx)
+	for _, slot := range pending {
+		needed := slot.need == nil
+		if !needed {
+			var err error
+			if needed, err = slot.need(ctx, s.automation(ctx), s.object, s.op); err != nil {
+				return err
+			}
+		}
+		if needed {
+			return s.slotSnapshot(ctx)
+		}
 	}
 	return nil
+}
+
+func (s *saveState) automation(ctx context.Context) *Automation {
+	a := &Automation{db: s.db, principal: s.p, unit: unit(ctx)}
+	if caller, ok := ctx.Value(automationCallerKey{}).(Principal); ok {
+		a.principal = caller
+	}
+	return a
 }

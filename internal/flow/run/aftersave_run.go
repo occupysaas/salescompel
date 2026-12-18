@@ -1,0 +1,55 @@
+package run
+
+import (
+	"context"
+	"reflect"
+	"time"
+
+	"salescompel/internal/flow"
+	"salescompel/internal/flow/value"
+	"salescompel/internal/formula"
+	"salescompel/internal/metadata"
+	"salescompel/internal/records"
+)
+
+// RunAfterSave executes one checked after-save interview in the caller's save unit.
+func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, key string, rec, prior map[string]any, now time.Time) error {
+	i := &interview{}
+	r := runner{ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
+	r.start(i, nil)
+	r.store(i, "$Record", value.Rec(g.Trigger.Object, rec))
+	if prior != nil {
+		r.store(i, "$Record__Prior", value.Rec(g.Trigger.Object, prior))
+	}
+	r.defaults()
+	for groups, ok := r.step(); ok; groups, ok = r.step() {
+		// A single interview can reach only one record element per step.
+		r.recordWithOriginal(groups[0], rec)
+	}
+	if r.err != nil {
+		return r.err
+	}
+	if r.limited {
+		return &records.LimitError{Message: limitMessage}
+	}
+	if faults := i.result.Errors; len(faults) > 0 {
+		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message}
+	}
+	return nil
+}
+
+// Keep only updateable fields whose typed value changed during the interview.
+func changedRecordFields(data, original map[string]any, fields map[string]metadata.Field) {
+	for name, raw := range data {
+		f := fields[name]
+		if !f.Updateable || reflect.DeepEqual(raw, original[name]) {
+			delete(data, name)
+			continue
+		}
+		before, e1 := value.FromField(f, original[name])
+		after, e2 := value.FromField(f, raw)
+		if e1 == nil && e2 == nil && reflect.DeepEqual(before.Param(), after.Param()) {
+			delete(data, name)
+		}
+	}
+}

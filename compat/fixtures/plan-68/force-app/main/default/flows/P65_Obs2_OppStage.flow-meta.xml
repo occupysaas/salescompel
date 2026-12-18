@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <assignments><name>AppendB</name><label>AppendB</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.P68Tag__c</assignToReference><operator>Add</operator><value><stringValue>B</stringValue></value></assignmentItems><connector><targetReference>Mode</targetReference></connector>
+    </assignments>
+    <assignments><name>Inc</name><label>Inc</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>counter</assignToReference><operator>Add</operator><value><numberValue>1</numberValue></value></assignmentItems>
+        <connector><targetReference>Mode</targetReference></connector>
+    </assignments>
+    <assignments><name>OnFault</name><label>OnFault</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.P68Tag__c</assignToReference><operator>Add</operator><value><elementReference>faultText</elementReference></value></assignmentItems>
+    </assignments>
+    <assignments><name>Found</name><label>Found</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>$Record.P68Tag__c</assignToReference><operator>Add</operator><value><stringValue>L</stringValue></value></assignmentItems>
+    </assignments>
+    <assignments><name>Div</name><label>Div</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>counter</assignToReference><operator>Assign</operator><value><elementReference>divided</elementReference></value></assignmentItems>
+    </assignments>
+    <decisions><name>Mode</name><label>Mode</label><locationX>0</locationX><locationY>0</locationY><defaultConnectorLabel>Done</defaultConnectorLabel>
+        <rules><name>IsLookup</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>lookup</stringValue></rightValue></conditions>
+            <connector><targetReference>GetOnce</targetReference></connector><label>IsLookup</label></rules>
+        <rules><name>IsLoop</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>loop</stringValue></rightValue></conditions>
+            <conditions><leftValueReference>counter</leftValueReference><operator>LessThan</operator><rightValue><elementReference>$Record.P65Loops__c</elementReference></rightValue></conditions>
+            <connector><targetReference>GetLoop</targetReference></connector><label>IsLoop</label></rules>
+        <rules><name>IsLoopFault</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>loopfault</stringValue></rightValue></conditions>
+            <conditions><leftValueReference>counter</leftValueReference><operator>LessThan</operator><rightValue><elementReference>$Record.P65Loops__c</elementReference></rightValue></conditions>
+            <connector><targetReference>GetLoopF</targetReference></connector><label>IsLoopFault</label></rules>
+        <rules><name>IsDiv</name><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>div</stringValue></rightValue></conditions>
+            <connector><targetReference>Div</targetReference></connector><label>IsDiv</label></rules>
+    </decisions>
+    <formulas><name>divided</name><dataType>Number</dataType><expression>1 / {!$Record.P65Loops__c}</expression><scale>2</scale></formulas>
+    <formulas><name>faultText</name><dataType>String</dataType><expression>"F:" &amp; {!$Flow.FaultMessage}</expression></formulas>
+    <environments>Default</environments>
+    <interviewLabel>P68 B {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P68 B</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <triggerOrder>5</triggerOrder>
+    <recordLookups><name>GetLoop</name><label>GetLoop</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Inc</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>EqualTo</operator><value><stringValue>P68 Anchor</stringValue></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups><name>GetLoopF</name><label>GetLoopF</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Inc</targetReference></connector><faultConnector><targetReference>OnFault</targetReference></faultConnector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>EqualTo</operator><value><stringValue>P68 Anchor</stringValue></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups><name>GetOnce</name><label>GetOnce</label><locationX>0</locationX><locationY>0</locationY>
+        <assignNullValuesIfNoRecordsFound>false</assignNullValuesIfNoRecordsFound>
+        <connector><targetReference>Found</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>EqualTo</operator><value><stringValue>P68 Anchor</stringValue></value></filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>AppendB</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P68</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <variables><name>counter</name><dataType>Number</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>false</isOutput><scale>0</scale><value><numberValue>0</numberValue></value></variables>
+</Flow>

@@ -91,3 +91,48 @@ test('layout forms, field errors and focus, dirty navigation including reuse, ca
   await expect(form).toBeHidden(); await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
 });
+test('default-value formulas pre-fill a new record, a cleared value saves null and edit never asks for them', async ({ page }) => {
+  const writes: unknown[] = [];
+  const asked: string[] = [];
+  await page.route('**/candidate/session/token', route => route.fulfill({ json: { accessToken: 'mock', expiresIn: 300, user: { id: 'u', language: 'en_US' } } }));
+  await page.route('**/services/data/v65.0/**', async route => {
+    const url = decodeURIComponent(route.request().url());
+    if (route.request().method() === 'POST') { writes.push(route.request().postDataJSON()); await route.fulfill({ json: { id } }); return; }
+    let json: unknown;
+    if (url.endsWith('/sobjects')) json = { sobjects: [{ name: 'Thing__c', label: 'Thing', labelPlural: 'Things', queryable: true, createable: true }] };
+    else if (url.endsWith('/describe/layouts')) json = { layouts: [{ detailLayoutSections: [], editLayoutSections: [{ heading: 'Form details', useHeading: true, columns: 2, layoutRows: [{ layoutItems: [{ layoutComponents: ['Name', 'Code__c'].map(value => ({ type: 'Field', value })) }] }] }] }] };
+    else if (url.endsWith('/describe')) json = { name: 'Thing__c', createable: true, fields: [
+      { name: 'Name', label: 'Name', type: 'string', nillable: false, createable: true, updateable: true, length: 80 },
+      { name: 'Code__c', label: 'Code', type: 'string', nillable: true, createable: true, updateable: true, length: 80, defaultedOnCreate: true, defaultValueFormula: '"T-" & TEXT(40 + 2)' },
+    ] };
+    else if (url.includes('FROM Organization')) json = { records: [{ DefaultCurrencyIsoCode: 'EUR' }] };
+    else if (url.includes('/query')) json = { records: [] };
+    else if (url.endsWith('/storedFields')) json = { storedFields: [] };
+    else json = { Id: id, Name: 'Original', Code__c: 'Kept' };
+    await route.fulfill({ json });
+  });
+  // Registered last, so it answers before the catch-all route above.
+  await page.route('**/candidate/sobjects/Thing__c/defaultValues', route => {
+    asked.push(route.request().method());
+    return route.fulfill({ json: { defaultValues: { Code__c: 'T-42' } } });
+  });
+  await page.goto('/#/');
+  await page.getByRole('link', { name: 'Things', exact: true }).first().click();
+  await page.getByRole('link', { name: 'New record', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Create record Thing__c', exact: true });
+  const code = form.getByRole('textbox', { name: 'Code', exact: true });
+  // The new-record form shows the caller's evaluated default (D64-19).
+  await expect(code).toHaveValue('T-42');
+  expect(asked).toEqual(['GET']);
+  // A cleared default is sent as null, so the server keeps it blank (D64-14).
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Created');
+  await code.fill('');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`#/r/Thing__c/${id}$`));
+  expect(writes).toEqual([{ Name: 'Created', Code__c: null }]);
+  // Editing shows the stored value and never asks for defaults.
+  await page.goto('about:blank'); await page.goto(`/#/r/Thing__c/${id}/edit`);
+  const edit = page.getByRole('dialog', { name: 'Edit record Thing__c', exact: true });
+  await expect(edit.getByRole('textbox', { name: 'Code', exact: true })).toHaveValue('Kept');
+  expect(asked).toEqual(['GET']);
+});

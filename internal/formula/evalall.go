@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
 	"slices"
 	"strings"
@@ -41,7 +42,7 @@ func normalizeCells(i int, row map[string]any, fields []metadata.Field, prefix s
 			if !strings.EqualFold(name, f.Name) {
 				continue
 			}
-			if typ, known := fieldTypes[f.Kind()]; known {
+			if typ, known := cellKind(f.Kind()); known {
 				if _, duplicate := cells[prefix+f.Name]; duplicate {
 					return fmt.Errorf("row %d field %s supplied twice", i, f.Name)
 				}
@@ -62,6 +63,9 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 	var reads []FieldRef
 	var prior []metadata.Field
 	r := batchResolver{NewTableResolver(snap, "r", env.Now, env.Zone, 1), map[string]string{}}
+	if env.User != "" {
+		r.BindUser(env.User)
+	}
 	for _, c := range checks {
 		if c == nil {
 			return nil, fmt.Errorf("missing checked formula")
@@ -164,4 +168,20 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 		}
 	}
 	return results, nil
+}
+
+// cellKind is the type of a supplied cell. A multi-select picklist has no
+// formula type of its own; its text value reaches INCLUDES as a picklist.
+func cellKind(k fieldtype.Kind) (Type, bool) {
+	if k == fieldtype.MultiselectPicklist {
+		return TPicklist, true
+	}
+	typ, ok := fieldTypes[k]
+	return typ, ok
+}
+
+// cellType is cellKind without the flag: an unknown kind reads as Number.
+func cellType(k fieldtype.Kind) Type {
+	typ, _ := cellKind(k)
+	return typ
 }

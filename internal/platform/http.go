@@ -13,6 +13,7 @@ import (
 	"salescompel/internal/records"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	apicontract "salescompel/api"
@@ -143,6 +144,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		ctx, cancel := timeBound(r)
 		defer cancel()
+		ctx = records.WithRequestTime(ctx, time.Now())
 		r = r.WithContext(ctx)
 		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
 			servePartnerSOAP(s, o, w, r)
@@ -326,20 +328,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
 			return
 		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "validationRules" {
-			serveValidationRules(s, p, w, r, parts[2:])
-			return
-		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "flows" {
-			serveFlows(s, p, w, r, parts[2:])
-			return
-		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "assignmentRules" {
-			serveAssignmentRules(s, p, w, r, parts[2:])
-			return
-		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "formulaFields" {
-			serveFormulaFields(s, p, w, r, parts[2:])
+		if len(parts) >= 2 && parts[0] == "candidate" && setupRoutes[parts[1]] != nil {
+			setupRoutes[parts[1]](s, p, w, r, parts[2:])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {
@@ -379,6 +369,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				}
 			}
 			writeJSON(w, 200, map[string]any{"storedFields": stored})
+			return
+		}
+		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "defaultValues" {
+			serveDefaultValues(s, ctx, p, w, r, parts[2])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "rollups" {

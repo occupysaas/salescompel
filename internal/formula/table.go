@@ -26,7 +26,33 @@ type TableResolver struct {
 	firstArg int
 	now      time.Time
 	zone     *time.Location
+	user     string
 }
+
+// BindUser sets the running user's id that user globals read. A resolver
+// with no user fails the SQL of a formula that reads one.
+func (t *TableResolver) BindUser(id string) { t.user = id }
+
+// Tenant binds the snapshot's tenant.
+func (t *TableResolver) Tenant() string {
+	if t.snap == nil {
+		return "NULL::text" // NewTableResolver already recorded the error.
+	}
+	return t.Arg(t.snap.Tenant) + "::text"
+}
+
+// User binds the id given to BindUser, or records a configuration error.
+func (t *TableResolver) User() string {
+	if t.user == "" {
+		if t.err == nil {
+			t.err = fmt.Errorf("formula reads the running user, but no user is bound")
+		}
+		return "NULL::text"
+	}
+	return t.Arg(t.user) + "::text"
+}
+
+func (t *TableResolver) fault() error { return t.err }
 
 // NewTableResolver requires a snapshot and a plain lowercase root identifier.
 // Column reports configuration errors.

@@ -5,6 +5,6 @@
         <label>Display</label>
         <type>Text</type>
         <length>80</length>
-        <formula>Name &amp; " " &amp; $User.Alias</formula>
+        <formula>Name &amp; " " &amp; $Label.Suffix</formula>
     </fields>
 </CustomObject>

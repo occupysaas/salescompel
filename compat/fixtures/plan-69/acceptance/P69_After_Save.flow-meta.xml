@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <environments>Default</environments>
+    <formulas>
+        <name>TaskSubject</name>
+        <dataType>String</dataType>
+        <expression>&quot;P69 after-save &quot; &amp; {!$Record.Name}</expression>
+    </formulas>
+    <interviewLabel>P69 After Save {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P69 After Save</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>CreateTask</name><label>Create Task</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><elementReference>TaskSubject</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <status>Active</status>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>CreateTask</targetReference></connector>
+        <object>Opportunity</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+</Flow>

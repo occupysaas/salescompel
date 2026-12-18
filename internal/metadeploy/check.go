@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
@@ -70,14 +71,18 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 }
 
 // outcome is failed if any message failed, stored if any is the stored
-// notice, otherwise applied. A formula field the engine calculates is applied.
+// notice, otherwise applied. A formula field the engine calculates is applied,
+// and so is a field whose default-value formula alone stays stored: the field
+// itself is created (the dry run reports the default, DefaultStored). So is a
+// standard field whose ignored default (defaultIgnoredText) is all it reports:
+// the field is SalesCompel's own, not a stored definition.
 func outcome(ms []mdapi.DeployMessage) Outcome {
 	stored := false
 	for _, m := range ms {
 		if !m.Success {
 			return OutcomeFailed
 		}
-		stored = stored || m.ProblemType == "Info" && m.Problem != liveFormulaText
+		stored = stored || m.ProblemType == "Info" && m.Problem != liveFormulaText && m.Problem != defaultIgnoredText && !strings.HasPrefix(m.Problem, defaultStoredText+" ")
 	}
 	if stored {
 		return OutcomeStored

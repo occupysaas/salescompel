@@ -30,6 +30,12 @@ func remainder(ctx context.Context, tx pgx.Tx, tenant, kind, name string) (*mdap
 	}
 	return mdapi.ParseTree(name, raw)
 }
+
+// defaultOwned is mdapi.Merge's liveOwned callback for a field that can carry
+// a default formula: the catalog owns defaultValue, so a stale remainder's
+// never comes back.
+func defaultOwned(p []string) bool { return len(p) == 1 && p[0] == "defaultValue" }
+
 func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FileProperties, scope selection) ([]byte, error) {
 	if isFlowType(p.Type) {
 		return flowContent(ctx, tx, p)
@@ -162,7 +168,14 @@ func generateObject(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, name st
 				vs.Children = append(vs.Children, def)
 				n.Children = append(n.Children, vs)
 			}
-			n = mdapi.Merge(rem, n, nil)
+			if f.DefaultValueFormula != nil {
+				n.Children = append(n.Children, &mdapi.Node{Name: "defaultValue", Text: *f.DefaultValueFormula})
+			}
+			if metadata.DefaultFormulaKind(f.Kind()) {
+				n = mdapi.Merge(rem, n, defaultOwned)
+			} else {
+				n = mdapi.Merge(rem, n, nil)
+			}
 		}
 		live.Children = append(live.Children, n)
 	}

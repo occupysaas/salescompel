@@ -60,6 +60,7 @@ export const connectedBrowserCoverage = [
 export const previewBrowserCoverage = [
   "record sections, related links, dialog focus trap, cancellation, deletion and shared 404",
   "layout forms, field errors and focus, dirty navigation including reuse, cancel, save and beforeunload",
+  "default-value formulas pre-fill a new record, a cleared value saves null and edit never asks for them",
   ...["light", "dark"].flatMap((theme) =>
     ["en_US", "iw"].flatMap((language) =>
       [

@@ -71,6 +71,11 @@ type Field struct {
 	// Formula is set for a live formula field (formula_fields.go).
 	CalculatedFormula *string      `json:"calculatedFormula,omitempty"`
 	Formula           *FormulaSpec `json:"-"`
+	// DefaultValueFormula is the source of a default-value formula (Plan 64).
+	// DefaultReason is why formula.Live keeps it stored and not applied, or
+	// empty when the engine accepts it.
+	DefaultValueFormula *string `json:"defaultValueFormula,omitempty"`
+	DefaultReason       string  `json:"-"`
 }
 
 // Kind is the field's logical type.

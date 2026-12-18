@@ -193,8 +193,9 @@ type liveResult struct {
 // before it raises the revision. One entry per tenant means a full cache
 // drops one tenant's entry, never everyone's.
 type liveEntry struct {
-	key     [sha256.Size]byte
-	results []liveResult
+	key      [sha256.Size]byte
+	results  []liveResult
+	defaults []defaultResult
 }
 
 const liveCacheTenants = 4096
@@ -220,7 +221,11 @@ func liveKey(snap *metadata.Snapshot) [sha256.Size]byte {
 			if f.RelationshipName != nil {
 				rel = *f.RelationshipName
 			}
-			w(f.Name, string(f.Kind()), f.Type, f.Column, rel, strconv.Itoa(f.Scale), strconv.Itoa(f.Precision), strconv.Itoa(len(f.ReferenceTo)), strings.Join(f.ReferenceTo, ","))
+			def := ""
+			if f.DefaultValueFormula != nil {
+				def = "=" + *f.DefaultValueFormula
+			}
+			w(f.Name, string(f.Kind()), f.Type, f.Column, rel, strconv.Itoa(f.Scale), strconv.Itoa(f.Precision), strconv.Itoa(len(f.ReferenceTo)), strings.Join(f.ReferenceTo, ","), def)
 		}
 	}
 	for _, sf := range snap.Stored {
@@ -232,9 +237,10 @@ func liveKey(snap *metadata.Snapshot) [sha256.Size]byte {
 // Live adds every accepted formula definition in snap.Stored to its object.
 // A formula can read another formula field, so a rejected one can take
 // others with it: the pass repeats until nothing changes. The formulas of
-// one object share its limit of 15 relationships (docs/compat D60-08).
+// one object share its limit of 15 relationships (docs/compat D60-08). Live
+// also gives each default-value formula its DefaultReason (defaults.go).
 func Live(snap *metadata.Snapshot) {
-	if !slices.ContainsFunc(snap.Stored, func(sf metadata.StoredField) bool { return sf.Kind == string(fieldtype.Formula) }) {
+	if !slices.ContainsFunc(snap.Stored, func(sf metadata.StoredField) bool { return sf.Kind == string(fieldtype.Formula) }) && !hasDefaults(snap) {
 		return
 	}
 	// A second pass over a catalog that already carries its formula fields
@@ -261,9 +267,11 @@ func Live(snap *metadata.Snapshot) {
 			}
 			snap.Objects[r.object].Fields = append(snap.Objects[r.object].Fields, r.field)
 		}
+		restoreDefaults(snap, entry.defaults, cloned)
 		return
 	}
 	compileLive(snap)
+	defaults := compileDefaults(snap)
 	results := make([]liveResult, len(snap.Stored))
 	for i, sf := range snap.Stored {
 		results[i] = liveResult{live: sf.Live, reason: sf.Reason}
@@ -280,7 +288,7 @@ func Live(snap *metadata.Snapshot) {
 			break
 		}
 	}
-	liveCache.entries[snap.Tenant] = liveEntry{key, results}
+	liveCache.entries[snap.Tenant] = liveEntry{key, results, defaults}
 	liveCache.Unlock()
 }
 

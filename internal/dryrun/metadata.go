@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
 	"salescompel/internal/metadeploy"
 	"salescompel/internal/validation"
 )
@@ -50,6 +51,12 @@ var childElements = map[string]string{
 // ClassifyMetadata classifies the components Check reported and the source
 // code components SplitCode took out of the ZIP.
 func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
+	return ClassifyMetadataIn(nil, r, code, namespace, hasData)
+}
+
+// ClassifyMetadataIn is ClassifyMetadata with the target catalog, so an
+// active flow is compiled against it. A nil catalog defers catalog lookups.
+func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
 	v := MetadataView{rules: map[int]validation.Rule{}, Objects: map[string]FieldSet{}, Computed: map[string]bool{}, Package: map[string]bool{}, StoredObjects: map[string]bool{}}
 	if r.ErrorMessage != "" {
 		v.add(Item{Area: "metadata", Classification: Invalid, Severity: Blocker, Code: "metadata-invalid", Message: r.ErrorMessage})
@@ -88,6 +95,9 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 		v.collect(c)
 		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
 			createdObjects[strings.ToLower(cp.FullName)] = true
+		}
+		if v.flowRuns(snap, c, r.Files) {
+			continue
 		}
 		v.classify(c, hasData)
 		if cp.Type == "AssignmentRules" {
@@ -170,6 +180,9 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 		return
 	}
 	if c.Outcome == metadeploy.OutcomeApplied {
+		if v.storedDefault(c) {
+			return
+		}
 		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: appliedMessage})
 		return
 	}

@@ -11,6 +11,25 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 69 (after-save record-triggered flows, track G) merged on 2026-12-18
+([#160](https://github.com/occupysaas/salescompel/pull/160), closing
+[#117](https://github.com/occupysaas/salescompel/issues/117)). Active after-save
+flows run on every create and update path. Plan 70
+([#118](https://github.com/occupysaas/salescompel/issues/118), claimed) and the
+independent Plans 71, 86 and 87 are now unblocked.
+[Decisions and gaps](../compat/plan-69-after-save-flows.md).
+
+Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
+
+Plan 68 (before-save record-triggered flows, track G) merged on 2026-12-17
+([#157](https://github.com/occupysaas/salescompel/pull/157), closing
+[#116](https://github.com/occupysaas/salescompel/issues/116)). Active fast
+field update flows run before save on every write path. Plan 69
+([#117](https://github.com/occupysaas/salescompel/issues/117)) is now
+unblocked. The roll-up master save gap is
+[#156](https://github.com/occupysaas/salescompel/issues/156).
+[Decisions and gaps](../compat/plan-68-before-save-flows.md).
+
 Plan 65 (order of execution, track G) is implemented and in review on
 `plan-65-order-of-execution` ([#113](https://github.com/occupysaas/salescompel/issues/113)).
 Reference-org observation is pending. [Decisions and gaps](../compat/plan-65-order-of-execution.md).
@@ -78,14 +97,30 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
-Plan 66 (flow storage, versions and activation, independent in track G) is
-implemented on branch `plan-66-flow-storage-activation` and awaits review.
-Flows deploy and retrieve with numbered versions and show their real,
-inactive state in Setup → Flows, `FlowDefinitionView`, `FlowVersionView`
-and the dry run. It frees nothing until it merges: Plan 67
-([#115](https://github.com/occupysaas/salescompel/issues/115)) needs it to
-merge and [#114](https://github.com/occupysaas/salescompel/issues/114) to
-close. [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+Plan 64 (default-value formulas, globals and remaining functions, track F)
+merged on 2026-12-17 ([#154](https://github.com/occupysaas/salescompel/pull/154),
+closing [#112](https://github.com/occupysaas/salescompel/issues/112)).
+Default-value formulas fill omitted fields on create and pre-fill the app's
+new-record form; formulas read `$User`, `$Profile`, `$UserRole`,
+`$Organization` and `$System.OriginDateTime`; and `INCLUDES`, `REGEX`,
+`HYPERLINK`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE` work.
+[Decisions, gaps and deviations](../compat/plan-64-formula-functions-defaults.md).
+
+Plan 67 (flow runtime core, track G) merged on 2026-12-17
+([#153](https://github.com/occupysaas/salescompel/pull/153), closing
+[#115](https://github.com/occupysaas/salescompel/issues/115)). Active
+autolaunched flows run through the actions API. Plans 68
+([#116](https://github.com/occupysaas/salescompel/issues/116)) and 72
+([#120](https://github.com/occupysaas/salescompel/issues/120)) are now
+unblocked. [Decisions, gaps and operator
+guide](../compat/plan-67-flow-runtime.md).
+
+Plan 66 (flow storage, versions and activation, independent in track G)
+merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
+[#114](https://github.com/occupysaas/salescompel/issues/114)). Flows deploy
+and retrieve with numbered versions and show their real state in Setup →
+Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
+[Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
 
 Plan 76 (Lead assignment rules, independent in track H) is implemented on
 branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead
@@ -155,7 +190,7 @@ except for items marked *independent*.
 | D — Data in and out | Plan 35 Metadata subset → Plan 44 Dry-run report → Plan 45 Data load → Plan 46 Reconciliation and export → Plan 83 Delta extraction → Plan 84 Delta load → Plan 85 Cutover rehearsal; Plan 47 Connected extraction (independent) | Metadata API, bundles, import and export |
 | E — Release (maintainer-only) | Plan 48 Security review → Plan 49 Release pipeline → Plan 50 First-run docs | whole repository, release tooling |
 | F — Formulas | Plan 60 Formula engine → Plan 64 Default values, globals and remaining functions; Plans 61 Formula fields, 62 Validation rules and 63 Roll-up summary fields (independent) | `internal/formula`, field reads, write-path validation, roll-ups |
-| G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage and 71 Subflows and actions (independent) | the save pipeline in `internal/records`, `internal/flow` |
+| G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage, 71 Subflows and actions, 86 Flow custom errors and 87 Delete-triggered flows (independent) | the save pipeline in `internal/records`, `internal/flow` |
 | H — Other automation (each item independent) | Plan 72 Screen flows; Plan 73 Workflow Rules; Plan 74 Process Builder; Plan 75 Approval processes; Plan 76 Lead assignment rules; Plan 77 Duplicate and matching rules | varies; see each brief |
 | O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
@@ -217,6 +252,8 @@ except for items marked *independent*.
 | 83 Delta extraction | D | 47 | [brief](plan-83-delta-extraction.md) | [#145](https://github.com/occupysaas/salescompel/issues/145) |
 | 84 Delta load | D | 46, 83 | [brief](plan-84-delta-load.md) | [#146](https://github.com/occupysaas/salescompel/issues/146) |
 | 85 Cutover rehearsal | D | 84 | [brief](plan-85-cutover-rehearsal.md) | [#147](https://github.com/occupysaas/salescompel/issues/147) |
+| 86 Custom Error elements in record-triggered flows | G (independent) | 69 | [brief](plan-86-flow-custom-errors.md) | [#158](https://github.com/occupysaas/salescompel/issues/158) |
+| 87 Delete-triggered flows | G (independent) | 69 | [brief](plan-87-delete-triggered-flows.md) | [#159](https://github.com/occupysaas/salescompel/issues/159) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
@@ -260,7 +297,7 @@ An item is **free** when all of these hold:
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
 Independent items (Plans 31, 51 and 56, every track C, H and O item, Plans
-61, 62, 63, 66 and 71, and Plan 47) ignore the track
+61, 62, 63, 66, 71, 86 and 87, and Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 

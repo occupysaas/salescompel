@@ -51,11 +51,14 @@ type definitionFile struct {
 	SummarizedField    string              `json:"summarizedField"`
 	SummaryOperation   string              `json:"summaryOperation"`
 	SummaryFilterItems []summaryFilterItem `json:"summaryFilterItems"`
+
+	// DefaultFormula is a default-value formula's source (Plan 64).
+	DefaultFormula *string `json:"defaultFormula"`
 }
 
 var schemaFlags = map[string][]string{
 	"object":   {"tenant", "name", "label", "plural-label", "name-type", "display-format", "starting-number"},
-	"field":    {"tenant", "object", "name", "label", "type", "length", "precision", "scale", "visible-lines", "values", "restricted", "default", "required", "reference-to", "delete-behavior", "reparentable", "external-id", "unique", "display-format", "starting-number", "relationship-name", "child-relationship-name", "definition"},
+	"field":    {"tenant", "object", "name", "label", "type", "length", "precision", "scale", "visible-lines", "values", "restricted", "default", "default-formula", "required", "reference-to", "delete-behavior", "reparentable", "external-id", "unique", "display-format", "starting-number", "relationship-name", "child-relationship-name", "definition"},
 	"inspect":  {"tenant"},
 	"currency": {"tenant", "code"},
 	"rollup":   {"tenant", "field"},
@@ -144,6 +147,10 @@ func parseSchemaArgs(kind string, args []string) (schemaRequest, error) {
 			d := *str["default"]
 			f.Default = &d
 		}
+		if seen["default-formula"] {
+			d := *str["default-formula"]
+			f.DefaultFormula = &d
+		}
 		if f.Type == "AutoNumber" {
 			f.StartingNumber = start
 		} else if seen["starting-number"] {
@@ -178,7 +185,7 @@ func parseDefinition(r schemaRequest, object, path string) (schemaRequest, error
 	f := metadata.FieldInput{Object: object, Name: d.Name, Label: d.Label, Type: d.Type, Length: d.Length, Precision: d.Precision, Scale: d.Scale,
 		VisibleLines: d.VisibleLines, Restricted: d.Restricted, Required: d.Required, Reparentable: d.Reparentable, ExternalID: d.ExternalID, Unique: d.Unique, Default: d.Default,
 		ReferenceTo: d.ReferenceTo, DeleteBehavior: d.DeleteBehavior, DisplayFormat: d.DisplayFormat, RelationshipName: d.RelationshipName,
-		ChildRelationshipName: d.ChildRelationshipName}
+		ChildRelationshipName: d.ChildRelationshipName, DefaultFormula: d.DefaultFormula}
 	for _, v := range d.Values {
 		f.Values = append(f.Values, metadata.PicklistValue{Value: v.Value, Label: v.Label, Active: true})
 		if v.Default {

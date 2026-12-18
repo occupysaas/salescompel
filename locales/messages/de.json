@@ -115,6 +115,7 @@
   "field.storedHeading": "In SalesCompel nicht aktiv",
   "field.storedHint": "Aus einer Definition gespeichert, die SalesCompel noch nicht ausführen kann. Diese Felder werden weder angezeigt noch berechnet oder gespeichert.",
   "field.calculating": "Wird berechnet",
+  "field.opensInNewTab": "(öffnet in einem neuen Tab)",
   "field.timeZone": "Datums- und Zeitwerte werden in der Zeitzone Ihres Browsers angezeigt.",
   "field.lookupManual": "Datensatz-ID",
   "field.invalidNumber": "Geben Sie eine Zahl aus Ziffern und optionalem Dezimalpunkt ein.",

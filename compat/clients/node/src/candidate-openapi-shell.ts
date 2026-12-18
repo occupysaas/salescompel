@@ -6,6 +6,7 @@ import { compositeGraphPolicy } from "./candidate-openapi-composite-graph.ts";
 import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
+import { candidateDefaultValueSource } from "./candidate-openapi-default-values.ts";
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
@@ -159,12 +160,15 @@ export function operationPolicy(
     candidateAnalyticsSource(path, id) ||
     candidateValidationRuleSource(path, id) ||
     candidateRollupSource(path, id) ||
+    candidateDefaultValueSource(path, id) ||
     candidateFlowSource(path, id) ||
     candidateAssignmentRuleSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
     if (source !== "candidate") throw 0;
+  } else if (path.startsWith("/services/data/v65.0/actions/custom")) {
+    if (source !== "docs/compat/plan-67-flow-runtime.md") throw 0;
   } else if (
     /^\/services\/data\/v65\.0\/sobjects\/Quote(?:LineItem)?(?:\/describe|\/\{recordId\})?$/.test(
       path,
