@@ -11,6 +11,7 @@ import { validationRuleFlows } from "./candidate-validation-rules-steps.ts";
 import { orderFlows } from "./candidate-order-steps.ts";
 import { rollupFlows } from "./candidate-rollup-steps.ts";
 import { flowFlows } from "./candidate-flow-steps.ts";
+import { assignmentFlows } from "./candidate-assignment-steps.ts";
 import {
   FIXTURE,
   OBJECT,
@@ -265,6 +266,8 @@ export async function metadataFlows(c: GateContext, o: Options) {
   // flows/* (Plan 66) run after the roll-ups.
   await flowFlows(c, o);
   await orderFlows(c, o);
+  // assignment/* (Plan 76) run after the order step.
+  await assignmentFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();

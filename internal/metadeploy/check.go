@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
 )
 
 // Outcome is what a deploy would do with one component.
@@ -35,6 +36,9 @@ type CheckResult struct {
 	// Files are the archive's files by path (Component.FileName), nil when
 	// the archive could not be read. The dry run reads flow files from it.
 	Files map[string][]byte
+	// Catalog is the tenant catalog the dry run read; nil when the caller
+	// gives none. The dry run checks assignment rules against it.
+	Catalog *metadata.Snapshot
 }
 
 // Check validates zip against tenant inside tx, which the caller opened
