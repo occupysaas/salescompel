@@ -91,7 +91,7 @@ func (f fixture) deactivate(user string) {
 func (f fixture) ruleStates() string {
 	f.t.Helper()
 	var out string
-	if err := f.Pool.QueryRow(f.ctx, `select coalesce(string_agg(name||':'||active||':'||declared_active,' ' order by position),'')
+	if err := f.Pool.QueryRow(f.ctx, `select coalesce(string_agg(name||':'||active||':'||declared_active,' ' order by lower(sobject_type),position,name),'')
  from sc_setup.assignment_rules where tenant_id=$1`, f.tenant).Scan(&out); err != nil {
 		f.t.Fatal(err)
 	}
