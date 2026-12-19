@@ -79,8 +79,8 @@ times, each rule firing once. Masters SHALL be locked before the record.
 - **THEN** the save ends with each rule fired at most once (TestWorkflowReevaluation, TestWorkflowReevaluationStops)
 
 #### Scenario: locks
-- **WHEN** two details of one master are saved at once
-- **THEN** both saves finish (TestWorkflowMasterLockOrder)
+- **WHEN** a rule's update can write to a master, or move its roll-up
+- **THEN** the save locks that master before the record (TestWorkflowMasterLockOrder, TestWorkflowDeleteLockOrder)
 
 ### Requirement: Tasks
 <!-- id: workflow-05 -->
@@ -105,7 +105,7 @@ check the criteria and the due time again before it acts, and SHALL act once.
 
 #### Scenario: queue
 - **WHEN** a date moves or the record stops matching
-- **THEN** the item moves or goes (TestWorkflowRetime, TestWorkflowCancelNoLongerMatches, TestWorkflowCancelInactiveOnEdit)
+- **THEN** the item moves or goes (TestWorkflowRetime, TestWorkflowCancelNoLongerMatches, TestWorkflowCancelInactiveOnEdit, TestWorkflowDeleteDropsItems)
 
 #### Scenario: recheck
 - **WHEN** a save that skipped the rules made the record stop matching

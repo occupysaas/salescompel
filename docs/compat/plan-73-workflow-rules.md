@@ -141,7 +141,7 @@ running user of a delayed action (the org has one usable user).
 |---|---|
 | G73-01 | Email alerts don't run until templates exist ([#141](https://github.com/occupysaas/salescompel/issues/141)). Deploy, Setup and the dry run name them. |
 | G73-02 | Outbound messages, flow actions, Knowledge publishing and `WorkflowSend` don't run. |
-| G73-03 | A task for a role or team isn't created. |
+| G73-03 | A task for a role or a team isn't created. Nor is one that could never exist: for the owner of an object without owners, for the account of an object without an account, or related to an object that tasks can't relate to. Deploy, Setup and the dry run list it as an action that doesn't run, and the save skips it. A task for the account of a record whose account is empty is skipped without a notice; not observed. |
 | G73-04 | `notifyAssignee` sends nothing. |
 | G73-05 | No Default Workflow User: delayed actions run as the user whose save queued them, else the user who deployed the rule. |
 | G73-06 | A save that skips the workflow stage and moves a date *earlier* leaves the delayed action at its old time until the next ordinary edit. |
@@ -149,4 +149,32 @@ running user of a delayed action (the org has one usable user).
 | G73-09 | A rule may name its action in another case. Salesforce refuses that (1s). |
 | G73-10 | `1/1/2030, 12:00 AM` is accepted in a date-time criterion; Salesforce refuses the comma (1q). |
 | G73-11 | An update formula of the wrong type (1u) leaves the rule inactive with a Warning. Salesforce refuses the deploy. |
-| G73-07 | Rules don't run on a save made by automation on the same record (G65-11), on data loads or on lead conversion. |
+| G73-07 | Rules don't run on a later save of a record already saved in the same transaction, by automation or by a later Composite subrequest (G65-11, [G69-08](plan-69-after-save-flows.md#gaps)), on data loads or on lead conversion. |
+| G73-12 | A percent field set by a formula that returns 0.25 stores 25 percent. Not observed on the reference org. Plan 64's default formulas do the opposite ([G64-04](plan-64-formula-functions-defaults.md)). |
+| G73-13 | In a partial-success batch, a refused row can fail a good one: when both count in the totals of one master, and a rule of that master refuses a total only the refused row pushed over. Validation rules on a master behave this way too. |
+| G73-14 | A `package.xml` that names single rules or actions limits the deploy to them, but the dry run reports every active rule of the file. |
+| G73-15 | An ordinary edit deletes the pending actions of rules that are switched off (7d). An update made by a delayed action keeps them; not observed. |
+| G73-16 | Of two updates of one field only the one that stands (D73-03a) is worked out, and only it can re-evaluate rules. The names of two actions of one rule are compared byte by byte, so `a` sorts after `Z`. Not observed. |
+| G73-17 | At the end of a save, the masters whose totals changed are saved details first, so that a master of masters is saved once, with their final values. Salesforce's order wasn't observed. |
+| G73-18 | A `Workflow` file of an object that SalesCompel only stored, and didn't create, stays when that object is deleted. |
+
+## Tests
+
+Where to start reading. Database tests need `TEST_DATABASE_URL`,
+`TEST_RECORDS_URL` and `TEST_IDENTITY_URL`.
+
+| Area | Tests |
+|---|---|
+| Deploy, retrieve, delete | `TestWorkflowDeployMerges`, `TestWorkflowDeployHardErrors`, `TestWorkflowDeployPartialRuleWarns`, `TestCheckWorkflowTaskTarget`, `TestWorkflowRoundTrip`, `TestWorkflowDestructiveInUse` (`internal/metadeploy`) |
+| Firing | `TestWorkflowTriggerTypes`, `TestWorkflowCriteria`, `TestWorkflowReparentFires`, `TestWorkflowMasterRollupFires`, `TestWorkflowSkippedPaths`, `TestWorkflowNoFlagNoQuery` (`internal/records`) |
+| Field updates | `TestWorkflowUpdateDerivedFields`, `TestWorkflowUpdateSameField`, `TestWorkflowUpdateSkipsValidation`, `TestWorkflowReevaluationStops`, `TestWorkflowMasterUpdate`, `TestWorkflowMasterLockOrder` (`internal/records`) |
+| Tasks | `TestWorkflowTask`, `TestWorkflowTaskDetailOwner`, `TestWorkflowTaskDueDateAtClockChange`, `TestWorkflowPartialSuccessNoDuplicates` (`internal/records`) |
+| Delayed actions | `TestWorkflowQueue`, `TestWorkflowRetime`, `TestWorkflowCancelNoLongerMatches`, `TestWorkflowDue` (`internal/records`); `TestWorkflowItemRuns`, `TestWorkflowItemRecheckedAtRun`, `TestWorkflowItemRetriesThenFails`, `TestWorkflowItemTwoWorkersRunOnce` (`internal/flow/schedule`) |
+| Every write path | `TestWorkflowREST`, `TestWorkflowCollections`, `TestWorkflowComposite`, `TestWorkflowBulk`, `TestWorkflowLoadSkips` (`internal/platform`) |
+| API and dry run | `TestWorkflowRulesAPI`, `TestWorkflowRulesAccess`, `TestWorkflowItemDelete`, `TestDryRunWorkflowStoredAction` (`internal/platform`); `TestDryRunWorkflow` (`internal/dryrun`) |
+
+The acceptance step `workflow/rule`
+(`compat/clients/node/src/candidate-workflow-steps.ts`, fixture in
+`compat/fixtures/plan-73/acceptance/`) and the Playwright case "workflow rules
+journey en_US" (`web/test/workflow-rules.spec.ts`) run in CI only; this record
+claims no result for them.
