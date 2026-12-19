@@ -19,7 +19,10 @@
       "type": "string",
       "enum": [
         "database",
-        "platform",
+        "platform-1",
+        "platform-2",
+        "platform-3",
+        "platform-4",
         "lab",
         "web",
         "clients",
@@ -29,7 +32,7 @@
     },
     "groups": {
       "type": "array",
-      "maxItems": 7,
+      "maxItems": 10,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -37,7 +40,10 @@
           "group": {
             "enum": [
               "database",
-              "platform",
+              "platform-1",
+              "platform-2",
+              "platform-3",
+              "platform-4",
               "lab",
               "web",
               "clients",
@@ -121,7 +127,10 @@
             "enum": [
               "bindings",
               "database",
-              "platform",
+              "platform-1",
+              "platform-2",
+              "platform-3",
+              "platform-4",
               "lab",
               "web",
               "jsforce",
@@ -276,7 +285,10 @@
             "enum": [
               "bindings",
               "database",
-              "platform",
+              "platform-1",
+              "platform-2",
+              "platform-3",
+              "platform-4",
               "lab",
               "web",
               "jsforce",

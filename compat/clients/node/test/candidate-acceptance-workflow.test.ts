@@ -88,7 +88,7 @@ test("platform matrix comes from the select job", () => {
   });
   assert.equal(
     acceptance["timeout-minutes"],
-    "${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}",
+    "${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}",
   );
   assert.equal(acceptance.services?.postgres.image, "postgres:17");
   const run = acceptance.steps.find((step) => step.run?.includes("--group"))!;

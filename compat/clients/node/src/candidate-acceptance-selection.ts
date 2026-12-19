@@ -1,5 +1,6 @@
 import type { GateID } from "./candidate-acceptance-ids.ts";
 import { databaseCoverageByPackage } from "./candidate-acceptance-database-coverage.ts";
+import { isPlatformGate } from "./candidate-acceptance-platform.ts";
 
 export const platformPackage = "salescompel/internal/platform";
 
@@ -39,7 +40,7 @@ export function selectedCoverage(
   selection: Selection,
 ) {
   const { goPackages, goSkip, playwrightSkip } = selection;
-  if (gate === "database" || gate === "platform") {
+  if (gate === "database" || isPlatformGate(gate)) {
     const omitted = new Set<string>();
     if (gate === "database" && goPackages) {
       for (const [pkg, names] of Object.entries(databaseCoverageByPackage))
@@ -47,7 +48,7 @@ export function selectedCoverage(
           for (const name of names) omitted.add(name);
     }
     if (
-      gate === "platform" &&
+      isPlatformGate(gate) &&
       goPackages &&
       !goPackages.includes(platformPackage)
     )

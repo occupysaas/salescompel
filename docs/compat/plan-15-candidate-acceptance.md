@@ -62,6 +62,10 @@ The harness options are:
 - `scripts/check-candidate-acceptance.sh --group api --out /absolute/new-summary.json`:
   run that group's gates, with bindings and cleanup, and publish a
   `scope: "group"` report. Put `--group` first when using the shell wrapper.
+  `internal/platform` is split over the groups `platform-1` to `platform-4`.
+  A hash of a test's name picks its group, so a new test needs no entry
+  anywhere, and a listed test that reports no result fails its group. Each
+  group prints its slowest tests.
 - `scripts/check-candidate-acceptance.sh --combine --out /absolute/new-summary.json <report…>`:
   combine group reports into one full-scope report without rerunning gates.
 
