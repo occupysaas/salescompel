@@ -40,6 +40,12 @@ func TestWorkflowPredicateValues(t *testing.T) {
 		{fieldtype.Text, "'ab%'::text", "contains", "B%", true},
 		{fieldtype.Picklist, "NULL::text", "equals", "Name, ", true},
 		{fieldtype.Picklist, "''::text", "equals", "", true},
+		{fieldtype.Checkbox, "true::boolean", "equals", "true", true},
+		{fieldtype.Checkbox, "true::boolean", "equals", "false", false},
+		{fieldtype.Checkbox, "true::boolean", "equals", "True", true},
+		{fieldtype.Checkbox, "true::boolean", "equals", "False", false},
+		{fieldtype.Checkbox, "true::boolean", "equals", "1", true},
+		{fieldtype.Checkbox, "true::boolean", "equals", "0", false},
 		{fieldtype.Checkbox, "NULL::boolean", "equals", "", false},
 		{fieldtype.Date, "'2030-01-01'::date", "equals", "1/1/2030", true},
 		{fieldtype.Date, "'2029-12-02'::date", "equals", "LAST 30 DAYS", true},
@@ -55,6 +61,24 @@ func TestWorkflowPredicateValues(t *testing.T) {
 		var got bool
 		if err = db.QueryRow(ctx, "select "+p, args...).Scan(&got); err != nil || got != tc.want {
 			t.Errorf("%+v => %s: %v, %v", tc, p, got, err)
+		}
+	}
+}
+
+func TestCheckWorkflowCriterionRefusals(t *testing.T) {
+	obj := Object{Name: "Opportunity", Fields: []Field{
+		{Name: "Name", Filterable: true, Options: metadata.Options{Kind: fieldtype.Text}},
+		{Name: "Tags", Filterable: true, Options: metadata.Options{Kind: fieldtype.MultiselectPicklist}},
+	}}
+	for _, c := range []assignment.Criterion{
+		{Field: "Account.Name", Operation: "equals", Value: "X"},
+		{Field: "$User.Name", Operation: "equals", Value: "X"},
+		{Field: "Name", Operation: "equals", ValueField: "Name"},
+		{Field: "Name", Operation: "contains"},
+		{Field: "Tags", Operation: "equals", Value: "X"},
+	} {
+		if err := CheckWorkflowCriterion(obj, c); err == nil {
+			t.Errorf("accepted %+v", c)
 		}
 	}
 }

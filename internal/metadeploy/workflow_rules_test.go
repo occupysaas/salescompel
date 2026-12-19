@@ -1,6 +1,7 @@
 package metadeploy
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -38,8 +39,32 @@ func TestWorkflowDeployActivates(t *testing.T) {
 }
 func TestWorkflowDeployMerges(t *testing.T) {
 	f := setup(t)
-	f.expectWorkflow(wfUpdate+wfRule("First", wfRef), 1, "")
-	f.expectWorkflow(wfRule("Second", wfRef), 2, "")
+	inactive := strings.Replace(wfRule("Idle", wfRef), "<active>true", "<active>false", 1)
+	f.expectWorkflow(wfUpdate+wfRule("First", wfTimer(1))+inactive+wfRule("Other", wfRef), 2, "")
+	tag, err := f.Pool.Exec(f.ctx, `insert into sc_flow.scheduled_items
+		(tenant_id,id,kind,definition_id,version_id,path_name,record_id,run_as,due_at)
+		select tenant_id,'queued','workflow',rule_id,'',id,'record','actor',now()
+		from sc_setup.workflow_time_triggers where tenant_id=$1`, f.tenant)
+	if err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	snapshot := func() string {
+		var state string
+		err := f.Pool.QueryRow(f.ctx, `select jsonb_build_array(
+			(select jsonb_agg(jsonb_build_array(name,id,position,active) order by name) from sc_setup.workflow_rules where tenant_id=$1 and name <> 'Other'),
+			(select id from sc_setup.workflow_time_triggers where tenant_id=$1),
+			(select to_jsonb(q) from sc_flow.scheduled_items q where tenant_id=$1 and id='queued')
+		)::text`, f.tenant).Scan(&state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	before := snapshot()
+	f.expectWorkflow(strings.Replace(wfRule("Other", wfRef), "<active>true", "<active>false", 1), 1, "")
+	if after := snapshot(); after != before {
+		t.Fatalf("before %s, after %s", before, after)
+	}
 }
 func TestWorkflowDeployUsesStoredAction(t *testing.T) {
 	f := setup(t)
@@ -122,14 +147,22 @@ func TestCheckWorkflowMissingActions(t *testing.T) {
 func TestWorkflowDeployHardErrors(t *testing.T) {
 	f := setup(t)
 	for _, tc := range []struct{ rule, msg string }{
+		{strings.ReplaceAll(wfUpdate, "NextStep", "ExpectedRevenue"), "Invalid target field for field update."},
+		{strings.ReplaceAll(wfUpdate, "NextStep", "Amount"), "An invalid option has been chosen."},
+		{strings.ReplaceAll(wfRule("R", wfRef), "<formula>TRUE</formula>", ""), "Criteria or formula required on workflow rule"},
+		{strings.ReplaceAll(wfRule("R", wfTimer(1)), "onCreateOnly", "onAllChanges"), "You cannot add time-dependent workflow actions with this option."},
 		{strings.ReplaceAll(wfRule("R", wfRef), "TRUE", "ISNEW()"), "Function ISNEW may not be used in this type of formula"},
 		{wfRule("R", strings.ReplaceAll(wfRef, "Next", "Absent")), "In field: name - no WorkflowFieldUpdate named Opportunity.Absent found"},
 		{wfRule("R", criterionXML("Name", "equals", "x")), "Criteria and formula cannot both be specified on workflow rule"},
 		{strings.ReplaceAll(wfRule("R", wfRef), "<formula>TRUE</formula>", criterionXML("CloseDate", "equals", "2030-01-01")), "Invalid date (Valid date format 12/18/2026)"},
 		{wfRule("R", "<workflowTimeTriggers><offsetFromField>Opportunity.NextStep</offsetFromField></workflowTimeTriggers>"), "Invalid offsetFromField, 'Opportunity.NextStep'"},
 	} {
-		r := f.workflowDeploy(wfUpdate + strings.ReplaceAll(tc.rule, "<active>true", "<active>false"))
-		if r.Success || len(r.Details.ComponentFailures) != 1 || r.Details.ComponentFailures[0].Problem != tc.msg {
+		body := tc.rule
+		if strings.HasPrefix(body, "<rules>") {
+			body = wfUpdate + body
+		}
+		r := f.workflowDeploy(strings.ReplaceAll(body, "<active>true", "<active>false"))
+		if r.Success || len(r.Details.ComponentFailures) != 1 || r.Details.ComponentFailures[0].ProblemType != "Error" || r.Details.ComponentFailures[0].Problem != tc.msg {
 			t.Errorf("%s: %+v", tc.msg, r.Details)
 		}
 	}
@@ -162,6 +195,7 @@ func TestWorkflowUpdateValuesAndTargets(t *testing.T) {
 	snap := setup(t).catalog()
 	obj, _ := snap.Object("Opportunity")
 	obj.Fields = append(obj.Fields, metadata.Field{Name: "Master__c", ReferenceTo: []string{"Account"}, Options: metadata.Options{Kind: fieldtype.MasterDetail}})
+	obj.Fields = append(obj.Fields, metadata.Field{Name: "Tags__c", Updateable: true, Options: metadata.Options{Kind: fieldtype.MultiselectPicklist}})
 	// Expose the synthetic master-detail relationship to both lookups.
 	for i := range snap.Objects {
 		if snap.Objects[i].Name == obj.Name {
@@ -178,13 +212,65 @@ func TestWorkflowUpdateValuesAndTargets(t *testing.T) {
 		{workflow.FieldUpdate{Operation: "Literal", Field: "Amount", Literal: "10"}, "value-invalid"},
 		{workflow.FieldUpdate{Operation: "Literal", Field: "StageName", Literal: "unlisted name"}, ""},
 		{workflow.FieldUpdate{Operation: "Literal", Field: "NextStep", Literal: strings.Repeat("a", 300)}, ""},
+		{workflow.FieldUpdate{Operation: "Formula", Field: "OwnerId", Formula: `"abc"`}, "value-invalid"},
+		{workflow.FieldUpdate{Operation: "Formula", Field: "Tags__c", Formula: `"abc"`}, "value-invalid"},
 		{workflow.FieldUpdate{Operation: "Null", Field: "Name"}, ""},
 		{workflow.FieldUpdate{Operation: "Null", Field: "Name", TargetObject: "Master__c"}, ""},
 		{workflow.FieldUpdate{Operation: "Null", Field: "Name", TargetObject: "AccountId"}, "field-not-updateable"},
 	} {
-		code, _, _ := workflowUpdate(&snap, obj, tc.update, "onCreateOnly")
+		code, _, _ := workflowUpdate(&snap, obj, tc.update)
 		if code != tc.code {
 			t.Errorf("%+v: got %q, want %q", tc.update, code, tc.code)
+		}
+	}
+}
+
+func wfTimer(days int) string {
+	return fmt.Sprintf("<workflowTimeTriggers><timeLength>%d</timeLength><workflowTimeTriggerUnit>Days</workflowTimeTriggerUnit><offsetFromField>Opportunity.CloseDate</offsetFromField>%s</workflowTimeTriggers>", days, wfRef)
+}
+
+func TestWorkflowDeploySignedOffsets(t *testing.T) {
+	for _, days := range []int{-5, 999, -999, 1000, -1000} {
+		t.Run(fmt.Sprint(days), func(t *testing.T) {
+			f := setup(t)
+			body := wfUpdate + wfRule("R", wfTimer(days))
+			if days < -999 || days > 999 {
+				f.expectWorkflow(body, 0, "time-trigger-invalid")
+			} else {
+				f.expectWorkflow(body, 1, "")
+			}
+		})
+	}
+}
+
+func TestWorkflowDeployTaskOffset(t *testing.T) {
+	f := setup(t)
+	task := "<tasks><fullName>A</fullName><assignedToType>owner</assignedToType>%s</tasks>"
+	rule := wfRule("R", "<actions><name>A</name><type>Task</type></actions>")
+	for _, field := range []string{"Opportunity.NextStep", "Opportunity.Absent__c"} {
+		// An action definition can be deployed separately from its rule.
+		for _, refs := range []string{"", rule} {
+			r := f.workflowDeploy(fmt.Sprintf(task, "<offsetFromField>"+field+"</offsetFromField>") + refs)
+			if r.Success || len(r.Details.ComponentFailures) != 1 || r.Details.ComponentFailures[0].ProblemType != "Error" || r.Details.ComponentFailures[0].Problem != "Invalid offsetFromField, '"+field+"'" {
+				t.Errorf("%s: %+v", field, r.Details)
+			}
+		}
+	}
+	f.expectWorkflow(fmt.Sprintf(task, "")+rule, 1, "")
+}
+
+func TestWorkflowDeployPriorValueUpdate(t *testing.T) {
+	update := strings.Replace(wfUpdate, "Literal</operation><literalValue>Done</literalValue>", "Formula</operation><formula>PRIORVALUE(NextStep)</formula>", 1)
+	setup(t).expectWorkflow(update+strings.Replace(wfRule("R", wfRef), "onCreateOnly", "onCreateOrTriggeringUpdate", 1), 1, "")
+}
+
+func TestWorkflowEngineCheckActivation(t *testing.T) {
+	f := setup(t)
+	for _, refs := range []string{"", wfRef} {
+		r := f.check(archive(t, map[string]string{"package.xml": manifestOf("Workflow"), "workflows/Opportunity.workflow": "<Workflow>" + wfUpdate + wfRule("R", refs) + "</Workflow>"}))
+		c := checked(t, r, "Workflow", "Opportunity")
+		if (c.Outcome == OutcomeApplied) != (refs != "") {
+			t.Errorf("actions %q: %+v", refs, c)
 		}
 	}
 }

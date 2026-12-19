@@ -55,7 +55,7 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 	case hasFormula && len(r.Criteria) > 0:
 		reason("", "criteria-unsupported", "Criteria and formula cannot both be specified on workflow rule", true)
 	case hasFormula:
-		msg, refuse := workflowFormula(snap, obj.Name, r.Formula, r.Trigger, formula.TBool)
+		msg, refuse := workflowRuleFormula(snap, obj.Name, r.Formula, r.Trigger)
 		if msg != "" {
 			reason("", "formula-invalid", msg, refuse)
 		}
@@ -71,13 +71,14 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 	}
 	actions := append([]workflow.ActionRef(nil), r.Actions...)
 	for _, t := range r.Timed {
+		offsetError := workflowOffsetError(snap, obj.Name, t.Field)
 		switch {
 		case r.Trigger == "onAllChanges":
 			reason("", "time-trigger-invalid", "You cannot add time-dependent workflow actions with this option.", true)
-		case t.Field != "" && !workflowDateField(snap, obj.Name, t.Field):
-			reason("", "time-trigger-invalid", fmt.Sprintf("Invalid offsetFromField, '%s'", t.Field), true)
-		case t.Offset < 0 || t.Offset > 999 || !(strings.EqualFold(t.Unit, "Hours") || strings.EqualFold(t.Unit, "Days")):
-			reason("", "time-trigger-invalid", "Time trigger requires 0–999 hours or days", false)
+		case offsetError != "":
+			reason("", "time-trigger-invalid", offsetError, true)
+		case t.Offset < -999 || t.Offset > 999 || !(strings.EqualFold(t.Unit, "Hours") || strings.EqualFold(t.Unit, "Days")):
+			reason("", "time-trigger-invalid", "Time trigger requires -999 to 999 hours or days", false)
 		}
 		actions = append(actions, t.Actions...)
 	}
@@ -87,7 +88,7 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 		switch {
 		case a.Type == "FieldUpdate" && set.Updates[a.Name].Name != "":
 			u := set.Updates[a.Name]
-			code, msg, refuse := workflowUpdate(snap, obj, u, r.Trigger)
+			code, msg, refuse := workflowUpdate(snap, obj, u)
 			if code != "" {
 				reason(a.Name, code, msg, refuse)
 				continue
@@ -95,8 +96,8 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 			notify = u.Notify
 		case a.Type == "Task" && set.Tasks[a.Name].Name != "":
 			t := set.Tasks[a.Name]
-			if !workflowDateField(snap, obj.Name, t.OffsetField) {
-				reason(a.Name, "value-invalid", "Invalid task offsetFromField: "+t.OffsetField, false)
+			if msg := workflowOffsetError(snap, obj.Name, t.OffsetField); msg != "" {
+				reason(a.Name, "value-invalid", msg, true)
 				continue
 			}
 			switch strings.ToLower(t.AssignedToType) {
@@ -144,23 +145,33 @@ func workflowField(snap *metadata.Snapshot, obj, ref string) (metadata.Field, er
 	}
 	return snap.Field(obj, name)
 }
-func workflowDateField(snap *metadata.Snapshot, obj, ref string) bool {
+func workflowOffsetError(snap *metadata.Snapshot, obj, ref string) string {
+	if ref == "" {
+		return ""
+	}
 	f, err := workflowField(snap, obj, ref)
-	return err == nil && (f.Kind() == fieldtype.Date || f.Kind() == fieldtype.DateTime)
+	if err != nil || (f.Kind() != fieldtype.Date && f.Kind() != fieldtype.DateTime) {
+		return fmt.Sprintf("Invalid offsetFromField, '%s'", ref)
+	}
+	return ""
 }
 
-func workflowFormula(snap *metadata.Snapshot, obj, src string, trigger workflow.Trigger, typ formula.Type) (string, bool) {
+func workflowRuleFormula(snap *metadata.Snapshot, obj, src string, trigger workflow.Trigger) (string, bool) {
 	if trigger != "onAllChanges" {
 		node, _ := formula.Parse(src)
 		if fn := workflowChangeFunction(node); fn != "" {
 			return "Function " + fn + " may not be used in this type of formula", true
 		}
 	}
+	return workflowFormula(snap, obj, src, formula.TBool), false
+}
+
+func workflowFormula(snap *metadata.Snapshot, obj, src string, typ formula.Type) string {
 	_, p := formula.Compile(snap, obj, src, formula.Options{Type: typ, Context: formula.ContextValidation, Blanks: formula.BlankAsBlank})
 	if len(p) > 0 {
-		return p[0].Message, false
+		return p[0].Message
 	}
-	return "", false
+	return ""
 }
 
 func workflowChangeFunction(node formula.Node) string {
@@ -186,7 +197,7 @@ func workflowChangeFunction(node formula.Node) string {
 	return ""
 }
 
-func workflowUpdate(snap *metadata.Snapshot, obj metadata.Object, u workflow.FieldUpdate, trigger workflow.Trigger) (code, msg string, refuse bool) {
+func workflowUpdate(snap *metadata.Snapshot, obj metadata.Object, u workflow.FieldUpdate) (code, msg string, refuse bool) {
 	invalidTarget := "Invalid target field for field update."
 	target := obj.Name
 	if u.TargetObject != "" && !strings.EqualFold(u.TargetObject, target) {
@@ -215,7 +226,7 @@ func workflowUpdate(snap *metadata.Snapshot, obj metadata.Object, u workflow.Fie
 			}
 		}
 	case "Formula":
-		typ := formula.TText
+		var typ formula.Type
 		switch {
 		case k.Numeric():
 			typ = formula.TNumber
@@ -225,10 +236,14 @@ func workflowUpdate(snap *metadata.Snapshot, obj metadata.Object, u workflow.Fie
 			typ = formula.TDate
 		case k == fieldtype.DateTime:
 			typ = formula.TDateTime
+		case k == fieldtype.Text, k == fieldtype.TextArea, k == fieldtype.LongTextArea, k == fieldtype.Phone, k == fieldtype.Url, k == fieldtype.Email, k == fieldtype.Picklist, k == fieldtype.PersonName:
+			typ = formula.TText
+		default:
+			return "value-invalid", fmt.Sprintf("Formula value does not fit %s", f.Name), false
 		}
-		msg, hard := workflowFormula(snap, obj.Name, u.Formula, trigger, typ)
+		msg := workflowFormula(snap, obj.Name, u.Formula, typ)
 		if msg != "" {
-			return "formula-invalid", msg, hard
+			return "formula-invalid", msg, false
 		}
 		return "", "", false
 	case "Literal":

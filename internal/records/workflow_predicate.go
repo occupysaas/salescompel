@@ -39,6 +39,7 @@ func workflowPredicate(o Object, col string, f Field, c assignment.Criterion, ar
 	}
 	if k == fieldtype.Checkbox {
 		col = "coalesce(" + col + ", false)"
+		c.Value = workflowCheckboxValue(c.Value)
 	}
 	if c.Value == "" {
 		switch op {
@@ -64,6 +65,18 @@ func workflowPredicate(o Object, col string, f Field, c assignment.Criterion, ar
 		return "", nil, err
 	}
 	return fmt.Sprintf("coalesce((%s), %t)", pred, blank), args, nil
+}
+
+// Normalize workflow checkbox aliases before using the shared filter builder.
+func workflowCheckboxValue(value string) string {
+	switch value {
+	case "True", "1":
+		return "true"
+	case "False", "0":
+		return "false"
+	default:
+		return value
+	}
 }
 
 func workflowDatePredicate(col string, k fieldtype.Kind, c assignment.Criterion, args []any, now time.Time, loc *time.Location) (string, []any, error) {

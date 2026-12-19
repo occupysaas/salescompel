@@ -35,6 +35,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		included[r.Name] = true
 	}
 	active := map[string]bool{}
+	storedInactive := false
 	var msgs []mdapi.DeployMessage
 	for _, r := range set.Rules {
 		declared := included[r.Name]
@@ -51,6 +52,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			}
 			active[r.Name] = report.Runs
 			if !report.Runs {
+				storedInactive = true
 				msgs = append(msgs, warning(c, fmt.Sprintf("Workflow rule %s was stored inactive: %s", r.Name, workflowReasons(report.Reasons))))
 			}
 		}
@@ -61,12 +63,19 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	// An action can be deployed ahead of the first rule that uses it.
 	// Salesforce rejects invalid targets and currency literals on that deploy too.
 	for _, name := range slices.Sorted(maps.Keys(file.Updates)) {
-		_, msg, hard := workflowUpdate(&s.Snapshot, obj, file.Updates[name], "onAllChanges")
+		_, msg, hard := workflowUpdate(&s.Snapshot, obj, file.Updates[name])
 		if hard {
 			return failure(c, msg)
 		}
 	}
-	if len(msgs) > 0 {
+	for _, name := range slices.Sorted(maps.Keys(file.Tasks)) {
+		if msg := workflowOffsetError(&s.Snapshot, obj.Name, file.Tasks[name].OffsetField); msg != "" {
+			return failure(c, msg)
+		}
+	}
+	if storedInactive {
+		msgs = append(info(c), msgs...)
+	} else if len(msgs) > 0 {
 		msgs = append([]mdapi.DeployMessage{message(c)}, msgs...)
 	}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
