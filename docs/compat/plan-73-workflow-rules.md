@@ -108,6 +108,10 @@ All read 2026-12-18.
 - 7c. Moving the date moves the item. Deleting the record deletes it.
 - 7d. After the rule is deactivated, editing the record deletes its item; an
   untouched record keeps it.
+- 7e. Due items run in batches on the hour: those due between 02:48 and 02:50
+  UTC ran at 02:59:59, and past or due ones queued at 01:49 ran at 01:59:59.
+- 7f. The untouched record's item ran although its rule had been off for an
+  hour. The items cancelled in 7b and 7d never ran.
 
 Not observed: what after-save flows see (S1 puts them later), master field
 updates (the org allows no custom object, and so no master-detail), and the
@@ -128,7 +132,8 @@ running user of a delayed action (the org has one usable user).
   with the field's own error, and the rule isn't named (4c).
 - **D73-04a (confirms D73-04).** 3a to 3c.
 - **D73-05a (confirms D73-05)**, with the reminder set (6a).
-- **D73-07a (confirms D73-07).** 7a to 7d.
+- **D73-07a (confirms D73-07).** 7a to 7f. SalesCompel's worker runs an item
+  when it is due, up to an hour earlier than Salesforce's batches (7e).
 
 ## Gaps
 
