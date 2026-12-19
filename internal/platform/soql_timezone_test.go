@@ -85,3 +85,28 @@ func TestDayOnlyTimezoneIndependent(t *testing.T) {
 		}
 	}
 }
+
+// A Date field is a calendar day: a date function on it must not shift with
+// the PostgreSQL session time zone, while a DateTime field keeps its UTC base.
+func TestDateFunctionOnDateFieldTimezoneIndependent(t *testing.T) {
+	f := newTypedFixture(t)
+	s, p := f.s, f.p
+	ctx := context.Background()
+	for _, in := range []map[string]any{
+		{"Txt__c": "March", "Day__c": "2026-03-01"},
+		{"Txt__c": "April", "Day__c": "2026-04-01"},
+	} {
+		if _, err := s.Create(ctx, p, "Item__c", in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixed := time.Date(2026, 3, 9, 12, 0, 0, 0, time.UTC)
+	// West of UTC, midnight UTC on the first of a month is the last day of
+	// the previous month as a timestamptz.
+	for _, zone := range []string{"UTC", "Pacific/Kiritimati", "America/Los_Angeles"} {
+		res := runInTimezone(t, f, "SELECT Txt__c FROM Item__c WHERE CALENDAR_MONTH(Day__c) = 3", zone, fixed)
+		if res.TotalSize != 1 || res.Records[0]["Txt__c"] != "March" {
+			t.Fatalf("%s CALENDAR_MONTH(Date) = %#v", zone, res.Records)
+		}
+	}
+}

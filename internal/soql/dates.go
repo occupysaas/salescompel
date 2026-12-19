@@ -70,7 +70,22 @@ func addYears(t time.Time, n int) time.Time { return addMonths(t, 12*n) }
 // dateFuncSQL renders a documented date function in UTC. Fiscal periods are
 // calendar periods until Plan 33. spec: soql-04, soql-05
 func dateFuncSQL(fn, col string) string {
-	at := col + ` AT TIME ZONE 'UTC'`
+	return dateFuncExpr(fn, col, col+` AT TIME ZONE 'UTC'`)
+}
+
+// dateFuncSQLDate renders a date function on a Date value. A Date is already
+// a calendar day, so it must not round-trip through a timestamptz: the session
+// TimeZone would shift its day, month or year.
+func dateFuncSQLDate(fn, col string) string {
+	if fn == "DAY_ONLY" {
+		return col
+	}
+	return dateFuncExpr(fn, col, col)
+}
+
+// dateFuncExpr renders fn over at, the expression it reads, keeping col as
+// the fallback for a name that is not a documented date function.
+func dateFuncExpr(fn, col, at string) string {
 	switch fn {
 	case "DAY_ONLY":
 		return "(" + at + ")::date"
