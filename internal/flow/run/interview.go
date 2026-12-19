@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
 )
 
 type interview struct {
+	screenState          *State
 	element, elementKind string
 	index                int
 	next, guid           string
@@ -79,7 +81,12 @@ func (r *runner) global(i *interview, name string) value.Value {
 	switch name {
 	case "$Flow.CurrentDate":
 		return value.Date(r.now.UTC().Format(time.DateOnly))
-	case "$Flow.CurrentDateTime", "$Flow.InterviewStartTime":
+	case "$Flow.InterviewStartTime":
+		if v, ok := i.values[name]; ok {
+			return v
+		}
+		fallthrough
+	case "$Flow.CurrentDateTime":
 		return value.DateTime(r.now)
 	case "$Flow.InterviewGuid":
 		return value.Text(i.guid)
@@ -100,7 +107,8 @@ func (r *runner) defaults() {
 	}
 	eval := r.evaluate(members)
 	for _, name := range slices.Sorted(maps.Keys(r.g.Resources)) {
-		if r.g.Resources[name].Default == nil {
+		res := r.g.Resources[name]
+		if res.Default == nil || res.Kind == flow.ChoiceResource || res.Kind == flow.ScreenInput {
 			continue
 		}
 		for j, v := range eval.ref(name) {

@@ -138,6 +138,14 @@ func (e *evaluation) ref(name string) []value.Value {
 				e.members[j].fail("UNKNOWN_EXCEPTION", err.Error())
 			}
 		}
+	case res.Kind == flow.ScreenInput:
+		for j, i := range e.members {
+			v, ok := i.values[res.Name]
+			if !ok {
+				v = value.Null(res.Type)
+			}
+			out[j] = v
+		}
 	case res.Formula != nil:
 		out = e.formula(res)
 	case res.Kind == flow.TextTemplate:
