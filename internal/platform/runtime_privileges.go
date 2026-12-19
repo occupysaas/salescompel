@@ -37,6 +37,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	// Metadata writes run in the owner worker. The runtime can enqueue jobs.
 	metadataRead := map[string]bool{"metadata_jobs": true, "metadata_components": true, "metadata_remainders": false, "record_types": true, "record_type_visibilities": true, "rollup_jobs": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
+	// Plan 81: forecast types, quotas and manager adjustments.
+	setupTables["forecasting_types"], setupTables["forecasting_quotas"], setupTables["forecasting_adjustments"] = true, true, true
 	for rows.Next() {
 		var schema, table string
 		var rls, force, closed, invoker bool
@@ -71,6 +73,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		// caller so the settings table's RLS applies.
 		// The Plan 34 share views likewise run as the caller.
 		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares" || table == "opportunity_shares")
+		// Plan 81: periods and the calculated forecast items, as views.
+		organization = organization || schema == "sc_setup" && (table == "periods" || table == "forecasting_items")
 		if organization && !invoker {
 			return false, nil
 		}

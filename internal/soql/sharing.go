@@ -82,6 +82,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if metadata.IsForecastObject(obj.Name) {
+		return s.forecastObject(alias, obj)
+	}
 	activity := metadata.IsActivityObject(obj.Name) || obj.Name == "Note"
 	if activity || metadata.IsFileObject(obj.Name) || metadata.IsEmailObject(obj.Name) {
 		if s.p.Perms.Bypass(obj.Name, level != LevelRead) {
@@ -196,6 +199,29 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 		"EXISTS(SELECT 1 FROM sc_sharing.owner_rules ru JOIN sc_sharing.user_groups src ON src.tenant_id=ru.tenant_id AND src.group_id=ru.source_group_id AND src.user_id="+alias+".owner_id"+
 			" WHERE ru.tenant_id="+alias+".tenant_id AND ru.object_id=$"+itoa(s.addArg(obj.ID))+" AND ru.access_level IN "+levels(level)+" AND ru.target_group_id IN "+s.principals(alias)+")")
 	return out
+}
+
+// forecastObject limits the forecast objects to the user's part of the role
+// hierarchy (Plan 81, D81-07): items and quotas of the user and of everyone
+// in a role below, and the adjustments made to those below. View All Data and
+// Modify All Data read everything. Periods and forecast types are not
+// limited.
+func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
+	if sys := s.p.Perms.System(); sys.ViewAllData || sys.ModifyAllData {
+		return ""
+	}
+	mine := func(col string) string { return alias + "." + col + " IN " + s.principals(alias) }
+	switch strings.ToLower(obj.Name) {
+	case "period", "forecastingtype":
+		return ""
+	case "forecastingitem":
+		return mine("owner_id")
+	case "forecastingquota":
+		return mine("quota_owner_id")
+	case "forecastingadjustment":
+		return "(" + mine("forecast_owner_id") + " AND " + alias + ".forecast_owner_id<>" + s.userParam() + ")"
+	}
+	return "FALSE"
 }
 
 // parent admits alias when its parent row (column col of alias) is

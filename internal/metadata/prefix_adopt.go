@@ -17,6 +17,8 @@ var SalesforcePrefixes = map[string]string{
 	"Task": "00T", "Event": "00U", "Note": "002", "EmailMessage": "02s", "EmailMessageRelation": "0CZ",
 	"Quote": "0Q0", "QuoteLineItem": "0QL",
 	"Organization": "00D", "User": "005", "Profile": "00e", "UserRole": "00E", "Group": "00G",
+	// Plan 81, assumed (G81-02): no org was available to read the prefixes from.
+	"Period": "026", "ForecastingType": "0Db", "ForecastingQuota": "0J9", "ForecastingAdjustment": "0Ja", "ForecastingItem": "0Dc",
 	"GroupMember": "011", "PermissionSet": "0PS", "PermissionSetAssignment": "0Pa",
 	"ObjectPermissions": "110", "FieldPermissions": "01k",
 	"AccountShare": "00r", "OpportunityShare": "00t", "ContactShare": "03s",

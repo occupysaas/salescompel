@@ -247,7 +247,7 @@ func defaultValues(ctx context.Context, db database, p Principal, object string)
 	if metadata.IsSetupObject(o.Name) {
 		// Setup objects get no default; the answer still follows the gate a
 		// create there passes (setupWrite, D33-08; share objects have none).
-		if !metadata.IsShareObject(o.Name) && !setupWriteAllowed(p) {
+		if !metadata.IsShareObject(o.Name) && !metadata.IsForecastAdjustment(o.Name) && !setupWriteAllowed(p) {
 			return nil, errInsufficientAccess
 		}
 		return out, nil

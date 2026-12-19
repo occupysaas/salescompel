@@ -43,6 +43,10 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
 	}
+	if metadata.IsForecastAdjustment(object) {
+		// Managers adjust the forecasts below them: no setup gate (D81-08).
+		return forecastAdjustmentWrite(setupWriter{ctx: ctx, db: db, p: p}, op, id, data)
+	}
 	if !setupWriteAllowed(p) {
 		return "", errInsufficientAccess // D33-08
 	}
@@ -68,6 +72,8 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 	}
 	switch object {
+	case "ForecastingType", "ForecastingQuota":
+		id, err = w.forecastWrite(op, object, id, data)
 	case "User":
 		if _, err = w.reference(data, "UserRoleId", "UserRole"); err != nil {
 			return "", err
