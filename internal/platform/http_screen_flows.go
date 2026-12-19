@@ -17,7 +17,7 @@ import (
 // Only this projection reaches a runner, including on a stale revision.
 func screenRunView(r interviews.Run) map[string]any {
 	return map[string]any{"id": r.ID, "revision": r.Revision, "flowLabel": r.FlowLabel, "recordId": r.RecordID,
-		"status": r.Status, "changed": r.Changed, "screen": r.Screen, "pausedText": r.PausedText}
+		"status": r.Status, "changed": r.Changed, "resumed": r.Resumed, "screen": r.Screen, "pausedText": r.PausedText}
 }
 
 func screenFlowError(w http.ResponseWriter, err error) {

@@ -54,7 +54,7 @@ func TestScreenFlowHTTPJourney(t *testing.T) {
 			t.Fatal(action, r)
 		}
 	}
-	if r["screen"].(map[string]any)["name"] != "S1" || r["recordId"] != f.account || r["changed"] != false {
+	if r["screen"].(map[string]any)["name"] != "S1" || r["recordId"] != f.account || r["changed"] != false || r["resumed"] != false {
 		t.Fatal(r)
 	}
 	bad := lvRequest(t, f, "POST", path+"/next", map[string]any{"revision": r["revision"], "answers": map[string]any{"Num": 12, "Check": false}}, 400).(map[string]any)
@@ -71,7 +71,7 @@ func TestScreenFlowHTTPJourney(t *testing.T) {
 	step("previous", "S1", nil)
 	step("next", "S2", a)
 	step("pause", "", nil)
-	if r["status"] != "paused" || r["screen"] != nil || !strings.Contains(stringJSON(r["pausedText"]), "P72 paused text") {
+	if r["status"] != "paused" || r["resumed"] != false || r["screen"] != nil || !strings.Contains(stringJSON(r["pausedText"]), "P72 paused text") {
 		t.Fatal(r)
 	}
 	expectFlowResponse(t, f, "GET", path, "", 200, r)
@@ -84,9 +84,15 @@ func TestScreenFlowHTTPJourney(t *testing.T) {
 		t.Fatal(row)
 	}
 	step("resume", "S2", nil)
+	if r["resumed"] != true {
+		t.Fatal(r)
+	}
+	expectFlowResponse(t, f, "GET", path, "", 200, r)
+	row["revision"] = r["revision"]
+	expectFlowResponse(t, f, "GET", savedRuns+"?status=paused", "", 200, map[string]any{"runs": list})
 	step("next", "S3", nil)
 	step("next", "", nil)
-	if r["status"] != "finished" || r["screen"] != nil {
+	if r["status"] != "finished" || r["resumed"] != false || r["screen"] != nil {
 		t.Fatal(r)
 	}
 	lvRequest(t, f, "GET", path, nil, 404)
@@ -117,15 +123,15 @@ func TestScreenFlowHTTPFailure(t *testing.T) {
 	r := startHTTPProbe(t, f, nil)
 	path := savedRuns + "/" + r["id"].(string)
 	out := lvRequest(t, f, "POST", path+"/next", map[string]any{"revision": r["revision"], "answers": map[string]any{"Txt": "private answer", "Check": false}}, 200).(map[string]any)
-	if out["status"] != "failed" || out["screen"] != nil || out["pausedText"] != nil {
+	if out["status"] != "failed" || out["resumed"] != false || out["screen"] != nil || out["pausedText"] != nil {
 		t.Fatal(out)
 	}
-	for _, key := range strings.Fields("id revision status flowLabel recordId changed screen pausedText") {
+	for _, key := range strings.Fields("id revision status flowLabel recordId changed resumed screen pausedText") {
 		if _, ok := out[key]; !ok {
 			t.Fatal("missing", key, out)
 		}
 	}
-	if len(out) != 8 {
+	if len(out) != 9 {
 		t.Fatal(out)
 	}
 	items := lvRequest(t, f, "GET", flowFailuresPath, nil, 200).(map[string]any)["items"].([]any)
@@ -252,6 +258,59 @@ func TestScreenFlowHTTPLookup(t *testing.T) {
 	}
 	lvRequest(t, owner, "GET", path+"/lookup?field=Look", nil, 404)
 	lvRequest(t, owner, "DELETE", path, nil, 204)
+}
+
+func TestScreenFlowHTTPUnselectedLookup(t *testing.T) {
+	f := newReadFixture(t)
+	v2 := screenProbeFile(t, "v2")
+	lookup, _, _ := strings.Cut(v2[strings.Index(v2, "<fields><name>Look</name>"):], "</fields>")
+	lookup = strings.Replace(lookup, "<isRequired>true", "<isRequired>false", 1)
+	xml := strings.Replace(screenProbeFile(t, "v1"), "<fields><name>Second", lookup+"</fields><fields><name>Second", 1)
+	seedAction(t, f, "Probe", xml, true)
+	r := startHTTPProbe(t, f, nil)
+	path := savedRuns + "/" + r["id"].(string)
+	step := func(action string, answers map[string]any, status int) map[string]any {
+		t.Helper()
+		reply := lvRequest(t, f, "POST", path+"/"+action, map[string]any{"revision": r["revision"], "answers": answers}, status).(map[string]any)
+		if status == 200 {
+			r = reply
+		}
+		return reply
+	}
+	lookupField := func() map[string]any {
+		t.Helper()
+		for _, field := range r["screen"].(map[string]any)["fields"].([]any) {
+			if v := field.(map[string]any); v["name"] == "Look" {
+				return v
+			}
+		}
+		t.Fatal("missing lookup", r)
+		return nil
+	}
+	first := map[string]any{"Txt": "Account", "Check": false}
+	typed := map[string]any{"Look": "unselected text"}
+	step("next", first, 200)
+	for _, action := range []string{"pause", "previous"} {
+		step("pause", map[string]any{"Look": f.account}, 200)
+		step("resume", nil, 200)
+		if look := lookupField(); look["value"] != f.account || look["valueLabel"] == "" {
+			t.Fatal("missing selected record", look)
+		}
+		bad := step("next", typed, 400)
+		want := []any{map[string]any{"code": "NO_RECORD", "field": "Look", "message": ""}}
+		if bad["errorCode"] != "INVALID_ANSWERS" || !reflect.DeepEqual(bad["fields"], want) {
+			t.Fatal(bad)
+		}
+		step(action, typed, 200)
+		if action == "pause" {
+			step("resume", nil, 200)
+		} else {
+			step("next", first, 200)
+		}
+		if look := lookupField(); look["value"] != nil || look["valueLabel"] != "" {
+			t.Fatal(action, look)
+		}
+	}
 }
 
 func TestScreenFlowNotAnAction(t *testing.T) {

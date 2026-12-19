@@ -153,6 +153,9 @@ func Resume(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string
 	if err != nil || done != nil {
 		return orZero(done), err
 	}
+	if s.row.resumed && s.row.status == "running" {
+		return s.present()
+	}
 	if s.row.status != "paused" {
 		return Run{}, contract.Invalid("INVALID_INPUT", "The screen flow run isn't paused.")
 	}

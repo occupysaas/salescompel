@@ -46,9 +46,10 @@ type Run struct {
 	Status                                string
 	FlowName, FlowLabel, RecordID, Reason string
 	CreatedAt, UpdatedAt                  time.Time
-	ExpiresAt                             *time.Time // paused only
+	ExpiresAt                             *time.Time // set for runs in the paused list
 	Screen                                *run.ScreenView
 	PausedText                            []richtext.Node
+	Resumed                               bool // running after a resume
 	Changed                               bool // a step after the start has run
 }
 
@@ -98,8 +99,8 @@ func scanRow(r pgx.Row) (row, error) {
 
 func (x row) run() Run {
 	r := Run{ID: x.id, Revision: x.revision, Status: x.status, FlowName: x.flowName, FlowLabel: x.flowLabel,
-		RecordID: x.recordID, CreatedAt: x.created, UpdatedAt: x.updated, Changed: x.stepped}
-	if x.status == "paused" {
+		RecordID: x.recordID, CreatedAt: x.created, UpdatedAt: x.updated, Changed: x.stepped, Resumed: x.status == "running" && x.resumed}
+	if x.status == "paused" || r.Resumed {
 		r.Reason = x.reason
 		expires := x.updated.Add(pausedTTL)
 		r.ExpiresAt = &expires
@@ -193,9 +194,9 @@ func (s *session) end(status string) (Run, error) {
 	if err := s.delete(); err != nil {
 		return Run{}, err
 	}
-	r := s.row.run()
-	r.Status, r.Revision, r.Reason, r.ExpiresAt = status, s.row.revision+1, "", nil
-	return r, nil
+	s.row.status = status
+	s.row.revision++
+	return s.row.run(), nil
 }
 
 func (s *session) delete() error {
@@ -336,11 +337,11 @@ func Get(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string) (
 	return s.present()
 }
 
-// Paused lists the caller's paused runs, newest first. It reads no flow, so a
+// Paused lists the caller's paused and resumed runs, newest first. It reads no flow, so a
 // run whose flow is gone is listed and can be deleted.
 func Paused(ctx context.Context, tx pgx.Tx, c Caller) ([]Run, error) {
 	list := strings.Replace(selectRow, "coalesce(v.content,''::bytea)", "''::bytea", 1) // the list needs no flow
-	rows, err := tx.Query(ctx, list+`i.status='paused' ORDER BY i.updated_at DESC,i.id DESC`, c.Tenant, c.User)
+	rows, err := tx.Query(ctx, list+`(i.status='paused' OR (i.status='running' AND i.resumed)) ORDER BY i.updated_at DESC,i.id DESC`, c.Tenant, c.User)
 	if err != nil {
 		return nil, err
 	}

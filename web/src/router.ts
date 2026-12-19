@@ -1,3 +1,4 @@
+import FlowRun from './flows/FlowRun.vue';
 import LeadConvert from './records/LeadConvert.vue';
 import DashboardView from './analytics/DashboardView.vue';
 import DashboardEditor from './analytics/DashboardEditor.vue';
@@ -43,7 +44,7 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
+    ...appRoutes({ flowRun: FlowRun, analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
       leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, workflowRules: WorkflowRules, workflowRuleDetail: WorkflowRuleDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.

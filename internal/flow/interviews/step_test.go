@@ -3,8 +3,10 @@ package interviews
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/flow"
@@ -130,6 +132,11 @@ func TestScreenStepUsesCurrentAccess(t *testing.T) {
 func TestScreenPauseResume(t *testing.T) {
 	f := setup(t)
 	r := f.do(start("one"))
+	if list := f.paused(); len(list) != 0 {
+		t.Fatal("never-paused run listed", list)
+	}
+	_, err := f.request(resume(r))
+	invalid(t, err)
 	p := f.do(pause(r))
 	if p.Status != "paused" || p.Reason != "draft" || p.Revision != r.Revision+1 || p.Screen != nil || p.ExpiresAt == nil ||
 		!p.ExpiresAt.Equal(f.c.Now.AddDate(0, 0, 90)) || len(p.PausedText) == 0 || p.PausedText[0].Text != "P72 paused text" {
@@ -146,26 +153,41 @@ func TestScreenPauseResume(t *testing.T) {
 		}
 	}
 	back := f.do(resume(p))
-	if back.Status != "running" || back.Revision != p.Revision+1 || back.Screen.Name != "S1" || len(f.paused()) != 0 {
+	if back.Status != "running" || back.Revision != p.Revision+1 || back.Screen.Name != "S1" {
 		t.Fatalf("%+v", back)
 	}
-	for _, field := range back.Screen.Fields {
-		if field.Name == "Num" && fmt.Sprint(field.Value) != "12" {
-			t.Fatalf("the invalid number didn't come back: %+v", field)
+	list := f.paused()
+	if len(list) != 1 || list[0].ID != r.ID || list[0].Revision != back.Revision || list[0].Reason != "draft" ||
+		list[0].ExpiresAt == nil || !list[0].ExpiresAt.Equal(back.UpdatedAt.Add(pausedTTL)) {
+		t.Fatal("resumed run missing from saved list", list)
+	}
+	owner := f.c.User
+	f.otherUser()
+	if list := f.paused(); len(list) != 0 {
+		t.Fatal("another user's resumed run listed", list)
+	}
+	f.c.User = owner
+	f.c.Now = f.c.Now.Add(time.Hour)
+	saved := f.do(get(back))
+	again := f.do(resume(list[0]))
+	if !reflect.DeepEqual(again, saved) {
+		t.Fatalf("second resume changed the saved run: %+v", again)
+	}
+	var number any
+	for _, field := range again.Screen.Fields {
+		if field.Name == "Num" {
+			number = field.Value
 		}
 	}
-	if _, err := f.request(resume(back)); err != nil {
-		invalid(t, err)
-	} else {
-		t.Fatal("resumed a running run")
+	if fmt.Sprint(number) != "12" {
+		t.Fatalf("saved Num = %v, want 12", number)
 	}
-	// The run is still saved after Resume, and pausing again works.
-	again := f.do(get(back))
-	if again.Status != "running" {
-		t.Fatal(again)
+	var stale *StaleError
+	if _, err := f.request(resume(p)); !errors.As(err, &stale) || stale.Current.Revision != again.Revision {
+		t.Fatal("old Resume revision:", err)
 	}
 	long := strings.Repeat("x", 256)
-	_, err := f.request(func(q request) (Run, error) {
+	_, err = f.request(func(q request) (Run, error) {
 		return Pause(q.ctx, q.rtx, q.tx, q.c, again.ID, again.Revision, nil, long)
 	})
 	invalid(t, err)
@@ -178,8 +200,14 @@ func TestScreenPauseResume(t *testing.T) {
 	}
 	_, err = f.request(pause(third))
 	invalid(t, err)
-	if len(f.paused()) != 0 {
-		t.Fatal("a refused pause paused the run")
+	if list := f.paused(); len(list) != 1 || list[0].Status != "running" || list[0].Revision != third.Revision {
+		t.Fatal("refused pause changed the saved run", list)
+	}
+	finished := f.do(func(q request) (Run, error) {
+		return Next(q.ctx, q.rtx, q.tx, q.c, third.ID, third.Revision, nil)
+	})
+	if finished.Status != "finished" || len(f.paused()) != 0 {
+		t.Fatal("finishing should remove the saved run", finished)
 	}
 }
 

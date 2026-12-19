@@ -31,6 +31,7 @@ function objectOf(r: RouteLike): string {
   return decodeURIComponent(r.path.split('/')[2] ?? '');
 }
 export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
+  if (/^\/flow(?:-run)?\//.test(to.path)) return { page: '/' };
   if (to.path.startsWith('/analytics/dashboards')) return { page: '/analytics/dashboards' };
   if (to.path.startsWith('/analytics/')) return { page: '/analytics/reports' };
   if (to.path.startsWith('/setup/flows/')) return { page: '/setup/flows' };
@@ -54,7 +55,8 @@ export const closeTarget = (top: RouteLike, layers: Layers): string =>
 export const keepsNavigationFocus = (to: RouteLike, from: RouteLike): boolean =>
   (isModal(from) && !isModal(to)) || (!isModal(to) && !isModal(from) && to.path === from.path);
 export const shouldNotifyClosed = (to: RouteLike, from: RouteLike): boolean =>
-  isModal(from) && (!isModal(to) || from.meta.kind === 'form');
+  isModal(from) && (!isModal(to) || from.meta.kind === 'form') &&
+  !(from.path.startsWith('/flow/') && to.path.startsWith('/flow-run/'));
 const appPath = (value: unknown): value is string => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
 export function readSavedLayers(state: unknown): Layers | null {
   const saved = (state as { scLayers?: unknown } | null)?.scLayers as { page?: unknown; detail?: unknown } | null | undefined;

@@ -2878,7 +2878,7 @@ paths:
     get:
       operationId: candidateScreenFlowsPaused
       x-source: candidate
-      description: Lists the signed-in user’s paused runs, newest first.
+      description: Lists the signed-in user’s paused runs and running runs they have resumed, newest first.
       parameters:
       - name: status
         in: query
@@ -3101,7 +3101,7 @@ paths:
     post:
       operationId: candidateScreenFlowsResume
       x-source: candidate
-      description: Reopens this user’s paused screen.
+      description: Reopens this user’s paused screen. For an already resumed run at the current revision, returns the current screen without changing the run.
       parameters:
       - name: id
         in: path
@@ -14009,7 +14009,7 @@ components:
     CandidateScreenRun:
       type: object
       additionalProperties: false
-      required: [id, revision, status, flowLabel, recordId, changed, screen, pausedText]
+      required: [id, revision, status, flowLabel, recordId, changed, resumed, screen, pausedText]
       properties:
         id: {type: string}
         revision: {type: integer}
@@ -14017,6 +14017,7 @@ components:
         flowLabel: {type: string}
         recordId: {type: string}
         changed: {type: boolean}
+        resumed: {type: boolean, description: True only while the run is running after a resume.}
         screen: {$ref: '#/components/schemas/CandidateScreenView'}
         pausedText: {type: [array, "null"], items: {$ref: '#/components/schemas/CandidateScreenTextNode'}}
     CandidateScreenView:
