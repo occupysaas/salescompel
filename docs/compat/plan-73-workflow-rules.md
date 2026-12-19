@@ -142,4 +142,6 @@ running user of a delayed action (the org has one usable user).
 | G73-06 | A save that skips the workflow stage and moves a date *earlier* leaves the delayed action at its old time until the next ordinary edit. |
 | G73-08 | Criteria dates are read as month/day/year, the form the (US) reference org takes. An export from an org with another locale may hold day/month/year; `2/1/2030` is then read wrongly, and `31/1/2030` is refused. |
 | G73-09 | A rule may name its action in another case. Salesforce refuses that (1s). |
+| G73-10 | `1/1/2030, 12:00 AM` is accepted in a date-time criterion; Salesforce refuses the comma (1q). |
+| G73-11 | An update formula of the wrong type (1u) leaves the rule inactive with a Warning. Salesforce refuses the deploy. |
 | G73-07 | Rules don't run on a save made by automation on the same record (G65-11), on data loads or on lead conversion. |
