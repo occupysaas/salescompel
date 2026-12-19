@@ -20,6 +20,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	switch c.Type {
 	case "Flow", "FlowDefinition":
 		return destructiveFlow(ctx, s, c)
+	case "EmailTemplate", "EmailFolder", "EmailTemplateFolder":
+		if m, step, ok := destructiveEmail(ctx, s, c); ok {
+			return m, step
+		}
 	case "AssignmentRules":
 		if m, step, ok := destructiveAssignment(ctx, s, c); ok {
 			return m, step

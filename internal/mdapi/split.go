@@ -28,11 +28,15 @@ func Split(a *Archive) ([]Component, []DeployMessage) {
 }
 
 func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
-	var out []Component
-	var msgs []DeployMessage
-	for _, file := range slices.Sorted(maps.Keys(a.Files)) {
+	names := slices.Sorted(maps.Keys(a.Files))
+	// email/ holds content files that are not XML (D79-10).
+	out, msgs, fatal := splitEmail(a, names, perFile, &remaining)
+	if fatal != nil {
+		return nil, fatal
+	}
+	for _, file := range names {
 		dir, base, ok := strings.Cut(file, "/")
-		if !ok {
+		if !ok || dir == emailDir {
 			continue
 		}
 		ext := path.Ext(base)

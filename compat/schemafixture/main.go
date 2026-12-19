@@ -102,6 +102,8 @@ func run(ctx context.Context) error {
 			"sc_catalog.flow_versions":         "sc_catalog.flow_versions",
 			"sc_setup.assignment_rules":        "sc_setup.assignment_rules",
 			"sc_setup.assignment_rule_entries": "sc_setup.assignment_rule_entries",
+			"sc_setup.email_folders":           "sc_setup.email_folders",
+			"sc_setup.email_templates":         "sc_setup.email_templates",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

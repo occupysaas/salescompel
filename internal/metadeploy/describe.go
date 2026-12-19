@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var baseTypes = map[string][2]string{"CustomObject": {"objects", "object"}, "Profile": {"profiles", "profile"}, "PermissionSet": {"permissionsets", "permissionset"}, "Layout": {"layouts", "layout"}, "CustomObjectTranslation": {"objectTranslations", "objectTranslation"}, "Translations": {"translations", "translation"}, "Flow": {"flows", "flow"}, "FlowDefinition": {"flowDefinitions", "flowDefinition"}, "AssignmentRules": {"assignmentRules", "assignmentRules"}}
+var baseTypes = map[string][2]string{"CustomObject": {"objects", "object"}, "Profile": {"profiles", "profile"}, "PermissionSet": {"permissionsets", "permissionset"}, "Layout": {"layouts", "layout"}, "CustomObjectTranslation": {"objectTranslations", "objectTranslation"}, "Translations": {"translations", "translation"}, "Flow": {"flows", "flow"}, "FlowDefinition": {"flowDefinitions", "flowDefinition"}, "AssignmentRules": {"assignmentRules", "assignmentRules"}, "EmailTemplate": {"email", "email"}}
 var childTags = map[string]string{"CustomField": "fields", "BusinessProcess": "businessProcesses", "RecordType": "recordTypes", "CompactLayout": "compactLayouts", "WebLink": "webLinks", "ValidationRule": "validationRules", "SharingReason": "sharingReasons", "ListView": "listViews", "FieldSet": "fieldSets"}
 
 func DescribeMetadata(ctx context.Context, q Querier, tenant string) (mdapi.DescribeMetadataResult, error) {
@@ -36,6 +36,8 @@ func DescribeMetadata(ctx context.Context, q Querier, tenant string) (mdapi.Desc
 		if k == "CustomObject" {
 			o.ChildXMLNames = []string{"CustomField", "BusinessProcess", "RecordType", "CompactLayout", "WebLink", "ValidationRule", "SharingReason", "ListView", "FieldSet"}
 		}
+		// Templates live in folders and each has a -meta.xml file (D79-10).
+		o.InFolder, o.MetaFile = k == "EmailTemplate", k == "EmailTemplate"
 		r.MetadataObjects = append(r.MetadataObjects, o)
 	}
 	return r, rows.Err()

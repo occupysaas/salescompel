@@ -11,6 +11,14 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 79 (email templates and attachments, track C) is implemented on branch
+`plan-79-email-templates`, awaiting review and CI
+([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
+templates deploy through the Metadata API and merge as the sender in
+`emailSimple` and the app's email dialog, and emails carry file attachments.
+It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
+[Decisions and gaps](../compat/plan-79-email-templates.md).
+
 Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
 on 2026-12-18 ([#163](https://github.com/occupysaas/salescompel/pull/163),
 closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can
