@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <recordCreates><name>Before</name><label>Before</label><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Call</targetReference></connector>
+        <inputAssignments><field>Name</field><value><stringValue>P71 parent before {!text}</stringValue></value></inputAssignments><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>After</name><label>After</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Name</field><value><stringValue>P71 parent after</stringValue></value></inputAssignments><object>Account</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <subflows><name>Call</name><label>Call</label><locationX>0</locationX><locationY>0</locationY><connector><targetReference>After</targetReference></connector><flowName>P65_Obs5_SelfUpdate</flowName><inputAssignments><name>mode</name><value><elementReference>mode</elementReference></value></inputAssignments><inputAssignments><name>text</name><value><elementReference>text</elementReference></value></inputAssignments><inputAssignments><name>num</name><value><elementReference>num</elementReference></value></inputAssignments><outputAssignments><assignToReference>gotText</assignToReference><name>outText</name></outputAssignments><outputAssignments><assignToReference>gotNum</assignToReference><name>outNum</name></outputAssignments></subflows>
+    <environments>Default</environments>
+    <interviewLabel>P71 run {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P71 run</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <start><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Before</targetReference></connector></start>
+    <variables><name>mode</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+    <variables><name>text</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+    <variables><name>num</name><dataType>Number</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput><scale>2</scale></variables>
+    <variables><name>gotText</name><dataType>String</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput></variables>
+    <variables><name>gotNum</name><dataType>Number</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput><scale>2</scale></variables>
+    <variables><name>faultText</name><dataType>String</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput></variables>
+</Flow>

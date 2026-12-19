@@ -19,51 +19,65 @@ type Result struct {
 	Outputs map[string]any
 	Errors  []Error
 }
-type Error struct{ StatusCode, Message string }
+type Error struct{ StatusCode, Message, Element, ElementKind string }
 
 var maxSteps int64 = 1_000_000
 var maxInterviewBytes = 215 << 20
 
+// MaxRequests is how many inputs one call may carry.
+const MaxRequests = 2000
+
+// TooManyRequests refuses each input of a call with more than MaxRequests.
+// It is the caller's mistake, so it isn't logged as a failed flow.
+var TooManyRequests = Error{StatusCode: "UNKNOWN_EXCEPTION", Message: "Cannot specify more than 2000 requests"}
+
 const limitMessage = "<b>Limit Exceeded</b><br>You or your organization has exceeded the maximum limit for this feature."
 
 type runner struct {
-	ctx        context.Context
-	q          formula.Querier
-	g          *flow.Graph
-	now        time.Time
-	members    []*interview
-	auto       *records.Automation
-	mode       records.SaveMode
-	triggerKey string
-	scheduled  []map[string]any
-	steps      int64
-	bytes      int // retained by all interviews in this call
-	live       []*interview
-	limited    bool
-	err        error
+	origin          Origin
+	ctx             context.Context
+	q               formula.Querier
+	g               *flow.Graph
+	now             time.Time
+	members         []*interview
+	auto            *records.Automation
+	mode            records.SaveMode
+	triggerKey      string
+	scheduled       []map[string]any
+	scheduledLimits bool
+	*budget
+	depth   int
+	path    string
+	live    []*interview
+	limited bool
+	err     error
 }
 type group struct {
 	node    *flow.Node
 	members []*interview
 }
 
-func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
+func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
 	var q formula.Querier
 	if tx != nil {
 		q = tx.FormulaQuerier()
 	}
 	// Pure logic has no writes that need rollback.
 	for _, n := range g.Nodes {
-		if n.Record != nil && tx != nil {
-			return runRecords(ctx, tx, g, inputs, now)
+		if n.Boundary() && tx != nil {
+			return runBatch(ctx, tx, g, o, inputs, nil, now)
 		}
 	}
-	return execute(ctx, q, g, inputs, now)
+	return execute(ctx, tx, q, g, o, inputs, now)
 }
-func execute(ctx context.Context, q formula.Querier, g *flow.Graph, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
-	r := runner{ctx: ctx, q: q, g: g, now: now}
+func execute(ctx context.Context, tx *records.Tx, q formula.Querier, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
+	r := runner{origin: o, ctx: ctx, q: q, g: g, now: now}
 	out := make([]Result, len(inputs))
-	r.attempt(inputs, make([]string, len(inputs)), nil, out)
+	guids := make([]string, len(inputs))
+	r.attempt(inputs, guids, nil, out)
+	if r.err == nil {
+		o.report(tx, out, guids, now)
+	}
 	return out, r.err
 }
 func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, failed map[int]error, out []Result) {
@@ -74,8 +88,8 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 		r.members = append(r.members, &interview{index: j, guid: guids[j]})
 	}
 	for _, i := range r.members {
-		if len(inputs) > 2000 {
-			i.fail("UNKNOWN_EXCEPTION", "Cannot specify more than 2000 requests")
+		if len(inputs) > MaxRequests {
+			i.fail(TooManyRequests.StatusCode, TooManyRequests.Message)
 			continue
 		}
 		r.start(i, inputs[i.index])
@@ -111,7 +125,7 @@ func (r *runner) drive() {
 			break
 		}
 		for _, g := range groups {
-			r.record(g)
+			r.element(g, nil)
 			if r.err != nil || r.limited {
 				break
 			}
@@ -168,7 +182,8 @@ func (r *runner) step() ([]group, bool) {
 			}
 			live = append(live, i)
 			n := r.g.Nodes[i.next]
-			if n.Record != nil {
+			i.element, i.elementKind = r.path+n.Name, n.Kind
+			if n.Boundary() {
 				add(&records, ri, n, i)
 				continue
 			}
@@ -215,6 +230,7 @@ func (r *runner) charge(i *interview, steps int64) bool {
 	if r.limited {
 		return false
 	}
+	r.ensureBudget()
 	r.steps += steps
 	if r.steps > maxSteps {
 		r.limit(i)

@@ -1,0 +1,357 @@
+// Package outbox sends the email that flows queued in sc_flow.email_outbox.
+// A row exists only once its flow's transaction committed, so no mail leaves
+// for work that rolled back.
+package outbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"runtime/debug"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/flow/runlog"
+	"salescompel/internal/mail"
+	"salescompel/internal/recordid"
+	"salescompel/internal/records"
+)
+
+// MaxAttempts is how many sends a message gets before it fails for good.
+const MaxAttempts = 5
+
+// retryDelays is the wait after the first four failed attempts.
+var retryDelays = [MaxAttempts - 1]time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 40 * time.Minute}
+
+const (
+	sentKeep   = 24 * time.Hour      // flow outcomes need the row until their flush ran
+	failedKeep = 30 * 24 * time.Hour // failed rows stay for diagnosis
+	// Failures that have no transport category.
+	categoryInvalid = "invalid message"
+	categoryExpired = "send interrupted"
+)
+
+// Worker sends due rows under tenant-scoped leases.
+type Worker struct {
+	Pool        *pgxpool.Pool
+	Sender      mail.Sender
+	Name        string
+	Lease, Poll time.Duration
+	Now         func() time.Time
+	TenantScope string // Scans the tenants whose id starts with it; empty scans all.
+	pruned      map[string]time.Time
+	last        string
+}
+
+func (w *Worker) now() time.Time {
+	if w.Now != nil {
+		return w.Now()
+	}
+	return time.Now()
+}
+
+func (w *Worker) leaseDuration() time.Duration {
+	if w.Lease > 0 {
+		return w.Lease
+	}
+	return 2 * time.Minute
+}
+
+// Run sends rows until ctx ends.
+func (w *Worker) Run(ctx context.Context) error {
+	poll := w.Poll
+	if poll <= 0 {
+		poll = time.Second
+	}
+	for {
+		did, e := w.runOnceGuarded(ctx)
+		if e != nil && ctx.Err() == nil {
+			log.Printf("mail worker %s: %v", w.Name, e)
+		}
+		if did && e == nil {
+			continue
+		}
+		timer := time.NewTimer(poll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
+// runOnceGuarded keeps the worker alive after a panic. The claimed row keeps
+// its lease and is reclaimed.
+func (w *Worker) runOnceGuarded(ctx context.Context) (did bool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("mail worker %s: panic of type %T\n%s", w.Name, r, debug.Stack())
+			did, err = false, fmt.Errorf("panic of type %T", r)
+		}
+	}()
+	return w.RunOnce(ctx)
+}
+
+func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
+		if _, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
+			return e
+		}
+		return fn(tx)
+	})
+}
+
+// RunOnce sends at most one due row, starting with the tenant after the one
+// it last served. It reports whether it handled a row.
+func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) ORDER BY id COLLATE \"C\"", w.TenantScope)
+	if e != nil {
+		return false, e
+	}
+	tenants, e := pgx.CollectRows(rows, pgx.RowTo[string])
+	if e != nil {
+		return false, e
+	}
+	id, e := recordid.New("0EW")
+	if e != nil {
+		return false, e
+	}
+	token := w.Name + ":" + id
+	start := sort.Search(len(tenants), func(i int) bool { return tenants[i] > w.last })
+	var errs error
+	for i := range tenants {
+		tenant := tenants[(start+i)%len(tenants)]
+		now := w.now()
+		if last, ok := w.pruned[tenant]; !ok || !now.Before(last.Add(time.Hour)) {
+			if w.pruned == nil {
+				w.pruned = map[string]time.Time{}
+			}
+			w.pruned[tenant] = now
+			if err := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return prune(ctx, tx, tenant, now) }); err != nil {
+				errs = errors.Join(errs, fmt.Errorf("prune outbox for tenant %s: %w", tenant, err))
+			}
+		}
+		c, did, e := w.claim(ctx, tenant, token)
+		if e != nil {
+			// One failing tenant must not starve the tenants after it.
+			w.last = tenant
+			errs = errors.Join(errs, fmt.Errorf("tenant %s: %w", tenant, e))
+			continue
+		}
+		if !did {
+			continue
+		}
+		w.last = tenant
+		if c != nil {
+			errs = errors.Join(errs, w.deliver(ctx, tenant, token, c))
+		}
+		return true, errs
+	}
+	return false, errs
+}
+
+func prune(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) error {
+	_, err := tx.Exec(ctx, `DELETE FROM sc_flow.email_outbox WHERE tenant_id=$1 AND
+ ((state='sent' AND updated_at<$2) OR (state='failed' AND updated_at<$3))`, tenant, now.Add(-sentKeep), now.Add(-failedKeep))
+	return err
+}
+
+// claimed is a row this worker leased and is about to send.
+type claimed struct {
+	id, kind string
+	attempts int // finished attempts, counting a reclaimed one
+	leaseEnd time.Time
+	message  []byte
+	origin   records.FlowFailure
+}
+
+const rowColumns = `o.id,o.kind,o.attempts,o.message,coalesce(o.definition_id,''),coalesce(o.version_id,''),coalesce(o.version_number,0),coalesce(o.flow_name,''),
+ coalesce(o.element,''),coalesce(o.element_kind,''),coalesce(o.record_id,''),coalesce(o.run_as,''),coalesce(o.interview_guid,'')`
+
+// claim leases the oldest due row. A row whose lease expired counts that
+// attempt, and fails for good when it was the last. It returns did with a nil
+// row when it only failed one.
+func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, bool, error) {
+	var c claimed
+	var found bool
+	var failedNow bool
+	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+		now := w.now()
+		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,state FROM sc_flow.email_outbox WHERE tenant_id=$1 AND
+ ((state='pending' AND due_at<=$2) OR (state='sending' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+ UPDATE sc_flow.email_outbox o SET attempts=o.attempts+(d.state='sending')::int,
+ state=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN 'failed' ELSE 'sending' END,
+ message=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE o.message END,
+ last_error=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN $6 ELSE o.last_error END,
+ lease_owner=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $3 END,
+ lease_until=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $4::timestamptz END,updated_at=$2
+ FROM due d WHERE o.tenant_id=$1 AND o.id=d.id RETURNING `+rowColumns+`,o.state`,
+			tenant, now, token, now.Add(w.leaseDuration()), MaxAttempts, categoryExpired)
+		if e != nil {
+			return e
+		}
+		defer rows.Close()
+		var state string
+		for rows.Next() {
+			found = true
+			var cols = []any{&c.id, &c.kind, &c.attempts, &c.message, &c.origin.DefinitionID, &c.origin.VersionID, &c.origin.Version, &c.origin.FlowName,
+				&c.origin.Element, &c.origin.ElementKind, &c.origin.RecordID, &c.origin.RunAs, &c.origin.InterviewGUID, &state}
+			if e := rows.Scan(cols...); e != nil {
+				return e
+			}
+		}
+		if e := rows.Err(); e != nil {
+			return e
+		}
+		rows.Close()
+		c.leaseEnd = now.Add(w.leaseDuration())
+		if found && state == "failed" {
+			failedNow = true
+			return w.logFailure(ctx, tx, tenant, &c, categoryExpired, now)
+		}
+		return nil
+	})
+	if err != nil || !found {
+		return nil, false, err
+	}
+	if failedNow {
+		return nil, true, nil
+	}
+	return &c, true, nil
+}
+
+// logFailure records a message that will not be sent: an action's failure
+// goes to the flow run log, an error mail only to the server log.
+func (w *Worker) logFailure(ctx context.Context, tx pgx.Tx, tenant string, c *claimed, category string, now time.Time) error {
+	if c.kind != "action" {
+		log.Printf("mail worker %s: flow error email %s for tenant %s failed: %s", w.Name, c.id, tenant, category)
+		return nil
+	}
+	f := c.origin
+	f.Code, f.Source, f.At = "UNKNOWN_EXCEPTION", "email-delivery", now
+	f.Message = "The email could not be sent: " + category
+	return runlog.Insert(ctx, tx, tenant, []records.FlowFailure{f}, nil)
+}
+
+// deliver sends a leased row and records the outcome.
+func (w *Worker) deliver(ctx context.Context, tenant, token string, c *claimed) error {
+	var m mail.Message
+	if err := json.Unmarshal(c.message, &m); err != nil || m.Validate() != nil {
+		return w.finish(ctx, tenant, token, c, categoryInvalid, true)
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, w.leaseDuration()/2)
+	err := w.send(sendCtx, m)
+	cancel()
+	if err == nil {
+		return w.finish(ctx, tenant, token, c, "", false)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err() // Shutdown: the row keeps its lease and is reclaimed.
+	}
+	return w.finish(ctx, tenant, token, c, mail.Category(err), false)
+}
+
+func (w *Worker) send(ctx context.Context, m mail.Message) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			// The panic value could hold message data, so log only its type.
+			log.Printf("mail worker %s: panic of type %T while sending\n%s", w.Name, r, debug.Stack())
+			err = errors.New("send panicked")
+		}
+	}()
+	return w.Sender.Send(ctx, m)
+}
+
+// markPause is the wait between tries to record an outcome.
+var markPause = time.Second
+
+// markLimit bounds one try to record an outcome.
+var markLimit = 10 * time.Second
+
+// shutdownMark bounds how long an outcome is recorded after shutdown began.
+var shutdownMark = 10 * time.Second
+
+// finish records the outcome. A transaction that fails is tried again until
+// the lease runs out or, once shutdown began, until shutdownMark after that,
+// because an unrecorded success would be sent a second time.
+func (w *Worker) finish(ctx context.Context, tenant, token string, c *claimed, category string, final bool) error {
+	// Outlives ctx by shutdownMark, cancelling a try in progress then.
+	marks, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	limit := shutdownMark // Read here: the callback can outlast this call.
+	defer context.AfterFunc(ctx, func() {
+		select {
+		case <-time.After(limit):
+			cancel()
+		case <-marks.Done():
+		}
+	})()
+	shutdown := ctx.Done()
+	for {
+		err := w.mark(marks, tenant, token, c, category, final)
+		if err == nil {
+			return nil
+		}
+		if w.now().Before(c.leaseEnd) && marks.Err() == nil {
+			select {
+			case <-time.After(markPause):
+			case <-shutdown:
+				shutdown = nil // Wakes one pause only.
+			case <-marks.Done():
+			}
+			if marks.Err() == nil {
+				continue
+			}
+		}
+		log.Printf("mail worker %s: could not record the outcome of email %s for tenant %s, which may be sent again: %v", w.Name, c.id, tenant, err)
+		return err
+	}
+}
+
+// mark records the outcome in one transaction while this worker still holds
+// the lease, within markLimit. An empty category is a success. A final
+// failure skips the retries.
+func (w *Worker) mark(ctx context.Context, tenant, token string, c *claimed, category string, final bool) error {
+	cleanup, cancel := context.WithTimeout(ctx, markLimit)
+	defer cancel()
+	return w.scoped(cleanup, tenant, func(tx pgx.Tx) error {
+		now := w.now()
+		attempts := c.attempts + 1
+		var tag int64
+		switch {
+		case category == "":
+			t, e := tx.Exec(cleanup, `UPDATE sc_flow.email_outbox SET state='sent',message=NULL,attempts=$4,last_error=NULL,lease_owner=NULL,lease_until=NULL,updated_at=$5
+ WHERE tenant_id=$1 AND id=$2 AND state='sending' AND lease_owner=$3`, tenant, c.id, token, attempts, now)
+			if e != nil {
+				return e
+			}
+			tag = t.RowsAffected()
+		case final || attempts >= MaxAttempts:
+			t, e := tx.Exec(cleanup, `UPDATE sc_flow.email_outbox SET state='failed',message=NULL,attempts=$4,last_error=$5,lease_owner=NULL,lease_until=NULL,updated_at=$6
+ WHERE tenant_id=$1 AND id=$2 AND state='sending' AND lease_owner=$3`, tenant, c.id, token, attempts, category, now)
+			if e != nil {
+				return e
+			}
+			if tag = t.RowsAffected(); tag > 0 {
+				return w.logFailure(cleanup, tx, tenant, c, category, now)
+			}
+		default:
+			t, e := tx.Exec(cleanup, `UPDATE sc_flow.email_outbox SET state='pending',attempts=$4,last_error=$5,due_at=$6,lease_owner=NULL,lease_until=NULL,updated_at=$7
+ WHERE tenant_id=$1 AND id=$2 AND state='sending' AND lease_owner=$3`, tenant, c.id, token, attempts, category, now.Add(retryDelays[attempts-1]), now)
+			if e != nil {
+				return e
+			}
+			tag = t.RowsAffected()
+		}
+		if tag == 0 {
+			log.Printf("mail worker %s: lost the lease of email %s for tenant %s", w.Name, c.id, tenant)
+		}
+		return nil
+	})
+}

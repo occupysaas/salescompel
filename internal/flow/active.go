@@ -32,3 +32,14 @@ func ListActive(ctx context.Context, tx pgx.Tx) ([]Definition, error) {
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Definition, error) { return scanDefinition(row) })
 }
+
+// Latest returns the highest numbered version, including inactive versions.
+func Latest(ctx context.Context, tx pgx.Tx, apiName string) (Version, bool, error) {
+	v, err := scanVersion(tx.QueryRow(ctx, `SELECT `+versionColumns+` FROM sc_catalog.flow_versions
+ WHERE tenant_id=`+tenant+` AND definition_id=(SELECT id FROM sc_catalog.flow_definitions
+ WHERE tenant_id=`+tenant+` AND lower(api_name COLLATE "C")=lower($1 COLLATE "C")) ORDER BY version_number DESC LIMIT 1`, apiName))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Version{}, false, nil
+	}
+	return v, err == nil, err
+}

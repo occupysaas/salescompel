@@ -160,3 +160,6 @@ func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[s
 	}
 	return hookRow(ctx, a.db, a.principal, o, id, false)
 }
+
+// RunningUserModifyAllData reports the caller's permission before applying flow run mode.
+func (a *Automation) RunningUserModifyAllData() bool { return a.principal.Perms.System().ModifyAllData }

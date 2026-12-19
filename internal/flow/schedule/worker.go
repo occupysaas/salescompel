@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/flow/runlog"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 )
@@ -29,7 +30,9 @@ type Worker struct {
 	Name        string
 	Lease, Poll time.Duration
 	Now         func() time.Time
-	TenantScope string // Scans the tenants whose id starts with it; empty scans all.
+	TenantScope string      // Scans the tenants whose id starts with it; empty scans all.
+	ErrorMail   runlog.Mail // For flows that can't start; other failures are Records' to log.
+	pruned      map[string]time.Time
 	last        string
 }
 
@@ -108,6 +111,16 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	var claimErr error
 	for i := range tenants {
 		tenant := tenants[(start+i)%len(tenants)]
+		now := w.now()
+		if last, ok := w.pruned[tenant]; !ok || !now.Before(last.Add(time.Hour)) {
+			if w.pruned == nil {
+				w.pruned = map[string]time.Time{}
+			}
+			w.pruned[tenant] = now
+			if err := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return runlog.Prune(ctx, tx, tenant, now) }); err != nil {
+				claimErr = errors.Join(claimErr, fmt.Errorf("prune flow failures for tenant %s: %w", tenant, err))
+			}
+		}
 		groups, did, e := w.claim(ctx, tenant, token)
 		if e != nil {
 			// One failing tenant must not starve the tenants after it.

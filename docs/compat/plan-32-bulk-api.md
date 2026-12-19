@@ -435,7 +435,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-43 | Query job result errors | Results of an unfinished query job answer `400 INVALIDJOBSTATE`; a non-numeric `maxRecords` answers `400 INVALID_QUERY_VALUE`. A `Failed` query job with no pages answers `200` with an empty body | not observed |
 | D32-44 | Compound fields in query jobs | Written as a JSON cell. Salesforce refuses compound fields in Bulk query (G32-23) | SalesCompel choice |
 | D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Since Plan 48 the same counts decide whether a new job is refused (D48-25) | SalesCompel choice |
-| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
+| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`, and the same `SALESCOMPEL_SMTP_*` variables for flows that send email. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
 | D32-47 | Housekeeping | Aborts `Open` jobs after 24 hours and deletes finished jobs after 7 days, with no Deleted event | SalesCompel choice |
 
 ## Gaps
@@ -503,9 +503,12 @@ deleted and sits in the deleted-fields list for 15 days.
 
 - **`serve --bulk-workers=N`** runs N Bulk API workers inside `salescompel
   serve` (default 2, `0` turns them off) on their own database pool of 2N+2
-  connections (D32-46).
+  connections (D32-46), plus up to 2 more once flows in their jobs send email.
 - **`salescompel bulk worker [--workers N]`** runs the same workers as a
-  separate process, using the same `DATABASE_URL`. Leases last 2 minutes on
+  separate process, using the same `DATABASE_URL`. For flows that send email
+  in its jobs, give it the same `SALESCOMPEL_SMTP_URL`,
+  `SALESCOMPEL_SMTP_PASSWORD` and `SALESCOMPEL_SMTP_ENVELOPE_FROM` as
+  `serve`; it prints whether email is on at its start. Leases last 2 minutes on
   the app clock, so keep host clocks in sync. A job is reclaimed at most 10
   times. Housekeeping aborts `Open` jobs after 24 hours and deletes finished
   jobs after 7 days (D32-47).

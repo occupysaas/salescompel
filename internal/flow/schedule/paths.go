@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/run"
+	"salescompel/internal/flow/runlog"
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 )
@@ -25,14 +26,15 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		return nil
 	}
 	var path *flow.ScheduledPath
+	o := run.Origin{DefinitionID: k.definition, Source: "scheduled-path"}
 	var user string
 	e := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		var content []byte
-		e := tx.QueryRow(ctx, `SELECT v.content,coalesce(u.id,deployer.id,'') FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
+		e := tx.QueryRow(ctx, `SELECT v.id,v.version_number,d.api_name,v.content,coalesce(u.id,deployer.id,'') FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
  ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_setup.users u ON u.tenant_id=d.tenant_id AND u.id=$3 AND u.is_active
  LEFT JOIN sc_setup.users deployer ON deployer.tenant_id=d.tenant_id AND deployer.id=v.deployed_by AND deployer.is_active
- WHERE d.tenant_id=$1 AND d.id=$2`, tenant, k.definition, k.user).Scan(&content, &user)
+ WHERE d.tenant_id=$1 AND d.id=$2`, tenant, k.definition, k.user).Scan(&o.VersionID, &o.Version, &o.FlowName, &content, &user)
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
@@ -43,13 +45,13 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 			}
 			g, r := flow.Compile(&c, content)
 			if !r.Supported {
-				return w.failGroup(ctx, tx, tenant, token, items, fmt.Sprintf("active flow %s: %v", k.definition, r.Reasons))
+				return w.failGroup(ctx, tx, tenant, token, &o, k.user, items, fmt.Sprintf("active flow %s: %v", k.definition, r.Reasons))
 			}
 			if g.Trigger != nil {
 				for _, p := range g.Trigger.Paths {
 					if p.Async && k.kind == "async" || !p.Async && k.kind == "path" && p.Name == k.path {
 						if user == "" {
-							return w.failGroup(ctx, tx, tenant, token, items, "Neither the queued user nor the active flow deployer is available")
+							return w.failGroup(ctx, tx, tenant, token, &o, k.user, items, "Neither the queued user nor the active flow deployer is available")
 						}
 						path = &p
 						return nil
@@ -83,6 +85,7 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 				owned[id] = true
 			}
 			var recs []map[string]any
+			o.RecordIDs = nil
 			var live []item
 			active := map[string]bool{}
 			for _, it := range chunk {
@@ -101,6 +104,7 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 					return e
 				}
 				recs = append(recs, rec)
+				o.RecordIDs = append(o.RecordIDs, it.record)
 				live = append(live, it)
 				active[it.record] = true
 			}
@@ -110,7 +114,7 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 			if path.Async {
 				ctx = records.WithRunningAsync(ctx, k.definition, active)
 			}
-			results, e := run.RunScheduled(ctx, tx, path.Graph, recs, w.now())
+			results, e := run.RunScheduled(ctx, tx, path.Graph, o, recs, w.now())
 			if e != nil {
 				return e
 			}
@@ -146,23 +150,48 @@ func ownedIDs(ctx context.Context, tx pgx.Tx, tenant, token string, items []item
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
-func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string, items []item, message string) error {
+func (w *Worker) failGroup(ctx context.Context, tx pgx.Tx, tenant, token string, o *run.Origin, user string, items []item, message string) error {
 	ids, err := ownedIDs(ctx, tx, tenant, token, items)
 	if err != nil {
 		return err
 	}
-	attempts := make(map[string]int, len(items))
+	byID := make(map[string]item, len(items))
 	for _, it := range items {
-		attempts[it.id] = it.attempts
+		byID[it.id] = it
 	}
 	fault := run.Error{StatusCode: faultCode, Message: message}
 	now := w.now()
+	// Before execution starts, the queue item identifies the interview across retries.
+	// Its attempt count can include failures from earlier executions.
+	logged := map[string]bool{}
+	if o != nil {
+		rows, err := tx.Query(ctx, `SELECT interview_guid FROM sc_flow.interview_failures
+WHERE tenant_id=$1 AND definition_id=$2 AND source='scheduled-path' AND interview_guid=ANY($3)`, tenant, o.DefinitionID, ids)
+		if err != nil {
+			return err
+		}
+		previous, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for _, id := range previous {
+			logged[id] = true
+		}
+	}
+	var failures []records.FlowFailure
 	for _, id := range ids {
-		if err := failItem(ctx, tx, tenant, item{id: id, attempts: attempts[id]}, fault, now); err != nil {
+		it := byID[id]
+		if o != nil && !logged[id] {
+			o.RecordIDs = []string{it.record}
+			f := o.Failure(0, id, fault, now)
+			f.RunAs = user
+			failures = append(failures, f)
+		}
+		if err := failItem(ctx, tx, tenant, it, fault, now); err != nil {
 			return err
 		}
 	}
-	return nil
+	return runlog.Record(ctx, tx, tenant, failures, w.ErrorMail)
 }
 func deleteItem(ctx context.Context, tx pgx.Tx, tenant, id string) error {
 	_, e := tx.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2", tenant, id)

@@ -13,9 +13,10 @@ import (
 )
 
 // RunAfterSave executes one checked after-save interview in the caller's save unit.
-func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, key string, rec, prior map[string]any, now time.Time) error {
+func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) (err error) {
 	i := &interview{}
-	r := runner{ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
+	defer func() { o.triggerFault(a, i, err, now) }()
+	r := runner{origin: o, ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
 	r.start(i, nil)
 	r.store(i, "$Record", value.Rec(g.Trigger.Object, rec))
 	if prior != nil {
@@ -24,7 +25,7 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 	r.defaults()
 	for groups, ok := r.step(); ok; groups, ok = r.step() {
 		// A single interview can reach only one record element per step.
-		r.recordWithOriginal(groups[0], rec)
+		r.element(groups[0], rec)
 	}
 	if r.err != nil {
 		return r.err
@@ -33,7 +34,11 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 		return &records.LimitError{Message: limitMessage}
 	}
 	if faults := i.result.Errors; len(faults) > 0 {
-		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message}
+		code := "CANNOT_EXECUTE_FLOW_TRIGGER"
+		if i.elementKind == "subflows" {
+			code = faults[0].StatusCode
+		}
+		return &FlowError{Code: code, Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
 	}
 	return nil
 }

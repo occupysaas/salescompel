@@ -302,3 +302,65 @@ func TestRuntimeRejectsExtraSetupGrants(t *testing.T) {
 	}
 	runtime.Close()
 }
+
+// Plan 71: the flow tables hold scheduled work, the run log and unsent email.
+func TestRuntimeRejectsUnsafeFlowTables(t *testing.T) {
+	owner := testStore(t)
+	urls := limitedURLs(t)
+	ctx := context.Background()
+	groups := []string{"salescompel_records", "salescompel_identity"}
+	var logins []string
+	for _, dsn := range urls {
+		cfg, e := pgxpool.ParseConfig(dsn)
+		if e != nil {
+			t.Fatal(e)
+		}
+		logins = append(logins, pgx.Identifier{cfg.ConnConfig.User}.Sanitize())
+	}
+	refused := func(i int) bool {
+		t.Helper()
+		p, e := checkedPool(ctx, urls[i], groups[i])
+		if e == nil {
+			p.Close()
+			return false
+		}
+		if e.Error() != "unsafe runtime database privileges" {
+			t.Fatal(e)
+		}
+		return true
+	}
+	type change struct {
+		do, undo string
+		refused  [2]bool // the records login, the identity login
+	}
+	changes := []change{
+		{"GRANT CREATE ON SCHEMA sc_flow TO " + logins[0], "REVOKE CREATE ON SCHEMA sc_flow FROM " + logins[0], [2]bool{true, false}},
+		{"GRANT CREATE ON SCHEMA sc_flow TO " + logins[1], "REVOKE CREATE ON SCHEMA sc_flow FROM " + logins[1], [2]bool{false, true}},
+	}
+	for _, name := range []string{"scheduled_items", "interview_failures", "email_outbox", "settings"} {
+		table := "sc_flow." + name
+		changes = append(changes,
+			change{"ALTER TABLE " + table + " NO FORCE ROW LEVEL SECURITY", "ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY", [2]bool{true, true}},
+			change{"GRANT SELECT ON " + table + " TO " + logins[1], "REVOKE SELECT ON " + table + " FROM " + logins[1], [2]bool{false, true}},
+			change{"GRANT TRUNCATE ON " + table + " TO " + logins[0], "REVOKE TRUNCATE ON " + table + " FROM " + logins[0], [2]bool{true, false}},
+		)
+	}
+	for _, c := range changes {
+		t.Run(c.do, func(t *testing.T) {
+			if _, e := owner.pool.Exec(ctx, c.do); e != nil {
+				t.Fatal(e)
+			}
+			defer func() {
+				if _, e := owner.pool.Exec(ctx, c.undo); e != nil {
+					t.Errorf("%s: %v", c.undo, e)
+				}
+			}()
+			if got := [2]bool{refused(0), refused(1)}; got != c.refused {
+				t.Errorf("records and identity refused: %v, want %v", got, c.refused)
+			}
+		})
+	}
+	if refused(0) || refused(1) {
+		t.Fatal("the migrated grants are refused")
+	}
+}

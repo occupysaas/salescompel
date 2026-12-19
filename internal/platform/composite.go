@@ -41,8 +41,14 @@ func (s *Store) scopedComposite(ctx context.Context, p Principal, req CompositeR
 // errStorage marks a failure that must roll back the whole request.
 var errStorage = errors.New("composite storage failure")
 
-func compositeUnavailable() error {
-	return problem(500, "SERVER_UNAVAILABLE", "Storage operation failed")
+// Standalone Collections exposes the generic storage response. Composite
+// maps the same failure to its own request-level response.
+func storageFailure(cause error) error {
+	return &APIError{Status: 500, Code: "SERVER_UNAVAILABLE", Message: "Request failed", Cause: errors.Join(errStorage, cause)}
+}
+
+func compositeUnavailable(cause error) error {
+	return &APIError{Status: 500, Code: "SERVER_UNAVAILABLE", Message: "Storage operation failed", Cause: cause}
 }
 func refHalted() *APIError {
 	return &APIError{Status: 400, Code: "PROCESSING_HALTED", Message: "Invalid reference specified"}
@@ -55,8 +61,8 @@ func itemError(ctx context.Context, err error) (*APIError, error) {
 		return nil, err
 	}
 	var api *APIError
-	if ctx.Err() != nil || !errors.As(err, &api) || api.Status >= 500 {
-		return nil, errStorage
+	if ctx.Err() != nil || errors.Is(err, errStorage) || !errors.As(err, &api) || api.Status >= 500 {
+		return nil, storageFailure(errors.Join(err, ctx.Err()))
 	}
 	return api, nil
 }
@@ -65,7 +71,7 @@ func itemError(ctx context.Context, err error) (*APIError, error) {
 func executeComposite(ctx context.Context, s *Store, p Principal, req CompositeRequest, begin func(context.Context) (pgx.Tx, error)) (CompositeResponse, error) {
 	empty := CompositeResponse{}
 	if p.Catalog == nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(nil)
 	}
 	plans, err := planComposite(req)
 	if err != nil {
@@ -85,7 +91,7 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 	collectionItems := make([][]collectionsItem, len(req.CompositeRequest))
 	tx, err := begin(ctx)
 	if err != nil {
-		return empty, false, compositeUnavailable()
+		return empty, false, compositeUnavailable(err)
 	}
 	closed := false
 	rollback := func() error {
@@ -117,19 +123,18 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 		} else {
 			status, body, api, err = runInSavepoint(ctx, &st, p, sub, plans[i], bodies)
 		}
-		if isLimit(err) {
-			if rollback() != nil {
-				return empty, false, compositeUnavailable()
+		if !errors.Is(err, errStorage) && isLimit(err) {
+			if rbErr := rollback(); rbErr != nil {
+				return empty, false, compositeUnavailable(errors.Join(err, rbErr))
 			}
 			return compositeLimitResponse(req, collectionItems, err), true, nil
 		}
 		if err != nil || ctx.Err() != nil {
-			_ = rollback()
-			return empty, false, compositeUnavailable()
+			return empty, false, compositeUnavailable(errors.Join(err, ctx.Err(), rollback()))
 		}
 		if api != nil && req.AllOrNone {
 			if rbErr := rollback(); rbErr != nil {
-				return empty, false, compositeUnavailable()
+				return empty, false, compositeUnavailable(rbErr)
 			}
 			return haltAll(req, i, status, body, api), true, nil
 		}
@@ -139,8 +144,7 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 		} else if body != nil {
 			normalized, ok := normalizeJSON(body)
 			if !ok {
-				_ = rollback()
-				return empty, false, compositeUnavailable()
+				return empty, false, compositeUnavailable(rollback())
 			}
 			bodies[sub.ReferenceID] = normalized
 		} else {
@@ -149,17 +153,17 @@ func runComposite(ctx context.Context, s *Store, p Principal, req CompositeReque
 		out.CompositeResponse[i] = entry
 	}
 	if err := st.recordTx(p).EndUnit(ctx); err != nil {
-		if rollback() != nil {
-			return empty, false, compositeUnavailable()
+		if rbErr := rollback(); rbErr != nil {
+			return empty, false, compositeUnavailable(errors.Join(err, rbErr))
 		}
 		if isLimit(err) {
 			return compositeLimitResponse(req, collectionItems, err), true, nil
 		}
-		return empty, false, compositeUnavailable()
+		return empty, false, compositeUnavailable(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		_ = rollback()
-		return empty, false, compositeUnavailable()
+		return empty, false, compositeUnavailable(err)
 	}
 	closed = true
 	return out, false, nil
@@ -191,19 +195,19 @@ func haltAll(req CompositeRequest, failed, status int, body any, api *APIError) 
 func runInSavepoint(ctx context.Context, st *Store, p Principal, sub CompositeSubrequest, plan subPlan, bodies map[string]any) (int, any, *APIError, error) {
 	sp, err := st.tx.Begin(ctx)
 	if err != nil {
-		return 0, nil, nil, errStorage
+		return 0, nil, nil, storageFailure(err)
 	}
 	inner := *st
 	inner.tx = sp
 	status, body, api, err := runSubrequest(ctx, &inner, p, sub, plan, bodies, false)
 	if err != nil || api != nil {
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
-			return 0, nil, nil, errStorage
+			return 0, nil, nil, storageFailure(errors.Join(err, rbErr))
 		}
 		return status, body, api, err
 	}
 	if err := sp.Commit(ctx); err != nil {
-		return 0, nil, nil, errStorage
+		return 0, nil, nil, storageFailure(err)
 	}
 	return status, body, nil, nil
 }
@@ -219,7 +223,7 @@ func runSubrequest(ctx context.Context, st *Store, p Principal, sub CompositeSub
 			err = st.recordTx(p).EndChunk(ctx)
 		}
 	}
-	if err == nil || (!batch && isLimit(err)) {
+	if err == nil || errors.Is(err, errStorage) || (!batch && isLimit(err)) {
 		return status, body, api, err
 	}
 	api, err = itemError(ctx, firstUnitFailure(err))

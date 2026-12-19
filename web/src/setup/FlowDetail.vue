@@ -72,6 +72,7 @@ const more = () => loadMore(versionList.value, { items: 'li[data-version]', butt
           <button v-if="state.hasMore" type="button" data-load-more @click="more">{{ t('setup.flows.showMore') }}</button>
         </div>
         <FlowScheduled :name="name" :state="scheduled" />
+        <p><RouterLink :to="{ path: '/setup/flow-failures', query: { flow: state.flow.apiName } }">{{ t('setup.flowFailures.ofFlow') }}</RouterLink></p>
         <div v-if="state.refusal" role="alert" class="p-error refusal">
           <p>{{ t('setup.flows.refused', { number: state.refusedVersion, count: state.refusal.reasons.length }) }}</p>
           <div v-for="group in groupReasons(state.refusal.reasons)" :key="group.element" class="reason-group">
