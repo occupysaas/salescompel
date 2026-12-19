@@ -13,6 +13,7 @@ export class ApiError extends Error {
   flowReport?: { supported: boolean; reasons: { element: string; name: string; code: string; message: string }[] };
   /** Why the support check refused an assignment rule, from a candidate/assignmentRules activation's 409 ASSIGNMENT_RULE_NOT_SUPPORTED body. */
   assignmentReport?: { runs: boolean; reasons: AssignmentReason[]; warnings: AssignmentReason[] };
+  /** Support findings returned when workflow activation is refused. */
   workflowReport?: import('./setup/workflow-rules-api.ts').WorkflowReport;
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);

@@ -1,3 +1,4 @@
+// Setup workflow rule HTTP representations and requests.
 import { api } from '../api.ts';
 import type { AssignmentCriterion } from './assignment-rules-api.ts';
 
@@ -5,10 +6,10 @@ export interface WorkflowReason { action: string; code: string; message: string 
 export interface WorkflowReport { runs: boolean; missing: WorkflowReason[]; reasons: WorkflowReason[] }
 export interface RuleSummary {
   id: string; name: string; object: string; active: boolean; declaredActive: boolean;
-  trigger: string; runs: boolean; missing: number;
+  trigger: string; runs: boolean; missing: number; missingTypes: string[]; firstReason?: WorkflowReason;
 }
 export interface WorkflowAction {
-  type: string; name: string; runs: boolean; code?: string; message?: string;
+  type: string; name: string; runs: boolean; notificationNotSent?: boolean; code?: string; message?: string;
   field?: string; operation?: string; lookupValue?: string; value?: string; formula?: string; targetObject?: string;
   subject?: string; assignedToType?: string; assignedTo?: string; offsetFromField?: string; dueDateOffset?: number;
 }

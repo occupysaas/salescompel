@@ -19,13 +19,13 @@ import (
 // setupWorkflowXML holds First, which runs without its email alert, and
 // Second, whose only action is that alert, so it can't run.
 const setupWorkflowXML = `<Workflow>
-<fieldUpdates><fullName>Describe</fullName><field>Description</field><operation>Literal</operation><literalValue>Set</literalValue></fieldUpdates>
+<fieldUpdates><fullName>Call</fullName><field>Description</field><operation>Literal</operation><literalValue>Set</literalValue></fieldUpdates>
 <tasks><fullName>Call</fullName><subject>Call back</subject><assignedToType>owner</assignedToType><dueDateOffset>2</dueDateOffset><notifyAssignee>true</notifyAssignee></tasks>
-<alerts><fullName>Mail</fullName></alerts>
+<alerts><fullName>Call</fullName></alerts>
 <rules><fullName>First</fullName><active>true</active><criteriaItems><field>%[1]s.Name</field><operation>equals</operation><value>Acme</value></criteriaItems><triggerType>onCreateOnly</triggerType>
-<actions><type>FieldUpdate</type><name>Describe</name></actions><actions><type>Alert</type><name>Mail</name></actions>
-<workflowTimeTriggers><timeLength>1</timeLength><workflowTimeTriggerUnit>Hours</workflowTimeTriggerUnit><actions><type>Task</type><name>Call</name></actions></workflowTimeTriggers></rules>
-<rules><fullName>Second</fullName><formula>TRUE</formula><triggerType>onCreateOnly</triggerType><actions><type>Alert</type><name>Mail</name></actions></rules>
+<actions><type>FieldUpdate</type><name>Call</name></actions><actions><type>Alert</type><name>Call</name></actions>
+<workflowTimeTriggers><timeLength>1</timeLength><workflowTimeTriggerUnit>Hours</workflowTimeTriggerUnit><actions><type>Task</type><name>Call</name></actions><actions><type>Alert</type><name>Call</name></actions></workflowTimeTriggers></rules>
+<rules><fullName>Second</fullName><formula>TRUE</formula><triggerType>onCreateOnly</triggerType><actions><type>Alert</type><name>Call</name></actions></rules>
 </Workflow>`
 
 // installSetupWorkflow stores setupWorkflowXML for obj, creating a custom
@@ -85,10 +85,16 @@ func TestWorkflowRulesAPI(t *testing.T) {
 	}
 	leads := installSetupWorkflow(t, f, "Lead")
 	accounts := installSetupWorkflow(t, f, "Account")
-	// First leaves out one action, the alert. The task runs although its
-	// notification isn't sent, so it isn't counted.
+	// First omits both alert references. Its task and update share the alert's
+	// name, but both run and only the task omits a notification.
 	row := func(r workflow.Rule, object, name string, declared, runs bool) any {
-		return map[string]any{"id": r.ID, "object": object, "name": name, "active": false, "declaredActive": declared, "trigger": "onCreateOnly", "runs": runs, "missing": float64(1)}
+		result := map[string]any{"missingTypes": []any{"Alert"}, "id": r.ID, "object": object, "name": name, "active": false, "declaredActive": declared, "trigger": "onCreateOnly", "runs": runs, "missing": float64(1)}
+		if runs {
+			result["missing"] = float64(2)
+		} else {
+			result["firstReason"] = map[string]any{"action": "", "code": "no-runnable-action", "message": "No runnable workflow action"}
+		}
+		return result
 	}
 	wantLeads := []any{row(leads[0], "Lead", "First", true, true), row(leads[1], "Lead", "Second", false, false)}
 	want := append([]any{row(accounts[0], "Account", "First", true, true), row(accounts[1], "Account", "Second", false, false)}, wantLeads...)
@@ -104,7 +110,7 @@ func TestWorkflowRulesAPI(t *testing.T) {
 
 	d := workflowRequest(t, f, "GET", "/"+leads[0].ID, 200).(map[string]any)
 	report := d["report"].(map[string]any)
-	if report["runs"] != true || len(report["reasons"].([]any)) != 0 || len(report["missing"].([]any)) != 2 {
+	if report["runs"] != true || len(report["reasons"].([]any)) != 0 || len(report["missing"].([]any)) != 3 {
 		t.Fatalf("report: %v", report)
 	}
 	delete(d, "report")
@@ -112,11 +118,12 @@ func TestWorkflowRulesAPI(t *testing.T) {
 	wantDetail["booleanFilter"], wantDetail["formula"], wantDetail["items"] = "", "", []any{}
 	wantDetail["criteria"] = []any{map[string]any{"field": "Lead.Name", "operation": "equals", "value": "Acme", "valueField": ""}}
 	wantDetail["actions"] = []any{
-		map[string]any{"type": "FieldUpdate", "name": "Describe", "runs": true, "field": "Description", "operation": "Literal", "value": "Set", "formula": "", "lookupValue": "", "lookupValueType": "", "targetObject": ""},
-		map[string]any{"type": "Alert", "name": "Mail", "runs": false, "code": "email-not-sent", "message": "Email alert is not sent"},
+		map[string]any{"type": "FieldUpdate", "name": "Call", "runs": true, "field": "Description", "operation": "Literal", "value": "Set", "formula": "", "lookupValue": "", "lookupValueType": "", "targetObject": ""},
+		map[string]any{"type": "Alert", "name": "Call", "runs": false, "code": "email-not-sent", "message": "Email alert is not sent"},
 	}
 	wantDetail["timeTriggers"] = []any{map[string]any{"id": leads[0].Timed[0].ID, "offset": float64(1), "unit": "Hours", "field": "", "actions": []any{
-		map[string]any{"type": "Task", "name": "Call", "runs": true, "subject": "Call back", "assignedTo": "", "assignedToType": "owner", "offsetFromField": "", "dueDateOffset": float64(2)},
+		map[string]any{"notificationNotSent": true, "type": "Task", "name": "Call", "runs": true, "subject": "Call back", "assignedTo": "", "assignedToType": "owner", "offsetFromField": "", "dueDateOffset": float64(2)},
+		map[string]any{"type": "Alert", "name": "Call", "runs": false, "code": "email-not-sent", "message": "Email alert is not sent"},
 	}}}
 	if !reflect.DeepEqual(d, wantDetail) {
 		t.Fatalf("detail: %v\nwant %v", d, wantDetail)

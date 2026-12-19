@@ -20,15 +20,52 @@ func workflowNotFound() error { return problem(404, "NOT_FOUND", "Workflow rule 
 // notified. It is in the report's Missing but isn't an action left out.
 const notificationNotSent = "notification-not-sent"
 
-func workflowSummary(r workflow.Rule, report metadeploy.WorkflowReport) map[string]any {
+// workflowSummary includes everything the Setup list needs to describe support.
+func workflowSummary(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule, report metadeploy.WorkflowReport) map[string]any {
 	missing := 0
-	for _, m := range report.Missing {
-		if m.Code != notificationNotSent {
+	missingNames := map[string]bool{}
+	for _, reason := range report.Missing {
+		if reason.Code != notificationNotSent {
 			missing++
+			missingNames[reason.Action] = true
 		}
 	}
-	return map[string]any{"id": r.ID, "object": r.Object, "name": r.Name, "active": r.Active, "declaredActive": r.DeclaredActive,
-		"trigger": r.Trigger, "runs": report.Runs, "missing": missing}
+	types := []string{}
+	if missing > 0 {
+		refs := slices.Clone(r.Actions)
+		for _, timer := range r.Timed {
+			refs = append(refs, timer.Actions...)
+		}
+		// Reports identify actions by name. Resolve a shared name by checking
+		// each type independently, exactly as the detail view does.
+		firstType := map[string]string{}
+		ambiguous := map[string]bool{}
+		for _, ref := range refs {
+			if typ, ok := firstType[ref.Name]; ok && typ != ref.Type {
+				ambiguous[ref.Name] = true
+			}
+			firstType[ref.Name] = ref.Type
+		}
+		for _, ref := range refs {
+			if !missingNames[ref.Name] || slices.Contains(types, ref.Type) {
+				continue
+			}
+			if ambiguous[ref.Name] {
+				check := workflowSingleReport(snap, set, r, ref)
+				if !slices.ContainsFunc(check.Missing, func(m metadeploy.WorkflowReason) bool { return m.Code != notificationNotSent }) {
+					continue
+				}
+			}
+			types = append(types, ref.Type)
+		}
+	}
+	out := map[string]any{"id": r.ID, "object": r.Object, "name": r.Name, "active": r.Active, "declaredActive": r.DeclaredActive,
+		"trigger": r.Trigger, "runs": report.Runs, "missing": missing, "missingTypes": types}
+	if !report.Runs && len(report.Reasons) > 0 {
+		reason := report.Reasons[0]
+		out["firstReason"] = map[string]string{"action": reason.Action, "code": reason.Code, "message": reason.Message}
+	}
+	return out
 }
 
 // workflowList lists the rules of object, or of every object when it is
@@ -49,7 +86,7 @@ func workflowList(ctx context.Context, tx pgx.Tx, p Principal, object string) ([
 			return nil, err
 		}
 		for _, r := range set.Rules {
-			list = append(list, workflowSummary(r, metadeploy.CheckWorkflowRule(p.Catalog, set, r)))
+			list = append(list, workflowSummary(p.Catalog, set, r, metadeploy.CheckWorkflowRule(p.Catalog, set, r)))
 		}
 	}
 	return list, nil
@@ -73,6 +110,8 @@ func workflowActionViews(snap *metadata.Snapshot, set workflow.Set, r workflow.R
 		}
 		if reason, stopped := workflowActionReason(snap, set, r, a, report); stopped {
 			v["runs"], v["code"], v["message"] = false, reason.Code, reason.Message
+		} else if (a.Type == "Task" && set.Tasks[a.Name].Notify) || (a.Type == "FieldUpdate" && set.Updates[a.Name].Notify) {
+			v["notificationNotSent"] = true
 		}
 		actions = append(actions, v)
 	}
@@ -83,9 +122,7 @@ func workflowActionViews(snap *metadata.Snapshot, set workflow.Set, r workflow.R
 // actions without their type, and two types can share a name, so a is checked
 // again as the rule's only action.
 func workflowActionReason(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule, a workflow.ActionRef, report metadeploy.WorkflowReport) (metadeploy.WorkflowReason, bool) {
-	single := r
-	single.Actions, single.Timed = []workflow.ActionRef{a}, nil
-	check := metadeploy.CheckWorkflowRule(snap, set, single)
+	check := workflowSingleReport(snap, set, r, a)
 	for _, reason := range slices.Concat(check.Reasons, check.Missing) {
 		if reason.Action == a.Name && reason.Code != notificationNotSent {
 			return reason, true
@@ -99,6 +136,11 @@ func workflowActionReason(snap *metadata.Snapshot, set workflow.Set, r workflow.
 		reason.Message = reason.Action + ": " + reason.Message
 	}
 	return reason, true
+}
+
+func workflowSingleReport(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule, a workflow.ActionRef) metadeploy.WorkflowReport {
+	r.Actions, r.Timed = []workflow.ActionRef{a}, nil
+	return metadeploy.CheckWorkflowRule(snap, set, r)
 }
 
 type workflowItem struct {
@@ -137,7 +179,7 @@ func workflowDetail(ctx context.Context, tx pgx.Tx, p Principal, id string) (map
 		return nil, err
 	}
 	report := metadeploy.CheckWorkflowRule(p.Catalog, set, r)
-	out := workflowSummary(r, report)
+	out := workflowSummary(p.Catalog, set, r, report)
 	out["criteria"], out["booleanFilter"], out["formula"] = append([]assignment.Criterion{}, r.Criteria...), r.BooleanFilter, r.Formula
 	out["actions"] = workflowActionViews(p.Catalog, set, r, r.Actions, report)
 	timers := []map[string]any{}

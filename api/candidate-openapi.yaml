@@ -13691,7 +13691,13 @@ components:
         trigger: {type: string}
         runs: {type: boolean}
         missing: {type: integer}
-      required: [id, object, name, active, declaredActive, trigger, runs, missing]
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes]
       additionalProperties: false
     CandidateWorkflowDetail:
       type: object
@@ -13704,6 +13710,12 @@ components:
         trigger: {type: string}
         runs: {type: boolean}
         missing: {type: integer}
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
         criteria:
           type: array
           items:
@@ -13724,7 +13736,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CandidateWorkflowItem'
-      required: [id, object, name, active, declaredActive, trigger, runs, missing, criteria, booleanFilter, formula, actions, timeTriggers, report, items]
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes, criteria, booleanFilter, formula, actions, timeTriggers, report, items]
+      additionalProperties: false
+    CandidateWorkflowBlocker:
+      type: object
+      properties:
+        code: {type: string}
+        action: {type: string}
+        message: {type: string}
+      required: [code, action, message]
       additionalProperties: false
     CandidateWorkflowAction:
       type: object
@@ -13732,6 +13752,9 @@ components:
         type: {type: string}
         name: {type: string}
         runs: {type: boolean}
+        notificationNotSent:
+          type: boolean
+          description: True when this action runs without sending its assignee notification.
         code: {type: string}
         message: {type: string}
         field: {type: string}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Inspect a workflow rule, change its activation, and manage scheduled work.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { t } from '../i18n';
 import { ApiError } from '../api.ts';
@@ -9,7 +10,7 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
 import { criterionLine } from './assignment-rule-state.ts';
 import { workflowApi, type RuleDetail, type WorkflowItem, type WorkflowReport } from './workflow-rules-api.ts';
-import { actionText, groups, label, locale, w, workflowFailure } from './workflow-rule-state.ts';
+import { actionText, groups, label, reasonText, locale, workflowLabel, workflowFailure } from './workflow-rule-state.ts';
 
 const props = defineProps<{ id: string }>();
 const { close } = useRouteModal();
@@ -74,7 +75,7 @@ async function remove() {
     await nextTick(); workHeading.value?.focus();
     await load(true);
   } catch (e) {
-    if (version === token) deleteError.value = e instanceof ApiError && e.status === 409 ? w('runningDelete') : workflowFailure(e);
+    if (version === token) deleteError.value = e instanceof ApiError && e.status === 409 ? workflowLabel('runningDelete') : workflowFailure(e);
   } finally { if (token === version) busy.value = false; }
 }
 const dateFormat = computed(() => sessionDateFormat(userLocale.value || locale(), { dateStyle: 'medium', timeStyle: 'short' }));
@@ -84,12 +85,17 @@ const findings = computed(() => refusal.value?.reasons ?? rule.value?.report.rea
   <AppModal size="full" :title="missingRecord ? t('app.notFound') : rule?.name || id" :busy="busy" :error="actionError" open-on-mount @close="close()">
     <section :aria-busy="loading">
       <LoadingSpinner v-if="loading && !rule" />
-      <p v-if="error" role="alert"><RequestError :code="error" bare /> <button @click="load()">{{ t('app.retry') }}</button></p>
+      <p v-if="error" class="p-error" role="alert"><RequestError :code="error" bare /> <button @click="load()">{{ t('app.retry') }}</button></p>
       <template v-if="rule">
+        <div v-if="findings.length" :role="refusal ? 'alert' : undefined">
+          <p :class="{ 'p-error': refusal }">{{ t(refusal ? 'setup.assignmentRules.refused' : 'setup.assignmentRules.cannotActivate', {count: findings.length}) }}</p>
+          <ul><li v-for="(finding, i) in findings" :key="i"><bdi>{{ finding.action }}</bdi> <bdi>{{ reasonText(finding.code, finding.message) }}</bdi></li></ul>
+        </div>
+        <p v-else>{{ t('setup.assignmentRules.canRun') }}</p>
         <dl><dt>{{ t('setup.object') }}</dt><dd><bdi>{{ rule.object }}</bdi></dd>
           <dt>{{ t('setup.assignmentRules.active') }}</dt><dd>{{ t(rule.active ? 'setup.yes' : 'setup.no') }}</dd>
           <dt>{{ t('setup.assignmentRules.declared') }}</dt><dd>{{ t(rule.declaredActive ? 'setup.yes' : 'setup.no') }}</dd>
-          <dt>{{ w('triggerLabel') }}</dt><dd>{{ label('trigger', rule.trigger) }}</dd></dl>
+          <dt>{{ workflowLabel('triggerLabel') }}</dt><dd>{{ label('trigger', rule.trigger) }}</dd></dl>
         <h3>{{ t('setup.assignmentRules.criteria') }}</h3>
         <code v-if="rule.formula" dir="ltr">{{ rule.formula }}</code>
         <ol v-if="rule.criteria.length"><li v-for="(criterion, i) in rule.criteria" :key="i"><bdi dir="ltr">{{ criterionLine(criterion) }}</bdi></li></ol>
@@ -97,8 +103,8 @@ const findings = computed(() => refusal.value?.reasons ?? rule.value?.report.rea
         <section v-for="group in groups(rule)" :key="group.id">
           <h3>{{ group.title }}</h3>
           <ul><li v-for="(a, i) in group.actions" :key="i"><bdi>{{ a.name }}</bdi> — <bdi>{{ actionText(a) }}</bdi>
-            <p v-if="!a.runs">{{ w('omitted') }} <bdi>{{ label('reason', a.code) }}</bdi> <bdi>{{ a.message }}</bdi></p>
-            <p v-if="a.runs && rule.report.missing.some(m => m.code === 'notification-not-sent' && m.action === a.name)">{{ w('reason.notification-not-sent') }}</p>
+            <p v-if="!a.runs">{{ workflowLabel('omitted') }}{{ ' ' }}<bdi>{{ reasonText(a.code, a.message) }}</bdi></p>
+            <p v-if="a.notificationNotSent">{{ workflowLabel('reason.notification-not-sent') }}</p>
           </li></ul>
         </section>
         <h3 ref="workHeading" tabindex="-1">{{ t('setup.flows.scheduled') }}</h3>
@@ -111,15 +117,11 @@ const findings = computed(() => refusal.value?.reasons ?? rule.value?.report.rea
             <td><button :aria-disabled="busy || loading" :aria-label="t('setup.flows.scheduledDeleteNamed', {name: item.recordId})" @click="ask(item)">{{ t('setup.delete') }}</button></td>
           </tr></tbody></table></div>
         <p v-else>{{ t('setup.flows.scheduledEmpty') }}</p>
-        <div v-if="findings.length" :role="refusal ? 'alert' : undefined">
-          <p>{{ t(refusal ? 'setup.assignmentRules.refused' : 'setup.assignmentRules.cannotActivate', {count: findings.length}) }}</p>
-          <ul><li v-for="(finding, i) in findings" :key="i"><bdi>{{ finding.action }}</bdi> {{ label('reason', finding.code) }} <bdi>{{ finding.message }}</bdi></li></ul>
-        </div>
       </template>
       <LoadingSpinner v-if="loading && rule" inline />
     </section>
     <AppModal ref="confirm" :title="t('setup.flows.scheduledDeleteTitle')" :busy="busy" :error="deleteError" initial-focus="[data-safe]" @close="cancelDelete">
-      <p>{{ w('confirmDelete', { name: pending?.recordId || '' }) }}</p>
+      <p>{{ workflowLabel('confirmDelete', { name: pending?.recordId || '' }) }}</p>
       <template #footer><button data-safe :disabled="busy" @click="cancelDelete">{{ t('action.cancel') }}</button>
         <button class="p-danger" :disabled="busy" @click="remove">{{ t('setup.delete') }}</button></template>
     </AppModal>

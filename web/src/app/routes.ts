@@ -41,7 +41,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/flows/:name', component: components.flowDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/flow-failures', component: components.flowFailures ?? {}, props: to => ({ flow: typeof to.query.flow === 'string' ? to.query.flow : '' }) },
       { path: 'setup/flow-failures/:id', component: components.flowFailureDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
-      { path: 'setup/workflow-rules', component: components.workflowRules ?? {} },
+      { path: 'setup/workflow-rules', component: components.workflowRules ?? {}, props: to => ({ object: typeof to.query.object === 'string' ? to.query.object : '' }) },
       { path: 'setup/assignment-rules', component: components.assignmentRules ?? {} },
       { path: 'setup/workflow-rules/:id', component: components.workflowRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/assignment-rules/:id', component: components.assignmentRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },

@@ -1,34 +1,33 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+// List workflow rules and their execution status for the selected object.
+import { computed, ref, onBeforeUnmount } from 'vue';
+import { useRouter } from 'vue-router';
 import { onModalClosed } from '../app/route-modal.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
 import { t } from '../i18n';
-import { workflowApi } from './workflow-rules-api.ts';
-import { loadRow, runs, w, workflowFailure } from './workflow-rule-state.ts';
+import { workflowApi, type RuleSummary } from './workflow-rules-api.ts';
+import { runs, workflowLabel, workflowFailure } from './workflow-rule-state.ts';
 
-const route = useRoute(), router = useRouter();
-const object = computed(() => typeof route.query.object === 'string' ? route.query.object : '');
-const rows = ref<Awaited<ReturnType<typeof loadRow>>[]>([]);
-const objects = ref<string[]>([]);
+const props = defineProps<{ object: string }>();
+const router = useRouter();
+const list = ref<RuleSummary[]>([]);
+const rows = computed(() => list.value.filter(row => !props.object || row.object.toLowerCase() === props.object.toLowerCase()));
+const objects = computed(() => [...new Set([...list.value.map(row => row.object), props.object].filter(Boolean))].sort());
 const loading = ref(false), error = ref('');
 let version = 0;
 async function load(refresh = false) {
   const token = ++version;
   loading.value = true; error.value = '';
-  if (!refresh) rows.value = [];
+  if (!refresh) list.value = [];
   try {
-    const [list, all] = await Promise.all([workflowApi.list(object.value), object.value ? workflowApi.list() : null]);
-    const result = await Promise.all(list.map(loadRow));
-    if (token !== version) return;
-    rows.value = result;
-    objects.value = [...new Set([...(all ?? list).map(r => r.object), object.value].filter(Boolean))].sort();
+    const result = await workflowApi.list();
+    if (token === version) list.value = result;
   } catch (e) {
-    if (token === version) { error.value = workflowFailure(e); rows.value = []; }
+    if (token === version) { error.value = workflowFailure(e); list.value = []; }
   } finally { if (token === version) loading.value = false; }
 }
-watch(object, () => load(), { immediate: true });
+void load();
 onModalClosed(() => { void load(true); });
 onBeforeUnmount(() => { version++; });
 function filter(event: Event) {
@@ -37,22 +36,22 @@ function filter(event: Event) {
 </script>
 <template>
   <section :aria-busy="loading">
-    <nav :aria-label="t('setup.breadcrumb')"><RouterLink to="/setup">{{ t('setup.title') }}</RouterLink> › {{ w('title') }}</nav>
-    <h1 tabindex="-1">{{ w('title') }}</h1>
+    <nav :aria-label="t('setup.breadcrumb')"><RouterLink to="/setup">{{ t('setup.title') }}</RouterLink> › {{ workflowLabel('title') }}</nav>
+    <h1 tabindex="-1">{{ workflowLabel('title') }}</h1>
     <label for="workflow-object">{{ t('setup.object') }}</label>
-    <select id="workflow-object" :value="object" @change="filter"><option value="">{{ w('all') }}</option>
+    <select id="workflow-object" :value="object" @change="filter"><option value="">{{ workflowLabel('all') }}</option>
       <option v-for="name in objects" :key="name" :value="name">{{ name }}</option></select>
-    <p v-if="error" role="alert"><RequestError :code="error" bare /> <button @click="load()">{{ t('app.retry') }}</button></p>
+    <p v-if="error" class="p-error" role="alert"><RequestError :code="error" bare /> <button @click="load()">{{ t('app.retry') }}</button></p>
     <LoadingSpinner v-if="loading && !rows.length" />
     <div v-if="rows.length" class="p-table-wrap"><table>
-      <caption>{{ w('title') }}</caption><thead><tr><th scope="col">{{ t('setup.assignmentRules.name') }}</th>
-        <th scope="col">{{ t('setup.object') }}</th><th scope="col">{{ t('setup.assignmentRules.active') }}</th><th scope="col">{{ w('runs') }}</th></tr></thead>
-      <tbody><tr v-for="row in rows" :key="row.summary.id"><th scope="row">
-        <RouterLink :to="{ path: '/setup/workflow-rules/' + encodeURIComponent(row.summary.id), query: route.query }"><bdi>{{ row.summary.name }}</bdi></RouterLink></th>
-        <td><bdi>{{ row.summary.object }}</bdi></td><td>{{ t(row.summary.active ? 'setup.yes' : 'setup.no') }}</td><td><bdi>{{ runs(row) }}</bdi></td></tr></tbody>
+      <caption>{{ workflowLabel('title') }}</caption><thead><tr><th scope="col">{{ t('setup.assignmentRules.name') }}</th>
+        <th scope="col">{{ t('setup.object') }}</th><th scope="col">{{ t('setup.assignmentRules.active') }}</th><th scope="col">{{ workflowLabel('runs') }}</th></tr></thead>
+      <tbody><tr v-for="row in rows" :key="row.id"><th scope="row">
+        <RouterLink :to="{ path: '/setup/workflow-rules/' + encodeURIComponent(row.id), query: { object: object || undefined } }"><bdi>{{ row.name }}</bdi></RouterLink></th>
+        <td><bdi>{{ row.object }}</bdi></td><td>{{ t(row.active ? 'setup.yes' : 'setup.no') }}</td><td><bdi>{{ runs(row) }}</bdi></td></tr></tbody>
     </table></div>
     <LoadingSpinner v-if="loading && rows.length" inline />
-    <p v-if="!loading && !error && !rows.length" role="status">{{ w('empty') }}</p>
+    <p v-if="!loading && !error && !rows.length" role="status">{{ workflowLabel('empty') }}</p>
   </section>
 </template>
 <style scoped>th, td { text-align: start; }</style>
