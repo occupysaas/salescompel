@@ -122,10 +122,9 @@ func encodeRecordField(field any) any {
 		}
 		return fields
 	case []any:
-		items := make([]any, len(x)+1)
-		items[0] = "array"
-		for j, v := range x {
-			items[j+1] = encodeRecordField(v)
+		items := []any{"array"}
+		for _, v := range x {
+			items = append(items, encodeRecordField(v))
 		}
 		return items
 	case json.Number:
