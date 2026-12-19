@@ -72,14 +72,14 @@ Done by the controller (`sf` for the org); no subagent.
   type ActionRef struct{ Type, Name string } // Type: FieldUpdate, Task, Alert, OutboundMessage, FlowAction, KnowledgePublish, Send
   type TimeTrigger struct { ID string; Offset int; Unit string /* Hours|Days */; Field string /* "" = rule trigger date */; Actions []ActionRef }
   type Rule struct {
-  	ID, Object, Name, BooleanFilter, Formula string
-  	Trigger                                  Trigger
-  	Position                                 int
-  	Active, DeclaredActive                   bool
-  	Criteria                                 []assignment.Criterion
-  	Actions                                  []ActionRef
-  	Timed                                    []TimeTrigger
-  	DeployedBy                               string
+      ID, Object, Name, BooleanFilter, Formula string
+      Trigger                                  Trigger
+      Position                                 int
+      Active, DeclaredActive                   bool
+      Criteria                                 []assignment.Criterion
+      Actions                                  []ActionRef
+      Timed                                    []TimeTrigger
+      DeployedBy                               string
   }
   type FieldUpdate struct { Name, Field, Operation, Literal, Formula, Lookup, LookupType, TargetObject string; Reevaluate, Notify bool; Position int }
   type Task struct { Name, AssignedTo, AssignedToType, Subject, Description, Priority, Status, OffsetField string; DueOffset int; Notify bool }
