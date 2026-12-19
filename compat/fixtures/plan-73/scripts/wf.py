@@ -45,6 +45,8 @@ V = {
  **{f"literal_{k}": [upd("P73_Lit", f, value=v), rule("P73 A", when=NAME("P73"), actions=FU("P73_Lit"))] for k, f, v in (("number", "P65Count__c", "3"), ("date", "CloseDate", "2027-01-01"), ("checkbox", "IsPrivate", "1"), ("text_long", "P65Note__c", "x" * 81))},
  **{f"datecrit_{n}": [NEXT, rule("P73 A", when=crit(f, "lessThan", v), actions=FU("P73_Next"))] for n, f, v in (("iso", "Opportunity.CloseDate", "2030-01-01"), ("us", "Opportunity.CloseDate", "1/1/2030"), ("today", "Opportunity.CloseDate", "TODAY"), ("dt_dateonly", "Opportunity.P70When__c", "1/1/2030"))},
  **{f"dtcrit_{n}": [NEXT, rule("P73 A", when=crit("Opportunity.P70When__c", "lessThan", v), actions=FU("P73_Next"))] for n, v in (("space", "1/1/2030 12:00 AM"), ("nnbsp", "1/1/2030, 12:00\u202fAM"))},
+ "stored_action": [rule("P73 Stored", when=NAME("P73"), actions=FU("P73_Next"), active=False)],
+ "stored_action_case": [rule("P73 Stored", when=NAME("P73"), actions=FU("p73_next"), active=False)],
  "merge_two": [NEXT, rule("P73 A", when=NAME("P73"), actions=FU("P73_Next"), active=False), rule("P73 B", when=NAME("P73"), actions=FU("P73_Next"), active=False)],
  "merge_one": [NEXT, rule("P73 A", when=NAME("P73x"), actions=FU("P73_Next"), active=False)],
 }

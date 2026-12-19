@@ -35,6 +35,7 @@ All read 2026-12-18.
 | 1b | `ISCHANGED`, `PRIORVALUE` or `ISNEW` with `onCreateOnly` or `onCreateOrTriggeringUpdate` (`ISNEW` and `PRIORVALUE` tried with the second only) | "Function ISNEW may not be used in this type of formula" |
 | 1c | `ISCHANGED` with `onAllChanges` | accepted |
 | 1d | a reference to a missing action | "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Nope found" |
+| 1s | a rule naming an action deployed earlier and not in the file | accepted; in another case (`p73_next`) it is refused as in 1d |
 | 1e | an update of `ExpectedRevenue` | "Invalid target field for field update." |
 | 1f | neither criteria nor formula | "Criteria or formula required on workflow rule" |
 | 1g | both | "Criteria and formula cannot both be specified on workflow rule" |
@@ -135,4 +136,5 @@ running user of a delayed action (the org has one usable user).
 | G73-05 | No Default Workflow User: delayed actions run as the user whose save queued them, else the user who deployed the rule. |
 | G73-06 | A save that skips the workflow stage and moves a date *earlier* leaves the delayed action at its old time until the next ordinary edit. |
 | G73-08 | Criteria dates are read as month/day/year, the form the (US) reference org takes. An export from an org with another locale may hold day/month/year; `2/1/2030` is then read wrongly, and `31/1/2030` is refused. |
+| G73-09 | A rule may name its action in another case. Salesforce refuses that (1s). |
 | G73-07 | Rules don't run on a save made by automation on the same record (G65-11), on data loads or on lead conversion. |
