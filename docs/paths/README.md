@@ -18,6 +18,12 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
+Plan 82 (Enterprise Territory Management, track C) is implemented on branch
+`plan-82-territories` and awaits review. It was built without an org to
+observe and with a design the maintainer has not reviewed yet.
+[Design](../superpowers/specs/2026-12-19-plan-82-territories-design.md),
+[decisions and gaps](../compat/plan-82-territories.md).
+
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
 ([#162](https://github.com/occupysaas/salescompel/pull/162), closing
 [#124](https://github.com/occupysaas/salescompel/issues/124)).

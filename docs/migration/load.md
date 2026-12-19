@@ -39,6 +39,12 @@ has a number in the [compatibility record](../compat/plan-45-data-load.md).
 - **Quote lines** are not paired with opportunity lines (G45-14).
 - **Bulk API and multipart** with blob columns are not observed in the
   reference org (G45-16, G45-17).
+- **Territories.** Territory models, types and territories match the
+  target's by name or are created; user and account assignments load after
+  them. Territory assignment rules come with the metadata deploy, not the
+  data. The load never activates a model: activate it in Setup → Territories
+  when the load is done, then run the rules there if you want them applied
+  to the loaded accounts ([record](../compat/plan-82-territories.md), D82-14).
 - **Metadata deploy cannot be cancelled** while it runs (see "Stopping").
 
 ## Running a load
