@@ -1,11 +1,14 @@
 package run
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	"salescompel/internal/contract"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
 	"salescompel/internal/metadata"
@@ -148,41 +151,85 @@ func (d *screenReader) choiceSet(set *flow.ChoiceSet) ([]offeredChoice, error) {
 	}
 	return out, nil
 }
-func (d *screenReader) lookup(f flow.ScreenField, id value.Value) (string, bool, error) {
+func (d *screenReader) lookupTarget(f flow.ScreenField) (string, string, error) {
 	if d.auto == nil {
-		return "", false, fmt.Errorf("lookup %q requires a records transaction", f.Name)
+		return "", "", fmt.Errorf("lookup %q requires a records transaction", f.Name)
 	}
 	ok, err := d.readable(records.ModeUser, f.Object, f.LookupField)
 	if !ok || err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	field, err := d.field(f.Object, f.LookupField)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	if len(field.ReferenceTo) != 1 {
-		return "", false, fmt.Errorf("expected a single lookup target for %s.%s", f.Object, f.LookupField)
+		return "", "", fmt.Errorf("expected a single lookup target for %s.%s", f.Object, f.LookupField)
 	}
 	obj, err := d.auto.Object(field.ReferenceTo[0])
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
 	k := slices.IndexFunc(obj.Fields, func(f metadata.Field) bool { return f.NameField })
 	if k < 0 {
-		return "", false, fmt.Errorf("no name field for %s", obj.Name)
+		return "", "", fmt.Errorf("no name field for %s", obj.Name)
 	}
-	name := obj.Fields[k].Name
-	q := soql.Query{From: soql.Name(obj.Name), Select: []soql.SelectItem{fieldRef(name)}, Where: filterExpr(flow.Filter{Field: "Id", Operator: "EqualTo"}, id)}
+	return obj.Name, obj.Fields[k].Name, nil
+}
+
+// LookupRecord contains the only two fields returned by a lookup search.
+type LookupRecord struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (d *screenReader) lookupRecords(f flow.ScreenField, matchName bool, term value.Value) ([]LookupRecord, error) {
+	object, name, err := d.lookupTarget(f)
+	if err != nil || object == "" {
+		return []LookupRecord{}, err
+	}
+	filter := flow.Filter{Field: "Id", Operator: "EqualTo"}
+	limit := 1
+	q := soql.Query{From: soql.Name(object), Select: []soql.SelectItem{fieldRef("Id"), fieldRef(name)}, Limit: &limit}
+	if matchName {
+		filter = flow.Filter{Field: name, Operator: "Contains"}
+		limit = 20
+		q.OrderBy = []soql.OrderItem{{Value: fieldRef(name)}, {Value: fieldRef("Id")}}
+	}
+	q.Where = filterExpr(filter, term)
 	rows, err := d.auto.QueryGroup(d.ctx, records.ModeUser, []string{soql.CanonicalQuery(&q)})
 	if deniedField(err) {
-		return "", false, nil
+		return []LookupRecord{}, nil
 	}
 	if err != nil {
-		return "", false, d.queryError(err)
+		return nil, d.queryError(err)
 	}
-	if len(rows[0].Records) == 0 {
-		return "", false, nil
+	out := make([]LookupRecord, 0, len(rows[0].Records))
+	for _, row := range rows[0].Records {
+		id, _ := row["Id"].(string)
+		label, _ := row[name].(string)
+		out = append(out, LookupRecord{id, label})
 	}
-	label, _ := rows[0].Records[0][name].(string)
-	return label, true, nil
+	return out, nil
+}
+
+func (d *screenReader) lookup(f flow.ScreenField, id value.Value) (string, bool, error) {
+	rows, err := d.lookupRecords(f, false, id)
+	if err != nil || len(rows) == 0 {
+		return "", false, err
+	}
+	return rows[0].Name, true, nil
+}
+
+// SearchLookup uses the current screen's reference and the caller's access.
+func SearchLookup(ctx context.Context, tx *records.Tx, g *flow.Graph, s State, now time.Time, field, q string) ([]LookupRecord, error) {
+	d, err := openScreen(ctx, tx, g, s, now)
+	if err != nil {
+		return nil, err
+	}
+	f := d.fields[field]
+	if f.Kind != "lookup" {
+		return nil, contract.Invalid("INVALID_INPUT", "Choose a lookup field on the current screen.")
+	}
+	return d.lookupRecords(f, true, value.Text(q))
 }

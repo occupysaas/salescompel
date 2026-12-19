@@ -22,6 +22,23 @@ func FromJSON(t Type, name string, raw json.RawMessage) (Value, *InputError) {
 	}
 	return input(t, name, data)
 }
+
+// FromScreenJSON also accepts scalar URL parameter text for numbers and booleans.
+func FromScreenJSON(t Type, name string, raw json.RawMessage) (Value, *InputError) {
+	if !t.Collection && (t.numeric() || t.Kind == KBoolean) {
+		var text string
+		if json.Unmarshal(raw, &text) == nil && text != "" {
+			if t.numeric() {
+				return input(t, name, json.Number(text))
+			}
+			if text == "true" || text == "false" {
+				return input(t, name, text == "true")
+			}
+		}
+	}
+	return FromJSON(t, name, raw)
+}
+
 func input(t Type, name string, raw any) (Value, *InputError) {
 	var kind string
 	switch x := raw.(type) {

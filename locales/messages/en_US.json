@@ -599,6 +599,7 @@
   "setup.flowFailures.source.after-save": "After a record is saved",
   "setup.flowFailures.source.scheduled-path": "Scheduled path",
   "setup.flowFailures.source.schedule": "Schedule",
+  "setup.flowFailures.source.screen": "Screen flow",
   "setup.flowFailures.source.email-delivery": "Email delivery",
   "setup.flowFailures.recipientsTitle": "Flow error emails",
   "setup.flowFailures.recipientsWho": "Send error emails to",

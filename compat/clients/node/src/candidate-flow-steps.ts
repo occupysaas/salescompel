@@ -183,8 +183,7 @@ export function checkActiveWarning(result: Row, name: string) {
   const problem = String(warnings[0]!.problem);
   const text = `Version 1 of flow ${name} stays inactive.`;
   assert.ok(problem.includes(text), "the Warning: " + problem);
-  // The fixture's screen can't run (Plan 67 runs autolaunched flows), and the
-  // Warning names it.
+  // The fixture declares an autolaunched flow, which still cannot have a screen.
   assert.ok(
     problem.includes("screens Welcome"),
     "names the screen: " + problem,

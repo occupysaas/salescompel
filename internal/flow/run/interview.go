@@ -43,13 +43,17 @@ func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 	i.next = r.g.Start
 	i.loops = map[string]int{}
 	i.values = map[string]value.Value{}
+	parse := value.FromJSON
+	if r.g.ProcessType == "Flow" {
+		parse = value.FromScreenJSON
+	}
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		res := r.g.Resources[name]
 		if res == nil || !res.Input {
 			i.fail("INVALID_INPUT", fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", name))
 			return
 		}
-		v, e := value.FromJSON(res.Type, name, in[name])
+		v, e := parse(res.Type, name, in[name])
 		if e != nil {
 			i.fail("INVALID_INPUT", e.Message)
 			return

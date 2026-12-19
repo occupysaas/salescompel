@@ -134,8 +134,8 @@ func recordIDs(id string) []string {
 // open locks the caller's run and loads its own version. A run of another
 // user, or one that finished, is not found. It continues on its version even
 // when another version became active, but needs the flow to be active.
-func open(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string) (*session, error) {
-	x, err := scanRow(tx.QueryRow(ctx, selectRow+`i.id=$3 AND i.status IN ('running','paused') FOR UPDATE OF i`, c.Tenant, c.User, id))
+func open(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string, statuses ...string) (*session, error) {
+	x, err := scanRow(tx.QueryRow(ctx, selectRow+`i.id=$3 AND i.status=ANY($4) FOR UPDATE OF i`, c.Tenant, c.User, id, statuses))
 	if err != nil {
 		return nil, err
 	}
@@ -329,7 +329,7 @@ func Start(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, flowName, 
 
 // Get returns the run as the browser should show it. A run that can't be described fails.
 func Get(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string) (Run, error) {
-	s, err := open(ctx, rtx, tx, c, id)
+	s, err := open(ctx, rtx, tx, c, id, "running", "paused")
 	if err != nil {
 		return Run{}, err
 	}

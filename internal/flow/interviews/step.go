@@ -15,7 +15,7 @@ import (
 // step opens the run for the revision the request saw. An old revision changes
 // nothing and answers with the current state; a failing run answers as failed.
 func step(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string, revision int64) (*session, *Run, error) {
-	s, err := open(ctx, rtx, tx, c, id)
+	s, err := open(ctx, rtx, tx, c, id, "running", "paused")
 	if err != nil {
 		return nil, nil, err
 	}

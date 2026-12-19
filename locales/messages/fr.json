@@ -599,6 +599,7 @@
   "setup.flowFailures.source.after-save": "Après la sauvegarde d’un enregistrement",
   "setup.flowFailures.source.scheduled-path": "Chemin planifié",
   "setup.flowFailures.source.schedule": "Planification",
+  "setup.flowFailures.source.screen": "Flux d’écran",
   "setup.flowFailures.source.email-delivery": "Envoi d’e-mail",
   "setup.flowFailures.recipientsTitle": "E-mails d’erreur des flux",
   "setup.flowFailures.recipientsWho": "Envoyer les e-mails d’erreur à",
