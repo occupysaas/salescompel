@@ -3,6 +3,8 @@ package schedule
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,4 +130,86 @@ func TestWorkflowItemTransactionBoundsLocks(t *testing.T) {
 		})
 	})
 	f.turn(true)
+}
+
+func TestWorkflowClaimSplitsBusyPath(t *testing.T) {
+	flow := func(n int) pathGroup {
+		return pathGroup{key: pathKey{kind: "path"}, items: make([]item, n)}
+	}
+	workflow := pathGroup{key: pathKey{kind: "workflow"}, items: make([]item, 1)}
+	for _, c := range []struct {
+		flows, workflows []pathGroup
+		want             []int // items of each turn, negative for a workflow item
+	}{
+		{[]pathGroup{flow(450)}, []pathGroup{workflow, workflow, workflow, workflow}, []int{200, -1, 200, -1, 50, -1, -1}},
+		{[]pathGroup{flow(450), flow(3)}, []pathGroup{workflow}, []int{200, -1, 250, 3}},
+		{[]pathGroup{flow(450)}, nil, []int{450}},
+	} {
+		var got []int
+		for _, g := range mixGroups(c.flows, c.workflows) {
+			n := len(g.items)
+			if g.key.kind == "workflow" {
+				n = -n
+			}
+			got = append(got, n)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("turns = %v, want %v", got, c.want)
+		}
+	}
+}
+
+// An item that runs out of reclaims leaves no failed row beside the item that
+// replaced it.
+func TestWorkflowClaimExhaustedReplaced(t *testing.T) {
+	const twin = `INSERT INTO sc_flow.scheduled_items(tenant_id,id,kind,definition_id,version_id,path_name,record_id,run_as,due_at)
+ SELECT tenant_id,'0SI00000000FRESHAA',kind,definition_id,version_id,path_name,record_id,run_as,$2 FROM sc_flow.scheduled_items WHERE tenant_id=$1`
+	t.Run("claim", func(t *testing.T) {
+		f := workflowProbe(t)
+		f.sql("UPDATE sc_flow.scheduled_items SET state='running',lease_owner='gone',lease_until=$2,reclaims=$3 WHERE tenant_id=$1", f.now, MaxReclaims)
+		f.sql(twin, f.now.Add(time.Hour))
+		_, _, err := f.w.claim(t.Context(), f.tenant, "claim")
+		must(t, err)
+		f.count("", 1)
+		f.count("pending", 1)
+	})
+	t.Run("release", func(t *testing.T) {
+		f := workflowProbe(t)
+		f.sql("UPDATE sc_flow.scheduled_items SET reclaims=$2 WHERE tenant_id=$1", MaxReclaims)
+		groups, _, err := f.w.claim(t.Context(), f.tenant, "release")
+		must(t, err)
+		f.sql(twin, f.now.Add(time.Hour))
+		must(t, f.w.scoped(t.Context(), f.tenant, func(tx pgx.Tx) error {
+			return releaseItems(t.Context(), tx, f.tenant, "release", groups[0].items, errors.New("storage"), f.now)
+		}))
+		f.count("", 1)
+		f.count("pending", 1)
+	})
+}
+
+// A record someone else holds costs its item a retry; the next item runs.
+func TestWorkflowItemLockedRecordRetries(t *testing.T) {
+	f := workflowProbe(t, "yes")
+	ctx := t.Context()
+	var id, record string
+	must(t, f.pool.QueryRow(ctx, "SELECT id,record_id FROM sc_flow.scheduled_items WHERE tenant_id=$1 ORDER BY id COLLATE \"C\" LIMIT 1", f.tenant).Scan(&id, &record))
+	f.use(func(tx *records.Tx) error {
+		_, a := tx.Automation(ctx)
+		o, err := a.Object("Account")
+		if err != nil {
+			return err
+		}
+		if _, err = a.FlowTx().Exec(ctx, "SELECT FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", f.tenant, record); err != nil {
+			return err
+		}
+		f.turn(true)
+		return nil
+	})
+	var state, msg string
+	var attempts int
+	must(t, f.pool.QueryRow(ctx, "SELECT state,attempts,last_error FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND id=$2", f.tenant, id).Scan(&state, &attempts, &msg))
+	if state != "pending" || attempts != 1 || !strings.HasPrefix(msg, "UNABLE_TO_LOCK_ROW") {
+		t.Fatal(state, attempts, msg)
+	}
+	f.tasks(1, "workflow")
 }

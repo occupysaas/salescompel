@@ -156,7 +156,7 @@ func (u *saveContext) instant(ctx context.Context) time.Time {
 
 func (u *saveContext) resetChunk() {
 	u.now = time.Time{}
-	u.workflowDefinitions.assignees = nil // the next subrequest may change a user
+	u.forgetAssignees() // the next subrequest may change a user
 	clear(u.charged)
 	u.row = 0
 	u.savingRows = nil

@@ -140,7 +140,7 @@ func (s *saveState) maintainItems(ctx context.Context, set *workflow.Set, fired 
 			triggers[t.ID], dates = t, append(dates, t.Field)
 		}
 	}
-	if err := s.workflowDates(ctx, dates); err != nil {
+	if _, err := s.workflowDates(ctx, dates); err != nil {
 		return err
 	}
 

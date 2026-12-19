@@ -49,7 +49,8 @@ func (s *saveState) finalWorkflowRow(ctx context.Context) error {
 
 // workflowDates adds the values of the formula fields among names to
 // workflowRow: they have no column. One that fails stays empty.
-func (s *saveState) workflowDates(ctx context.Context, names []string) error {
+// It returns the first field whose formula could not be evaluated.
+func (s *saveState) workflowDates(ctx context.Context, names []string) (faulty string, err error) {
 	var fields []Field
 	var checks []*formula.Checked
 	for _, name := range names {
@@ -59,19 +60,24 @@ func (s *saveState) workflowDates(ctx context.Context, names []string) error {
 		}
 		if c, problems := formula.Compile(s.p.Catalog, s.o.Name, f.Formula.Source, formula.FieldOptions(f)); c != nil && len(problems) == 0 {
 			fields, checks = append(fields, f), append(checks, c)
+		} else if faulty == "" {
+			faulty = f.Name
 		}
 	}
 	results, err := s.workflowFormulas(ctx, checks, s.workflowRow, s.priorRow(), s.op == "create")
 	if err != nil {
-		return err
+		return "", err
 	}
 	for i, f := range fields {
 		s.workflowRow[f.Name] = nil
+		if results[i].Err && faulty == "" {
+			faulty = f.Name
+		}
 		if value, ok := formulaValue(results[i].Value); ok && !results[i].Err {
 			s.workflowRow[f.Name] = value
 		}
 	}
-	return nil
+	return faulty, nil
 }
 
 // workflowTasks creates the tasks among refs on the record's final values,
@@ -99,7 +105,7 @@ func (s *saveState) workflowTasks(ctx context.Context, set *workflow.Set, refs [
 		if !ok {
 			continue
 		}
-		if err := s.workflowDates(ctx, []string{task.OffsetField}); err != nil {
+		if _, err := s.workflowDates(ctx, []string{task.OffsetField}); err != nil {
 			return err
 		}
 		data := map[string]any{"Subject": task.Subject, "IsReminderSet": true, "TaskSubtype": "Task", "OwnerId": owner}
@@ -117,11 +123,7 @@ func (s *saveState) workflowTasks(ctx context.Context, set *workflow.Set, refs [
 		if err != nil {
 			return err
 		}
-		write := ctx
-		if strings.EqualFold(task.AssignedToType, "user") {
-			write = context.WithValue(ctx, taskAssigneeKey{}, owner)
-		}
-		if _, err = a.writeRow(write, p, ModeSystem, "create", "Task", "", data); err != nil {
+		if _, err = a.writeRow(ctx, p, ModeSystem, "create", "Task", "", data); err != nil {
 			return err
 		}
 		s.workflowRow, s.workflowMatches = nil, nil // its automation can write the record
@@ -182,8 +184,27 @@ func (s *saveState) taskOwner(ctx context.Context, t workflow.Task) (string, boo
 	return id, true, nil
 }
 
-// taskAssigneeKey marks the user a task is for as checked already.
-type taskAssigneeKey struct{}
+// forgetAssignees drops the checked task assignees: a user, a permission or
+// the chunk has changed.
+func (u *saveContext) forgetAssignees() {
+	if u != nil {
+		u.workflowDefinitions.assignees = nil
+	}
+}
+
+// ownsTasks reports whether taskAssignee has found that the user can own
+// tasks, and nothing has changed since.
+func (u *saveContext) ownsTasks(user string) bool {
+	if u == nil {
+		return false
+	}
+	for _, id := range u.workflowDefinitions.assignees {
+		if id == user {
+			return true
+		}
+	}
+	return false
+}
 
 // taskAssignee finds the user with a username and checks that the user can
 // own tasks, once per chunk of saves: many records name the same one.

@@ -229,30 +229,12 @@ func (s *saveState) timedMatch(ctx context.Context, r workflow.Rule) (bool, erro
 	return match[0], nil
 }
 
+// timedDate reads a trigger's formula field. A save takes a fault for a blank
+// date; a due action reports it.
 func (s *saveState) timedDate(ctx context.Context, name string) error {
-	f, ok := workflowField(s.o, name)
-	if !ok || f.Formula == nil {
-		return nil
+	faulty, err := s.workflowDates(ctx, []string{name})
+	if err == nil && faulty != "" {
+		return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Workflow date formula could not be evaluated: "+faulty, faulty)
 	}
-	if err := s.workflowDates(ctx, []string{name}); err != nil {
-		return err
-	}
-	if s.workflowRow[f.Name] != nil {
-		return nil
-	}
-	// Save-time date evaluation represents a fault and a blank alike. For a
-	// blank result, distinguish a valid empty date from a reportable fault.
-	fault := fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Workflow date formula could not be evaluated: "+f.Name, f.Name)
-	c, problems := formula.Compile(s.p.Catalog, s.o.Name, f.Formula.Source, formula.FieldOptions(f))
-	if c == nil || len(problems) > 0 {
-		return fault
-	}
-	results, err := s.workflowFormulas(ctx, []*formula.Checked{c}, s.workflowRow, s.before, false)
-	if err != nil {
-		return err
-	}
-	if results[0].Err {
-		return fault
-	}
-	return nil
+	return err
 }

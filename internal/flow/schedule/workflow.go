@@ -120,9 +120,11 @@ func failWorkflowItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fa
 	return failItem(ctx, tx, tenant, it, fault, now)
 }
 
+// dropReplacedWorkflow deletes a claimed workflow item that a later save has
+// replaced. Flow items stay: each is its own interview.
 func dropReplacedWorkflow(ctx context.Context, tx pgx.Tx, tenant, id string) (bool, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM sc_flow.scheduled_items old USING sc_flow.scheduled_items fresh
- WHERE old.tenant_id=$1 AND old.id=$2 AND fresh.state='pending'
+ WHERE old.tenant_id=$1 AND old.id=$2 AND old.kind='workflow' AND fresh.state='pending'
  AND (old.tenant_id,old.kind,old.definition_id,old.path_name,old.record_id)=(fresh.tenant_id,fresh.kind,fresh.definition_id,fresh.path_name,fresh.record_id)`, tenant, id)
 	return tag.RowsAffected() != 0, err
 }

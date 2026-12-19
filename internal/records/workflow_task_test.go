@@ -404,3 +404,60 @@ func TestWorkflowTaskAssigneeOnce(t *testing.T) {
 		t.Fatal("tasks", n)
 	}
 }
+
+// A checked assignee is trusted only until a setup write or a rollback: the
+// next task for that user is checked again, the engine's own and one its
+// automation saves.
+func TestWorkflowTaskAssigneeForgotten(t *testing.T) {
+	b := ruleFixture(t)
+	t.Cleanup(resetSlotsForTest)
+	other := testUserID("005000000000AW6")
+	b.leadUser(other)
+	task := ownerTask("Call")
+	task.AssignedToType, task.AssignedTo = "user", leadUsername(other)
+	installTasks(b, "Account", []workflow.Task{task}, tasking("Call", "Call"))
+	ctx := BeginUnit(b.ctx)
+	setActive := func(ctx context.Context, db database, active bool) {
+		t.Helper()
+		if _, err := setupWrite(ctx, db, b.p, "update", "User", other, map[string]any{"IsActive": active}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	account := func(db database) error {
+		_, err := create(ctx, db, b.p, "Account", map[string]any{"Name": "Ac"})
+		return err
+	}
+	var nested error
+	b.do(func(db database) {
+		if err := account(db); err != nil || !unit(ctx).ownsTasks(other) {
+			t.Fatal("the assignee isn't kept", err)
+		}
+		setActive(ctx, db, false)
+		wantCode(t, account(db), "INVALID_CROSS_REFERENCE_KEY")
+		setActive(ctx, db, true)
+
+		unit(ctx).workflowDefinitions.assignees = map[string]string{leadUsername(other): other}
+		sp, err := (&unitTx{Tx: db.(pgx.Tx), u: unit(ctx)}).Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sp.Rollback(ctx); err != nil || unit(ctx).ownsTasks(other) {
+			t.Fatal("the assignee survived a rollback", err)
+		}
+
+		done := false
+		RegisterSlot(StageAfterTriggers, "Task", func(ctx context.Context, a *Automation, row SlotRow) error {
+			if done {
+				return nil
+			}
+			done = true
+			setActive(ctx, a.db, false)
+			_, nested = a.Save(ctx, ModeSystem, "Task", "", map[string]any{"Subject": "Nested", "OwnerId": other})
+			return nil
+		})
+		if err := account(db); err != nil {
+			t.Fatal(err)
+		}
+	})
+	wantCode(t, nested, "INVALID_CROSS_REFERENCE_KEY")
+}

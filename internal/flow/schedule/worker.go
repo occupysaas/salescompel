@@ -163,6 +163,11 @@ func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []
 	}
 	msg := cause.Error()
 	for _, id := range ids {
+		if removed, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+			return err
+		} else if removed {
+			continue
+		}
 		tag, err := tx.Exec(ctx, `UPDATE sc_flow.scheduled_items SET state='failed',last_error=$3,lease_owner=NULL,lease_until=NULL,updated_at=$4
  WHERE tenant_id=$1 AND id=$2 AND reclaims>=$5`, tenant, id, "Maximum lease reclaims exceeded: "+msg, now, MaxReclaims)
 		if err != nil {
@@ -192,6 +197,7 @@ func (w *Worker) leaseDuration() time.Duration {
 
 func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, bool, error) {
 	var groups, workflows []pathGroup
+	var exhausted []string
 	did := false
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		lease := w.leaseDuration()
@@ -233,15 +239,42 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 				}
 				group := &groups[len(groups)-1]
 				group.items = append(group.items, it)
+			} else if k.kind == "workflow" {
+				exhausted = append(exhausted, it.id)
 			}
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		for _, id := range exhausted {
+			if _, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
-	mixed := make([]pathGroup, 0, len(groups)+len(workflows))
-	for len(groups) > 0 && len(workflows) > 0 {
-		mixed = append(mixed, groups[0], workflows[0])
-		groups, workflows = groups[1:], workflows[1:]
+	return mixGroups(groups, workflows), did, err
+}
+
+// flowTurn is the most flow items that run before the next workflow item.
+const flowTurn = 200
+
+// mixGroups alternates flows and workflow items, so that neither kind waits
+// for all of the other. One busy path is split into turns for that.
+func mixGroups(flows, workflows []pathGroup) []pathGroup {
+	mixed := make([]pathGroup, 0, len(flows)+len(workflows))
+	for len(flows) > 0 && len(workflows) > 0 {
+		turn := flows[0]
+		if len(turn.items) > flowTurn {
+			turn.items = turn.items[:flowTurn]
+			flows[0].items = flows[0].items[flowTurn:]
+		} else {
+			flows = flows[1:]
+		}
+		mixed = append(mixed, turn, workflows[0])
+		workflows = workflows[1:]
 	}
-	mixed = append(mixed, groups...)
-	return append(mixed, workflows...), did, err
+	mixed = append(mixed, flows...)
+	return append(mixed, workflows...)
 }
