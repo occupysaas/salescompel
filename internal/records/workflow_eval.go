@@ -51,18 +51,9 @@ func (s *saveState) matches(ctx context.Context, rules []workflow.Rule, row, pri
 		checks = append(checks, fields...)
 	}
 
-	var results []formula.Result
-	if len(checks) > 0 {
-		current, old := formulaFields(checks)
-		in := formula.WriteRow{New: pickFields(row, current), Old: pickFields(prior, old), IsNew: isNew}
-		batch, err := formula.EvalAll(ctx, s.db, s.p.Catalog, checks, s.o.Name, s.workflowEnv, []formula.WriteRow{in})
-		if err != nil {
-			return nil, dbError(err)
-		}
-		if len(batch) != 1 || len(batch[0]) != len(checks) {
-			return nil, errors.New("workflow rules: formula batch returned the wrong shape")
-		}
-		results = batch[0]
+	results, err := s.workflowFormulas(ctx, checks, row, prior, isNew)
+	if err != nil {
+		return nil, err
 	}
 
 	var args []any
@@ -100,13 +91,31 @@ func (s *saveState) matches(ctx context.Context, rules []workflow.Rule, row, pri
 	return match, nil
 }
 
+// workflowFormulas evaluates checks over one record in one batch. Without
+// checks it runs no query.
+func (s *saveState) workflowFormulas(ctx context.Context, checks []*formula.Checked, row, prior map[string]any, isNew bool) ([]formula.Result, error) {
+	if len(checks) == 0 {
+		return nil, nil
+	}
+	current, old := formulaFields(checks)
+	in := formula.WriteRow{New: pickFields(row, current), Old: pickFields(prior, old), IsNew: isNew}
+	batch, err := formula.EvalAll(ctx, s.db, s.p.Catalog, checks, s.o.Name, s.workflowEnv, []formula.WriteRow{in})
+	if err != nil {
+		return nil, dbError(err)
+	}
+	if len(batch) != 1 || len(batch[0]) != len(checks) {
+		return nil, errors.New("workflow rules: formula batch returned the wrong shape")
+	}
+	return batch[0], nil
+}
+
 // workflowItems resolves a rule's criteria. The second result holds the
 // formula fields among them, whose batch indexes start at first.
 func (s *saveState) workflowItems(criteria []assignment.Criterion, first int) ([]workflowItem, []*formula.Checked, bool) {
 	var items []workflowItem
 	var checks []*formula.Checked
 	for _, c := range criteria {
-		f, ok := workflowField(s.o, c)
+		f, ok := workflowField(s.o, c.Field)
 		if !ok || f.Column == "" {
 			return nil, nil, false
 		}

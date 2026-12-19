@@ -226,53 +226,19 @@ func workflowUpdate(snap *metadata.Snapshot, obj metadata.Object, u workflow.Fie
 			}
 		}
 	case "Formula":
-		var typ formula.Type
+		checked, problems := records.CompileWorkflowUpdate(snap, obj.Name, f, u.Formula)
 		switch {
-		case k.Numeric():
-			typ = formula.TNumber
-		case k == fieldtype.Checkbox:
-			typ = formula.TBool
-		case k == fieldtype.Date:
-			typ = formula.TDate
-		case k == fieldtype.DateTime:
-			typ = formula.TDateTime
-		case k == fieldtype.Text, k == fieldtype.TextArea, k == fieldtype.LongTextArea, k == fieldtype.Phone, k == fieldtype.Url, k == fieldtype.Email, k == fieldtype.Picklist, k == fieldtype.PersonName:
-			typ = formula.TText
-		default:
+		case len(problems) > 0:
+			return "formula-invalid", problems[0].Message, false
+		case checked == nil:
 			return "value-invalid", fmt.Sprintf("Formula value does not fit %s", f.Name), false
-		}
-		msg := workflowFormula(snap, obj.Name, u.Formula, typ)
-		if msg != "" {
-			return "formula-invalid", msg, false
 		}
 		return "", "", false
 	case "Literal":
-		switch k {
-		case fieldtype.Currency:
+		if k == fieldtype.Currency {
 			return "value-invalid", "An invalid option has been chosen.", true
-		case fieldtype.Checkbox:
-			switch u.Literal {
-			case "0", "1", "true", "false":
-				return "", "", false
-			}
-		case fieldtype.Number, fieldtype.Percent:
-			precision, scale := f.NumericBounds()
-			if _, err := fieldtype.Decimal(u.Literal, precision, scale); err == nil {
-				return "", "", false
-			}
-		case fieldtype.Date:
-			if _, err := fieldtype.ParseDate(u.Literal); err == nil {
-				return "", "", false
-			}
-		case fieldtype.DateTime:
-			if _, err := fieldtype.ParseDateTime(u.Literal); err == nil {
-				return "", "", false
-			}
-		case fieldtype.Email:
-			if fieldtype.ValidEmail(u.Literal) {
-				return "", "", false
-			}
-		case fieldtype.Text, fieldtype.TextArea, fieldtype.LongTextArea, fieldtype.Phone, fieldtype.Url, fieldtype.Picklist, fieldtype.PersonName:
+		}
+		if _, err := records.ParseWorkflowLiteral(f, u.Literal); err == nil {
 			return "", "", false
 		}
 	}

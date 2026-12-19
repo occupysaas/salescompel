@@ -21,56 +21,57 @@ type workflowDefinitionCache struct {
 	sets     map[string]*workflow.Set
 }
 
-// workflow is the workflow-rules stage: it judges the object's rules and hands
-// those that fire to the actions. An object without the catalog flag costs no
-// query. Data loads don't run rules.
+// workflow is the workflow-rules stage: it judges the object's rules, runs the
+// field updates of those that fire and then hands them to the other actions.
+// An object without the catalog flag costs no query. Data loads don't run
+// rules.
 func (s *saveState) workflow(ctx context.Context) error {
 	if !s.o.HasWorkflow || s.p.Load || (s.op != "create" && s.op != "update") {
 		return nil
 	}
-	set, zone, err := s.workflowSet(ctx)
+	set, zone, err := workflowSet(ctx, s.db, s.p, s.o)
 	if err != nil {
 		return err
 	}
 	// The org's zone, as scheduled paths use, and one instant for this save and
 	// the master saves it causes.
 	s.workflowEnv = formula.Env{Now: unit(ctx).instant(ctx), Zone: zone, User: s.p.User}
-	rules, err := s.judge(ctx, set, nil)
-	if err != nil {
-		return err
+	rules, err := s.fieldUpdates(ctx, set)
+	if err == nil && len(rules) > 0 && s.workflowActions != nil {
+		err = s.workflowActions(ctx, rules)
 	}
-	if len(rules) > 0 && s.workflowActions != nil {
-		return s.workflowActions(ctx, rules)
+	if err != nil && !s.mask[StageSave] {
+		return &masterUpdateError{err}
 	}
-	return nil
+	return err
 }
 
 // workflowSet reads the object's rules and the org's time zone, each once per
 // transaction and catalog revision.
-func (s *saveState) workflowSet(ctx context.Context) (*workflow.Set, *time.Location, error) {
+func workflowSet(ctx context.Context, db database, p Principal, o Object) (*workflow.Set, *time.Location, error) {
 	cache := &unit(ctx).workflowDefinitions
-	tx, _ := s.db.(pgx.Tx)
+	tx, _ := db.(pgx.Tx)
 	if root, ok := tx.(interface{ rootTx() pgx.Tx }); ok {
 		tx = root.rootTx()
 	}
-	if cache.sets == nil || cache.tx != tx || cache.tenant != s.p.Tenant || cache.revision != s.p.Catalog.Revision {
+	if cache.sets == nil || cache.tx != tx || cache.tenant != p.Tenant || cache.revision != p.Catalog.Revision {
 		var zone string
-		if err := s.db.QueryRow(ctx, "SELECT coalesce((SELECT time_zone_sid_key FROM sc_catalog.settings WHERE tenant_id=$1),'UTC')", s.p.Tenant).Scan(&zone); err != nil {
+		if err := db.QueryRow(ctx, "SELECT coalesce((SELECT time_zone_sid_key FROM sc_catalog.settings WHERE tenant_id=$1),'UTC')", p.Tenant).Scan(&zone); err != nil {
 			return nil, nil, dbError(err)
 		}
 		loc, err := time.LoadLocation(zone)
 		if err != nil {
 			loc = time.UTC
 		}
-		*cache = workflowDefinitionCache{tx, s.p.Tenant, s.p.Catalog.Revision, loc, make(map[string]*workflow.Set)}
+		*cache = workflowDefinitionCache{tx, p.Tenant, p.Catalog.Revision, loc, make(map[string]*workflow.Set)}
 	}
-	set := cache.sets[s.o.Name]
+	set := cache.sets[o.Name]
 	if set == nil {
 		var err error
-		if set, err = workflow.Cached(ctx, s.db, s.p.Catalog, s.o.Name); err != nil {
+		if set, err = workflow.Cached(ctx, db, p.Catalog, o.Name); err != nil {
 			return nil, nil, dbError(err)
 		}
-		cache.sets[s.o.Name] = set
+		cache.sets[o.Name] = set
 	}
 	return set, cache.zone, nil
 }
@@ -104,6 +105,7 @@ func (s *saveState) judge(ctx context.Context, set *workflow.Set, fired map[stri
 	if err != nil || row == nil { // nil: a trigger deleted the record
 		return nil, err
 	}
+	s.workflowRow = row
 	prior := s.priorRow()
 	match, err := s.matches(ctx, candidates, row, prior, isNew)
 	if err != nil {

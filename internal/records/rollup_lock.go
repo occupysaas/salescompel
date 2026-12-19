@@ -91,7 +91,18 @@ type rollupLock struct {
 // in the middle of its table splits that table into three statements.
 // Missing rows are not an error.
 func lockRollupMasters(ctx context.Context, db database, p Principal, masters map[string][]string, root *masterRef) error {
+	return lockMasters(ctx, db, p, masters, root, nil)
+}
+
+// lockMasters is lockRollupMasters for a write whose workflow rules set fields
+// on the masters. The masters of a master that this transaction may write for
+// a workflow rule come first; without such rules that costs nothing.
+func lockMasters(ctx context.Context, db database, p Principal, masters map[string][]string, root *masterRef, fields masterFields) error {
 	refs, err := sortedMasters(p, masters)
+	if err != nil {
+		return err
+	}
+	recheck, err := mastersAbove(ctx, db, p, masters, fields)
 	if err != nil {
 		return err
 	}
@@ -136,5 +147,5 @@ func lockRollupMasters(ctx context.Context, db database, p Principal, masters ma
 		}
 		i = j
 	}
-	return nil
+	return recheck()
 }

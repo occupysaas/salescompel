@@ -18,11 +18,17 @@ import (
 
 func installWorkflow(b *binDB, object string, rules ...workflow.Rule) {
 	b.t.Helper()
+	installWorkflowSet(b, workflow.Set{Object: object, Rules: rules})
+}
+
+// installWorkflowSet deploys set and activates every rule but "Inactive".
+func installWorkflowSet(b *binDB, set workflow.Set) {
+	b.t.Helper()
 	err := metadata.OwnerTx(b.ctx, b.pool, b.p.Tenant, func(tx pgx.Tx) error {
-		if err := workflow.Merge(b.ctx, tx, workflow.Set{Object: object, Rules: rules}, b.p.User); err != nil {
+		if err := workflow.Merge(b.ctx, tx, set, b.p.User); err != nil {
 			return err
 		}
-		set, err := workflow.Load(b.ctx, tx, object)
+		set, err := workflow.Load(b.ctx, tx, set.Object)
 		if err != nil {
 			return err
 		}

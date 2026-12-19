@@ -16,9 +16,10 @@ import (
 // ErrWorkflowDate identifies the date format rejected by Metadata API.
 var ErrWorkflowDate = errors.New("Invalid date (Valid date format 12/18/2026)")
 
-// workflowField resolves a criterion's field, named bare or as Object.Field.
-func workflowField(o Object, c assignment.Criterion) (Field, bool) {
-	name := strings.TrimSpace(c.Field)
+// workflowField resolves a field a rule or a field update names, bare or as
+// Object.Field.
+func workflowField(o Object, name string) (Field, bool) {
+	name = strings.TrimSpace(name)
 	if object, field, qualified := strings.Cut(name, "."); qualified && strings.EqualFold(object, o.Name) {
 		name = field
 	}
@@ -26,7 +27,7 @@ func workflowField(o Object, c assignment.Criterion) (Field, bool) {
 }
 
 func CheckWorkflowCriterion(o Object, c assignment.Criterion) error {
-	f, ok := workflowField(o, c)
+	f, ok := workflowField(o, c.Field)
 	if !ok {
 		return fmt.Errorf("unknown workflow criterion field %q", c.Field)
 	}

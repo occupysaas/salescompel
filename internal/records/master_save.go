@@ -28,6 +28,13 @@ func (e *ChunkError) Error() string {
 	return fmt.Sprintf("master save failed for %d records", len(e.Failures))
 }
 
+// masterUpdateError marks a workflow action that failed in a master's own save,
+// which fails the rows that caused it, as a validation rule of the master does.
+type masterUpdateError struct{ err error }
+
+func (e *masterUpdateError) Error() string { return e.err.Error() }
+func (e *masterUpdateError) Unwrap() error { return e.err }
+
 var errUndrainedUnit = problem(500, "UNKNOWN_EXCEPTION", "Record transaction has undrained master saves")
 
 func MarkRow(ctx context.Context, row int) {
@@ -141,7 +148,16 @@ func (t *Tx) EndChunk(ctx context.Context) error {
 			saved[key] = current
 			rows := slices.Clone(u.masters[key].rows)
 			if err = t.saveMaster(ctx, r, before, current, rows); err != nil {
+				// A failed workflow action, as a value the field refuses, may have aborted
+				// the transaction: the chunk fails without saving more masters.
 				var api *APIError
+				var refused *masterUpdateError
+				if errors.As(err, &refused) {
+					if !errors.As(refused.err, &api) || api.Status >= 500 {
+						return refused.err
+					}
+					return &ChunkError{append(failures, MasterFailure{r.Object.Name, r.ID, refused.err, rows})}
+				}
 				if !errors.As(err, &api) || api.Code != "FIELD_CUSTOM_VALIDATION_EXCEPTION" {
 					return err
 				}

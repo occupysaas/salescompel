@@ -96,7 +96,7 @@ func stagesMask(stages ...Stage) stageMask {
 var (
 	maskFull             = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
 	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
-	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
+	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageRollups, StageSharing)
 	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
 	// System and setup writes calculate roll-ups, as insertRecord and
 	// updateRecord did before the save stages.
@@ -121,8 +121,9 @@ type saveState struct {
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
-	resave                              bool // the owner resave of an assignment rule
-	formulaDefaulted                    bool // createDefaults evaluated the default formulas
+	resave                              bool   // the second save of an assignment or workflow rule
+	systemRecordType                    string // set by a workflow rule, whatever the user may choose
+	formulaDefaulted                    bool   // createDefaults evaluated the default formulas
 	rollup                              *rollupWrite
 	transfer                            func() error
 	ctx                                 context.Context // may carry a blob removed from data in access
@@ -130,6 +131,7 @@ type saveState struct {
 	resultID, inputID                   string
 	cols, casts, stamps                 []string
 	values                              []any
+	workflowRow                         map[string]any                               // the record as judge last read it
 	workflowEnv                         formula.Env                                  // the instant, org zone and user rules are judged with
 	workflowActions                     func(context.Context, []workflow.Rule) error // runs the rules that fired
 }
@@ -238,7 +240,7 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
 		}
-		// The owner resave is part of the save that entered (D76-08).
+		// A resave is part of the save that entered (D76-08, D73-03).
 		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") && !s.resave {
 			u.entered(s.id)
 		}

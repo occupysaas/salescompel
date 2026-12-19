@@ -177,8 +177,10 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 	if s.data, err = canonicalFields(p, object, s.data); err != nil {
 		return err
 	}
-	if err = applyRecordType(ctx, db, p, object, s.data, create); err != nil {
-		return err
+	if id, _ := s.data["RecordTypeId"].(string); id == "" || id != s.systemRecordType {
+		if err = applyRecordType(ctx, db, p, object, s.data, create); err != nil {
+			return err
+		}
 	}
 	if s.data, err = normalizeReferences(p, object, s.data); err != nil {
 		return err
@@ -219,8 +221,9 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 	return nil
 }
 
-// validate takes roll-up master locks before enforceWrite locks the detail row,
-// preserving Plan 63's master-before-detail lock order. Preparing audit stamps,
+// validate takes roll-up master locks, and those the object's workflow rules
+// may need, before enforceWrite locks the detail row, preserving Plan 63's
+// master-before-detail lock order. Preparing audit stamps,
 // the record ID and columns and running the update precondition here keeps them
 // ahead of the rule check, as required by the existing write order (D30-23, D62-16).
 func (s *saveState) validate(ctx context.Context) error {
@@ -239,9 +242,9 @@ func (s *saveState) validate(ctx context.Context) error {
 	var err error
 	if s.mask[StageRollups] {
 		if create {
-			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
+			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data, s.mask[StageWorkflowRules])
 		} else {
-			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
+			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data, s.mask[StageWorkflowRules])
 		}
 		if err != nil {
 			return err
