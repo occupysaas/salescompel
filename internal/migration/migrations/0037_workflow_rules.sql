@@ -6,13 +6,13 @@ CREATE TABLE sc_setup.workflow_rules (
  position integer NOT NULL, active boolean NOT NULL DEFAULT false,
  declared_active boolean NOT NULL, trigger_type text NOT NULL,
  boolean_filter text NOT NULL, formula text NOT NULL, criteria jsonb NOT NULL,
- deployed_by text NOT NULL, PRIMARY KEY(tenant_id,id)
+ deployed_by text NOT NULL, source text NOT NULL, PRIMARY KEY(tenant_id,id)
 );
 CREATE UNIQUE INDEX workflow_rules_name ON sc_setup.workflow_rules(tenant_id,lower(sobject_type),lower(name));
 CREATE TABLE sc_setup.workflow_actions (
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
  sobject_type text NOT NULL, kind text NOT NULL, name text NOT NULL CHECK(btrim(name,E' \t\n\r')<>''),
- payload jsonb NOT NULL
+ payload jsonb NOT NULL, source text NOT NULL
 );
 CREATE UNIQUE INDEX workflow_actions_name ON sc_setup.workflow_actions(tenant_id,lower(sobject_type),kind,lower(name));
 CREATE TABLE sc_setup.workflow_time_triggers (
@@ -136,7 +136,7 @@ BEGIN
 
      ELSE payload:=jsonb_build_object('Type',kind,'Name',a.name);
      END IF;
-     INSERT INTO sc_setup.workflow_actions VALUES(tid,f.full_name,kind,a.name,payload);
+     INSERT INTO sc_setup.workflow_actions VALUES(tid,f.full_name,kind,a.name,payload,a.node::text);
     END LOOP;
     FOR r IN SELECT * FROM XMLTABLE('/*/*[local-name()="rules"]' PASSING doc COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
      rid:=sc_setup.workflow_seed_id('01Q');
@@ -147,7 +147,7 @@ BEGIN
        'operation',sc_setup.workflow_text(c.node,'operation'),'value',sc_setup.workflow_text(c.node,'value'),
        'valueField',sc_setup.workflow_text(c.node,'valueField')) ORDER BY c.ord),'[]')
        FROM XMLTABLE('/*/*[local-name()="criteriaItems"]' PASSING r.node COLUMNS ord FOR ORDINALITY,node xml PATH '.') c),
-      coalesce(f.modified_by,''));
+      coalesce(f.modified_by,''),r.node::text);
      PERFORM sc_setup.workflow_refs(tid,rid,'',r.node,f.full_name);
      FOR tr IN SELECT * FROM XMLTABLE('/*/*[local-name()="workflowTimeTriggers"]' PASSING r.node COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
       trid:=sc_setup.workflow_seed_id('0WT');

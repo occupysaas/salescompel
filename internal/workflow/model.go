@@ -63,6 +63,7 @@ type Task struct {
 type Other struct{ Type, Name string }
 
 type Set struct {
+	sources map[string]string
 	Object  string
 	Rules   []Rule
 	Updates map[string]FieldUpdate

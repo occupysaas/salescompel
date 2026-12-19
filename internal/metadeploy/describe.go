@@ -33,6 +33,9 @@ func DescribeMetadata(ctx context.Context, q Querier, tenant string) (mdapi.Desc
 	for _, k := range slices.Sorted(maps.Keys(types)) {
 		d := types[k]
 		o := mdapi.MetadataObject{XMLNameValue: k, DirectoryName: d[0], Suffix: d[1]}
+		if k == "Workflow" {
+			o.ChildXMLNames = slices.Sorted(maps.Keys(workflowTags))
+		}
 		if k == "CustomObject" {
 			o.ChildXMLNames = []string{"CustomField", "BusinessProcess", "RecordType", "CompactLayout", "WebLink", "ValidationRule", "SharingReason", "ListView", "FieldSet"}
 		}

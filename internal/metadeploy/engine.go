@@ -12,6 +12,8 @@ import (
 
 type Snapshot struct {
 	metadata.Snapshot
+	workflowMembers   members
+	workflowDeletes   map[string]bool
 	User              string
 	Tx                pgx.Tx
 	Files             map[string][]byte
@@ -97,6 +99,11 @@ type operation struct {
 func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.DeployMessage, invalid string) {
 	cs, msgs := mdapi.Split(a)
 	set := manifestMembers(a.Manifest)
+	for _, typ := range a.Manifest.Types {
+		if unavailableWorkflowChild(typ.Name) {
+			failures = append(failures, mdapi.DeployMessage{FileName: "package.xml", ComponentType: typ.Name, ProblemType: "Error", Problem: unavailableType(typ.Name)})
+		}
+	}
 	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
 	for _, m := range msgs {
 		if strings.HasPrefix(m.Problem, "The deployment package is invalid:") {

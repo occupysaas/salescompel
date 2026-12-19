@@ -44,8 +44,8 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 		resolved[r.Name] = r
 	}
 	put := func(kind, name string, payload any) error {
-		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload) VALUES(`+tenant+`,$1,$2,$3,$4::jsonb)
- ON CONFLICT (tenant_id,lower(sobject_type),kind,lower(name)) DO UPDATE SET name=excluded.name,payload=excluded.payload`, s.Object, kind, name, payload)
+		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload,source) VALUES(`+tenant+`,$1,$2,$3,$4::jsonb,$5)
+ ON CONFLICT (tenant_id,lower(sobject_type),kind,lower(name)) DO UPDATE SET name=excluded.name,payload=excluded.payload,source=excluded.source`, s.Object, kind, name, payload, s.sources[otherKey(kind, name)])
 		return e
 	}
 	for _, u := range s.Updates {
@@ -70,7 +70,7 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	for _, r := range s.Rules {
 		mergedRule := resolved[r.Name]
 		prior := previous[strings.ToLower(r.Name)]
-		if err = putRule(ctx, tx, s.Object, by, mergedRule, mergedRule.Position, prior); err != nil {
+		if err = putRule(ctx, tx, s.Object, by, mergedRule, mergedRule.Position, prior, s.sources[otherKey("Rule", r.Name)]); err != nil {
 			return err
 		}
 	}
@@ -87,7 +87,7 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	return bump(ctx, tx)
 }
 
-func putRule(ctx context.Context, tx pgx.Tx, obj, by string, r Rule, pos int, old Rule) error {
+func putRule(ctx context.Context, tx pgx.Tx, obj, by string, r Rule, pos int, old Rule, source string) error {
 	id := old.ID
 	var err error
 	if id == "" {
@@ -100,10 +100,10 @@ func putRule(ctx context.Context, tx pgx.Tx, obj, by string, r Rule, pos int, ol
 	if criteria == nil {
 		criteria = []assignment.Criterion{}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO sc_setup.workflow_rules(tenant_id,id,sobject_type,name,position,active,declared_active,trigger_type,boolean_filter,formula,criteria,deployed_by)
- VALUES(`+tenant+`,$1,$2,$3,$4,false,$5,$6,$7,$8,$9::jsonb,$10) ON CONFLICT(tenant_id,id) DO UPDATE SET
+	_, err = tx.Exec(ctx, `INSERT INTO sc_setup.workflow_rules(tenant_id,id,sobject_type,name,position,active,declared_active,trigger_type,boolean_filter,formula,criteria,deployed_by,source)
+ VALUES(`+tenant+`,$1,$2,$3,$4,false,$5,$6,$7,$8,$9::jsonb,$10,$11) ON CONFLICT(tenant_id,id) DO UPDATE SET
  name=excluded.name,position=excluded.position,active=false,declared_active=excluded.declared_active,trigger_type=excluded.trigger_type,
- boolean_filter=excluded.boolean_filter,formula=excluded.formula,criteria=excluded.criteria,deployed_by=excluded.deployed_by`, id, obj, r.Name, pos, r.DeclaredActive, r.Trigger, r.BooleanFilter, r.Formula, criteria, by)
+ boolean_filter=excluded.boolean_filter,formula=excluded.formula,criteria=excluded.criteria,deployed_by=excluded.deployed_by,source=excluded.source`, id, obj, r.Name, pos, r.DeclaredActive, r.Trigger, r.BooleanFilter, r.Formula, criteria, by, source)
 	if err != nil {
 		return err
 	}

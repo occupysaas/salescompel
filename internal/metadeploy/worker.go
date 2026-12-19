@@ -57,7 +57,7 @@ func (e *Engine) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 }
 
 // RunOnceDeploy runs the next pending deploy, retrieve, flow-activation or
-// assignment-activation job of any tenant and never a roll-up batch. Data
+// assignment-activation or workflow-activation job of any tenant and never a roll-up batch. Data
 // loads use it, so a load never runs other tenants' roll-up batches.
 func (e *Engine) RunOnceDeploy(ctx context.Context) (bool, error) {
 	tenants, err := e.tenants(ctx)
@@ -128,6 +128,9 @@ func (e *Engine) execute(ctx context.Context, j job) (err error) {
 	if j.kind == "assignment-activation" {
 		return e.runAssignmentActivation(ctx, j)
 	}
+	if j.kind == "workflow-activation" {
+		return e.runWorkflowActivation(ctx, j)
+	}
 	if j.kind == "retrieve" {
 		return e.runRetrieve(ctx, j)
 	}
@@ -148,6 +151,9 @@ func (e *Engine) fail(ctx context.Context, j job) error {
 	}
 	if j.kind == "assignment-activation" {
 		return e.finishAssignmentActivation(ctx, j, AssignmentActivation{Done: true, Outcome: AssignmentFailed})
+	}
+	if j.kind == "workflow-activation" {
+		return e.finishWorkflowActivation(ctx, j, WorkflowActivation{Done: true, Outcome: WorkflowFailed})
 	}
 	if j.kind == "retrieve" {
 		r := mdapi.RetrieveResult{Done: true, Status: "Failed", ErrorMessage: "The retrieval failed: internal error"}
@@ -189,7 +195,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	for _, tenant := range tenants {
 		err = e.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' WHEN kind='flow-activation' THEN 'The flow activation was interrupted' WHEN kind='assignment-activation' THEN 'The assignment rule activation was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE sc_setup.metadata_jobs SET status='Failed',result=jsonb_build_object('done',true,'errorMessage',CASE WHEN kind='retrieve' THEN 'The retrieval was interrupted' WHEN kind='flow-activation' THEN 'The flow activation was interrupted' WHEN kind='workflow-activation' THEN 'The workflow rule activation was interrupted' WHEN kind='assignment-activation' THEN 'The assignment rule activation was interrupted' ELSE 'The deployment was interrupted' END),state_detail=NULL,zip=NULL,completed_at=$2 WHERE tenant_id=$1 AND status='InProgress'`, tenant, e.now()); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, "DELETE FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND completed_at<$2", tenant, e.now().AddDate(0, 0, -30))

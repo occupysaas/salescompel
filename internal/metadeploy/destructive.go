@@ -13,6 +13,12 @@ import (
 )
 
 func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	if unavailableWorkflowChild(c.Type) {
+		return failure(c, unavailableType(c.Type))
+	}
+	if c.Type == "Workflow" || workflowTags[c.Type] != "" {
+		return destructiveWorkflow(ctx, s, c)
+	}
 	obj, name, _ := strings.Cut(c.FullName, ".")
 	o, _ := s.Object(obj)
 	var guard func(context.Context, pgx.Tx, *metadata.Snapshot) error

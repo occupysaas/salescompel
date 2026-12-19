@@ -81,7 +81,21 @@ func Parse(object string, content []byte) (Set, error) {
 		s.Rules = append(s.Rules, r)
 	}
 	resolved, _ := Merged(Set{}, s)
-	return resolved, nil
+	resolved.sources = map[string]string{}
+	err := Elements(content, func(tag, name, source string) error {
+		kind := otherTypes[tag]
+		switch tag {
+		case "rules":
+			kind = "Rule"
+		case "fieldUpdates":
+			kind = "FieldUpdate"
+		case "tasks":
+			kind = "Task"
+		}
+		resolved.sources[otherKey(kind, name)] = source
+		return nil
+	})
+	return resolved, err
 }
 
 // Decode exactly one XML root. Decoder.Decode alone accepts a second document

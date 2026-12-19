@@ -21,6 +21,27 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		return stored(ctx, s, c)
 	}
 	raw := s.Files[c.FileName]
+	if names := s.workflowMembers["Workflow"]; !names["*"] && !names[c.FullName] {
+		var b strings.Builder
+		b.WriteString(workflowRoot)
+		err := workflow.Elements(raw, func(tag, name, source string) error {
+			for kind, t := range workflowTags {
+				if t == tag {
+					members := s.workflowMembers[kind]
+					if members["*"] || members[c.FullName+".*"] || members[c.FullName+"."+name] {
+						b.WriteString(source)
+					}
+					break
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		b.WriteString("</Workflow>")
+		raw = []byte(b.String())
+	}
 	file, err := workflow.Parse(obj.Name, raw)
 	if err != nil {
 		return failure(c, err.Error())
@@ -83,10 +104,8 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		if err != nil {
 			return false, false, err
 		}
-		changed, created, err := storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
-		if err != nil {
-			return false, false, err
-		}
+		c.FullName = obj.Name
+		c.FileName = "workflows/" + obj.Name + ".workflow"
 		tag, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and lower(full_name)=lower($3) and full_name<>$3", s.Tenant, c.Type, c.FullName)
 		if err != nil {
 			return false, false, err
@@ -105,6 +124,16 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 				}
 				after.Rules[i].Active = true
 			}
+		}
+		if storedInactive || len(after.Rules) != len(file.Rules) || len(after.Updates) != len(file.Updates) || len(after.Tasks) != len(file.Tasks) || len(after.Others) != len(file.Others) {
+			raw, err = generateWorkflow(ctx, tx, s.Tenant, obj.Name, nil)
+			if err != nil {
+				return false, false, err
+			}
+		}
+		changed, created, err := storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
+		if err != nil {
+			return false, false, err
 		}
 		return changed || tag.RowsAffected() > 0 || !reflect.DeepEqual(before, after), created, nil
 	}}
