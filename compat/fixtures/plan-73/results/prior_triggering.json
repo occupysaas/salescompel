@@ -1,0 +1,13 @@
+{
+ "variant": "prior_triggering",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Function PRIORVALUE may not be used in this type of formula"
+  }
+ ]
+}

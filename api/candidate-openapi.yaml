@@ -2968,6 +2968,181 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules:
+    get:
+      operationId: candidateWorkflowRulesList
+      x-source: candidate
+      description: Lists rules in object and position order. Requires Modify All Data.
+      parameters:
+      - name: object
+        in: query
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateWorkflowRule'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}:
+    get:
+      operationId: candidateWorkflowRulesGet
+      x-source: candidate
+      description: Returns criteria, actions, support report and up to 200 pending or failed items. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/activate:
+    post:
+      operationId: candidateWorkflowRulesActivate
+      x-source: candidate
+      description: Checks the stored rule and activates it when supported. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '409':
+          description: Unsupported workflow rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowRefusal'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/deactivate:
+    post:
+      operationId: candidateWorkflowRulesDeactivate
+      x-source: candidate
+      description: Deactivates the rule. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/items/{itemId}:
+    delete:
+      operationId: candidateWorkflowRulesDeleteItem
+      x-source: candidate
+      description: Deletes a pending or failed workflow item. A running item returns 409. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      - name: itemId
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '204':
+          description: Item deleted
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/assignmentRules:
     get:
       operationId: candidateAssignmentRulesList
@@ -13504,6 +13679,153 @@ components:
             type: string
       required:
       - recipients
+      additionalProperties: false
+    CandidateWorkflowRule:
+      type: object
+      properties:
+        id: {type: string}
+        object: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        declaredActive: {type: boolean}
+        trigger: {type: string}
+        runs: {type: boolean}
+        missing: {type: integer}
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes]
+      additionalProperties: false
+    CandidateWorkflowDetail:
+      type: object
+      properties:
+        id: {type: string}
+        object: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        declaredActive: {type: boolean}
+        trigger: {type: string}
+        runs: {type: boolean}
+        missing: {type: integer}
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentCriterion'
+        booleanFilter: {type: string}
+        formula: {type: string}
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowAction'
+        timeTriggers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowTrigger'
+        report:
+          $ref: '#/components/schemas/CandidateWorkflowReport'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowItem'
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes, criteria, booleanFilter, formula, actions, timeTriggers, report, items]
+      additionalProperties: false
+    CandidateWorkflowBlocker:
+      type: object
+      properties:
+        code: {type: string}
+        action: {type: string}
+        message: {type: string}
+      required: [code, action, message]
+      additionalProperties: false
+    CandidateWorkflowAction:
+      type: object
+      properties:
+        type: {type: string}
+        name: {type: string}
+        runs: {type: boolean}
+        notificationNotSent:
+          type: boolean
+          description: True when this action runs without sending its assignee notification.
+        code: {type: string}
+        message: {type: string}
+        field: {type: string}
+        operation: {type: string}
+        value: {type: string}
+        formula: {type: string}
+        lookupValue: {type: string}
+        lookupValueType: {type: string}
+        targetObject: {type: string}
+        subject: {type: string}
+        assignedTo: {type: string}
+        assignedToType: {type: string}
+        offsetFromField: {type: string}
+        dueDateOffset: {type: integer}
+      required: [type, name, runs]
+      additionalProperties: false
+    CandidateWorkflowTrigger:
+      type: object
+      properties:
+        id: {type: string}
+        offset: {type: integer}
+        unit: {type: string}
+        field: {type: string}
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowAction'
+      required: [id, offset, unit, field, actions]
+      additionalProperties: false
+    CandidateWorkflowReport:
+      type: object
+      properties:
+        runs: {type: boolean}
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowReason'
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowReason'
+      required: [runs, reasons, missing]
+      additionalProperties: false
+    CandidateWorkflowReason:
+      type: object
+      properties:
+        rule: {type: string}
+        action: {type: string}
+        code: {type: string}
+        message: {type: string}
+      required: [rule, action, code, message]
+      additionalProperties: false
+    CandidateWorkflowRefusal:
+      type: object
+      properties:
+        errorCode: {type: string}
+        message: {type: string}
+        report:
+          $ref: '#/components/schemas/CandidateWorkflowReport'
+      required: [errorCode, message, report]
+      additionalProperties: false
+    CandidateWorkflowItem:
+      type: object
+      properties:
+        id: {type: string}
+        recordId: {type: string}
+        dueAt: {type: string}
+        state: {type: string}
+        attempts: {type: integer}
+        error: {type: string}
+      required: [id, recordId, dueAt, state, attempts, error]
       additionalProperties: false
     CandidateAssignmentRule:
       type: object

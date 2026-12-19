@@ -120,6 +120,24 @@ func FieldOptions(f metadata.Field) Options {
 	return Options{Type: typ, Scale: f.Scale, Blanks: blanksOf(f.Formula)}
 }
 
+// StoredSQL turns v, the SQL of formula field f's result, into the field's
+// stored form: what a column of its type would hold and what queries show. A
+// number is rounded to the field's scale, half away from zero; a percent is
+// held as shown (0.25 is 25); a blank checkbox is false.
+func StoredSQL(f metadata.Field, v string) string {
+	switch k := f.Kind(); {
+	case k == fieldtype.Percent:
+		return "round(" + v + "*100," + strconv.Itoa(f.Scale) + ")"
+	case k.Numeric():
+		return "round(" + v + "," + strconv.Itoa(f.Scale) + ")"
+	case k == fieldtype.Checkbox:
+		return "COALESCE(" + v + ",false)"
+	case k == fieldtype.Text:
+		return "NULLIF(" + v + ",'')"
+	}
+	return v
+}
+
 func blanksOf(s *metadata.FormulaSpec) Blanks {
 	if s != nil && !s.BlankAsZero {
 		return BlankAsBlank

@@ -135,7 +135,12 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 		groupErr := claimErr
 		for _, group := range groups {
 			k, items := group.key, group.items
-			if e = w.processGuarded(ctx, tenant, token, k, items); e != nil {
+			if k.kind == "workflow" {
+				e = w.runWorkflowGuarded(ctx, tenant, token, k, items[0])
+			} else {
+				e = w.processGuarded(ctx, tenant, token, k, items)
+			}
+			if e != nil {
 				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, items, e, w.now()) })
 				cancel()
@@ -158,6 +163,11 @@ func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []
 	}
 	msg := cause.Error()
 	for _, id := range ids {
+		if removed, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+			return err
+		} else if removed {
+			continue
+		}
 		tag, err := tx.Exec(ctx, `UPDATE sc_flow.scheduled_items SET state='failed',last_error=$3,lease_owner=NULL,lease_until=NULL,updated_at=$4
  WHERE tenant_id=$1 AND id=$2 AND reclaims>=$5`, tenant, id, "Maximum lease reclaims exceeded: "+msg, now, MaxReclaims)
 		if err != nil {
@@ -186,7 +196,8 @@ func (w *Worker) leaseDuration() time.Duration {
 }
 
 func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, bool, error) {
-	var groups []pathGroup
+	var groups, workflows []pathGroup
+	var exhausted []string
 	did := false
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		lease := w.leaseDuration()
@@ -194,9 +205,14 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 		if err := maintainSchedules(ctx, tx, tenant, now); err != nil {
 			return err
 		}
-		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path','schedule') AND
- ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
- ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED), claimed AS (
+		rows, e := tx.Query(ctx, `WITH workflow_due AS (
+ SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items
+ WHERE tenant_id=$1 AND kind='workflow' AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT 200 FOR UPDATE SKIP LOCKED), flow_due AS (
+ SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items
+ WHERE tenant_id=$1 AND kind IN ('async','path','schedule') AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT (2000 - (SELECT count(*) FROM workflow_due)) FOR UPDATE SKIP LOCKED),
+ due AS (SELECT * FROM workflow_due UNION ALL SELECT * FROM flow_due), claimed AS (
  UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
  last_error=CASE WHEN c.n>$5 THEN 'Maximum lease reclaims exceeded' ELSE s.last_error END,
  lease_owner=CASE WHEN c.n<=$5 THEN $3 END,lease_until=CASE WHEN c.n<=$5 THEN $4::timestamptz END,updated_at=$2
@@ -214,14 +230,51 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 			}
 			did = true
 			if state == "running" {
+				if k.kind == "workflow" {
+					workflows = append(workflows, pathGroup{key: k, items: []item{it}})
+					continue
+				}
 				if len(groups) == 0 || groups[len(groups)-1].key != k {
 					groups = append(groups, pathGroup{key: k})
 				}
 				group := &groups[len(groups)-1]
 				group.items = append(group.items, it)
+			} else if k.kind == "workflow" {
+				exhausted = append(exhausted, it.id)
 			}
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		for _, id := range exhausted {
+			if _, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
-	return groups, did, err
+	return mixGroups(groups, workflows), did, err
+}
+
+// flowTurn is the most flow items that run before the next workflow item.
+const flowTurn = 200
+
+// mixGroups alternates flows and workflow items, so that neither kind waits
+// for all of the other. One busy path is split into turns for that.
+func mixGroups(flows, workflows []pathGroup) []pathGroup {
+	mixed := make([]pathGroup, 0, len(flows)+len(workflows))
+	for len(flows) > 0 && len(workflows) > 0 {
+		turn := flows[0]
+		if len(turn.items) > flowTurn {
+			turn.items = turn.items[:flowTurn]
+			flows[0].items = flows[0].items[flowTurn:]
+		} else {
+			flows = flows[1:]
+		}
+		mixed = append(mixed, turn, workflows[0])
+		workflows = workflows[1:]
+	}
+	mixed = append(mixed, flows...)
+	return append(mixed, workflows...)
 }

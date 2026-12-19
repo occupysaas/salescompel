@@ -1,0 +1,19 @@
+{
+ "variant": "literal_checkbox",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowFieldUpdate",
+   "fullName": "Opportunity.P73_Lit",
+   "problemType": "Error",
+   "problem": "invalid cross reference id"
+  },
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Lit found"
+  }
+ ]
+}

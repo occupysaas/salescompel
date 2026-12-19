@@ -8,6 +8,7 @@ var setupRoutes = map[string]func(*Store, Principal, http.ResponseWriter, *http.
 	"validationRules": serveValidationRules,
 	"flows":           serveFlows,
 	"assignmentRules": serveAssignmentRules,
+	"workflowRules":   serveWorkflowRules,
 	"formulaFields":   serveFormulaFields,
 	"flowFailures":    serveFlowFailures,
 	"flowErrorEmail":  serveFlowErrorEmail,

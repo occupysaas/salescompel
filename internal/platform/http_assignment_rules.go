@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/assignment"
@@ -249,35 +248,12 @@ func writeAssignmentRule(ctx context.Context, s *Store, p Principal, id string, 
 	return out, 200, err
 }
 
-// runAssignmentJob queues the job and waits until the worker finishes it, at
-// most ruleDeployWait.
+// runAssignmentJob queues the activation job and waits for it.
 func runAssignmentJob(ctx context.Context, s *Store, p Principal, ruleID string, active bool) (metadeploy.AssignmentActivation, error) {
-	ctx, cancel := context.WithTimeout(ctx, ruleDeployWait)
-	defer cancel()
-	var id string
-	err := inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-		id, e = metadeploy.SubmitAssignmentActivation(ctx, q, p.Tenant, p.User, ruleID, active)
-		return e
+	return runMetadataJob(ctx, s, p, func(ctx context.Context, q metadeploy.Querier) (string, error) {
+		return metadeploy.SubmitAssignmentActivation(ctx, q, p.Tenant, p.User, ruleID, active)
+	}, func(ctx context.Context, q metadeploy.Querier, id string) (metadeploy.AssignmentActivation, bool, error) {
+		res, err := metadeploy.AssignmentActivationResult(ctx, q, p.Tenant, id)
+		return res, res.Done, err
 	})
-	if err != nil {
-		return metadeploy.AssignmentActivation{}, dbError(err)
-	}
-	for {
-		var res metadeploy.AssignmentActivation
-		err = inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-			res, e = metadeploy.AssignmentActivationResult(ctx, q, p.Tenant, id)
-			return e
-		})
-		if err != nil && ctx.Err() == nil {
-			return res, dbError(err)
-		}
-		if err == nil && res.Done {
-			return res, nil
-		}
-		select {
-		case <-ctx.Done():
-			return res, problem(503, "SERVER_UNAVAILABLE", "The change was queued but hasn't been applied yet. Check that the metadata worker is running, then reload the page.")
-		case <-time.After(ruleDeployPoll):
-		}
-	}
 }

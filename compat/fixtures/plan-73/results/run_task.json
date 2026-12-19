@@ -1,0 +1,187 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73T",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQZ3AAM",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Lead",
+  "body": {
+   "LastName": "P73T",
+   "Company": "P73"
+  },
+  "status": 201,
+  "response": {
+   "id": "00Qi8000003phNlEAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20Subject%2CStatus%2CPriority%2CActivityDate%2COwnerId%2CCreatedById%2CWhoId%2CWhatId%2CDescription%2CIsReminderSet%2CTaskSubtype%20FROM%20Task%20WHERE%20WhatId%3D%27006i8000003gQZ3AAM%27%20ORDER%20BY%20Subject",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 3,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "Task",
+      "url": "/services/data/v67.0/sobjects/Task/00Ti8000002q0yrEAA"
+     },
+     "Subject": "P73_T1",
+     "Status": "Not Started",
+     "Priority": "High",
+     "ActivityDate": "2026-12-21",
+     "OwnerId": "005i8000003LGCvAAO",
+     "CreatedById": "005i8000003LGCvAAO",
+     "WhoId": null,
+     "WhatId": "006i8000003gQZ3AAM",
+     "Description": "desc",
+     "IsReminderSet": true,
+     "TaskSubtype": "Task"
+    },
+    {
+     "attributes": {
+      "type": "Task",
+      "url": "/services/data/v67.0/sobjects/Task/00Ti8000002q0ysEAA"
+     },
+     "Subject": "P73_T2",
+     "Status": "Not Started",
+     "Priority": "High",
+     "ActivityDate": "2027-06-28",
+     "OwnerId": "005i8000003LGCvAAO",
+     "CreatedById": "005i8000003LGCvAAO",
+     "WhoId": null,
+     "WhatId": "006i8000003gQZ3AAM",
+     "Description": "desc",
+     "IsReminderSet": true,
+     "TaskSubtype": "Task"
+    },
+    {
+     "attributes": {
+      "type": "Task",
+      "url": "/services/data/v67.0/sobjects/Task/00Ti8000002q0ytEAA"
+     },
+     "Subject": "P73_T3",
+     "Status": "Not Started",
+     "Priority": "High",
+     "ActivityDate": "2026-12-18",
+     "OwnerId": "005i8000003LGCvAAO",
+     "CreatedById": "005i8000003LGCvAAO",
+     "WhoId": null,
+     "WhatId": "006i8000003gQZ3AAM",
+     "Description": "desc",
+     "IsReminderSet": true,
+     "TaskSubtype": "Task"
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20Subject%2CStatus%2CPriority%2CActivityDate%2COwnerId%2CCreatedById%2CWhoId%2CWhatId%2CDescription%2CIsReminderSet%2CTaskSubtype%20FROM%20Task%20WHERE%20WhoId%3D%2700Qi8000003phNlEAI%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 1,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "Task",
+      "url": "/services/data/v67.0/sobjects/Task/00Ti8000002q0yuEAA"
+     },
+     "Subject": "P73_T4",
+     "Status": "Not Started",
+     "Priority": "High",
+     "ActivityDate": "2026-12-19",
+     "OwnerId": "005i8000003LGCvAAO",
+     "CreatedById": "005i8000003LGCvAAO",
+     "WhoId": "00Qi8000003phNlEAI",
+     "WhatId": null,
+     "Description": "desc",
+     "IsReminderSet": true,
+     "TaskSubtype": "Task"
+    }
+   ]
+  }
+ },
+ {
+  "label": "task",
+  "value": {
+   "Subject": "P73_T1",
+   "Status": "Not Started",
+   "Priority": "High",
+   "ActivityDate": "2026-12-21",
+   "OwnerId": "005i8000003LGCvAAO",
+   "CreatedById": "005i8000003LGCvAAO",
+   "WhoId": null,
+   "WhatId": "006i8000003gQZ3AAM",
+   "Description": "desc",
+   "IsReminderSet": true,
+   "TaskSubtype": "Task"
+  }
+ },
+ {
+  "label": "task",
+  "value": {
+   "Subject": "P73_T2",
+   "Status": "Not Started",
+   "Priority": "High",
+   "ActivityDate": "2027-06-28",
+   "OwnerId": "005i8000003LGCvAAO",
+   "CreatedById": "005i8000003LGCvAAO",
+   "WhoId": null,
+   "WhatId": "006i8000003gQZ3AAM",
+   "Description": "desc",
+   "IsReminderSet": true,
+   "TaskSubtype": "Task"
+  }
+ },
+ {
+  "label": "task",
+  "value": {
+   "Subject": "P73_T3",
+   "Status": "Not Started",
+   "Priority": "High",
+   "ActivityDate": "2026-12-18",
+   "OwnerId": "005i8000003LGCvAAO",
+   "CreatedById": "005i8000003LGCvAAO",
+   "WhoId": null,
+   "WhatId": "006i8000003gQZ3AAM",
+   "Description": "desc",
+   "IsReminderSet": true,
+   "TaskSubtype": "Task"
+  }
+ },
+ {
+  "label": "task",
+  "value": {
+   "Subject": "P73_T4",
+   "Status": "Not Started",
+   "Priority": "High",
+   "ActivityDate": "2026-12-19",
+   "OwnerId": "005i8000003LGCvAAO",
+   "CreatedById": "005i8000003LGCvAAO",
+   "WhoId": "00Qi8000003phNlEAI",
+   "WhatId": null,
+   "Description": "desc",
+   "IsReminderSet": true,
+   "TaskSubtype": "Task"
+  }
+ }
+]

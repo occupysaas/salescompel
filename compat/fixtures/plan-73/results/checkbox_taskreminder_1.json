@@ -1,0 +1,19 @@
+{
+ "variant": "checkbox_taskreminder_1",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowFieldUpdate",
+   "fullName": "Opportunity.P73_Cb",
+   "problemType": "Error",
+   "problem": "invalid cross reference id"
+  },
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 Cb",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Cb found"
+  }
+ ]
+}

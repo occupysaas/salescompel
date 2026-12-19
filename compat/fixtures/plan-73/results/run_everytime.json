@@ -1,0 +1,139 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73E one",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPhpAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPhpAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPhpAAE"
+   },
+   "NextStep": "e",
+   "Description": "blank amount is less than 5",
+   "Id": "006i8000003gPhpAAE"
+  }
+ },
+ {
+  "label": "onAllChanges create; blank Amount lessThan 5",
+  "value": {
+   "NextStep": "e",
+   "Description": "blank amount is less than 5"
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPhpAAE",
+  "body": {
+   "Amount": 5
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPhpAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPhpAAE"
+   },
+   "NextStep": "ee",
+   "Description": "blank amount is less than 5",
+   "Id": "006i8000003gPhpAAE"
+  }
+ },
+ {
+  "label": "onAllChanges update matching",
+  "value": {
+   "NextStep": "ee",
+   "Description": "blank amount is less than 5"
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPhpAAE",
+  "body": {
+   "Amount": 5
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPhpAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPhpAAE"
+   },
+   "NextStep": "eee",
+   "Description": "blank amount is less than 5",
+   "Id": "006i8000003gPhpAAE"
+  }
+ },
+ {
+  "label": "onAllChanges update with no change",
+  "value": {
+   "NextStep": "eee",
+   "Description": "blank amount is less than 5"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73E zero",
+   "Amount": 0,
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPjRAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPjRAAU?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPjRAAU"
+   },
+   "NextStep": "e",
+   "Description": "blank amount is less than 5",
+   "Id": "006i8000003gPjRAAU"
+  }
+ },
+ {
+  "label": "Amount 0",
+  "value": {
+   "NextStep": "e",
+   "Description": "blank amount is less than 5"
+  }
+ }
+]

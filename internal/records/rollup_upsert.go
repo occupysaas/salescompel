@@ -16,8 +16,9 @@ import (
 // without a lock (keyRows, LIMIT 2), adds the masters data names, and locks
 // them all before matchKey runs. recheck, called with matchKey's locked ids,
 // reads the locked row's masters again: a changed master, or a match that
-// arrived after the read, is errRollupMasterMoved. No roll-ups over o, or
-// nothing in data a roll-up reads: a no-op recheck.
+// arrived after the read, is errRollupMasterMoved. The masters the object's
+// workflow rules may write are locked here too. Without those, and with no
+// roll-ups over o or nothing in data a roll-up reads: a no-op recheck.
 //
 // The masters data names pass checkLookups first. One the caller can't use
 // is never locked, since waiting for it would tell that it exists: when
@@ -31,7 +32,11 @@ func lockUpsertRollup(ctx context.Context, db database, p Principal, o Object, b
 		return none, nil
 	}
 	rollups := p.Catalog.RollupsOver(o.Name)
-	if len(rollups) == 0 {
+	reach, fields, err := workflowReach(ctx, db, p, o)
+	if err != nil {
+		return nil, err
+	}
+	if len(rollups) == 0 && len(reach) == 0 {
 		return none, nil
 	}
 	keys, err := rollupKeys(o, rollups)
@@ -48,6 +53,9 @@ func lockUpsertRollup(ctx context.Context, db database, p Principal, o Object, b
 	// A currency change can convert a filter field later (updateCurrency),
 	// so it counts here whatever the roll-ups read.
 	if _, currency := data[metadata.CurrencyField]; !currency && !rollupRelevant(p, o, rollups, keys, data) {
+		keys = nil
+	}
+	if keys = addKeys(keys, reach...); len(keys) == 0 {
 		return none, nil
 	}
 	masters := map[string][]string{}
@@ -119,7 +127,7 @@ func lockUpsertRollup(ctx context.Context, db database, p Principal, o Object, b
 	if rollupAfterRead != nil {
 		rollupAfterRead()
 	}
-	if err = lockRollupMasters(ctx, db, p, masters, nil); err != nil {
+	if err = lockMasters(ctx, db, p, masters, nil, fields); err != nil {
 		return nil, err
 	}
 	return func(locked []string) error {

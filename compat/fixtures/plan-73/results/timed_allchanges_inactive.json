@@ -1,0 +1,13 @@
+{
+ "variant": "timed_allchanges_inactive",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "You cannot add time-dependent workflow actions with this option."
+  }
+ ]
+}

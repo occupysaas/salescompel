@@ -1,0 +1,14 @@
+{
+ "create keep": "006i8000003gPl3AAE",
+ "create stops matching": "006i8000003gPmfAAE",
+ "create stops then matches": "006i8000003gPoHAAU",
+ "create deleted": "006i8000003gPptAAE",
+ "date future": "006i8000003gPrVAAU",
+ "date moved": "006i8000003gPt7AAE",
+ "date past": "006i8000003gPujAAE",
+ "date today": "006i8000003gPxxAAE",
+ "zero hours": "006i8000003gPI2AAM",
+ "deact untouched": "006i8000003gQ1BAAU",
+ "deact edited": "006i8000003gPwMAAU",
+ "trig back": "006i8000003gQ2nAAE"
+}

@@ -21,6 +21,7 @@ export const connectedBrowserCoverage = [
   "flows page journey en_US",
   "failed flow interviews journey en_US",
   "assignment rules journey en_US",
+  "workflow rules journey en_US",
   ...["en_US", "fr", "de", "pt_BR", "iw"].map(
     (locale) => `recycle-bin journey ${locale}`,
   ),

@@ -14,11 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered and screen flows, Process Builder, Workflow Rules, approval
+- **Automation.** Delete-triggered and screen flows, Process Builder, approval
   processes, Case assignment rules, and duplicate and matching rules are
   stored but never run. An imported active one becomes inactive, and the dry
-  run reports it as a blocker. Lead assignment rules run (see
-  [What works](#what-works)). The others are on the
+  run reports it as a blocker. Lead assignment rules and Workflow Rules run
+  (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -241,6 +241,18 @@ See the [record](compat/plan-43-reports-dashboards.md).
   carries a Warning. Load the users, then activate it in Setup → Assignment
   rules. Setup can't create or edit rules, and Case rules aren't run
   (G76-10, G76-04, [record](compat/plan-76-lead-assignment-rules.md)).
+- Workflow email alerts don't run until SalesCompel has email templates
+  ([#141](https://github.com/occupysaas/salescompel/issues/141)). Outbound
+  messages, flow actions, Knowledge publishing and tasks for a role or a team
+  don't run either, and nobody is notified of an assigned task. A rule runs
+  without such an action, and the deploy, Setup and the dry run name it. A
+  rule left with no action that can run is stored inactive with a Warning. Setup
+  can't create or edit rules (G73-01 to G73-18,
+  [record](compat/plan-73-workflow-rules.md#gaps)).
+- Workflow time triggers need a scheduler worker, which `serve` starts
+  (`--scheduler-workers`, default 1). Without one, delayed actions wait. They
+  run as the user whose save queued them, or else as the user who deployed the
+  rule (G73-05). Rules don't run on data loads or lead conversion (G73-07).
 
 ### Migration
 
@@ -272,9 +284,13 @@ restrictions are the exception, and the first item below.
   [`permission-stored`](migration/dry-run-codes.md#permission-stored)), the
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
-- **Code and automation:** Apex, custom UI, unsupported flow types, workflow rules,
+- **Code and automation:** Apex, custom UI, unsupported flow types,
   processes, approval processes, Case assignment rules, and duplicate and
   matching rules (see above).
+- **Workflow rules, in part:** email alerts, outbound messages and the other
+  actions that don't run are stored and come back on retrieve
+  ([`workflow-action-not-run`](migration/dry-run-codes.md#workflow-action-not-run),
+  G73-01 to G73-04, [record](compat/plan-73-workflow-rules.md#gaps)).
 - **Lead assignment rules, in part:** a rule that assigns to a queue is
   stored inactive and can't be activated (G76-01). An entry's notification
   email (`template`) and `notifyCcRecipients` are stored but no email is
@@ -395,6 +411,13 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   app's Lead form offers a checkbox to run the rule; other app saves don't
   assign. `AssignmentRule` is queryable read-only
   ([record](compat/plan-76-lead-assignment-rules.md)).
+- **Workflow rules:** active rules run on every create and update through the
+  API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
+  the record or its master, re-evaluate rules, create tasks, and queue the
+  actions of time triggers. `Workflow` files deploy by merging; single rules, field
+  updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
+  each rule, what it can't run and its scheduled work, and turns rules on and
+  off ([record](compat/plan-73-workflow-rules.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see
@@ -410,4 +433,4 @@ Every plan that closes or adds a gap updates this page in its documentation
 step. Found a gap that isn't listed? Open an
 [issue](https://github.com/occupysaas/salescompel/issues).
 
-Last reviewed 2026-12-15.
+Last reviewed 2026-12-19.

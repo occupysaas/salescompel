@@ -181,6 +181,14 @@ its start.
 Leases last 2 minutes on the app clock, so keep host clocks in sync. See
 the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 
+### Scheduler workers
+
+Scheduled flow paths, schedule-triggered flows and the time-dependent actions
+of workflow rules run in scheduler workers inside `salescompel serve`:
+`--scheduler-workers=N` sets how many (default 1, `0` turns them off). They use
+their own database pool. Without a worker, the work waits in the database and
+runs once a `serve` process with a worker starts.
+
 ### Mail workers
 
 Email that flows queue (Send Email actions and flow error emails) is sent by

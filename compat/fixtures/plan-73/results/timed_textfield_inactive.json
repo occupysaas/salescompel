@@ -1,0 +1,13 @@
+{
+ "variant": "timed_textfield_inactive",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Invalid offsetFromField, 'Opportunity.NextStep'"
+  }
+ ]
+}

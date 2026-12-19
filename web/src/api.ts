@@ -13,6 +13,8 @@ export class ApiError extends Error {
   flowReport?: { supported: boolean; reasons: { element: string; name: string; code: string; message: string }[] };
   /** Why the support check refused an assignment rule, from a candidate/assignmentRules activation's 409 ASSIGNMENT_RULE_NOT_SUPPORTED body. */
   assignmentReport?: { runs: boolean; reasons: AssignmentReason[]; warnings: AssignmentReason[] };
+  /** Support findings returned when workflow activation is refused. */
+  workflowReport?: import('./setup/workflow-rules-api.ts').WorkflowReport;
   constructor(status: number, code: string, fields: string[] = [], filterIndex?: number) {
     super(code);
     this.name = "ApiError";
@@ -127,6 +129,7 @@ export async function api<T>(
         let reportMessage: string | undefined;
         let problems: ApiError['problems'];
         let flowReport: ApiError['flowReport'];
+        let workflowReport: ApiError['workflowReport'];
         let assignmentReport: ApiError['assignmentReport'];
         try {
           const errors = await response.json();
@@ -141,6 +144,10 @@ export async function api<T>(
             if (typeof errors.message === 'string') reportMessage = errors.message;
             if (typeof errors.report?.supported === 'boolean' && Array.isArray(errors.report.reasons)) flowReport = errors.report;
           }
+          if (response.status === 409 && path.startsWith('candidate/workflowRules/') && errors?.errorCode === 'WORKFLOW_RULE_NOT_SUPPORTED') {
+            code = errors.errorCode;
+            if (Array.isArray(errors.report?.reasons)) workflowReport = errors.report;
+          }
           // A refused assignment rule activation answers 409 with {errorCode, message, report}.
           if (response.status === 409 && /^candidate\/assignmentRules(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.errorCode === 'string') {
             code = errors.errorCode;
@@ -148,7 +155,7 @@ export async function api<T>(
             if (typeof errors.report?.runs === 'boolean' && Array.isArray(errors.report.reasons) && Array.isArray(errors.report.warnings)) assignmentReport = errors.report;
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|flowErrorEmail)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|workflowRules|flowErrorEmail)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // A refused email send answers with action results; the sender sees the first reason.
           const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
           if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
@@ -164,6 +171,7 @@ export async function api<T>(
         if (reportMessage) error.message = reportMessage;
         if (problems) error.problems = problems;
         if (flowReport) error.flowReport = flowReport;
+        if (workflowReport) error.workflowReport = workflowReport;
         if (assignmentReport) error.assignmentReport = assignmentReport;
         throw error;
       }
