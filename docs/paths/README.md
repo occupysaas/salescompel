@@ -11,12 +11,11 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plan 71 (subflows, Send Email and flow errors, independent in track G) is
-implemented on branch `plan-71-subflows-actions` and awaits review. Flows can
+Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
+on 2026-12-18 ([#163](https://github.com/occupysaas/salescompel/pull/163),
+closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can
 call subflows and send email, and failed flow runs are listed in Setup and
-reported by email. Other core actions stay refused. No plan in the Needs
-table needs it, so it frees nothing; it closes
-[#119](https://github.com/occupysaas/salescompel/issues/119) when it merges.
+reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
