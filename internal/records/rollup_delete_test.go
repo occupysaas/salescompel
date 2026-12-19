@@ -189,7 +189,7 @@ func TestRollupDeleteJunctionChanged(t *testing.T) {
 // a junction row under B and a surviving A2 and stays open; the delete of A
 // waits for B, then both end and B is right.
 //
-// The lock order sorts by the table first. Custom tables are
+// The lock order sorts objects of one level by the table. Custom tables are
 // "sc_records"."o_<random id>", so two custom objects sort at random; a
 // standard Account ("public"."accounts") sorts before every custom table. So
 // A as Account puts the root's FOR UPDATE before B's lock, and B as Account
@@ -286,8 +286,8 @@ func TestRollupDeleteUpdateSameRow(t *testing.T) {
 }
 
 // TestRollupDeleteLockOrder (Review Focus 8): the lock step locks the root's
-// masters, then the root and the surviving masters in lock order, all
-// before the delete hook runs. The hook is a BeforeDelete registered for the
+// masters and the surviving masters, then the root, whose object is a level
+// below them, all before the delete hook runs. The hook is a BeforeDelete registered for the
 // root's object for this test only.
 func TestRollupDeleteLockOrder(t *testing.T) {
 	r := newRollupDB(t)
@@ -306,13 +306,12 @@ func TestRollupDeleteLockOrder(t *testing.T) {
 	})
 	r.mustRemove("Ld__c", d)
 
-	rest := []lockStatement{
-		{r.object("Ld__c").TableSQL(), "FOR UPDATE", []string{d}},
+	want := []lockStatement{
+		{r.object("Lm__c").TableSQL(), "FOR NO KEY UPDATE", []string{m}},
 		{r.object("Lb__c").TableSQL(), "FOR NO KEY UPDATE", []string{b}},
 	}
-	sort.Slice(rest, func(i, j int) bool { return rest[i].table < rest[j].table })
-	want := append([]lockStatement{{r.object("Lm__c").TableSQL(), "FOR NO KEY UPDATE", []string{m}}}, rest...)
-	want = append(want, lockStatement{table: "hook"})
+	sort.Slice(want, func(i, j int) bool { return want[i].table < want[j].table })
+	want = append(want, lockStatement{r.object("Ld__c").TableSQL(), "FOR UPDATE", []string{d}}, lockStatement{table: "hook"})
 	if len(*got) < len(want) || !reflect.DeepEqual((*got)[:len(want)], want) {
 		t.Fatalf("lock statements and hook\n got %v\nwant %v, then fx.run's", *got, want)
 	}

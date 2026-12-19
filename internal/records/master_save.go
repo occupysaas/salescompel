@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -147,18 +148,13 @@ func (t *Tx) EndChunk(ctx context.Context) error {
 			progressed = true
 			saved[key] = current
 			rows := slices.Clone(u.masters[key].rows)
-			if err = t.saveMaster(ctx, r, before, current, rows); err != nil {
-				// A failed workflow action, as a value the field refuses, may have aborted
-				// the transaction: the chunk fails without saving more masters.
-				var api *APIError
-				var refused *masterUpdateError
-				if errors.As(err, &refused) {
-					if !errors.As(refused.err, &api) || api.Status >= 500 {
-						return refused.err
-					}
-					return &ChunkError{append(failures, MasterFailure{r.Object.Name, r.ID, refused.err, rows})}
+			if err = t.saveMasterAlone(ctx, r, before, current, rows); err != nil {
+				refusal := masterRefusal(err)
+				var action *masterUpdateError
+				if errors.As(err, &action) {
+					err = action.err
 				}
-				if !errors.As(err, &api) || api.Code != "FIELD_CUSTOM_VALIDATION_EXCEPTION" {
+				if !refusal {
 					return err
 				}
 				failed[key] = true
@@ -176,7 +172,70 @@ func (t *Tx) EndChunk(ctx context.Context) error {
 	return nil
 }
 
-// queuedMasters lists the queued masters that have not failed, in lock order.
+// masterRefusal reports whether err is a refusal of the master's own save that
+// fails only the rows that caused it: a validation rule of the master, or a
+// workflow action with an error of the request. A 409 counts too
+// (errRollupMasterMoved, when an update reaches a master's master that moved
+// meanwhile): the savepoint has undone the save, the other rows don't depend
+// on it, and the caller can send the failed rows again. A deadlock, a storage
+// error or a limit is the whole request's.
+func masterRefusal(err error) bool {
+	var limit *LimitError
+	var refused *masterUpdateError
+	var api *APIError
+	if errors.As(err, &limit) || !errors.As(err, &api) || api.Status >= 500 {
+		return false
+	}
+	return errors.As(err, &refused) || api.Code == "FIELD_CUSTOM_VALIDATION_EXCEPTION"
+}
+
+// saveMasterAlone is saveMaster in a savepoint of its own when the master has
+// workflow rules: one that fails after writing, or with an SQL error, leaves
+// the transaction and the unit as they were, so the other masters can still
+// be saved. Without rules a refusal comes before any write.
+func (t *Tx) saveMasterAlone(ctx context.Context, r masterRef, before, current map[string]any, rows []int) error {
+	if !r.Object.HasWorkflow || t.principal.Load {
+		return t.saveMaster(ctx, r, before, current, rows)
+	}
+	u := unit(ctx)
+	masters, entries, checks := maps.Clone(u.masters), maps.Clone(u.entries), u.postCommitChecks
+	restoreCredit := emailRollbackCredit(t.db)
+	sp, err := t.db.Begin(ctx)
+	if err != nil {
+		return dbError(err)
+	}
+	inner := *t
+	inner.db = sp
+	if err = inner.saveMaster(ctx, r, before, current, rows); err == nil {
+		return dbError(sp.Commit(ctx))
+	}
+	if rb := sp.Rollback(context.WithoutCancel(ctx)); rb != nil {
+		return dbError(rb)
+	}
+	// Queries and statements stay counted, as after any partial rollback.
+	restoreCredit()
+	u.masters, u.entries, u.postCommitChecks = masters, entries, checks
+	return err
+}
+
+// writesMaster keeps the master's values before the first update that a
+// detail's rule writes to it: should its roll-up move in this chunk, before or
+// after the update, they are the prior values of its own save. The entry names
+// no row and is not saved unless a roll-up changes.
+func (u *saveContext) writesMaster(m masterUpdate) {
+	key := masterKey{m.ref.Object.Name, m.ref.ID}
+	if _, queued := u.masters[key]; queued || len(metadata.RollupsOn(m.ref.Object)) == 0 {
+		return
+	}
+	if u.masters == nil {
+		u.masters = make(map[masterKey]queuedMaster)
+	}
+	u.masters[key] = queuedMaster{before: m.row}
+}
+
+// queuedMasters lists the queued masters that have not failed: details before
+// their masters, so that a master is saved with the values its details' saves
+// gave it, and otherwise in lock order. Their rows are locked already.
 func (t *Tx) queuedMasters(u *saveContext, failed map[masterKey]bool) ([]masterRef, error) {
 	masters := map[string][]string{}
 	for key := range u.masters {
@@ -184,7 +243,9 @@ func (t *Tx) queuedMasters(u *saveContext, failed map[masterKey]bool) ([]masterR
 			addMaster(masters, key.object, key.id)
 		}
 	}
-	return sortedMasters(t.principal, masters)
+	refs, err := sortedMasters(t.principal, masters)
+	slices.SortStableFunc(refs, func(a, b masterRef) int { return b.level - a.level })
+	return refs, err
 }
 
 func (t *Tx) saveMaster(ctx context.Context, r masterRef, before, current map[string]any, rows []int) error {

@@ -4,9 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
@@ -99,129 +97,172 @@ func TestWorkflowMasterSaveRefusedValue(t *testing.T) {
 	}
 }
 
-// lockRace holds the row held, starts save, and waits until it blocks on that
-// row. No row of free may be locked then. It then lets the save finish.
-func (r *rollupDB) lockRace(held [2]string, free [][2]string, save func(context.Context, database) error) {
+// refusedMasters writes rows 0 to 3 under four new masters; the rule on the
+// master refuses all but the last one's. It returns the masters.
+func (r *rollupDB) refusedMasters() []string {
 	r.t.Helper()
-	holder := r.holdRow(held[0], held[1], false)
-	var holderPID int
-	if err := holder.QueryRow(r.ctx, "SELECT pg_backend_pid()").Scan(&holderPID); err != nil {
-		r.t.Fatal(err)
+	var masters []string
+	for range 4 {
+		masters = append(masters, r.create("Rm__c", map[string]any{"Name": "many"}))
 	}
-	pid, done := r.goTx(save)
-	deadline := time.Now().Add(rollupRaceDeadline)
-	for blocked := false; !blocked; {
-		select {
-		case err := <-done:
-			r.t.Fatalf("the save finished without the lock of %s: %v", held[0], err)
-		default:
-		}
-		if time.Now().After(deadline) {
-			r.t.Fatal("the save never waited for", held[0])
-		}
-		if err := r.pool.QueryRow(r.ctx, "SELECT $1::int=ANY(pg_blocking_pids($2::int))", holderPID, pid).Scan(&blocked); err != nil {
-			r.t.Fatal(err)
-		}
-		if !blocked {
-			time.Sleep(20 * time.Millisecond)
-		}
-	}
-	for _, f := range free {
-		if _, err := r.pool.Exec(r.ctx, "SELECT id FROM "+r.object(f[0]).TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE NOWAIT", r.p.Tenant, f[1]); err != nil {
-			r.t.Fatalf("%s is locked before %s: %v", f[0], held[0], err)
-		}
-	}
-	if err := holder.Rollback(r.ctx); err != nil {
-		r.t.Fatal(err)
-	}
-	if err := r.awaitDone(done); err != nil {
-		r.t.Fatal(err)
-	}
+	installUpdates(r.binDB, "Rm__c", []workflow.FieldUpdate{{Name: "null", Field: "Name", Operation: "Null"}}, updating("Null", "Total__c > 10", "null"))
+	return masters
 }
 
-func TestWorkflowMasterLockOrder(t *testing.T) {
-	saveNote := func(r *rollupDB, id string, data map[string]any) func(context.Context, database) error {
-		return func(ctx context.Context, db database) error {
-			return update(BeginUnit(ctx), db, r.p, "Rd__c", id, data)
+func refusedAmounts(ctx context.Context, tx *Tx, masters []string, skip map[int]error) error {
+	for i, m := range masters {
+		if skip[i] != nil {
+			continue
 		}
-	}
-	note := map[string]any{"Note__c": "go"}
-	t.Run("roll-up field", func(t *testing.T) {
-		r, m := masterFixture(t)
-		other := r.create("Rm__c", map[string]any{"Name": "other"})
-		installUpdates(r.binDB, "Rd__c", []workflow.FieldUpdate{literal("five", "Amount__c", "5")}, updating("Five", "TRUE", "five"))
-		id := r.detailRow("Rd__c", m, nil)
-		r.lockRace([2]string{"Rm__c", m}, [][2]string{{"Rd__c", id}}, saveNote(r, id, note))
-		for _, held := range []string{m, other} { // The old and the new master.
-			r.lockRace([2]string{"Rm__c", held}, [][2]string{{"Rd__c", id}}, saveNote(r, id, map[string]any{"Master__c": other}))
-			r.update("Rd__c", id, map[string]any{"Master__c": m})
+		amount := "11"
+		if i == len(masters)-1 {
+			amount = "1"
 		}
-	})
-	t.Run("master field", func(t *testing.T) {
-		r := newRollupDB(t)
-		r.masterDetail("Rm__c", "Rd__c", metadata.FieldInput{Object: "Rd__c", Name: "Key__c", Label: "Key", Type: "Text", Length: 20, ExternalID: true, Unique: true})
-		r.masterStatus("Rm__c")
-		m := r.create("Rm__c", map[string]any{"Name": "m"})
-		installUpdates(r.binDB, "Rd__c", []workflow.FieldUpdate{onMaster(literal("seen", "Status__c", "seen"), "Master__c")}, updating("Seen", "TRUE", "seen"))
-		id := r.detailRow("Rd__c", m, map[string]any{"Key__c": "k"})
-		r.lockRace([2]string{"Rm__c", m}, [][2]string{{"Rd__c", id}}, saveNote(r, id, note))
-		// An upsert locks the row it matches before it updates it.
-		r.lockRace([2]string{"Rm__c", m}, [][2]string{{"Rd__c", id}}, func(ctx context.Context, db database) error {
-			ctx = BeginUnit(ctx)
-			tx := &Tx{db: &unitTx{Tx: db.(pgx.Tx), u: unit(ctx)}, principal: r.p, catalog: *r.p.Catalog}
-			_, _, err := tx.UpsertBy(ctx, "Rd__c", "Key__c", "k", map[string]any{"Note__c": "go"}, nil)
+		MarkRow(ctx, i)
+		if _, err := tx.Create(ctx, "Rd__c", detailAmount(m, amount)); err != nil {
 			return err
+		}
+	}
+	return tx.EndChunk(ctx)
+}
+
+// Every refused master is reported by one attempt, so the rows of the others
+// are saved.
+func TestWorkflowMasterSaveManyRefused(t *testing.T) {
+	r, _ := masterFixture(t)
+	masters := r.refusedMasters()
+	ctx := BeginUnit(r.ctx)
+	r.do(func(db database) {
+		attempts := 0
+		failed, err := RetryChunk(ctx, &unitTx{Tx: db.(pgx.Tx), u: unit(ctx)}, 4, func(ctx context.Context, sp pgx.Tx, skip map[int]error) error {
+			attempts++
+			return refusedAmounts(ctx, &Tx{db: sp, principal: r.p, catalog: *r.p.Catalog}, masters, skip)
 		})
+		if err != nil || attempts != 2 || len(failed) != 3 || failed[3] != nil {
+			t.Fatal(attempts, failed, err)
+		}
 	})
-	// The master's own rules, or an update of the master, can reach the
-	// master's master: it is locked before both.
-	for _, own := range []bool{true, false} {
-		t.Run(map[bool]string{true: "master's rules", false: "master's roll-up field"}[own], func(t *testing.T) {
-			r := newRollupDB(t)
-			r.customObjects([]string{"Rg__c"}, nil)
-			inputs := append([]metadata.FieldInput{{Object: "Rm__c", Name: "Top__c", Label: "Top", Type: "MasterDetail", ReferenceTo: "Rg__c"}}, detailInputs("Rm__c", "Rd__c", false)...)
-			r.customObjects([]string{"Rm__c", "Rd__c"}, inputs)
+	for i, m := range masters {
+		if got := r.textOf("Rm__c", "Total__c", m); got != map[bool]string{true: "1", false: "0"}[i == 3] {
+			t.Fatal(i, got)
+		}
+	}
+	// All or none: one error names every cause.
+	err := r.masterUnit(func(ctx context.Context, tx *Tx) error { return refusedAmounts(ctx, tx, masters, nil) })
+	var chunk *ChunkError
+	if !errors.As(err, &chunk) || len(chunk.Failures) != 3 {
+		t.Fatal(err)
+	}
+	causes := map[string]int{}
+	for _, f := range chunk.Failures {
+		if len(f.Rows) != 1 || apiError(t, f.Err).Code != "REQUIRED_FIELD_MISSING" {
+			t.Fatal(f)
+		}
+		causes[f.ID] = f.Rows[0]
+	}
+	for i, m := range masters[:3] {
+		if row, ok := causes[m]; !ok || row != i {
+			t.Fatal(causes)
+		}
+	}
+}
+
+// A refused master save takes back what it queued and entered, and only a
+// master with rules gets a savepoint.
+func TestWorkflowMasterSaveSavepoint(t *testing.T) {
+	r, g, _ := threeLevels(t)
+	m := r.create("Rm__c", map[string]any{"Name": "m", "Top__c": g})
+	size, null := computed("a", "Size__c", "Total__c"), workflow.FieldUpdate{Name: "null", Field: "Name", Operation: "Null"}
+	size.Reevaluate = true
+	for _, rules := range []bool{false, true} {
+		if rules {
+			installUpdates(r.binDB, "Rm__c", []workflow.FieldUpdate{size, null}, updating("Size", "TRUE", "a"), updating("Null", "Size__c > 10", "null"))
+		}
+		var rec *beginCounter
+		r.do(func(db database) {
+			ctx := BeginUnit(r.ctx)
+			rec = &beginCounter{Tx: db.(pgx.Tx)}
+			tx := &Tx{db: rec, principal: r.p, catalog: *r.p.Catalog}
+			if _, err := tx.Create(ctx, "Rd__c", detailAmount(m, "1")); err != nil {
+				t.Fatal(err)
+			}
+			rec.n = 0
+			if err := tx.EndUnit(ctx); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if (rec.n > 0) != rules {
+			t.Fatal("with rules:", rules, "savepoints:", rec.n)
+		}
+	}
+	ctx := BeginUnit(r.ctx)
+	err := r.attempt(func(db database) error {
+		tx := &Tx{db: &unitTx{Tx: db.(pgx.Tx), u: unit(ctx)}, principal: r.p, catalog: *r.p.Catalog}
+		if _, err := tx.Create(ctx, "Rd__c", detailAmount(m, "11")); err != nil {
+			return err
+		}
+		return tx.EndUnit(ctx)
+	})
+	var chunk *ChunkError
+	if !errors.As(err, &chunk) || len(chunk.Failures) != 1 || chunk.Failures[0].ID != m {
+		t.Fatal(err)
+	}
+	u := unit(ctx)
+	if _, queued := u.masters[masterKey{"Rg__c", g}]; queued || u.entries[m] != 0 {
+		t.Fatal("the refused save left its queue or entries:", u.masters, u.entries)
+	}
+}
+
+type beginCounter struct {
+	pgx.Tx
+	n int
+}
+
+func (b *beginCounter) Begin(ctx context.Context) (pgx.Tx, error) {
+	b.n++
+	return b.Tx.Begin(ctx)
+}
+
+// The values before the request's first write to the master are its rules'
+// prior ones, whether the caller's values or the detail's own update moved
+// the roll-up. The master's triggering rule sees the detail's update either way.
+func TestWorkflowMasterPriorValues(t *testing.T) {
+	for name, own := range map[string]bool{"own update": true, "caller's value": false} {
+		t.Run(name, func(t *testing.T) {
+			r, m := masterFixture(t)
 			r.masterStatus("Rm__c")
-			top := rollupInput("Rg__c", "Sizes__c", "Rm__c", "sum", "Size__c")
-			top.Summary.ForeignKey = "Top__c"
-			r.rollups(top, rollupInput("Rm__c", "Total__c", "Rd__c", "sum", "Amount__c"))
-			g := r.create("Rg__c", map[string]any{"Name": "g"})
-			m := r.create("Rm__c", map[string]any{"Name": "m", "Top__c": g})
-			id := r.detailRow("Rd__c", m, nil)
+			id := r.detailRow("Rd__c", m, detailAmount(m, "1"))
+			updates, names := []workflow.FieldUpdate{onMaster(literal("seen", "Status__c", "A"), "Master__c")}, []string{"seen"}
+			data := map[string]any{"Note__c": "go"}
 			if own {
-				installUpdates(r.binDB, "Rm__c", []workflow.FieldUpdate{computed("size", "Size__c", "Total__c")}, updating("Size", "TRUE", "size"))
+				updates, names = append(updates, literal("five", "Amount__c", "5")), append(names, "five")
 			} else {
-				installUpdates(r.binDB, "Rd__c", []workflow.FieldUpdate{onMaster(computed("size", "Size__c", "Amount__c"), "Master__c")}, updating("Size", "TRUE", "size"))
+				data["Amount__c"] = json.Number("5")
 			}
-			r.lockRace([2]string{"Rg__c", g}, [][2]string{{"Rd__c", id}, {"Rm__c", m}}, func(ctx context.Context, db database) error {
-				ctx = BeginUnit(ctx)
-				tx := &Tx{db: db.(pgx.Tx), principal: r.p, catalog: *r.p.Catalog}
-				if err := tx.Update(ctx, "Rd__c", id, map[string]any{"Amount__c": json.Number("7")}); err != nil {
-					return err
-				}
-				return tx.EndUnit(ctx)
-			})
-			if got := r.textOf("Rg__c", "Sizes__c", g); got != "7" {
-				t.Fatal("the top roll-up is", got)
+			installUpdates(r.binDB, "Rd__c", updates, updating("Go", `Note__c = "go"`, names...))
+			entering := updating("Entering", `Status__c = "A"`, "size")
+			entering.Trigger = "onCreateOrTriggeringUpdate"
+			installUpdates(r.binDB, "Rm__c", []workflow.FieldUpdate{literal("size", "Size__c", "9")}, entering)
+			if err := r.masterUnit(func(ctx context.Context, tx *Tx) error { return tx.Update(ctx, "Rd__c", id, data) }); err != nil {
+				t.Fatal(err)
 			}
+			r.expectValues(m, map[string]string{"Total__c": "5", "Status__c": "A", "Size__c": "9"})
 		})
 	}
 }
 
-// Rules that reach no master leave the save's locks as they were.
-func TestWorkflowNoMasterLock(t *testing.T) {
+// A master's rule that updates the master and re-evaluates still fires once.
+func TestWorkflowMasterReevaluation(t *testing.T) {
 	r, m := masterFixture(t)
-	installUpdates(r.binDB, "Rd__c", []workflow.FieldUpdate{literal("day", "Day__c", "2030-01-01")}, updating("Day", "TRUE", "day"))
-	id := r.detailRow("Rd__c", m, nil)
-	r.do(func(db database) {
-		rec := &lockRecorder{database: db}
-		if err := update(r.ctx, rec, r.p, "Rd__c", id, map[string]any{"Note__c": "x"}); err != nil {
-			t.Fatal(err)
-		}
-		for _, s := range rec.stmts {
-			if strings.Contains(s.sql, "FOR NO KEY UPDATE") {
-				t.Fatal("locked:", s.sql)
-			}
-		}
-	})
+	r.masterStatus("Rm__c")
+	again := computed("again", "Size__c", "BLANKVALUE(Size__c, 0) + 1")
+	again.Reevaluate = true
+	installUpdates(r.binDB, "Rm__c", []workflow.FieldUpdate{again}, updating("Again", "Total__c > 0", "again"))
+	if err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
+		_, err := tx.Create(ctx, "Rd__c", detailAmount(m, "5"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.expectValues(m, map[string]string{"Total__c": "5", "Size__c": "1"})
 }

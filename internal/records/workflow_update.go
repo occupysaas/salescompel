@@ -35,20 +35,21 @@ func (s *saveState) fieldUpdates(ctx context.Context, set *workflow.Set) ([]work
 			fired[r.ID] = true
 		}
 		all = append(all, rules...)
-		own, masters, reevaluate, err := s.fieldValues(ctx, set, rules)
+		own, masters, marked, err := s.fieldValues(ctx, set, rules)
 		if err != nil {
 			return nil, err
 		}
-		changed, err := s.workflowResave(ctx, own)
+		reevaluate, err := s.workflowResave(ctx, own, marked)
 		if err != nil {
 			return nil, err
 		}
 		for _, m := range masters {
+			unit(ctx).writesMaster(m)
 			if _, err := s.systemResave(ctx, m.ref, m.data); err != nil {
 				return nil, err
 			}
 		}
-		if !changed || !reevaluate {
+		if !reevaluate {
 			break
 		}
 	}
@@ -67,27 +68,27 @@ type workflowValue struct {
 // record and those of its masters, in lock order. Of two updates of one field
 // the rule with the higher position stands, then the action whose name sorts
 // last (D73-03a). Every value is worked out from the record as judge read it,
-// so no update sees another one of its round. reevaluate reports that an
-// update marked for it changes the record.
-func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []workflow.Rule) (own map[string]any, masters []masterUpdate, reevaluate bool, err error) {
+// so no update sees another one of its round. marked names the fields of own
+// whose update asks to judge the rules again.
+func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []workflow.Rule) (own map[string]any, masters []masterUpdate, marked []string, err error) {
 	var values []workflowValue
 	for _, r := range fired {
 		for _, u := range workflowUpdates(set, r) {
 			v := workflowValue{update: u, check: -1}
 			var ok bool
 			if v.target, ok = updateTarget(s.p, s.o, u); !ok {
-				return nil, nil, false, fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Invalid target field for field update.", u.Field)
+				return nil, nil, nil, fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Invalid target field for field update.", u.Field)
 			}
 			values = slices.DeleteFunc(values, func(old workflowValue) bool { return old.target.same(v.target, s.workflowRow) })
 			values = append(values, v)
 		}
 	}
 	if len(values) == 0 {
-		return nil, nil, false, nil
+		return nil, nil, nil, nil
 	}
 	results, err := s.updateFormulas(ctx, values)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, nil, err
 	}
 	own = map[string]any{}
 	above := map[masterKey]*masterUpdate{}
@@ -101,9 +102,9 @@ func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []
 			}
 			key := masterKey{v.target.object.Name, id}
 			if m = above[key]; m == nil {
-				m = &masterUpdate{ref: masterRef{Object: v.target.object, ID: id}, data: map[string]any{}}
+				m = &masterUpdate{ref: masterRef{v.target.object, id, masterLevel(s.p, v.target.object)}, data: map[string]any{}}
 				if m.row, err = masterRow(ctx, s.db, s.p, m.ref); err != nil {
-					return nil, nil, false, err
+					return nil, nil, nil, err
 				}
 				above[key] = m
 			}
@@ -113,7 +114,7 @@ func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []
 		}
 		value, err := s.updateValue(ctx, v, row[f.Name], results)
 		if err != nil {
-			return nil, nil, false, err
+			return nil, nil, nil, err
 		}
 		if sameStored(f, value, row[f.Name]) {
 			continue
@@ -130,7 +131,9 @@ func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []
 			continue
 		}
 		own[f.Name] = value
-		reevaluate = reevaluate || v.update.Reevaluate
+		if v.update.Reevaluate {
+			marked = append(marked, f.Name)
+		}
 	}
 	for _, m := range above {
 		if len(m.data) > 0 {
@@ -143,7 +146,7 @@ func (s *saveState) fieldValues(ctx context.Context, set *workflow.Set, fired []
 		}
 		return 1
 	})
-	return own, masters, reevaluate, nil
+	return own, masters, marked, nil
 }
 
 // workflowUpdates lists a rule's immediate field updates, by name.
@@ -277,9 +280,10 @@ func sameStored(f Field, value, stored any) bool {
 }
 
 // workflowResave writes the updates of one round to the record and reports
-// whether there were any. Afterwards s holds the written values for the later
-// stages and rounds.
-func (s *saveState) workflowResave(ctx context.Context, data map[string]any) (bool, error) {
+// whether one of the marked fields changed: the object's hook can leave a value
+// out, as the Amount of an Opportunity with products. Afterwards s holds the
+// written values for the later stages and rounds.
+func (s *saveState) workflowResave(ctx context.Context, data map[string]any, marked []string) (reevaluate bool, err error) {
 	if len(data) == 0 {
 		return false, nil
 	}
@@ -305,11 +309,12 @@ func (s *saveState) workflowResave(ctx context.Context, data map[string]any) (bo
 	for _, f := range s.o.Fields {
 		if v, ok := r.data[f.Name]; ok {
 			s.data[f.Name] = v
+			reevaluate = reevaluate || slices.Contains(marked, f.Name) && !sameStored(f, v, s.workflowRow[f.Name])
 			delete(s.extra, f.Column)
 		}
 	}
 	maps.Copy(s.extra, r.extra) // values its hook derived, as Probability
-	return true, nil
+	return reevaluate, nil
 }
 
 // systemResave writes data to the record of ref as a part of this save: the

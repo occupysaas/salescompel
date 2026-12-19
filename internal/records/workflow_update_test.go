@@ -426,3 +426,21 @@ func TestWorkflowUpdatePartialSuccess(t *testing.T) {
 	}
 	r.expectValues(m, map[string]string{"Total__c": "10", "Status__c": "NULL"})
 }
+
+// Products keep an Opportunity's Amount: an update of it changes nothing, so
+// it doesn't re-evaluate, even next to an unmarked one that does change.
+func TestWorkflowReevaluationDroppedValue(t *testing.T) {
+	r := newRollupDB(t)
+	opp, entry := pricedOpportunity(r.binDB, "999")
+	r.create("OpportunityLineItem", with(numbers("Quantity", "2", "UnitPrice", "50"), "OpportunityId", opp, "PricebookEntryId", entry))
+	amount := computed("amount", "Amount", "5")
+	amount.Reevaluate = true
+	installUpdates(r.binDB, "Opportunity", []workflow.FieldUpdate{amount, literal("next", "NextStep", "seen")},
+		updating("Amount", `Description = "go"`, "amount", "next"), updating("Seen", `NextStep = "seen"`))
+	check := recordWorkflow(t)
+	r.update("Opportunity", opp, map[string]any{"Description": "go"})
+	check("Amount")
+	if got := r.text("SELECT amount::int::text||next_step FROM public.opportunities WHERE tenant_id=$1 AND id=$2", opp); got != "100seen" {
+		t.Fatal(got)
+	}
+}

@@ -4,25 +4,60 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/recordid"
 )
 
 // This file holds the only code that takes roll-up locks. The order is the
-// plan's "Lock order": the string Object.TableSQL(), then the record id, both
-// in byte order (sort.Strings). Ids are mixed case and a plain ORDER BY id
+// object's level (a master is always above its details), then the plan's "Lock
+// order": the string Object.TableSQL(), then the record id, both in byte order
+// (sort.Strings). The level keeps one order for saves that also lock the
+// masters of a master (Plan 73). Ids are mixed case and a plain ORDER BY id
 // follows the database collation, so every statement here orders by
 // id COLLATE "C", which is byte order.
 
-// masterRef is one master record: its object and id.
+// masterRef is one master record: its object, its id and its object's level.
 type masterRef struct {
 	Object Object
 	ID     string
+	level  int
 }
 
-// sortedMasters orders masters by the string Object.TableSQL(), then id,
-// in byte order, and drops empty and duplicate ids. Keys are object names in
+// masterLevel is the length of the longest chain of masters above o, through
+// its master-detail fields and the foreign keys of the roll-ups over it: 0 for
+// an object without a master.
+func masterLevel(p Principal, o Object) int { return levelBelow(p, o, nil) }
+
+func levelBelow(p Principal, o Object, below []string) int {
+	level := 0
+	above := func(name string) {
+		// A chain never comes back to an object; a catalog where it did must
+		// still give an answer.
+		if name == o.Name || slices.Contains(below, name) {
+			return
+		}
+		if master, err := p.Catalog.Object(name); err == nil {
+			level = max(level, 1+levelBelow(p, master, append(slices.Clone(below), o.Name)))
+		}
+	}
+	for _, f := range o.Fields {
+		if f.Kind() == fieldtype.MasterDetail {
+			for _, name := range f.ReferenceTo {
+				above(name)
+			}
+		}
+	}
+	for _, r := range p.Catalog.RollupsOver(o.Name) {
+		above(r.Master)
+	}
+	return level
+}
+
+// sortedMasters orders masters by level, the string Object.TableSQL(), then
+// id, in byte order, and drops empty and duplicate ids. Keys are object names in
 // any case, resolved through p.Catalog. Each id is normalized to its stored
 // 18-character form with the object's prefix; an id that is not one fails,
 // so no master is ever left unlocked by its spelling.
@@ -40,7 +75,7 @@ func sortedMasters(p Principal, masters map[string][]string) ([]masterRef, error
 		if err != nil {
 			return nil, fmt.Errorf("roll-up master object %q: %w", name, err)
 		}
-		table := o.TableSQL()
+		table, level := o.TableSQL(), masterLevel(p, o)
 		for _, id := range ids {
 			if id == "" {
 				continue
@@ -53,7 +88,7 @@ func sortedMasters(p Principal, masters map[string][]string) ([]masterRef, error
 				continue
 			}
 			seen[key] = true
-			out = append(out, masterRef{Object: o, ID: id})
+			out = append(out, masterRef{o, id, level})
 		}
 	}
 	sortMasterRefs(out)
@@ -67,6 +102,9 @@ func sortMasterRefs(refs []masterRef) {
 
 // lockBefore reports whether a comes before b in lock order.
 func lockBefore(a, b masterRef) bool {
+	if a.level != b.level {
+		return a.level < b.level
+	}
 	ta, tb := a.Object.TableSQL(), b.Object.TableSQL()
 	if ta != tb {
 		return ta < tb
@@ -95,14 +133,15 @@ func lockRollupMasters(ctx context.Context, db database, p Principal, masters ma
 }
 
 // lockMasters is lockRollupMasters for a write whose workflow rules set fields
-// on the masters. The masters of a master that this transaction may write for
-// a workflow rule come first; without such rules that costs nothing.
+// on the masters. It also locks the masters of a master that this transaction
+// may write for a workflow rule, in the same sort; without such rules that
+// costs nothing.
 func lockMasters(ctx context.Context, db database, p Principal, masters map[string][]string, root *masterRef, fields masterFields) error {
-	refs, err := sortedMasters(p, masters)
+	masters, recheck, err := mastersAbove(ctx, db, p, masters, fields)
 	if err != nil {
 		return err
 	}
-	recheck, err := mastersAbove(ctx, db, p, masters, fields)
+	refs, err := sortedMasters(p, masters)
 	if err != nil {
 		return err
 	}
@@ -115,7 +154,7 @@ func lockMasters(ctx context.Context, db database, p Principal, masters map[stri
 		if err != nil {
 			return fmt.Errorf("roll-up root id of %s: %w", root.Object.Name, err)
 		}
-		root = &masterRef{Object: root.Object, ID: id}
+		root = &masterRef{root.Object, id, masterLevel(p, root.Object)}
 		table, merged := root.Object.TableSQL(), false
 		for i := range list {
 			if list[i].Object.TableSQL() == table && list[i].ID == root.ID {

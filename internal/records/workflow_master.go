@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -121,12 +122,12 @@ func addKeys(keys []rollupKey, more ...rollupKey) []rollupKey {
 	return keys
 }
 
-// mastersAbove locks the masters of masters that this transaction may write
-// later: a master's own save can run its workflow rules, and fields says what
-// the detail's updates set on it. They come before masters in the lock order.
-// recheck, called once masters are locked, refuses a master that moved to
-// another one in between.
-func mastersAbove(ctx context.Context, db database, p Principal, masters map[string][]string, fields masterFields) (recheck func() error, err error) {
+// mastersAbove adds to masters, at every level, the masters of masters that
+// this transaction may write later: a master's own save can run its workflow
+// rules, and fields says what the detail's updates set on it. It locks
+// nothing. recheck, called once all are locked, refuses a master that moved
+// to another one in between.
+func mastersAbove(ctx context.Context, db database, p Principal, masters map[string][]string, fields masterFields) (all map[string][]string, recheck func() error, err error) {
 	type reading struct {
 		object Object
 		keys   []rollupKey
@@ -134,55 +135,7 @@ func mastersAbove(ctx context.Context, db database, p Principal, masters map[str
 		values []string
 	}
 	var readings []reading
-	above, next := map[string][]string{}, masterFields{}
-	for name, ids := range masters {
-		o, err := p.Catalog.Object(name)
-		if err != nil {
-			continue // sortedMasters reports it
-		}
-		keys, set, err := workflowReach(ctx, db, p, o)
-		if err != nil {
-			return nil, err
-		}
-		for master, names := range set {
-			if next[master] == nil {
-				next[master] = map[string]any{}
-			}
-			for f := range names {
-				next[master][f] = nil
-			}
-		}
-		summarized, err := relevantKeys(p, o, fields[o.Name])
-		if err != nil {
-			return nil, err
-		}
-		if keys = addKeys(keys, summarized...); len(keys) == 0 {
-			continue
-		}
-		for _, id := range ids {
-			if id, err = normalizeID(p, o.Name, id); err != nil {
-				continue // empty, or sortedMasters reports it
-			}
-			values, found, err := readRollupKeys(ctx, db, p, o, keys, id)
-			if err != nil {
-				return nil, err
-			}
-			if !found {
-				continue
-			}
-			readings = append(readings, reading{o, keys, id, values})
-			for i, k := range keys {
-				addMaster(above, k.master, values[i])
-			}
-		}
-	}
-	if len(readings) == 0 {
-		return func() error { return nil }, nil
-	}
-	if err := lockMasters(ctx, db, p, above, nil, next); err != nil {
-		return nil, err
-	}
-	return func() error {
+	recheck = func() error {
 		for _, r := range readings {
 			now, found, err := readRollupKeys(ctx, db, p, r.object, r.keys, r.id)
 			if err != nil {
@@ -193,5 +146,54 @@ func mastersAbove(ctx context.Context, db database, p Principal, masters map[str
 			}
 		}
 		return nil
-	}, nil
+	}
+	all = map[string][]string{}
+	for len(masters) > 0 {
+		above, next := map[string][]string{}, masterFields{}
+		for name, ids := range masters {
+			all[name] = slices.Concat(all[name], ids)
+			if p.Catalog == nil {
+				continue // sortedMasters reports it, and an unknown object
+			}
+			o, err := p.Catalog.Object(name)
+			if err != nil {
+				continue
+			}
+			keys, set, err := workflowReach(ctx, db, p, o)
+			if err != nil {
+				return nil, nil, err
+			}
+			for master, names := range set {
+				if next[master] == nil {
+					next[master] = map[string]any{}
+				}
+				maps.Copy(next[master], names)
+			}
+			summarized, err := relevantKeys(p, o, fields[o.Name])
+			if err != nil {
+				return nil, nil, err
+			}
+			if keys = addKeys(keys, summarized...); len(keys) == 0 {
+				continue
+			}
+			for _, id := range ids {
+				if id, err = normalizeID(p, o.Name, id); err != nil {
+					continue // empty, or sortedMasters reports it
+				}
+				values, found, err := readRollupKeys(ctx, db, p, o, keys, id)
+				if err != nil {
+					return nil, nil, err
+				}
+				if !found {
+					continue
+				}
+				readings = append(readings, reading{o, keys, id, values})
+				for i, k := range keys {
+					addMaster(above, k.master, values[i])
+				}
+			}
+		}
+		masters, fields = above, next
+	}
+	return all, recheck, nil
 }
