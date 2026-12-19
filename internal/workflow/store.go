@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -26,33 +25,6 @@ func lock(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-// positions returns incoming names' positions. Only a full file can reorder.
-func positions(old map[string]int, names []string) map[string]int {
-	next := 0
-	included := 0
-	for _, p := range old {
-		next = max(next, p+1)
-	}
-	for _, n := range names {
-		if _, ok := old[strings.ToLower(n)]; ok {
-			included++
-		}
-	}
-	out := map[string]int{}
-	for i, n := range names {
-		p, ok := old[strings.ToLower(n)]
-		switch {
-		case included == len(old):
-			p = i
-		case !ok:
-			p = next
-			next++
-		}
-		out[n] = p
-	}
-	return out
-}
-
 // Merge applies a parsed file in the caller's tenant-scoped owner transaction.
 func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	if err := lock(ctx, tx); err != nil {
@@ -62,52 +34,52 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	if err != nil {
 		return err
 	}
-	upos := map[string]int{}
-	for _, u := range old.Updates {
-		upos[strings.ToLower(u.Name)] = u.Position
-	}
-	var updates []string
-	for n := range s.Updates {
-		updates = append(updates, n)
-	}
-	sort.Slice(updates, func(i, j int) bool { return s.Updates[updates[i]].Position < s.Updates[updates[j]].Position })
-	up := positions(upos, updates)
-	put := func(kind, name string, pos int, payload any) error {
-		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,position,payload) VALUES(`+tenant+`,$1,$2,$3,$4,$5::jsonb - 'Position')
- ON CONFLICT (tenant_id,lower(sobject_type),kind,lower(name)) DO UPDATE SET name=excluded.name,position=excluded.position,payload=excluded.payload`, s.Object, kind, name, pos, payload)
+	put := func(kind, name string, payload any) error {
+		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload) VALUES(`+tenant+`,$1,$2,$3,$4::jsonb)
+ ON CONFLICT (tenant_id,lower(sobject_type),kind,lower(name)) DO UPDATE SET name=excluded.name,payload=excluded.payload`, s.Object, kind, name, payload)
 		return e
 	}
 	for _, u := range s.Updates {
-		if err = put("FieldUpdate", u.Name, up[u.Name], u); err != nil {
+		if err = put("FieldUpdate", u.Name, u); err != nil {
 			return err
 		}
 	}
 	for _, t := range s.Tasks {
-		if err = put("Task", t.Name, 0, t); err != nil {
+		if err = put("Task", t.Name, t); err != nil {
 			return err
 		}
 	}
 	for _, a := range s.Others {
-		if err = put(a.Type, a.Name, 0, a); err != nil {
+		if err = put(a.Type, a.Name, a); err != nil {
 			return err
 		}
 	}
 	previous := map[string]Rule{}
-	rpos := map[string]int{}
+	next := 0
 	for _, r := range old.Rules {
-		k := strings.ToLower(r.Name)
-		previous[k] = r
-		rpos[k] = r.Position
+		previous[strings.ToLower(r.Name)] = r
+		next = max(next, r.Position+1)
 	}
-	var names []string
 	for _, r := range s.Rules {
-		names = append(names, r.Name)
-	}
-	rp := positions(rpos, names)
-	for _, r := range s.Rules {
-		if err = putRule(ctx, tx, s.Object, by, r, rp[r.Name], previous[strings.ToLower(r.Name)]); err != nil {
+		prior, exists := previous[strings.ToLower(r.Name)]
+		pos := prior.Position
+		if !exists {
+			pos = next
+			next++
+		}
+		if err = putRule(ctx, tx, s.Object, by, r, pos, prior); err != nil {
 			return err
 		}
+	}
+	// A case-only rename also changes references in rules omitted by the file.
+	_, err = tx.Exec(ctx, `UPDATE sc_setup.workflow_action_refs ref SET name=a.name
+ FROM sc_setup.workflow_rules r JOIN sc_setup.workflow_actions a
+ ON a.tenant_id=r.tenant_id AND lower(a.sobject_type)=lower(r.sobject_type)
+ WHERE r.tenant_id=`+tenant+` AND lower(r.sobject_type)=lower($1)
+ AND ref.tenant_id=r.tenant_id AND ref.rule_id=r.id AND ref.kind=a.kind
+ AND lower(ref.name)=lower(a.name) AND ref.name<>a.name`, s.Object)
+	if err != nil {
+		return err
 	}
 	return bump(ctx, tx)
 }

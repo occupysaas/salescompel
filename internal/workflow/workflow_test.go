@@ -49,10 +49,21 @@ func TestWorkflowParse(t *testing.T) {
 }
 
 func TestWorkflowParseRefusals(t *testing.T) {
-	for _, b := range []string{"<Workflow/><Workflow/>", "text<Workflow/>", strings.Replace(string(fixture(t)), "<name>Next</name>", "<name>Missing</name>", 1), strings.Replace(string(fixture(t)), "</Workflow>", "<rules><fullName>Follow up</fullName></rules></Workflow>", 1)} {
-		if _, e := workflow.Parse("Opportunity", []byte(b)); e == nil {
-			t.Fatal("accepted invalid file")
-		}
+	file := string(fixture(t))
+	for name, content := range map[string]string{
+		"two roots":                "<Workflow/><Workflow/>",
+		"text outside root":        "text<Workflow/>",
+		"missing immediate action": strings.Replace(file, "<name>Next</name>", "<name>Absent</name>", 1),
+		"missing timed action":     strings.Replace(file, "<name>Call</name>", "<name>Absent</name>", 1),
+		"duplicate rule":           strings.Replace(file, "</Workflow>", "<rules><fullName>Follow up</fullName></rules></Workflow>", 1),
+		"duplicate task":           strings.Replace(file, "</Workflow>", "<tasks><fullName>CALL</fullName></tasks></Workflow>", 1),
+		"duplicate update":         strings.Replace(file, "</Workflow>", "<fieldUpdates><fullName>next</fullName></fieldUpdates></Workflow>", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := workflow.Parse("Opportunity", []byte(content)); err == nil {
+				t.Fatal("accepted invalid file")
+			}
+		})
 	}
 }
 
@@ -91,25 +102,42 @@ func TestWorkflowMergeKeepsOthers(t *testing.T) {
 	s := parsed(t)
 	x := merge(t, tx, s)
 	check(t, workflow.SetActive(t.Context(), tx, x.Rules[0].ID, true))
-	u := s.Updates["Manager"]
-	u.Position = 0
-	s.Updates = map[string]workflow.FieldUpdate{"Manager": u, "New": {Name: "New", Position: 1}}
+	s.Updates = map[string]workflow.FieldUpdate{"New": {Name: "New"}}
 	r := s.Rules[0]
 	r.Name = "Another"
 	s.Rules = []workflow.Rule{r}
 	x = merge(t, tx, s)
-	if x.Updates["Manager"].Position != 1 || x.Updates["New"].Position != 3 || !x.Rules[0].Active || x.Rules[2].Position != 2 {
+	if len(x.Updates) != 4 || !x.Rules[0].Active || x.Rules[2].Position != 2 {
 		t.Fatal(x)
 	}
-	for i, n := range []string{"New", "Manager", "Next", "Computed"} {
-		u := x.Updates[n]
-		u.Position = i
-		s.Updates[n] = u
-	}
-	s.Rules = append(s.Rules, x.Rules[0], x.Rules[1])
+	s.Rules = []workflow.Rule{{Name: "Zebra"}, x.Rules[2], {Name: "Apple"}, x.Rules[1], x.Rules[0]}
 	x = merge(t, tx, s)
-	if x.Updates["New"].Position != 0 || x.Updates["Next"].Position != 2 || x.Rules[0].Name != "Another" || x.Rules[1].Active {
-		t.Fatal(x)
+	for i, want := range []string{"Follow up", "Formula rule", "Another", "Zebra", "Apple"} {
+		if x.Rules[i].Name != want || x.Rules[i].Position != i || x.Rules[i].Active {
+			t.Fatalf("position %d: got %+v, want %s inactive", i, x.Rules[i], want)
+		}
+	}
+}
+
+func mixedFile(t *testing.T) []byte {
+	return []byte(strings.NewReplacer("<name>Next", "<name>nEXT", "<name>Call", "<name>cALL", "<name>RunFlow", "<name>runflow").Replace(string(fixture(t))))
+}
+
+func TestWorkflowReferenceNames(t *testing.T) {
+	s, err := workflow.Parse("Opportunity", mixedFile(t))
+	check(t, err)
+	if s.Rules[0].Actions[0].Name != "Next" || s.Rules[0].Timed[0].Actions[0].Name != "Call" || s.Rules[1].Actions[0].Name != "RunFlow" {
+		t.Errorf("parsed references: %+v", s.Rules)
+	}
+	tx := db(t)
+	s.Rules[0].Actions[0].Name = "next"
+	x := merge(t, tx, s)
+	if x.Rules[0].Actions[0].Name != "Next" {
+		t.Errorf("merged reference: %+v", x.Rules[0].Actions)
+	}
+	x = merge(t, tx, workflow.Set{Object: s.Object, Tasks: map[string]workflow.Task{"CALL": {Name: "CALL"}}})
+	if x.Rules[0].Timed[0].Actions[0].Name != "CALL" {
+		t.Errorf("omitted rule reference: %+v", x.Rules[0].Timed[0].Actions)
 	}
 }
 
@@ -210,8 +238,8 @@ func TestWorkflowBackfill(t *testing.T) {
 	tx := db(t)
 	ctx := t.Context()
 	files := map[string][]byte{
-		"Opportunity": fixture(t),
-		"Case":        []byte(`<Workflow><rules><fullName>Compare</fullName><criteriaItems><field>Case.OwnerId</field><operation>equals</operation><valueField>Case.CreatedById</valueField></criteriaItems><triggerType>onCreateOnly</triggerType></rules></Workflow>`),
+		"Opportunity": []byte(strings.ReplaceAll(string(mixedFile(t)), ">true<", "> \t\ntrue\r<")),
+		"Case":        []byte("\ufeff" + `<?xml version="1.0" encoding="UTF-8"?><Workflow><rules><fullName>Compare</fullName><criteriaItems><field>Case.OwnerId</field><operation>equals</operation><valueField>Case.CreatedById</valueField></criteriaItems><triggerType>onCreateOnly</triggerType></rules></Workflow>`),
 		"BrokenXML":   {0xff},
 		"MissingRef":  []byte(strings.Replace(string(fixture(t)), "<name>Call</name>", "<name>Absent</name>", 1)),
 	}

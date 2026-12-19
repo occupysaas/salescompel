@@ -37,20 +37,19 @@ func Parse(object string, content []byte) (Set, error) {
 		return Set{}, err
 	}
 	s := empty(object)
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	add := func(kind, name string) error {
 		k := otherKey(kind, strings.ToLower(name))
-		if strings.TrimSpace(name) == "" || seen[k] {
+		if strings.TrimSpace(name) == "" || seen[k] != "" {
 			return fmt.Errorf("%s: missing or repeated name %q", kind, name)
 		}
-		seen[k] = true
+		seen[k] = name
 		return nil
 	}
-	for i, u := range doc.Updates {
+	for _, u := range doc.Updates {
 		if err := add("FieldUpdate", u.Name); err != nil {
 			return Set{}, err
 		}
-		u.Position = i
 		s.Updates[u.Name] = u
 	}
 	for _, t := range doc.Tasks {
@@ -79,22 +78,27 @@ func Parse(object string, content []byte) (Set, error) {
 		for _, c := range w.Items {
 			r.Criteria = append(r.Criteria, assignment.Criterion{Field: c.Field, Operation: c.Operation, Value: c.Value, ValueField: c.ValueField})
 		}
-		for _, a := range references(r) {
-			if a.Type == "Rule" || !seen[otherKey(a.Type, strings.ToLower(a.Name))] {
-				return Set{}, fmt.Errorf("rule %q references missing %s %q", r.Name, a.Type, a.Name)
+		resolve := func(actions []ActionRef) error {
+			for i, a := range actions {
+				name := seen[otherKey(a.Type, strings.ToLower(a.Name))]
+				if a.Type == "Rule" || name == "" {
+					return fmt.Errorf("rule %q references missing %s %q", r.Name, a.Type, a.Name)
+				}
+				actions[i].Name = name
+			}
+			return nil
+		}
+		if err := resolve(r.Actions); err != nil {
+			return Set{}, err
+		}
+		for _, timer := range r.Timed {
+			if err := resolve(timer.Actions); err != nil {
+				return Set{}, err
 			}
 		}
 		s.Rules = append(s.Rules, r)
 	}
 	return s, nil
-}
-
-func references(r Rule) []ActionRef {
-	out := append([]ActionRef(nil), r.Actions...)
-	for _, t := range r.Timed {
-		out = append(out, t.Actions...)
-	}
-	return out
 }
 
 // Decode exactly one XML root. Decoder.Decode alone accepts a second document

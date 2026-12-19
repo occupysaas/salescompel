@@ -2,7 +2,7 @@
 CREATE TABLE sc_setup.workflow_rules (
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
  id varchar(18) NOT NULL CHECK(length(id)=18 AND left(id,3)='01Q'),
- sobject_type text NOT NULL, name text NOT NULL CHECK(btrim(name)<>''),
+ sobject_type text NOT NULL, name text NOT NULL CHECK(btrim(name,E' \t\n\r')<>''),
  position integer NOT NULL, active boolean NOT NULL DEFAULT false,
  declared_active boolean NOT NULL, trigger_type text NOT NULL,
  boolean_filter text NOT NULL, formula text NOT NULL, criteria jsonb NOT NULL,
@@ -11,8 +11,8 @@ CREATE TABLE sc_setup.workflow_rules (
 CREATE UNIQUE INDEX workflow_rules_name ON sc_setup.workflow_rules(tenant_id,lower(sobject_type),lower(name));
 CREATE TABLE sc_setup.workflow_actions (
  tenant_id text NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
- sobject_type text NOT NULL, kind text NOT NULL, name text NOT NULL CHECK(btrim(name)<>''),
- position integer NOT NULL, payload jsonb NOT NULL
+ sobject_type text NOT NULL, kind text NOT NULL, name text NOT NULL CHECK(btrim(name,E' \t\n\r')<>''),
+ payload jsonb NOT NULL
 );
 CREATE UNIQUE INDEX workflow_actions_name ON sc_setup.workflow_actions(tenant_id,lower(sobject_type),kind,lower(name));
 CREATE TABLE sc_setup.workflow_time_triggers (
@@ -88,21 +88,21 @@ DECLARE a record;
 BEGIN
  FOR a IN SELECT * FROM XMLTABLE('/*/*[local-name()="actions"]' PASSING node COLUMNS
   ord FOR ORDINALITY, kind text PATH '*[local-name()="type"]', name text PATH '*[local-name()="name"]') x LOOP
-  IF NOT EXISTS(SELECT FROM sc_setup.workflow_actions w WHERE w.tenant_id=tid AND lower(w.sobject_type)=lower(obj)
-    AND w.kind=a.kind AND lower(w.name)=lower(a.name)) THEN RAISE EXCEPTION 'missing workflow action'; END IF;
-  INSERT INTO sc_setup.workflow_action_refs VALUES(tid,rid,trid,a.ord-1,a.kind,a.name);
+  INSERT INTO sc_setup.workflow_action_refs
+   SELECT tid,rid,trid,a.ord-1,a.kind,w.name FROM sc_setup.workflow_actions w WHERE w.tenant_id=tid AND lower(w.sobject_type)=lower(obj)
+    AND w.kind=a.kind AND lower(w.name)=lower(a.name);
+  IF NOT FOUND THEN RAISE EXCEPTION 'missing workflow action'; END IF;
  END LOOP;
 END $$;
 DO $$
-DECLARE tid text; f record; doc xml; a record; r record; tr record; rid text; trid text; kind text; payload jsonb; pos int;
+DECLARE tid text; f record; doc xml; a record; r record; tr record; rid text; trid text; kind text; payload jsonb;
 BEGIN
  FOR tid IN SELECT id FROM public.tenants LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
   FOR f IN SELECT * FROM sc_setup.metadata_components WHERE tenant_id=tid AND type='Workflow' ORDER BY modified_at,full_name LOOP
    BEGIN
-    doc:=xmlparse(document convert_from(f.content,'UTF8'));
+    doc:=xmlparse(document regexp_replace(convert_from(f.content,'UTF8'), '^'||chr(65279), ''));
     IF NOT xpath_exists('/*[local-name()="Workflow"]',doc) THEN RAISE EXCEPTION 'expected Workflow'; END IF;
-    pos:=0;
     FOR a IN SELECT * FROM XMLTABLE('/*/*' PASSING doc COLUMNS tag text PATH 'local-name(.)',
       node xml PATH '.', name text PATH '*[local-name()="fullName"][1]') x LOOP
      kind:=CASE a.tag WHEN 'fieldUpdates' THEN 'FieldUpdate' WHEN 'tasks' THEN 'Task'
@@ -119,8 +119,8 @@ BEGIN
        'Lookup',sc_setup.workflow_text(a.node,'lookupValue'),
        'LookupType',sc_setup.workflow_text(a.node,'lookupValueType'),
        'TargetObject',sc_setup.workflow_text(a.node,'targetObject'),
-       'Reevaluate',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'reevaluateOnChange'))),
-       'Notify',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'notifyAssignee'))));
+       'Reevaluate',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'reevaluateOnChange'),E' \t\n\r')),
+       'Notify',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'notifyAssignee'),E' \t\n\r')));
      ELSIF kind='Task' THEN
       payload:=jsonb_build_object(
        'Name',sc_setup.workflow_text(a.node,'fullName'),
@@ -131,18 +131,17 @@ BEGIN
        'Priority',sc_setup.workflow_text(a.node,'priority'),
        'Status',sc_setup.workflow_text(a.node,'status'),
        'OffsetField',sc_setup.workflow_text(a.node,'offsetFromField'),
-       'DueOffset',coalesce(nullif(btrim(sc_setup.workflow_text(a.node,'dueDateOffset')),'')::integer,0),
-       'Notify',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'notifyAssignee'))));
+       'DueOffset',coalesce(nullif(btrim(sc_setup.workflow_text(a.node,'dueDateOffset'),E' \t\n\r'),'')::integer,0),
+       'Notify',sc_setup.workflow_bool(btrim(sc_setup.workflow_text(a.node,'notifyAssignee'),E' \t\n\r')));
 
      ELSE payload:=jsonb_build_object('Type',kind,'Name',a.name);
      END IF;
-     INSERT INTO sc_setup.workflow_actions VALUES(tid,f.full_name,kind,a.name,CASE WHEN kind='FieldUpdate' THEN pos ELSE 0 END,payload);
-     IF kind='FieldUpdate' THEN pos:=pos+1; END IF;
+     INSERT INTO sc_setup.workflow_actions VALUES(tid,f.full_name,kind,a.name,payload);
     END LOOP;
     FOR r IN SELECT * FROM XMLTABLE('/*/*[local-name()="rules"]' PASSING doc COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
      rid:=sc_setup.workflow_seed_id('01Q');
      INSERT INTO sc_setup.workflow_rules VALUES(tid,rid,f.full_name,sc_setup.workflow_text(r.node,'fullName'),r.ord-1,false,
-      sc_setup.workflow_bool(btrim(sc_setup.workflow_text(r.node,'active'))),sc_setup.workflow_text(r.node,'triggerType'),
+      sc_setup.workflow_bool(btrim(sc_setup.workflow_text(r.node,'active'),E' \t\n\r')),sc_setup.workflow_text(r.node,'triggerType'),
       sc_setup.workflow_text(r.node,'booleanFilter'),sc_setup.workflow_text(r.node,'formula'),
       (SELECT coalesce(jsonb_agg(jsonb_build_object('field',sc_setup.workflow_text(c.node,'field'),
        'operation',sc_setup.workflow_text(c.node,'operation'),'value',sc_setup.workflow_text(c.node,'value'),
@@ -153,7 +152,7 @@ BEGIN
      FOR tr IN SELECT * FROM XMLTABLE('/*/*[local-name()="workflowTimeTriggers"]' PASSING r.node COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
       trid:=sc_setup.workflow_seed_id('0WT');
       INSERT INTO sc_setup.workflow_time_triggers VALUES(tid,rid,trid,tr.ord-1,
-       coalesce(nullif(btrim(sc_setup.workflow_text(tr.node,'timeLength')),'')::integer,0),
+       coalesce(nullif(btrim(sc_setup.workflow_text(tr.node,'timeLength'),E' \t\n\r'),'')::integer,0),
        sc_setup.workflow_text(tr.node,'workflowTimeTriggerUnit'),sc_setup.workflow_text(tr.node,'offsetFromField'));
       PERFORM sc_setup.workflow_refs(tid,rid,trid,tr.node,f.full_name);
      END LOOP;
@@ -161,7 +160,7 @@ BEGIN
     UPDATE sc_catalog.revisions SET revision=revision+1 WHERE tenant_id=tid;
     UPDATE sc_setup.revisions SET revision=revision+1 WHERE tenant_id=tid;
    EXCEPTION WHEN others THEN
-    RAISE NOTICE 'migration 37: tenant %: Workflow file skipped (SQLSTATE %)',tid,SQLSTATE;
+    RAISE NOTICE 'migration 37: tenant %: Workflow file % skipped (SQLSTATE %)',tid,f.full_name,SQLSTATE;
    END;
   END LOOP;
  END LOOP;

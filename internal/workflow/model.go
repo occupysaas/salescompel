@@ -3,6 +3,7 @@ package workflow
 
 import "salescompel/internal/assignment"
 
+// Trigger is onCreateOnly, onCreateOrTriggeringUpdate, or onAllChanges.
 type Trigger string
 type ActionRef struct {
 	Type string `xml:"type"`
@@ -12,8 +13,8 @@ type ActionRef struct {
 type TimeTrigger struct {
 	ID      string      `xml:"-"`
 	Offset  int         `xml:"timeLength"`
-	Unit    string      `xml:"workflowTimeTriggerUnit"`
-	Field   string      `xml:"offsetFromField"`
+	Unit    string      `xml:"workflowTimeTriggerUnit"` // Hours or Days.
+	Field   string      `xml:"offsetFromField"`         // Empty means the rule trigger date.
 	Actions []ActionRef `xml:"actions"`
 }
 
@@ -44,7 +45,6 @@ type FieldUpdate struct {
 	TargetObject string `xml:"targetObject"`
 	Reevaluate   bool   `xml:"reevaluateOnChange"`
 	Notify       bool   `xml:"notifyAssignee"`
-	Position     int    `xml:"-"`
 }
 
 type Task struct {

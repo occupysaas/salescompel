@@ -34,7 +34,7 @@ SELECT jsonb_build_object('Object',$2::text,'Rules',(SELECT jsonb_agg(jsonb_buil
  'Active',r.active,'DeclaredActive',r.declared_active,'Formula',r.formula,'BooleanFilter',r.boolean_filter,
  'Criteria',nullif(r.criteria,'[]'::jsonb),'Actions',a.actions,'Timed',t.timed,'DeployedBy',r.deployed_by) ORDER BY r.position)
  FROM rules r LEFT JOIN refs a ON a.rule_id=r.id AND a.trigger_key='' LEFT JOIN timers t ON t.rule_id=r.id),
- 'Updates',coalesce((SELECT jsonb_object_agg(name,payload || jsonb_build_object('Position',position)) FROM actions WHERE kind='FieldUpdate'),'{}'),
+ 'Updates',coalesce((SELECT jsonb_object_agg(name,payload) FROM actions WHERE kind='FieldUpdate'),'{}'),
  'Tasks',coalesce((SELECT jsonb_object_agg(name,payload) FROM actions WHERE kind='Task'),'{}'),
  'Others',coalesce((SELECT jsonb_object_agg(kind||':'||name,payload) FROM actions WHERE kind NOT IN ('Task','FieldUpdate')),'{}'))`
 
