@@ -13,6 +13,7 @@ import (
 
 type evaluation struct {
 	*runner
+	screenOutput bool // templates rendered for a screen may project fields, never whole records
 	members      []*interview
 	active       map[string]bool
 	cache        map[string][]value.Value
@@ -181,6 +182,14 @@ func (e *evaluation) ref(name string) []value.Value {
 	e.cache[name] = out
 	return out
 }
+func (e *evaluation) mergeText(v value.Value) string {
+	if e.screenOutput && v.Type().Kind == value.KRecord {
+		e.err = fmt.Errorf("screen text requires a field of the record")
+		return ""
+	}
+	return v.Text(v.Type())
+}
+
 func (e *evaluation) template(parts []flow.Part) []value.Value {
 	buf := make([]strings.Builder, len(e.members))
 	e.ensureBudget()
@@ -196,7 +205,7 @@ func (e *evaluation) template(parts []flow.Part) []value.Value {
 				if !e.walk(e.members[j], value.ItemsWalked(refs[j].Len())) {
 					return make([]value.Value, len(buf))
 				}
-				text = refs[j].Text(refs[j].Type())
+				text = e.mergeText(refs[j])
 			}
 			if len(text) > maxInterviewBytes-buf[j].Len() || len(text) > maxInterviewBytes-e.bytes-built {
 				e.limit(e.members[j])
