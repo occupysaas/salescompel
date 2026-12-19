@@ -28,12 +28,22 @@ versions and `scripts/` writes them. Record and organization IDs are left out.
 | 19 | Record choice set (limit 3, sorted) and picklist choice set (v2) | The records and the picklist's values are offered after `--None--`. |
 | 20 | Standard components `lookup`, `email`, `phone`, `url`, `toggle`, `name` (v2) | All are drawn. Invalid email: "Enter a valid email address, such as name@email.com." Invalid URL: "You have entered an invalid format." |
 | 21 | A Create element without a fault connector fails (v2) | The screen is replaced by "An unhandled fault has occurred in this flow" and "An unhandled fault has occurred while processing the flow. Please contact your system administrator for more information." There are no buttons. |
+| 22 | Turn on `enableFlowPauseEnabled` and open v1 again | The first screen has a Pause button; that setting was the only difference. |
+| 23 | Leave the number field with a value that breaks its validation rule | The rule's message shows at once, before Next. |
+| 24 | Pause with the required field blank and the number invalid | Pause doesn't check the answers. A dialog asks for an optional "Pause Reason". After OK, the screen is replaced by the screen's `pausedText`. |
+| 25 | Read `FlowInterview` | One row: status `Paused`, `CurrentElement` `S1`, `PauseLabel` the typed reason, `WasPausedFromScreen` true. The failed run of row 21 is there too, with status `Error`. |
+| 26 | Resume from the interview's record page | The flow opens in a modal at the same screen with every answer, the invalid number included. The `FlowInterview` row is gone as soon as it opens. |
+| 27 | Close that modal with the X | It closes without asking, and no interview is left: the paused run is lost. |
+
+Afterwards the setting was put back to false (the retrieved settings file is
+identical to the one from before), the flow was deactivated, and the probe's
+Accounts and interviews were deleted.
 
 `FlowInterview` is a queryable object with `InterviewLabel`, `PauseLabel`,
 `CurrentElement`, `Guid`, `InterviewStatus` (Running, Paused, Completed,
 VersionPaused, Error, Autosaved, Expired, Pending), `WasPausedFromScreen`,
 `FlowVersionViewId`, `Error` and `OwnerId`.
 
-Not observed: pausing and resuming (the org setting is off), lookups beyond
-drawing the field, a user who can't run flows, and a reload in the middle of a
-flow.
+Not observed: lookups beyond drawing the field, a user who can't run flows, a
+reload in the middle of a flow, and what happens to a paused run when its flow
+version changes.
