@@ -84,6 +84,10 @@ execution. Each one overrides the design where they differ.
   changes, as Plan 67 does for a failed interview. Earlier steps stay.
 - **D72-07a, versions.** A run continues on the version it started with, also
   after a newer version is activated (S3).
+- **D72-07b, resumed runs.** A resumed run is listed under Paused flows while
+  it is open too, so closing the tab or changing browsers doesn't hide it. The
+  run says whether it was resumed. After a day without activity it is paused
+  again, and its 90 days start then.
 - **D72-10a, addresses.** The route is `candidate/screenFlows`, with runs
   under `candidate/screenFlows/-/runs`. A condition may name a second field of
   the same screen, and a choice carries its value when a condition on the same
@@ -124,6 +128,9 @@ execution. Each one overrides the design where they differ.
 | G72-17 | Salesforce's `/flow/<name>` address isn't served; the app's is `#/flow/<name>`. |
 | G72-18 | The menu shows the same flows on every object, since a flow can't say which object it is for. |
 | G72-19 | Limits are SalesCompel's own: 10 MB of saved state (1 MB for a paused interview in Salesforce, S3), 200 record choices, 24 hours for a running run and 90 days for a paused one. |
+| G72-20 | A choice without a value is refused. |
+| G72-21 | `WasSelected` works for a single choice, not for a choice set. |
+| G72-22 | A condition that compares a field from an earlier screen with a field of the current one uses the current field's saved answer, not what is being typed. |
 
 ## Opening a link runs the flow
 
