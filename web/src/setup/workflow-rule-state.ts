@@ -42,13 +42,14 @@ export function groups(rule: RuleDetail) {
 }
 // These checker messages repeat the code without identifying a field or action.
 const genericMessages = new Set(['Email alert is not sent', 'Outbound message is not sent',
-  'Assignee notification is not sent', 'No runnable workflow action']);
+  'Assignee notification is not sent', 'No runnable workflow action',
+  'Invalid target field for field update.', 'An invalid option has been chosen.']);
 export function reasonText(code = '', message = '') {
   const title = label('reason', code);
   if (!title) return message;
   if (!message || message === title || genericMessages.has(message)) return title;
-  const detail = message.replace(/^(?:Unsupported workflow action|Unsupported task assignee): /, '');
-  return title + ' — ' + detail;
+  const detail = message.replace(/^(?:Unsupported workflow action|Unsupported task assignee): /, '').trim();
+  return detail ? title + ' — ' + detail : title;
 }
 export function runs(summary: RuleSummary) {
   if (!summary.runs) {

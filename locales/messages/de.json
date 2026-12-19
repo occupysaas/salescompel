@@ -606,7 +606,7 @@
   "setup.flowFailures.toList": "Diese Adressen",
   "setup.flowFailures.addresses": "E-Mail-Adressen",
   "setup.flowFailures.addressesHint": "Eine Adresse pro Zeile, höchstens 20.",
-  "setup.workflow.homeHint": "Workflow-Aktionen, Aktivierung und geplante Aufgaben prüfen.",
+  "setup.workflow.homeHint": "Workflow-Aktionen, Aktivierung und geplante Arbeit prüfen.",
   "setup.workflow.assignee.user": "Benutzer",
   "setup.workflow.operation.Literal": "Literalwert",
   "setup.workflow.operation.Formula": "Formel",
