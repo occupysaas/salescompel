@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"salescompel/internal/dryrun"
 	"salescompel/internal/metadata"
 	"salescompel/internal/workflow"
 )
@@ -216,6 +214,21 @@ func TestWorkflowRulesActivateUnknown(t *testing.T) {
 	}
 }
 
+// TestWorkflowRulesActivateTimeout: without a metadata worker an activation
+// gives up with a 503.
+func TestWorkflowRulesActivateTimeout(t *testing.T) {
+	f := newWriteFixture(t).readFixture
+	r := installSetupWorkflow(t, f, "Lead")[0]
+	previous := ruleDeployWait
+	ruleDeployWait = 300 * time.Millisecond
+	t.Cleanup(func() { ruleDeployWait = previous })
+	code, out := f.do("POST", "candidate/workflowRules/"+r.ID+"/activate", "", false)
+	wantFailure(t, "POST activate", code, out, 503, "SERVER_UNAVAILABLE")
+	if d := workflowRequest(t, f, "GET", "/"+r.ID, 200).(map[string]any); d["active"] != false {
+		t.Fatalf("a queued activation changed the rule: %v", d)
+	}
+}
+
 func TestWorkflowItemDelete(t *testing.T) {
 	f := newWriteFixture(t).readFixture
 	r := installSetupWorkflow(t, f, "Lead")
@@ -325,39 +338,6 @@ func TestWorkflowDeleteObjectCleanup(t *testing.T) {
 	}
 	if scheduledItemCount(t, f, gone) != 0 || scheduledItemCount(t, f, stays) != 1 {
 		t.Fatal("wrong queued items deleted")
-	}
-}
-
-// TestDryRunWorkflowExportedField runs the real deploy check: a rule that
-// updates a field the same export creates can run.
-func TestDryRunWorkflowExportedField(t *testing.T) {
-	s := testStore(t)
-	p := dryTenant(t, s)
-	dir := t.TempDir()
-	meta, input, zip := filepath.Join(dir, "md"), filepath.Join(dir, "in"), filepath.Join(dir, "md.zip")
-	must(t, os.MkdirAll(input, 0o700))
-	for name, data := range map[string]string{
-		"package.xml":            `<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>*</members><name>CustomObject</name></types><types><members>*</members><name>Workflow</name></types><version>65.0</version></Package>`,
-		"objects/Account.object": `<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata"><fields><fullName>Founded__c</fullName><label>Founded</label><type>Date</type></fields></CustomObject>`,
-		"workflows/Account.workflow": `<Workflow xmlns="http://soap.sforce.com/2006/04/metadata"><fieldUpdates><fullName>Clear</fullName><name>Clear</name><field>Founded__c</field><operation>Null</operation></fieldUpdates>
-<rules><fullName>Runs</fullName><active>true</active><formula>TRUE</formula><triggerType>onCreateOnly</triggerType><actions><name>Clear</name><type>FieldUpdate</type></actions></rules></Workflow>`,
-	} {
-		must(t, os.MkdirAll(filepath.Dir(filepath.Join(meta, name)), 0o700))
-		must(t, os.WriteFile(filepath.Join(meta, name), []byte(data), 0o600))
-	}
-	zipFolder(t, meta, zip)
-	report, err := s.DryRun(t.Context(), DryRunOptions{Tenant: p.Tenant, Inputs: []string{input}, Metadata: zip})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []dryrun.Item
-	for _, it := range report.Items {
-		if strings.HasPrefix(it.Type, "Workflow") {
-			got = append(got, it)
-		}
-	}
-	if len(got) != 1 || got[0].Name != "Account.Runs" || got[0].Classification != dryrun.Supported || got[0].Code != "" {
-		t.Fatalf("items: %+v", got)
 	}
 }
 

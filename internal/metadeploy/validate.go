@@ -108,6 +108,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				}
 				if c.Type == "Workflow" {
 					checked.Catalog = &s.Snapshot
+					checked.Workflow = s.workflows[strings.ToLower(c.FullName)].deployed
 				}
 				seen(checked)
 				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {

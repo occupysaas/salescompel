@@ -139,7 +139,16 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			set.Rules[i].Active = active[r.Name]
 		}
 	}
-	s.workflows[key] = workflowPreview{set: set, parent: true}
+	// Later destructive changes edit set's maps, so the checked set has its own.
+	deployed := set
+	deployed.Updates, deployed.Tasks, deployed.Others = maps.Clone(set.Updates), maps.Clone(set.Tasks), maps.Clone(set.Others)
+	deployed.Rules = nil
+	for _, r := range set.Rules {
+		if included[r.Name] {
+			deployed.Rules = append(deployed.Rules, r)
+		}
+	}
+	s.workflows[key] = workflowPreview{set: set, parent: true, deployed: &deployed}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		before, err := workflow.Load(ctx, tx, obj.Name)
 		if err != nil {

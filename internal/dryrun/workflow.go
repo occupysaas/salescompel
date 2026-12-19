@@ -13,13 +13,21 @@ import (
 // reports whether it added any. A file workflow.Parse refuses and one without
 // an active rule add none: classify handles them.
 //
-// Each rule is checked against the catalog with the export's own objects and
-// fields (c.Catalog), or the target's when the check gave none.
+// The deploy check gives the file's rules with the actions the target already
+// has (c.Workflow), and the catalog with the export's own objects and fields
+// (c.Catalog). SplitCode lists the file whole, so a narrow package.xml hides
+// no rule. Without them the file is judged by itself
+// against catalog, the target's.
 func (v *MetadataView) workflowRules(c metadeploy.Checked, content []byte, catalog *metadata.Snapshot) bool {
 	cp := c.Component
-	set, err := workflow.Parse(cp.FullName, content)
-	if err != nil {
-		return false
+	var set workflow.Set
+	if c.Workflow != nil {
+		set = *c.Workflow
+	} else {
+		var err error
+		if set, err = workflow.Parse(cp.FullName, content); err != nil {
+			return false
+		}
 	}
 	if c.Catalog != nil {
 		catalog = c.Catalog

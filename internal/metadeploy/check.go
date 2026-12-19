@@ -9,6 +9,7 @@ import (
 	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/workflow"
 )
 
 // Outcome is what a deploy would do with one component.
@@ -32,6 +33,10 @@ type Checked struct {
 	// and fields the archive adds. The dry run checks the file's rules
 	// against it.
 	Catalog *metadata.Snapshot
+	// Workflow is set with Catalog when the file was checked: the rules the
+	// deploy takes from it, with the actions they have after the deploy, the
+	// tenant's stored ones included.
+	Workflow *workflow.Set
 }
 
 // CheckResult is the result of Check.

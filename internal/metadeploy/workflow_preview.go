@@ -14,6 +14,9 @@ import (
 type workflowPreview struct {
 	set    workflow.Set
 	parent bool
+	// deployed is set with the rules of the file this deploy carries, for
+	// Checked.Workflow.
+	deployed *workflow.Set
 }
 
 func readWorkflowPreview(ctx context.Context, tx pgx.Tx, tenant, obj string) (workflowPreview, error) {
