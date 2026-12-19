@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,14 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	if err != nil {
 		return err
 	}
+	merged, err := Merged(old, s)
+	if err != nil {
+		return err
+	}
+	resolved := map[string]Rule{}
+	for _, r := range merged.Rules {
+		resolved[r.Name] = r
+	}
 	put := func(kind, name string, payload any) error {
 		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload) VALUES(`+tenant+`,$1,$2,$3,$4::jsonb)
  ON CONFLICT (tenant_id,lower(sobject_type),kind,lower(name)) DO UPDATE SET name=excluded.name,payload=excluded.payload`, s.Object, kind, name, payload)
@@ -55,19 +64,13 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 		}
 	}
 	previous := map[string]Rule{}
-	next := 0
 	for _, r := range old.Rules {
 		previous[strings.ToLower(r.Name)] = r
-		next = max(next, r.Position+1)
 	}
 	for _, r := range s.Rules {
-		prior, exists := previous[strings.ToLower(r.Name)]
-		pos := prior.Position
-		if !exists {
-			pos = next
-			next++
-		}
-		if err = putRule(ctx, tx, s.Object, by, r, pos, prior); err != nil {
+		mergedRule := resolved[r.Name]
+		prior := previous[strings.ToLower(r.Name)]
+		if err = putRule(ctx, tx, s.Object, by, mergedRule, mergedRule.Position, prior); err != nil {
 			return err
 		}
 	}
@@ -207,4 +210,72 @@ func Remove(ctx context.Context, tx pgx.Tx, object, kind, name string) error {
 		}
 	}
 	return bump(ctx, tx)
+}
+
+// Merged previews replacing named components, retaining omitted components and
+// their active state. Even on a missing reference it returns the complete set,
+// so validation can report problems in rule order.
+func Merged(old, file Set) (Set, error) {
+	s := empty(file.Object)
+	names := map[string]string{}
+	for _, src := range []Set{old, file} {
+		for _, u := range src.Updates {
+			k := otherKey("FieldUpdate", strings.ToLower(u.Name))
+			delete(s.Updates, names[k])
+			names[k] = u.Name
+			s.Updates[u.Name] = u
+		}
+		for _, t := range src.Tasks {
+			k := otherKey("Task", strings.ToLower(t.Name))
+			delete(s.Tasks, names[k])
+			names[k] = t.Name
+			s.Tasks[t.Name] = t
+		}
+		for _, a := range src.Others {
+			k := otherKey(a.Type, strings.ToLower(a.Name))
+			delete(s.Others, otherKey(a.Type, names[k]))
+			names[k] = a.Name
+			s.Others[otherKey(a.Type, a.Name)] = a
+		}
+	}
+	var missing error
+	resolve := func(refs []ActionRef) []ActionRef {
+		out := slices.Clone(refs)
+		for i, a := range out {
+			if n := names[otherKey(a.Type, strings.ToLower(a.Name))]; n != "" {
+				out[i].Name = n
+			} else if missing == nil {
+				missing = fmt.Errorf("In field: name - no Workflow%s named %s.%s found", a.Type, s.Object, a.Name)
+			}
+		}
+		return out
+	}
+	s.Rules = slices.Clone(old.Rules)
+	index := map[string]int{}
+	next := 0
+	for i, r := range s.Rules {
+		index[strings.ToLower(r.Name)] = i
+		next = max(next, r.Position+1)
+	}
+	for _, r := range file.Rules {
+		r.Active = false // Included rules are activated separately after Merge.
+		if i, ok := index[strings.ToLower(r.Name)]; ok {
+			r.ID = s.Rules[i].ID
+			r.Position = s.Rules[i].Position
+			s.Rules[i] = r
+		} else {
+			r.Position = next
+			next++
+			s.Rules = append(s.Rules, r)
+		}
+	}
+	for i := range s.Rules {
+		r := &s.Rules[i]
+		r.Actions = resolve(r.Actions)
+		r.Timed = slices.Clone(r.Timed)
+		for j := range r.Timed {
+			r.Timed[j].Actions = resolve(r.Timed[j].Actions)
+		}
+	}
+	return s, missing
 }

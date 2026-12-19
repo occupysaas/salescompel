@@ -78,27 +78,10 @@ func Parse(object string, content []byte) (Set, error) {
 		for _, c := range w.Items {
 			r.Criteria = append(r.Criteria, assignment.Criterion{Field: c.Field, Operation: c.Operation, Value: c.Value, ValueField: c.ValueField})
 		}
-		resolve := func(actions []ActionRef) error {
-			for i, a := range actions {
-				name := seen[otherKey(a.Type, strings.ToLower(a.Name))]
-				if a.Type == "Rule" || name == "" {
-					return fmt.Errorf("rule %q references missing %s %q", r.Name, a.Type, a.Name)
-				}
-				actions[i].Name = name
-			}
-			return nil
-		}
-		if err := resolve(r.Actions); err != nil {
-			return Set{}, err
-		}
-		for _, timer := range r.Timed {
-			if err := resolve(timer.Actions); err != nil {
-				return Set{}, err
-			}
-		}
 		s.Rules = append(s.Rules, r)
 	}
-	return s, nil
+	resolved, _ := Merged(Set{}, s)
+	return resolved, nil
 }
 
 // Decode exactly one XML root. Decoder.Decode alone accepts a second document

@@ -51,13 +51,11 @@ func TestWorkflowParse(t *testing.T) {
 func TestWorkflowParseRefusals(t *testing.T) {
 	file := string(fixture(t))
 	for name, content := range map[string]string{
-		"two roots":                "<Workflow/><Workflow/>",
-		"text outside root":        "text<Workflow/>",
-		"missing immediate action": strings.Replace(file, "<name>Next</name>", "<name>Absent</name>", 1),
-		"missing timed action":     strings.Replace(file, "<name>Call</name>", "<name>Absent</name>", 1),
-		"duplicate rule":           strings.Replace(file, "</Workflow>", "<rules><fullName>Follow up</fullName></rules></Workflow>", 1),
-		"duplicate task":           strings.Replace(file, "</Workflow>", "<tasks><fullName>CALL</fullName></tasks></Workflow>", 1),
-		"duplicate update":         strings.Replace(file, "</Workflow>", "<fieldUpdates><fullName>next</fullName></fieldUpdates></Workflow>", 1),
+		"two roots":         "<Workflow/><Workflow/>",
+		"text outside root": "text<Workflow/>",
+		"duplicate rule":    strings.Replace(file, "</Workflow>", "<rules><fullName>Follow up</fullName></rules></Workflow>", 1),
+		"duplicate task":    strings.Replace(file, "</Workflow>", "<tasks><fullName>CALL</fullName></tasks></Workflow>", 1),
+		"duplicate update":  strings.Replace(file, "</Workflow>", "<fieldUpdates><fullName>next</fullName></fieldUpdates></Workflow>", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := workflow.Parse("Opportunity", []byte(content)); err == nil {
@@ -286,6 +284,18 @@ func TestWorkflowBackfill(t *testing.T) {
 		}
 		if !reflect.DeepEqual(x, y) {
 			t.Fatalf("%s backfill %+v != fresh %+v", obj, x, y)
+		}
+	}
+}
+
+func TestWorkflowMergeRefusesMissingAction(t *testing.T) {
+	tx := db(t)
+	for _, name := range []string{"Next", "Call"} {
+		content := strings.Replace(string(fixture(t)), "<name>"+name+"</name>", "<name>Absent</name>", 1)
+		set, err := workflow.Parse("Opportunity", []byte(content))
+		check(t, err)
+		if err = workflow.Merge(t.Context(), tx, set, "actor"); err == nil {
+			t.Fatal("merged missing action", name)
 		}
 	}
 }
