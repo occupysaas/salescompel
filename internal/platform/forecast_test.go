@@ -189,6 +189,8 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	if got := team.boss.rows("SELECT Id FROM ForecastingAdjustment"); len(got) != 0 {
 		t.Fatalf("adjustments without Read on Opportunity: %v", got)
 	}
+	code, body = adjust(team.boss, team.rep2.user, "CommitOnly", "9.00")
+	wantREST(t, "adjust without Read on Opportunity", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
 	if got := team.boss.rows("SELECT Id FROM Period WHERE StartDate = 2031-03-01"); len(got) != 1 {
 		t.Fatalf("periods %v", got)
 	}

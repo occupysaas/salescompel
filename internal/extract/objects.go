@@ -23,6 +23,8 @@ var skipSuffixes = []string{
 }
 
 var skipNames = map[string]bool{
+	// Calculated in SalesCompel from opportunities and the calendar (Plan 81).
+	"ForecastingItem": true, "Period": true,
 	"ActiveFeatureLicenseMetric": true, "ActivePermSetLicenseMetric": true,
 	"ActiveProfileMetric": true, "AuthSession": true, "BackgroundOperation": true,
 	"ClientBrowser": true, "ConvDefDialogDailyMetric": true, "DeleteEvent": true,

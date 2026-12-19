@@ -1,6 +1,7 @@
 package records
 
 import (
+	"maps"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,7 +49,27 @@ func (w setupWriter) forecastRow(table, columns, id string, dest ...any) error {
 	return dbError(w.db.QueryRow(w.ctx, "SELECT "+columns+" FROM sc_setup."+table+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", w.p.Tenant, id).Scan(dest...))
 }
 
+// forecastLoadID takes the source ID a data load sends with a quota or an
+// adjustment, so the row keeps it (D81-09). Outside a load an Id stays in
+// the data and is refused as read-only.
+func (w setupWriter) forecastLoadID(object string, data map[string]any) (string, map[string]any, error) {
+	o, err := w.p.Catalog.Object(object)
+	if err != nil {
+		return "", nil, err
+	}
+	data = maps.Clone(data)
+	id, err := takeLoadID(w.p, o, data)
+	return id, data, err
+}
+
 func (w setupWriter) forecastWrite(op, object, id string, data map[string]any) (string, error) {
+	keep := ""
+	if op == "create" && object == "ForecastingQuota" {
+		var err error
+		if keep, data, err = w.forecastLoadID(object, data); err != nil {
+			return "", err
+		}
+	}
 	if op != "delete" {
 		if err := forecastMonth(data); err != nil {
 			return "", err
@@ -108,7 +129,7 @@ func (w setupWriter) forecastWrite(op, object, id string, data map[string]any) (
 		return "", err
 	}
 	if op == "create" {
-		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, object, data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, object, data, keep, nil)
 	}
 	return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, object, id, data, nil)
 }
@@ -131,6 +152,10 @@ func (w setupWriter) forecastBelow(user string) (bool, error) {
 func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) (string, error) {
 	const object = "ForecastingAdjustment"
 	var err error
+	// As for reading them: the numbers are sums of opportunity amounts.
+	if !forecastAdmin(w.p) && !w.p.Perms.Object("Opportunity").Read {
+		return "", errInsufficientAccess
+	}
 	if op != "create" {
 		if id, err = normalizeID(w.p, object, id); err != nil {
 			return "", dbError(pgx.ErrNoRows)
@@ -138,6 +163,20 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 	}
 	if data, err = canonicalFields(w.p, object, data); err != nil {
 		return "", err
+	}
+	// A data load keeps the source's ID and the manager who made the
+	// adjustment (D81-09).
+	keep, maker := "", w.p.User
+	if op == "create" && w.p.Load {
+		if keep, data, err = w.forecastLoadID(object, data); err != nil {
+			return "", err
+		}
+		if loaded, lerr := w.reference(data, "OwnerId", "User"); lerr != nil {
+			return "", lerr
+		} else if loaded != "" {
+			maker = loaded
+		}
+		delete(data, "OwnerId")
 	}
 	// Whose forecast an adjustment is of, and who made it, never change:
 	// the owner is the caller, and an update takes the amount and the note.
@@ -196,5 +235,5 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 		subject, data["ForecastingTypeId"], data["StartDate"], category); err != nil {
 		return "", err
 	}
-	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, object, data, "", map[string]any{"owner_id": w.p.User})
+	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, object, data, keep, map[string]any{"owner_id": maker})
 }

@@ -523,6 +523,14 @@ The users file maps the source user to `skip`.
 
 **To remove it:** Map the user to `create` or a username.
 
+## forecast-type-unmapped
+
+A forecast type in the input has no match. SalesCompel forecasts opportunity revenue by close date (`OpportunityRevenue`); quantity, split, product family and territory forecast types don't exist.
+
+**After a load:** The quotas and manager adjustments of that type are not loaded; their rows fail with an unresolved reference. This is a warning, counted once per forecast type.
+
+**To remove it:** Leave that type's `ForecastingQuota` and `ForecastingAdjustment` rows out of the input, or accept that they are not loaded.
+
 ## profile-mapped
 
 A source user's profile has no match in SalesCompel.

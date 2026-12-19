@@ -16,6 +16,7 @@ var codeMessages = map[string]string{
 	codeUnresolved:           "A reference names a record that was not loaded.",
 	codeIDColumnMissing:      "The file has no Id column, so its rows cannot be loaded once only.",
 	codeSourceDeleted:        "The row was deleted in the source.",
+	"forecast-type-unmapped": "A forecast type has no match (only opportunity revenue is forecast); its quotas and adjustments are not loaded.",
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",
 	"user-skipped":           "The users file skips this user; its records belong to the acting user.",
 	"profile-mapped":         "A source profile has no match; users get the acting user's profile.",
