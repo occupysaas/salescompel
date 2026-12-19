@@ -14100,6 +14100,100 @@ components:
           type: string
         validatedDeployRequestId:
           type: "null"
+    DuplicateRecordScalar:
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: "null"
+    DuplicateRecordValue:
+      description: A field of an existing record, or the parent record a matching rule reads through.
+      oneOf:
+        - $ref: "#/components/schemas/DuplicateRecordScalar"
+        - type: object
+          additionalProperties: false
+          required: [attributes]
+          properties:
+            attributes:
+              type: object
+              additionalProperties: false
+              required: [type]
+              properties:
+                type: {type: string, minLength: 1}
+                url: {type: string, minLength: 1}
+          patternProperties:
+            "^[A-Z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/DuplicateRecordScalar"
+    DuplicateResult:
+      description: |
+        What a duplicate rule found (Plan 77, docs/compat/plan-77-duplicate-rules.md).
+        It comes with errorCode or statusCode DUPLICATES_DETECTED on a create or
+        update that a rule blocks, or alerts on when the request did not send
+        "Sforce-Duplicate-Rule-Header: allowSave=true". The header's
+        includeRecordDetails=true adds the matching rule's fields and the name
+        to each record. The member names are the documented SOAP type's;
+        their JSON spelling is assumed (G77-02).
+      type: object
+      additionalProperties: false
+      required: [allowSave, duplicateRule, duplicateRuleEntityType, errorMessage, matchResults]
+      properties:
+        allowSave:
+          type: boolean
+          description: False when the rule blocks the save.
+        duplicateRule: {type: string, minLength: 1}
+        duplicateRuleEntityType: {type: string, minLength: 1}
+        errorMessage: {type: string, minLength: 1}
+        matchResults:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [entityType, errors, matchEngine, matchRecords, rule, size, success]
+            properties:
+              entityType: {type: string, minLength: 1}
+              errors: {type: array, maxItems: 0}
+              matchEngine: {enum: [ExactMatchEngine, FuzzyMatchEngine]}
+              rule: {type: string, minLength: 1}
+              size: {type: integer, minimum: 1, maximum: 100}
+              success: {const: true}
+              matchRecords:
+                type: array
+                minItems: 1
+                maxItems: 100
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [additionalInformation, fieldDiffs, matchConfidence, record]
+                  properties:
+                    additionalInformation: {type: array, maxItems: 0}
+                    matchConfidence: {type: number, minimum: 0, maximum: 100}
+                    fieldDiffs:
+                      type: array
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [difference, name]
+                        properties:
+                          difference: {enum: [Same, Different, "Null"]}
+                          name: {type: string, minLength: 1}
+                    record:
+                      description: The existing record. Fields other than Id come with includeRecordDetails=true.
+                      type: object
+                      additionalProperties: false
+                      required: [attributes, Id]
+                      properties:
+                        Id: {type: string, minLength: 15}
+                        attributes:
+                          type: object
+                          additionalProperties: false
+                          required: [type, url]
+                          properties:
+                            type: {type: string, minLength: 1}
+                            url: {type: string, minLength: 1}
+                      patternProperties:
+                        "^(?!Id$)[A-Z][A-Za-z0-9_]*$":
+                          $ref: "#/components/schemas/DuplicateRecordValue"
     Error:
       type: object
       additionalProperties: false
@@ -14117,6 +14211,8 @@ components:
           type: array
           items:
             type: string
+        duplicateResult:
+          $ref: "#/components/schemas/DuplicateResult"
     Errors:
       type: array
       items:
@@ -16511,6 +16607,8 @@ components:
                     fields:
                       type: array
                       items: {type: string}
+                    duplicateResult:
+                      $ref: "#/components/schemas/DuplicateResult"
     CompositeGraph:
       type: object
       additionalProperties: false
@@ -18752,6 +18850,8 @@ components:
           type: array
           items:
             type: string
+        duplicateResult:
+          $ref: "#/components/schemas/DuplicateResult"
     CollectionsSaveResult:
       oneOf:
         - type: object
