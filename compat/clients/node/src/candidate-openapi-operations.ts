@@ -8,6 +8,7 @@ import { validationRuleOperations } from "./candidate-openapi-validation-rules.t
 import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
+import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -49,6 +50,7 @@ export const candidateOperations: readonly (readonly [
   ...rollupOperations,
   ...defaultValueOperations,
   ...flowOperations,
+  ...assignmentRuleOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
@@ -400,6 +402,7 @@ export const candidateOperations: readonly (readonly [
     "OpportunityHistory",
     "OpportunityStage",
     "LeadStatus",
+    "AssignmentRule",
     "EmailTemplate",
   ].flatMap((o) => [
     [

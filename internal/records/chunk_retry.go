@@ -23,6 +23,14 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 	ctx = UnitContext(ctx, tx)
 	u := unit(ctx)
 	u.charged = nil
+	entryRow := u.row
+	defer func() { u.row = entryRow }()
+	o, _ := transactionOutcomes(tx)
+	mark := 0
+	if o != nil {
+		mark = len(o.failures)
+		defer o.reparent(mark, entryRow)
+	}
 	initial := *u
 	initial.masters = maps.Clone(u.masters)
 	initial.entries = maps.Clone(u.entries)
@@ -32,6 +40,7 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 		if err != nil {
 			return nil, err
 		}
+		restoreCredit := emailRollbackCredit(tx)
 		err = run(ctx, sp, failed)
 		if err == nil {
 			return failed, sp.Commit(ctx)
@@ -39,6 +48,7 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 		if rb := sp.Rollback(ctx); rb != nil {
 			return nil, rb
 		}
+		restoreCredit()
 		// Compiled metadata belongs to the transaction, not the rolled-back rows.
 		initial.flowDefinitions = u.flowDefinitions
 		*u = initial
@@ -74,6 +84,9 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 			// first master failure of the last attempt.
 			failRemaining(failed, rows, chunk)
 			return failed, nil
+		}
+		if o != nil {
+			o.beforeReplay(mark, failed)
 		}
 	}
 }

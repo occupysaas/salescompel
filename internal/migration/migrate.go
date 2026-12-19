@@ -243,12 +243,30 @@ func manifest() []change {
 	}
 	sum33 := sha256.Sum256(sql33)
 	m = append(m, change{Entry{33, "flow storage", hex.EncodeToString(sum33[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql33)); return e }})
-	sql34, err := sources.ReadFile("migrations/0034_email_templates.sql")
+	sql34, err := sources.ReadFile("migrations/0034_flow_scheduled_items.sql")
 	if err != nil {
-		panic("migration: embedded 0034_email_templates.sql unreadable")
+		panic("migration: embedded 0034_flow_scheduled_items.sql unreadable")
 	}
 	sum34 := sha256.Sum256(sql34)
-	m = append(m, change{Entry{34, "email templates", hex.EncodeToString(sum34[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql34)); return e }})
+	m = append(m, change{Entry{34, "flow scheduled items", hex.EncodeToString(sum34[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql34)); return e }})
+	sql35, err := sources.ReadFile("migrations/0035_assignment_rules.sql")
+	if err != nil {
+		panic("migration: embedded 0035_assignment_rules.sql unreadable")
+	}
+	sum35 := sha256.Sum256(sql35)
+	m = append(m, change{Entry{35, "assignment rules", hex.EncodeToString(sum35[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql35)); return e }})
+	sql36, err := sources.ReadFile("migrations/0036_flow_calls.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum36 := sha256.Sum256(sql36)
+	m = append(m, change{Entry{36, "flow calls", hex.EncodeToString(sum36[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql36)); return err }})
+	sql37, err := sources.ReadFile("migrations/0037_email_templates.sql")
+	if err != nil {
+		panic("migration: embedded 0037_email_templates.sql unreadable")
+	}
+	sum37 := sha256.Sum256(sql37)
+	m = append(m, change{Entry{37, "email templates", hex.EncodeToString(sum37[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql37)); return e }})
 	return m
 
 }

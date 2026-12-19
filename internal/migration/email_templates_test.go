@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -326,5 +327,24 @@ func TestEmailTemplateDeveloperNameUnique(t *testing.T) {
 	// Folder developer names are unique per tenant in any case, too.
 	if err := emailTemplateFolder(p, "u1", "00l000000000004AAA", "a", "Public"); sqlState(err) != "23505" {
 		t.Fatal("folder:", err)
+	}
+}
+
+// TestEmailTemplatePrefixClash: a custom object that adopted 00X before this
+// migration stops it with a message naming the tenant and the object.
+func TestEmailTemplatePrefixClash(t *testing.T) {
+	p := testPool(t)
+	if err := up(t.Context(), p, manifest()[:1]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p, "INSERT INTO tenants(id) VALUES('templates-clash')")
+	if err := up(t.Context(), p, manifest()[:emailTemplatesAt(t)]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p, `INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable)
+ VALUES(md5('object:templates-clash:Clash__c'),'templates-clash','Clash__c','Clash','Clashes',false,'sc_custom','clash','00X',false)`)
+	err := Up(t.Context(), p)
+	if err == nil || !strings.Contains(err.Error(), "templates-clash") || !strings.Contains(err.Error(), "Clash__c") || !strings.Contains(err.Error(), "00X") {
+		t.Fatalf("Up = %v, want the 00X clash named", err)
 	}
 }

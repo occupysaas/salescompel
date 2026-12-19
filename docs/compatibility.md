@@ -14,10 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered, scheduled and screen flows, Process Builder, Workflow Rules, approval
-  processes, assignment rules, and duplicate and matching rules are stored
-  but never run. An imported active one becomes inactive, and the dry run
-  reports it as a blocker. They're on the
+- **Automation.** Delete-triggered and screen flows, Process Builder, Workflow Rules, approval
+  processes, Case assignment rules, and duplicate and matching rules are
+  stored but never run. An imported active one becomes inactive, and the dry
+  run reports it as a blocker. Lead assignment rules run (see
+  [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -74,6 +75,19 @@ report names every blocker for your data and metadata.
   [record](compat/plan-51-composite-graph-batch.md)).
 - Files can't be created with a multipart request; send JSON with a
   base64 body (G45-17, [record](compat/plan-45-data-load.md)).
+- Lead assignment rules: once a Lead rule is active, every REST create
+  **and update** that doesn't send `Sforce-Auto-Assign: FALSE` may change
+  the lead's owner, because no header means `TRUE`, as the REST API
+  documentation says (S2 in the record). This covers sObject
+  writes, Composite, Collections, Tree, Graph and Batch. There's no "Do Not
+  Reassign Owner" option, so a matching entry also reassigns on update
+  (G76-05). Send `FALSE` from integrations that must keep the owner. Bulk
+  jobs assign only with `assignmentRuleId`, and only on `insert` and
+  `upsert`. The SOAP `AssignmentRuleHeader` isn't supported (G76-03), and a
+  header inside a Composite subrequest's `httpHeaders` isn't supported
+  (G76-07). A second save of the same lead in one Composite request or one
+  Composite Graph graph, or by a flow during the save, runs no rule (G76-14,
+  [record](compat/plan-76-lead-assignment-rules.md)).
 - Many error messages are SalesCompel's own wording. Match on `errorCode`
   and the HTTP status, not the text (G33-12,
   [record](compat/plan-33-users-profiles-permissions.md)).
@@ -181,9 +195,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
   invokes it with up to 2,000 inputs per call. Assignments, decisions,
   loops, formulas and text templates, Get, Create, Update and Delete
-  Records, fault connectors and partial success work. Screen and scheduled flows, subflows, actions and Apex don't run, and
-  activating one that uses them is refused: it stays inactive and its deploy
-  carries a Warning. All inputs of a call share one transaction and the
+  Records, fault connectors and partial success work. Screen flows, Apex and
+  every core action except Send Email don't run, and activating a flow that
+  uses them is refused: it stays inactive and its deploy carries a Warning. All inputs of a call share one transaction and the
   governor limits of Plan 65; a step guard stands in for the CPU limit and a
   heap guard for the 215 MB per interview. Retrieve returns the deployed
   files unchanged, so they may still say `Active`; Setup → Flows,
@@ -201,14 +215,46 @@ See the [record](compat/plan-43-reports-dashboards.md).
   a failed batch receive the unit's limit error (G68-01 to G68-09,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
-  Data loads and roll-up master saves skip both kinds of flow. Scheduled
-  paths (Plan 70), delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
+  Data loads and roll-up master saves skip both kinds of flow. Delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
   and Custom Error ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
   are refused at activation. DML in a loop costs one statement per chunk.
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no
   save. Later flows see an earlier flow's self-update through Get Records
   only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
+- Scheduled paths on after-save flows and schedule-triggered flows (Once,
+  Daily, Weekly, in the org's time zone) run from scheduler workers that
+  `serve` starts (`--scheduler-workers`, default 1). Scheduled work is stored
+  with the save that queues it, survives restarts, runs once per item, and
+  runs late after downtime; a missed schedule runs once. Paths run as the
+  user who saved the record and schedules as the flow's deploying user;
+  failed interviews retry five times and show on the flow's Setup page
+  (G70-01 to G70-14, [record](compat/plan-70-scheduled-flows.md#gaps)).
+- Subflows and the Send Email action (`emailSimple`) run in every active flow
+  except before-save flows, where Salesforce doesn't allow them either. A
+  subflow shares its parent's transaction and limits, and a failed subflow
+  fails its parent. These core actions are refused at activation: email alerts
+  (`emailAlert`), Chatter posts (`chatterPost`), custom notifications
+  (`customNotificationAction`), quick actions (`quickAction`) and
+  `createTask`, submit for approval (`submit`), Apex actions, external
+  services and every other type. Send Email refuses templates, attachments,
+  threading tokens and any sender but the running user (G71-01 to G71-16,
+  [record](compat/plan-71-subflows-actions.md#gaps)).
+- Email from a flow is sent after the save commits. It needs
+  `SALESCOMPEL_SMTP_URL` and a running mail worker, which `serve` starts
+  (`--mail-workers`, default 1). Without the URL, the Send Email action fails.
+  Without a worker, the mail waits. It counts toward the daily single-email
+  allowance ([Deployment](deployment.md#mail-workers)).
+- A flow run that fails without a fault path is listed in Setup → Failed flow
+  interviews for 30 days, at most 10,000 entries per tenant. An error email
+  goes to the user who deployed the flow version, or to the addresses set on
+  that page, at most 10 an hour for each version. It doesn't list every
+  element the flow ran (G71-14).
+- A Lead assignment rule deployed active is stored inactive when SalesCompel
+  can't run it, for example when an assignee isn't a user yet; the deploy
+  carries a Warning. Load the users, then activate it in Setup → Assignment
+  rules. Setup can't create or edit rules, and Case rules aren't run
+  (G76-10, G76-04, [record](compat/plan-76-lead-assignment-rules.md)).
 
 ### Migration
 
@@ -241,14 +287,23 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types, workflow rules,
-  processes, approval processes, assignment rules, and duplicate and
+  processes, approval processes, Case assignment rules, and duplicate and
   matching rules (see above).
+- **Lead assignment rules, in part:** a rule that assigns to a queue is
+  stored inactive and can't be activated (G76-01). An entry's notification
+  email (`template`) and `notifyCcRecipients` are stored but no email is
+  sent; the deploy warns about both only for the rule declared active, and
+  the dry run about that rule's template
+  ([`assignment-email-not-sent`](migration/dry-run-codes.md#assignment-email-not-sent),
+  G76-02, [record](compat/plan-76-lead-assignment-rules.md)).
 - **Flows:** every deployed `Flow` version and `FlowDefinition` file is
   kept and listed in Setup → Flows and in the read-only `FlowDefinitionView`
   and `FlowVersionView`. Active autolaunched flows run through the actions
   API. Active before- and after-save flows run on every create and update path.
-  Delete-triggered, screen and scheduled flows, subflows, actions and
-  Apex don't run (see above). The dry run names, for each flow, the parts
+  Scheduled paths and schedule-triggered flows run from the scheduler
+  workers. Subflows and the Send Email action run in them, except before
+  save. Delete-triggered and screen flows, other core actions and Apex don't
+  run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
   [record](compat/plan-66-flow-storage-activation.md),
@@ -353,6 +408,15 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [account hierarchy](compat/plan-57-account-hierarchy.md),
   [recently viewed](compat/plan-58-recently-viewed.md),
   [translations](compat/plan-55-translations.md)).
+- **Lead assignment rules:** `Lead.assignmentRules` deploys and retrieves
+  (retrieve shows each rule's real active state), a rule activates on deploy
+  or in Setup → Assignment rules when SalesCompel can run it, and the active
+  rule sets the owner after the after triggers. REST writes follow
+  `Sforce-Auto-Assign` (absent or `TRUE`, `FALSE`, or the active rule's ID), Bulk API
+  2.0 Lead `insert` and `upsert` jobs follow `assignmentRuleId` (the active rule only), and the
+  app's Lead form offers a checkbox to run the rule; other app saves don't
+  assign. `AssignmentRule` is queryable read-only
+  ([record](compat/plan-76-lead-assignment-rules.md)).
 - **Email templates and attachments:** Classic text, HTML and custom HTML
   templates with `{!Object.Field}` merge fields, in `emailSimple` and in
   the app's email dialog on Contact and Lead pages, and attachments of

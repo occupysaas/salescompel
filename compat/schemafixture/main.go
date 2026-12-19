@@ -96,12 +96,14 @@ func run(ctx context.Context) error {
 			return e
 		}
 		tables := map[string]string{
-			"sc_setup.metadata_components": "sc_setup.metadata_components",
-			"sc_setup.metadata_jobs":       "sc_setup.metadata_jobs",
-			"sc_catalog.flow_definitions":  "sc_catalog.flow_definitions",
-			"sc_catalog.flow_versions":     "sc_catalog.flow_versions",
-			"sc_setup.email_folders":       "sc_setup.email_folders",
-			"sc_setup.email_templates":     "sc_setup.email_templates",
+			"sc_setup.metadata_components":     "sc_setup.metadata_components",
+			"sc_setup.metadata_jobs":           "sc_setup.metadata_jobs",
+			"sc_catalog.flow_definitions":      "sc_catalog.flow_definitions",
+			"sc_catalog.flow_versions":         "sc_catalog.flow_versions",
+			"sc_setup.assignment_rules":        "sc_setup.assignment_rules",
+			"sc_setup.assignment_rule_entries": "sc_setup.assignment_rule_entries",
+			"sc_setup.email_folders":           "sc_setup.email_folders",
+			"sc_setup.email_templates":         "sc_setup.email_templates",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

@@ -16,7 +16,7 @@ func check(t *testing.T, path, packages, groups string) {
 	}
 }
 func TestChangedPackageSelectsReverseDeps(t *testing.T) {
-	check(t, "c/x.go", "salescompel/a salescompel/b salescompel/c salescompel/internal/platform", "database platform")
+	check(t, "c/x.go", "salescompel/a salescompel/b salescompel/c salescompel/internal/platform", "database platform-1 platform-2 platform-3 platform-4")
 }
 func TestTestFileSelectsItsPackage(t *testing.T) {
 	check(t, "b/x_test.go", "salescompel/a salescompel/b", "database")
@@ -35,7 +35,7 @@ func TestPathGroups(t *testing.T) {
 		{"docs/compat/x.yaml", "", "lab"}, {"docs/compat/a/b/x.yaml", "", "lab"},
 		{"compat/clients/node/src/x.ts", "", "api browser clients lab web"},
 		{"api/candidate-openapi.yaml", "", "api clients lab"},
-		{"internal/platform/testdata/describe-field-types.json", "salescompel/internal/platform", "lab platform"},
+		{"internal/platform/testdata/describe-field-types.json", "salescompel/internal/platform", "lab platform-1 platform-2 platform-3 platform-4"},
 	} {
 		check(t, tc.path, tc.packages, tc.groups)
 	}
@@ -47,10 +47,10 @@ func TestServerChangeSelectsServerGroups(t *testing.T) {
 	}
 	g["salescompel/cmd/salescompel"] = []string{"salescompel/internal/platform"}
 	s, err := Select([]string{"c/x.go"}, g, Inputs{})
-	if err != nil || s.Full || strings.Join(s.Groups, " ") != "api browser clients database platform" {
+	if err != nil || s.Full || strings.Join(s.Groups, " ") != "api browser clients database platform-1 platform-2 platform-3 platform-4" {
 		t.Fatalf("%+v %v", s, err)
 	}
-	for _, grp := range []string{"api", "browser", "clients", "database", "platform"} {
+	for _, grp := range []string{"api", "browser", "clients", "database", "platform-1", "platform-4"} {
 		if !slices.Contains(s.Reasons, Reason{"c/x.go", grp}) {
 			t.Errorf("no reason for %s: %+v", grp, s.Reasons)
 		}
@@ -68,11 +68,11 @@ func TestEveryGroupReachable(t *testing.T) {
 		}
 	}
 	for _, g := range allGroups {
-		if !reached[g] && g != "database" && g != "platform" {
+		if !reached[g] && g != "database" && !slices.Contains(platformGroups, g) {
 			t.Errorf("group %s has no rule", g)
 		}
 	}
-	for _, g := range []string{"database", "platform"} {
+	for _, g := range append([]string{"database"}, platformGroups...) {
 		s, _ := Select([]string{"c/x.go"}, graph, Inputs{})
 		if !slices.Contains(s.Groups, g) {
 			t.Errorf("group %s not selected by a Go change", g)
@@ -82,7 +82,7 @@ func TestEveryGroupReachable(t *testing.T) {
 func TestFullTriggers(t *testing.T) {
 	for _, p := range strings.Fields("internal/platform/schema.sql go.mod .github/workflows/platform.yml scripts/x.sh compat/clients/node/src/candidate-acceptance-run.ts b/testdata/deleted/x.go c/helpers_test.go unknown.txt") {
 		s, err := Select([]string{"web/x", p}, graph, Inputs{})
-		if err != nil || !s.Full || len(s.GoPackages) != 0 || strings.Join(s.Groups, " ") != "api browser clients database lab platform web" || !slices.ContainsFunc(s.Reasons, func(r Reason) bool { return r.Path == p }) {
+		if err != nil || !s.Full || len(s.GoPackages) != 0 || strings.Join(s.Groups, " ") != "api browser clients database lab platform-1 platform-2 platform-3 platform-4 web" || !slices.ContainsFunc(s.Reasons, func(r Reason) bool { return r.Path == p }) {
 			t.Errorf("%s: %+v %v", p, s, err)
 		}
 	}

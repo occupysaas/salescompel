@@ -29,6 +29,7 @@
     "test/leads.spec.ts",
     "test/recycle-bin.spec.ts",
     "test/flows.spec.ts",
+    "test/assignment-rules.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

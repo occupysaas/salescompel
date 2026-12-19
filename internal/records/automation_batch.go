@@ -32,7 +32,8 @@ func (t *Tx) Retry(ctx context.Context, n int, run func(context.Context, *Tx, ma
 	tx := t.db
 	if _, ok := tx.(interface{ rootTx() pgx.Tx }); !ok {
 		ctx = UnitContext(ctx, tx)
-		tx = &unitTx{Tx: tx, u: unit(ctx)}
+		sink, _ := transactionOutcomes(tx)
+		tx = &unitTx{Tx: tx, sink: sink, u: unit(ctx)}
 	}
 	return RetryChunk(ctx, tx, n, func(ctx context.Context, sp pgx.Tx, failed map[int]error) error {
 		attempt := *t
@@ -204,7 +205,8 @@ func (a *Automation) batch(ctx context.Context, mode SaveMode, key *chargeKey, o
 	ctx = context.WithValue(ctx, saveContextKey{}, a.unit)
 	// Use the same master-queue rollback guard for a plain bound transaction.
 	if _, ok := tx.(interface{ saveUnit() *saveContext }); !ok {
-		tx = &unitTx{Tx: tx, u: a.unit}
+		sink, _ := transactionOutcomes(tx)
+		tx = &unitTx{Tx: tx, sink: sink, u: a.unit}
 	}
 	results := make([]BatchResult, len(rows))
 	owners, _ := ctx.Value(batchOwnersKey{}).([]int)

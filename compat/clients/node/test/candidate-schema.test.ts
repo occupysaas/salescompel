@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { platformGateOf } from "../src/candidate-acceptance-platform.ts";
 import { runtimeEnvironment } from "../src/candidate-schema.ts";
 import {
   assessCoverage,
@@ -72,13 +73,31 @@ test("Go acceptance gates cannot omit or skip tenant-schema security proofs", ()
   for (const [suite, id] of [
     ["database", "TestFreshMigration"],
     ["database", "TestLegacyAdoption"],
-    ["platform", "TestRuntimeRejectsStartupRoleMask"],
-    ["platform", "TestRuntimeRejectsColumnSecretGrant"],
-    ["platform", "TestRuntimeRejectsPrivilegedBuiltinRole"],
-    ["platform", "TestOAuthRuntimeConfidentialIssuance"],
-    ["platform", "TestRLSOmittedTenantPredicate"],
+    [
+      platformGateOf("TestRuntimeRejectsStartupRoleMask"),
+      "TestRuntimeRejectsStartupRoleMask",
+    ],
+    [
+      platformGateOf("TestRuntimeRejectsColumnSecretGrant"),
+      "TestRuntimeRejectsColumnSecretGrant",
+    ],
+    [
+      platformGateOf("TestRuntimeRejectsPrivilegedBuiltinRole"),
+      "TestRuntimeRejectsPrivilegedBuiltinRole",
+    ],
+    [
+      platformGateOf("TestOAuthRuntimeConfidentialIssuance"),
+      "TestOAuthRuntimeConfidentialIssuance",
+    ],
+    [
+      platformGateOf("TestRLSOmittedTenantPredicate"),
+      "TestRLSOmittedTenantPredicate",
+    ],
     ["database", "TestSchemaAtomicDDL"],
-    ["platform", "TestDynamicCompatKeyIsOrdinaryText"],
+    [
+      platformGateOf("TestDynamicCompatKeyIsOrdinaryText"),
+      "TestDynamicCompatKeyIsOrdinaryText",
+    ],
     ["database", "TestTenantTxCleanup"],
   ] as const) {
     const base = {

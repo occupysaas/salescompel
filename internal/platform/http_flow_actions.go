@@ -69,6 +69,7 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			body = []any{}
 			return nil
 		}
+		origin := run.Origin{DefinitionID: version.DefinitionID, VersionID: version.ID, FlowName: name, Version: version.Number, Source: "api"}
 		graph, report := flow.Compile(p.Catalog, version.Content)
 		if !report.Supported {
 			var reasons []string
@@ -79,9 +80,18 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			if r.Method == "GET" {
 				return invalid("UNKNOWN_EXCEPTION", msg)
 			}
-			failure := flowResult(name, run.Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []run.Error{{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}}})
+			cause := run.Error{StatusCode: "UNKNOWN_EXCEPTION", Message: msg}
+			tooMany := len(inputs) > run.MaxRequests
+			if tooMany {
+				cause = run.TooManyRequests
+			}
+			failure := flowResult(name, run.Result{Outputs: map[string]any{"Flow__InterviewStatus": "Error"}, Errors: []run.Error{cause}})
 			failed := make([]map[string]any, len(inputs))
+			tx := s.recordTx(p)
 			for i := range failed {
+				if !tooMany {
+					tx.AddFlowFailure(origin.Failure(i, "", cause, now))
+				}
 				failed[i] = failure
 			}
 			status, body = 400, failed
@@ -91,7 +101,7 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			body = describeFlowAction(name, version, graph)
 			return nil
 		}
-		results, err := run.Run(ctx, s.recordTx(p), graph, inputs, now)
+		results, err := run.Run(ctx, s.recordTx(p), graph, origin, inputs, now)
 		if err != nil {
 			return err
 		}

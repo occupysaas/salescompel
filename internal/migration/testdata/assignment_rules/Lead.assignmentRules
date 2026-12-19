@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AssignmentRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <assignmentRule>
+        <fullName>R1</fullName>
+        <active>true</active>
+        <ruleEntry>
+            <assignedTo>web.owner@example.com</assignedTo>
+            <assignedToType>User</assignedToType>
+            <booleanFilter>1 AND 2</booleanFilter>
+            <criteriaItems>
+                <field>Lead.LeadSource</field>
+                <operation>equals</operation>
+                <value>Web,Phone</value>
+            </criteriaItems>
+            <criteriaItems>
+                <field>Lead.Country</field>
+                <operation>equals</operation>
+                <value>US</value>
+            </criteriaItems>
+            <notifyCcRecipients>cc.owner@example.com</notifyCcRecipients>
+            <template>unfiled$public/Synthetic_Lead_Assigned</template>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>catch.all@example.com</assignedTo>
+        </ruleEntry>
+    </assignmentRule>
+    <assignmentRule>
+        <fullName>R2</fullName>
+        <ruleEntry>
+            <assignedTo>formula.owner@example.com</assignedTo>
+            <assignedToType>User</assignedToType>
+            <formula>AND(ISPICKVAL(Status, &quot;New&quot;), NOT(ISBLANK(Email)))</formula>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>Synthetic_Lead_Queue</assignedTo>
+            <assignedToType>Queue</assignedToType>
+        </ruleEntry>
+    </assignmentRule>
+</AssignmentRules>

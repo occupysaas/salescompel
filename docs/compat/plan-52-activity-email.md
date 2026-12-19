@@ -45,7 +45,7 @@ The `ToAddress` order for two addresses plus a `recipientId` put the recipient's
 | G52-02 | Restricted-user behavior: Send Email permission errors and `EmailMessage` access are from the documentation, unobserved. |
 | G52-03 | Bounces, open tracking, deliverability levels; `IsBounced`, `IsOpened` are stored and never set by the candidate. |
 | G52-04 | No tracking image in `HtmlBody`. |
-| G52-05 | No queued delivery or retries; SMTP failure fails the input. |
+| G52-05 | No queued delivery or retries for the REST action; SMTP failure fails the input. A flow's Send Email action queues its mail and retries it ([Plan 71](plan-71-subflows-actions.md)). |
 | G52-06 | `ToAddress` keeps input order; the reference moved the recipient's address last in one sample. |
 | G52-07 | `EmailMessage` fields whose targets don't exist (`ParentId`, `FromId`, `EmailTemplateId`, `EmailRoutingAddressId`, `AutomationType`, `Source`). |
 | G52-08 | No Who picker in the dialog on Account and Opportunity pages. |
@@ -75,7 +75,7 @@ Other SalesCompel choices with no reference observation:
 - A subject with a CR or LF is refused with `INVALID_INPUT`, `The email subject can't contain line breaks.` It stops header injection.
 - A field over its length limit fails the input. Nothing is truncated, except a merged template subject, which Plan 79 cuts to 230 characters (D79-04).
 - `senderType` of `""` is accepted and means CurrentUser.
-- `useLineBreaks` and `senderAddress` are accepted and ignored.
+- `useLineBreaks` and `senderAddress` are accepted and ignored. A flow that sets `senderAddress` is refused at activation (Plan 71).
 - The `EmailMessage.ReplyToEmailMessageId` label is "Email Message ID".
 - The `GET /actions` index (a link to `actions/standard`) and the `GET /actions/standard` list of the one action, `emailSimple`, are our own shape.
 - Deleting an `EmailMessage` whose Task another email also names keeps the Task.
@@ -83,7 +83,7 @@ Other SalesCompel choices with no reference observation:
 
 Behavior worth knowing:
 
-- The daily allowance is charged per address: To, Cc and Bcc each count, so one input with three addresses costs three. It is the `SingleEmail` entry of `/limits`.
+- The daily allowance is charged per address: To, Cc and Bcc each count, so one input with three addresses costs three. It is the `SingleEmail` entry of `/limits`. Mail from a flow's Send Email action counts too; flow error emails don't (Plan 71).
 - The candidate's OpenAPI input schema for `emailSimple` is closed (`additionalProperties: false`), although the server ignores unknown input names (D52-06). The schema description says so.
 - `sendRichBody` builds the text body with a simple tag stripper: any `<` starts a tag that ends at the next `>`, `<br>` and `<p>` don't become line breaks, and the text inside `<script>` and `<style>` is kept. The same text goes into the Task description.
 - The compose dialog shows the server's English message (G52-12).

@@ -19,20 +19,27 @@ type Automation struct {
 type automationCallerKey struct{}
 
 func (a *Automation) caller(mode SaveMode) (Principal, error) {
-	p := a.principal
 	switch mode {
 	case ModeUser:
-		return p, nil
+		return a.principal, nil
 	case ModeSystemWithSharing:
+		p := a.principal
 		p.Perms = p.Perms.WithRecordPermissions()
+		return p, nil
 	case ModeSystem:
-		sys := p.Perms.System()
-		sys.ModifyAllData = true
-		p.Perms = policy.Union(policy.PermissionSet{System: sys})
-	default:
-		return Principal{}, fmt.Errorf("unknown save mode %d", mode)
+		return systemPrincipal(a.principal), nil
 	}
-	return p, nil
+	return Principal{}, fmt.Errorf("unknown save mode %d", mode)
+}
+
+// systemPrincipal is p as a system-mode save runs: the same user, with
+// Modify All Data added. Automation in system mode and the owner resave of an
+// assignment rule use it.
+func systemPrincipal(p Principal) Principal {
+	sys := p.Perms.System()
+	sys.ModifyAllData = true
+	p.Perms = policy.Union(policy.PermissionSet{System: sys})
+	return p
 }
 
 func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soql.Result, error) {
@@ -153,3 +160,6 @@ func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[s
 	}
 	return hookRow(ctx, a.db, a.principal, o, id, false)
 }
+
+// RunningUserModifyAllData reports the caller's permission before applying flow run mode.
+func (a *Automation) RunningUserModifyAllData() bool { return a.principal.Perms.System().ModifyAllData }

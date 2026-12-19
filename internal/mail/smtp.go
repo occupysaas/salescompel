@@ -62,6 +62,9 @@ func NewSMTP(rawURL, password, envelopeFrom string) (*SMTP, error) {
 // Enabled reports true.
 func (s *SMTP) Enabled() bool { return true }
 
+// EnvelopeFrom is the configured envelope sender, "" when none is set.
+func (s *SMTP) EnvelopeFrom() string { return s.envelopeFrom }
+
 func (s *SMTP) cfg() *tls.Config {
 	if s.tlsConfig != nil {
 		c := s.tlsConfig.Clone()

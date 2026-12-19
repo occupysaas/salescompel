@@ -87,6 +87,14 @@ func (c *compiler) parts(e *xmlOption) []Part {
 }
 func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
 	base, field, qualified := strings.Cut(ref, ".")
+	if c.autoSubflows[base] && qualified && field != "" && !strings.Contains(field, ".") {
+		if write || listed("variables constants formulas", c.element.XMLName.Local) {
+			c.unsupported(at, ref)
+		} else {
+			c.g.Deferred[ref] = true
+		}
+		return nil
+	}
 	if base == "$Flow" {
 		kind, ok := globals[field]
 		if !ok || write {
@@ -95,7 +103,11 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		}
 		return &value.Type{Kind: kind}
 	}
-	if c.g.Trigger != nil && (base == "$Record" || base == "$Record__Prior") {
+	if c.g.Schedule != nil && base == "$Record" && c.g.Schedule.Object == "" {
+		c.invalid(at, ref)
+		return nil
+	}
+	if (c.g.Schedule != nil && base == "$Record") || c.g.Trigger != nil && (base == "$Record" || base == "$Record__Prior") {
 		if write && base == "$Record__Prior" {
 			c.invalid(at, ref)
 			return nil
@@ -120,7 +132,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if resourceKind(c.element.XMLName.Local) {
+	if resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil {
 		owner := c.element.field("name")
 		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
 	}
@@ -210,6 +222,7 @@ func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
 	f := &FormulaRef{Source: ch.Text, Type: typ}
 
 	if c.snap != nil {
+		c.declareFormulaCallRefs(ch.Text)
 		c.checkFormula(ch, f)
 		return f
 	}

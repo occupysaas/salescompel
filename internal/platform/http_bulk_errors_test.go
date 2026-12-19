@@ -26,7 +26,7 @@ func TestBulkHTTPObservedErrors(t *testing.T) {
 	}
 	skip := map[string]string{ // need an org or a worker this fixture does not have
 		"bad-external-id-field": "Contact external IDs of the reference org", "external-id-not-indexed": "indexed fields of the reference org",
-		"upsert-without-external-id": "Contact upsert in the reference org", "non-writable-object": "AccountHistory", "bad-assignment-rule": "G32-03: accepted and ignored",
+		"upsert-without-external-id": "Contact upsert in the reference org", "non-writable-object": "AccountHistory",
 		"hard-delete-not-permitted": "the fixture user has Modify All Data", "bad-soql": "Task 6 query validation messages",
 		"bad-soql-field": "Task 6", "bad-soql-object": "Task 6", "child-subquery": "Task 6", "aggregate-count": "Task 6", "aggregate-group-by": "Task 6",
 		"soql-offset": "Task 6", "deleted-job-get": "covered below",

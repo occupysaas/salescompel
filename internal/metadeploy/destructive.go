@@ -24,6 +24,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if m, step, ok := destructiveEmail(ctx, s, c); ok {
 			return m, step
 		}
+	case "AssignmentRules":
+		if m, step, ok := destructiveAssignment(ctx, s, c); ok {
+			return m, step
+		}
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

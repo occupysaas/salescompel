@@ -157,7 +157,7 @@ func TestKnownTypesCovered(t *testing.T) {
 			for _, c := range comps {
 				checked = append(checked, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
 			}
-			v := ClassifyMetadata(metadeploy.CheckResult{Components: checked}, code, "", func(string) bool { return false })
+			v := ClassifyMetadata(metadeploy.CheckResult{Components: checked, Files: a.Files}, code, "", func(string) bool { return false })
 			item := kind
 			if want.Via != "" {
 				item = want.Via

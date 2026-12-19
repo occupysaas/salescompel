@@ -79,7 +79,8 @@ func (s *Service) validateIngest(ctx context.Context, p policy.Principal, spec J
 		return invalidJob("InvalidJob : No %s access for object:%s", need, o.Name)
 	}
 	if j.Operation != "upsert" {
-		return nil // externalIdFieldName on other operations is accepted and ignored
+		// externalIdFieldName on other operations is accepted and ignored
+		return s.checkAssignmentRule(ctx, p, spec, j)
 	}
 	if spec.ExternalIDField == "" {
 		return invalidJob("InvalidJob : External ID was blank for %s. An External ID must be specified for upsert.", o.Name)
@@ -92,7 +93,7 @@ func (s *Service) validateIngest(ctx context.Context, p policy.Principal, spec J
 		return invalidJob("InvalidJob : Field name provided, %s does not match an External ID, Salesforce Id, or indexed field for %s", f.Name, o.Name)
 	}
 	j.ExternalIDField = f.Name
-	return nil
+	return s.checkAssignmentRule(ctx, p, spec, j)
 }
 
 // validateQuery parses the SOQL and refuses what Bulk query does not run

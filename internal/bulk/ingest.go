@@ -260,6 +260,7 @@ func scanUpload(r io.Reader, delim rune, lineEnding, keyField string) (*keySet, 
 // back and retries it; after maxLockRetries the conflicting rows fail with
 // UNABLE_TO_LOCK_ROW. stopped reports a job that is no longer InProgress.
 func (s *Service) runChunk(ctx context.Context, j *Job, p policy.Principal, pl *plan, width int, delim rune, rows []ingestRow) (bool, error) {
+	ctx = assignmentContext(ctx, j)
 	retries := 0
 	for attempt := 0; ; attempt++ {
 		ctx := records.BeginBulkUnit(ctx)

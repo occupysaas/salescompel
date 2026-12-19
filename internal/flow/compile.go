@@ -52,6 +52,7 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
+	autoSubflows map[string]bool
 	resourceRefs map[string][]string
 	formulaEnv   *formulaEnv
 	names        map[string]string
@@ -106,7 +107,9 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
 	c := compiler{resourceRefs: make(map[string][]string), g: g, snap: snap, names: make(map[string]string)}
 	c.declareTrigger(&doc)
+	c.declareSchedule(&doc)
 	triggered := c.declare(&doc)
+	c.declareCallOutputs(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
 	var reasons []Reason
@@ -124,6 +127,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 		c.checkElement(e)
 	}
 	c.formulaCycles(&doc)
+	c.finishPaths(&doc)
 	sort.SliceStable(c.diagnostics, func(i, j int) bool { return c.diagnostics[i].order < c.diagnostics[j].order })
 	for _, d := range c.diagnostics {
 		reasons = append(reasons, d.reason)
@@ -236,6 +240,10 @@ func (c *compiler) checkElement(e *xmlOption) {
 		}
 		return
 	}
+	if k == "start" && g.Schedule != nil && Supports(k) {
+		c.scheduleStart(e)
+		return
+	}
 	if g.Trigger != nil && c.beforeElement(e) {
 		return
 	}
@@ -253,6 +261,10 @@ func (c *compiler) checkElement(e *xmlOption) {
 	}
 	c.schema(e, schemas[k])
 	switch {
+	case k == "subflows" || k == "actionCalls":
+		if n := g.Nodes[e.field("name")]; n != nil {
+			c.call(e, n)
+		}
 	case k == "start":
 		g.Start = c.connector(e, "connector")
 	case resourceKind(k):
@@ -274,6 +286,10 @@ const targets = "targetReference"
 const literals = "stringValue numberValue booleanValue dateValue dateTimeValue elementReference"
 
 var schemas = map[string]string{
+	"subflows":          placement + "connector flowName inputAssignments outputAssignments storeOutputAutomatically",
+	"actionCalls":       placement + "connector faultConnector actionName actionType flowTransactionModel nameSegment versionSegment versionString offset inputParameters outputParameters storeOutputAutomatically",
+	"inputParameters":   "name value",
+	"outputParameters":  "name assignToReference",
 	"recordLookups":     recordPlacement + recordFilters + "sortField sortOrder getFirstRecordOnly queriedFields storeOutputAutomatically outputReference outputAssignments assignNullValuesIfNoRecordsFound",
 	"recordCreates":     recordPlacement + "inputReference inputAssignments assignRecordIdToReference",
 	"recordUpdates":     recordPlacement + recordFilters + "inputReference inputAssignments",
@@ -281,7 +297,9 @@ var schemas = map[string]string{
 	"filters":           "field operator value",
 	"inputAssignments":  "field value",
 	"outputAssignments": "field assignToReference",
-	"start":             placement + "connector triggerType recordTriggerType object schedule scheduledPaths",
+	"start":             placement + "connector triggerType recordTriggerType object",
+	"scheduledPaths":    "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
+	"schedule":          "frequency startDate startTime",
 	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
 	"constants":         "name description dataType scale value",
 	"formulas":          "name description dataType scale expression",
@@ -303,17 +321,26 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 	seen := map[string]bool{}
 	for _, ch := range e.Children {
 		k := ch.XMLName.Local
-		if c.g.Trigger != nil && e.XMLName.Local == "start" && k == "scheduledPaths" {
+		if c.g.Trigger != nil && !c.g.Trigger.AfterSave && e.XMLName.Local == "start" && k == "scheduledPaths" {
 			c.refuseBefore(ch, CodeUnsupportedOption)
 			c.element = e
 			continue
 		}
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments inputParameters outputParameters", k) {
 			c.unsupported(ch, k)
 			continue
 		}
 		seen[k] = true
-		c.schema(ch, schemas[k])
+		fields := schemas[k]
+		if e.XMLName.Local == "subflows" {
+			switch k {
+			case "inputAssignments":
+				fields = schemas["inputParameters"]
+			case "outputAssignments":
+				fields = schemas["outputParameters"]
+			}
+		}
+		c.schema(ch, fields)
 	}
 }
 func (c *compiler) unregistered(name string) bool {

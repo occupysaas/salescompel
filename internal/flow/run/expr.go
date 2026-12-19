@@ -19,6 +19,51 @@ type evaluation struct {
 	dependencies map[string]map[string]bool
 }
 
+// An automatic output has no declared type until its call stores a value.
+func (r *runner) missingOutput(i *interview, ref string) bool {
+	if !r.g.Deferred[ref] {
+		return false
+	}
+	_, stored := i.values[ref]
+	return !stored
+}
+
+func assignmentNull(op string, target value.Type) value.Value {
+	switch op {
+	case "AssignCount":
+		target.Collection = true
+	case "RemovePosition":
+		target = value.Type{Kind: value.KNumber}
+	case "RemoveFirst", "RemoveBeforeFirst", "RemoveAfterFirst":
+		target.Collection = false
+	case "Add", "Subtract":
+		if target.Kind == value.KDate && !target.Collection {
+			target.Kind = value.KNumber
+		}
+	}
+	return value.Null(target)
+}
+
+func comparisonNull(op string, other value.Type, left bool) value.Value {
+	switch op {
+	case "In", "NotIn":
+		other.Collection = !left
+	case "Contains":
+		if !left {
+			other.Collection = false
+		} else if !other.CanCompare("Contains", other) {
+			other.Collection = true
+		}
+	case "IsNull", "IsBlank", "IsEmpty":
+		if left {
+			other = value.Type{Collection: op == "IsEmpty"}
+		} else {
+			other = value.Type{Kind: value.KBoolean}
+		}
+	}
+	return value.Null(other)
+}
+
 func (r *runner) read(m []*interview, op flow.Operand) []value.Value {
 	return r.evaluate(m).operand(op)
 }
@@ -74,6 +119,10 @@ func (e *evaluation) ref(name string) []value.Value {
 		for j, i := range e.members {
 			out[j] = e.global(i, name)
 		}
+	case e.g.Deferred[name]:
+		for j, i := range e.members {
+			out[j] = i.values[name]
+		}
 	case res == nil:
 		base, _, _ := strings.Cut(name, ".")
 		f, ok := e.g.Fields[name]
@@ -126,6 +175,7 @@ func (e *evaluation) ref(name string) []value.Value {
 }
 func (e *evaluation) template(parts []flow.Part) []value.Value {
 	buf := make([]strings.Builder, len(e.members))
+	e.ensureBudget()
 	built := 0 // Text built for all members counts against the call's cap with what they hold.
 	for _, p := range parts {
 		var refs []value.Value

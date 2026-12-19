@@ -22,6 +22,8 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"OpportunityShare": {"00t", true, true, true},
 		"OpportunityStage": {"01J", false, false, false},
 		"LeadStatus":       {"01g", false, false, false},
+		// Plan 76: assignment rules are read-only through the API.
+		"AssignmentRule": {"01Q", false, false, false},
 		// Plan 35: record types are read-only through the API.
 		"RecordType": {"012", false, false, false},
 		// Plan 79: templates arrive through the Metadata API only.

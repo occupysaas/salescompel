@@ -25,6 +25,11 @@ import {
   databaseCoverage,
   platformCoverage,
 } from "./candidate-acceptance-database-coverage.ts";
+import {
+  isPlatformGate,
+  platformGateOf,
+  type PlatformGate,
+} from "./candidate-acceptance-platform.ts";
 import { candidateNames } from "./candidate-acceptance-names.ts";
 export { candidateNames };
 export {
@@ -42,10 +47,15 @@ export interface ParsedResult {
   exitCode: number | null;
   tests: { id: string; outcome: "passed" | "failed" | "skipped" }[];
 }
+const platformCoverageOf = (gate: PlatformGate) =>
+  platformCoverage.filter((name) => platformGateOf(name) === gate);
 export const requiredCoverage: Record<GateID, readonly string[]> = {
   bindings: ["bindings/source", "bindings/tools", "bindings/artifacts"],
   database: databaseCoverage,
-  platform: platformCoverage,
+  "platform-1": platformCoverageOf("platform-1"),
+  "platform-2": platformCoverageOf("platform-2"),
+  "platform-3": platformCoverageOf("platform-3"),
+  "platform-4": platformCoverageOf("platform-4"),
   lab: [
     "core.test.ts::configuration blocks missing credentials/version/ack and unsafe endpoint",
     "preflight.test.ts::repository validates offline with explicit observation coverage",
@@ -250,7 +260,7 @@ export function assessCoverage(
     allowed =
       id === "lab"
         ? candidateNames
-        : id === "platform"
+        : isPlatformGate(id)
           ? ["TestSearchPerformance", "TestReportPerformance"]
           : [],
     seen = new Set<string>();
@@ -258,7 +268,7 @@ export function assessCoverage(
     r.complete &&
     r.exitCode === 0 &&
     r.suite === id &&
-    (r.tests.length > 0 || (id === "platform" && expected.length === 0));
+    (r.tests.length > 0 || (isPlatformGate(id) && expected.length === 0));
   for (const t of r.tests) {
     if (seen.has(t.id) || !["passed", "failed", "skipped"].includes(t.outcome))
       valid = false;

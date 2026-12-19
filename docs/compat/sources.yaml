@@ -1033,3 +1033,9 @@ sources:
     version: Public mutable field reference read 2026-12-18 in a browser session (S3 in docs/compat/plan-79-email-templates.md)
     claim: "EmailTemplate field types, nillability and the FolderId reference targets; independently summarized"
     extraction: documentation-reviewed
+  - id: plan76-assignmentrule-object
+    url: https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-assignmentrule.html
+    accessedAt: 2026-12-17
+    version: Public mutable Object Reference read 2026-12-17 in a browser session (S4 in docs/compat/plan-76-lead-assignment-rules.md)
+    claim: "AssignmentRule is a read-only object (describe, query, retrieve) with Active, Name and SobjectType; independently summarized"
+    extraction: documentation-reviewed

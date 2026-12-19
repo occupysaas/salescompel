@@ -7,6 +7,8 @@ import (
 )
 
 type Graph struct {
+	Deferred                                        map[string]bool
+	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
 	ProcessType, TriggerType, RunInMode, APIVersion string
@@ -45,6 +47,8 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
+	Subflow     *SubflowOp
+	Action      *ActionOp
 	Name, Kind  string
 	Next, Fault string
 	Assign      []AssignItem
@@ -66,3 +70,23 @@ type Condition struct {
 	Right          Operand
 }
 type Loop struct{ CollectionReference, IterationOrder, AssignNextValueToReference, NextValue, NoMoreValues string }
+
+type CallParam struct {
+	Name  string
+	Value Operand
+}
+type CallOutput struct{ Name, Target string }
+type SubflowOp struct {
+	Flow    string
+	Inputs  []CallParam
+	Outputs []CallOutput
+	Auto    bool
+}
+type ActionOp struct {
+	Type, Name string
+	Inputs     []CallParam
+	Outputs    []CallOutput
+	Auto       bool
+}
+
+func (n *Node) Boundary() bool { return n.Record != nil || n.Subflow != nil || n.Action != nil }

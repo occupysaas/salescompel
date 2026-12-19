@@ -42,7 +42,7 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, execution policy.Exec
 	if unit(ctx) == nil {
 		ctx = BeginUnit(ctx)
 	}
-	if e = fn(&unitTx{Tx: tx, u: unit(ctx)}); e != nil {
+	if e = fn(&unitTx{Tx: tx, u: unit(ctx), sink: outcomes(ctx), emailer: flowEmailerFrom(ctx)}); e != nil {
 		return e
 	}
 	if len(unit(ctx).masters) > 0 {
@@ -112,7 +112,9 @@ func WithTenantSnapshot(ctx context.Context, pool *pgxpool.Pool, execution polic
 // The callback accepts only pgx.Tx. Carry the default unit on that handle
 // so callers using their original request context share the commit guard.
 type unitTx struct {
-	root pgx.Tx
+	emailer FlowEmailer
+	sink    *Outcomes
+	root    pgx.Tx
 	pgx.Tx
 	u *saveContext
 }
@@ -152,7 +154,7 @@ func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 		u = tx.u
 	}
 	return &unitSavepoint{
-		unitTx:  &unitTx{Tx: sp, u: u, root: tx.rootTx()},
+		unitTx:  &unitTx{Tx: sp, u: u, root: tx.rootTx(), sink: tx.sink, emailer: tx.emailer},
 		masters: maps.Clone(u.masters),
 		entries: maps.Clone(u.entries),
 	}, nil

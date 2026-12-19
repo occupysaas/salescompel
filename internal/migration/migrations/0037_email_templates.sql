@@ -75,12 +75,19 @@ GRANT SELECT ON sc_setup.email_templates TO salescompel_records;
 -- emailTemplateObject), and the file lookups' new EmailMessage target. Stored metadata_components rows are left as they are
 -- and no template is made from them (D79-19).
 DO $$
-DECLARE tid text; oid text;
+DECLARE tid text; oid text; clash text;
 BEGIN
  FOR tid IN SELECT id FROM public.tenants ORDER BY id LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
   -- A tenant without a catalog is seeded in full when it is provisioned.
   CONTINUE WHEN NOT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=tid);
+  -- A custom object that adopted 00X from loaded IDs before this migration
+  -- would collide with EmailTemplate's prefix: stop with a clear message
+  -- rather than a bare unique violation (as migration 35 does for 01Q).
+  SELECT o.api_name INTO clash FROM sc_catalog.objects o WHERE o.tenant_id=tid AND o.prefix='00X' ORDER BY o.api_name LIMIT 1;
+  IF FOUND THEN
+   RAISE EXCEPTION 'migration 37: tenant % has object % with key prefix 00X, which EmailTemplate needs; change that object''s prefix first',tid,clash;
+  END IF;
   oid := md5('object:'||tid||':EmailTemplate');
   INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable)
    VALUES(oid,tid,'EmailTemplate','Email Template','Email Templates',true,'sc_setup','email_templates','00X',false);

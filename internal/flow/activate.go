@@ -3,6 +3,7 @@ package flow
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
@@ -12,7 +13,7 @@ import (
 // passes at this moment. When it does not, nothing changes and the report
 // says why. This and Deactivate are the only writers of active_version. A
 // missing flow is ErrNoSuchFlow, a missing version ErrNoSuchVersion.
-func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, error) {
+func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying ...string) (Report, error) {
 	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
 	if err != nil {
 		return Report{}, err
@@ -42,9 +43,17 @@ func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int) (Report, er
 	if err != nil {
 		return Report{}, err
 	}
-	_, report := Compile(&snap, content)
+	g, report := Compile(&snap, content)
 	if !report.Supported {
 		return report, nil
+	}
+	names := make(map[string]bool, len(deploying))
+	for _, name := range deploying {
+		names[strings.ToLower(name)] = true
+	}
+	reasons, err := CheckTargets(ctx, tx, g, apiName, names)
+	if err != nil || len(reasons) > 0 {
+		return Report{Reasons: reasons}, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE sc_catalog.flow_definitions SET active_version=$2 WHERE tenant_id=`+tenant+` AND id=$1`, d.ID, n)
 	return report, err

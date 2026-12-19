@@ -136,8 +136,10 @@ func TestBulkHTTPCreate(t *testing.T) {
 	f := newReadFixture(t)
 	sameShape(t, "ingest", f.bulkJSON("POST", "jobs/ingest", `{"object":"Account","operation":"insert","lineEnding":"LF"}`), "ingest-create.json", "")
 	sameShape(t, "query", f.bulkJSON("POST", "jobs/query", `{"operation":"query","query":"SELECT Id, Name FROM Account"}`), "query-create.json", "")
-	// With every option: columnDelimiter echoes, externalIdFieldName appears.
-	m := f.bulkMap(f.bulkJSON("POST", "jobs/ingest", `{"object":"Account","operation":"insert","columnDelimiter":"PIPE","lineEnding":"CRLF","assignmentRuleId":"01Q000000000000"}`), 200)
+	// With every option but assignmentRuleId: columnDelimiter echoes,
+	// externalIdFieldName appears. An assignmentRuleId must now name a Lead rule
+	// on a Lead job (D76-10, TestBulkAssignmentRuleIDInvalid).
+	m := f.bulkMap(f.bulkJSON("POST", "jobs/ingest", `{"object":"Account","operation":"insert","columnDelimiter":"PIPE","lineEnding":"CRLF"}`), 200)
 	if m["columnDelimiter"] != "PIPE" || m["lineEnding"] != "CRLF" {
 		t.Fatal(m)
 	}
