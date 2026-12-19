@@ -9,7 +9,7 @@ import (
 	"salescompel/internal/metadata"
 )
 
-func TestFilterLogic(t *testing.T) {
+func TestDuplicateFilterLogic(t *testing.T) {
 	for logic, want := range map[string]string{
 		"":                                       "[[1 2 3]]",
 		"1":                                      "[[1]]",
