@@ -191,7 +191,11 @@ func itemFailure(api *APIError, id string) map[string]any {
 		if fields == nil {
 			fields = []string{}
 		}
-		entries = append(entries, map[string]any{"statusCode": e.Code, "message": e.WireMessage(), "fields": fields})
+		entry := map[string]any{"statusCode": e.Code, "message": e.WireMessage(), "fields": fields}
+		if e.DuplicateResult != nil {
+			entry["duplicateResult"] = e.DuplicateResult
+		}
+		entries = append(entries, entry)
 	}
 	out := map[string]any{"success": false, "errors": entries}
 	if api.Code == contract.ValidationException && id != "" {

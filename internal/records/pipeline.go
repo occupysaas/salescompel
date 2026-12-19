@@ -189,6 +189,10 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		return s.rollup.finish(ctx, s.db, s.p)
 	case StageSharing:
 		err = s.share(ctx)
+	case StageDuplicateRules:
+		if err = s.duplicateRules(ctx); err == nil {
+			err = s.runSlots(ctx, st)
+		}
 	default:
 		err = s.runSlots(ctx, st)
 	}
