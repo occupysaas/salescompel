@@ -284,9 +284,10 @@ func (w *Worker) finish(ctx context.Context, tenant, token string, c *claimed, c
 	// Outlives ctx by shutdownMark, cancelling a try in progress then.
 	marks, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
+	limit := shutdownMark // Read here: the callback can outlast this call.
 	defer context.AfterFunc(ctx, func() {
 		select {
-		case <-time.After(shutdownMark):
+		case <-time.After(limit):
 			cancel()
 		case <-marks.Done():
 		}
