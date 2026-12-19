@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"salescompel/internal/records"
 	"time"
 
@@ -32,7 +33,7 @@ func (s *Store) CompositeBatch(ctx context.Context, p Principal, req CompositeBa
 func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatchRequest, begin func(context.Context) (pgx.Tx, error)) (CompositeBatchResponse, error) {
 	empty := CompositeBatchResponse{}
 	if p.Catalog == nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(nil)
 	}
 	plans, err := planSubrequests(req.BatchRequests, batchLimits)
 	if err != nil {
@@ -40,7 +41,7 @@ func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatch
 	}
 	tx, err := begin(ctx)
 	if err != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(err)
 	}
 	closed := false
 	defer func() {
@@ -63,7 +64,7 @@ func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatch
 		// Batch has no references: an empty map, and literal plans never read it.
 		status, body, api, err := runInSavepoint(records.BeginUnit(ctx), &st, p, sub, plans[i], map[string]any{})
 		if err != nil || ctx.Err() != nil {
-			return empty, compositeUnavailable()
+			return empty, compositeUnavailable(errors.Join(err, ctx.Err()))
 		}
 		entry := CompositeBatchResult{StatusCode: status, Result: body}
 		if api != nil {
@@ -76,10 +77,10 @@ func executeBatch(ctx context.Context, s *Store, p Principal, req CompositeBatch
 		out.Results[i] = entry
 	}
 	if ctx.Err() != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(ctx.Err())
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(err)
 	}
 	closed = true
 	return out, nil

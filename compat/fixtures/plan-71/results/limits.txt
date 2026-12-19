@@ -1,0 +1,8 @@
+limits before {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 315}
+limits after one sent {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 313}
+limits after one rolled back {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 164}
+limits after a bad address {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 314}
+limits before {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 159}
+limits after one sent {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 158}
+limits after one rolled back {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 157}
+limits after a bad address {'Max': 15, 'Remaining': 15} {'Max': 315, 'Remaining': 158}

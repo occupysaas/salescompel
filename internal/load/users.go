@@ -223,7 +223,7 @@ func (u *userPhase) user(s sourceUser) error {
 	if s.email != "" {
 		var n int
 		var id string
-		if err := u.tx.QueryRow(u.ctx, "SELECT count(*),coalesce(min(id),'') FROM sc_setup.users WHERE tenant_id=$1 AND lower(email)=lower($2)", u.l.opts.Tenant, s.email).Scan(&n, &id); err != nil {
+		if err := u.tx.QueryRow(u.ctx, "SELECT count(*),coalesce(min(id),'') FROM sc_setup.users WHERE tenant_id=$1 AND lower(email COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)", u.l.opts.Tenant, s.email).Scan(&n, &id); err != nil {
 			return err
 		}
 		if n == 1 {

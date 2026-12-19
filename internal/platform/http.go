@@ -14,6 +14,7 @@ import (
 	"salescompel/internal/records"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	apicontract "salescompel/api"
@@ -144,6 +145,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		ctx, cancel := timeBound(r)
 		defer cancel()
+		ctx = records.WithRequestTime(ctx, time.Now())
 		if header := r.Header.Get("Sforce-Duplicate-Rule-Header"); header != "" {
 			ctx = duplicates.WithOptions(ctx, duplicates.ParseHeader(header))
 		}
@@ -283,6 +285,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			return
 		}
 		p.Catalog = &catalog
+		ctx = records.WithAutoAssign(ctx, autoAssignHeader(r))
 		if parts[0] == "composite" && (len(parts) == 1 ||
 			len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch") ||
 			len(parts) <= 3 && parts[1] == "tree") {
@@ -329,16 +332,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
 			return
 		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "validationRules" {
-			serveValidationRules(s, p, w, r, parts[2:])
-			return
-		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "flows" {
-			serveFlows(s, p, w, r, parts[2:])
-			return
-		}
-		if len(parts) >= 2 && parts[0] == "candidate" && parts[1] == "formulaFields" {
-			serveFormulaFields(s, p, w, r, parts[2:])
+		if len(parts) >= 2 && parts[0] == "candidate" && setupRoutes[parts[1]] != nil {
+			setupRoutes[parts[1]](s, p, w, r, parts[2:])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {
@@ -378,6 +373,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 				}
 			}
 			writeJSON(w, 200, map[string]any{"storedFields": stored})
+			return
+		}
+		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "defaultValues" {
+			serveDefaultValues(s, ctx, p, w, r, parts[2])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) == 4 && parts[1] == "sobjects" && parts[3] == "rollups" {

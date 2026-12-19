@@ -38,22 +38,6 @@ const (
 // nothing. Activation calls it every time, so a stored version becomes
 // activatable once the runtime grows, without a redeploy.
 func Check(content []byte) Report {
-	p, err := Parse(content)
-	if err != nil {
-		return Report{Reasons: []Reason{{Code: CodeUnparseable, Message: "The flow file can't be read: " + err.Error()}}}
-	}
-	var reasons []Reason
-	if !SupportsType(p.ProcessType, p.TriggerType) {
-		name := p.ProcessType
-		if p.TriggerType != "" {
-			name += "/" + p.TriggerType
-		}
-		reasons = append(reasons, Reason{Element: "processType", Name: name, Code: CodeRuntimeMissing, Message: msgRuntimeMissing})
-	}
-	for _, e := range p.Elements {
-		if !Supports(e.Kind) {
-			reasons = append(reasons, Reason{Element: e.Kind, Name: e.Name, Code: CodeRuntimeMissing, Message: msgRuntimeMissing})
-		}
-	}
-	return Report{Supported: len(reasons) == 0, Reasons: reasons}
+	_, report := Compile(nil, content)
+	return report
 }

@@ -10,6 +10,16 @@ import { announceAction } from '../app/announcements.ts';
 import { createQuote } from './quote-sync.ts';
 import { availableTypes, type RecordTypeInfo } from './record-type.ts';
 
+/** Whether the Lead form offers to run the active assignment rule on save, and whether the box starts checked. */
+export interface AssignBox { show: boolean; default: boolean }
+/** Reads the Lead form's assignment checkbox; any failure means the box isn't offered. */
+async function readAssignBox(): Promise<AssignBox | null> {
+  try {
+    const box = await api<Partial<AssignBox> | null>('candidate/assignmentRules/checkbox');
+    return typeof box?.show === 'boolean' ? { show: box.show, default: box.default === true } : null;
+  } catch { return null; }
+}
+
 export class FormState {
   recordTypeOptions: RecordTypeInfo[] = [];
   recordTypeId = '';
@@ -23,7 +33,11 @@ export class FormState {
   /** What a duplicate rule found on the last save, until the next save. */
   duplicates?: DuplicateWarning;
   currency = 'USD'; loading = false; saving = false; error = ''; notFound = false;
+  /** Lead only: the assignment checkbox the server offers (null when none), and whether it is checked. */
+  assignBox: AssignBox | null = null; assign = false;
   private createDefaults: Record<string, string> = {};
+  /** Fields pre-filled from a default-value formula: clearing one saves null (Plan 64). */
+  private formulaDefaults = new Set<string>();
   private version = 0; private entryVersion = 0;
   get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
@@ -57,15 +71,22 @@ export class FormState {
     const version = ++this.version;
     this.recordTypeOptions = []; this.recordTypeId = '';
     this.object = object; this.id = id; this.description = null; this.sections = []; this.record = {};
-    this.lookupTargets = {}; this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {};
+    this.lookupTargets = {}; this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {}; this.formulaDefaults = new Set();
     this.currency = 'USD'; this.error = ''; this.notFound = false; this.loading = true; this.saving = false;
+    this.assignBox = null; this.assign = false;
     try {
       if (id && !recordId.test(id)) { this.notFound = true; return; }
-      const [d, l, record, currency] = await Promise.all([
+      const [d, l, record, currency, evaluated, box] = await Promise.all([
         describe(object), layouts(object), id ? api<RecordData>(`sobjects/${encodeURIComponent(object)}/${id}`) : Promise.resolve<RecordData>({}), corporateCurrency(),
+        // A new record pre-fills its default-value formulas, evaluated for this user now. Without
+        // them the form still opens: a field left empty is omitted and the server applies its default.
+        id ? Promise.resolve<RecordData>({}) : api<{ defaultValues: RecordData }>(`candidate/sobjects/${encodeURIComponent(object)}/defaultValues`)
+          .then(r => r?.defaultValues ?? {}).catch(() => ({}) as RecordData),
+        object === 'Lead' ? readAssignBox() : Promise.resolve(null),
       ]);
       if (version !== this.version) return;
       this.description = d; this.sections = formSections(l, d); this.record = record; this.currency = currency;
+      this.assignBox = box; this.assign = box?.show === true && box.default;
       // Keep action defaults for createable fields omitted by the edit layout.
       const visible = new Set(this.fields.map(f => f.name));
       this.createDefaults = Object.fromEntries(Object.entries(defaults).filter(([key]) =>
@@ -73,8 +94,10 @@ export class FormState {
       this.recordTypeOptions = id ? [] : availableTypes(d);
       if (this.recordTypeOptions.length === 1) this.recordTypeId = this.recordTypeOptions[0].recordTypeId;
       const prefill = !id ? parentPrefill(parent, d) : null;
+      this.formulaDefaults = new Set(this.fields.filter(f => f.defaultValueFormula && evaluated[f.name] != null).map(f => f.name));
       for (const f of this.fields) {
-        const defaultValue = f.defaultValue ?? (f.type === 'multipicklist'
+        const formulaValue = this.formulaDefaults.has(f.name) ? evaluated[f.name] : undefined;
+        const defaultValue = formulaValue ?? f.defaultValue ?? (f.type === 'multipicklist'
           ? f.picklistValues?.filter(p => p.active && p.defaultValue).map(p => p.value).join(';')
           : f.picklistValues?.find(p => p.active && p.defaultValue)?.value);
         this.values[f.name] = fromApiValue(f, id ? record[f.name] : defaults[f.name] ?? prefill?.[f.name] ?? defaultValue);
@@ -118,15 +141,20 @@ export class FormState {
       for (const f of this.fields) {
         if (!this.writable(f) || (this.id && !changed.has(f.name))) continue;
         const value = this.values[f.name] ?? '';
-        // Omitting empty server-defaulted fields lets the server supply them.
-        if (!this.id && f.defaultedOnCreate && (value === '' || (Array.isArray(value) && !value.length))) continue;
+        // Omitting empty server-defaulted fields lets the server supply them; a pre-filled
+        // default the user cleared is sent as null, so the server keeps it blank.
+        if (!this.id && f.defaultedOnCreate && !this.formulaDefaults.has(f.name) && (value === '' || (Array.isArray(value) && !value.length))) continue;
         data[f.name] = toApiValue(f, value);
       }
       if (!this.id && this.recordTypeId) data.RecordTypeId = this.recordTypeId;
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
+      // A Lead save runs the active assignment rule when the offered box is checked, or when the layout hides
+      // the box but defaults it on; api() sends FALSE otherwise.
+      const box = this.assignBox, run = box ? (box.show ? this.assign : box.default) : false;
+      const headers = this.object === 'Lead' ? { 'Sforce-Auto-Assign': run ? 'TRUE' : 'FALSE' } : undefined;
       const result = this.object === 'Quote' && !this.id ? await createQuote(data)
         : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data, undefined,
-          { 'Sforce-Duplicate-Rule-Header': `allowSave=${allowDuplicates}; includeRecordDetails=true` });
+          { ...headers, 'Sforce-Duplicate-Rule-Header': `allowSave=${allowDuplicates}; includeRecordDetails=true` });
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const id = this.id || result?.id || null;

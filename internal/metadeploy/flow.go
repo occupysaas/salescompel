@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -79,6 +81,16 @@ func flowName(fullName string) (string, int, error) {
 	return m[1], n, nil
 }
 
+// FlowName is the flow a Flow component names and its version number, 0 for a
+// bare name.
+func FlowName(fullName string) (string, int) {
+	base, n, err := flowName(fullName)
+	if err != nil {
+		return fullName, 0
+	}
+	return base, n
+}
+
 // flowLess orders Flow components by base name, then X-n by n, then the
 // bare X, so a pre-44.0 package numbers its versions in order.
 func flowLess(a, b mdapi.Component) bool {
@@ -109,20 +121,29 @@ func warning(c mdapi.Component, text string) mdapi.DeployMessage {
 
 // activation decides a request to activate version n. A refusal is a Warning:
 // the component is still stored and the deploy succeeds (Q66-03).
-func activation(c mdapi.Component, name string, st *flowState, n int) ([]mdapi.DeployMessage, bool) {
+func (s *Snapshot) activation(ctx context.Context, c mdapi.Component, name string, st *flowState, n int) ([]mdapi.DeployMessage, bool, error) {
 	if st.active == n {
-		return nil, false
+		return nil, false, nil
 	}
 	content, ok := st.versions[n]
 	if !ok {
-		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Flow %s: no such version %d; the active version is unchanged.", name, n))}, false
+		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Flow %s: no such version %d; the active version is unchanged.", name, n))}, false, nil
 	}
-	r := flow.Check(content)
+	g, r := flow.Compile(&s.Snapshot, content)
+	if r.Supported {
+		reasons, err := flow.CheckTargets(ctx, s.Tx, g, name, s.deployingFlows)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(reasons) > 0 {
+			r = flow.Report{Reasons: reasons}
+		}
+	}
 	if !r.Supported {
-		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false
+		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false, nil
 	}
 	st.active = n
-	return nil, true
+	return nil, true, nil
 }
 
 // summary lists the check's reasons, grouped by their message in order.
@@ -199,18 +220,21 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	if !s.flowDefinitions[strings.ToLower(base)] {
 		if p, err := flow.Parse(content); err == nil && p.Status == "Active" {
 			var w []mdapi.DeployMessage
-			w, activate = activation(c, base, st, n)
+			w, activate, err = s.activation(ctx, c, base, st, n)
+			if err != nil {
+				return failure(c, err.Error())
+			}
 			ms = append(ms, w...)
 		}
 	}
 	version := n
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-		changed, err := applyFlow(ctx, tx, base, write, activate, version)
+		changed, err := applyFlow(ctx, tx, base, write, activate, version, s.deployingFlows)
 		return changed, created && changed, err
 	}}
 }
 
-func applyFlow(ctx context.Context, tx pgx.Tx, name string, write func(context.Context, pgx.Tx) error, activate bool, n int) (bool, error) {
+func applyFlow(ctx context.Context, tx pgx.Tx, name string, write func(context.Context, pgx.Tx) error, activate bool, n int, deploying map[string]bool) (bool, error) {
 	changed := false
 	if write != nil {
 		if err := write(ctx, tx); err != nil {
@@ -219,7 +243,7 @@ func applyFlow(ctx context.Context, tx pgx.Tx, name string, write func(context.C
 		changed = true
 	}
 	if activate {
-		r, err := flow.Activate(ctx, tx, name, n)
+		r, err := flow.Activate(ctx, tx, name, n, slices.Collect(maps.Keys(deploying))...)
 		if err != nil {
 			return false, err
 		}
@@ -253,7 +277,10 @@ func flowDefinition(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdap
 	} else {
 		var w []mdapi.DeployMessage
 		n = *d.ActiveVersionNumber
-		w, activate = activation(c, c.FullName, st, n)
+		w, activate, err = s.activation(ctx, c, c.FullName, st, n)
+		if err != nil {
+			return failure(c, err.Error())
+		}
 		ms = append(ms, w...)
 	}
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
@@ -270,7 +297,7 @@ func flowDefinition(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdap
 			}
 			changed = true
 		}
-		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n)
+		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n, s.deployingFlows)
 		return changed || ch, created, err
 	}}
 }

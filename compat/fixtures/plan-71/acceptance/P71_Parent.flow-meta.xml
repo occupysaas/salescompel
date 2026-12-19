@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <environments>Default</environments>
+    <interviewLabel>P71 Parent {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P71 Acceptance Parent</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordUpdates>
+        <name>Save_Subject</name><label>Save Subject</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>NextStep</field><value><elementReference>Call_Child.sentSubject</elementReference></value></inputAssignments>
+        <inputReference>$Record</inputReference>
+    </recordUpdates>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Call_Child</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P71 Mail</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+    <subflows>
+        <name>Call_Child</name><label>Call Child</label><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Save_Subject</targetReference></connector>
+        <flowName>P71_Child</flowName>
+        <inputAssignments><name>about</name><value><elementReference>$Record.Name</elementReference></value></inputAssignments>
+        <inputAssignments><name>address</name><value><stringValue>p71-subflow@example.com</stringValue></value></inputAssignments>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </subflows>
+</Flow>

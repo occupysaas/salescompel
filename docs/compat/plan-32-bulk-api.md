@@ -435,7 +435,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | D32-43 | Query job result errors | Results of an unfinished query job answer `400 INVALIDJOBSTATE`; a non-numeric `maxRecords` answers `400 INVALID_QUERY_VALUE`. A `Failed` query job with no pages answers `200` with an empty body | not observed |
 | D32-44 | Compound fields in query jobs | Written as a JSON cell. Salesforce refuses compound fields in Bulk query (G32-23) | SalesCompel choice |
 | D32-45 | Batch window | `DailyBulkApiBatches` uses the job's last-change time as its window, and deleted jobs stop counting. Since Plan 48 the same counts decide whether a new job is refused (D48-25) | SalesCompel choice |
-| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
+| D32-46 | Workers | `serve --bulk-workers=N` (default 2, `0` off) runs workers on their own database pool of 2N+2 connections. `salescompel bulk worker [--workers N]` uses the same `DATABASE_URL`, and the same `SALESCOMPEL_SMTP_*` variables for flows that send email. A lease lasts 2 minutes on the app clock, so clocks must be in sync across hosts. Each claim carries a random token that fences every write. A running job renews its lease every 40 seconds (a third of the lease) on a timer as well as between chunks. A job is reclaimed at most 10 times, then fails | SalesCompel choice |
 | D32-47 | Housekeeping | Aborts `Open` jobs after 24 hours and deletes finished jobs after 7 days, with no Deleted event | SalesCompel choice |
 
 ## Gaps
@@ -444,7 +444,7 @@ deleted and sits in the deleted-fields list for 15 days.
 | --- | --- | --- |
 | G32-01 | S3-compatible storage behind `bulkstore.Files` (maintainer follow-up) | a later plan |
 | G32-02 | The "Bulk Data Load Jobs" setup page in the web app | a later plan |
-| G32-03 | Assignment rules: an invalid `assignmentRuleId` is `400 INVALIDJOB` in Salesforce; SalesCompel accepts any value and ignores it | assignment rules in the product |
+| G32-03 | Assignment rules: an invalid `assignmentRuleId` is `400 INVALIDJOB` in Salesforce; SalesCompel accepts any value and ignores it. **Closed for Lead by [Plan 76](plan-76-lead-assignment-rules.md) (D76-10):** an ID that names no Lead rule of the tenant is now `400 INVALIDJOB` at job creation, and a valid one is applied to the rows of Lead `insert` and `upsert` jobs. Any non-blank `assignmentRuleId` on a job for another object is now refused with `400 INVALIDJOB` (D76-10). Other objects still have no assignment rules (G76-04) | done for Lead (Plan 76); Case rules with roadmap item 14 |
 | G32-04 | Narrowed by Plan 48: new jobs over the daily counts are refused (D48-25); what can still pass is G48-12 and G48-13 | see those rows |
 | G32-05 | An events publisher reading `sc_bulk.job_events` | an events plan |
 | G32-06 | Aborting a running job was not observed (jobs finished in seconds): the exact `numberRecords*`, the contents of the three result files and the time to reach `Aborted` are assumed | a job large enough to be caught `InProgress`; for example 200,000 rows |
@@ -503,9 +503,12 @@ deleted and sits in the deleted-fields list for 15 days.
 
 - **`serve --bulk-workers=N`** runs N Bulk API workers inside `salescompel
   serve` (default 2, `0` turns them off) on their own database pool of 2N+2
-  connections (D32-46).
+  connections (D32-46), plus up to 2 more once flows in their jobs send email.
 - **`salescompel bulk worker [--workers N]`** runs the same workers as a
-  separate process, using the same `DATABASE_URL`. Leases last 2 minutes on
+  separate process, using the same `DATABASE_URL`. For flows that send email
+  in its jobs, give it the same `SALESCOMPEL_SMTP_URL`,
+  `SALESCOMPEL_SMTP_PASSWORD` and `SALESCOMPEL_SMTP_ENVELOPE_FROM` as
+  `serve`; it prints whether email is on at its start. Leases last 2 minutes on
   the app clock, so keep host clocks in sync. A job is reclaimed at most 10
   times. Housekeeping aborts `Open` jobs after 24 hours and deletes finished
   jobs after 7 days (D32-47).
@@ -524,7 +527,7 @@ deleted and sits in the deleted-fields list for 15 days.
 ## Follow-ups
 
 S3-compatible storage behind `bulkstore.Files` (G32-01), a bulk jobs setup page
-(G32-02), assignment rules (G32-03), limit enforcement (done in Plan 48), and an events
+(G32-02), assignment rules (G32-03, done for Lead in Plan 76), limit enforcement (done in Plan 48), and an events
 publisher reading `sc_bulk.job_events` (G32-05).
 
 ## Test evidence

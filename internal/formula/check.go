@@ -2,6 +2,7 @@ package formula
 
 import (
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"salescompel/internal/metadata"
@@ -26,6 +27,10 @@ type frame struct {
 	tokens []token
 	ends   []int // character offsets immediately after each token
 	index  map[Pos]int
+
+	// multi is the one reference that may bind a multi-select picklist:
+	// INCLUDES's first argument, directly or through PRIORVALUE.
+	multi *Ref
 }
 
 func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem {
@@ -34,8 +39,11 @@ func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem 
 }
 func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checked, []Problem) {
 	c := checker{snap: snap, opts: opts, spans: map[string]bool{}}
-	if obj, err := snap.Object(object); err == nil {
-		object = obj.Name
+	c.out.flow = opts.Context == ContextFlow
+	if !c.out.flow {
+		if obj, err := snap.Object(object); err == nil {
+			object = obj.Name
+		}
 	}
 	root, size := c.source(object, nil, Definition{src, opts.Type, opts.Scale, opts.Blanks}, 0)
 	if c.problem != nil {
@@ -75,7 +83,7 @@ func (c *checker) source(object string, path []metadata.Field, d Definition, dep
 		return nil, 0
 	}
 	// Keep token positions for individual path components (including trivia between them).
-	l := lexer{d.Source, Pos{1, 1}}
+	l := lexer{rest: d.Source, pos: Pos{1, 1}, flow: c.out.flow}
 	offset := 0
 	for {
 		before := l.rest
@@ -91,7 +99,7 @@ func (c *checker) source(object string, path []metadata.Field, d Definition, dep
 		f.tokens = append(f.tokens, tok)
 		f.ends = append(f.ends, offset)
 	}
-	n, p := Parse(d.Source)
+	n, p := parse(d.Source, c.out.flow)
 	if len(p) > 0 {
 		c.problem = &p[0]
 		return nil, 0
@@ -133,8 +141,22 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 		t.typ = TBool
 	case *Null:
 		t.typ = TAny
+	case *mergeField:
+		f.bindParam(x, t)
 	case *Ref:
+		if f.out.flow {
+			f.fail(x.Pos(), CodeSyntax, "Flow reference %s requires merge syntax", strings.Join(x.Parts, "."))
+			return nil
+		}
 		f.bind(x, t, depth, pick)
+	case *Global:
+		if f.out.flow {
+			// A flow reads globals as merge fields ({!$User.Id}), which bind
+			// as flow parameters; a bare global has no bound user here.
+			f.fail(x.Pos(), CodeSyntax, "Flow reference $%s requires merge syntax", strings.Join(x.Parts, "."))
+			return nil
+		}
+		f.global(x, t, pick)
 	case *Call:
 		f.call(x, t, depth, pick)
 	case *Unary:
@@ -167,11 +189,25 @@ func (f *frame) visit(n Node, depth int, pick bool) *typedNode {
 }
 func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 	if isWriteFunction(x.Name) {
-		if f.opts.Context != ContextValidation || len(f.stack) != 0 {
+		if (f.opts.Context != ContextValidation && !(f.out.flow && f.opts.TriggeredFlow)) || len(f.stack) != 0 {
 			f.fail(x.Pos(), CodeFunctionContext, functionContextMessage, x.Name)
 			return
 		}
 		f.writeCall(x, t, depth, pickResult)
+		return
+	}
+	// An inlined formula field was saved, and is checked, as a formula field.
+	// A context refusal is final, never deferred to a later plan.
+	ctx := f.opts.Context
+	if len(f.stack) != 0 {
+		ctx = ContextField
+	}
+	if !availableIn(x.Name, ctx) {
+		f.fail(x.Pos(), CodeFunctionContext, "%s", contextMessage(x.Name, ctx))
+		return
+	}
+	if x.Name == "VLOOKUP" {
+		f.vlookup(x, t, depth)
 		return
 	}
 	entry, ok := functions[x.Name]
@@ -185,8 +221,12 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 	}
 	var args []Type
 	for i, a := range x.Args {
-		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL")
+		pick := i == 0 && (x.Name == "CASE" || x.Name == "TEXT" || x.Name == "ISPICKVAL" || x.Name == "INCLUDES")
+		if pick && x.Name == "INCLUDES" {
+			f.multi = multiArg(a)
+		}
 		child := f.visit(a, depth+1, pick)
+		f.multi = nil
 		if child == nil {
 			return
 		}
@@ -204,6 +244,9 @@ func (f *frame) call(x *Call, t *typedNode, depth int, pickResult bool) {
 			}
 		}
 		f.fail(pos, code, "%s", err)
+		return
+	}
+	if !f.literalArgs(x, t) {
 		return
 	}
 	t.typ = typ

@@ -267,7 +267,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	}
 	sp, err := s.tx.Begin(ctx)
 	if err != nil {
-		return 0, nil, errStorage
+		return 0, nil, storageFailure(err)
 	}
 	inner := *s
 	inner.tx = sp
@@ -294,9 +294,9 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 		}
 		if err != nil {
 			if rb := sp.Rollback(ctx); rb != nil {
-				return 0, nil, errStorage
+				return 0, nil, storageFailure(errors.Join(err, rb))
 			}
-			if isLimit(err) && !nested {
+			if !errors.Is(err, errStorage) && isLimit(err) && !nested {
 				for j, it := range items {
 					results[j] = itemFailure(unitAPI(err), it.id)
 				}
@@ -335,7 +335,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 		case isLimit(err):
 			if nested {
 				if rb := sp.Rollback(ctx); rb != nil {
-					return 0, nil, errStorage
+					return 0, nil, storageFailure(errors.Join(err, rb))
 				}
 				return 0, nil, err
 			}
@@ -351,7 +351,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 	}
 	if failed {
 		if err := sp.Rollback(ctx); err != nil {
-			return 0, nil, errStorage
+			return 0, nil, storageFailure(err)
 		}
 		for i, it := range items {
 			if refused[i] {
@@ -369,7 +369,7 @@ func (s *Store) collectionsWrite(ctx context.Context, p Principal, kind routeKin
 		return 200, results, nil
 	}
 	if err := sp.Commit(ctx); err != nil {
-		return 0, nil, errStorage
+		return 0, nil, storageFailure(err)
 	}
 	return 200, results, nil
 }
@@ -380,7 +380,7 @@ func (s *Store) itemInSavepoint(ctx context.Context, p Principal, kind routeKind
 	}
 	sp, err := s.tx.Begin(ctx)
 	if err != nil {
-		return nil, nil, errStorage
+		return nil, nil, storageFailure(err)
 	}
 	inner := *s
 	inner.tx = sp
@@ -388,12 +388,12 @@ func (s *Store) itemInSavepoint(ctx context.Context, p Principal, kind routeKind
 	if runErr != nil {
 		api, storage := itemError(ctx, runErr)
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
-			return nil, nil, errStorage
+			return nil, nil, storageFailure(errors.Join(runErr, rbErr))
 		}
 		return nil, api, storage
 	}
 	if err := sp.Commit(ctx); err != nil {
-		return nil, nil, errStorage
+		return nil, nil, storageFailure(err)
 	}
 	return res, nil, nil
 }

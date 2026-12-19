@@ -26,6 +26,7 @@ type Snapshot struct {
 	// flows holds what validate knows of each flow (lower-case name), and
 	// flowDefinitions the flows whose definition this deploy carries.
 	flows           map[string]*flowState
+	deployingFlows  map[string]bool
 	flowDefinitions map[string]bool
 	// computed holds the bundle's formula and Summary fields, keyed by lower
 	// case "object.field", so a roll-up's check does not depend on order.
@@ -67,6 +68,7 @@ func init() {
 	RegisterApplier("RecordType", validator(recordType))
 	RegisterApplier("Flow", validator(flowVersion))
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
+	RegisterApplier("AssignmentRules", validator(assignmentRules))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}

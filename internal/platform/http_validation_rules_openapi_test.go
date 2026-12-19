@@ -34,7 +34,7 @@ func TestOpenAPIDescribesRules(t *testing.T) {
 	}
 	a := f.readFixture
 	exchange(a, "POST", "", ruleBody, 201)
-	exchange(a, "POST", "", `{"object":"Account","name":"Later","formula":"$User.Id <> null","errorMessage":"m"}`, 201)
+	exchange(a, "POST", "", `{"object":"Account","name":"Later","formula":"$Label.Later <> null","errorMessage":"m"}`, 201)
 	exchange(a, "POST", "", `{"object":"Account","name":"Bad","formula":"Name =","errorMessage":"m"}`, 400)
 	exchange(a, "POST", "", ruleBody, 400)
 	exchange(a, "GET", "?object=Account", "", 200)

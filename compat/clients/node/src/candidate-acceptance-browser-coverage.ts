@@ -19,6 +19,8 @@ export const connectedBrowserCoverage = [
   "record type journey en_US",
   "record type journey iw",
   "flows page journey en_US",
+  "failed flow interviews journey en_US",
+  "assignment rules journey en_US",
   ...["en_US", "fr", "de", "pt_BR", "iw"].map(
     (locale) => `recycle-bin journey ${locale}`,
   ),
@@ -59,6 +61,7 @@ export const connectedBrowserCoverage = [
 export const previewBrowserCoverage = [
   "record sections, related links, dialog focus trap, cancellation, deletion and shared 404",
   "layout forms, field errors and focus, dirty navigation including reuse, cancel, save and beforeunload",
+  "default-value formulas pre-fill a new record, a cleared value saves null and edit never asks for them",
   ...["light", "dark"].flatMap((theme) =>
     ["en_US", "iw"].flatMap((language) =>
       [

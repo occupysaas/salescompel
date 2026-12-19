@@ -8,6 +8,11 @@ import (
 )
 
 func (f *frame) bind(x *Ref, t *typedNode, depth int, pick bool) {
+	if f.opts.Context == ContextDefault {
+		// The record does not exist yet when its defaults are computed.
+		f.fail(x.Pos(), CodeFieldInDefault, "Default values can't reference fields of the record")
+		return
+	}
 	object := f.object
 	path := append([]metadata.Field(nil), f.path...)
 	start := f.index[x.Pos()]
@@ -63,6 +68,11 @@ func (f *frame) bind(x *Ref, t *typedNode, depth int, pick bool) {
 		return
 	}
 	typ, ok := fieldTypes[field.Kind()]
+	if !ok && field.Kind() == fieldtype.MultiselectPicklist && f.multi == x {
+		// A multi-select picklist is read only as INCLUDES's first argument,
+		// directly or through PRIORVALUE; it is a picklist there.
+		typ, ok = TPicklist, true
+	}
 	if !ok {
 		f.fail(pos, CodeUnsupportedFieldType, "Field type %s is not supported yet", field.Kind())
 		return

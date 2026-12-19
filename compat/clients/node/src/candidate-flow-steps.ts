@@ -1,5 +1,6 @@
-// Plan 66 acceptance: flows are stored and versioned but never run, registered
-// as flows/<name> in the oauth group after the roll-up step. Design:
+// Plan 66 acceptance: flows are stored and versioned (flows/run-autolaunched,
+// in candidate-flow-run-steps.ts, runs one: Plan 67), registered as
+// flows/<name> in the oauth group after the roll-up step. Design:
 // docs/superpowers/specs/2026-12-14-plan-66-flow-storage-activation-design.md
 // ("Deploy", "Retrieve", "SOQL: FlowDefinitionView and FlowVersionView").
 // Everything runs against the candidate, never Salesforce.
@@ -20,12 +21,23 @@ import {
   walk,
 } from "./candidate-metadata-support.ts";
 import { deployZip, packageXml, type Members } from "./metadata-zip.ts";
+import { flowBeforeSave } from "./candidate-before-save-steps.ts";
+import { flowAfterSave } from "./candidate-after-save-steps.ts";
+import { flowScheduledPath } from "./candidate-scheduled-steps.ts";
+import { flowFailureLog, flowSubflowEmail } from "./candidate-subflow-steps.ts";
+import { flowRunAutolaunched } from "./candidate-flow-run-steps.ts";
 import { ROOT } from "./versions.ts";
 
 export const flowSteps = [
   "flows/versions-roundtrip",
   "flows/active-warning",
   "flows/views",
+  "flows/run-autolaunched",
+  "flows/before-save",
+  "flows/after-save",
+  "flows/scheduled-path",
+  "flows/subflow-email",
+  "flows/failure-log",
 ];
 
 export const FLOW_FIXTURES = join(ROOT, "compat/fixtures/plan-66");
@@ -171,6 +183,12 @@ export function checkActiveWarning(result: Row, name: string) {
   const problem = String(warnings[0]!.problem);
   const text = `Version 1 of flow ${name} stays inactive.`;
   assert.ok(problem.includes(text), "the Warning: " + problem);
+  // The fixture's screen can't run (Plan 67 runs autolaunched flows), and the
+  // Warning names it.
+  assert.ok(
+    problem.includes("screens Welcome"),
+    "names the screen: " + problem,
+  );
 }
 
 /** The flow is stored and nothing runs. */
@@ -326,4 +344,10 @@ export async function flowFlows(c: GateContext, o: Options) {
     await flowViews(conn, names.roundtrip, python);
     o.passed("views", "flows");
   }, wipe);
+  await flowRunAutolaunched(c, o);
+  await flowBeforeSave(c, o);
+  await flowAfterSave(c, o);
+  await flowScheduledPath(c, o);
+  await flowSubflowEmail(c, o);
+  await flowFailureLog(c, o);
 }

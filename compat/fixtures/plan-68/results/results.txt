@@ -1,0 +1,69 @@
+recordCreates: Failed | X (Create Records) - A flow can’t include Create Records elements when TriggerType is set to Record—Run Before Save.
+recordDeletes: Failed | X (Delete Records) - A flow can’t include Delete Records elements when TriggerType is set to Record—Run Before Save.
+recordUpdatesRecord: Failed | X (Update Records) - Because this is a Fast Field Updates flow, you must update at least 1 field on Triggering Opportunity.
+recordUpdatesFilter: Failed | X (Update Records) - Because this is a Fast Field Updates flow, this element can update only Triggering Account. Remove the “X” Update Records element, or update the reference to "null" with Triggering Account.
+actionCalls: Failed | X (Action) - A flow can’t include Action elements when TriggerType is set to Record—Run Before Save.
+subflows: Failed | X (Subflow) - A flow can’t include Subflow elements when TriggerType is set to Record—Run Before Save.
+screens: Failed | X (Screen) - A flow can’t include Screen elements when TriggerType is set to Record—Run Before Save.
+customErrors: Succeeded | 
+loops: Succeeded | 
+assignPrior: Failed | X (Assignment) - You can’t assign values to this read-only variable: $Record__Prior.
+assignReadOnly: Succeeded | 
+assignId: Succeeded | 
+assignUnknown: Succeeded | 
+assignRecordWhole: Succeeded | 
+scheduledPaths: Failed | Flows with the trigger type RecordBeforeSave can't have scheduled paths.
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "P68 custom error",    "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION",    "fields": []  }]
+
+v5
+HTTP/1.1 204
+
+HTTP/1.1 201{  "id": "006i8000003dSV5AAM",  "success": true,  "errors": []}
+
+v6
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "Invalid target field for field update.",    "errorCode": "INVALID_FIELD_FOR_INSERT_UPDATE",    "fields": [      "ExpectedRevenue"    ]  }]
+
+v7
+HTTP/1.1 204
+
+HTTP/1.1 400[  {    "message": "Invalid target field for field update.",    "errorCode": "INVALID_FIELD_FOR_INSERT_UPDATE",    "fields": [      "Id"    ]  }]
+
+v8
+HTTP/1.1 400[  {    "message": "X (Assignment) - The element has an invalid reference to \"$Record.NoSuch__c\".",    "errorCode": "FLOW_EXCEPTION",    "fields": [],    "extendedErrorDetails": [      {        "elementName": "$Record.NoSuch__c",        "erroneousElementApiName": "X",        "erroneousElementType": "Assignment",        "erroneousFields": null,        "extendedErrorCode": "ELEMENT_INV
+
+HTTP/1.1 201{  "id": "006i8000003da0HAAQ",  "success": true,  "errors": []}
+
+v8
+HTTP/1.1 204
+
+HTTP/1.1 201{  "id": "006i8000003da3VAAQ",  "success": true,  "errors": []}
+
+v9
+HTTP/1.1 204
+
+  "Description": "via-update",
+  "P68Tag__c": "ABC",

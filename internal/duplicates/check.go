@@ -105,13 +105,16 @@ const (
 // its Result when a rule blocks the save or its alert was not accepted.
 func (s *Set) Check(ctx context.Context, env Env, object, op, id string, row Row) error {
 	opts := options(ctx)
+	accepted := false
 	for _, rule := range s.For(object) {
 		act := rule.OnInsert
 		if op != "create" {
 			act = rule.OnUpdate
 		}
-		if !act.Block && !act.Alert {
-			continue // only the report, which is not built
+		if !act.Block && (!act.Alert || accepted) {
+			// Only the report, which is not built; or an alert after one
+			// the caller already accepted for this record.
+			continue
 		}
 		result := Result{AllowSave: !act.Block, DuplicateRule: rule.Name, EntityType: rule.Object, ErrorMessage: rule.AlertText, MatchResults: []MatchResult{}}
 		if result.ErrorMessage == "" {
@@ -140,7 +143,11 @@ func (s *Set) Check(ctx context.Context, env Env, object, op, id string, row Row
 			continue
 		}
 		if !act.Block && opts.AllowSave {
-			return nil // the alert was accepted; later rules skip a matched record
+			// The alert was accepted. Later alerts skip the record, but a
+			// rule that blocks is still checked: accepting an alert must
+			// not be a way past a block.
+			accepted = true
+			continue
 		}
 		return &contract.APIError{Status: 400, Code: Code, Message: result.ErrorMessage, DuplicateResult: result}
 	}
@@ -169,7 +176,8 @@ func (s *Set) find(ctx context.Context, env Env, rule DuplicateRule, link RuleMa
 		items[i] = item
 		items[i].Field = name
 	}
-	in := input{ctx: ctx, env: env, source: source, row: row, values: make([]string, len(items))}
+	system := rule.BypassSharing && !opts.RunAsCurrentUser
+	in := input{ctx: ctx, env: env, source: source, row: row, system: system, values: make([]string, len(items))}
 	changed := op == "create"
 	for i, item := range matching.Items {
 		field := item.Field
@@ -214,7 +222,6 @@ func (s *Set) find(ctx context.Context, env Env, rule DuplicateRule, link RuleMa
 	for _, item := range matching.Items {
 		add(item.Field)
 	}
-	system := rule.BypassSharing && !opts.RunAsCurrentUser
 	records, err := env.Query(ctx, system, fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT %d", strings.Join(fields, ", "), target.Name, where, candidateLimit))
 	if err != nil {
 		var api *contract.APIError
@@ -236,9 +243,12 @@ func (s *Set) find(ctx context.Context, env Env, rule DuplicateRule, link RuleMa
 			continue
 		}
 		view := map[string]any{"attributes": record["attributes"], "Id": record["Id"]}
-		if opts.IncludeRecordDetails && !system {
-			// Details only of what the saving user may read: a search
-			// without sharing names the record and nothing else.
+		if system {
+			// A search without sharing names the record and nothing else:
+			// no field values and no field-by-field comparison of a record
+			// the saving user may not be able to read.
+			diffs = []FieldDiff{}
+		} else if opts.IncludeRecordDetails {
 			view = record
 		}
 		out = append(out, MatchRecord{AdditionalInformation: []any{}, FieldDiffs: diffs, MatchConfidence: confidence, Record: view})
@@ -352,6 +362,7 @@ type input struct {
 	env    Env
 	source metadata.Object
 	row    Row
+	system bool // read parents without sharing, as the rule's search does
 	values []string
 }
 
@@ -372,7 +383,11 @@ func (in *input) value(field string) (string, bool, error) {
 		if id == "" {
 			return "", moved, nil
 		}
-		records, err := in.env.Query(in.ctx, true, fmt.Sprintf("SELECT %s FROM %s WHERE Id = '%s'", rest, f.ReferenceTo[0], quote(id)))
+		records, err := in.env.Query(in.ctx, in.system, fmt.Sprintf("SELECT %s FROM %s WHERE Id = '%s'", rest, f.ReferenceTo[0], quote(id)))
+		var api *contract.APIError
+		if !in.system && errors.As(err, &api) && slices.Contains(accessCodes, api.Code) {
+			return "", moved, nil // a parent the user can't read compares as blank
+		}
 		if err != nil || len(records) == 0 {
 			return "", moved, err
 		}

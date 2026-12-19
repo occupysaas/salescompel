@@ -91,6 +91,14 @@ func deployLayout(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.
 			b.Related = append(b.Related, v)
 		}
 	}
+	// The assignment rule checkbox (D76-12). Either flag alone counts: an
+	// absent one is false, so a default without the show flag is a hidden box
+	// that still runs the rule on every save from the app.
+	show, def := c.Node.Child("showRunAssignmentRulesCheckbox"), c.Node.Child("runAssignmentRulesDefault")
+	if show != nil || def != nil {
+		b.AssignmentCheckbox = &layout.AssignmentCheckbox{Show: show != nil && strings.TrimSpace(show.Text) == "true",
+			Default: def != nil && strings.TrimSpace(def.Text) == "true"}
+	}
 	if err := layout.Validate(s.Snapshot, obj, b); err != nil {
 		return failure(c, err.Error())
 	}

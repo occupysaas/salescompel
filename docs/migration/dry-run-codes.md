@@ -172,6 +172,8 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 **After a load:** The flow is stored but never starts. Whatever it automated no longer happens. This is a blocker. For a flow, the message names up to three parts that SalesCompel can't run yet (the flow's type, or an element and its name) and counts the rest. Setup → Flows lists them all.
 
+This also covers the flows that a subflow calls: the calling flow is reported when one of them is missing, calls itself, or can't be called because it has a trigger or screens. The import's version of a called flow counts before the one already stored.
+
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
 ## flow-stored
@@ -188,6 +190,8 @@ For a flow, the message names its first parts that SalesCompel can't run yet, as
 
 The metadata holds a workflow rule, approval process, assignment rule, auto-response rule, escalation rule or workflow file with an active entry.
 
+An active Lead assignment rule that SalesCompel can run is applied instead; when it can't run, the message names its first reasons and counts the rest.
+
 **After a load:** It is stored but never fires. This is a blocker.
 
 **To remove it:** Replace it with manual steps, or accept the loss. Deactivating it in the source org turns this into `automation-stored`.
@@ -199,6 +203,22 @@ The same kinds of automation, with no active entry.
 **After a load:** Stored, never fires, and would not have fired anyway. This is a warning.
 
 **To remove it:** Nothing is needed.
+
+## assignment-users-missing
+
+The metadata holds an active Lead assignment rule that SalesCompel can run, but the deploy check against the target refused it only because of its user assignees: a user the target doesn't have, or one who is inactive or can't read leads there.
+
+**After a load:** The rule is stored inactive, because the load creates users after the metadata. New leads keep the owner they are created with until the rule is activated. This is a warning.
+
+**To remove it:** After the users are loaded, make sure each assignee is active and can read leads, then activate the rule in Setup → Assignment rules.
+
+## assignment-email-not-sent
+
+The metadata holds an active Lead assignment rule whose entry names an email template.
+
+**After a load:** The template name is stored and comes back on retrieve, but SalesCompel sends no email when the rule assigns a record. This is a warning.
+
+**To remove it:** Tell the new owners another way, or remove the template from the entry.
 
 ## validation-rule-unsupported
 

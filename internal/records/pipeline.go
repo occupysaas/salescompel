@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"maps"
 	"slices"
 )
 
@@ -90,13 +91,18 @@ func stagesMask(stages ...Stage) stageMask {
 }
 
 var (
-	maskFull           = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
-	maskWorkflowResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
-	maskMasterSave     = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
+	maskFull             = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
+	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
+	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
+	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
 	// System and setup writes calculate roll-ups, as insertRecord and
 	// updateRecord did before the save stages.
 	maskRecord = stagesMask(StagePrepare, StageValidate, StageSave, StageRollups)
 	maskHooked = stagesMask(StagePrepare, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups)
+
+	// The owner change of an assignment rule (D76-08): update triggers and
+	// hooks run again, then sharing, which drops manual shares on a transfer.
+	maskAssignmentResave = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageSharing)
 )
 
 type saveState struct {
@@ -105,11 +111,15 @@ type saveState struct {
 	op, object, id                      string
 	o                                   Object
 	caller, data, extra, before, hidden map[string]any
+	slotUserFields                      map[string]any
+	automationFields                    map[string]bool
 	supplied, slotOld                   map[string]any
 	hook                                Hook
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
+	resave                              bool // the owner resave of an assignment rule
+	formulaDefaulted                    bool // createDefaults evaluated the default formulas
 	rollup                              *rollupWrite
 	transfer                            func() error
 	ctx                                 context.Context // may carry a blob removed from data in access
@@ -193,6 +203,10 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		if err = s.duplicateRules(ctx); err == nil {
 			err = s.runSlots(ctx, st)
 		}
+	case StageAssignmentRules:
+		if err = s.assign(ctx); err == nil {
+			err = s.runSlots(ctx, st)
+		}
 	default:
 		err = s.runSlots(ctx, st)
 	}
@@ -204,12 +218,24 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 	if unit(s.ctx) == nil {
 		s.ctx = BeginUnit(s.ctx)
 	}
+	// D65-07 counts entries at after-triggers. Freeze the mask before any
+	// stage runs so an earlier entry also suppresses before-save flows.
+	u := unit(s.ctx)
+	if s.op == "update" && len(u.entries) > 0 {
+		if id, err := normalizeID(s.p, s.object, s.id); err == nil && u.entries[id] > 0 {
+			s.mask = maps.Clone(s.mask)
+			for st := range recursiveSaveSkipped {
+				delete(s.mask, st)
+			}
+		}
+	}
 	for i, st := range stages {
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
 		}
-		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") {
-			unit(s.ctx).entered(s.id)
+		// The owner resave is part of the save that entered (D76-08).
+		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") && !s.resave {
+			u.entered(s.id)
 		}
 		if observe := observer(); observe != nil {
 			observe(s.ctx, st, s)

@@ -53,12 +53,12 @@ func (s *saveState) prepare(ctx context.Context) error {
 	if !s.hasHook() {
 		return s.prepareRecord(ctx)
 	}
-	return s.prepareHook()
+	return s.prepareHook(ctx)
 }
 
 // Canonicalize the values passed to Before. A workflow resave skips the
 // initial field validation and validates the merged values in validate.
-func (s *saveState) prepareHook() error {
+func (s *saveState) prepareHook(ctx context.Context) error {
 	var err error
 	s.o, err = s.p.Catalog.Object(s.object)
 	if err != nil {
@@ -76,7 +76,9 @@ func (s *saveState) prepareHook() error {
 		return err
 	}
 	if s.op == "create" {
-		s.hidden = defaultsFor(s.p, s.o, s.data)
+		if err = s.createDefaults(ctx); err != nil {
+			return err
+		}
 		defaultCurrency(s.p, s.o, s.data)
 	}
 	if s.mask[StagePrepare] {
@@ -99,7 +101,7 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 	}
 	// A workflow resave can enter here with caller values and no prepare stage.
 	if !s.mask[StagePrepare] {
-		if err := s.prepareHook(); err != nil {
+		if err := s.prepareHook(ctx); err != nil {
 			return err
 		}
 	}
@@ -134,8 +136,34 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 	return nil
 }
 
+// createDefaults applies the defaults of a create to s.data and keeps those
+// of fields p can't read in s.hidden. Default formulas are evaluated once per
+// save, before the first defaults: a later pass (a hooked create, or a slot
+// that changed a value) must not evaluate them again, since a field a Before
+// hook or a slot set or removed is no longer as the caller sent it.
+func (s *saveState) createDefaults(ctx context.Context) error {
+	given := maps.Clone(s.data) // the fields so far, before any default
+	if !s.formulaDefaulted {
+		s.formulaDefaulted = true
+		if err := formulaDefaults(ctx, s.db, s.p, s.o, s.data); err != nil {
+			return err
+		}
+	}
+	s.hidden = defaultsFor(s.p, s.o, s.data, given)
+	return nil
+}
+
+// writeFields exposes automation-supplied values to field validation and storage.
+func (s *saveState) writeFields() Principal {
+	p := s.p
+	if len(s.automationFields) != 0 {
+		p.Perms = p.Perms.WithFieldRead(s.object, s.automationFields)
+	}
+	return p
+}
+
 func (s *saveState) prepareRecord(ctx context.Context) error {
-	db, p, object := s.db, s.p, s.object
+	db, p, object := s.db, s.writeFields(), s.object
 	create := s.op == "create"
 	var err error
 	if !create {
@@ -159,7 +187,9 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 		if s.o, err = p.Catalog.Object(object); err != nil {
 			return err
 		}
-		s.hidden = defaultsFor(p, s.o, s.data)
+		if err = s.createDefaults(ctx); err != nil {
+			return err
+		}
 		if s.extra, err = createCurrency(ctx, db, p, s.o, s.data, s.extra); err != nil {
 			return err
 		}
@@ -194,6 +224,11 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 // the record ID and columns and running the update precondition here keeps them
 // ahead of the rule check, as required by the existing write order (D30-23, D62-16).
 func (s *saveState) validate(ctx context.Context) error {
+	if len(s.slotUserFields) > 0 {
+		if err := fieldWriteAccess(s.p, s.o, s.slotUserFields); err != nil {
+			return err
+		}
+	}
 	if s.slotChanged || s.hasHook() || !s.mask[StagePrepare] {
 		if err := s.prepareRecord(ctx); err != nil {
 			return err
@@ -202,13 +237,15 @@ func (s *saveState) validate(ctx context.Context) error {
 	db, p, o := s.db, s.p, s.o
 	create := s.op == "create"
 	var err error
-	if create {
-		s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
-	} else {
-		s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
-	}
-	if err != nil {
-		return err
+	if s.mask[StageRollups] {
+		if create {
+			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
+		} else {
+			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	if metadata.Recyclable(o) {
 		user, err := auditUser(ctx, db, p)
@@ -234,7 +271,7 @@ func (s *saveState) validate(ctx context.Context) error {
 			}
 		}
 	}
-	if s.cols, s.values, s.casts, err = columns(p, s.object, s.data); err != nil {
+	if s.cols, s.values, s.casts, err = columns(s.writeFields(), s.object, s.data); err != nil {
 		return err
 	}
 	// D30-23: after field validation, before validation rules and the write.

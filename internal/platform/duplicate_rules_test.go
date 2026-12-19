@@ -168,7 +168,7 @@ func textRule(insert, update, security string) string {
 // when it changes a field of the matching rule, and every API reports it.
 func TestDeployedDuplicateRuleBlocks(t *testing.T) {
 	f := newReadFixture(t) // the fixture account has Compat_Text__c "secret" and no phone
-	f.deployRules(map[string]string{"matchingRules/Account.matchingRule": textMatching, "duplicateRules/Account.Text.duplicateRule": textRule("Block", "Block", "BypassSharingRules")})
+	f.deployRules(map[string]string{"matchingRules/Account.matchingRule": textMatching, "duplicateRules/Account.Text.duplicateRule": textRule("Block", "Block", "EnforceSharingRules")})
 
 	code, out := f.call("POST", "sobjects/Account", `{"Name":"Copy","Compat_Text__c":"SECRET"}`, allowSave)
 	result := duplicate(t, code, out)
@@ -288,6 +288,19 @@ func TestDuplicateRuleDetailsAndSpelling(t *testing.T) {
 	record := duplicate(t, code, out)["matchResults"].([]any)[0].(map[string]any)["matchRecords"].([]any)[0].(map[string]any)["record"].(map[string]any)
 	if record["Id"] != f.account || len(record) != 2 {
 		t.Fatal(record)
+	}
+	if diffs := duplicate(t, code, out)["matchResults"].([]any)[0].(map[string]any)["matchRecords"].([]any)[0].(map[string]any)["fieldDiffs"].([]any); len(diffs) != 0 {
+		t.Fatal(diffs)
+	}
+	// Accepting an alert is no way past a later rule that blocks.
+	f.saved("Account", `{"Name":"Orange Sporting","BillingPostalCode":"94105","Compat_Text__c":"other"}`, nil)
+	code, out = f.call("POST", "sobjects/Account", `{"Name":"Orange Sporting","BillingPostalCode":"94105","Compat_Text__c":"mine"}`, nil)
+	if alert := duplicate(t, code, out); alert["duplicateRule"] != "Standard_Account_Duplicate_Rule" {
+		t.Fatal(alert)
+	}
+	code, out = f.call("POST", "sobjects/Account", `{"Name":"Orange Sporting","BillingPostalCode":"94105","Compat_Text__c":"secret"}`, allowSave)
+	if blocked := duplicate(t, code, out); blocked["duplicateRule"] != "Text" || blocked["allowSave"] != false {
+		t.Fatal(blocked)
 	}
 	twin := f.saved("Account", `{"Name":"Twin","BillingCity":"Zürich","BillingPostalCode":"E1 6AN"}`, nil)
 	// The same text finds its twin even where the comparison drops an accent

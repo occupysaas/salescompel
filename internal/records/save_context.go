@@ -11,6 +11,7 @@ type SaveMode int
 const (
 	ModeUser SaveMode = iota
 	ModeSystem
+	ModeSystemWithSharing
 )
 
 const (
@@ -34,7 +35,14 @@ func (e *LimitError) APIError() *APIError {
 
 type saveContextKey struct{}
 
+type chargeKey struct {
+	depth int
+	key   string
+}
+
 type saveContext struct {
+	flowDefinitions flowDefinitionCache
+	charged         map[chargeKey]bool
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
 	sharedLimits     bool
@@ -96,11 +104,13 @@ func (u *saveContext) countQueryRows(rows int) error {
 	return nil
 }
 
-func (u *saveContext) countDML(rows int) error {
+func (u *saveContext) countDML(rows int) error { return u.countDMLStatements(1, rows) }
+
+func (u *saveContext) countDMLStatements(statements, rows int) error {
 	if u.limit != nil {
 		return u.limit
 	}
-	u.dmlStatements++
+	u.dmlStatements += statements
 	u.dmlRows += rows
 	if u.dmlStatements > maxDMLStatements {
 		return u.failLimit(fmt.Sprintf("Too many DML statements: %d", u.dmlStatements))
@@ -132,12 +142,14 @@ func (u *saveContext) failLimit(msg string) error {
 }
 
 func (u *saveContext) resetChunk() {
+	clear(u.charged)
 	u.row = 0
 	u.savingRows = nil
 	u.masters = nil
 	if u.sharedLimits {
 		return
 	}
+	clear(u.entries)
 	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0

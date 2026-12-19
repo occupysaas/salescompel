@@ -24,7 +24,8 @@ import (
 type serveFlags struct {
 	addr, publicURL, assets, cert, key string
 	accessTTL                          time.Duration
-	bulkWorkers                        int
+	bulkWorkers, schedulerWorkers      int
+	mailWorkers                        int
 	authRate, authBurst                int
 	authLimiter                        *ratelimit.Limiter // nil when authRate is 0
 	trustedProxies                     []netip.Prefix
@@ -116,6 +117,8 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.StringVar(&f.cert, "tls-cert", "", "TLS certificate")
 	fs.StringVar(&f.key, "tls-key", "", "TLS private key")
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
+	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) with at least one connection per worker")
+	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with at least one connection per worker. A message is sent at once, with up to four retries after 1, 5, 15 and 40 minutes")
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
 	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")
@@ -137,15 +140,20 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	if f.userLimiter, e = newThrottle("user", f.userRate, f.userBurst, time.Second); e != nil {
 		return f, e
 	}
+	if f.schedulerWorkers < 0 {
+		return f, errors.New("scheduler-workers must not be negative")
+	}
+	if f.mailWorkers < 0 {
+		return f, errors.New("mail-workers must not be negative")
+	}
 	if f.bulkWorkers < 0 {
 		return f, errors.New("bulk-workers must not be negative")
 	}
 	return f, nil
 }
 
-// serve runs the HTTP server on s and, unless --bulk-workers=0, a Bulk API
-// worker pool on a second records pool opened from the same DATABASE_URL.
-func serve(s *platform.Store, args []string, out io.Writer) error {
+// serve runs HTTP requests, Bulk API workers and scheduled flows on separate pools.
+func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	f, err := parseServeFlags(args)
 	if err != nil {
 		return err
@@ -181,25 +189,57 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 		return err
 	}
 	opts := f.options(resolvedURL)
+	s.SetMailer(mailer)
 	opts.Mailer = mailer
 	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, opts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
-	// The worker pool stops with the server: a stop lets each worker's
-	// current chunk commit, then the pool returns.
+	// Join every started pool, including when opening the next pool fails.
 	workers, stopWorkers := context.WithCancel(done)
-	defer stopWorkers()
-	pool := make(chan error, 1)
+
+	pool := make(chan error, 3)
+	var workerCount int
+	defer func() {
+		stopWorkers()
+		for range workerCount {
+			serveErr = errors.Join(serveErr, <-pool)
+		}
+	}()
 	if f.bulkWorkers > 0 {
-		// The workers get their own pool, so jobs never starve requests.
 		ws, err := platform.OpenBulkWorker(done, os.Getenv("DATABASE_URL"), f.bulkWorkers)
 		if err != nil {
 			return err
 		}
+		ws.SetMailer(mailer)
+		workerCount++
 		go func() {
-			defer ws.Close() // after every worker has returned
-			pool <- ws.RunBulkWorkers(workers, f.bulkWorkers)
+			err := ws.RunBulkWorkers(workers, f.bulkWorkers)
+			ws.Close()
+			pool <- err
 		}()
-	} else {
-		pool <- nil
+	}
+	if f.schedulerWorkers > 0 {
+		ws, err := platform.OpenSchedulerWorker(done, os.Getenv("DATABASE_URL"), f.schedulerWorkers)
+		if err != nil {
+			return err
+		}
+		ws.SetMailer(mailer)
+		workerCount++
+		go func() {
+			err := ws.RunSchedulerWorkers(workers, f.schedulerWorkers)
+			ws.Close()
+			pool <- err
+		}()
+	}
+	if f.mailWorkers > 0 && mailer.Enabled() {
+		ws, err := platform.OpenMailWorker(done, os.Getenv("DATABASE_URL"), f.mailWorkers, mailer)
+		if err != nil {
+			return err
+		}
+		workerCount++
+		go func() {
+			err := ws.RunMailWorkers(workers, f.mailWorkers)
+			ws.Close()
+			pool <- err
+		}()
 	}
 	errCh := make(chan error, 1)
 	go func() {
@@ -224,6 +264,5 @@ func serve(s *platform.Store, args []string, out io.Writer) error {
 		defer c()
 		err = server.Shutdown(shutdownCtx)
 	}
-	stopWorkers()
-	return errors.Join(err, <-pool)
+	return err
 }

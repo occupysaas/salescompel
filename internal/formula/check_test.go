@@ -94,7 +94,7 @@ func TestPicklistRestricted(t *testing.T) {
 func TestUnsupportedAndCurrency(t *testing.T) {
 	s := probeSnapshot()
 	s.MultiCurrency = true
-	for src, code := range map[string]string{"Multi__c": "unsupported-field-type", "REGEX()": "unsupported-function", "VLOOKUP()": "unsupported-function", "1 + $User.X": "unsupported-function", "Account__r.Cur_Parent__c": "currency-cross-object", "Cur__c": ""} {
+	for src, code := range map[string]string{"Multi__c": "unsupported-field-type", "REGEX()": "function-context", "VLOOKUP()": "function-context", "1 + $Label.X": "unsupported-function", "Account__r.Cur_Parent__c": "currency-cross-object", "Cur__c": ""} {
 		p := Check(s, "Probe__c", src, Options{Type: TAny})
 		if code == "" && len(p) == 0 {
 			continue
@@ -219,7 +219,7 @@ func TestProblemSource(t *testing.T) {
 		pos       Pos
 	}{
 		{"1 + ) + $User.X", CodeSyntax, Pos{1, 5}},
-		{"1 +\n $User.X", CodeUnsupportedFunction, Pos{2, 2}},
+		{"1 +\n $Label.X", CodeUnsupportedFunction, Pos{2, 2}},
 		{"1 +\n Missing", CodeUnknownField, Pos{2, 2}},
 	} {
 		defs := map[string]string{"F": "G", "G": tc.src}

@@ -19,18 +19,27 @@ type Automation struct {
 type automationCallerKey struct{}
 
 func (a *Automation) caller(mode SaveMode) (Principal, error) {
-	p := a.principal
 	switch mode {
 	case ModeUser:
+		return a.principal, nil
+	case ModeSystemWithSharing:
+		p := a.principal
+		p.Perms = p.Perms.WithRecordPermissions()
 		return p, nil
 	case ModeSystem:
-		sys := p.Perms.System()
-		sys.ModifyAllData = true
-		p.Perms = policy.Union(policy.PermissionSet{System: sys})
-	default:
-		return Principal{}, fmt.Errorf("unknown save mode %d", mode)
+		return systemPrincipal(a.principal), nil
 	}
-	return p, nil
+	return Principal{}, fmt.Errorf("unknown save mode %d", mode)
+}
+
+// systemPrincipal is p as a system-mode save runs: the same user, with
+// Modify All Data added. Automation in system mode and the owner resave of an
+// assignment rule use it.
+func systemPrincipal(p Principal) Principal {
+	sys := p.Perms.System()
+	sys.ModifyAllData = true
+	p.Perms = policy.Union(policy.PermissionSet{System: sys})
+	return p
 }
 
 func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soql.Result, error) {
@@ -41,6 +50,10 @@ func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soq
 	if err = a.unit.countQuery(0); err != nil {
 		return soql.Result{}, err
 	}
+	return a.query(ctx, p, text)
+}
+
+func (a *Automation) query(ctx context.Context, p Principal, text string) (soql.Result, error) {
 	db, ok := a.db.(pgx.Tx)
 	if !ok {
 		return soql.Result{}, fmt.Errorf("automation query requires a record transaction")
@@ -90,6 +103,10 @@ func (a *Automation) write(ctx context.Context, mode SaveMode, op, object, id st
 	if err = a.unit.countDML(1); err != nil {
 		return "", err
 	}
+	return a.writeRow(ctx, p, mode, op, object, id, data)
+}
+
+func (a *Automation) writeRow(ctx context.Context, p Principal, mode SaveMode, op, object, id string, data map[string]any) (string, error) {
 	leave, err := a.unit.enter()
 	if err != nil {
 		return "", err
@@ -130,3 +147,19 @@ func (a *Automation) write(ctx context.Context, mode SaveMode, op, object, id st
 
 // EnteredAfterSave reports how often this record reached the after-save stages.
 func (a *Automation) EnteredAfterSave(id string) int { return a.unit.entries[id] }
+
+// StoredRecord reads a record's stored values by field name, in the form
+// slots see as a row's old values.
+func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[string]any, error) {
+	o, err := a.principal.Catalog.Object(object)
+	if err != nil {
+		return nil, err
+	}
+	if id, err = normalizeID(a.principal, object, id); err != nil {
+		return nil, err
+	}
+	return hookRow(ctx, a.db, a.principal, o, id, false)
+}
+
+// RunningUserModifyAllData reports the caller's permission before applying flow run mode.
+func (a *Automation) RunningUserModifyAllData() bool { return a.principal.Perms.System().ModifyAllData }

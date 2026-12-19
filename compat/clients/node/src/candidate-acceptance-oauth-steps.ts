@@ -3,6 +3,7 @@ import { validationRuleSteps } from "./candidate-validation-rules-steps.ts";
 import { orderSteps } from "./candidate-order-steps.ts";
 import { rollupSteps } from "./candidate-rollup-steps.ts";
 import { flowSteps } from "./candidate-flow-steps.ts";
+import { assignmentSteps } from "./candidate-assignment-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
 import { extractSteps } from "./candidate-extract.ts";
 import { loadSteps, reconcileSteps } from "./candidate-load.ts";
@@ -10,6 +11,7 @@ import { lifecycleSteps } from "./candidate-lifecycle.ts";
 import { bulkSteps } from "./candidate-bulk.ts";
 import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
 import { formulaFieldSteps } from "./candidate-formula-fields.ts";
+import { formulaDefaultSteps } from "./candidate-formula-defaults.ts";
 import { duplicateRuleSteps } from "./candidate-duplicate-rules.ts";
 import { limitSteps } from "./candidate-limits-steps.ts";
 
@@ -20,6 +22,7 @@ export const laterOauthSteps = [
   ...rollupSteps,
   ...flowSteps,
   ...orderSteps,
+  ...assignmentSteps,
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,
@@ -28,6 +31,7 @@ export const laterOauthSteps = [
   ...bulkSteps,
   ...accountHierarchySteps,
   ...formulaFieldSteps,
+  ...formulaDefaultSteps,
   ...duplicateRuleSteps,
   ...limitSteps,
 ];

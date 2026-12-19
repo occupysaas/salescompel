@@ -22,6 +22,12 @@ type Ref struct {
 	location
 	Parts []string
 }
+
+// Global is a $Name.Field reference; Parts holds the names after the $.
+type Global struct {
+	location
+	Parts []string
+}
 type Call struct {
 	location
 	Name string

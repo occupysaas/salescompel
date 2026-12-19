@@ -3,9 +3,12 @@ package metadeploy
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
 )
 
 // Outcome is what a deploy would do with one component.
@@ -34,6 +37,12 @@ type CheckResult struct {
 	// Files are the archive's files by path (Component.FileName), nil when
 	// the archive could not be read. The dry run reads flow files from it.
 	Files map[string][]byte
+	// Catalog is the tenant catalog the dry run read; nil when the caller
+	// gives none. The dry run checks assignment rules against it.
+	Catalog *metadata.Snapshot
+	// StoredFlows are the tenant's flows as subflow targets, by lower-case
+	// name. The dry run checks subflows against them and the archive's flows.
+	StoredFlows map[string]flow.Target
 }
 
 // Check validates zip against tenant inside tx, which the caller opened
@@ -62,18 +71,25 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 	if err != nil {
 		return CheckResult{}, err
 	}
+	if r.StoredFlows, err = flow.StoredTargets(ctx, tx, nil); err != nil {
+		return CheckResult{}, err
+	}
 	return r, nil
 }
 
 // outcome is failed if any message failed, stored if any is the stored
-// notice, otherwise applied. A formula field the engine calculates is applied.
+// notice, otherwise applied. A formula field the engine calculates is applied,
+// and so is a field whose default-value formula alone stays stored: the field
+// itself is created (the dry run reports the default, DefaultStored). So is a
+// standard field whose ignored default (defaultIgnoredText) is all it reports:
+// the field is SalesCompel's own, not a stored definition.
 func outcome(ms []mdapi.DeployMessage) Outcome {
 	stored := false
 	for _, m := range ms {
 		if !m.Success {
 			return OutcomeFailed
 		}
-		stored = stored || m.ProblemType == "Info" && m.Problem != liveFormulaText
+		stored = stored || m.ProblemType == "Info" && m.Problem != liveFormulaText && m.Problem != defaultIgnoredText && !strings.HasPrefix(m.Problem, defaultStoredText+" ")
 	}
 	if stored {
 		return OutcomeStored

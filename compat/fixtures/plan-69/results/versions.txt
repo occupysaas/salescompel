@@ -1,0 +1,9 @@
+P65_Obs1_BeforeSave 4
+P65_Obs2_OppStage 6
+P65_Obs4_QueryLoop 10
+P65_Obs5_SelfUpdate 7
+P67_Probe 5
+X v7 (order 20) Y v10 (order 10)
+X v8 (order 5) Y v10 (order 10)
+Y v11 assign_name
+Y v12 assign_update

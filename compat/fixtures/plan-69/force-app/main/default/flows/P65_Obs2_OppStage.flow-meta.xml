@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <decisions><name>Mode</name><label>Mode</label><locationX>0</locationX><locationY>0</locationY><defaultConnectorLabel>Other</defaultConnectorLabel>
+        <rules><name>IsTask</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>task</stringValue></rightValue></conditions><connector><targetReference>MakeTask</targetReference></connector><label>IsTask</label></rules>
+        <rules><name>IsSelf</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>self</stringValue></rightValue></conditions><connector><targetReference>SelfUpd</targetReference></connector><label>IsSelf</label></rules>
+        <rules><name>IsSelfVal</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>selfval</stringValue></rightValue></conditions><connector><targetReference>SelfVal</targetReference></connector><label>IsSelfVal</label></rules>
+        <rules><name>IsFail</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>fail</stringValue></rightValue></conditions><connector><targetReference>BadContact</targetReference></connector><label>IsFail</label></rules>
+        <rules><name>IsFailFc</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>failfc</stringValue></rightValue></conditions><connector><targetReference>BadContactF</targetReference></connector><label>IsFailFc</label></rules>
+        <rules><name>IsLoop</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>loop</stringValue></rightValue></conditions><conditions><leftValueReference>counter</leftValueReference><operator>LessThan</operator><rightValue><elementReference>$Record.P65Loops__c</elementReference></rightValue></conditions><connector><targetReference>LoopTask</targetReference></connector><label>IsLoop</label></rules>
+        <rules><name>IsChain</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>chain</stringValue></rightValue></conditions><connector><targetReference>ChainAcct</targetReference></connector><label>IsChain</label></rules>
+        <rules><name>IsOrder</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>$Record.P68Mode__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>order</stringValue></rightValue></conditions><connector><targetReference>OrderTask</targetReference></connector><label>IsOrder</label></rules>
+    </decisions>
+    <assignments><name>Inc</name><label>Inc</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>counter</assignToReference><operator>Add</operator><value><numberValue>1</numberValue></value></assignmentItems><connector><targetReference>Mode</targetReference></connector>
+    </assignments>
+    <recordCreates><name>MakeTask</name><label>MakeTask</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Subject</field><value><elementReference>facts</elementReference></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>BadContact</name><label>BadContact</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>FirstName</field><value><stringValue>P69 no last</stringValue></value></inputAssignments><object>Contact</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>BadContactF</name><label>BadContactF</label><locationX>0</locationX><locationY>0</locationY><faultConnector><targetReference>FaultTask</targetReference></faultConnector>
+        <inputAssignments><field>FirstName</field><value><stringValue>P69 no last</stringValue></value></inputAssignments><object>Contact</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>FaultTask</name><label>FaultTask</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Subject</field><value><elementReference>faultText</elementReference></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>LoopTask</name><label>LoopTask</label><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Inc</targetReference></connector>
+        <inputAssignments><field>Subject</field><value><stringValue>P69 loop</stringValue></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordCreates><name>OrderTask</name><label>OrderTask</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>Subject</field><value><stringValue>P69 order X</stringValue></value></inputAssignments><inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>Task</object><storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordCreates>
+    <recordUpdates><name>SelfUpd</name><label>SelfUpd</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>P68Tag__c</field><value><elementReference>tagS</elementReference></value></inputAssignments><inputAssignments><field>Amount</field><value><elementReference>amt10</elementReference></value></inputAssignments><inputReference>$Record</inputReference>
+    </recordUpdates>
+    <recordUpdates><name>SelfVal</name><label>SelfVal</label><locationX>0</locationX><locationY>0</locationY>
+        <inputAssignments><field>P65Note__c</field><value><stringValue>flow-set</stringValue></value></inputAssignments><inputReference>$Record</inputReference>
+    </recordUpdates>
+    <recordUpdates><name>ChainAcct</name><label>ChainAcct</label><locationX>0</locationX><locationY>0</locationY>
+        <filterLogic>and</filterLogic><filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.AccountId</elementReference></value></filters><inputAssignments><field>Description</field><value><elementReference>descO</elementReference></value></inputAssignments><object>Account</object>
+    </recordUpdates>
+    <formulas><name>facts</name><dataType>String</dataType><expression>"P69|" &amp; {!$Record.Id} &amp; "|" &amp; TEXT({!$Record.CreatedDate}) &amp; "|" &amp; TEXT({!$Record.LastModifiedDate}) &amp; "|" &amp; {!$Record.P68Tag__c} &amp; "|" &amp; TEXT({!$Record__Prior.Amount}) &amp; "|" &amp; {!$Record__Prior.Id}</expression></formulas>
+    <formulas><name>tagS</name><dataType>String</dataType><expression>{!$Record.P68Tag__c} &amp; "S"</expression></formulas>
+    <formulas><name>amt10</name><dataType>Currency</dataType><expression>BLANKVALUE({!$Record.Amount}, 0) + 10</expression><scale>2</scale></formulas>
+    <formulas><name>descO</name><dataType>String</dataType><expression>{!$Record.Account.Description} &amp; "o"</expression></formulas>
+    <formulas><name>faultText</name><dataType>String</dataType><expression>LEFT("F:" &amp; {!$Flow.FaultMessage}, 250)</expression></formulas>
+    <environments>Default</environments>
+    <interviewLabel>P69 X {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P69 X</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Draft</status>
+    <triggerOrder>5</triggerOrder>
+    <start><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Mode</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P69</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <variables><name>counter</name><dataType>Number</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>false</isOutput><scale>0</scale><value><numberValue>0</numberValue></value></variables>
+</Flow>

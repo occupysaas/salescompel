@@ -84,7 +84,8 @@ export function keepsScroll(to: RouteLocationNormalized, from: RouteLocationNorm
 export function keepsFocus(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
   return !focusPage && keepsNavigationFocus(like(to), like(from));
 }
-async function go(target: string): Promise<void> {
+/** Closes to target: back when it is the previous entry, else in place of the current one. */
+export async function go(target: string): Promise<void> {
   const router = current.value!;
   if ((browserHistory?.state as { back?: unknown } | null)?.back !== target) {
     await router.replace(target);

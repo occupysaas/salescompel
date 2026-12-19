@@ -13,12 +13,25 @@ const maxSQLBytes = 256 << 10
 var composites = [...]string{"num", "txt", "bool", "date", "ts", "txt", "txt"}
 var scalarTypes = [...]string{"numeric", "text", "boolean", "date", "timestamptz", "text", "text"}
 
+// resolverFault is a resolver that records configuration errors (a
+// TableResolver, also embedded) instead of returning them from each method.
+type resolverFault interface{ fault() error }
+
 // SQL returns one PostgreSQL expression with value and error attributes.
 func (c *Checked) SQL(r Resolver) (string, error) {
-	if t, ok := r.(*TableResolver); ok && t.err != nil {
-		return "", t.err
+	rf, records := r.(resolverFault)
+	if records && rf.fault() != nil {
+		return "", rf.fault()
 	}
-	return emit(c.root, c.Type, c.blanks, r)
+	sql, err := emit(c.root, c.Type, c.blanks, r)
+	if err != nil {
+		return "", err
+	}
+	// Emitting can record one, e.g. a user global with no user bound.
+	if records && rf.fault() != nil {
+		return "", rf.fault()
+	}
+	return sql, nil
 }
 
 func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
@@ -41,41 +54,58 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		v = r.Arg(x.Value) + "::boolean"
 	case *Null:
 		v = r.Arg(nil) + "::" + scalarTypes[typ]
+	case *mergeField:
+		v = flowParamColumn(n.paramIndex)
 	case *Ref:
 		col, err := r.Column(n.ref.Path, n.ref.Field)
 		if err != nil {
 			return "", err
 		}
 		v, e = fieldValue(col, n.ref.Field.Kind(), typ, blanks)
+	case *Global:
+		v, e = fieldValue(n.global.sql(r), n.global.field.Kind(), typ, blanks)
 	default:
 		if x, ok := n.node.(*Call); ok && isWriteFunction(x.Name) {
-			w, ok := r.(writeResolver)
-			if !ok {
-				return "", fmt.Errorf("%s requires a write row", x.Name)
+			var isNew, current, old string
+			var kind fieldtype.Kind
+			if p := n.flowWrite; p != nil {
+				isNew = flowParamColumn(p.isNew)
+				current = flowParamColumn(p.current)
+				old = flowParamColumn(p.prior)
+			} else {
+				w, ok := r.(writeResolver)
+				if !ok {
+					return "", fmt.Errorf("%s requires a write row", x.Name)
+				}
+				isNew = w.IsNewColumn()
+				if x.Name != "ISNEW" {
+					field := n.children[0].ref.Field
+					kind = field.Kind()
+					var err error
+					old, err = w.PriorColumn(nil, field)
+					if err != nil {
+						return "", err
+					}
+					current, err = r.Column(nil, field)
+					if err != nil {
+						return "", err
+					}
+				}
 			}
 			if x.Name == "ISNEW" {
-				v = w.IsNewColumn()
+				v = isNew
 				break
-			}
-			field := n.children[0].ref.Field
-			old, err := w.PriorColumn(nil, field)
-			if err != nil {
-				return "", err
-			}
-			current, err := r.Column(nil, field)
-			if err != nil {
-				return "", err
 			}
 			if x.Name == "ISCHANGED" {
 				if t := n.children[0].typ; t == TText || t == TPicklist {
 					current = "NULLIF(" + current + ",'')"
 					old = "NULLIF(" + old + ",'')"
 				}
-				v = "(NOT " + w.IsNewColumn() + " AND " + current + " IS DISTINCT FROM " + old + ")"
+				v = "(NOT " + isNew + " AND " + current + " IS DISTINCT FROM " + old + ")"
 				break
 			}
-			v = "(CASE WHEN " + w.IsNewColumn() + " THEN " + current + " ELSE " + old + " END)"
-			v, e = fieldValue(v, field.Kind(), typ, blanks)
+			v = "(CASE WHEN " + isNew + " THEN " + current + " ELSE " + old + " END)"
+			v, e = fieldValue(v, kind, typ, blanks)
 			break
 		}
 
@@ -100,6 +130,10 @@ func emit(n *typedNode, want Type, blanks Blanks, r Resolver) (string, error) {
 		case *Binary:
 			v, e = binarySQL(n, x.Op, vs, es)
 		case *Call:
+			if n.lookup != nil {
+				v, e = n.lookup.sql(vs[0], es[0], r, typ, blanks)
+				break
+			}
 			f := functions[x.Name]
 			if f.sql == nil {
 				return "", fmt.Errorf("SQL generation for function %s is not implemented", x.Name)
@@ -161,6 +195,8 @@ func operandType(n *typedNode, i int, result Type) Type {
 			}
 		case "ISNULL":
 			return TNumber
+		case "VLOOKUP":
+			return TText
 		case "ISPICKVAL", "ISBLANK", "ISNUMBER":
 			return TText
 		}
