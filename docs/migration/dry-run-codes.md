@@ -104,11 +104,11 @@ A file under `metadata/`, `data/` or `files/` is not listed in the manifest.
 
 ## folder-unknown
 
-A bundle holds an entry outside `manifest.json`, `metadata/`, `data/` and `files/`.
+A bundle holds an entry outside `manifest.json`, `metadata/`, `data/`, `files/` and `deleted/`.
 
 **After a load:** The entry is ignored. This is a warning, not invalid.
 
-**To remove it:** Remove the entry, or move it into one of the four places.
+**To remove it:** Remove the entry, or move it into one of the five places.
 
 ## input-empty
 
@@ -427,6 +427,86 @@ A bundle's manifest lists something the extractor could not read, such as a fiel
 **After a load:** That data is not in the input, so it cannot be loaded. This is a warning, and the extractor's reason is shown.
 
 **To remove it:** Give the extracting user access and extract again.
+
+## delta-bundle
+
+The input is a delta bundle: `salescompel extract --since` wrote it, and it holds only the records changed, and the records deleted, in the time span the message gives. This is information.
+
+**After a load:** This build can't load a delta; `import load` refuses it. Load the full bundle it continues.
+
+**To remove it:** Nothing is needed.
+
+## delta-object
+
+One line per object the delta touches, with the number of changed or new records and of deleted records. With `--base`, the line splits changed from new, gives the size of the object in the base, and says how many deleted records the base never held. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-object-full
+
+The object has no `SystemModstamp` or `LastModifiedDate`, so the extractor can't tell which of its records changed and the delta holds all of them. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-deletions-incomplete
+
+The source could not list every deletion of this object for the delta's time span. Either the span began before the source's deletion list does (Salesforce keeps about 15 days, less after the Recycle Bin is emptied), and the message gives the time the list begins, or the source refused the request, and the message gives its error code. The changed records of the object are complete; only deletions may be missing. This is a warning.
+
+**After a load:** A record deleted in the source before the list begins is not named in the delta, so it would stay in SalesCompel.
+
+**To remove it:** Take a full extraction, or take deltas more often than every 15 days.
+
+## delta-deletions-unlisted
+
+The source never lists deletions for these objects (their describe says `replicateable` is false). The message names them. This is information: most such objects can't be deleted, or are setup data.
+
+**After a load:** A record of one of these objects that was deleted in the source is not named in the delta.
+
+**To remove it:** Take a full extraction if one of these objects matters to you.
+
+## delta-base-not-given
+
+The delta was read alone. Its rows and files were checked, but not compared with the bundle it continues. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Pass `--base <bundle>` with the earlier bundle.
+
+## delta-base-mismatch
+
+The bundle given with `--base` can't be compared with this delta: it is not a valid bundle, it is not the bundle the delta was extracted from (the delta records its base's `manifest.json` hash), or the two come from different orgs. This is a blocker, and the report is invalid.
+
+**After a load:** Nothing is loaded.
+
+**To remove it:** Pass the bundle that was given to `extract --since`.
+
+## delta-base-is-delta
+
+The bundle given with `--base` is the one this delta continues, and it is a delta too (a chain: full bundle, delta, delta). It holds only a part of the org's records, so the report does not split changed records from new ones or count against it. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-base-gap
+
+The delta was extracted with a time, not a bundle, and that time is later than the time the base covers the source up to. Changes made in between are in neither bundle. This is a warning.
+
+**After a load:** Those changes are missing.
+
+**To remove it:** Extract the delta again with `--since <base bundle>`.
+
+## delta-columns-changed
+
+The object's CSV header in the delta differs from the base's: fields were added to or removed from the object, or became visible or hidden to the extracting user, since the base. The message names them. This is a warning.
+
+**After a load:** Nothing; see `delta-bundle`. The delta's metadata is a full copy and describes the new fields.
+
+**To remove it:** Nothing is needed if the change was intended.
 
 ## file-orphan
 

@@ -47,6 +47,9 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		defer in.Close()
 		l.in = in
 	}
+	if m := l.in.Manifest; m != nil && m.Delta != nil {
+		return res, errors.New("this is a delta bundle: it holds only what changed since " + m.Delta.Since + ", and this build can't load a delta; load the full bundle it continues")
+	}
 	hash, err := InputHash(l.in, l.opts.Metadata)
 	if err != nil {
 		return res, err

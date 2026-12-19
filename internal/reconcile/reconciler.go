@@ -74,6 +74,9 @@ func (r *Reconciler) Run(ctx context.Context) (Result, error) {
 		return Result{Exit: 3}, err
 	}
 	defer in.Close()
+	if in.Manifest != nil && in.Manifest.Delta != nil {
+		return Result{Exit: 3}, fmt.Errorf("%w: a delta bundle holds only what changed, so it can't be reconciled; give the full bundle", errInvalid)
+	}
 	if len(in.Problems) > 0 {
 		return Result{Exit: 3}, fmt.Errorf("%w: %s", errInvalid, in.Problems[0].Code)
 	}
