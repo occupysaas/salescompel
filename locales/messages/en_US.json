@@ -597,6 +597,7 @@
   "setup.flowFailures.source.api": "API call",
   "setup.flowFailures.source.before-save": "Before a record is saved",
   "setup.flowFailures.source.after-save": "After a record is saved",
+  "setup.flowFailures.source.before-delete": "Before a record is deleted",
   "setup.flowFailures.source.scheduled-path": "Scheduled path",
   "setup.flowFailures.source.schedule": "Schedule",
   "setup.flowFailures.source.email-delivery": "Email delivery",

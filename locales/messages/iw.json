@@ -597,6 +597,7 @@
   "setup.flowFailures.source.api": "קריאת API",
   "setup.flowFailures.source.before-save": "לפני שמירת רשומה",
   "setup.flowFailures.source.after-save": "אחרי שמירת רשומה",
+  "setup.flowFailures.source.before-delete": "לפני מחיקת רשומה",
   "setup.flowFailures.source.scheduled-path": "נתיב מתוזמן",
   "setup.flowFailures.source.schedule": "תזמון",
   "setup.flowFailures.source.email-delivery": "מסירת דוא\"ל",

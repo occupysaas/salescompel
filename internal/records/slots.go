@@ -35,8 +35,9 @@ type slotKey struct {
 // SlotOption configures preparation of the row passed to a slot.
 type SlotOption int
 
-// DeferredSnapshot lets a before-save slot call LoadSnapshot after it has
-// found applicable automation, avoiding a record read on unrelated updates.
+// DeferredSnapshot lets a before-save or before-delete slot call LoadSnapshot
+// after it has found applicable automation, avoiding a record read on
+// unrelated updates and deletes.
 const DeferredSnapshot SlotOption = 1
 
 // SnapshotNeed decides, before the write, whether an after-stage slot needs
@@ -74,7 +75,7 @@ func RegisterSlot(stage Stage, object string, fn SlotFunc, options ...SlotOption
 	key := slotKey{stage, object}
 	slot := registeredSlot{run: fn}
 	for _, opt := range options {
-		if opt != DeferredSnapshot || stage != StageBeforeSaveFlows {
+		if opt != DeferredSnapshot || (stage != StageBeforeSaveFlows && stage != StageBeforeDeleteFlows) {
 			panic("invalid slot option")
 		}
 		slot.deferredSnapshot = true

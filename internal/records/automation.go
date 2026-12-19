@@ -148,6 +148,25 @@ func (a *Automation) writeRow(ctx context.Context, p Principal, mode SaveMode, o
 // EnteredAfterSave reports how often this record reached the after-save stages.
 func (a *Automation) EnteredAfterSave(id string) int { return a.unit.entries[id] }
 
+// NormalizeID returns the record ID in its stored 18-character form.
+func (a *Automation) NormalizeID(object, id string) (string, error) {
+	return normalizeID(a.principal, object, id)
+}
+
+// EnterDelete marks the record as running its before-delete automation, so
+// that automation can't delete the same record again. ok is false when it
+// already is; otherwise leave ends the mark.
+func (a *Automation) EnterDelete(id string) (leave func(), ok bool) {
+	if a.unit.deleting[id] {
+		return nil, false
+	}
+	if a.unit.deleting == nil {
+		a.unit.deleting = map[string]bool{}
+	}
+	a.unit.deleting[id] = true
+	return func() { delete(a.unit.deleting, id) }, true
+}
+
 // StoredRecord reads a record's stored values by field name, in the form
 // slots see as a row's old values.
 func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[string]any, error) {
