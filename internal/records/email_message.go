@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -19,9 +20,29 @@ import (
 // emailDraft is the Draft status (D52-18).
 const emailDraft = "5"
 
+// sentAttachmentsKey marks the context of a logged send's EmailMessage
+// create that carried files.
+type sentAttachmentsKey struct{}
+
+// WithSentAttachments marks ctx so that the one EmailMessage created with it
+// stores HasAttachment true (D79-13). Only the emailSimple log sets it.
+// HasAttachment stays not createable, so no API create can set it.
+func WithSentAttachments(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sentAttachmentsKey{}, new(atomic.Bool))
+}
+
+// takeSentAttachments uses ctx's mark: true for the first EmailMessage
+// create that sees it, false after, so an EmailMessage that automation
+// creates inside the marked create (an after-save flow) never inherits it.
+func takeSentAttachments(ctx context.Context) bool {
+	mark, _ := ctx.Value(sentAttachmentsKey{}).(*atomic.Bool)
+	return mark != nil && mark.CompareAndSwap(false, true)
+}
+
 // emailMessageBefore defaults Status to Draft and makes the caller the
 // storage-only owner on create; on update it refuses a message whose stored
-// status isn't Draft. A data load may write any status.
+// status isn't Draft. A data load may write any status. A create marked by
+// WithSentAttachments sets has_attachment (D79-13); nothing else does.
 func emailMessageBefore(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
 	if op == "create" {
 		if data["Status"] == nil {
@@ -32,6 +53,9 @@ func emailMessageBefore(ctx context.Context, db database, p Principal, op, id st
 			return err
 		}
 		extra["owner_id"] = userValue(owner)
+		if takeSentAttachments(ctx) {
+			extra["has_attachment"] = true
+		}
 		return nil
 	}
 	if p.Load {

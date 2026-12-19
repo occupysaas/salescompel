@@ -18,8 +18,9 @@ import (
 // order, the Task (D52-10) when either target is set, then the
 // EmailMessage (D52-09, D52-11), then its relations (D52-12). The Task goes
 // through the normal write path, so its access, Who/What and account rules
-// apply.
-func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail.Message, now time.Time) error {
+// apply. Sent files mark the EmailMessage HasAttachment and link the ones
+// the sender owns to it (D79-13).
+func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail.Message, files []emailFile, now time.Time) error {
 	tx := s.recordTx(p)
 	recipient, _ := objectOf(p, in.RecipientID)
 	if recipient == "Lead" && in.RelatedID != "" {
@@ -52,7 +53,7 @@ func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail
 		email["HtmlBody"] = m.HTML
 	}
 	if in.RecipientID != "" || in.RelatedID != "" {
-		task, err := tx.Create(ctx, "Task", emailTask(p, in, m, now))
+		task, err := tx.Create(ctx, "Task", emailTask(p, in, m, files, now))
 		if err != nil {
 			return err
 		}
@@ -62,25 +63,41 @@ func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail
 	if related != "" && slices.Contains(metadata.EmailRelatedTargets, related) {
 		email["RelatedToId"] = in.RelatedID
 	}
-	id, err := tx.Create(ctx, "EmailMessage", email)
+	messageCtx := ctx
+	if len(files) > 0 {
+		messageCtx = records.WithSentAttachments(ctx)
+	}
+	id, err := tx.Create(messageCtx, "EmailMessage", email)
 	if err != nil {
 		return err
 	}
-	return emailRelations(ctx, tx, p, id, in, m)
+	if err := emailRelations(ctx, tx, p, id, in, m); err != nil {
+		return err
+	}
+	return linkEmailFiles(ctx, tx, id, files)
 }
 
 // emailTask is the logged Task's fields (D52-10). The send date is in the
-// sender's time zone; Completed sets CompletedDateTime.
-func emailTask(p Principal, in emailInput, m mail.Message, now time.Time) map[string]any {
+// sender's time zone; Completed sets CompletedDateTime. The Attachment line
+// names the sent files' titles (D79-13).
+func emailTask(p Principal, in emailInput, m mail.Message, files []emailFile, now time.Time) map[string]any {
 	zone := p.Location
 	if zone == nil {
 		zone = time.UTC
+	}
+	attached := "--none--"
+	if len(files) > 0 {
+		titles := make([]string, len(files))
+		for i, f := range files {
+			titles[i] = f.Title
+		}
+		attached = strings.Join(titles, ", ")
 	}
 	task := map[string]any{
 		"Subject": "Email: " + m.Subject, "Status": "Completed", "TaskSubtype": "Email", "Priority": "Normal",
 		"ActivityDate": now.In(zone).Format(time.DateOnly),
 		"Description": "To: " + strings.Join(m.To, "; ") + "\nCC: " + strings.Join(m.Cc, "; ") + "\nBCC: " + strings.Join(m.Bcc, "; ") +
-			"\nAttachment: --none--\n\nSubject: " + m.Subject + "\nBody:\n" + m.Text,
+			"\nAttachment: " + attached + "\n\nSubject: " + m.Subject + "\nBody:\n" + m.Text,
 	}
 	if in.RecipientID != "" {
 		task["WhoId"] = in.RecipientID

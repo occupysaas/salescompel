@@ -37,6 +37,10 @@ var emailCommitBound = 10 * time.Second
 // successful send; an error stands for a failed commit.
 var testHookEmailSent func() error
 
+// testHookAttachmentsRead, when set, runs after the attachment bodies are
+// read and before the send transaction checks them again.
+var testHookAttachmentsRead func()
+
 // SendEmail sends one emailSimple input and, with Log, records it, in the
 // spec's order: transport, permission, allowance, then one records
 // transaction that checks the log targets, writes the log, sends and
@@ -59,6 +63,19 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 		var refused *actionError
 		if in, refused = s.addTemplateRecipient(ctx, p, in); refused != nil {
 			return refused
+		}
+	}
+	var checked []emailFile
+	var bodies []mail.Attachment
+	if len(in.Attachments) > 0 {
+		// Read as p (D79-11) before the allowance is taken, with no
+		// transaction held while the bodies are read.
+		var err error
+		if checked, bodies, err = s.readEmailAttachments(ctx, p, in.Attachments); err != nil {
+			return asActionError(err)
+		}
+		if testHookAttachmentsRead != nil {
+			testHookAttachmentsRead()
 		}
 	}
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
@@ -89,8 +106,24 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 		if err != nil {
 			return err
 		}
+		var files []emailFile
+		if len(in.Attachments) > 0 {
+			// Checked again as p in this transaction, so what is sent and
+			// linked is what p reads now; a refusal rolls back and refunds
+			// below.
+			if files, err = emailAttachmentRefs(txCtx, s.recordTx(p), p, in.Attachments); err != nil {
+				return err
+			}
+			if !sameAttachments(files, checked) {
+				return errAttachmentRefused
+			}
+			msg.Attachments = bodies
+			if msg.Validate() != nil {
+				return errEmailNotSent
+			}
+		}
 		if in.Log {
-			if err = s.logEmail(txCtx, p, in, msg, now); err != nil {
+			if err = s.logEmail(txCtx, p, in, msg, files, now); err != nil {
 				return err
 			}
 		}
