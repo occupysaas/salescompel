@@ -101,10 +101,16 @@ func (f fixture) files(id string) string {
 }
 
 // failingBody sends n bytes, then fails.
-type failingBody struct{ n int }
+type failingBody struct {
+	n   int
+	err error // returned once n bytes are sent; default is a plain error
+}
 
 func (b *failingBody) Read(p []byte) (int, error) {
 	if b.n <= 0 {
+		if b.err != nil {
+			return 0, b.err
+		}
 		return 0, errors.New("client went away")
 	}
 	if len(p) > b.n {
@@ -122,6 +128,7 @@ func TestUploadFailureLeavesNoStaging(t *testing.T) {
 	for name, body := range map[string]io.Reader{
 		"too large":  &zeros{n: 3 * bulkstore.ChunkBytes},
 		"read error": &failingBody{n: bulkstore.ChunkBytes + 100},
+		"truncated":  &failingBody{n: bulkstore.ChunkBytes + 100, err: io.ErrUnexpectedEOF},
 	} {
 		j := f.ingest(f.a)
 		if e := f.svc.Upload(f.ctx, f.a, j.ID, body); e == nil {
