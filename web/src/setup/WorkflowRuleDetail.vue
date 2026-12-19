@@ -83,7 +83,7 @@ const findings = computed(() => refusal.value?.reasons ?? rule.value?.report.rea
 </script>
 <template>
   <AppModal size="full" :title="missingRecord ? t('app.notFound') : rule?.name || id" :busy="busy" :error="actionError" open-on-mount @close="close()">
-    <section :aria-busy="loading">
+    <section tabindex="0" :aria-label="rule?.name || id" :aria-busy="loading">
       <LoadingSpinner v-if="loading && !rule" />
       <p v-if="error" class="p-error" role="alert"><RequestError :code="error" bare /> <button @click="load()">{{ t('app.retry') }}</button></p>
       <template v-if="rule">
