@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 )
 
 // ManifestVersion is the only bundle version this reader accepts.
@@ -24,6 +25,48 @@ type Manifest struct {
 	Source       ManifestSource      `json:"source"`
 	Files        []ManifestFile      `json:"files"`
 	Inaccessible []InaccessibleEntry `json:"inaccessible"`
+	// CoveredUntil is the source's time when the extraction began, cut to the
+	// minute: changes after it may be missing. Bundles older than format 1.1
+	// don't carry it; CreatedAt stands in for it.
+	CoveredUntil string `json:"coveredUntil,omitempty"`
+	// Delta is set on a delta bundle: one that holds only what changed.
+	Delta *ManifestDelta `json:"delta,omitempty"`
+}
+
+// ManifestDelta marks a bundle as a delta (format 1.1). Its data files hold
+// the records changed since Since, and deleted/<Object>.csv the records
+// deleted since then.
+type ManifestDelta struct {
+	Since string        `json:"since"`
+	Base  *ManifestBase `json:"base,omitempty"`
+	// FullObjects were copied whole: they have no modification stamp.
+	FullObjects []string `json:"fullObjects,omitempty"`
+	// DeletionGaps lists the objects whose deletions the delta may miss.
+	DeletionGaps []DeletionGap `json:"deletionGaps,omitempty"`
+}
+
+// ManifestBase identifies the bundle a delta continues.
+type ManifestBase struct {
+	CreatedAt      string `json:"createdAt"`
+	OrgID          string `json:"orgId,omitempty"`
+	ManifestSHA256 string `json:"manifestSha256"`
+}
+
+// DeletionGap is one object whose deletions could not be listed for the
+// whole window. AvailableFrom is where the listed deletions begin, if any
+// were listed.
+type DeletionGap struct {
+	Object        string `json:"object"`
+	Reason        string `json:"reason"`
+	AvailableFrom string `json:"availableFrom,omitempty"`
+}
+
+// Until returns the time the bundle covers the source up to.
+func (m *Manifest) Until() string {
+	if m.CoveredUntil != "" {
+		return m.CoveredUntil
+	}
+	return m.CreatedAt
 }
 
 type ManifestSource struct {
@@ -54,7 +97,7 @@ type InaccessibleEntry struct {
 	Count  int    `json:"count,omitempty"`
 }
 
-var bundleFolders = []string{"metadata/", "data/", "files/"}
+var bundleFolders = []string{"metadata/", "data/", "files/", "deleted/"}
 
 func inBundleFolder(p string) bool {
 	for _, f := range bundleFolders {
@@ -66,7 +109,7 @@ func inBundleFolder(p string) bool {
 }
 
 // verifyBundle reads manifest.json and checks every entry under metadata/,
-// data/ and files/ against it. Problems are recorded; the entries stay usable.
+// data/, files/ and deleted/ against it. Problems are recorded; the entries stay usable.
 func (in *Input) verifyBundle(entries []Entry) {
 	var manifest *Entry
 	payload := make(map[string]Entry)
@@ -77,7 +120,7 @@ func (in *Input) verifyBundle(entries []Entry) {
 		case inBundleFolder(e.Path):
 			payload[e.Path] = e
 		default:
-			in.problem("folder-unknown", e.Path, "entry is outside manifest.json, metadata/, data/ and files/")
+			in.problem("folder-unknown", e.Path, "entry is outside manifest.json, metadata/, data/, files/ and deleted/")
 		}
 	}
 	if manifest == nil {
@@ -134,20 +177,34 @@ func (in *Input) readManifest(e Entry) *Manifest {
 		in.problem("manifest-invalid", e.Path, "manifest is too large")
 		return nil
 	}
+	m, problem := parseManifest(b)
+	if problem != "" {
+		in.problem("manifest-invalid", e.Path, problem)
+		return nil
+	}
+	sum := sha256.Sum256(b)
+	in.ManifestSHA256 = hex.EncodeToString(sum[:])
+	return m
+}
+
+// parseManifest decodes manifest.json, or says why it is not valid.
+func parseManifest(b []byte) (*Manifest, string) {
 	var m Manifest
 	if err := json.Unmarshal(b, &m); err != nil {
-		in.problem("manifest-invalid", e.Path, "manifest is not valid JSON of the expected shape")
-		return nil
+		return nil, "manifest is not valid JSON of the expected shape"
 	}
 	if m.Format != manifestFormat {
-		in.problem("manifest-invalid", e.Path, "format is not "+manifestFormat)
-		return nil
+		return nil, "format is not " + manifestFormat
 	}
 	if m.Version != ManifestVersion {
-		in.problem("manifest-invalid", e.Path, fmt.Sprintf("manifest is version %d; this build reads bundle version %d", m.Version, ManifestVersion))
-		return nil
+		return nil, fmt.Sprintf("manifest is version %d; this build reads bundle version %d", m.Version, ManifestVersion)
 	}
-	return &m
+	if d := m.Delta; d != nil {
+		if _, err := time.Parse(time.RFC3339, d.Since); err != nil {
+			return nil, "delta.since is not a time"
+		}
+	}
+	return &m, ""
 }
 
 func hashEntry(e Entry) (string, int64, error) {

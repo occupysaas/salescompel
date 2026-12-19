@@ -41,10 +41,14 @@ type Input struct {
 	Sources  []SourceInfo
 	Objects  map[string]*ObjectFile
 	Binaries map[string]Entry
+	// Deleted holds a delta bundle's deleted/<Object>.csv files by object.
+	Deleted  map[string]*ObjectFile
 	Metadata []byte
 	Manifest *Manifest
-	Extra    []Entry
-	Problems []Problem
+	// ManifestSHA256 is the hash of manifest.json, which names the bundle.
+	ManifestSHA256 string
+	Extra          []Entry
+	Problems       []Problem
 
 	archives []*zip.ReadCloser
 	// objectKeys maps a lower-cased object name to its key in Objects, so
@@ -159,6 +163,11 @@ func (in *Input) addSource(source string, lim Limits, multiple bool) error {
 			metadata = append(metadata, e)
 		case src.Kind == KindBundle && dir == "files/":
 			in.Binaries[base] = e
+		case src.Kind == KindBundle && dir == "deleted/" && strings.EqualFold(path.Ext(base), ".csv") && len(base) > 4:
+			if in.Deleted == nil {
+				in.Deleted = map[string]*ObjectFile{}
+			}
+			in.Deleted[base[:len(base)-4]] = &ObjectFile{Name: base[:len(base)-4], Parts: []Entry{e}}
 		case src.Kind == KindExport && (dir == "Attachments/" || dir == "ContentVersion/"):
 			in.Binaries[e.Path] = e
 		default:
