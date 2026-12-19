@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"salescompel/internal/duplicates"
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 	"strings"
@@ -145,6 +146,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		ctx, cancel := timeBound(r)
 		defer cancel()
 		ctx = records.WithRequestTime(ctx, time.Now())
+		if header := r.Header.Get("Sforce-Duplicate-Rule-Header"); header != "" {
+			ctx = duplicates.WithOptions(ctx, duplicates.ParseHeader(header))
+		}
 		r = r.WithContext(ctx)
 		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
 			servePartnerSOAP(s, o, w, r)
