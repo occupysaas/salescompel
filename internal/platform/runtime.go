@@ -44,7 +44,7 @@ func checkedPoolSized(ctx context.Context, url, group string, minConns int32) (*
 	}
 	fail := func() (*pgxpool.Pool, error) { p.Close(); return nil, errors.New("unsafe runtime database privileges") }
 	var safe bool
-	e = p.QueryRow(ctx, `SELECT current_user=session_user AND session_user=$2 AND pg_has_role(current_user,$1,'MEMBER') AND NOT EXISTS(SELECT FROM pg_roles r WHERE pg_has_role(current_user,r.oid,'MEMBER') AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolname='salescompel_owner' OR left(r.rolname,3)='pg_')) AND NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup') AND pg_has_role(current_user,c.relowner,'MEMBER')) AND NOT has_schema_privilege(current_user,'public','CREATE') AND NOT has_schema_privilege(current_user,'sc_catalog','CREATE') AND NOT has_schema_privilege(current_user,'sc_records','CREATE') AND NOT has_schema_privilege(current_user,'sc_query','CREATE') AND NOT has_schema_privilege(current_user,'sc_setup','CREATE')`, group, p.Config().ConnConfig.User).Scan(&safe)
+	e = p.QueryRow(ctx, `SELECT current_user=session_user AND session_user=$2 AND pg_has_role(current_user,$1,'MEMBER') AND NOT EXISTS(SELECT FROM pg_roles r WHERE pg_has_role(current_user,r.oid,'MEMBER') AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolname='salescompel_owner' OR left(r.rolname,3)='pg_')) AND NOT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_flow') AND pg_has_role(current_user,c.relowner,'MEMBER')) AND NOT has_schema_privilege(current_user,'public','CREATE') AND NOT has_schema_privilege(current_user,'sc_catalog','CREATE') AND NOT has_schema_privilege(current_user,'sc_records','CREATE') AND NOT has_schema_privilege(current_user,'sc_query','CREATE') AND NOT has_schema_privilege(current_user,'sc_setup','CREATE') AND NOT has_schema_privilege(current_user,'sc_flow','CREATE')`, group, p.Config().ConnConfig.User).Scan(&safe)
 	if e != nil || !safe {
 		return fail()
 	}
@@ -93,7 +93,7 @@ func OpenRuntime(ctx context.Context, c StoreConfig) (*Store, error) {
 		return nil, errors.New("record and identity logins must differ")
 	}
 	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
-	return &Store{pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 func (s *Store) authPool() *pgxpool.Pool {
 	if s.auth != nil {
@@ -120,7 +120,10 @@ func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, f
 	if e != nil {
 		return e
 	}
-	return records.WithTenantTx(ctx, s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	o := new(records.Outcomes)
+	e = records.WithTenantTx(records.WithFlowEmailer(records.WithOutcomes(ctx, o), s), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	s.flushOutcomes(ctx, p.Tenant, o, e)
+	return e
 }
 
 // withinSnapshot is withinTx for a long read: the catalog lock is held only

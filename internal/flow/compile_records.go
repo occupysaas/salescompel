@@ -116,6 +116,8 @@ func (c *compiler) recordSource(e *xmlOption, r *RecordOp) {
 			} else {
 				r.Object = typ.Object
 			}
+		} else if c.g.Deferred[r.Input] {
+			c.unsupported(ch, "inputReference type")
 		}
 		for _, key := range []string{"object", "inputAssignments", "filters", "filterLogic", "assignRecordIdToReference"} {
 			if ch := e.child(key); ch != nil {

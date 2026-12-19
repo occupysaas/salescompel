@@ -25,7 +25,7 @@ func OpenSchedulerWorker(ctx context.Context, recordsURL string, n int) (*Store,
 	if err != nil {
 		return nil, err
 	}
-	return &Store{pool: pool, perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: pool, perms: &policy.Cache{}}, nil
 }
 
 type schedulerRecords struct{ store *Store }
@@ -35,7 +35,7 @@ func (r schedulerRecords) Within(ctx context.Context, tenant, user string, fn fu
 }
 
 func (s *Store) schedulerWorker(i int) *schedule.Worker {
-	return &schedule.Worker{Pool: s.pool, Records: schedulerRecords{s}, Name: fmt.Sprintf("scheduler-%d", i)}
+	return &schedule.Worker{Pool: s.pool, Records: schedulerRecords{s}, Name: fmt.Sprintf("scheduler-%d", i), ErrorMail: s.errorMail()}
 }
 
 func (s *Store) RunSchedulerWorkers(ctx context.Context, n int) error {

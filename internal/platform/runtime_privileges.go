@@ -17,7 +17,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
  ARRAY[has_any_column_privilege(current_user,c.oid,'SELECT'),has_any_column_privilege(current_user,c.oid,'INSERT'),has_any_column_privilege(current_user,c.oid,'UPDATE'),has_any_column_privilege(current_user,c.oid,'REFERENCES')],
  ARRAY[has_table_privilege(current_user,c.oid,'SELECT'),has_table_privilege(current_user,c.oid,'INSERT'),has_table_privilege(current_user,c.oid,'UPDATE'),has_table_privilege(current_user,c.oid,'DELETE'),has_table_privilege(current_user,c.oid,'TRUNCATE'),has_table_privilege(current_user,c.oid,'REFERENCES'),has_table_privilege(current_user,c.oid,'TRIGGER'),has_table_privilege(current_user,c.oid,'MAINTAIN')],
  c.relkind='v' AND coalesce('security_invoker=true'=ANY(c.reloptions),false)
- FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_search','sc_ui','sc_bin','sc_bulk','sc_load','sc_files') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
+ FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_search','sc_ui','sc_bin','sc_bulk','sc_load','sc_files','sc_flow') AND c.relkind IN ('r','p','v','m')`, "(tenant_id = NULLIF(current_setting('salescompel.tenant_id'::text, true), ''::text))")
 	if e != nil {
 		return false, e
 	}
@@ -49,8 +49,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		custom := regexp.MustCompile(`^o_[a-f0-9]{32}$`).MatchString(table)
 		// Bin twins (Plan 30) take the record tables' rules, history included.
 		bin := schema == "sc_bin" && (recordTables[table] || table == "opportunity_history" || custom)
-		// Bulk API and file-body tables (Plans 32, 45) take the record tables' rules too.
-		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_files"
+		// Bulk API, file-body and flow tables (Plans 32, 45, 71) take the record tables' rules too.
+		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_files" || schema == "sc_flow"
 		// Data-load state (Plan 45) is the operator's alone: tenant-scoped,
 		// and no runtime login has any right on it.
 		loadState := schema == "sc_load"
@@ -149,7 +149,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 func runtimeFunctionsSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool, error) {
 	rows, e := p.Query(ctx, `SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',p.prosecdef,coalesce(p.proconfig,'{}'),pg_get_userbyid(p.proowner)
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
- WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing') AND has_function_privilege(current_user,p.oid,'EXECUTE')`)
+ WHERE n.nspname IN ('public','sc_catalog','sc_records','sc_query','sc_control','sc_setup','sc_sharing','sc_flow') AND has_function_privilege(current_user,p.oid,'EXECUTE')`)
 	if e != nil {
 		return false, e
 	}

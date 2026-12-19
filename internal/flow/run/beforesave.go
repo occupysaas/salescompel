@@ -88,8 +88,11 @@ func (f triggerFlow) entryStatus(ctx context.Context, a *records.Automation, rec
 }
 
 func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row records.SlotRow) error {
+	o := f.origin(row, "before-save")
 	if f.problem != "" {
-		return &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
+		err := &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
+		o.triggerFault(a, &interview{}, err, triggerTime(ctx))
+		return err
 	}
 	rec := map[string]any{}
 	var prior map[string]any
@@ -109,9 +112,10 @@ func (f triggerFlow) apply(ctx context.Context, a *records.Automation, row recor
 	now := triggerTime(ctx)
 	ok, err := f.entered(ctx, a, rec, prior, now)
 	if err != nil || !ok {
+		o.triggerFault(a, &interview{}, err, now)
 		return err
 	}
-	changes, err := RunRecord(ctx, a, a.FlowTx(), f.graph, f.key, rec, prior, now)
+	changes, err := RunRecord(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now)
 	if err != nil {
 		return err
 	}

@@ -34,6 +34,7 @@ export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
   if (to.path.startsWith('/analytics/dashboards')) return { page: '/analytics/dashboards' };
   if (to.path.startsWith('/analytics/')) return { page: '/analytics/reports' };
   if (to.path.startsWith('/setup/flows/')) return { page: '/setup/flows' };
+  if (to.path.startsWith('/setup/flow-failures/')) return { page: '/setup/flow-failures' };
   if (to.path.startsWith('/setup/assignment-rules/')) return { page: '/setup/assignment-rules' };
   if (to.path.startsWith('/setup/')) return { page: `/setup/objects/${enc(objectOf(to))}/${to.path.includes('/formula-fields') ? 'formula-fields' : 'validation-rules'}` };
   const object = objectOf(to);

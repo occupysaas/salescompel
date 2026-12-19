@@ -144,3 +144,78 @@ func TestDryRunScheduledFlowsNotInactive(t *testing.T) {
 		}
 	}
 }
+
+func registerSubflows(t *testing.T) {
+	registerForTest(t)
+	flow.Register("subflows")
+	t.Cleanup(func() { flow.Unregister("subflows") })
+}
+
+// A flow in the import that its own versions, definition or file decide about.
+func TestDryRunSubflowTargetVersions(t *testing.T) {
+	registerSubflows(t)
+	file := func(status, process, rest string) string {
+		return `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><status>` + status + `</status><processType>` + process + `</processType>` + rest + `</Flow>`
+	}
+	good, screen := file("Active", "AutoLaunchedFlow", "<start></start>"), file("Active", "Flow", "<start></start>")
+	draft, draftScreen := strings.Replace(good, "Active", "Draft", 1), strings.Replace(screen, "Active", "Draft", 1)
+	defines := func(n string) string {
+		return "<FlowDefinition><activeVersionNumber>" + n + "</activeVersionNumber></FlowDefinition>"
+	}
+	caller := file("Active", "AutoLaunchedFlow", `<start><connector><targetReference>Call</targetReference></connector></start><subflows><name>Call</name><flowName>child</flowName></subflows>`)
+	for name, tc := range map[string]struct {
+		stored     string // the process type of the tenant's Child
+		versions   [][2]string
+		definition string
+		ok         bool
+	}{
+		"only in the tenant":               {stored: "AutoLaunchedFlow", ok: true},
+		"nowhere":                          {},
+		"a definition without a version":   {definition: defines("1")},
+		"the import replaces the tenant's": {stored: "AutoLaunchedFlow", versions: [][2]string{{"Child", screen}}},
+		"the active version, not the last": {versions: [][2]string{{"Child-1", good}, {"Child-2", draftScreen}}, ok: true},
+		"the last of inactive versions":    {versions: [][2]string{{"Child-1", draft}, {"Child-2", draftScreen}}},
+		"the definition picks the version": {versions: [][2]string{{"Child-1", draft}, {"Child-2", screen}}, definition: defines("1"), ok: true},
+		"a file that can't be read":        {versions: [][2]string{{"Child", "not xml"}}, ok: true},
+	} {
+		r := metadeploy.CheckResult{Files: map[string][]byte{"flows/Parent.flow": []byte(caller)}, StoredFlows: map[string]flow.Target{}}
+		if tc.stored != "" {
+			r.StoredFlows["child"] = flow.Target{ProcessType: tc.stored}
+		}
+		add := func(kind, name, path, xml string) {
+			r.Components = append(r.Components, metadeploy.Checked{Component: mdapi.Component{Type: kind, FullName: name, FileName: path, Node: node(t, xml)}, Outcome: metadeploy.OutcomeStored})
+		}
+		for _, v := range tc.versions {
+			path := "flows/" + v[0] + ".flow"
+			r.Files[path] = []byte(v[1])
+			add("Flow", v[0], path, good)
+		}
+		add("Flow", "Parent", "flows/Parent.flow", caller)
+		if tc.definition != "" {
+			add("FlowDefinition", "Child", "flowDefinitions/Child.flowDefinition", tc.definition)
+		}
+		var parent Item
+		for _, it := range ClassifyMetadata(r, nil, "", nil).Items {
+			if it.Name == "Parent" {
+				parent = it
+			}
+		}
+		if (parent.Classification == Supported) != tc.ok || !tc.ok && (parent.Code != "flow-inactive" || !strings.Contains(parent.Message, "child")) {
+			t.Errorf("%s: %+v", name, parent)
+		}
+	}
+}
+
+func TestDryRunSubflowReasonsCounted(t *testing.T) {
+	registerSubflows(t)
+	var calls string
+	for _, n := range []string{"A", "B", "C", "D"} {
+		calls += "<subflows><name>" + n + "</name><flowName>Gone</flowName></subflows>"
+	}
+	xml := `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><status>Active</status><processType>AutoLaunchedFlow</processType><start><connector><targetReference>A</targetReference></connector></start>` + calls + `</Flow>`
+	v := flowCheck(t, "F-2", xml, map[string][]byte{"flows/F-2.flow": []byte(xml)})
+	want := Codes["flow-inactive"] + " A (Subflow) - The flow Gone doesn't exist. B (Subflow) - The flow Gone doesn't exist. C (Subflow) - The flow Gone doesn't exist. And 1 more."
+	if len(v.Items) != 1 || v.Items[0].Message != want {
+		t.Fatalf("%+v\nwant %q", v.Items, want)
+	}
+}

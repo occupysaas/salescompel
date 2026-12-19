@@ -2,6 +2,7 @@ package dryrun
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -27,9 +28,11 @@ func activeVersionSet(_ string, n *mdapi.Node) bool {
 
 // flowRuns adds a supported item for an active Flow, or an active
 // FlowDefinition whose version file is in the deploy, that the runtime
-// accepts when compiled with the target catalog, and reports true. Any
-// other flow is left to the rule table, which reports flow-inactive.
-func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte) bool {
+// accepts when compiled with the target catalog, and reports true. It also
+// reports true after adding flow-inactive for one whose subflows can't call
+// their targets. Any other flow is left to the rule table, which reports
+// flow-inactive.
+func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte, calls callTargets) bool {
 	cp := c.Component
 	if c.Outcome == metadeploy.OutcomeApplied || cp.Node == nil {
 		return false
@@ -52,14 +55,75 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 	if len(content) == 0 {
 		return false
 	}
-	if _, report := flow.Compile(snap, content); !report.Supported {
+	g, report := flow.Compile(snap, content)
+	if !report.Supported {
 		return false
+	}
+	self := cp.FullName
+	if cp.Type == "Flow" {
+		self, _ = metadeploy.FlowName(self)
+	}
+	if reasons := flow.TargetReasons(g, self, calls.known, calls.unread); len(reasons) > 0 {
+		v.classify(c, nil)
+		it := &v.Items[len(v.Items)-1]
+		for _, r := range reasons[:min(len(reasons), shownFlowReasons)] {
+			it.Message += " " + r.Message
+		}
+		if more := len(reasons) - shownFlowReasons; more > 0 {
+			it.Message += fmt.Sprintf(" And %d more.", more)
+		}
+		return true
 	}
 	v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: flowRunsMessage})
 	return true
 }
 
 const flowRunsMessage = "The runtime accepts this active flow."
+
+// callTargets are the flows a subflow can name after the load, by lower-case
+// name. unread ones are in the import but their file can't be read: they count
+// as present, and are reported themselves.
+type callTargets struct {
+	known  map[string]flow.Target
+	unread map[string]bool
+}
+
+// flowTargets lays the import's flows over the tenant's. Of several versions
+// in the import it takes the one the load would activate, else the last.
+func flowTargets(r metadeploy.CheckResult) callTargets {
+	calls := callTargets{known: map[string]flow.Target{}, unread: map[string]bool{}}
+	maps.Copy(calls.known, r.StoredFlows)
+	defined := map[string]int{} // the active version each definition names, 0 for none
+	for _, c := range r.Components {
+		if cp := c.Component; cp.Type == "FlowDefinition" && cp.Node != nil {
+			n, _ := strconv.Atoi(strings.TrimSpace(cp.Node.Value("activeVersionNumber")))
+			defined[strings.ToLower(cp.FullName)] = n
+		}
+	}
+	active := map[string]bool{}
+	for _, c := range r.Components { // a flow's versions come in order
+		if c.Component.Type != "Flow" {
+			continue
+		}
+		base, n := metadeploy.FlowName(c.Component.FullName)
+		key := strings.ToLower(base)
+		p, err := flow.Parse(r.Files[c.Component.FileName])
+		if err != nil {
+			calls.unread[key] = true
+			continue
+		}
+		activates := p.Status == "Active"
+		if want, ok := defined[key]; ok {
+			activates = want > 0 && (n == want || n == 0)
+		}
+		if active[key] && !activates {
+			continue
+		}
+		active[key] = activates
+		calls.known[key] = flow.Target{ProcessType: p.ProcessType, TriggerType: p.TriggerType, RecordTriggerType: p.RecordTriggerType}
+	}
+	return calls
+}
 
 // flowReasons adds to the last item, a stored Flow, why SalesCompel can't
 // run it: the support check's first reasons on the deployed file. Nothing

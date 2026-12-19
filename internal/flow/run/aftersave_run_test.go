@@ -21,7 +21,7 @@ func afterGraph(object string, op *flow.RecordOp) *flow.Graph {
 }
 func (f *recordFixture) after(g *flow.Graph, rec map[string]any) error {
 	ctx, a := f.tx.Automation(f.t.Context())
-	return RunAfterSave(ctx, a, f.db, g, "Example#1", rec, nil, time.Now())
+	return RunAfterSave(ctx, a, f.db, g, Origin{}, "Example#1", rec, nil, time.Now())
 }
 func afterText(field, text string) flow.FieldAssign {
 	v := value.Text(text)
@@ -58,7 +58,7 @@ func TestRunAfterSaveChargedOnce(t *testing.T) {
 	ctx, a := f.tx.Automation(t.Context())
 	g := afterGraph("Account", &flow.RecordOp{Op: "create", Object: "Account", Assignments: []flow.FieldAssign{afterText("Name", "Child")}})
 	for range 2 {
-		check(t, RunAfterSave(ctx, a, f.db, g, "Example#1", map[string]any{}, nil, time.Now()))
+		check(t, RunAfterSave(ctx, a, f.db, g, Origin{}, "Example#1", map[string]any{}, nil, time.Now()))
 	}
 	check(t, a.Reserve(0, 149, 9998))
 	if a.Reserve(0, 150, 0) == nil || a.Reserve(0, 0, 9999) == nil {
@@ -113,7 +113,7 @@ func TestRunAfterSaveSelfUpdate(t *testing.T) {
 			g.Fields["$Record__Prior.Name"] = metadata.Field{Name: "Name", Type: "string"}
 			g.Nodes["Set"] = &flow.Node{Name: "Set", Kind: "assignments", Next: "Write", Assign: []flow.AssignItem{assignRef("$Record.Description", "$Record__Prior.Name")}}
 			ctx, a := f.tx.Automation(t.Context())
-			check(t, RunAfterSave(ctx, a, f.db, g, "Self#1", rec, map[string]any{"Name": "From prior"}, time.Now()))
+			check(t, RunAfterSave(ctx, a, f.db, g, Origin{}, "Self#1", rec, map[string]any{"Name": "From prior"}, time.Now()))
 			res, err := f.tx.Query(t.Context(), "SELECT Name,Description FROM Account", soql.Options{})
 			check(t, err)
 			wantName := "Stored"
@@ -135,7 +135,7 @@ func TestRunAfterSaveSelfUpdateNoChangeCharges(t *testing.T) {
 	check(t, err)
 	g := afterGraph("Account", &flow.RecordOp{Op: "update", Object: "Account", Input: "$Record"})
 	ctx, a := f.tx.Automation(t.Context())
-	check(t, RunAfterSave(ctx, a, f.db, g, "NoChange#1", map[string]any{"Id": id, "Name": "Stored"}, nil, time.Now()))
+	check(t, RunAfterSave(ctx, a, f.db, g, Origin{}, "NoChange#1", map[string]any{"Id": id, "Name": "Stored"}, nil, time.Now()))
 	// The whole DML budget (150 statements, 10000 rows) is still free.
 	check(t, a.Reserve(0, 150, 10000))
 }

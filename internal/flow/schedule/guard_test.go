@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/records"
 )
 
@@ -163,4 +164,18 @@ func TestScheduleFailedRowAdvances(t *testing.T) {
 		t.Fatal(msg)
 	}
 	f.count("", 1)
+}
+
+func TestSchedulerPruneErrorNamesTenant(t *testing.T) {
+	f := probe(t, timed, taskStep)
+	cfg := f.w.Pool.Config()
+	cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	must(t, err)
+	defer pool.Close()
+	f.w.Pool = pool
+	_, err = f.w.RunOnce(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "prune flow failures for tenant "+f.tenant) {
+		t.Fatal(err)
+	}
 }

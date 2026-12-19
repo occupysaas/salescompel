@@ -24,7 +24,7 @@ func OpenBulkWorker(ctx context.Context, recordsURL string, n int) (*Store, erro
 	// File bodies: a standalone worker needs a store; under serve the request
 	// pool's store stays, so downloads never borrow worker connections.
 	records.SetBlobStoreIfUnset(files.NewPostgres(r))
-	return &Store{pool: r, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: r, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
 }
 
 // RunBulkWorkers runs n Bulk API workers on the records pool until ctx

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionCalls>
+        <name>Send_Mail</name><label>Send Mail</label><locationX>0</locationX><locationY>0</locationY>
+        <actionName>emailSimple</actionName>
+        <actionType>emailSimple</actionType>
+        <connector><targetReference>Report_Subject</targetReference></connector>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters><name>emailAddresses</name><value><elementReference>address</elementReference></value></inputParameters>
+        <inputParameters><name>emailSubject</name><value><elementReference>MailSubject</elementReference></value></inputParameters>
+        <inputParameters><name>emailBody</name><value><stringValue>Sent by the P71 acceptance subflow.</stringValue></value></inputParameters>
+    </actionCalls>
+    <apiVersion>66.0</apiVersion>
+    <assignments>
+        <name>Report_Subject</name><label>Report Subject</label><locationX>0</locationX><locationY>0</locationY>
+        <assignmentItems><assignToReference>sentSubject</assignToReference><operator>Assign</operator><value><elementReference>MailSubject</elementReference></value></assignmentItems>
+    </assignments>
+    <environments>Default</environments>
+    <formulas>
+        <name>MailSubject</name>
+        <dataType>String</dataType>
+        <expression>&quot;P71 subflow &quot; &amp; {!about}</expression>
+    </formulas>
+    <interviewLabel>P71 Child {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P71 Acceptance Child</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Send_Mail</targetReference></connector></start>
+    <status>Active</status>
+    <variables><name>about</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+    <variables><name>address</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+    <variables><name>sentSubject</name><dataType>String</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput></variables>
+</Flow>

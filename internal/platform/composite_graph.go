@@ -29,7 +29,7 @@ func (s *Store) CompositeGraph(ctx context.Context, p Principal, req CompositeGr
 func executeGraph(ctx context.Context, s *Store, p Principal, req CompositeGraphRequest, begin func(context.Context) (pgx.Tx, error)) (CompositeGraphResponse, error) {
 	empty := CompositeGraphResponse{}
 	if p.Catalog == nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(nil)
 	}
 	plans, err := planGraph(req)
 	if err != nil {
@@ -37,7 +37,7 @@ func executeGraph(ctx context.Context, s *Store, p Principal, req CompositeGraph
 	}
 	tx, err := begin(ctx)
 	if err != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(err)
 	}
 	closed := false
 	defer func() {
@@ -62,7 +62,7 @@ func executeGraph(ctx context.Context, s *Store, p Principal, req CompositeGraph
 			if errors.As(err, &api) && api.Status < 500 && ctx.Err() == nil {
 				return empty, err
 			}
-			return empty, compositeUnavailable()
+			return empty, compositeUnavailable(err)
 		}
 		if halted {
 			failed++
@@ -70,10 +70,10 @@ func executeGraph(ctx context.Context, s *Store, p Principal, req CompositeGraph
 		out.Graphs[i] = CompositeGraphResult{GraphID: g.GraphID, GraphResponse: resp, IsSuccessful: !halted}
 	}
 	if ctx.Err() != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(ctx.Err())
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return empty, compositeUnavailable()
+		return empty, compositeUnavailable(err)
 	}
 	closed = true
 	return out, nil

@@ -34,7 +34,7 @@ func TestRunRecordAssigns(t *testing.T) {
 	g.Start = "Set"
 	g.Nodes["Set"] = &flow.Node{Name: "Set", Kind: "assignments", Assign: []flow.AssignItem{assignRef("$Record.Rating", "$Record.Industry"), assignRef("$Record.AnnualRevenue", "$Record.AnnualRevenue")}}
 	rec := map[string]any{"Industry": "Warm", "Rating": "Hot", "AnnualRevenue": 12}
-	changes, err := RunRecord(t.Context(), nil, nil, g, "Rate#1", rec, nil, time.Now())
+	changes, err := RunRecord(t.Context(), nil, nil, g, Origin{}, "Rate#1", rec, nil, time.Now())
 	check(t, err)
 	if !reflect.DeepEqual(changes, map[string]any{"Rating": "Warm"}) || rec["Rating"] != "Hot" {
 		t.Fatal(changes, rec)
@@ -52,7 +52,7 @@ func TestRunRecordNumericChanges(t *testing.T) {
 		{12, map[string]any{}},
 		{json.Number("12.345"), map[string]any{"AnnualRevenue": json.Number("12.35")}},
 	} {
-		changes, err := RunRecord(t.Context(), nil, nil, g, "Round#1", map[string]any{"AnnualRevenue": tc.initial}, nil, time.Now())
+		changes, err := RunRecord(t.Context(), nil, nil, g, Origin{}, "Round#1", map[string]any{"AnnualRevenue": tc.initial}, nil, time.Now())
 		check(t, err)
 		if !reflect.DeepEqual(changes, tc.want) {
 			t.Errorf("initial %v: got %#v, want %#v", tc.initial, changes, tc.want)
@@ -70,7 +70,7 @@ func TestRunRecordPrior(t *testing.T) {
 	g.Nodes["Check"] = &flow.Node{Name: "Check", Kind: "decisions", Rules: []flow.Rule{{Next: "Set", Conditions: []flow.Condition{{Left: "$Record__Prior.StageName", Operator: "EqualTo", Right: flow.Operand{Literal: &open}}}}}}
 	g.Nodes["Set"] = &flow.Node{Name: "Set", Kind: "assignments", Assign: []flow.AssignItem{assignRef("$Record.Description", "$Record__Prior.StageName")}}
 	for _, prior := range []map[string]any{nil, {"StageName": "Open"}} {
-		changes, err := RunRecord(t.Context(), nil, nil, g, "Stage#1", map[string]any{"StageName": "Closed"}, prior, time.Now())
+		changes, err := RunRecord(t.Context(), nil, nil, g, Origin{}, "Stage#1", map[string]any{"StageName": "Closed"}, prior, time.Now())
 		check(t, err)
 		if changes["Description"] != prior["StageName"] {
 			t.Fatal(changes)
@@ -95,7 +95,7 @@ func TestRunRecordLookupChargedOnce(t *testing.T) {
 	ctx, a := f.tx.Automation(t.Context())
 	g := lookupTrigger()
 	for _, name := range []string{"first", "second"} {
-		changes, err := RunRecord(ctx, a, f.db, g, "FindAccount#1", map[string]any{"Name": name}, nil, time.Now())
+		changes, err := RunRecord(ctx, a, f.db, g, Origin{}, "FindAccount#1", map[string]any{"Name": name}, nil, time.Now())
 		check(t, err)
 		if changes["Description"] != name {
 			t.Fatal(changes)
@@ -111,7 +111,7 @@ func TestRunRecordFault(t *testing.T) {
 	ctx, a := f.tx.Automation(t.Context())
 	g := lookupTrigger()
 	g.Nodes["Find"].Record.Filters[0].Field = "Deleted__c"
-	_, err := RunRecord(ctx, a, f.db, g, "FindAccount#1", map[string]any{"Name": "test"}, nil, time.Now())
+	_, err := RunRecord(ctx, a, f.db, g, Origin{}, "FindAccount#1", map[string]any{"Name": "test"}, nil, time.Now())
 	var fault *FlowError
 	if !errors.As(err, &fault) || fault.Code != "CANNOT_EXECUTE_FLOW_TRIGGER" || fault.Message != "Field is unavailable" {
 		t.Fatal(err)
@@ -128,19 +128,19 @@ func TestRunRecordFaultConnector(t *testing.T) {
 		check(t, err)
 	}
 	for range 2 {
-		_, err := RunRecord(ctx, a, f.db, g, "FindAccount#1", rec, nil, time.Now())
+		_, err := RunRecord(ctx, a, f.db, g, Origin{}, "FindAccount#1", rec, nil, time.Now())
 		check(t, err)
 	}
 	g.Nodes["Find"].Fault = "Recover"
 	g.Nodes["Recover"] = &flow.Node{Name: "Recover", Kind: "assignments", Assign: []flow.AssignItem{assignRef("$Record.Description", "$Flow.FaultMessage")}}
-	changes, err := RunRecord(ctx, a, f.db, g, "FindAccount#2", rec, nil, time.Now())
+	changes, err := RunRecord(ctx, a, f.db, g, Origin{}, "FindAccount#2", rec, nil, time.Now())
 	check(t, err)
 	if changes["Description"] != "Too many SOQL queries: 101" {
 		t.Fatal(changes)
 	}
 	check(t, a.Reserve(0, 0, 0))
 	g.Nodes["Find"].Fault = ""
-	_, err = RunRecord(ctx, a, f.db, g, "FindAccount#2", rec, nil, time.Now())
+	_, err = RunRecord(ctx, a, f.db, g, Origin{}, "FindAccount#2", rec, nil, time.Now())
 	var limit *records.LimitError
 	if !errors.As(err, &limit) || limit.Message != limitMessage {
 		t.Fatal(err)

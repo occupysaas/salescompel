@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 )
@@ -39,6 +40,9 @@ type CheckResult struct {
 	// Catalog is the tenant catalog the dry run read; nil when the caller
 	// gives none. The dry run checks assignment rules against it.
 	Catalog *metadata.Snapshot
+	// StoredFlows are the tenant's flows as subflow targets, by lower-case
+	// name. The dry run checks subflows against them and the archive's flows.
+	StoredFlows map[string]flow.Target
 }
 
 // Check validates zip against tenant inside tx, which the caller opened
@@ -65,6 +69,9 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 		r.Components = append(r.Components, c)
 	})
 	if err != nil {
+		return CheckResult{}, err
+	}
+	if r.StoredFlows, err = flow.StoredTargets(ctx, tx, nil); err != nil {
 		return CheckResult{}, err
 	}
 	return r, nil

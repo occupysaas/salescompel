@@ -219,7 +219,7 @@ schedule row can't be deleted: deactivating the flow removes it.
 | G70-04 | `SELF_RESCHEDULING_ASYNC_PATH` is built from S1's description; not observed. |
 | G70-05 | Paths run at the worker's next poll after their time, not on Salesforce's minute grid, and items due within the same minute but claimed in different turns run in different batches. |
 | G70-06 | The daily limit of 250,000 scheduled-path or schedule interviews (S1, S3) isn't enforced. |
-| G70-07 | Error emails for failed interviews (S1) aren't sent; the app's list shows the error. |
+| G70-07 | Closed by Plan 71: a failed interview sends an error email and is listed in Setup → Failed flow interviews ([record](plan-71-subflows-actions.md)). |
 | G70-08 | Updates never cancel or re-time items of a flow that runs on create only; the flow isn't evaluated on update here. Not observed. |
 | G70-09 | When a flow's immediate path changes its own record's time field, the item keeps the time computed before that change: the record's second save skips after-save flows (D69-03a). Not observed. |
 | G70-10 | A completed Once schedule is re-created if a worker first sees its version at exactly its start instant. |

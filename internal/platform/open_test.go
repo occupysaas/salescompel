@@ -40,7 +40,7 @@ func bootstrapLegacyTest(ctx context.Context, url string) (*Store, error) {
 		return nil, err
 	}
 	ok = true
-	return &Store{pool: pool, passwordWork: make(chan struct{}, 4)}, nil
+	return &Store{sidePool: new(sidePool), pool: pool, passwordWork: make(chan struct{}, 4)}, nil
 }
 
 func Open(ctx context.Context, url string) (*Store, error) {

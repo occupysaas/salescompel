@@ -39,6 +39,8 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/objects/:object/formula-fields/:name/edit', component: components.formulaFieldEditor ?? {}, props: true, meta: fullForm },
       { path: 'setup/flows', component: components.flows ?? {} },
       { path: 'setup/flows/:name', component: components.flowDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
+      { path: 'setup/flow-failures', component: components.flowFailures ?? {}, props: to => ({ flow: typeof to.query.flow === 'string' ? to.query.flow : '' }) },
+      { path: 'setup/flow-failures/:id', component: components.flowFailureDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/assignment-rules', component: components.assignmentRules ?? {} },
       { path: 'setup/assignment-rules/:id', component: components.assignmentRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },

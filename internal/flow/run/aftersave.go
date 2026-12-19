@@ -49,8 +49,11 @@ func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) 
 	}
 	var rec, prior map[string]any
 	for _, f := range flows {
+		o := f.origin(row, "after-save")
 		if f.problem != "" {
-			return afterSaveError(f.label, &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem})
+			err := &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
+			o.triggerFault(a, &interview{}, err, triggerTime(ctx))
+			return afterSaveError(f.label, err)
 		}
 		if rec == nil {
 			if rec, prior, err = storedRecord(ctx, a, row); err != nil {
@@ -59,8 +62,9 @@ func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) 
 		}
 		now := triggerTime(ctx)
 		matches, entered, err := f.entryStatus(ctx, a, rec, prior, now)
+		o.triggerFault(a, &interview{}, err, now)
 		if err == nil && entered && f.graph.Start != "" {
-			err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, f.key, rec, prior, now)
+			err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now)
 		}
 		if err == nil && len(f.graph.Trigger.Paths) > 0 {
 			err = f.schedulePaths(ctx, a, row.ID(), rec, prior, now, matches, entered)
