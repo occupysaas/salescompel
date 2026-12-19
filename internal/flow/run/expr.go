@@ -184,7 +184,7 @@ func (e *evaluation) ref(name string) []value.Value {
 }
 func (e *evaluation) mergeText(v value.Value) string {
 	if e.screenOutput && v.Type().Kind == value.KRecord {
-		e.err = fmt.Errorf("screen text requires a field of the record")
+		e.members[0].fail("UNKNOWN_EXCEPTION", "screen text requires a field of the record")
 		return ""
 	}
 	return v.Text(v.Type())

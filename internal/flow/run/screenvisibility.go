@@ -2,7 +2,6 @@ package run
 
 import (
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -52,7 +51,7 @@ func (d *screenReader) condition(c flow.Condition) (ConditionView, error) {
 		if cv.ValueField == "" {
 			rhs := d.operand(c.Right)[0]
 			if rhs.Type().Kind == value.KRecord {
-				return ConditionView{}, fmt.Errorf("record operand in screen visibility for %s", left)
+				return ConditionView{}, d.fault("UNKNOWN_EXCEPTION", "record operand in screen visibility for "+left)
 			}
 			cv.Value = conditionValue(rhs)
 		}
@@ -60,7 +59,6 @@ func (d *screenReader) condition(c flow.Condition) (ConditionView, error) {
 	}
 	rhs := d.operand(c.Right)[0]
 	var yes bool
-	var err error
 	switch c.Operator {
 	case "WasVisited":
 		yes = rhs.Param() == d.state.wasVisited(c.Left)
@@ -74,10 +72,17 @@ func (d *screenReader) condition(c flow.Condition) (ConditionView, error) {
 		if d.missingOutput(d.members[0], c.Right.Ref) {
 			rhs = comparisonNull(c.Operator, lhs.Type(), false)
 		}
+		if err := d.evaluationError(); err != nil {
+			return ConditionView{}, err
+		}
+		var err error
 		yes, err = value.Compare(c.Operator, lhs, rhs)
-	}
-	if err != nil {
-		return ConditionView{}, err
+		if err != nil {
+			if lhs.Type().Kind == value.KRecord || rhs.Type().Kind == value.KRecord {
+				return ConditionView{}, d.fault("UNKNOWN_EXCEPTION", err.Error())
+			}
+			return ConditionView{}, err
+		}
 	}
 	return ConditionView{Result: &yes}, d.evaluationError()
 }

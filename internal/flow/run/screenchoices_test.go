@@ -1,8 +1,11 @@
 package run
 
 import (
+	"errors"
+	"slices"
 	"testing"
 
+	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
 	"salescompel/internal/policy"
 	"salescompel/internal/policy/policytest"
@@ -40,5 +43,39 @@ func TestScreenChoiceAccess(t *testing.T) {
 	_, issues = readScreen(t, f, s, submission("Txt", "present", "RecPick", "Accts."+own, "Look", own), true)
 	if len(issues) != 2 || issues[0].Code != "BAD_CHOICE" || issues[1].Code != "NO_RECORD" {
 		t.Fatal(issues)
+	}
+}
+
+func TestScreenQueryLimit(t *testing.T) {
+	f := screenProbe(t)
+	screenV2(t, f)
+	s := screenStart(f, nil)
+	fields := f.g.Nodes["S1"].Screen.Fields
+	for j := range fields {
+		if fields[j].Name == "RecPick" {
+			fields[j].Choices = slices.Repeat([]string{"Accts"}, 101)
+		}
+	}
+	_, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime)
+	var fe *FlowError
+	if !errors.As(err, &fe) || fe.Code != "LIMIT_EXCEEDED" || fe.Element != "S1" {
+		t.Fatalf("want S1 limit failure, got %T: %v", err, err)
+	}
+}
+
+func TestScreenLookupDefaultFailure(t *testing.T) {
+	f := screenProbe(t)
+	screenV2(t, f)
+	s := screenStart(f, submission("recordId", "not-an-id"))
+	fields := f.g.Nodes["S1"].Screen.Fields
+	for j := range fields {
+		if fields[j].Name == "Look" {
+			fields[j].Default = &flow.Operand{Ref: "recordId"}
+		}
+	}
+	_, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime)
+	var fe *FlowError
+	if !errors.As(err, &fe) || fe.Code != "INVALID_QUERY_FILTER_OPERATOR" || fe.Element != "S1" {
+		t.Fatalf("want S1 lookup failure, got %T: %v", err, err)
 	}
 }

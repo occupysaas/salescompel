@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/flow/interviews"
 	"salescompel/internal/flow/runlog"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
@@ -117,7 +118,12 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 				w.pruned = map[string]time.Time{}
 			}
 			w.pruned[tenant] = now
-			if err := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return runlog.Prune(ctx, tx, tenant, now) }); err != nil {
+			if err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+				if err := runlog.Prune(ctx, tx, tenant, now); err != nil {
+					return err
+				}
+				return interviews.Prune(ctx, tx, tenant, now)
+			}); err != nil {
 				claimErr = errors.Join(claimErr, fmt.Errorf("prune flow failures for tenant %s: %w", tenant, err))
 			}
 		}

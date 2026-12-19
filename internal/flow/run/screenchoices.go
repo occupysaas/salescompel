@@ -24,7 +24,7 @@ func (d *screenReader) choices(f flow.ScreenField) ([]offeredChoice, error) {
 		if ch := d.g.Choices[ref]; ch != nil {
 			v := d.operand(*ch.Value)[0]
 			if !v.IsNull() && !ch.Type.Accepts(v.Type()) {
-				return nil, fmt.Errorf("incompatible value for screen choice %s", ref)
+				return nil, d.fault("UNKNOWN_EXCEPTION", "incompatible value for screen choice "+ref)
 			}
 			out = append(out, offeredChoice{Chosen{ref, d.plain(ch.Label)}, v})
 			continue
@@ -58,6 +58,21 @@ func deniedField(err error) bool {
 	return errors.As(err, &api) && (api.Code == "INVALID_FIELD" || api.Code == "INVALID_TYPE" || api.Code == "INSUFFICIENT_ACCESS")
 }
 
+// Only a query rejected by the records layer for this flow or its budget
+// fails the interview. Storage and transaction errors belong to the caller.
+func (d *screenReader) queryError(err error) error {
+	var limit *records.LimitError
+	var api *records.APIError
+	switch {
+	case errors.As(err, &limit):
+		return d.fault("LIMIT_EXCEEDED", limit.Message)
+	case errors.As(err, &api) && api.Status < 500:
+		return d.fault(api.Code, api.Message)
+	default:
+		return err
+	}
+}
+
 // Bind a zero-row projection before consulting catalog values or following a
 // lookup reference. A catalog field alone conveys no read permission.
 func (d *screenReader) readable(mode records.SaveMode, object, field string) (bool, error) {
@@ -67,7 +82,7 @@ func (d *screenReader) readable(mode records.SaveMode, object, field string) (bo
 	if deniedField(err) {
 		return false, nil
 	}
-	return err == nil, err
+	return err == nil, d.queryError(err)
 }
 func (d *screenReader) choiceSet(set *flow.ChoiceSet) ([]offeredChoice, error) {
 	if d.auto == nil {
@@ -111,7 +126,7 @@ func (d *screenReader) choiceSet(set *flow.ChoiceSet) ([]offeredChoice, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, d.queryError(err)
 	}
 	field, err := d.field(set.Object, set.ValueField)
 	if err != nil {
@@ -159,13 +174,11 @@ func (d *screenReader) lookup(f flow.ScreenField, id value.Value) (string, bool,
 	name := obj.Fields[k].Name
 	q := soql.Query{From: soql.Name(obj.Name), Select: []soql.SelectItem{fieldRef(name)}, Where: filterExpr(flow.Filter{Field: "Id", Operator: "EqualTo"}, id)}
 	rows, err := d.auto.QueryGroup(d.ctx, records.ModeUser, []string{soql.CanonicalQuery(&q)})
-	// This query has exactly one filter: the submitted target ID.
-	var api *records.APIError
-	if deniedField(err) || errors.As(err, &api) && api.Code == "INVALID_QUERY_FILTER_OPERATOR" {
+	if deniedField(err) {
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return "", false, d.queryError(err)
 	}
 	if len(rows[0].Records) == 0 {
 		return "", false, nil

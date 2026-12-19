@@ -83,6 +83,10 @@ func openScreen(ctx context.Context, tx *records.Tx, g *flow.Graph, s State, now
 	}
 	return d, nil
 }
+func (d *screenReader) fault(code, message string) *FlowError {
+	return &FlowError{Code: code, Message: message, Element: d.state.Screen, ElementKind: "screens"}
+}
+
 func (d *screenReader) evaluationError() error {
 	if d.err != nil {
 		return d.err
@@ -243,7 +247,7 @@ func (d *screenReader) initialValue(f flow.ScreenField, fv *FieldView) error {
 	} else if f.Default != nil {
 		a.Value = d.operand(*f.Default)[0]
 		if !a.Value.IsNull() && !f.Type.Accepts(a.Value.Type()) {
-			return fmt.Errorf("incompatible default for screen field %s", f.Name)
+			return d.fault("UNKNOWN_EXCEPTION", "incompatible default for screen field "+f.Name)
 		}
 		if choiceField(f.Kind) {
 			for _, ch := range d.offers[f.Name] {

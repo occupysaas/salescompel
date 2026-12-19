@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -128,6 +129,12 @@ func (d *screenReader) readAnswer(f flow.ScreenField, raw json.RawMessage) (Answ
 	}
 	if f.Kind == "lookup" && !v.IsNull() && v.Param() != "" {
 		_, found, err := d.lookup(f, v)
+		// The target Id is the only filter. A malformed submitted Id is
+		// an answer error, just like a well-formed Id with no visible row.
+		var fe *FlowError
+		if errors.As(err, &fe) && fe.Code == "INVALID_QUERY_FILTER_OPERATOR" {
+			return Answer{}, "NO_RECORD", nil
+		}
 		if err != nil {
 			return Answer{}, "", err
 		}
@@ -142,7 +149,7 @@ func screenScalar(t value.Type, name string, raw json.RawMessage) (value.Value, 
 		return value.Null(t), true
 	}
 	v, problem := value.FromJSON(t, name, raw)
-	if problem != nil {
+	if problem != nil || inputContainsNUL(raw) {
 		return value.Null(t), false
 	}
 	if !v.IsNull() && (t.Kind == value.KNumber || t.Kind == value.KCurrency) {

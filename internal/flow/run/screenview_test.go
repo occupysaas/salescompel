@@ -2,6 +2,7 @@ package run
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
 	"regexp"
@@ -186,11 +187,17 @@ func TestScreenRecordProjection(t *testing.T) {
 	}
 
 	f.g.Resources["message"] = &flow.Resource{Name: "message", Kind: flow.TextTemplate, Template: []flow.Part{{Ref: "account"}}}
+	assertScreenFault := func() {
+		t.Helper()
+		_, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime)
+		var fe *FlowError
+		if !errors.As(err, &fe) || fe.Code != "UNKNOWN_EXCEPTION" || fe.Element != "S1" || fe.ElementKind != "screens" {
+			t.Errorf("want S1 flow error, got %T: %v", err, err)
+		}
+	}
 	for _, ref := range []string{"account", "message"} {
 		intro.Text = []flow.Part{{Ref: ref}}
-		if _, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime); err == nil {
-			t.Errorf("accepted whole record in %s", ref)
-		}
+		assertScreenFault()
 	}
 	intro.Text = nil
 	// Automatic subflow outputs are typed at runtime.
@@ -199,14 +206,16 @@ func TestScreenRecordProjection(t *testing.T) {
 	op := flow.Operand{Ref: "Call.out"}
 	fields := f.g.Nodes["S1"].Screen.Fields
 	fields[1].Default = &op
-	if _, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime); err == nil {
-		t.Error("accepted a record as a text default")
-	}
+	assertScreenFault()
 	fields[1].Default = nil
 	fields[6].Visible = []flow.Condition{{Left: "Txt", Operator: "EqualTo", Right: op}}
-	if _, err := DescribeScreen(t.Context(), f.tx, f.g, s, screenTime); err == nil {
-		t.Error("sent a record as a condition operand")
-	}
+	assertScreenFault()
+	// A deferred record can also reach a condition evaluated on the server.
+	fields[6].Visible = []flow.Condition{{Left: "recordId", Operator: "StartsWith", Right: op}}
+	assertScreenFault()
+	fields[6].Visible = nil
+	f.g.Choices["Blue"].Value = &op
+	assertScreenFault()
 }
 
 func TestScreenPlainBlocks(t *testing.T) {
