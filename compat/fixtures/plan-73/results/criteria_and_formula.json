@@ -1,0 +1,13 @@
+{
+ "variant": "criteria_and_formula",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Criteria and formula cannot both be specified on workflow rule"
+  }
+ ]
+}

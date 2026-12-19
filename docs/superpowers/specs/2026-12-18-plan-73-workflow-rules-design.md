@@ -153,14 +153,13 @@ Those marked *my call* aren't documented or decided elsewhere.
   - `onCreateOrTriggeringUpdate`: on create, and on an update when the prior
     values didn't meet the criteria, or when the record was reparented (W2).
 - Criteria items and filter logic follow Plan 76's operators, opened to every
-  object. One implementation decides both the new and the prior values, so the
+  object, except that a blank is lower than every value and dates use the US
+  form (D73-02a). One implementation decides both the new and the prior values, so the
   two can't disagree. A formula uses the validation-rule context, with
-  `ISNEW`; `ISCHANGED` and `PRIORVALUE` only with `onAllChanges`, where
-  Salesforce allows them (Task 1 confirms), since they mean nothing when a
-  pending item is checked later. A formula that errors for a record
+  `ISNEW`, `ISCHANGED` and `PRIORVALUE` only with `onAllChanges`, where
+  Salesforce allows them (D73-01a). A formula that errors for a record
   doesn't fire (*my call*, as D76-07).
-- All rules are judged first, then actions run (*my call*; Task 1 checks
-  whether an earlier rule's update changes what a later rule sees).
+- All rules are judged first, then actions run (D73-04a).
 - **They run on a master's save after a roll-up** (*my call*, from S1's "the
   parent's save procedure"; Task 1 confirms), because rules on a roll-up total
   are common. The prior values are those of D65-02, and an update is a second
@@ -180,10 +179,10 @@ Those marked *my call* aren't documented or decided elsewhere.
   so it gains them: the outer save planned its own from the caller's data and
   would miss a change of `Amount` or `OwnerId`. It is part of the save that
   entered and counts against no limit, as the assignment resave does.
-- Two updates of one field: the last in file order wins (*my call*; W3 calls
-  it unpredictable).
-- A value the field refuses fails the save with the field's error, named after
-  the rule (Task 1 observes the shape).
+- Two updates of one field: the rule created last wins, and inside one rule
+  the action whose name sorts last (D73-03a; W3 calls it unpredictable).
+- A value the field refuses fails the save with the field's own error
+  (D73-03a).
 - **Master updates.** `targetObject` updates a field of the master through a
   master-detail relationship SalesCompel has. It runs the master's triggers,
   not its workflow rules (W4).

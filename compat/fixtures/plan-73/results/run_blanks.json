@@ -1,0 +1,426 @@
+[
+ {
+  "method": "POST",
+  "path": "composite/sobjects",
+  "body": {
+   "allOrNone": false,
+   "records": [
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl00",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl01",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl02",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl03",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl04",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl05",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl06",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl07",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl08",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl09",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl10",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl11",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl12",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl13",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl14",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity"
+     },
+     "Name": "P73Bl15",
+     "StageName": "Prospecting",
+     "CloseDate": "2027-06-30"
+    }
+   ]
+  },
+  "status": 200,
+  "response": [
+   {
+    "id": "006i8000003gRV7AAM",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRV8AAM",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRV9AAM",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVAAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVBAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVCAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVDAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVEAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVFAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVGAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVHAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVIAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVJAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVKAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVLAA2",
+    "success": true,
+    "errors": []
+   },
+   {
+    "id": "006i8000003gRVMAA2",
+    "success": true,
+    "errors": []
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20Name%2CNextStep%20FROM%20Opportunity%20WHERE%20Name%20LIKE%20%27P73Bl%25%27%20AND%20CreatedDate%20%3D%20TODAY",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 16,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRV7AAM"
+     },
+     "Name": "P73Bl00",
+     "NextStep": null
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRV8AAM"
+     },
+     "Name": "P73Bl01",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRV9AAM"
+     },
+     "Name": "P73Bl02",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVAAA2"
+     },
+     "Name": "P73Bl03",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVBAA2"
+     },
+     "Name": "P73Bl04",
+     "NextStep": null
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVCAA2"
+     },
+     "Name": "P73Bl05",
+     "NextStep": null
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVDAA2"
+     },
+     "Name": "P73Bl06",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVEAA2"
+     },
+     "Name": "P73Bl07",
+     "NextStep": null
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVFAA2"
+     },
+     "Name": "P73Bl08",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVGAA2"
+     },
+     "Name": "P73Bl09",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVHAA2"
+     },
+     "Name": "P73Bl10",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVIAA2"
+     },
+     "Name": "P73Bl11",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVJAA2"
+     },
+     "Name": "P73Bl12",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVKAA2"
+     },
+     "Name": "P73Bl13",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVLAA2"
+     },
+     "Name": "P73Bl14",
+     "NextStep": "P73 done"
+    },
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gRVMAA2"
+     },
+     "Name": "P73Bl15",
+     "NextStep": "P73 done"
+    }
+   ]
+  }
+ },
+ {
+  "label": "blank Amount equals '0'",
+  "value": "no"
+ },
+ {
+  "label": "blank Amount equals ''",
+  "value": "fires"
+ },
+ {
+  "label": "blank Amount notEqual '5'",
+  "value": "fires"
+ },
+ {
+  "label": "blank Amount notEqual '0'",
+  "value": "fires"
+ },
+ {
+  "label": "blank Amount greaterThan '-1'",
+  "value": "no"
+ },
+ {
+  "label": "blank Amount greaterOrEqual '0'",
+  "value": "no"
+ },
+ {
+  "label": "blank P65Count__c lessThan '5'",
+  "value": "fires"
+ },
+ {
+  "label": "blank P65Count__c equals '0'",
+  "value": "no"
+ },
+ {
+  "label": "blank P65Note__c equals ''",
+  "value": "fires"
+ },
+ {
+  "label": "blank P65Note__c notEqual 'x'",
+  "value": "fires"
+ },
+ {
+  "label": "blank P65Note__c notContain 'x'",
+  "value": "fires"
+ },
+ {
+  "label": "blank P65Note__c lessThan 'x'",
+  "value": "fires"
+ },
+ {
+  "label": "blank P70When__c lessThan '1/1/2030'",
+  "value": "fires"
+ },
+ {
+  "label": "blank P70When__c equals ''",
+  "value": "fires"
+ },
+ {
+  "label": "blank LeadSource notEqual 'Other'",
+  "value": "fires"
+ },
+ {
+  "label": "blank LeadSource equals ''",
+  "value": "fires"
+ }
+]

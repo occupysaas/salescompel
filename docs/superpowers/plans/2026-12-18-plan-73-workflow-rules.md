@@ -118,7 +118,7 @@ Done by the controller (`sf` for the org); no subagent.
   func CheckWorkflowRule(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) WorkflowReport
   ```
 - Reason codes: `criteria-unsupported`, `formula-invalid`, `boolean-filter-invalid`, `time-trigger-invalid` (with `onAllChanges`, outside 0–999, a field that isn't a date), `field-not-updateable`, `value-invalid`, `action-missing`, `no-runnable-action`. Missing codes: `email-not-sent`, `outbound-not-sent`, `assignee-unsupported`, `action-unsupported`. `notifyAssignee` gives a Missing entry, `notification-not-sent`.
-- Criteria and formulas follow D73-02: Plan 76's operators for any object; `ISCHANGED` and `PRIORVALUE` only with `onAllChanges`.
+- Criteria and formulas follow D73-02: Plan 76's operators for any object, with D73-02a's blanks and dates; `ISNEW`, `ISCHANGED` and `PRIORVALUE` only with `onAllChanges`.
 - Deploy merges (D73-01). A declared-active rule that passes is activated; otherwise it is stored inactive with a Warning. A running rule with Missing entries gets a Warning naming each. `recheckWorkflow` fails a deploy that leaves an active rule unable to run, as `recheckAssignment` does.
 
 - [ ] **Step 1: Write the failing tests:** `TestCheckWorkflowRule` (a table over every code), `TestWorkflowDeployMerges` (Review Focus 3), `TestWorkflowDeployActivates`, `TestWorkflowDeployPartialRuleWarns` (a field update plus an alert), `TestWorkflowDeployUnrunnableStaysInactive`, `TestWorkflowDeployBreakingFieldRefused`.
@@ -186,7 +186,7 @@ Done by the controller (`sf` for the org); no subagent.
 - `maskWorkflowResave` gains `StageRollups` and `StageSharing`. The resave sets `resave`, as the assignment resave does, so it is not an after-save entry; afterwards `s.data` holds the written values for the later stages.
 - **Early locks:** when a set can update its master or a field that feeds a roll-up, `validate` locks the record's masters, old and new, even if the caller's data wouldn't.
 - Rounds: judge, apply all updates in one resave, and judge again only if an update marked for it changed a value, with the fired rules excluded; stop after 5 further rounds.
-- The last update of a field in file order wins. A refused value fails the save with D73-03a's error naming the rule.
+- Two updates of one field follow D73-03a: the rule with the higher position, then the action name that sorts last. A refused value fails the save with the field's own error.
 - `NextValue` and `PreviousValue` follow the picklist's order and leave the first or last value as it is.
 
 - [ ] **Step 1: Write the failing tests:** `TestWorkflowFieldUpdateOperations`, `TestWorkflowUpdateSkipsValidation`, `TestWorkflowUpdateIgnoresFieldAccess`, `TestWorkflowUpdateDerivedFields` (Stage and Probability), `TestWorkflowUpdateMovesRollup`, `TestWorkflowUpdateOwnerDropsShares`, `TestWorkflowUpdateSeenByAfterSaveFlow`, `TestWorkflowReevaluation`, `TestWorkflowReevaluationStops` (Review Focus 4), `TestWorkflowMasterUpdate`, `TestWorkflowMasterLockOrder` (Review Focus 1; waits on `pg_blocking_pids`, not on time), `TestWorkflowUpdateRefusedValue`.

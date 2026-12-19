@@ -1,0 +1,331 @@
+[
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPmfAAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPmfAAE"
+   },
+   "Name": "no P73W1 stop",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:32.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPmfAAE"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPoHAAU?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPoHAAU"
+   },
+   "Name": "P73W1 back",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:37.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPoHAAU"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPptAAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist"
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPl3AAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPl3AAE"
+   },
+   "Name": "P73W1 keep",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:48:56.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPl3AAE"
+  }
+ },
+ {
+  "label": "create keep",
+  "value": {
+   "Name": "P73W1 keep",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:48:56.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "label": "create stops matching",
+  "value": {
+   "Name": "no P73W1 stop",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:32.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "label": "create stops then matches",
+  "value": {
+   "Name": "P73W1 back",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:37.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "label": "create deleted",
+  "value": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "The requested resource does not exist"
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPrVAAU?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPrVAAU"
+   },
+   "Name": "P73W2 future",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:07.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPrVAAU"
+  }
+ },
+ {
+  "label": "date future",
+  "value": {
+   "Name": "P73W2 future",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:07.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPujAAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPujAAE"
+   },
+   "Name": "P73W2 past",
+   "NextStep": null,
+   "CloseDate": "2026-12-01",
+   "LastModifiedDate": "2026-12-19T01:49:13.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPujAAE"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPt7AAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPt7AAE"
+   },
+   "Name": "P73W2 moved",
+   "NextStep": null,
+   "CloseDate": "2027-08-15",
+   "LastModifiedDate": "2026-12-19T01:50:13.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPt7AAE"
+  }
+ },
+ {
+  "label": "date moved",
+  "value": {
+   "Name": "P73W2 moved",
+   "NextStep": null,
+   "CloseDate": "2027-08-15",
+   "LastModifiedDate": "2026-12-19T01:50:13.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "label": "date past",
+  "value": {
+   "Name": "P73W2 past",
+   "NextStep": null,
+   "CloseDate": "2026-12-01",
+   "LastModifiedDate": "2026-12-19T01:49:13.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPxxAAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPxxAAE"
+   },
+   "Name": "P73W2 today",
+   "NextStep": null,
+   "CloseDate": "2026-12-19",
+   "LastModifiedDate": "2026-12-19T01:49:17.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPxxAAE"
+  }
+ },
+ {
+  "label": "date today",
+  "value": {
+   "Name": "P73W2 today",
+   "NextStep": null,
+   "CloseDate": "2026-12-19",
+   "LastModifiedDate": "2026-12-19T01:49:17.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPI2AAM?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPI2AAM"
+   },
+   "Name": "P73W3 now",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:20.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPI2AAM"
+  }
+ },
+ {
+  "label": "zero hours",
+  "value": {
+   "Name": "P73W3 now",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:20.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQ1BAAU?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQ1BAAU"
+   },
+   "Name": "P73W4 untouched",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:22.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gQ1BAAU"
+  }
+ },
+ {
+  "label": "deact untouched",
+  "value": {
+   "Name": "P73W4 untouched",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:22.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPwMAAU?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPwMAAU"
+   },
+   "Name": "P73W4 edited",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:26.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gPwMAAU"
+  }
+ },
+ {
+  "label": "deact edited",
+  "value": {
+   "Name": "P73W4 edited",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:26.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQ2nAAE?fields=Name,NextStep,CloseDate,LastModifiedDate,LastModifiedById",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQ2nAAE"
+   },
+   "Name": "P73W5 back",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:43.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO",
+   "Id": "006i8000003gQ2nAAE"
+  }
+ },
+ {
+  "label": "trig back",
+  "value": {
+   "Name": "P73W5 back",
+   "NextStep": null,
+   "CloseDate": "2027-06-30",
+   "LastModifiedDate": "2026-12-19T01:49:43.000+0000",
+   "LastModifiedById": "005i8000003LGCvAAO"
+  }
+ }
+]
