@@ -150,9 +150,13 @@ func (s *Service) stage(ctx context.Context, k bulkstore.Key, body io.Reader) er
 	limit := s.uploadLimit()
 	buf := make([]byte, bulkstore.ChunkBytes)
 	var total int64
+	src := &eofTracker{r: body}
 	for seq := 0; ; seq++ {
-		n, e := io.ReadFull(body, buf)
-		if e != nil && e != io.EOF && e != io.ErrUnexpectedEOF {
+		n, e := readChunk(src, buf)
+		if e == io.ErrUnexpectedEOF {
+			return errUploadCutShort()
+		}
+		if e != nil && e != io.EOF {
 			return e
 		}
 		if total += int64(n); total > limit {
@@ -167,4 +171,30 @@ func (s *Service) stage(ctx context.Context, k bulkstore.Key, body io.Reader) er
 			return nil
 		}
 	}
+}
+
+// readChunk fills buf from src. It returns io.EOF when src ended cleanly
+// (n may be short or zero) and any other error, including a body cut short
+// with io.ErrUnexpectedEOF, as a failure.
+func readChunk(src *eofTracker, buf []byte) (int, error) {
+	n, e := io.ReadFull(src, buf)
+	if e == io.ErrUnexpectedEOF && src.eof {
+		e = io.EOF
+	}
+	return n, e
+}
+
+// eofTracker records whether the wrapped reader ended with a clean io.EOF,
+// which io.ReadFull hides behind io.ErrUnexpectedEOF for a short last chunk.
+type eofTracker struct {
+	r   io.Reader
+	eof bool
+}
+
+func (t *eofTracker) Read(p []byte) (int, error) {
+	n, e := t.r.Read(p)
+	if e == io.EOF {
+		t.eof = true
+	}
+	return n, e
 }
