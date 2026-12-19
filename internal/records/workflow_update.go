@@ -49,6 +49,9 @@ func (s *saveState) fieldUpdates(ctx context.Context, set *workflow.Set) ([]work
 				return nil, err
 			}
 		}
+		if len(own) > 0 || len(masters) > 0 {
+			s.workflowRow, s.workflowMatches = nil, nil // a formula can read the masters too
+		}
 		if !reevaluate {
 			break
 		}

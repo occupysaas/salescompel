@@ -131,9 +131,10 @@ type saveState struct {
 	resultID, inputID                   string
 	cols, casts, stamps                 []string
 	values                              []any
-	workflowRow                         map[string]any                               // the record as judge last read it
+	workflowRow                         map[string]any                               // the record as last read, nil after an update
+	workflowMatches                     map[string]bool                              // rule id: whether workflowRow meets its criteria
 	workflowEnv                         formula.Env                                  // the instant, org zone and user rules are judged with
-	workflowActions                     func(context.Context, []workflow.Rule) error // runs the rules that fired
+	workflowActions                     func(context.Context, []workflow.Rule) error // told the rules that fired, after their actions
 }
 
 func newSaveState(db database, p Principal, op, object, id string, data map[string]any, mask stageMask) *saveState {

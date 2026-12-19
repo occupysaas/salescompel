@@ -22,7 +22,8 @@ type workflowDefinitionCache struct {
 }
 
 // workflow is the workflow-rules stage: it judges the object's rules, runs the
-// field updates of those that fire and then hands them to the other actions.
+// field updates of those that fire, then creates their tasks and maintains the
+// record's time-dependent items.
 // An object without the catalog flag costs no query. Data loads don't run
 // rules.
 func (s *saveState) workflow(ctx context.Context) error {
@@ -37,6 +38,9 @@ func (s *saveState) workflow(ctx context.Context) error {
 	// the master saves it causes.
 	s.workflowEnv = formula.Env{Now: unit(ctx).instant(ctx), Zone: zone, User: s.p.User}
 	rules, err := s.fieldUpdates(ctx, set)
+	if err == nil {
+		err = s.finishWorkflow(ctx, set, rules)
+	}
 	if err == nil && len(rules) > 0 && s.workflowActions != nil {
 		err = s.workflowActions(ctx, rules)
 	}
@@ -111,6 +115,7 @@ func (s *saveState) judge(ctx context.Context, set *workflow.Set, fired map[stri
 	if err != nil {
 		return nil, err
 	}
+	s.keepMatches(candidates, match)
 	var entering []workflow.Rule
 	var indices []int
 	for i, r := range candidates {
