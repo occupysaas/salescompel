@@ -139,6 +139,14 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 	if data, err = canonicalFields(w.p, object, data); err != nil {
 		return "", err
 	}
+	// Whose forecast an adjustment is of, and who made it, never change:
+	// the owner is the caller, and an update takes the amount and the note.
+	for field := range data {
+		if op == "create" && field != "OwnerId" || field == "AdjustedAmount" || field == "AdjustmentNote" {
+			continue
+		}
+		return "", fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+field+". Please check the security settings of this field and verify that it is read/write for your profile or permission set.", field)
+	}
 	if op != "create" {
 		var owner, subject string
 		if err = w.forecastRow("forecasting_adjustments", "owner_id,forecast_owner_id", id, &owner, &subject); err != nil {

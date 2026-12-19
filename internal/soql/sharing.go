@@ -214,6 +214,13 @@ func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
 	switch strings.ToLower(obj.Name) {
 	case "period", "forecastingtype":
 		return ""
+	}
+	// The numbers are sums of opportunity amounts: without Read on
+	// Opportunity a user reads none of them.
+	if !s.p.Perms.Object("Opportunity").Read {
+		return "FALSE"
+	}
+	switch strings.ToLower(obj.Name) {
 	case "forecastingitem":
 		return mine("owner_id")
 	case "forecastingquota":

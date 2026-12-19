@@ -145,6 +145,12 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	wantREST(t, "change another manager's adjustment", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
 	code, body = team.rep2.do("DELETE", "sobjects/ForecastingAdjustment/"+first, "", false)
 	wantREST(t, "delete an unreadable adjustment", code, body, 404, "NOT_FOUND")
+	for _, fixed := range []string{`{"OwnerId":"` + team.top.user + `"}`, `{"ForecastOwnerId":"` + team.rep2.user + `"}`, `{"StartDate":"2031-06-01"}`, `{"ForecastingItemCategory":"BestCaseOnly"}`} {
+		code, body = team.boss.do("PATCH", "sobjects/ForecastingAdjustment/"+first, fixed, false)
+		wantREST(t, "change what an adjustment is of: "+fixed, code, body, 400, "INVALID_FIELD_FOR_INSERT_UPDATE")
+	}
+	code, body = team.boss.do("POST", "sobjects/ForecastingAdjustment", fmt.Sprintf(`{"OwnerId":%q,"ForecastOwnerId":%q,"StartDate":"2031-07-01","ForecastingItemCategory":"CommitOnly","AdjustedAmount":"1.00"}`, team.top.user, team.rep2.user), false)
+	wantREST(t, "create an adjustment in another's name", code, body, 400, "INVALID_FIELD_FOR_INSERT_UPDATE")
 	if code, body = team.boss.do("PATCH", "sobjects/ForecastingAdjustment/"+first, `{"AdjustedAmount":"300.00"}`, false); code != 204 {
 		t.Fatal(code, body)
 	}
@@ -164,6 +170,27 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	}
 	if got := forecastItems(f.readFixture, forecastMarch, names); got != "" {
 		t.Fatalf("items of an inactive type: %s", got)
+	}
+	if code, body = f.do("PATCH", "sobjects/ForecastingType/"+kind, `{"IsActive":true}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+
+	// The numbers are sums of opportunity amounts: without Read on Opportunity none is readable.
+	if got := forecastItems(team.boss, forecastMarch, names); got == "" {
+		t.Fatal("the boss reads no items before the permission goes")
+	}
+	grant := f.one("SELECT Id FROM ObjectPermissions WHERE SobjectType = 'Opportunity' AND ParentId IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = '"+team.boss.user+"')", "Id")
+	if code, body = f.do("DELETE", "sobjects/ObjectPermissions/"+grant, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if got := forecastItems(team.boss, forecastMarch, names); got != "" {
+		t.Fatalf("items without Read on Opportunity: %s", got)
+	}
+	if got := team.boss.rows("SELECT Id FROM ForecastingAdjustment"); len(got) != 0 {
+		t.Fatalf("adjustments without Read on Opportunity: %v", got)
+	}
+	if got := team.boss.rows("SELECT Id FROM Period WHERE StartDate = 2031-03-01"); len(got) != 1 {
+		t.Fatalf("periods %v", got)
 	}
 }
 

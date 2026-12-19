@@ -100,6 +100,13 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// the rows are limited to records they can read.
 					want = [4]bool{true}
 				}
+				if sub.api && !sub.admin && metadata.IsForecastObject(obj.Name) {
+					// Plan 81 (D81-07, D81-08): every API user reads the
+					// forecast objects and writes adjustments; the access
+					// predicate and the write rules limit the rows.
+					write := metadata.IsForecastAdjustment(obj.Name)
+					want = [4]bool{true, write, write, write}
+				}
 				if obj.Name == "OpportunityHistory" {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
 					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}
