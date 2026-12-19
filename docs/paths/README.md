@@ -78,6 +78,11 @@ Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
 it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
 to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
 
+Plan 77 (duplicate and matching rules, independent in track H) is implemented
+on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
+create and edit, with the standard account, contact and lead rules active in
+every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
+
 Plan 66 (flow storage, versions and activation, independent in track G) is
 implemented on branch `plan-66-flow-storage-activation` and awaits review.
 Flows deploy and retrieve with numbered versions and show their real,
