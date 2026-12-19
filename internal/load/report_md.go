@@ -19,6 +19,7 @@ var codeMessages = map[string]string{
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",
 	"user-skipped":           "The users file skips this user; its records belong to the acting user.",
 	"profile-mapped":         "A source profile has no match; users get the acting user's profile.",
+	"territory-unmapped":     "A territory's model or type is not in the input; the territory and its assignments are not loaded.",
 	"owner-queue-mapped":     "A queue owner was replaced by the acting user.",
 	codeFileMissing:          "The row's file is missing from the input.",
 	codeFileCorrupt:          "The row's file is damaged or does not match its size or hash.",

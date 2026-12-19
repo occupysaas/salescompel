@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Setup's start page: links to Flows, to failed flow interviews and to Assignment rules, and pick an object to manage its validation rules or its formula fields.
+// Setup's start page: links to Flows, to failed flow interviews, to Assignment rules and to Territories, and pick an object to manage its validation rules or its formula fields.
 import { t } from '../i18n';
 import { objects, catalogLoading } from '../app/catalog';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
@@ -13,6 +13,8 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
     <p class="hint">{{ t('setup.flowFailures.homeHint') }}</p>
     <p><RouterLink to="/setup/assignment-rules">{{ t('setup.assignmentRules.title') }}</RouterLink></p>
     <p class="hint">{{ t('setup.assignmentRules.homeHint') }}</p>
+    <p><RouterLink to="/setup/territories">{{ t('setup.territories.title') }}</RouterLink></p>
+    <p class="hint">{{ t('setup.territories.homeHint') }}</p>
     <p>{{ t('setup.chooseObject') }}</p>
     <div :aria-busy="catalogLoading">
       <LoadingSpinner v-if="catalogLoading" />

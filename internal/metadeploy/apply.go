@@ -53,6 +53,9 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 		if err := recheckAssignment(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}
+		if err := applyTerritories(ctx, tx, j.tenant, ops); err != nil {
+			return err
+		}
 		if err := metadata.BumpRevisionTx(ctx, tx, j.tenant); err != nil {
 			return err
 		}

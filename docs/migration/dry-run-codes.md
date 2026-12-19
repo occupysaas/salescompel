@@ -268,9 +268,17 @@ A field type that SalesCompel keeps without a column, such as location, rich tex
 
 **To remove it:** Change the field to a type SalesCompel stores, or accept the loss.
 
+## territory-rule-inactive
+
+An active territory assignment rule (`Territory2Rule`) has an item SalesCompel can't evaluate: a field Account doesn't have, a multi-select picklist, a relationship field, or the `within` distance operation.
+
+**After a load:** The rule and its items are loaded, but inactive. It places no accounts. The territories, the users in them and the other rules work.
+
+**To remove it:** Change the item to a field and an operation SalesCompel evaluates, then activate the rule in Setup → Territories, or accept that the accounts it placed must be assigned by hand.
+
 ## security-not-enforced
 
-The metadata holds sharing rules, roles, groups or territories.
+The metadata holds sharing rules, roles, groups or territories of the original territory management (`Territory`). Enterprise Territory Management (`Territory2Model`, `Territory2`, `Territory2Type` and `Territory2Rule`) is loaded and enforced.
 
 **After a load:** They are stored but not enforced. Users see fewer records than in Salesforce, because access fails closed. This is a blocker.
 
@@ -530,6 +538,14 @@ A source user's profile has no match in SalesCompel.
 **After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
 
 **To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+
+## territory-unmapped
+
+A territory in the input belongs to a territory model or a territory type that is not in the input.
+
+**After a load:** The territory is not created, and the user and account assignments that name it fail as rows with an unknown reference. This is a warning, counted once per territory.
+
+**To remove it:** Export `Territory2Model` and `Territory2Type` with `Territory2`, or deploy the territory metadata before the load so the territories match by name.
 
 ## owner-queue-mapped
 

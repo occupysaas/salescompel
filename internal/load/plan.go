@@ -32,14 +32,17 @@ var (
 	fileObjects = []string{"Attachment", "ContentVersion", "ContentDocumentLink"}
 	// Pricebook2 is here for the standard price book mapping; its other rows
 	// still load as records.
-	naturalKeyObjects = []string{"RecordType", "Profile", "UserRole", "Group", "Pricebook2", "LeadStatus", "OpportunityStage"}
+	// Plan 82: territory models, types and territories match by DeveloperName.
+	naturalKeyObjects = []string{"RecordType", "Profile", "UserRole", "Group", "Pricebook2", "LeadStatus", "OpportunityStage", "Territory2Model", "Territory2Type", "Territory2"}
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
 	// RecentlyViewed and the flow views are read-only views, not data.
-	// Assignment rules move as metadata (Plan 76).
-	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule"}
-	setupFirst  = []string{"CampaignMemberStatus"}
-	priority    = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
+	// Assignment rules move as metadata (Plan 76), and so do territory
+	// assignment rules, their items and their territory links (Plan 82).
+	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule",
+		"ObjectTerritory2AssignmentRule", "ObjectTerritory2AssignmentRuleItem", "RuleTerritory2Association"}
+	setupFirst = []string{"CampaignMemberStatus"}
+	priority   = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
 	// extraEdges are ordering rules no lookup expresses: {before, after}.
 	// Members reference campaign statuses by label.
 	extraEdges  = [][2]string{{"CampaignMemberStatus", "CampaignMember"}}

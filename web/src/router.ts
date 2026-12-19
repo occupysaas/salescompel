@@ -26,6 +26,8 @@ import FlowFailures from "./setup/FlowFailures.vue";
 import FlowFailureDetail from "./setup/FlowFailureDetail.vue";
 import AssignmentRules from "./setup/AssignmentRules.vue";
 import AssignmentRuleDetail from "./setup/AssignmentRuleDetail.vue";
+import Territories from "./setup/Territories.vue";
+import TerritoryDetail from "./setup/TerritoryDetail.vue";
 import ObjectList from "./records/ObjectList.vue";
 import RecordPage from "./records/RecordPage.vue";
 import RelatedListPage from "./records/RelatedListPage.vue";
@@ -42,7 +44,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, notFound: AppNotFound, unavailable: Unavailable }),
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, territories: Territories, territoryDetail: TerritoryDetail, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
   scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },

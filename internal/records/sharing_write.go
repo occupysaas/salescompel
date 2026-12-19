@@ -269,6 +269,10 @@ func dropShares(ctx context.Context, db database, p Principal, ids []string) err
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=ANY($2)", p.Tenant, ids)
+	if _, err := db.Exec(ctx, "DELETE FROM sc_sharing.shares WHERE tenant_id=$1 AND record_id=ANY($2)", p.Tenant, ids); err != nil {
+		return dbError(err)
+	}
+	// Territory assignments go the same way (Plan 82, D82-06).
+	_, err := db.Exec(ctx, "DELETE FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=ANY($2)", p.Tenant, ids)
 	return dbError(err)
 }

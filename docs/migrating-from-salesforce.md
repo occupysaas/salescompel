@@ -99,7 +99,9 @@ The dry run's report is the list for your org. In general:
 
 - automation, Apex and custom UI are stored, not run;
 - formula values, and fields SalesCompel keeps without a column;
-- sharing rules, roles and territories (stored, not enforced);
+- sharing rules and roles (stored, not enforced); territories of Enterprise
+  Territory Management are loaded, and enforced once you activate the model
+  in Setup → Territories;
 - reports, dashboards, list views and layouts (stored, rebuilt by hand);
 - the recycle bin, history beyond `OpportunityHistory`, and feeds.
 

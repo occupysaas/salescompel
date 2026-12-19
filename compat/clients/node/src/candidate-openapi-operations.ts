@@ -9,6 +9,7 @@ import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
+import { territoryOperations } from "./candidate-openapi-territories.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -51,6 +52,7 @@ export const candidateOperations: readonly (readonly [
   ...defaultValueOperations,
   ...flowOperations,
   ...assignmentRuleOperations,
+  ...territoryOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),

@@ -25,6 +25,13 @@ type Executor interface {
 // user_principals: for each active user, themselves, their groups, every
 // user (active or not) in a role strictly below theirs, and the groups of
 // those subordinates (D34-25: an inactive user is in no group).
+//
+// Plan 82 (D82-04, D82-05): only the territories of the active model count.
+// A user assigned to a territory is in its Territory group and in the
+// TerritoryAndSubordinates groups of it and every territory above it. Their
+// principals also hold that territory and every territory below it, by ID
+// and by Territory group, so an account assigned to a child territory is
+// reachable from its parents.
 const closureSQL = `
 DELETE FROM sc_sharing.user_groups WHERE tenant_id=$1;
 DELETE FROM sc_sharing.user_principals WHERE tenant_id=$1;
@@ -33,10 +40,22 @@ anc(role_id,ancestor_id) AS (
  SELECT id,id FROM sc_setup.user_roles WHERE tenant_id=$1
  UNION SELECT a.role_id,r.parent_role_id FROM anc a JOIN sc_setup.user_roles r ON r.tenant_id=$1 AND r.id=a.ancestor_id WHERE r.parent_role_id IS NOT NULL),
 active AS (SELECT id,user_role_id FROM sc_setup.users WHERE tenant_id=$1 AND is_active),
+live(id,parent_id) AS (
+ SELECT t.id,t.parent_territory2_id FROM sc_setup.territory2 t
+  JOIN sc_setup.territory2_models m ON m.tenant_id=t.tenant_id AND m.id=t.territory2_model_id AND m.state='Active' WHERE t.tenant_id=$1),
+tanc(territory_id,ancestor_id) AS (
+ SELECT id,id FROM live
+ UNION SELECT a.territory_id,l.parent_id FROM tanc a JOIN live l ON l.id=a.ancestor_id WHERE l.parent_id IS NOT NULL),
+terr(user_id,territory_id) AS (
+ SELECT a.user_id,a.territory2_id FROM sc_setup.user_territory2_associations a JOIN live l ON l.id=a.territory2_id
+  JOIN active u ON u.id=a.user_id WHERE a.tenant_id=$1),
 base(user_id,group_id) AS (
- SELECT u.id,g.id FROM active u JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Role' AND g.related_id=u.user_role_id
+ SELECT u.id,g.id FROM active u JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Role' AND g.role_id=u.user_role_id
  UNION SELECT u.id,g.id FROM active u JOIN anc ON anc.role_id=u.user_role_id
-  JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type IN ('RoleAndSubordinates','RoleAndSubordinatesInternal') AND g.related_id=anc.ancestor_id
+  JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type IN ('RoleAndSubordinates','RoleAndSubordinatesInternal') AND g.role_id=anc.ancestor_id
+ UNION SELECT ut.user_id,g.id FROM terr ut JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Territory' AND g.territory2_id=ut.territory_id
+ UNION SELECT ut.user_id,g.id FROM terr ut JOIN tanc ON tanc.territory_id=ut.territory_id
+  JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='TerritoryAndSubordinates' AND g.territory2_id=tanc.ancestor_id
  UNION SELECT u.id,g.id FROM active u JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Organization'
  UNION SELECT u.id,m.group_id FROM active u JOIN sc_setup.group_members m ON m.tenant_id=$1 AND m.user_or_group_id=u.id),
 nest(user_id,group_id) AS (
@@ -50,12 +69,23 @@ anc(role_id,ancestor_id) AS (
 active AS (SELECT id,user_role_id FROM sc_setup.users WHERE tenant_id=$1 AND is_active),
 sub(user_id,sub_id) AS (
  SELECT u.id,s.id FROM active u JOIN anc ON anc.ancestor_id=u.user_role_id AND anc.role_id<>u.user_role_id
-  JOIN sc_setup.users s ON s.tenant_id=$1 AND s.user_role_id=anc.role_id)
+  JOIN sc_setup.users s ON s.tenant_id=$1 AND s.user_role_id=anc.role_id),
+live(id,parent_id) AS (
+ SELECT t.id,t.parent_territory2_id FROM sc_setup.territory2 t
+  JOIN sc_setup.territory2_models m ON m.tenant_id=t.tenant_id AND m.id=t.territory2_model_id AND m.state='Active' WHERE t.tenant_id=$1),
+tanc(territory_id,ancestor_id) AS (
+ SELECT id,id FROM live
+ UNION SELECT a.territory_id,l.parent_id FROM tanc a JOIN live l ON l.id=a.ancestor_id WHERE l.parent_id IS NOT NULL),
+reach(user_id,territory_id) AS (
+ SELECT a.user_id,tanc.territory_id FROM sc_setup.user_territory2_associations a JOIN active u ON u.id=a.user_id
+  JOIN tanc ON tanc.ancestor_id=a.territory2_id WHERE a.tenant_id=$1)
 INSERT INTO sc_sharing.user_principals(tenant_id,user_id,principal_id)
  SELECT $1,id,id FROM active
  UNION SELECT $1,user_id,group_id FROM sc_sharing.user_groups WHERE tenant_id=$1
  UNION SELECT $1,user_id,sub_id FROM sub
- UNION SELECT $1,s.user_id,g.group_id FROM sub s JOIN sc_sharing.user_groups g ON g.tenant_id=$1 AND g.user_id=s.sub_id`
+ UNION SELECT $1,s.user_id,g.group_id FROM sub s JOIN sc_sharing.user_groups g ON g.tenant_id=$1 AND g.user_id=s.sub_id
+ UNION SELECT $1,user_id,territory_id FROM reach
+ UNION SELECT $1,r.user_id,g.id FROM reach r JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Territory' AND g.territory2_id=r.territory_id`
 
 // RebuildSharing recomputes the tenant's closure tables. Call it in the same
 // transaction as any change to roles, groups, members, User.UserRoleId or

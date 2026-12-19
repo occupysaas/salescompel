@@ -27,6 +27,11 @@ func (m members) includes(c mdapi.Component) bool {
 	if c.Type == "CustomLabels" && len(m["CustomLabel"]) > 0 {
 		return true
 	}
+	if c.Type == "Territory2" || c.Type == "Territory2Rule" {
+		// Model.* names every territory or rule of the model.
+		model, _, _ := strings.Cut(c.FullName, ".")
+		return names[model+".*"]
+	}
 	if c.Parent != "" {
 		objects := m["CustomObject"]
 		return objects["*"] || objects[c.Parent] || names[c.Parent+".*"]
