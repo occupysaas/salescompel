@@ -9,6 +9,7 @@ type GoEvent = {
   Package?: string;
   Test?: string;
   Output?: string;
+  Elapsed?: number;
 };
 
 const assertion = /^\s+[\w.-]+\.go:\d+: /;
@@ -39,4 +40,24 @@ export function goFailures(text: string): string[] {
       .join(" | ");
     return `Go test failed: ${pkg} ${test}${why ? ` — ${why}` : ""}`;
   });
+}
+
+// goSlowest names the slowest top-level tests, to show where a job's time
+// goes. It is information only: no check reads it.
+export function goSlowest(text: string, count = 15): string[] {
+  const times: { name: string; seconds: number }[] = [];
+  for (const line of text.split("\n")) {
+    let e: GoEvent;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (e?.Action !== "pass" || !e.Test || e.Test.includes("/")) continue;
+    times.push({ name: `${e.Package} ${e.Test}`, seconds: e.Elapsed ?? 0 });
+  }
+  return times
+    .sort((a, b) => b.seconds - a.seconds)
+    .slice(0, count)
+    .map((t) => `Slow Go test: ${t.seconds.toFixed(1)}s ${t.name}`);
 }

@@ -1,7 +1,10 @@
 export const gateIDs = [
   "bindings",
   "database",
-  "platform",
+  "platform-1",
+  "platform-2",
+  "platform-3",
+  "platform-4",
   "lab",
   "web",
   "jsforce",
@@ -19,7 +22,10 @@ export type Scope = "full" | "candidate-only" | "group";
 
 export const groupIDs = [
   "database",
-  "platform",
+  "platform-1",
+  "platform-2",
+  "platform-3",
+  "platform-4",
   "lab",
   "web",
   "clients",

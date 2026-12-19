@@ -5,7 +5,11 @@ import (
 	"strings"
 )
 
-var allGroups = []string{"api", "browser", "clients", "database", "lab", "platform", "web"}
+var allGroups = []string{"api", "browser", "clients", "database", "lab", "platform-1", "platform-2", "platform-3", "platform-4", "web"}
+
+// platformGroups share the tests of internal/platform; the acceptance runner
+// gives each test to one of them.
+var platformGroups = []string{"platform-1", "platform-2", "platform-3", "platform-4"}
 
 var rules = []struct{ patterns, groups string }{
 	{"api/** internal/**/openapi* internal/**/*openapi*.go compat/clients/**", "api clients"},
