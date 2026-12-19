@@ -133,6 +133,8 @@ func TestUploadFailureLeavesNoStaging(t *testing.T) {
 		j := f.ingest(f.a)
 		if e := f.svc.Upload(f.ctx, f.a, j.ID, body); e == nil {
 			t.Fatalf("%s: no error", name)
+		} else if fe := (*Error)(nil); name == "truncated" && (!errors.As(e, &fe) || fe.Status != 400) {
+			t.Fatalf("%s: %v, want a 400", name, e)
 		}
 		if got := f.files(j.ID); got != "" {
 			t.Fatalf("%s: files left %q", name, got)

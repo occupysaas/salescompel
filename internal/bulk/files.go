@@ -153,6 +153,9 @@ func (s *Service) stage(ctx context.Context, k bulkstore.Key, body io.Reader) er
 	src := &eofTracker{r: body}
 	for seq := 0; ; seq++ {
 		n, e := readChunk(src, buf)
+		if e == io.ErrUnexpectedEOF {
+			return errUploadCutShort()
+		}
 		if e != nil && e != io.EOF {
 			return e
 		}
