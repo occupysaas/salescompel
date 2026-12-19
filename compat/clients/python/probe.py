@@ -194,6 +194,35 @@ def main():
             # Exit 0 so the parent reads the error type, as --opportunities-query does.
             print(json.dumps({'error': type(exc).__name__}))
             return 0
+    if sys.argv[1:] == ['--email-template']:
+        # Plan 79: the template by DeveloperName, a logged emailSimple send
+        # with it, and the logged email's subject read back, through
+        # simple-salesforce's public calls. Only ids, flags and the subject
+        # are printed.
+        try:
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            templates = sf.query("SELECT Id FROM EmailTemplate WHERE DeveloperName = '%s'" % body['developerName'])['records']
+            if len(templates) != 1:
+                print(json.dumps({'error': 'TemplateNotFound', 'found': len(templates)}))
+                return 0
+            sent = sf.restful('actions/standard/emailSimple', method='POST', data=json.dumps({'inputs': [{
+                'emailTemplateId': templates[0]['Id'],
+                'recipientId': body['recipientId'],
+                'relatedRecordId': body['relatedRecordId'],
+                'logEmailOnSend': True,
+            }]}))
+            emails = sf.query("SELECT Id, Subject FROM EmailMessage WHERE RelatedToId = '%s'" % body['relatedRecordId'])['records']
+            print(json.dumps({
+                'templateId': templates[0]['Id'],
+                'success': [r.get('isSuccess') for r in sent],
+                'emails': [e['Id'] for e in emails],
+                'subject': emails[0]['Subject'] if len(emails) == 1 else None,
+            }))
+            return 0
+        except Exception as exc:
+            # Exit 0 so the parent reads the error type and HTTP status.
+            print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None)}))
+            return 0
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

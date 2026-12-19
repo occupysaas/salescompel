@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <available>true</available>
+    <description>Plan 79 acceptance: a text template with merge fields.</description>
+    <encodingKey>UTF-8</encodingKey>
+    <name>P79 Text</name>
+    <subject>P79 note for {!Contact.FirstName} about {!Account.Name}</subject>
+    <type>text</type>
+    <uiType>Aloha</uiType>
+</EmailTemplate>
