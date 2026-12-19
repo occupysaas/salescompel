@@ -50,6 +50,7 @@ var Codes = map[string]string{
 	// Data and files.
 	"value-rejected":         "Values that SalesCompel cannot hold.",
 	"object-absent-empty":    "The object does not exist in SalesCompel and has no rows.",
+	"object-calculated":      "SalesCompel calculates this object's rows itself, so the file is not loaded.",
 	"field-absent":           "The column has no matching field.",
 	"system-field":           "The column is set by the load itself.",
 	"computed-value-dropped": "The column holds a calculated value that is dropped.",

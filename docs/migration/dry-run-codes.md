@@ -380,6 +380,14 @@ A CSV file is for an object that SalesCompel does not have, and it has no rows.
 
 **To remove it:** Nothing is needed.
 
+## object-calculated
+
+A CSV file is for an object whose rows SalesCompel calculates itself: `ForecastingItem` (from the opportunities, the role hierarchy and the manager adjustments) and `Period` (calendar months, quarters and years).
+
+**After a load:** The file is not loaded and nothing is lost: the forecast numbers come from the loaded opportunities, quotas and adjustments. They can differ from the source where SalesCompel forecasts differently (see the [record](../compat/plan-81-forecasting.md#gaps)). This is info.
+
+**To remove it:** Nothing is needed. Leave the file out of the export if you like.
+
 ## field-absent
 
 A column has no field in the tenant and none in the metadata.

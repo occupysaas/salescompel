@@ -73,6 +73,13 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	if inCatalog {
 		name = obj.Name
 	}
+	if inCatalog && (obj.Name == "ForecastingItem" || obj.Name == "Period") {
+		// Plan 81: forecast items and periods are calculated from the
+		// opportunities and the calendar; the load skips their files.
+		rows, problems := countRows(o)
+		it := Item{Area: "data", Type: "Object", Name: name, Path: path, Classification: Supported, Severity: Info, Code: "object-calculated", Message: Codes["object-calculated"], Rows: &rows}
+		return append([]Item{it}, ProblemItems(problems)...)
+	}
 	header, _ := o.Header()
 	if !inCatalog && !inMeta {
 		rows, problems := countRows(o)

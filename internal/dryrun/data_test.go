@@ -344,3 +344,24 @@ func TestDryRunIdColumnMissing(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// Plan 81: forecast items and periods are calculated, so their files are
+// reported once as info; quotas and adjustments are ordinary data.
+func TestForecastDataClassified(t *testing.T) {
+	tg := target()
+	tg.Catalog.Objects = append(tg.Catalog.Objects, metadata.SetupObjects()...)
+	items := ClassifyData(csvInput(map[string]string{
+		"ForecastingItem":  "Id,OwnerId,ForecastAmount\n0Dc000000000001,005000000000001,5\n",
+		"Period":           "Id,Type\n026000000000001,Month\n",
+		"ForecastingQuota": "Id,QuotaOwnerId,StartDate,QuotaAmount\n0J9000000000001,005000000000001,2031-03-01,300\n",
+	}), tg, false)
+	calculated := withCode(items, "object-calculated")
+	if len(calculated) != 2 || calculated[0].Severity != Info || calculated[0].Classification != Supported || *calculated[0].Rows != 1 {
+		t.Fatalf("items = %+v", items)
+	}
+	for _, it := range items {
+		if it.Code == "object-absent" || it.Severity == Blocker {
+			t.Fatalf("unexpected %+v", it)
+		}
+	}
+}
