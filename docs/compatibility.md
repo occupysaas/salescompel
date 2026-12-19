@@ -236,7 +236,10 @@ See the [record](compat/plan-43-reports-dashboards.md).
   input, fields bound to a record's fields and custom components are refused,
   as is `WasSet`. Typed text and record values show as plain text in display
   text and choice labels, and Finish closes the window instead of starting
-  the flow again. Quick actions can't launch a flow, and screen flows can't
+  the flow again. Screens with `allowFinish` or `showFooter` set to false are
+  refused. A visibility rule's comparison value can be read in the browser
+  ([what a rule shows](compat/plan-72-screen-flows.md#what-a-visibility-rule-shows-the-browser)).
+  Quick actions can't launch a flow, and screen flows can't
   be subflows (G72-01 to G72-24,
   [record](compat/plan-72-screen-flows.md#gaps)).
 - Email from a flow is sent after the save commits. It needs

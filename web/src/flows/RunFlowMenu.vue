@@ -18,7 +18,7 @@ async function load() {
     const [menu, runs] = await Promise.all([screenFlowsApi.menu(), screenFlowsApi.paused()]);
     if (current === version) { flows.value = menu; count.value = runs.length; }
   } catch {
-    if (current === version) flows.value = [];
+    if (current === version) { flows.value = []; count.value = 0; }
   } finally {
     if (current === version) {
       loading.value = false;
@@ -47,7 +47,7 @@ function focusOut(event: FocusEvent) {
 </script>
 <template>
   <span v-if="loading" aria-busy="true"><LoadingSpinner inline hide-text /></span>
-  <div v-else-if="flows.length" class="flow-menu" @keydown.esc="escape" @focusout="focusOut">
+  <div v-else-if="flows.length || count" class="flow-menu" @keydown.esc="escape" @focusout="focusOut">
     <button ref="button" type="button" :aria-expanded="expanded" :aria-controls="listId" @click="expanded = !expanded">{{ t('screenFlow.run') }}</button>
     <ul :id="listId" :hidden="!expanded">
       <li v-for="flow in flows" :key="flow.name"><RouterLink :to="`/flow/${encodeURIComponent(flow.name)}?recordId=${encodeURIComponent(recordId)}`" @click="close"><bdi>{{ flow.label }}</bdi></RouterLink></li>

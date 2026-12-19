@@ -74,12 +74,12 @@ test('record flow disclosure waits for the paused count, encodes both link parts
   assert.equal(fixture.router.currentRoute.value.fullPath, detail);
 });
 
-for (const mode of ['empty', 'menu failure', 'paused count failure', 'zero paused', 'converted lead']) {
+for (const mode of ['empty', 'menu failure', 'paused count failure', 'zero paused', 'paused only', 'converted lead']) {
   test('record actions survive the flow menu case ' + mode, async t => {
     const { mount, server, calls } = await setup(t, '/r/Account/123', path => {
       if (path === base) return mode === 'menu failure' ? denied('SERVER_UNAVAILABLE', 500) :
-        ok({ flows: mode === 'empty' ? [] : [{ name: 'Visit', label: 'Visit' }] });
-      if (path === list) return mode === 'paused count failure' ? denied('SERVER_UNAVAILABLE', 500) : ok({ runs: mode === 'zero paused' ? [] : [row] });
+        ok({ flows: mode === 'empty' || mode === 'paused only' ? [] : [{ name: 'Visit', label: 'Visit' }] });
+      if (path === list) return mode === 'paused count failure' ? denied('SERVER_UNAVAILABLE', 500) : ok({ runs: mode === 'zero paused' || mode === 'empty' ? [] : [row] });
       return ok({ records: [] });
     });
     const { RecordState } = await server.ssrLoadModule('/src/records/record-state.ts');
@@ -92,6 +92,10 @@ for (const mode of ['empty', 'menu failure', 'paused count failure', 'zero pause
       menu!.props.onClick(); await nextTick();
       assert.ok(root.find('a').some(el => el.props.href === '/flow/Visit?recordId=123'));
       assert.ok(!root.find('a').some(el => el.props.href === '/paused-flows'));
+    } else if (mode === 'paused only') {
+      menu!.props.onClick(); await nextTick();
+      const links = root.find('a').filter(el => /^\/(flow|paused-flows)/.test(String(el.props.href)));
+      assert.deepEqual(links.map(el => el.props.href), ['/paused-flows']);
     } else assert.equal(menu, undefined);
     if (mode === 'converted lead') assert.ok(!calls.includes('GET ' + base));
   });

@@ -83,7 +83,13 @@ func (c *compiler) declareScreenFields(doc *xmlOption) {
 }
 func (c *compiler) screen(e *xmlOption, n *Node) {
 	flag := func(key string) bool { return e.child(key) == nil || c.recordBool(e, key) }
-	s := &ScreenOp{Label: e.field("label"), PausedText: e.field("pausedText"), Back: flag("allowBack"), Finish: flag("allowFinish"), Pause: flag("allowPause")}
+	s := &ScreenOp{Label: e.field("label"), PausedText: e.field("pausedText"), Back: flag("allowBack"), Pause: flag("allowPause")}
+	// A screen without Finish or its footer would still get a Next button here: refuse it.
+	for _, key := range []string{"allowFinish", "showFooter"} {
+		if !flag(key) {
+			c.unsupported(e.child(key), key)
+		}
+	}
 	n.Next = c.connector(e, "connector")
 	n.Screen = s
 	for _, ch := range e.Children {

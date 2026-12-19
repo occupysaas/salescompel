@@ -25,7 +25,7 @@
   <screens>
     <name>Arrival</name><label>Visitor arrival</label>
     <locationX>0</locationX><locationY>100</locationY>
-    <allowBack>false</allowBack><allowFinish>false</allowFinish><allowPause>false</allowPause>
+    <allowBack>false</allowBack><allowFinish>true</allowFinish><allowPause>false</allowPause>
     <connector><targetReference>RegisterVisitor</targetReference></connector>
     <fields>
       <name>Visitor</name><dataType>String</dataType>

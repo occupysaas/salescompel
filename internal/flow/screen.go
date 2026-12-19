@@ -8,11 +8,11 @@ const ScreenInput ResourceKind = "screenInput"
 type FieldKind string
 
 type ScreenOp struct {
-	Label, PausedText   string
-	PausedParts         []Part
-	Back, Finish, Pause bool
-	Fields              []ScreenField
-	Last                bool
+	Label, PausedText string
+	PausedParts       []Part
+	Back, Pause       bool
+	Fields            []ScreenField
+	Last              bool
 }
 
 type ScreenField struct {

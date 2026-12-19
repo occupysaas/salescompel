@@ -164,7 +164,7 @@ func TestScreenLast(t *testing.T) {
 		"<variables><name>Items</name><isCollection>true</isCollection><dataType>String</dataType></variables><loops><name>N</name><collectionReference>Items</collectionReference><nextValueConnector><targetReference>S</targetReference></nextValueConnector></loops>",
 	} {
 		s := screenGraph(t, screenFlow(screen+next)).Nodes["S"].Screen
-		if s.Last || !s.Back || !s.Finish || !s.Pause {
+		if s.Last || !s.Back || !s.Pause {
 			t.Fatal(s)
 		}
 	}
@@ -286,5 +286,44 @@ func TestScreenChoiceValueCycles(t *testing.T) {
 		if len(r.Reasons) != 1 || r.Reasons[0].Code != CodeInvalidReference || r.Reasons[0].Name != "Red" || !strings.Contains(r.Reasons[0].Message, "refers to itself") {
 			t.Fatal(r)
 		}
+	}
+}
+
+func TestScreenFooterOptionsRefused(t *testing.T) {
+	registerScreens(t)
+	src := cleanProbe(t)
+	first := "<allowFinish>true</allowFinish>"
+	if !strings.Contains(src, first) || !strings.Contains(src, "<showFooter>true</showFooter>") {
+		t.Fatal("probe lacks the options")
+	}
+	for _, option := range []string{"allowFinish", "showFooter"} {
+		for _, tc := range []struct {
+			name, value string
+			ok          bool
+		}{{"false", "false", false}, {"true", "true", true}} {
+			t.Run(option+" "+tc.name, func(t *testing.T) {
+				edited := regexp.MustCompile("<"+option+">true</"+option+">").ReplaceAllString(src, "<"+option+">"+tc.value+"</"+option+">")
+				_, r := Compile(screenCatalog(), []byte(edited))
+				if tc.ok {
+					if !r.Supported {
+						t.Fatal(r)
+					}
+					return
+				}
+				if r.Supported || len(r.Reasons) == 0 || r.Reasons[0].Code != CodeUnsupportedOption || !strings.Contains(r.Reasons[0].Message, option) {
+					t.Fatal(r)
+				}
+			})
+		}
+		t.Run(option+" absent", func(t *testing.T) {
+			edited := regexp.MustCompile("<"+option+">true</"+option+">").ReplaceAllString(src, "")
+			if _, r := Compile(screenCatalog(), []byte(edited)); !r.Supported {
+				t.Fatal(r)
+			}
+		})
+	}
+	edited := strings.ReplaceAll(src, "<showHeader>true</showHeader>", "<showHeader>false</showHeader>")
+	if _, r := Compile(screenCatalog(), []byte(edited)); !r.Supported {
+		t.Fatal(r)
 	}
 }
