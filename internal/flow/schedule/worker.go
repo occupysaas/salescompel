@@ -135,7 +135,12 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 		groupErr := claimErr
 		for _, group := range groups {
 			k, items := group.key, group.items
-			if e = w.processGuarded(ctx, tenant, token, k, items); e != nil {
+			if k.kind == "workflow" {
+				e = w.runWorkflowGuarded(ctx, tenant, token, k, items[0])
+			} else {
+				e = w.processGuarded(ctx, tenant, token, k, items)
+			}
+			if e != nil {
 				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 				release := w.scoped(cleanup, tenant, func(tx pgx.Tx) error { return releaseItems(cleanup, tx, tenant, token, items, e, w.now()) })
 				cancel()
@@ -194,7 +199,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 		if err := maintainSchedules(ctx, tx, tenant, now); err != nil {
 			return err
 		}
-		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path','schedule') AND
+		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path','schedule','workflow') AND
  ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
  ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED), claimed AS (
  UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
@@ -214,7 +219,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 			}
 			did = true
 			if state == "running" {
-				if len(groups) == 0 || groups[len(groups)-1].key != k {
+				if k.kind == "workflow" || len(groups) == 0 || groups[len(groups)-1].key != k {
 					groups = append(groups, pathGroup{key: k})
 				}
 				group := &groups[len(groups)-1]
