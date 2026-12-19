@@ -1472,6 +1472,14 @@
    },
    {
     "cascadeDelete": true,
+    "childSObject": "ObjectTerritory2Association",
+    "deprecatedAndHidden": false,
+    "field": "ObjectId",
+    "relationshipName": "ObjectTerritory2Associations",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": true,
     "childSObject": "Opportunity",
     "deprecatedAndHidden": false,
     "field": "AccountId",

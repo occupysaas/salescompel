@@ -39,7 +39,8 @@ func TestLoadTerritories(t *testing.T) {
 	}
 	target, _ := tt.mapped(l, california)
 	if n := tt.count("SELECT count(*) FROM sc_setup.user_territory2_associations WHERE tenant_id=$1 AND territory2_id=$2 AND user_id=$3 AND role_in_territory2='Sales Rep'", target, user); n != 1 {
-		t.Fatalf("user assignments %d", n)
+		o, c, fl := tt.outcome(l, "UserTerritory2Association", 1)
+		t.Fatalf("user assignments %d (%s %s %s; steps %+v)", n, o, c, fl, tt.stepCounts(l, "UserTerritory2Association"))
 	}
 	loaded, _ := tt.mapped(l, account)
 	if n := tt.count("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND territory2_id=$2 AND object_id=$3 AND association_cause='Territory2AssignmentRule'", target, loaded); n != 1 {

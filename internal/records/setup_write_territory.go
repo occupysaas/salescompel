@@ -1,6 +1,7 @@
 package records
 
 import (
+	"maps"
 	"regexp"
 	"time"
 
@@ -29,7 +30,14 @@ var territoryDefaults = map[string]map[string]any{
 }
 
 func (w setupWriter) territoryWrite(op, object, id string, data map[string]any) (string, error) {
+	var keep string
 	if op == "create" {
+		if object == "UserTerritory2Association" || object == "ObjectTerritory2Association" {
+			var err error
+			if keep, data, err = w.loadID(object, data); err != nil {
+				return "", err
+			}
+		}
 		for field, value := range territoryDefaults[object] {
 			if v, ok := data[field]; !ok || v == nil {
 				data[field] = value
@@ -52,9 +60,9 @@ func (w setupWriter) territoryWrite(op, object, id string, data map[string]any) 
 	case "Territory2":
 		return w.territory(op, id, data)
 	case "UserTerritory2Association":
-		return w.userTerritory(op, id, data)
+		return w.userTerritory(op, id, keep, data)
 	case "ObjectTerritory2Association":
-		return w.objectTerritory(op, id, data)
+		return w.objectTerritory(op, id, keep, data)
 	case "ObjectTerritory2AssignmentRule":
 		return w.territoryRule(op, id, data)
 	case "ObjectTerritory2AssignmentRuleItem":
@@ -211,6 +219,19 @@ func (w setupWriter) openTerritory(territory string) error {
 	return w.openModel(model)
 }
 
+// loadID takes the source ID a data load sends with a user or account
+// assignment, so the row keeps it (D82-14). Outside a load an Id stays in the data and is
+// refused as read-only.
+func (w setupWriter) loadID(object string, data map[string]any) (string, map[string]any, error) {
+	o, err := w.p.Catalog.Object(object)
+	if err != nil {
+		return "", nil, err
+	}
+	data = maps.Clone(data)
+	id, err := takeLoadID(w.p, o, data)
+	return id, data, err
+}
+
 // openVia refuses a change to the row id of table whose column names a
 // territory (rule false) or a rule of an archived model.
 func (w setupWriter) openVia(table, column, id string, rule bool) error {
@@ -305,7 +326,7 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 	return id, w.rebuild()
 }
 
-func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, error) {
+func (w setupWriter) userTerritory(op, id, keep string, data map[string]any) (string, error) {
 	if op != "create" {
 		if err := w.openVia("user_territory2_associations", "territory2_id", id, false); err != nil {
 			return "", err
@@ -334,7 +355,7 @@ func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, 
 	if err = w.duplicate("SELECT id FROM sc_setup.user_territory2_associations WHERE tenant_id=$1 AND user_id=$2 AND territory2_id=$3", user, territory); err != nil {
 		return "", err
 	}
-	if id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserTerritory2Association", data, "", nil); err != nil {
+	if id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserTerritory2Association", data, keep, nil); err != nil {
 		return "", err
 	}
 	return id, w.rebuild()
@@ -343,7 +364,7 @@ func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, 
 // objectTerritory assigns an account to a territory by hand, or removes any
 // assignment (D82-06). The access predicate reads the row directly, so
 // nothing is rebuilt.
-func (w setupWriter) objectTerritory(op, id string, data map[string]any) (string, error) {
+func (w setupWriter) objectTerritory(op, id, keep string, data map[string]any) (string, error) {
 	if op == "delete" {
 		if err := w.openVia("object_territory2_associations", "territory2_id", id, false); err != nil {
 			return "", err
@@ -380,5 +401,5 @@ func (w setupWriter) objectTerritory(op, id string, data map[string]any) (string
 	if err = w.duplicate("SELECT id FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=$2 AND territory2_id=$3", object, territory); err != nil {
 		return "", err
 	}
-	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2Association", data, "", nil)
+	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2Association", data, keep, nil)
 }

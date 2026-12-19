@@ -202,9 +202,9 @@ func TestTerritoryObjectRules(t *testing.T) {
 		t.Fatalf("territory groups a standard user reads: %q", got)
 	}
 	// A rule created active must be one that can be evaluated.
-	code, body = f.do("POST", "sobjects/ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"Name":"Bad","DeveloperName":"Bad","Territory2ModelId":%q,"IsActive":true,"BooleanFilter":"1 AND 2"}`, m.model), false)
+	code, body = f.do("POST", "sobjects/ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":"Bad","DeveloperName":"Bad","Territory2ModelId":%q,"IsActive":true,"BooleanFilter":"1 AND 2"}`, m.model), false)
 	wantREST(t, "unusable rule created active", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
-	rule := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"Name":"Kept","DeveloperName":"Kept","Territory2ModelId":%q}`, m.model))
+	rule := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":"Kept","DeveloperName":"Kept","Territory2ModelId":%q}`, m.model))
 	member := f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, std.user, m.west))
 	// An archived model and everything in it can't be changed (D82-03).
 	if code, body = f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Archived"}`, false); code != 204 {

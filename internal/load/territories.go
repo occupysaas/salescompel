@@ -1,6 +1,9 @@
 package load
 
-import "strconv"
+import (
+	"encoding/json"
+	"strconv"
+)
 
 // Plan 82 (D82-14): territory models, types and territories are natural-key
 // objects. A row maps to the target's row with the same DeveloperName (a
@@ -63,7 +66,7 @@ func (u *userPhase) territories() error {
 			if err = u.tx.QueryRow(u.ctx, "SELECT coalesce(max(priority),0)+1,coalesce(bool_or(priority=$2),false) FROM sc_setup.territory2_types WHERE tenant_id=$1", u.l.opts.Tenant, priority).Scan(&next, &taken); err != nil || perr != nil || taken {
 				priority = next
 			}
-			return optional(map[string]any{"MasterLabel": clip(firstNonEmpty(r["masterlabel"], r["developername"]), 80), "DeveloperName": r["developername"], "Priority": priority}, "Description", clip(r["description"], 255))
+			return optional(map[string]any{"MasterLabel": clip(firstNonEmpty(r["masterlabel"], r["developername"]), 80), "DeveloperName": r["developername"], "Priority": json.Number(strconv.Itoa(priority))}, "Description", clip(r["description"], 255))
 		}); err != nil {
 			return err
 		}
