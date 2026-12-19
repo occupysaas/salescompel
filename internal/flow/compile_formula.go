@@ -46,8 +46,8 @@ func (c *compiler) formulaResources() *formulaEnv {
 		return c.formulaEnv
 	}
 	env := &formulaEnv{map[string]formula.Type{}, map[string]string{}}
-	for _, r := range c.g.Resources {
-		env.add(r.Name, scalarFormulaType(r.Type))
+	for name, r := range c.g.Resources {
+		env.add(name, scalarFormulaType(r.Type))
 		if r.Type.Kind != value.KRecord || r.Type.Collection {
 			continue
 		}
@@ -76,6 +76,11 @@ func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
 	for _, p := range problems {
 		code := CodeUnsupportedOption
 		if p.Code == formula.CodeUnknownField {
+			ref := strings.TrimPrefix(p.Message, "Unknown flow reference ")
+			base, _, _ := strings.Cut(ref, ".")
+			if c.refusedFields[base] {
+				continue
+			}
 			code = CodeInvalidReference
 		}
 		c.reason(at, code, p.Message)

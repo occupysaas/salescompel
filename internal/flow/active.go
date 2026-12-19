@@ -43,3 +43,15 @@ func Latest(ctx context.Context, tx pgx.Tx, apiName string) (Version, bool, erro
 	}
 	return v, err == nil, err
 }
+
+// ListActiveScreens returns the tenant's active screen flow versions by label.
+func ListActiveScreens(ctx context.Context, tx pgx.Tx) ([]Version, error) {
+	rows, err := tx.Query(ctx, `SELECT `+versionColumns+` FROM sc_catalog.flow_versions
+ WHERE tenant_id=`+tenant+` AND process_type='Flow' AND (definition_id,version_number) IN
+ (SELECT id,active_version FROM sc_catalog.flow_definitions WHERE tenant_id=`+tenant+`)
+ ORDER BY lower(label COLLATE "C") COLLATE "C", label COLLATE "C", id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Version, error) { return scanVersion(row) })
+}
