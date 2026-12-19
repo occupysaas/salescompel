@@ -75,12 +75,14 @@ func dateFuncSQL(fn, col string) string {
 
 // dateFuncSQLDate renders a date function on a Date value. A Date is already
 // a calendar day, so it must not round-trip through a timestamptz: the session
-// TimeZone would shift its day, month or year.
+// TimeZone would shift its day, month or year. The cast to a timestamp without
+// a time zone keeps HOUR_IN_DAY working (it is 0): PostgreSQL has no hour of a
+// date.
 func dateFuncSQLDate(fn, col string) string {
 	if fn == "DAY_ONLY" {
 		return col
 	}
-	return dateFuncExpr(fn, col, col)
+	return dateFuncExpr(fn, col, "CAST("+col+" AS timestamp)")
 }
 
 // dateFuncExpr renders fn over at, the expression it reads, keeping col as

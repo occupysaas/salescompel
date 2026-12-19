@@ -108,5 +108,10 @@ func TestDateFunctionOnDateFieldTimezoneIndependent(t *testing.T) {
 		if res.TotalSize != 1 || res.Records[0]["Txt__c"] != "March" {
 			t.Fatalf("%s CALENDAR_MONTH(Date) = %#v", zone, res.Records)
 		}
+		// A day has no hour of its own: it is 0, not a database error.
+		res = runInTimezone(t, f, "SELECT Txt__c FROM Item__c WHERE HOUR_IN_DAY(Day__c) = 0", zone, fixed)
+		if res.TotalSize != 2 {
+			t.Fatalf("%s HOUR_IN_DAY(Date) = %#v", zone, res.Records)
+		}
 	}
 }
