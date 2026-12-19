@@ -44,9 +44,11 @@ All read 2026-12-18.
 | 1k | `timeLength` 1000, inactive | accepted |
 | 1l | a text field as `offsetFromField` | "Invalid offsetFromField, 'Opportunity.NextStep'" |
 | 1m | `Literal` on a number, date or text field | accepted, even an unknown `StageName` and 81 characters for an 80-character field |
-| 1n | `Literal` on a currency or a checkbox | refused ("An invalid option has been chosen.", "invalid cross reference id") |
+| 1n | `Literal` on a currency | refused ("An invalid option has been chosen.") |
+| 1r | `Literal` `1` or `true` on a Lead checkbox | accepted |
 | 1o | a date criterion `2030-01-01` | "Invalid date (Valid date format 12/18/2026)" |
-| 1p | `1/1/2030` on a date or date-time, and `TODAY` | accepted |
+| 1p | `1/1/2030` on a date or date-time, `1/1/2030 12:00 AM` on a date-time, and `TODAY` | accepted |
+| 1q | `1/1/2030, 12:00 AM` on a date-time | refused, although the message shows that form |
 
 **2. Firing**
 
@@ -132,4 +134,5 @@ running user of a delayed action (the org has one usable user).
 | G73-04 | `notifyAssignee` sends nothing. |
 | G73-05 | No Default Workflow User: delayed actions run as the user whose save queued them, else the user who deployed the rule. |
 | G73-06 | A save that skips the workflow stage and moves a date *earlier* leaves the delayed action at its old time until the next ordinary edit. |
+| G73-08 | Criteria dates are read as month/day/year, the form the (US) reference org takes. An export from an org with another locale may hold day/month/year; `2/1/2030` is then read wrongly, and `31/1/2030` is refused. |
 | G73-07 | Rules don't run on a save made by automation on the same record (G65-11), on data loads or on lead conversion. |
