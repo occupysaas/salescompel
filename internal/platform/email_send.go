@@ -7,10 +7,14 @@ import (
 	"errors"
 	"html"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
 	"salescompel/internal/mail"
+	"salescompel/internal/recordid"
+	"salescompel/internal/records"
+	soqleng "salescompel/internal/soql"
 )
 
 var (
@@ -50,6 +54,12 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 	}
 	if !p.Perms.System().EmailSingle {
 		return errEmailPermission
+	}
+	if in.TemplateID != "" {
+		var refused *actionError
+		if in, refused = s.addTemplateRecipient(ctx, p, in); refused != nil {
+			return refused
+		}
 	}
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
 	reserved, err := reserveEmails(ctx, s, p.Tenant, n, now)
@@ -117,6 +127,13 @@ func (s *Store) emailMessage(ctx context.Context, p Principal, in emailInput) (m
 	if in.Rich {
 		m.Text, m.HTML = stripTags(in.Body), "<html>"+in.Body+"</html>"
 	}
+	if in.TemplateID != "" {
+		merged, refused := s.mergeTemplate(ctx, p, in.TemplateID, in.RecipientID, in.RelatedID)
+		if refused != nil {
+			return m, refused
+		}
+		m.Subject, m.Text, m.HTML = merged.Subject, merged.Text, merged.HTML
+	}
 	err := s.tx.QueryRow(ctx, "SELECT coalesce(name,username),email FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", p.Tenant, p.User).Scan(&m.FromName, &m.FromAddress)
 	if err != nil {
 		return m, errEmailNotSent
@@ -125,6 +142,64 @@ func (s *Store) emailMessage(ctx context.Context, p Principal, in emailInput) (m
 		return m, errEmailNotSent
 	}
 	return m, nil
+}
+
+// addTemplateRecipient adds the recipient's Email, read as p with its
+// field-level security, to the To addresses when no address list holds it
+// in any case, then applies D52-03's counts (D79-06). A hidden, blank or
+// unreadable email adds nothing.
+func (s *Store) addTemplateRecipient(ctx context.Context, p Principal, in emailInput) (emailInput, *actionError) {
+	address := ""
+	err := s.within(ctx, p, func(s *Store, p Principal) error {
+		var err error
+		address, err = recipientAddress(ctx, s.recordTx(p), p, in.RecipientID)
+		return err
+	})
+	if err != nil {
+		return in, asActionError(err)
+	}
+	listed := slices.ContainsFunc(slices.Concat(in.To, in.Cc, in.Bcc), func(a string) bool { return strings.EqualFold(a, address) })
+	if address != "" && !listed {
+		in.To = append(slices.Clone(in.To), address)
+	}
+	if len(in.To) > emailMaxAddresses {
+		return in, &actionError{"INVALID_INPUT", "You can send an email to at most 150 addresses in each of To, Cc and Bcc."}
+	}
+	if len(in.To)+len(in.Cc)+len(in.Bcc) == 0 {
+		return in, &actionError{"EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR", "0 recipients"}
+	}
+	return in, nil
+}
+
+// recipientAddress is the Email of record id as p reads it through SOQL,
+// "" when the ID is malformed, the field is hidden or blank, or p can't
+// read the record.
+func recipientAddress(ctx context.Context, tx *records.Tx, p Principal, id string) (string, error) {
+	object, ok := objectOf(p, id)
+	n, err := recordid.Normalize("", id)
+	if err != nil || !ok {
+		return "", nil
+	}
+	f, err := p.Catalog.Field(object, "Email")
+	if err != nil || !p.Perms.FieldRead(object, f) {
+		return "", nil
+	}
+	res, err := tx.Query(ctx, "SELECT Email FROM "+object+" WHERE Id = '"+n+"'", soqleng.Options{})
+	if err != nil {
+		var api *APIError
+		if errors.As(err, &api) && api.Status < 500 {
+			return "", nil
+		}
+		return "", err
+	}
+	if len(res.Records) != 1 {
+		return "", nil
+	}
+	address, _ := res.Records[0]["Email"].(string)
+	if !bareAddress(address) {
+		return "", nil
+	}
+	return address, nil
 }
 
 // newMessageID is the MessageIdentifier and Message-ID of a sent email.

@@ -29,7 +29,7 @@ func TestParseEmailInputRules(t *testing.T) {
 		{"unknown sender type", `{` + ok + `,"senderType":"Nobody"}`, "INVALID_ARGUMENT_TYPE", "Invalid sender type: Nobody"},
 		{"workflow sender", `{` + ok + `,"senderType":"DefaultWorkflowUser"}`, "INVALID_ARGUMENT_TYPE", "Only the CurrentUser sender type is supported."},
 		{"org-wide sender", `{"senderType":"OrgWideEmailAddress"}`, "INVALID_ARGUMENT_TYPE", "Only the CurrentUser sender type is supported."},
-		{"template", `{` + ok + `,"emailTemplateId":"00X000000000001"}`, "INVALID_INPUT", "Email templates aren't supported yet."},
+		{"template", `{` + ok + `,"emailTemplateId":"00X000000000001"}`, "REQUIRED_FIELD_MISSING", "Because you specified an Email Template ID, the Recipient ID parameter is required."},
 		{"attachment", `{` + ok + `,"attachmentId":"069000000000001"}`, "INVALID_INPUT", "Email attachments aren't supported yet."},
 		{"attachment collection", `{` + ok + `,"attachmentIdCollection":["069000000000001"]}`, "INVALID_INPUT", "Email attachments aren't supported yet."},
 		{"threading body", `{` + ok + `,"addThreadingTokenToBody":true}`, "INVALID_INPUT", "Email threading tokens aren't supported yet."},
