@@ -20,6 +20,8 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	switch c.Type {
 	case "Flow", "FlowDefinition":
 		return destructiveFlow(ctx, s, c)
+	case "MatchingRule", "MatchingRules":
+		return destroyMatchingRules(ctx, s, c)
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

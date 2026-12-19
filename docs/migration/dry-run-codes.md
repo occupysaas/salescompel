@@ -274,11 +274,11 @@ A profile or permission set holds entries that SalesCompel stores but does not e
 
 ## duplicate-rule-inactive
 
-The metadata holds an active duplicate rule or matching rule. A matching rule with status Active, Activating or Deactivating counts as active.
+The metadata holds an active duplicate rule or matching rule that SalesCompel stores but can't run. SalesCompel runs duplicate rules and matching rules, so most are applied and not reported. This code is left for a duplicate rule with conditions (`duplicateRuleFilter` items) or without a matching rule, and for a rule on a standard object SalesCompel lacks. The message gives the reason when the deploy check has one. A matching rule with status Active, Activating or Deactivating counts as active.
 
-**After a load:** The rule is stored but never runs, so duplicates are not caught. This is a blocker.
+**After a load:** The rule is stored but never runs, so the duplicates it would catch are not caught. This is a blocker.
 
-**To remove it:** Check for duplicates before the load, or accept the loss. A rule that is not active is `config-stored`.
+**To remove it:** Remove the conditions if the rule should run for every record, check for duplicates before the load, or accept the loss. A rule that is not active is `config-stored`. The data load itself never runs duplicate rules.
 
 ## object-kind-unsupported
 
