@@ -258,3 +258,11 @@ func (s *Tx) RunTerritoryRules(ctx context.Context) (int, error) {
 	_, err = db.Exec(ctx, "UPDATE sc_setup.territory2_models SET last_run_rules_end_date=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, model, time.Now().UTC())
 	return total, dbError(err)
 }
+
+// CheckTerritoryRule reports why a rule with these items and this filter
+// can't be evaluated against snap's Account, nil when it can. The Metadata
+// API uses it to decide whether a deployed rule may be active.
+func CheckTerritoryRule(snap *metadata.Snapshot, name, filter string, items []assignment.Criterion) error {
+	_, err := planTerritoryRules(Principal{Catalog: snap}, []territoryRule{{name: name, filter: filter, items: items}})
+	return err
+}

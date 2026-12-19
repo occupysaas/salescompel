@@ -24,6 +24,8 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if m, step, ok := destructiveAssignment(ctx, s, c); ok {
 			return m, step
 		}
+	case "Territory2Type", "Territory2Model", "Territory2", "Territory2Rule":
+		return destructiveTerritory(ctx, s, c)
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

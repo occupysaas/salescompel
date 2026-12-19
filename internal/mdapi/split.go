@@ -21,6 +21,27 @@ var directories = map[string]struct{ suffix, kind string }{
 	"permissionsets":     {"permissionset", "PermissionSet"},
 	"objectTranslations": {"objectTranslation", "CustomObjectTranslation"},
 	"translations":       {"translation", "Translations"},
+	"territory2Types":    {"territory2Type", "Territory2Type"},
+}
+
+// territorySuffixes are the files under territory2Models/<Model>/ (Plan 82).
+var territorySuffixes = map[string]string{".territory2Model": "Territory2Model", ".territory2": "Territory2", ".territory2Rule": "Territory2Rule"}
+
+// territoryComponent names a file under territory2Models as the Metadata API
+// does: the model by its folder, a territory or a rule as Model.Name. ok is
+// false for a file that is not in its documented place.
+func territoryComponent(rest string) (kind, fullName string, ok bool) {
+	parts := strings.Split(rest, "/")
+	ext := path.Ext(parts[len(parts)-1])
+	name := strings.TrimSuffix(parts[len(parts)-1], ext)
+	kind = territorySuffixes[ext]
+	switch {
+	case kind == "Territory2Model" && len(parts) == 2 && name == parts[0]:
+		return kind, name, true
+	case kind == "Territory2" && len(parts) == 3 && parts[1] == "territories", kind == "Territory2Rule" && len(parts) == 3 && parts[1] == "rules":
+		return kind, parts[0] + "." + name, true
+	}
+	return "", "", false
 }
 
 func Split(a *Archive) ([]Component, []DeployMessage) {
@@ -39,6 +60,12 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 		name := strings.TrimSuffix(base, ext)
 		d, known := directories[dir]
 		kind := d.kind
+		if dir == "territory2Models" {
+			if k, full, ok := territoryComponent(base); ok {
+				kind, name, known = k, full, true
+				d.suffix = strings.TrimPrefix(ext, ".")
+			}
+		}
 		if known && ext != "."+d.suffix {
 			msgs = append(msgs, DeployMessage{FileName: file, FullName: name, ComponentType: kind, ProblemType: "Error", Problem: fmt.Sprintf("Expected suffix .%s for files in %s", d.suffix, dir)})
 			continue

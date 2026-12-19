@@ -96,8 +96,8 @@ func territorySetupObjects() []Object {
 		setupField("IsActive", "Active", "is_active", fieldtype.Checkbox, 0, false, false),
 	}
 	userAssociation[4].DefaultValue = true // as the column does
-	objectID := setupField("ObjectId", "Object ID", "object_id", fieldtype.Text, 18, false, false)
-	objectID.Createable = true
+	// Accounts only (D82-06); Salesforce's ObjectId also names leads.
+	objectID := setupLookup("ObjectId", "Object ID", "object_id", "Account", "Object", "ObjectTerritory2Associations", "Cascade", false, true, false)
 	cause := setupPicklist("AssociationCause", "Method", "association_cause", []string{TerritoryManual, TerritoryByRule}, false)
 	cause.Createable, cause.DefaultValue = true, TerritoryManual
 	objectAssociation := []Field{id, objectID,

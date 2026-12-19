@@ -35,6 +35,8 @@ var skipNames = map[string]bool{
 	"FlowDefinitionView": true, "FlowVersionView": true,
 	// Assignment rules, likewise: they move as metadata (Plan 76).
 	"AssignmentRule": true,
+	// Territory assignment rules, likewise (Plan 82).
+	"ObjectTerritory2AssignmentRule": true, "ObjectTerritory2AssignmentRuleItem": true, "RuleTerritory2Association": true,
 }
 
 func skipped(name string) bool {
