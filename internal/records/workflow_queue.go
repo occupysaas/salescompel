@@ -103,8 +103,13 @@ func (s *saveState) maintainItems(ctx context.Context, set *workflow.Set, fired 
 	var pending []workflowPending
 	if s.op != "create" {
 		// The row locks keep the worker from claiming an item meanwhile.
-		rows, err := s.db.Query(ctx, `SELECT id,definition_id,path_name,due_at,attempts>0 OR reclaims>0 FROM sc_flow.scheduled_items
- WHERE tenant_id=$1 AND record_id=$2 AND kind='workflow' AND state='pending' ORDER BY id FOR UPDATE`, s.p.Tenant, s.id)
+		query := `SELECT id,definition_id,path_name,due_at,attempts>0 OR reclaims>0 FROM sc_flow.scheduled_items i
+ WHERE tenant_id=$1 AND record_id=$2 AND kind='workflow' AND state='pending'`
+		if worker, _ := ctx.Value(workflowWorkerKey{}).(bool); worker {
+			// Deactivation preserves already queued actions until an ordinary edit.
+			query += ` AND EXISTS(SELECT FROM sc_setup.workflow_rules r WHERE r.tenant_id=i.tenant_id AND r.id=i.definition_id AND r.active)`
+		}
+		rows, err := s.db.Query(ctx, query+" ORDER BY id FOR UPDATE", s.p.Tenant, s.id)
 		if err != nil {
 			return dbError(err)
 		}

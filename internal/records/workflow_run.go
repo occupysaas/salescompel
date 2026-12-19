@@ -13,6 +13,9 @@ import (
 	"salescompel/internal/workflow"
 )
 
+// Set throughout a delayed action, including any saves it triggers.
+type workflowWorkerKey struct{}
+
 type WorkflowOutcome struct {
 	Done   bool
 	Retime time.Time
@@ -22,7 +25,7 @@ type WorkflowOutcome struct {
 // RunWorkflowItem isolates action writes so a refused save can be rolled back
 // and its retry recorded in the same outer transaction.
 func (t *Tx) RunWorkflowItem(ctx context.Context, ruleID, triggerID, recordID string, now time.Time) (WorkflowOutcome, error) {
-	ctx = UnitContext(WithRequestTime(ctx, now), t.db)
+	ctx = context.WithValue(UnitContext(WithRequestTime(ctx, now), t.db), workflowWorkerKey{}, true)
 	u := unit(ctx)
 	masters, entries, checks := maps.Clone(u.masters), maps.Clone(u.entries), u.postCommitChecks
 	restoreCredit := emailRollbackCredit(t.db)
@@ -105,43 +108,14 @@ func (t *Tx) runWorkflowItem(ctx context.Context, ruleID, triggerID, id string, 
 		}
 	}
 	r.Actions = tr.Actions
-	fired := map[string]bool{}
-	rules := []workflow.Rule{r}
-	var others []workflow.Rule
-	for round := 0; ; round++ {
-		own, masters, marked, err := s.fieldValues(ctx, set, rules)
-		if err != nil {
-			return done, err
-		}
-		again, err := s.workflowResave(ctx, own, marked)
-		if err != nil {
-			return done, err
-		}
-		for _, m := range masters {
-			unit(ctx).writesMaster(m)
-			if _, err = s.systemResave(ctx, m.ref, m.data); err != nil {
-				return done, err
-			}
-		}
-		if len(own)+len(masters) > 0 {
-			s.workflowRow, s.workflowMatches = nil, nil
-		}
-		if !again || round == maxWorkflowRounds {
-			break
-		}
-		rules, err = s.judge(ctx, set, fired)
-		if err != nil {
-			return done, err
-		}
-		for _, rule := range rules {
-			fired[rule.ID] = true
-		}
-		others = append(others, rules...)
+	others, wrote, err := s.workflowRounds(ctx, set, []workflow.Rule{r})
+	if err != nil {
+		return done, err
 	}
 	if err = s.workflowTasks(ctx, set, tr.Actions); err != nil {
 		return done, err
 	}
-	if len(others) > 0 {
+	if wrote || len(others) > 0 {
 		if err = s.finishWorkflow(ctx, set, others); err != nil {
 			return done, err
 		}
@@ -260,6 +234,14 @@ func (s *saveState) timedDate(ctx context.Context, name string) error {
 	if !ok || f.Formula == nil {
 		return nil
 	}
+	if err := s.workflowDates(ctx, []string{name}); err != nil {
+		return err
+	}
+	if s.workflowRow[f.Name] != nil {
+		return nil
+	}
+	// Save-time date evaluation represents a fault and a blank alike. For a
+	// blank result, distinguish a valid empty date from a reportable fault.
 	fault := fieldProblem("FIELD_INTEGRITY_EXCEPTION", "Workflow date formula could not be evaluated: "+f.Name, f.Name)
 	c, problems := formula.Compile(s.p.Catalog, s.o.Name, f.Formula.Source, formula.FieldOptions(f))
 	if c == nil || len(problems) > 0 {
@@ -272,6 +254,5 @@ func (s *saveState) timedDate(ctx context.Context, name string) error {
 	if results[0].Err {
 		return fault
 	}
-	s.workflowRow[f.Name], _ = formulaValue(results[0].Value)
 	return nil
 }

@@ -45,6 +45,18 @@ func TestWorkflowItemGone(t *testing.T) {
 	}
 }
 func TestWorkflowItemRecheckedAtRun(t *testing.T) {
+	t.Run("record edit after claim", func(t *testing.T) {
+		f := workflowProbe(t)
+		groups, _, err := f.w.claim(t.Context(), f.tenant, "claimed")
+		must(t, err)
+		g := groups[0]
+		f.use(func(tx *records.Tx) error {
+			return tx.Update(t.Context(), "Account", g.items[0].record, map[string]any{"Name": "no"})
+		})
+		must(t, f.w.runWorkflowGuarded(t.Context(), f.tenant, "claimed", g.key, g.items[0]))
+		f.tasks(0, "")
+		f.count("", 0)
+	})
 	t.Run("criteria", func(t *testing.T) {
 		f := workflowProbe(t)
 		f.sql(`UPDATE sc_setup.workflow_rules SET formula='Name = "no"' WHERE tenant_id=$1`)
@@ -69,8 +81,20 @@ func TestWorkflowItemRecheckedAtRun(t *testing.T) {
 func TestWorkflowItemUserGone(t *testing.T) {
 	f := workflowProbe(t)
 	f.sql("UPDATE sc_setup.users SET is_active=false WHERE tenant_id=$1")
-	f.sql("UPDATE sc_flow.scheduled_items SET attempts=5 WHERE tenant_id=$1")
+	for i := 0; i < 5; i++ {
+		f.turn(true)
+		f.count("pending", 1)
+		var due time.Time
+		must(t, f.pool.QueryRow(t.Context(), "SELECT due_at FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND attempts=$2", f.tenant, i+1).Scan(&due))
+		f.now = f.now.Add((15 * time.Minute) << i)
+		if !due.Equal(f.now) {
+			t.Fatalf("retry %d due %s, want %s", i+1, due, f.now)
+		}
+	}
 	f.turn(true)
+	if msg := f.lastError("state='failed'"); msg != "WORKFLOW_ERROR: Neither the queued user nor the workflow rule deployer is available" {
+		t.Fatal(msg)
+	}
 	f.count("failed", 1)
 }
 func TestWorkflowItemRetriesThenFails(t *testing.T) {
@@ -96,12 +120,26 @@ func TestWorkflowItemRetriesThenFails(t *testing.T) {
 func TestWorkflowItemTwoWorkersRunOnce(t *testing.T) {
 	f := workflowProbe(t)
 	other := f.w
-	ch := make(chan error, 2)
-	for _, w := range []*Worker{&other, &f.w} {
-		go func() { _, err := w.RunOnce(t.Context()); ch <- err }()
+	entered, release := make(chan struct{}), make(chan struct{})
+	f.w.Records = withinFunc(func(ctx context.Context, tenant, user string, fn func(*records.Tx) error) error {
+		close(entered)
+		<-release
+		return f.Within(ctx, tenant, user, fn)
+	})
+	done := make(chan error, 1)
+	go func() { _, err := f.w.RunOnce(t.Context()); done <- err }()
+	select {
+	case <-entered:
+	case err := <-done:
+		t.Fatalf("first worker finished before action: %v", err)
 	}
-	must(t, <-ch)
-	must(t, <-ch)
+	did, err := other.RunOnce(t.Context())
+	close(release)
+	must(t, <-done)
+	must(t, err)
+	if did {
+		t.Fatal("second worker claimed the first worker's item")
+	}
 	f.tasks(1, "workflow")
 	f.count("", 0)
 }

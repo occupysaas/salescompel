@@ -191,7 +191,7 @@ func (w *Worker) leaseDuration() time.Duration {
 }
 
 func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, bool, error) {
-	var groups []pathGroup
+	var groups, workflows []pathGroup
 	did := false
 	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
 		lease := w.leaseDuration()
@@ -199,9 +199,14 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 		if err := maintainSchedules(ctx, tx, tenant, now); err != nil {
 			return err
 		}
-		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind IN ('async','path','schedule','workflow') AND
- ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
- ORDER BY due_at,id LIMIT 2000 FOR UPDATE SKIP LOCKED), claimed AS (
+		rows, e := tx.Query(ctx, `WITH workflow_due AS (
+ SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items
+ WHERE tenant_id=$1 AND kind='workflow' AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT 200 FOR UPDATE SKIP LOCKED), flow_due AS (
+ SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items
+ WHERE tenant_id=$1 AND kind IN ('async','path','schedule') AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ ORDER BY due_at,id LIMIT (2000 - (SELECT count(*) FROM workflow_due)) FOR UPDATE SKIP LOCKED),
+ due AS (SELECT * FROM workflow_due UNION ALL SELECT * FROM flow_due), claimed AS (
  UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
  last_error=CASE WHEN c.n>$5 THEN 'Maximum lease reclaims exceeded' ELSE s.last_error END,
  lease_owner=CASE WHEN c.n<=$5 THEN $3 END,lease_until=CASE WHEN c.n<=$5 THEN $4::timestamptz END,updated_at=$2
@@ -219,7 +224,11 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 			}
 			did = true
 			if state == "running" {
-				if k.kind == "workflow" || len(groups) == 0 || groups[len(groups)-1].key != k {
+				if k.kind == "workflow" {
+					workflows = append(workflows, pathGroup{key: k, items: []item{it}})
+					continue
+				}
+				if len(groups) == 0 || groups[len(groups)-1].key != k {
 					groups = append(groups, pathGroup{key: k})
 				}
 				group := &groups[len(groups)-1]
@@ -228,5 +237,11 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 		}
 		return rows.Err()
 	})
-	return groups, did, err
+	mixed := make([]pathGroup, 0, len(groups)+len(workflows))
+	for len(groups) > 0 && len(workflows) > 0 {
+		mixed = append(mixed, groups[0], workflows[0])
+		groups, workflows = groups[1:], workflows[1:]
+	}
+	mixed = append(mixed, groups...)
+	return append(mixed, workflows...), did, err
 }

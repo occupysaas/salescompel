@@ -27,6 +27,9 @@ func (w *Worker) runWorkflowGuarded(ctx context.Context, tenant, token string, k
 	}()
 	var user string
 	err = w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+		if err := w.renewLease(ctx, tx, tenant, token); err != nil {
+			return err
+		}
 		// A removed trigger no longer requires a running user.
 		err := tx.QueryRow(ctx, `SELECT coalesce(u.id,deployer.id,'') FROM sc_setup.workflow_rules r
  JOIN sc_setup.workflow_time_triggers t ON t.tenant_id=r.tenant_id AND t.rule_id=r.id AND t.id=$3
@@ -46,8 +49,13 @@ func (w *Worker) runWorkflowGuarded(ctx context.Context, tenant, token string, k
 	if err != nil || user == "" {
 		return err
 	}
+	entered := false
 	err = w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
+		entered = true
 		ctx, a := tx.Automation(ctx)
+		if _, err := a.FlowTx().Exec(ctx, "SET LOCAL lock_timeout='5s'"); err != nil {
+			return err
+		}
 		now := w.now()
 		out, err := tx.RunWorkflowItem(ctx, k.definition, k.path, it.record, now)
 		if err != nil {
@@ -64,8 +72,11 @@ func (w *Worker) runWorkflowGuarded(ctx context.Context, tenant, token string, k
 		}
 		switch {
 		case out.Err != nil:
-			return failItem(ctx, a.FlowTx(), tenant, it, workflowFault(out.Err.Code, out.Err.Message), now)
+			return failWorkflowItem(ctx, a.FlowTx(), tenant, it, workflowFault(out.Err.Code, out.Err.Message), now)
 		case !out.Retime.IsZero():
+			if removed, err := dropReplacedWorkflow(ctx, a.FlowTx(), tenant, it.id); err != nil || removed {
+				return err
+			}
 			return setPending(ctx, a.FlowTx(), tenant, it.id, "due_at=$3,attempts=0,reclaims=0,last_error=NULL,updated_at=$4", out.Retime, now)
 		default:
 			return deleteItem(ctx, a.FlowTx(), tenant, it.id)
@@ -74,8 +85,20 @@ func (w *Worker) runWorkflowGuarded(ctx context.Context, tenant, token string, k
 	if errors.Is(err, errWorkflowLeaseLost) {
 		return nil
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return w.workflowUnavailable(ctx, tenant, token, it, "Workflow running user is unavailable")
+	if !entered && errors.Is(err, pgx.ErrNoRows) {
+		// The user can disappear between the claim's lookup and binding the
+		// records transaction. Confirm that cause before reporting it to Setup.
+		bindErr := err
+		return w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+			var active bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_setup.users WHERE tenant_id=$1 AND id=$2 AND is_active)", tenant, user).Scan(&active); err != nil {
+				return err
+			}
+			if active {
+				return bindErr
+			}
+			return w.workflowFailure(ctx, tx, tenant, token, it, "Workflow running user is unavailable")
+		})
 	}
 	return err
 }
@@ -87,7 +110,21 @@ func (w *Worker) workflowFailure(ctx context.Context, tx pgx.Tx, tenant, token s
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	return failItem(ctx, tx, tenant, it, workflowFault("WORKFLOW_ERROR", msg), w.now())
+	return failWorkflowItem(ctx, tx, tenant, it, workflowFault("WORKFLOW_ERROR", msg), w.now())
+}
+
+func failWorkflowItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fault run.Error, now time.Time) error {
+	if removed, err := dropReplacedWorkflow(ctx, tx, tenant, it.id); err != nil || removed {
+		return err
+	}
+	return failItem(ctx, tx, tenant, it, fault, now)
+}
+
+func dropReplacedWorkflow(ctx context.Context, tx pgx.Tx, tenant, id string) (bool, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM sc_flow.scheduled_items old USING sc_flow.scheduled_items fresh
+ WHERE old.tenant_id=$1 AND old.id=$2 AND fresh.state='pending'
+ AND (old.tenant_id,old.kind,old.definition_id,old.path_name,old.record_id)=(fresh.tenant_id,fresh.kind,fresh.definition_id,fresh.path_name,fresh.record_id)`, tenant, id)
+	return tag.RowsAffected() != 0, err
 }
 
 // Bound the entire Setup message, including the prefix failItem adds.

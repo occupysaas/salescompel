@@ -24,39 +24,52 @@ const maxWorkflowRounds = 5
 // rules again while an update marked for it changes a value. A rule fires at
 // most once. It returns the rules that fired, round by round.
 func (s *saveState) fieldUpdates(ctx context.Context, set *workflow.Set) ([]workflow.Rule, error) {
+	rules, _, err := s.workflowRounds(ctx, set, nil)
+	return rules, err
+}
+
+// A timed trigger supplies the first round's actions. Later rounds judge the
+// active rules just as they would during a save.
+func (s *saveState) workflowRounds(ctx context.Context, set *workflow.Set, initial []workflow.Rule) ([]workflow.Rule, bool, error) {
 	var all []workflow.Rule
+	wrote := false
 	fired := map[string]bool{}
 	for round := 0; round <= maxWorkflowRounds; round++ {
-		rules, err := s.judge(ctx, set, fired)
-		if err != nil {
-			return nil, err
+		rules := initial
+		if round != 0 || initial == nil {
+			var err error
+			rules, err = s.judge(ctx, set, fired)
+			if err != nil {
+				return nil, false, err
+			}
+			for _, r := range rules {
+				fired[r.ID] = true
+			}
+			all = append(all, rules...)
 		}
-		for _, r := range rules {
-			fired[r.ID] = true
-		}
-		all = append(all, rules...)
 		own, masters, marked, err := s.fieldValues(ctx, set, rules)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		reevaluate, err := s.workflowResave(ctx, own, marked)
+		again, err := s.workflowResave(ctx, own, marked)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		for _, m := range masters {
 			unit(ctx).writesMaster(m)
 			if _, err := s.systemResave(ctx, m.ref, m.data); err != nil {
-				return nil, err
+				return nil, false, err
 			}
 		}
-		if len(own) > 0 || len(masters) > 0 {
-			s.workflowRow, s.workflowMatches = nil, nil // a formula can read the masters too
+		if len(own)+len(masters) > 0 {
+			wrote = true
+			s.workflowRow, s.workflowMatches = nil, nil
 		}
-		if !reevaluate {
+		if !again {
 			break
 		}
 	}
-	return all, nil
+	return all, wrote, nil
 }
 
 // workflowValue is the field update that stands for one field of the record
