@@ -68,6 +68,7 @@ func TestWorkflowPredicateValues(t *testing.T) {
 func TestCheckWorkflowCriterionRefusals(t *testing.T) {
 	obj := Object{Name: "Opportunity", Fields: []Field{
 		{Name: "Name", Filterable: true, Options: metadata.Options{Kind: fieldtype.Text}},
+		{Name: "LastViewedDate", Filterable: true, Options: metadata.Options{Kind: fieldtype.DateTime}},
 		{Name: "Tags", Filterable: true, Options: metadata.Options{Kind: fieldtype.MultiselectPicklist}},
 	}}
 	for _, c := range []assignment.Criterion{
@@ -76,6 +77,7 @@ func TestCheckWorkflowCriterionRefusals(t *testing.T) {
 		{Field: "Name", Operation: "equals", ValueField: "Name"},
 		{Field: "Name", Operation: "contains"},
 		{Field: "Tags", Operation: "equals", Value: "X"},
+		{Field: "LastViewedDate", Operation: "equals", Value: "TODAY"},
 	} {
 		if err := CheckWorkflowCriterion(obj, c); err == nil {
 			t.Errorf("accepted %+v", c)

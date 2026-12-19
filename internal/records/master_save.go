@@ -185,6 +185,8 @@ func (t *Tx) saveMaster(ctx context.Context, r masterRef, before, current map[st
 	s.o, s.before = r.Object, before
 	return runStageSequence(ctx, s, SaveStages, func(ctx context.Context, stage Stage) error {
 		switch stage {
+		case StageWorkflowRules:
+			return s.runSaveStage(ctx, stage)
 		case StageValidate:
 			if !s.o.HasActiveValidationRules {
 				return nil

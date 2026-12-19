@@ -16,12 +16,17 @@ import (
 // ErrWorkflowDate identifies the date format rejected by Metadata API.
 var ErrWorkflowDate = errors.New("Invalid date (Valid date format 12/18/2026)")
 
-func CheckWorkflowCriterion(o Object, c assignment.Criterion) error {
+// workflowField resolves a criterion's field, named bare or as Object.Field.
+func workflowField(o Object, c assignment.Criterion) (Field, bool) {
 	name := strings.TrimSpace(c.Field)
 	if object, field, qualified := strings.Cut(name, "."); qualified && strings.EqualFold(object, o.Name) {
 		name = field
 	}
-	f, ok := rollupDetailField(o, name)
+	return rollupDetailField(o, name)
+}
+
+func CheckWorkflowCriterion(o Object, c assignment.Criterion) error {
+	f, ok := workflowField(o, c)
 	if !ok {
 		return fmt.Errorf("unknown workflow criterion field %q", c.Field)
 	}
@@ -31,7 +36,8 @@ func CheckWorkflowCriterion(o Object, c assignment.Criterion) error {
 
 func workflowPredicate(o Object, col string, f Field, c assignment.Criterion, args []any, now time.Time, loc *time.Location) (string, []any, error) {
 	k, op := f.Kind(), c.Operation
-	if c.ValueField != "" || k == fieldtype.MultiselectPicklist || !rollupOperationAllowed(f, op) {
+	// A view date belongs to the reading user; the record has no such value.
+	if metadata.IsViewDateField(f.Name) || c.ValueField != "" || k == fieldtype.MultiselectPicklist || !rollupOperationAllowed(f, op) {
 		return "", nil, fmt.Errorf("unsupported criterion on %s", f.Name)
 	}
 	if rollupCaseInsensitive(k) || k == fieldtype.Picklist {

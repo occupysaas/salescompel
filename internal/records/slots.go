@@ -274,6 +274,10 @@ func (s *saveState) snapshotForAfterSlots(ctx context.Context, remaining []Stage
 	if s.p.Load || s.before != nil || s.slotOld != nil || (s.op != "update" && s.op != "delete") {
 		return nil
 	}
+	// Workflow rules are judged on the prior values and follow moved dates.
+	if s.mask[StageWorkflowRules] && s.o.HasWorkflow && s.op == "update" {
+		return s.slotSnapshot(ctx)
+	}
 	// An assignment rule's formulas read prior values (ISCHANGED, PRIORVALUE).
 	if s.mask[StageAssignmentRules] && s.assignmentApplies(ctx) {
 		return s.slotSnapshot(ctx)

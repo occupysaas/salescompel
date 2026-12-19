@@ -4,6 +4,9 @@ import (
 	"context"
 	"maps"
 	"slices"
+
+	"salescompel/internal/formula"
+	"salescompel/internal/workflow"
 )
 
 // Stage names a step in record execution order.
@@ -127,6 +130,8 @@ type saveState struct {
 	resultID, inputID                   string
 	cols, casts, stamps                 []string
 	values                              []any
+	workflowEnv                         formula.Env                                  // the instant, org zone and user rules are judged with
+	workflowActions                     func(context.Context, []workflow.Rule) error // runs the rules that fired
 }
 
 func newSaveState(db database, p Principal, op, object, id string, data map[string]any, mask stageMask) *saveState {
@@ -199,6 +204,10 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		return s.rollup.finish(ctx, s.db, s.p)
 	case StageSharing:
 		err = s.share(ctx)
+	case StageWorkflowRules:
+		if err = s.workflow(ctx); err == nil {
+			err = s.runSlots(ctx, st)
+		}
 	case StageAssignmentRules:
 		if err = s.assign(ctx); err == nil {
 			err = s.runSlots(ctx, st)

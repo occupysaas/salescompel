@@ -134,20 +134,7 @@ func (s *saveState) criteriaResults(ctx context.Context, cols []string, args []a
 // validation context, over the saved row and the pre-write row on update.
 // Only the fields the formulas read are passed, as validation.Enforce does.
 func (s *saveState) assignmentFormulas(ctx context.Context, checks []*formula.Checked) ([]formula.Result, error) {
-	current, prior := map[string]bool{}, map[string]bool{}
-	for _, c := range checks {
-		for _, ref := range c.Reads {
-			f := ref.Field
-			if len(ref.Path) > 0 {
-				f = ref.Path[0]
-			}
-			current[f.Name] = true
-		}
-		for _, f := range c.Prior {
-			prior[f.Name] = true
-			current[f.Name] = true
-		}
-	}
+	current, prior := formulaFields(checks)
 	row, err := hookRow(ctx, s.db, s.p, s.o, s.id, false)
 	if err != nil {
 		return nil, err
@@ -183,4 +170,24 @@ func pickFields(row map[string]any, names map[string]bool) map[string]any {
 		}
 	}
 	return out
+}
+
+// formulaFields names the root fields checks read, of the current and of the
+// prior row.
+func formulaFields(checks []*formula.Checked) (map[string]bool, map[string]bool) {
+	current, prior := map[string]bool{}, map[string]bool{}
+	for _, c := range checks {
+		for _, ref := range c.Reads {
+			f := ref.Field
+			if len(ref.Path) > 0 {
+				f = ref.Path[0]
+			}
+			current[f.Name] = true
+		}
+		for _, f := range c.Prior {
+			prior[f.Name] = true
+			current[f.Name] = true
+		}
+	}
+	return current, prior
 }
