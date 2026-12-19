@@ -100,15 +100,8 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 				reason(a.Name, "value-invalid", msg, true)
 				continue
 			}
-			switch strings.ToLower(t.AssignedToType) {
-			case "owner", "creator", "user":
-			case "accountowner", "accountcreator":
-				if _, err := snap.Field(obj.Name, "AccountId"); err != nil {
-					missing(a, "assignee-unsupported", "Task requires an account")
-					continue
-				}
-			default:
-				missing(a, "assignee-unsupported", "Unsupported task assignee: "+t.AssignedToType)
+			if code, msg := records.CheckWorkflowTask(snap, obj, t); code != "" {
+				missing(a, code, msg)
 				continue
 			}
 			notify = t.Notify

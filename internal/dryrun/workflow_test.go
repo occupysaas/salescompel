@@ -33,7 +33,10 @@ func TestDryRunWorkflow(t *testing.T) {
 		gone += "<actions><type>Task</type><name>Gone" + n + "</name></actions>"
 	}
 	const defs = "<tasks><fullName>Call</fullName><assignedToType>owner</assignedToType></tasks><tasks><fullName>Told</fullName><assignedToType>owner</assignedToType><notifyAssignee>true</notifyAssignee></tasks><alerts><fullName>Mail</fullName></alerts>"
-	leads := &metadata.Snapshot{Objects: []metadata.Object{{Name: "Lead"}}}
+	leads := &metadata.Snapshot{Objects: []metadata.Object{
+		{Name: "Lead", Fields: []metadata.Field{{Name: "OwnerId"}}},
+		{Name: "Task", Fields: []metadata.Field{{Name: "WhoId", ReferenceTo: metadata.WhoTargets}}},
+	}}
 	xml := "<Workflow>" + defs +
 		workflowRuleXML("Whole", "true", call) + workflowRuleXML("Partial", "true", call+mail) + workflowRuleXML("Quiet", "true", told) +
 		workflowRuleXML("Blocked", "true", mail) + workflowRuleXML("Broken", "true", call+gone) + workflowRuleXML("Inactive", "false", call) + "</Workflow>"

@@ -131,15 +131,8 @@ func TestWorkflowOneInstant(t *testing.T) {
 		t.Fatal("the test needs a context outside a request")
 	}
 	var seen []time.Time
-	old := setObserver(func(_ context.Context, st Stage, s *saveState) {
-		if st == StageWorkflowRules {
-			s.workflowActions = func(context.Context, []workflow.Rule) error {
-				seen = append(seen, s.workflowEnv.Now)
-				return nil
-			}
-		}
-	})
-	t.Cleanup(func() { setObserver(old) })
+	old := setWorkflowObserver(func(s *saveState, _ []workflow.Rule) { seen = append(seen, s.workflowEnv.Now) })
+	t.Cleanup(func() { setWorkflowObserver(old) })
 	if err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
 		for range 2 {
 			if _, err := tx.Create(ctx, "Rd__c", detailAmount(m, "1")); err != nil {

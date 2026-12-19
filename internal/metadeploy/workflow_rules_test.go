@@ -144,6 +144,70 @@ func TestCheckWorkflowMissingActions(t *testing.T) {
 	}
 }
 
+// A task that no save could create counts as an action that can't run.
+func TestCheckWorkflowTaskTarget(t *testing.T) {
+	f := setup(t)
+	if r := f.files(map[string]string{
+		"objects/Boss__c.object": rdNewObject("Boss", "ReadWrite"),
+		"objects/Part__c.object": rdNewObject("Part", "ControlledByParent", rdMasterDetail("Boss__c", "Boss__c", "Parts")),
+	}); !r.Success {
+		t.Fatal(r.ErrorMessage, r.Details)
+	}
+	snap := f.catalog()
+	const assignee, action = "assignee-unsupported", "action-unsupported"
+	for _, tc := range []struct{ object, kind, code, message string }{
+		{"Account", "owner", "", ""}, {"Lead", "owner", "", ""}, {"Contact", "accountOwner", "", ""}, {"Boss__c", "owner", "", ""}, {"Part__c", "owner", "", ""},
+		{"Product2", "creator", "", ""}, {"Product2", "user", "", ""},
+		{"Product2", "owner", assignee, "Product2 records have no owner to assign a task to"},
+		{"Account", "accountOwner", assignee, "Task requires an account"},
+		{"CampaignMember", "creator", action, "A task can't be related to CampaignMember records"},
+		{"OpportunityLineItem", "creator", action, "A task can't be related to OpportunityLineItem records"},
+		{"User", "user", action, "A task can't be related to User records"},
+		{"Task", "owner", action, "A task can't be related to Task records"},
+	} {
+		set, err := workflow.Parse(tc.object, []byte("<Workflow><tasks><fullName>A</fullName><assignedToType>"+tc.kind+"</assignedToType></tasks>"+
+			wfRule("R", "<actions><name>A</name><type>Task</type></actions>")+"</Workflow>"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := CheckWorkflowRule(&snap, set, set.Rules[0])
+		if tc.code == "" {
+			if !r.Runs || len(r.Missing) != 0 {
+				t.Errorf("%s %s: %+v", tc.object, tc.kind, r)
+			}
+			continue
+		}
+		if r.Runs || len(r.Reasons) != 1 || r.Reasons[0].Code != "no-runnable-action" || len(r.Missing) != 1 || r.Missing[0].Code != tc.code || r.Missing[0].Message != tc.message {
+			t.Errorf("%s %s: %+v", tc.object, tc.kind, r)
+		}
+	}
+}
+
+// An object the same package creates has no key prefix yet, so Task doesn't
+// list it as a target; its task rules can run all the same.
+func TestCheckWorkflowTaskNewObject(t *testing.T) {
+	f := setup(t)
+	files := map[string]string{
+		"package.xml":            manifestOf("CustomObject", "Workflow"),
+		"objects/Boss__c.object": rdNewObject("Boss", "ReadWrite"),
+		"objects/Part__c.object": rdNewObject("Part", "ControlledByParent", rdMasterDetail("Boss__c", "Boss__c", "Parts")),
+	}
+	for _, object := range []string{"Boss__c", "Part__c"} {
+		files["workflows/"+object+".workflow"] = "<Workflow><tasks><fullName>A</fullName><assignedToType>owner</assignedToType></tasks>" +
+			wfRule("R", "<actions><name>A</name><type>Task</type></actions>") + "</Workflow>"
+	}
+	r := f.check(archive(t, files))
+	for _, object := range []string{"Boss__c", "Part__c"} {
+		c := checked(t, r, "Workflow", object)
+		if c.Catalog == nil || c.Workflow == nil || len(c.Workflow.Rules) != 1 {
+			t.Fatalf("%s: %+v", object, c)
+		}
+		if report := CheckWorkflowRule(c.Catalog, *c.Workflow, c.Workflow.Rules[0]); !report.Runs || len(report.Missing) != 0 {
+			t.Errorf("%s: %+v", object, report)
+		}
+	}
+}
+
 func TestWorkflowDeployHardErrors(t *testing.T) {
 	f := setup(t)
 	for _, tc := range []struct{ rule, msg string }{

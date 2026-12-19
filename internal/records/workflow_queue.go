@@ -11,31 +11,65 @@ import (
 )
 
 // workflowDue gives the time a trigger is due: its offset from a field of row,
-// in the form hookRow reads it, or from now when it names no field. A date
-// counts from midnight in loc, and a day is a calendar day there, so a clock
-// change doesn't move the hour. It reports false when the field is empty.
+// in the form hookRow reads it, or from now when it names no field. It reports
+// false when the field is empty.
 func workflowDue(t workflow.TimeTrigger, row map[string]any, now time.Time, loc *time.Location) (time.Time, bool) {
-	base := now.In(loc)
-	if t.Field != "" {
-		raw, _ := workflowRowValue(row, t.Field).(string)
-		var err error
-		if len(raw) == len(time.DateOnly) {
-			base, err = time.ParseInLocation(time.DateOnly, raw, loc)
-		} else {
-			base, err = time.Parse(time.RFC3339Nano, raw)
-		}
-		if err != nil {
-			return time.Time{}, false
-		}
-		base = base.In(loc)
+	at, wall, ok := workflowBase(t.Field, row, now, loc)
+	if !ok {
+		return time.Time{}, false
 	}
 	switch strings.ToLower(t.Unit) {
 	case "days":
-		return base.AddDate(0, 0, t.Offset), true
+		if t.Offset == 0 {
+			return at, true
+		}
+		return firstInstant(wall.AddDate(0, 0, t.Offset), loc), true
 	case "hours":
-		return base.Add(time.Duration(t.Offset) * time.Hour), true
+		return at.Add(time.Duration(t.Offset) * time.Hour), true
 	}
 	return time.Time{}, false
+}
+
+// workflowBase reads the value an offset counts from: the instant, and what
+// the calendar and the clock in loc show then, written as a UTC time. Days are
+// counted on the latter, so a clock change moves neither hour nor date. A date
+// stands for the start of that day.
+func workflowBase(field string, row map[string]any, now time.Time, loc *time.Location) (at, wall time.Time, ok bool) {
+	at = now
+	if field != "" {
+		raw, _ := workflowRowValue(row, field).(string)
+		if day, err := time.Parse(time.DateOnly, raw); err == nil {
+			return firstInstant(day, loc), day, true
+		}
+		var err error
+		if at, err = time.Parse(time.RFC3339Nano, raw); err != nil {
+			return time.Time{}, time.Time{}, false
+		}
+	}
+	l := at.In(loc)
+	return at, time.Date(l.Year(), l.Month(), l.Day(), l.Hour(), l.Minute(), l.Second(), l.Nanosecond(), time.UTC), true
+}
+
+// firstInstant is the first time clocks in loc show wall, a UTC time. When a
+// clock change skips it, as midnight in Santiago on the first day of summer
+// time, it is the time of the change.
+func firstInstant(wall time.Time, loc *time.Location) time.Time {
+	at := func(near time.Duration) time.Time {
+		_, offset := wall.Add(near).In(loc).Zone()
+		return wall.Add(-time.Duration(offset) * time.Second).In(loc)
+	}
+	// The offsets before and after any change on this day.
+	a, b := at(-24*time.Hour), at(24*time.Hour)
+	if b.Before(a) {
+		a, b = b, a
+	}
+	for _, t := range []time.Time{a, b} {
+		if t.Format(time.DateTime) == wall.Format(time.DateTime) {
+			return t
+		}
+	}
+	_, change := a.ZoneBounds()
+	return change
 }
 
 // workflowRowValue reads a field named bare or as Object.Field, in any case.
@@ -54,7 +88,7 @@ func workflowRowValue(row map[string]any, name string) any {
 type workflowPending struct {
 	ID, Rule, Trigger string
 	Due               time.Time
-	Attempts          int
+	Failed            bool
 }
 
 // maintainItems queues the time triggers of the rules that fired and brings
@@ -69,7 +103,7 @@ func (s *saveState) maintainItems(ctx context.Context, set *workflow.Set, fired 
 	var pending []workflowPending
 	if s.op != "create" {
 		// The row locks keep the worker from claiming an item meanwhile.
-		rows, err := s.db.Query(ctx, `SELECT id,definition_id,path_name,due_at,attempts FROM sc_flow.scheduled_items
+		rows, err := s.db.Query(ctx, `SELECT id,definition_id,path_name,due_at,attempts>0 OR reclaims>0 FROM sc_flow.scheduled_items
  WHERE tenant_id=$1 AND record_id=$2 AND kind='workflow' AND state='pending' ORDER BY id FOR UPDATE`, s.p.Tenant, s.id)
 		if err != nil {
 			return dbError(err)
@@ -113,10 +147,10 @@ func (s *saveState) maintainItems(ctx context.Context, set *workflow.Set, fired 
 		case !keep || !ok || fresh[item.Rule]:
 			drop = append(drop, item.ID) // a rule that fired again queues anew
 		case t.Field == "" || due.Equal(item.Due):
-		case item.Attempts > 0 && !due.After(s.workflowEnv.Now):
+		case item.Failed && !due.After(s.workflowEnv.Now):
 			// It came due and failed: the time of its next attempt stands.
-		default:
-			if _, err := s.db.Exec(ctx, "UPDATE sc_flow.scheduled_items SET due_at=$3,updated_at=now() WHERE tenant_id=$1 AND id=$2", s.p.Tenant, item.ID, due); err != nil {
+		default: // a new time is a fresh start
+			if _, err := s.db.Exec(ctx, "UPDATE sc_flow.scheduled_items SET due_at=$3,attempts=0,reclaims=0,last_error=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2", s.p.Tenant, item.ID, due); err != nil {
 				return dbError(err)
 			}
 		}

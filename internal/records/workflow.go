@@ -19,6 +19,8 @@ type workflowDefinitionCache struct {
 	revision int64
 	zone     *time.Location
 	sets     map[string]*workflow.Set
+
+	assignees map[string]string // user ids by username, see taskAssignee
 }
 
 // workflow is the workflow-rules stage: it judges the object's rules, runs the
@@ -41,8 +43,8 @@ func (s *saveState) workflow(ctx context.Context) error {
 	if err == nil {
 		err = s.finishWorkflow(ctx, set, rules)
 	}
-	if err == nil && len(rules) > 0 && s.workflowActions != nil {
-		err = s.workflowActions(ctx, rules)
+	if observe := workflowObserver(); err == nil && len(rules) > 0 && observe != nil {
+		observe(s, rules)
 	}
 	if err != nil && !s.mask[StageSave] {
 		return &masterUpdateError{err}
@@ -67,7 +69,7 @@ func workflowSet(ctx context.Context, db database, p Principal, o Object) (*work
 		if err != nil {
 			loc = time.UTC
 		}
-		*cache = workflowDefinitionCache{tx, p.Tenant, p.Catalog.Revision, loc, make(map[string]*workflow.Set)}
+		*cache = workflowDefinitionCache{tx: tx, tenant: p.Tenant, revision: p.Catalog.Revision, zone: loc, sets: map[string]*workflow.Set{}}
 	}
 	set := cache.sets[o.Name]
 	if set == nil {

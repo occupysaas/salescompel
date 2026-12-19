@@ -117,6 +117,36 @@ func TestWorkflowDue(t *testing.T) {
 			t.Errorf("%+v: %s %t, want %q", tc.trigger, got, ok, tc.want)
 		}
 	}
+	// Clocks in these zones change at midnight. The day a change takes its
+	// first hour from starts at the change, and a day that repeats it at the
+	// first midnight.
+	for _, tc := range []struct {
+		zone, from string
+		offset     int
+		want       string
+	}{
+		{"America/Santiago", "2026-09-06", 0, "2026-09-06T04:00:00Z"},
+		{"America/Santiago", "2026-09-06", 3, "2026-09-09T03:00:00Z"},
+		{"America/Santiago", "2026-09-05", 1, "2026-09-06T04:00:00Z"},
+		{"America/Santiago", "2026-09-09", -3, "2026-09-06T04:00:00Z"},
+		{"America/Santiago", "2026-09-05T04:30:00Z", 1, "2026-09-06T04:00:00Z"}, // 00:30
+		{"America/Santiago", "2026-09-05T16:00:00Z", 1, "2026-09-06T15:00:00Z"}, // noon
+		{"America/Havana", "2026-03-08", 0, "2026-03-08T05:00:00Z"},
+		{"America/Havana", "2026-03-08", 1, "2026-03-09T04:00:00Z"},
+		{"America/Havana", "2026-11-01", 0, "2026-11-01T04:00:00Z"},
+		{"America/Havana", "2026-11-01T05:30:00Z", 0, "2026-11-01T05:30:00Z"}, // the second 00:30
+		{"Africa/Cairo", "2026-04-24", 0, "2026-04-23T22:00:00Z"},
+		{"Africa/Cairo", "2026-04-24", 3, "2026-04-26T21:00:00Z"},
+	} {
+		loc, err := time.LoadLocation(tc.zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		due, ok := workflowDue(after("On__c", tc.offset, "Days"), map[string]any{"On__c": tc.from}, queueNow, loc)
+		if got := due.UTC().Format(time.RFC3339); !ok || got != tc.want {
+			t.Errorf("%s %s %+d days: %s %t, want %s", tc.zone, tc.from, tc.offset, got, ok, tc.want)
+		}
+	}
 }
 
 func TestWorkflowQueue(t *testing.T) {
@@ -163,11 +193,24 @@ func TestWorkflowRetimeKeepsRetry(t *testing.T) {
 	b := queueFixture(t)
 	installWorkflow(b, "Account", timed("Timed", "onCreateOnly", after("Day__c", 0, "Days")))
 	id := b.create("Account", map[string]any{"Name": "yes", "Day__c": "2001-02-03"})
-	b.changeItems(id, "attempts=1,due_at='2030-01-02 03:34:05+00'")
-	b.update("Account", id, map[string]any{"Phone": "1"})
-	b.wantQueued(id, "2030-01-02 03:34:05")
-	b.update("Account", id, map[string]any{"Day__c": "2030-05-01"})
-	b.wantQueued(id, "2030-05-01 07:00:00")
+	failures := func() int {
+		return b.count("SELECT sum(attempts+reclaims)+count(last_error) FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=$2", id)
+	}
+	// A refused save raises attempts, a storage error reclaims.
+	for i, failed := range []string{"attempts=1", "reclaims=1"} {
+		b.update("Account", id, map[string]any{"Day__c": "2001-02-03"})
+		b.changeItems(id, failed+",last_error='x',due_at='2030-01-02 03:34:05+00'")
+		b.update("Account", id, map[string]any{"Phone": strconv.Itoa(i)})
+		b.wantQueued(id, "2030-01-02 03:34:05")
+		if n := failures(); n != 2 {
+			t.Fatal(failed, n)
+		}
+		b.update("Account", id, map[string]any{"Day__c": "2030-05-01"})
+		b.wantQueued(id, "2030-05-01 07:00:00")
+		if n := failures(); n != 0 {
+			t.Fatal("a new date must start fresh:", failed, n)
+		}
+	}
 }
 
 // A triggering rule that fires while its item is pending starts over, also
@@ -244,8 +287,8 @@ func TestWorkflowCancelInactiveOnEdit(t *testing.T) {
 // queues nothing, and a date they set is the one that counts.
 func TestWorkflowOwnUpdateQueuesNothing(t *testing.T) {
 	b := queueFixture(t)
-	stops, moves := timed("Stops", "onCreateOnly", after("", 1, "Hours")), timed("Moves", "onAllChanges", after("Day__c", 0, "Days"))
-	moves.Trigger, moves.Formula = "onCreateOrTriggeringUpdate", `Phone = "1"`
+	stops, moves := timed("Stops", "onCreateOnly", after("", 1, "Hours")), timed("Moves", "onCreateOrTriggeringUpdate", after("Day__c", 0, "Days"))
+	moves.Formula = `Phone = "1"`
 	stops.Actions = []workflow.ActionRef{{Type: "FieldUpdate", Name: "rename"}}
 	moves.Actions = []workflow.ActionRef{{Type: "FieldUpdate", Name: "day"}}
 	installUpdates(b, "Account", []workflow.FieldUpdate{literal("rename", "Name", "no"), literal("day", "Day__c", "2030-02-03")}, stops, moves)
@@ -350,7 +393,6 @@ func TestWorkflowMaintainQueries(t *testing.T) {
 		old := setObserver(func(_ context.Context, st Stage, s *saveState) {
 			if st == StageWorkflowRules {
 				s.db = &workflowCountingDB{ruleCountingDB{database: s.db}}
-				s.workflowActions = nil
 			} else if c, ok := s.db.(*workflowCountingDB); ok {
 				n, s.db = c.queries, c.database
 			}

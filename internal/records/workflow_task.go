@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/formula"
+	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/workflow"
 )
@@ -35,8 +36,8 @@ func (s *saveState) finishWorkflow(ctx context.Context, set *workflow.Set, fired
 	return s.maintainItems(ctx, set, fired)
 }
 
-// finalWorkflowRow reads the record again if an update was written after
-// judge last read it. The row stays nil when automation deleted the record.
+// finalWorkflowRow reads the record again if an update or a task was written
+// since. The row stays nil when automation deleted the record.
 func (s *saveState) finalWorkflowRow(ctx context.Context) error {
 	if s.workflowRow != nil {
 		return nil
@@ -77,12 +78,15 @@ func (s *saveState) workflowDates(ctx context.Context, names []string) error {
 // with system access and the automation of any task (D73-05). Like the second
 // save they count against no limit: a batch of 200 records would otherwise
 // pass the limit on statements with one rule. An action of another type, a
-// task for a role or team, and one for the account of a record without an
-// account do nothing.
+// task that can't run and one for the account of a record without an account
+// do nothing.
 func (s *saveState) workflowTasks(ctx context.Context, set *workflow.Set, refs []workflow.ActionRef) error {
 	for _, ref := range refs {
 		task, ok := set.Tasks[ref.Name]
 		if ref.Type != "Task" || !ok {
+			continue
+		}
+		if code, _ := CheckWorkflowTask(s.p.Catalog, s.o, task); code != "" {
 			continue
 		}
 		if err := s.finalWorkflowRow(ctx); err != nil || s.workflowRow == nil {
@@ -104,23 +108,23 @@ func (s *saveState) workflowTasks(ctx context.Context, set *workflow.Set, refs [
 				data[name] = value
 			}
 		}
-		if s.o.Name == "Contact" || s.o.Name == "Lead" {
-			data["WhoId"] = s.id
-		} else {
-			data["WhatId"] = s.id
-		}
-		offset := workflow.TimeTrigger{Field: task.OffsetField, Unit: "Days", Offset: task.DueOffset}
-		if due, ok := workflowDue(offset, s.workflowRow, s.workflowEnv.Now, s.workflowEnv.Zone); ok {
-			data["ActivityDate"] = due.Format(time.DateOnly)
+		data[taskRelation(s.p.Catalog, s.o)] = s.id
+		if _, wall, ok := workflowBase(task.OffsetField, s.workflowRow, s.workflowEnv.Now, s.workflowEnv.Zone); ok {
+			data["ActivityDate"] = wall.AddDate(0, 0, task.DueOffset).Format(time.DateOnly)
 		}
 		a := s.automation(ctx)
 		p, err := a.caller(ModeSystem)
 		if err != nil {
 			return err
 		}
-		if _, err = a.writeRow(ctx, p, ModeSystem, "create", "Task", "", data); err != nil {
+		write := ctx
+		if strings.EqualFold(task.AssignedToType, "user") {
+			write = context.WithValue(ctx, taskAssigneeKey{}, owner)
+		}
+		if _, err = a.writeRow(write, p, ModeSystem, "create", "Task", "", data); err != nil {
 			return err
 		}
+		s.workflowRow, s.workflowMatches = nil, nil // its automation can write the record
 	}
 	return nil
 }
@@ -133,12 +137,8 @@ func (s *saveState) taskOwner(ctx context.Context, t workflow.Task) (string, boo
 	row := s.workflowRow
 	switch strings.ToLower(t.AssignedToType) {
 	case "user":
-		var id string
-		err := s.db.QueryRow(ctx, "SELECT id FROM sc_setup.users WHERE tenant_id=$1 AND username_canonical=lower($2) AND is_active", s.p.Tenant, strings.TrimSpace(t.AssignedTo)).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", false, crossReference("OwnerId")
-		}
-		return id, true, dbError(err)
+		id, err := s.taskAssignee(ctx, strings.ToLower(strings.TrimSpace(t.AssignedTo)))
+		return id, err == nil, err
 	case "owner":
 	case "creator":
 		field = "CreatedById"
@@ -162,8 +162,8 @@ func (s *saveState) taskOwner(ctx context.Context, t workflow.Task) (string, boo
 	}
 	// A detail belongs to its master's owner, whatever its own column holds.
 	for field == "OwnerId" {
-		up, ok := policy.ControllingField(ref.Object)
-		if !ok || up.Kind() != fieldtype.MasterDetail || len(up.ReferenceTo) != 1 {
+		up, ok := ownerMaster(ref.Object)
+		if !ok {
 			break
 		}
 		ref.ID, _ = row[up.Name].(string)
@@ -180,4 +180,94 @@ func (s *saveState) taskOwner(ctx context.Context, t workflow.Task) (string, boo
 		return "", false, crossReference("OwnerId")
 	}
 	return id, true, nil
+}
+
+// taskAssigneeKey marks the user a task is for as checked already.
+type taskAssigneeKey struct{}
+
+// taskAssignee finds the user with a username and checks that the user can
+// own tasks, once per chunk of saves: many records name the same one.
+func (s *saveState) taskAssignee(ctx context.Context, username string) (string, error) {
+	cache := &unit(ctx).workflowDefinitions
+	if id, ok := cache.assignees[username]; ok {
+		return id, nil
+	}
+	var id string
+	err := s.db.QueryRow(ctx, "SELECT id FROM sc_setup.users WHERE tenant_id=$1 AND username_canonical=lower($2) AND is_active", s.p.Tenant, username).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", crossReference("OwnerId")
+	}
+	if err != nil {
+		return "", dbError(err)
+	}
+	if err := checkOwner(ctx, s.db, s.p, "Task", id); err != nil {
+		return "", err
+	}
+	if cache.assignees == nil {
+		cache.assignees = map[string]string{}
+	}
+	cache.assignees[username] = id
+	return id, nil
+}
+
+// CheckWorkflowTask says why a rule on o can never create task, with the code
+// activation reports, or returns no code. The save skips such a task.
+func CheckWorkflowTask(snap *metadata.Snapshot, o Object, task workflow.Task) (code, message string) {
+	if taskRelation(snap, o) == "" {
+		return "action-unsupported", "A task can't be related to " + o.Name + " records"
+	}
+	switch strings.ToLower(task.AssignedToType) {
+	case "user", "creator":
+	case "owner":
+		if !hasWorkflowOwner(snap, o) {
+			return "assignee-unsupported", o.Name + " records have no owner to assign a task to"
+		}
+	case "accountowner", "accountcreator":
+		if _, ok := rollupDetailField(o, "AccountId"); !ok {
+			return "assignee-unsupported", "Task requires an account"
+		}
+	default:
+		return "assignee-unsupported", "Unsupported task assignee: " + task.AssignedToType
+	}
+	return "", ""
+}
+
+// taskRelation is the field of Task that can point at o's records, or "".
+func taskRelation(snap *metadata.Snapshot, o Object) string {
+	for _, name := range []string{"WhoId", "WhatId"} {
+		if f, err := snap.Field("Task", name); err == nil && slices.Contains(f.ReferenceTo, o.Name) {
+			return name
+		}
+	}
+	if o.Prefix == "" {
+		// One the deploy being checked creates: it gets a key prefix, and is
+		// listed if activities take it.
+		o.Prefix = "new"
+		if metadata.ActivityTarget(o) {
+			return "WhatId"
+		}
+	}
+	return ""
+}
+
+// hasWorkflowOwner reports whether taskOwner finds an owner for o's records:
+// their own, or for a detail the master's.
+func hasWorkflowOwner(snap *metadata.Snapshot, o Object) bool {
+	for {
+		up, ok := ownerMaster(o)
+		if !ok {
+			_, ok = rollupDetailField(o, "OwnerId")
+			return ok
+		}
+		var err error
+		if o, err = snap.Object(up.ReferenceTo[0]); err != nil {
+			return false
+		}
+	}
+}
+
+// ownerMaster is the field naming the master whose owner a detail shares.
+func ownerMaster(o Object) (Field, bool) {
+	up, ok := policy.ControllingField(o)
+	return up, ok && up.Kind() == fieldtype.MasterDetail && len(up.ReferenceTo) == 1
 }

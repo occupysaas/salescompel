@@ -312,3 +312,95 @@ func TestWorkflowMasterRefusedLeavesNothing(t *testing.T) {
 		t.Fatal("good master", tasks, items)
 	}
 }
+
+// A due date is a calendar date: Santiago has no midnight on September 6.
+func TestWorkflowTaskDueDateAtClockChange(t *testing.T) {
+	b := queueFixture(t)
+	if _, err := b.pool.Exec(b.ctx, "UPDATE sc_catalog.settings SET time_zone_sid_key='America/Santiago' WHERE tenant_id=$1", b.p.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	same, later := ownerTask("A"), ownerTask("B")
+	same.OffsetField, later.OffsetField, later.DueOffset = "Day__c", "Day__c", 3
+	installTasks(b, "Account", []workflow.Task{same, later}, tasking("Call", "A", "B"))
+	id := b.create("Account", map[string]any{"Name": "Ac", "Day__c": "2026-09-06"})
+	rows := b.query(b.p, "SELECT ActivityDate FROM Task WHERE WhatId='"+id+"' ORDER BY Subject")
+	if len(rows) != 2 || rows[0]["ActivityDate"] != "2026-09-06" || rows[1]["ActivityDate"] != "2026-09-09" {
+		t.Fatal(rows)
+	}
+}
+
+// Items follow the record as the automation of a created task leaves it.
+func TestWorkflowTaskAutomationWritesRecord(t *testing.T) {
+	b := queueFixture(t)
+	rule := tasking("Both", "A", "B")
+	rule.Formula, rule.Timed = `Name <> "stop"`, []workflow.TimeTrigger{after("Day__c", 0, "Days")}
+	installTasks(b, "Account", []workflow.Task{ownerTask("A"), ownerTask("B")}, rule)
+	t.Cleanup(resetSlotsForTest)
+	RegisterSlot(StageAfterTriggers, "Task", func(ctx context.Context, a *Automation, row SlotRow) error {
+		id := row.New("WhatId").(string)
+		account, err := a.StoredRecord(ctx, "Account", id)
+		if err != nil {
+			return err
+		}
+		switch account["Name"] {
+		case "delete":
+			return a.Delete(ctx, ModeSystem, "Account", id)
+		case "move":
+			_, err = a.Save(ctx, ModeSystem, "Account", id, map[string]any{"Day__c": "2030-03-01"})
+		case "end":
+			_, err = a.Save(ctx, ModeSystem, "Account", id, map[string]any{"Name": "stop"})
+		}
+		return err
+	})
+	for name, want := range map[string][]string{"keep": {"2030-02-01 08:00:00"}, "move": {"2030-03-01 08:00:00"}, "end": nil, "delete": nil} {
+		b.wantQueued(b.create("Account", map[string]any{"Name": name, "Day__c": "2030-02-01"}), want...)
+	}
+}
+
+type userQueryDB struct {
+	database
+	n int
+}
+
+func (d *userQueryDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if strings.HasPrefix(sql, "SELECT id FROM sc_setup.users") || strings.HasPrefix(sql, "SELECT is_active FROM sc_setup.users") {
+		d.n++
+	}
+	return d.database.QueryRow(ctx, sql, args...)
+}
+
+// A named assignee is looked up once for the records of a chunk. The next
+// chunk, which may follow a change of the user, looks again.
+func TestWorkflowTaskAssigneeOnce(t *testing.T) {
+	b := ruleFixture(t)
+	other := testUserID("005000000000AW5")
+	b.leadUser(other)
+	task := ownerTask("Call")
+	task.AssignedToType, task.AssignedTo = "user", leadUsername(other)
+	again := task
+	again.Name = "Again"
+	installTasks(b, "Account", []workflow.Task{task, again}, tasking("Call", "Call", "Again"))
+	ctx := BeginUnit(b.ctx)
+	b.do(func(db database) {
+		counted := &userQueryDB{database: db}
+		save := func() (int, error) {
+			counted.n = 0
+			_, err := create(ctx, counted, b.p, "Account", map[string]any{"Name": "Ac"})
+			return counted.n, err
+		}
+		for _, want := range []int{2, 0} { // the name, and whether the user is active
+			if n, err := save(); err != nil || n != want {
+				t.Fatal("queries of users", n, want, err)
+			}
+		}
+		if _, err := db.Exec(ctx, "UPDATE sc_setup.users SET is_active=false WHERE tenant_id=$1 AND id=$2", b.p.Tenant, other); err != nil {
+			t.Fatal(err)
+		}
+		unit(ctx).resetChunk()
+		_, err := save()
+		wantCode(t, err, "INVALID_CROSS_REFERENCE_KEY")
+	})
+	if n := b.count("SELECT count(*) FROM "+b.object("Task").TableSQL()+" WHERE tenant_id=$1 AND owner_id=$2", other); n < 4 {
+		t.Fatal("tasks", n)
+	}
+}

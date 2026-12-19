@@ -55,17 +55,12 @@ func installWorkflowSet(b *binDB, set workflow.Set) {
 
 func recordWorkflow(t *testing.T) func(...string) {
 	var names []string
-	old := setObserver(func(_ context.Context, st Stage, s *saveState) {
-		if st == StageWorkflowRules {
-			s.workflowActions = func(_ context.Context, rules []workflow.Rule) error {
-				for _, r := range rules {
-					names = append(names, r.Name)
-				}
-				return nil
-			}
+	old := setWorkflowObserver(func(_ *saveState, rules []workflow.Rule) {
+		for _, r := range rules {
+			names = append(names, r.Name)
 		}
 	})
-	t.Cleanup(func() { setObserver(old) })
+	t.Cleanup(func() { setWorkflowObserver(old) })
 	return func(want ...string) {
 		t.Helper()
 		if !slices.Equal(names, want) {

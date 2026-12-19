@@ -131,10 +131,9 @@ type saveState struct {
 	resultID, inputID                   string
 	cols, casts, stamps                 []string
 	values                              []any
-	workflowRow                         map[string]any                               // the record as last read, nil after an update
-	workflowMatches                     map[string]bool                              // rule id: whether workflowRow meets its criteria
-	workflowEnv                         formula.Env                                  // the instant, org zone and user rules are judged with
-	workflowActions                     func(context.Context, []workflow.Rule) error // told the rules that fired, after their actions
+	workflowRow                         map[string]any  // the record as last read, nil after an update
+	workflowMatches                     map[string]bool // rule id: whether workflowRow meets its criteria
+	workflowEnv                         formula.Env     // the instant, org zone and user rules are judged with
 }
 
 func newSaveState(db database, p Principal, op, object, id string, data map[string]any, mask stageMask) *saveState {
@@ -178,6 +177,25 @@ func setObserver(fn func(context.Context, Stage, *saveState)) func(context.Conte
 	defer slots.Unlock()
 	old := stageObserved
 	stageObserved = fn
+	return old
+}
+
+// workflowObserved is a test observer of the rules that fired in a save, told
+// after their actions ran. It is set and read under the slots lock.
+var workflowObserved func(s *saveState, rules []workflow.Rule)
+
+func workflowObserver() func(*saveState, []workflow.Rule) {
+	slots.RLock()
+	defer slots.RUnlock()
+	return workflowObserved
+}
+
+// setWorkflowObserver installs fn and returns the observer it replaces.
+func setWorkflowObserver(fn func(*saveState, []workflow.Rule)) func(*saveState, []workflow.Rule) {
+	slots.Lock()
+	defer slots.Unlock()
+	old := workflowObserved
+	workflowObserved = fn
 	return old
 }
 
