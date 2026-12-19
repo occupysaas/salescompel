@@ -175,11 +175,16 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if strings.EqualFold(obj.Name, "Account") && level == LevelRead {
 		terms = append(terms, s.implicitParent(alias))
 	}
+	if strings.EqualFold(obj.Name, "Account") {
+		terms = append(terms, s.territory(alias, "id", "account_access_level", level)...)
+	}
 	if strings.EqualFold(obj.Name, "Contact") {
 		terms = append(terms, s.accountChild(alias, obj, "contact_access_for_account_owner", "contact_access_level", "contact_access_level", level)...)
+		terms = append(terms, s.territory(alias, column(obj, "AccountId"), "contact_access_level", level)...)
 	}
 	if strings.EqualFold(obj.Name, "Opportunity") {
 		terms = append(terms, s.accountChild(alias, obj, "opportunity_access_for_account_owner", "opportunity_access_level", "opportunity_access_level", level)...)
+		terms = append(terms, s.territory(alias, column(obj, "AccountId"), "opportunity_access_level", level)...)
 	}
 	return "(" + strings.Join(terms, " OR ") + ")"
 }
@@ -196,6 +201,31 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 		"EXISTS(SELECT 1 FROM sc_sharing.owner_rules ru JOIN sc_sharing.user_groups src ON src.tenant_id=ru.tenant_id AND src.group_id=ru.source_group_id AND src.user_id="+alias+".owner_id"+
 			" WHERE ru.tenant_id="+alias+".tenant_id AND ru.object_id=$"+itoa(s.addArg(obj.ID))+" AND ru.access_level IN "+levels(level)+" AND ru.target_group_id IN "+s.principals(alias)+")")
 	return out
+}
+
+// territory gives access through the territories of the active model
+// (Plan 82, D82-04): the account in column col of alias is assigned to a
+// territory the caller is in, or to one below it, and the territory's level
+// for the object covers level. Only an account level of All covers Delete.
+// The caller's principals hold those territory IDs; without an active model
+// there is no term.
+func (s *sharer) territory(alias, col, levelColumn string, level Level) []string {
+	if !s.p.Sharing.Territories() || col == "" {
+		return nil
+	}
+	in := levels(level)
+	switch {
+	case levelColumn != "account_access_level" && level == LevelDelete:
+		return nil
+	case levelColumn == "account_access_level" && level == LevelDelete:
+		in = "('All')"
+	case levelColumn == "account_access_level" && level == LevelEdit:
+		in = "('Edit','All')"
+	case levelColumn == "account_access_level":
+		in = "('Read','Edit','All')"
+	}
+	return []string{"EXISTS(SELECT 1 FROM sc_setup.object_territory2_associations ta JOIN sc_setup.territory2 tt ON tt.tenant_id=ta.tenant_id AND tt.id=ta.territory2_id" +
+		" WHERE ta.tenant_id=" + alias + ".tenant_id AND ta.object_id=" + alias + "." + col + " AND tt." + levelColumn + " IN " + in + " AND ta.territory2_id IN " + s.principals(alias) + ")"}
 }
 
 // parent admits alias when its parent row (column col of alias) is

@@ -23,6 +23,10 @@ var SalesforcePrefixes = map[string]string{
 	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012",
 	"Attachment": "00P", "ContentDocument": "069", "ContentVersion": "068", "ContentDocumentLink": "06A",
 	"AssignmentRule": "01Q", // assumed (Plan 76, D76-18): only a rule ID in Plan 32's observed Bulk error
+	// Plan 82, assumed (G82-02): no org was available to read the prefixes from.
+	"Territory2Model": "0MA", "Territory2Type": "0M5", "Territory2": "0MI",
+	"UserTerritory2Association": "0R0", "ObjectTerritory2Association": "0R1",
+	"ObjectTerritory2AssignmentRule": "0OH", "ObjectTerritory2AssignmentRuleItem": "0OL", "RuleTerritory2Association": "0OK",
 }
 
 func validPrefixShape(p string) bool {

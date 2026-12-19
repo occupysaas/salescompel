@@ -303,7 +303,7 @@ func TestSetupTablesForceRLS(t *testing.T) {
 		tables = append(tables, name)
 	}
 	rows.Close()
-	want := "api_usage,assignment_rule_entries,assignment_rules,bin_purged,currency_types,email_usage,field_permissions,group_members,groups,layout_assignments,layouts,lead_statuses,metadata_components,metadata_jobs,metadata_remainders,object_permissions,opportunity_stages,permission_set_assignments,permission_sets,profiles,record_type_visibilities,record_types,revisions,rollup_jobs,user_roles,users"
+	want := "api_usage,assignment_rule_entries,assignment_rules,bin_purged,currency_types,email_usage,field_permissions,group_members,groups,layout_assignments,layouts,lead_statuses,metadata_components,metadata_jobs,metadata_remainders,object_permissions,object_territory2_assignment_rule_items,object_territory2_assignment_rules,object_territory2_associations,opportunity_stages,permission_set_assignments,permission_sets,profiles,record_type_visibilities,record_types,revisions,rollup_jobs,rule_territory2_associations,territory2,territory2_models,territory2_types,user_roles,user_territory2_associations,users"
 	if strings.Join(tables, ",") != want {
 		t.Fatalf("sc_setup tables = %v", tables)
 	}

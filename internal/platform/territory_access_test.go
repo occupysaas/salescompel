@@ -1,0 +1,185 @@
+package platform
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// territoryModel is a model with a parent territory (West) and a child
+// (California), each with its own access levels.
+type territoryModel struct {
+	model, kind, west, california string
+}
+
+func newTerritoryModel(t *testing.T, f writeFixture) territoryModel {
+	t.Helper()
+	var m territoryModel
+	m.model = f.created("Territory2Model", `{"Name":"FY27","DeveloperName":"FY27"}`)
+	m.kind = f.created("Territory2Type", `{"MasterLabel":"Geo","DeveloperName":"Geo","Priority":1}`)
+	m.west = f.created("Territory2", fmt.Sprintf(`{"Name":"West","DeveloperName":"West","Territory2ModelId":%q,"Territory2TypeId":%q,"AccountAccessLevel":"Read","OpportunityAccessLevel":"Read","ContactAccessLevel":"Read"}`, m.model, m.kind))
+	m.california = f.created("Territory2", fmt.Sprintf(`{"Name":"California","DeveloperName":"California","Territory2ModelId":%q,"Territory2TypeId":%q,"ParentTerritory2Id":%q,"AccountAccessLevel":"Edit","OpportunityAccessLevel":"Edit","ContactAccessLevel":"Edit"}`, m.model, m.kind, m.west))
+	return m
+}
+
+func (m territoryModel) activate(t *testing.T, f writeFixture) {
+	t.Helper()
+	if code, body := f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Active"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+}
+
+func visible(f readFixture, object string) string {
+	code, body := f.query("SELECT Name FROM " + object + " WHERE Name LIKE 'T82 %' ORDER BY Name")
+	if code != 200 {
+		f.t.Fatal(code, body)
+	}
+	var out []string
+	for _, r := range body.(map[string]any)["records"].([]any) {
+		out = append(out, strings.TrimPrefix(r.(map[string]any)["Name"].(string), "T82 "))
+	}
+	return strings.Join(out, ",")
+}
+
+// D82-04: with private accounts, a user reaches the accounts of their
+// territory and of the territories below it, at the territory's levels, and
+// only while the model is active.
+func TestTerritoryAccess(t *testing.T) {
+	f := newWriteFixture(t)
+	for _, object := range []string{"Account", "Opportunity", "Contact"} {
+		setOWD(t, f, object, "None")
+	}
+	m := newTerritoryModel(t, f)
+	manager, rep, outsider := f.newUser("t82-manager", "Standard User"), f.newUser("t82-rep", "Standard User"), f.newUser("t82-out", "Standard User")
+	f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q,"RoleInTerritory2":"Owner"}`, manager.user, m.west))
+	f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, rep.user, m.california))
+	inWest := f.created("Account", `{"Name":"T82 West"}`)
+	inCalifornia := f.created("Account", `{"Name":"T82 California"}`)
+	f.created("Account", `{"Name":"T82 Nowhere"}`)
+	f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q,"AssociationCause":"Territory2Manual"}`, inWest, m.west))
+	f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, inCalifornia, m.california))
+	opp := f.created("Opportunity", fmt.Sprintf(`{"Name":"T82 Deal","AccountId":%q,"StageName":"Prospecting","CloseDate":"2027-01-31"}`, inCalifornia))
+	f.created("Contact", fmt.Sprintf(`{"LastName":"T82 Person","AccountId":%q}`, inCalifornia))
+
+	// A model in planning gives nothing.
+	for _, u := range []readFixture{manager, rep, outsider} {
+		if got := visible(u, "Account"); got != "" {
+			t.Fatalf("before activation %s sees %q", u.user, got)
+		}
+	}
+	m.activate(t, f)
+	if got := visible(manager, "Account"); got != "California,West" {
+		t.Fatalf("manager sees %q", got)
+	}
+	if got := visible(rep, "Account"); got != "California" {
+		t.Fatalf("rep sees %q", got)
+	}
+	if got := visible(outsider, "Account") + visible(outsider, "Opportunity") + visible(outsider, "Contact"); got != "" {
+		t.Fatalf("outsider sees %q", got)
+	}
+	if got := visible(rep, "Opportunity") + "|" + visible(rep, "Contact") + "|" + visible(manager, "Opportunity"); got != "Deal|Person|Deal" {
+		t.Fatalf("children: %q", got)
+	}
+	// The child territory gives Edit; the parent's users keep the child
+	// territory's level on its accounts and Read on their own.
+	if code, body := rep.do("PATCH", "sobjects/Account/"+inCalifornia, `{"Description":"mine"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if code, body := rep.do("PATCH", "sobjects/Opportunity/"+opp, `{"Description":"mine"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if code, body := manager.do("PATCH", "sobjects/Account/"+inCalifornia, `{"Description":"ours"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	code, body := manager.do("PATCH", "sobjects/Account/"+inWest, `{"Description":"no"}`, false)
+	wantREST(t, "edit with Read", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	code, body = rep.do("DELETE", "sobjects/Account/"+inCalifornia, "", false)
+	wantREST(t, "delete with Edit", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	code, body = rep.do("PATCH", "sobjects/Account/"+inWest, `{"Description":"no"}`, false)
+	wantREST(t, "edit outside the territory", code, body, 404, "NOT_FOUND")
+
+	// AccountShare lists the territory rows, granted to the territory's group.
+	_, shares := f.query("SELECT RowCause, AccountAccessLevel, OpportunityAccessLevel, UserOrGroupId FROM AccountShare WHERE AccountId = '" + inCalifornia + "' AND RowCause = 'Territory2AssociationManual'")
+	rows := shares.(map[string]any)["records"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["AccountAccessLevel"] != "Edit" || rows[0].(map[string]any)["OpportunityAccessLevel"] != "Edit" {
+		t.Fatal(shares)
+	}
+	_, groups := f.query("SELECT Type, RelatedId FROM Group WHERE Id = '" + rows[0].(map[string]any)["UserOrGroupId"].(string) + "'")
+	if g := groups.(map[string]any)["records"].([]any)[0].(map[string]any); g["Type"] != "Territory" || g["RelatedId"] != m.california {
+		t.Fatal(groups)
+	}
+
+	// All gives delete. Removing the user or the assignment takes access away.
+	if code, body := f.do("PATCH", "sobjects/Territory2/"+m.california, `{"AccountAccessLevel":"All"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	extra := f.created("Account", `{"Name":"T82 Extra"}`)
+	link := f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, extra, m.california))
+	if code, body := rep.do("DELETE", "sobjects/Account/"+extra, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if n := f.setupCount("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND id=$2", link); n != 0 {
+		t.Fatal("the deleted account kept its assignment")
+	}
+	if code, body := f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Archived"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if got := visible(manager, "Account") + visible(rep, "Account") + visible(rep, "Opportunity"); got != "" {
+		t.Fatalf("after archiving: %q", got)
+	}
+}
+
+// D82-03, D82-05: the writes of the territory objects and their rules.
+func TestTerritoryObjectRules(t *testing.T) {
+	f := newWriteFixture(t)
+	m := newTerritoryModel(t, f)
+	if n := f.setupCount("SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1 AND territory2_id=$2 AND type IN ('Territory','TerritoryAndSubordinates')", m.west); n != 2 {
+		t.Fatalf("territory groups %d", n)
+	}
+	code, body := f.do("POST", "sobjects/Territory2Model", `{"Name":"Again","DeveloperName":"fy27"}`, false)
+	wantREST(t, "duplicate model name", code, body, 400, "DUPLICATE_VALUE")
+	code, body = f.do("POST", "sobjects/Territory2Model", `{"Name":"Bad","DeveloperName":"Bad__Name"}`, false)
+	wantREST(t, "developer name shape", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	code, body = f.do("POST", "sobjects/Territory2Type", `{"MasterLabel":"Other","DeveloperName":"Other","Priority":1}`, false)
+	wantREST(t, "duplicate priority", code, body, 400, "DUPLICATE_VALUE")
+	code, body = f.do("PATCH", "sobjects/Territory2/"+m.west, `{"ParentTerritory2Id":"`+m.california+`"}`, false)
+	wantREST(t, "cycle", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	code, body = f.do("DELETE", "sobjects/Territory2/"+m.west, "", false)
+	wantREST(t, "territory with children", code, body, 400, "DELETE_FAILED")
+	code, body = f.do("DELETE", "sobjects/Territory2Type/"+m.kind, "", false)
+	wantREST(t, "type in use", code, body, 400, "DELETE_FAILED")
+	code, body = f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Archived"}`, false)
+	wantREST(t, "planning to archived", code, body, 400, "INVALID_OPERATION")
+	other := f.created("Territory2Model", `{"Name":"FY28","DeveloperName":"FY28"}`)
+	elsewhere := f.created("Territory2", fmt.Sprintf(`{"Name":"East","DeveloperName":"East","Territory2ModelId":%q,"Territory2TypeId":%q}`, other, m.kind))
+	code, body = f.do("PATCH", "sobjects/Territory2/"+m.california, `{"ParentTerritory2Id":"`+elsewhere+`"}`, false)
+	wantREST(t, "parent in another model", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	m.activate(t, f)
+	code, body = f.do("PATCH", "sobjects/Territory2Model/"+other, `{"State":"Active"}`, false)
+	wantREST(t, "second active model", code, body, 400, "INVALID_OPERATION")
+	code, body = f.do("DELETE", "sobjects/Territory2Model/"+m.model, "", false)
+	wantREST(t, "delete the active model", code, body, 400, "DELETE_FAILED")
+	code, body = f.do("POST", "sobjects/ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, f.user, m.west), false)
+	wantREST(t, "a user is not an account", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, f.account, m.west))
+	code, body = f.do("POST", "sobjects/ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, f.account, m.west), false)
+	wantREST(t, "assigned twice", code, body, 400, "DUPLICATE_VALUE")
+	std := f.newUser("t82-std", "Standard User")
+	code, body = std.do("POST", "sobjects/Territory2Model", `{"Name":"Nope","DeveloperName":"Nope"}`, false)
+	wantREST(t, "standard user create", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	if code, _ := std.query("SELECT Id, Name, ParentTerritory2.Name, Territory2Model.State FROM Territory2"); code != 200 {
+		t.Fatalf("standard user can't read territories: %d", code)
+	}
+	// Deleting the model takes its territories, groups and assignments along.
+	if code, body = f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Archived"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	code, body = f.do("PATCH", "sobjects/Territory2/"+m.west, `{"Name":"Renamed"}`, false)
+	wantREST(t, "change in an archived model", code, body, 400, "INVALID_OPERATION")
+	if code, body = f.do("DELETE", "sobjects/Territory2Model/"+m.model, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if n := f.setupCount("SELECT (SELECT count(*) FROM sc_setup.territory2 WHERE tenant_id=$1 AND territory2_model_id=$2)+(SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1 AND type='Territory' AND territory2_id<>$3)", m.model, elsewhere); n != 0 {
+		t.Fatalf("left behind: %d", n)
+	}
+}

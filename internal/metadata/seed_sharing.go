@@ -28,8 +28,10 @@ var (
 	childAccessLevels = []string{"None", "Read", "Edit"}
 	// GroupTypes are the group types Plan 34 models; only Regular is
 	// writable over the API (D34-12).
-	GroupTypes = []string{"Regular", "Role", "RoleAndSubordinates", "RoleAndSubordinatesInternal", "Organization"}
-	rowCauses  = []string{"Owner", "Manual", "Rule", "ImplicitChild", "ImplicitParent"}
+	// Plan 82 adds the two groups every territory owns (D82-05).
+	GroupTypes = []string{"Regular", "Role", "RoleAndSubordinates", "RoleAndSubordinatesInternal", "Organization", "Territory", "TerritoryAndSubordinates"}
+	// The two territory causes are computed for AccountShare only (D82-07).
+	rowCauses = []string{"Owner", "Manual", "Rule", "ImplicitChild", "ImplicitParent", "Territory2AssociationManual", "Territory"}
 )
 
 // ownerColumnSQL is the owner column on every record table. It is nullable

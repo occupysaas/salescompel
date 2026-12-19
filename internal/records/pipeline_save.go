@@ -372,7 +372,13 @@ func (s *saveState) share(ctx context.Context) error {
 		return err
 	}
 	if s.transfer != nil {
-		return s.transfer()
+		if err := s.transfer(); err != nil {
+			return err
+		}
+	}
+	// Plan 82 (D82-08): the active territory rules place a saved account.
+	if s.o.Name == "Account" && !s.p.Load {
+		return assignTerritories(ctx, s.db, s.p, id)
 	}
 	return nil
 }
