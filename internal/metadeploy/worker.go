@@ -56,8 +56,8 @@ func (e *Engine) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 	})
 }
 
-// RunOnceDeploy runs the next pending deploy, retrieve, flow-activation or
-// assignment-activation or workflow-activation job of any tenant and never a roll-up batch. Data
+// RunOnceDeploy runs the next pending deploy, retrieve, flow-activation,
+// assignment-activation, or workflow-activation job of any tenant and never a roll-up batch. Data
 // loads use it, so a load never runs other tenants' roll-up batches.
 func (e *Engine) RunOnceDeploy(ctx context.Context) (bool, error) {
 	tenants, err := e.tenants(ctx)

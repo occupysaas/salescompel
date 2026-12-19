@@ -94,6 +94,18 @@ func TestWorkflowRoundTrip(t *testing.T) {
 func TestWorkflowActivationJob(t *testing.T) {
 	f := setup(t)
 	f.expectWorkflow(wfUpdate+wfRule("R", wfTimer(1))+wfRule("Idle", ""), 1, "no-runnable-action")
+	// Simulate parsed rows written with the spelling from an earlier file.
+	for _, table := range []string{"workflow_rules", "workflow_actions"} {
+		if _, err := f.Pool.Exec(f.ctx, "update sc_setup."+table+" set sobject_type='opportunity' where tenant_id=$1", f.tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.expectWorkflow(wfUpdate+wfRule("R", wfTimer(1)), 1, "")
+	for _, table := range []string{"workflow_rules", "workflow_actions"} {
+		if f.count("select count(*) from sc_setup."+table+" where tenant_id=$1 and name in ('R','Next') and sobject_type<>'Opportunity'") != 0 {
+			t.Fatal(table)
+		}
+	}
 	_, err := f.Pool.Exec(f.ctx, `insert into sc_flow.scheduled_items(tenant_id,id,kind,definition_id,version_id,path_name,record_id,run_as,due_at) select tenant_id,'pending','workflow',rule_id,'',id,'record','actor',now() from sc_setup.workflow_time_triggers where tenant_id=$1`, f.tenant)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +132,11 @@ func TestWorkflowActivationJob(t *testing.T) {
 			t.Fatal(r, err)
 		}
 		if tc.name == "R" {
+			parent := f.wfContent("Workflow", "Opportunity")
+			parsed, err := workflow.Parse("Opportunity", []byte(parent))
+			if err != nil || len(parsed.Rules) == 0 || parsed.Rules[0].Name != "R" || parsed.Rules[0].DeclaredActive != tc.active {
+				t.Fatal(parent, err)
+			}
 			got := f.wfContent("WorkflowRule", "Opportunity.R")
 			if !strings.Contains(got, fmt.Sprintf("<active>%t</active>", tc.active)) || f.count("select count(*) from sc_flow.scheduled_items where tenant_id=$1") != 1 {
 				t.Fatal(got)

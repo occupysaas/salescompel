@@ -2,6 +2,7 @@ package workflow_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -240,6 +241,11 @@ func TestWorkflowBackfill(t *testing.T) {
 		"Case":        []byte("\ufeff" + `<?xml version="1.0" encoding="UTF-8"?><Workflow><rules><fullName>Compare</fullName><criteriaItems><field>Case.OwnerId</field><operation>equals</operation><valueField>Case.CreatedById</valueField></criteriaItems><triggerType>onCreateOnly</triggerType></rules></Workflow>`),
 		"BrokenXML":   {0xff},
 		"MissingRef":  []byte(strings.Replace(string(fixture(t)), "<name>Call</name>", "<name>Absent</name>", 1)),
+	}
+	for i, obj := range []string{"Case", "Opportunity", "BrokenXML", "MissingRef"} {
+		_, err := tx.Exec(ctx, `insert into sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix)
+        values($1,'wf-test',$1,$1,$1,true,'public',$1,$2)`, obj, fmt.Sprintf("%03d", i))
+		check(t, err)
 	}
 	for obj, content := range files {
 		_, e := tx.Exec(ctx, `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by)

@@ -18,7 +18,19 @@ import (
 func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
 	obj, err := s.Object(c.FullName)
 	if err != nil {
-		return stored(ctx, s, c)
+		names := s.workflowMembers["Workflow"]
+		if !names["*"] && !names[c.FullName] {
+			return failure(c, "In field: object - no CustomObject named "+c.FullName+" found")
+		}
+		s.workflows[strings.ToLower(c.FullName)] = workflowPreview{set: workflow.Set{Object: c.FullName}, parent: true}
+		return info(c), &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+			cleared, err := clearWorkflow(ctx, tx, s.Tenant, c.FullName)
+			if err != nil {
+				return false, false, err
+			}
+			changed, created, err := storeBytes(ctx, tx, s.Tenant, s.User, c, s.Files[c.FileName])
+			return cleared || changed, created, err
+		}}
 	}
 	raw := s.Files[c.FileName]
 	if names := s.workflowMembers["Workflow"]; !names["*"] && !names[c.FullName] {
@@ -50,6 +62,30 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	if err != nil {
 		return failure(c, err.Error())
 	}
+	var legacy *workflow.Set
+	var msgs []mdapi.DeployMessage
+	key := strings.ToLower(obj.Name)
+	if p, ok := s.workflows[key]; ok {
+		old = p.set
+	} else if len(old.Rules)+len(old.Updates)+len(old.Tasks)+len(old.Others) == 0 {
+		var content []byte
+		err := s.Tx.QueryRow(ctx, "select content from sc_setup.metadata_components where tenant_id=$1 and type='Workflow' and lower(full_name)=lower($2) order by modified_at desc,full_name limit 1", s.Tenant, obj.Name).Scan(&content)
+		if err != nil && err != pgx.ErrNoRows {
+			return failure(c, err.Error())
+		}
+		if err == nil {
+			prior, err := workflow.Parse(obj.Name, content)
+			if err == nil {
+				_, err = workflow.Merged(old, prior)
+			}
+			if err != nil {
+				msgs = append(msgs, warning(c, "The earlier Workflow file could not be read and is replaced."))
+			} else {
+				legacy = &prior
+				old = prior
+			}
+		}
+	}
 	set, _ := workflow.Merged(old, file)
 	included := map[string]bool{}
 	for _, r := range file.Rules {
@@ -57,7 +93,6 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	}
 	active := map[string]bool{}
 	storedInactive := false
-	var msgs []mdapi.DeployMessage
 	for _, r := range set.Rules {
 		declared := included[r.Name]
 		if !declared && !r.Active {
@@ -99,6 +134,12 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	} else if len(msgs) > 0 {
 		msgs = append([]mdapi.DeployMessage{message(c)}, msgs...)
 	}
+	for i, r := range set.Rules {
+		if included[r.Name] {
+			set.Rules[i].Active = active[r.Name]
+		}
+	}
+	s.workflows[key] = workflowPreview{set: set, parent: true}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		before, err := workflow.Load(ctx, tx, obj.Name)
 		if err != nil {
@@ -109,6 +150,11 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		tag, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and lower(full_name)=lower($3) and full_name<>$3", s.Tenant, c.Type, c.FullName)
 		if err != nil {
 			return false, false, err
+		}
+		if legacy != nil {
+			if err := workflow.Merge(ctx, tx, *legacy, s.User); err != nil {
+				return false, false, err
+			}
 		}
 		if err = workflow.Merge(ctx, tx, file, s.User); err != nil {
 			return false, false, err

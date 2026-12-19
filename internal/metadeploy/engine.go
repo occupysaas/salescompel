@@ -13,7 +13,7 @@ import (
 type Snapshot struct {
 	metadata.Snapshot
 	workflowMembers   members
-	workflowDeletes   map[string]bool
+	workflows         map[string]workflowPreview
 	User              string
 	Tx                pgx.Tx
 	Files             map[string][]byte

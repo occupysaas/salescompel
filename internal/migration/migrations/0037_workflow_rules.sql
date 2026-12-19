@@ -95,12 +95,17 @@ BEGIN
  END LOOP;
 END $$;
 DO $$
-DECLARE tid text; f record; doc xml; a record; r record; tr record; rid text; trid text; kind text; payload jsonb;
+DECLARE tid text; obj text; f record; doc xml; a record; r record; tr record; rid text; trid text; kind text; payload jsonb;
 BEGIN
  FOR tid IN SELECT id FROM public.tenants LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
   FOR f IN SELECT * FROM sc_setup.metadata_components WHERE tenant_id=tid AND type='Workflow' ORDER BY modified_at,full_name LOOP
    BEGIN
+    SELECT api_name INTO STRICT obj FROM sc_catalog.objects WHERE tenant_id=tid AND lower(api_name)=lower(f.full_name);
+    IF f.full_name<>obj THEN
+     UPDATE sc_setup.metadata_components SET full_name=obj,path='workflows/'||obj||'.workflow'
+      WHERE tenant_id=tid AND type='Workflow' AND full_name=f.full_name;
+    END IF;
     doc:=xmlparse(document regexp_replace(convert_from(f.content,'UTF8'), '^'||chr(65279), ''));
     IF NOT xpath_exists('/*[local-name()="Workflow"]',doc) THEN RAISE EXCEPTION 'expected Workflow'; END IF;
     FOR a IN SELECT * FROM XMLTABLE('/*/*' PASSING doc COLUMNS tag text PATH 'local-name(.)',
@@ -136,11 +141,11 @@ BEGIN
 
      ELSE payload:=jsonb_build_object('Type',kind,'Name',a.name);
      END IF;
-     INSERT INTO sc_setup.workflow_actions VALUES(tid,f.full_name,kind,a.name,payload,a.node::text);
+     INSERT INTO sc_setup.workflow_actions VALUES(tid,obj,kind,a.name,payload,a.node::text);
     END LOOP;
     FOR r IN SELECT * FROM XMLTABLE('/*/*[local-name()="rules"]' PASSING doc COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
      rid:=sc_setup.workflow_seed_id('01Q');
-     INSERT INTO sc_setup.workflow_rules VALUES(tid,rid,f.full_name,sc_setup.workflow_text(r.node,'fullName'),r.ord-1,false,
+     INSERT INTO sc_setup.workflow_rules VALUES(tid,rid,obj,sc_setup.workflow_text(r.node,'fullName'),r.ord-1,false,
       sc_setup.workflow_bool(btrim(sc_setup.workflow_text(r.node,'active'),E' \t\n\r')),sc_setup.workflow_text(r.node,'triggerType'),
       sc_setup.workflow_text(r.node,'booleanFilter'),sc_setup.workflow_text(r.node,'formula'),
       (SELECT coalesce(jsonb_agg(jsonb_build_object('field',sc_setup.workflow_text(c.node,'field'),
@@ -148,13 +153,13 @@ BEGIN
        'valueField',sc_setup.workflow_text(c.node,'valueField')) ORDER BY c.ord),'[]')
        FROM XMLTABLE('/*/*[local-name()="criteriaItems"]' PASSING r.node COLUMNS ord FOR ORDINALITY,node xml PATH '.') c),
       coalesce(f.modified_by,''),r.node::text);
-     PERFORM sc_setup.workflow_refs(tid,rid,'',r.node,f.full_name);
+     PERFORM sc_setup.workflow_refs(tid,rid,'',r.node,obj);
      FOR tr IN SELECT * FROM XMLTABLE('/*/*[local-name()="workflowTimeTriggers"]' PASSING r.node COLUMNS ord FOR ORDINALITY,node xml PATH '.') x LOOP
       trid:=sc_setup.workflow_seed_id('0WT');
       INSERT INTO sc_setup.workflow_time_triggers VALUES(tid,rid,trid,tr.ord-1,
        coalesce(nullif(btrim(sc_setup.workflow_text(tr.node,'timeLength'),E' \t\n\r'),'')::integer,0),
        sc_setup.workflow_text(tr.node,'workflowTimeTriggerUnit'),sc_setup.workflow_text(tr.node,'offsetFromField'));
-      PERFORM sc_setup.workflow_refs(tid,rid,trid,tr.node,f.full_name);
+      PERFORM sc_setup.workflow_refs(tid,rid,trid,tr.node,obj);
      END LOOP;
     END LOOP;
     UPDATE sc_catalog.revisions SET revision=revision+1 WHERE tenant_id=tid;
