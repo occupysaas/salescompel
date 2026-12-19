@@ -32,8 +32,9 @@ func (s *saveState) workflow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// One instant and the org's zone for the whole stage, as scheduled paths use.
-	s.workflowEnv = formula.Env{Now: requestTime(ctx), Zone: zone, User: s.p.User}
+	// The org's zone, as scheduled paths use, and one instant for this save and
+	// the master saves it causes.
+	s.workflowEnv = formula.Env{Now: unit(ctx).instant(ctx), Zone: zone, User: s.p.User}
 	rules, err := s.judge(ctx, set, nil)
 	if err != nil {
 		return err
@@ -103,10 +104,7 @@ func (s *saveState) judge(ctx context.Context, set *workflow.Set, fired map[stri
 	if err != nil || row == nil { // nil: a trigger deleted the record
 		return nil, err
 	}
-	prior := s.before
-	if prior == nil {
-		prior = s.slotOld
-	}
+	prior := s.priorRow()
 	match, err := s.matches(ctx, candidates, row, prior, isNew)
 	if err != nil {
 		return nil, err

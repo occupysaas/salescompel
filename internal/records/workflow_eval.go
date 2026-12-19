@@ -32,7 +32,8 @@ func (s *saveState) matches(ctx context.Context, rules []workflow.Rule, row, pri
 	var checks []*formula.Checked
 	for i, r := range rules {
 		if strings.TrimSpace(r.Formula) != "" {
-			if c := s.workflowFormula(r.Formula, formula.Options{Type: formula.TBool}); c != nil {
+			opts := formula.Options{Type: formula.TBool, Blanks: formula.BlankAsBlank, Context: formula.ContextValidation}
+			if c, problems := formula.Compile(s.p.Catalog, s.o.Name, r.Formula, opts); c != nil && len(problems) == 0 {
 				plans[i] = entryPlan{formula: true, check: len(checks)}
 				checks = append(checks, c)
 			}
@@ -99,16 +100,6 @@ func (s *saveState) matches(ctx context.Context, rules []workflow.Rule, row, pri
 	return match, nil
 }
 
-// workflowFormula compiles source in the validation context, or returns nil.
-func (s *saveState) workflowFormula(source string, opts formula.Options) *formula.Checked {
-	opts.Blanks, opts.Context = formula.BlankAsBlank, formula.ContextValidation
-	c, problems := formula.Compile(s.p.Catalog, s.o.Name, source, opts)
-	if len(problems) > 0 {
-		return nil
-	}
-	return c
-}
-
 // workflowItems resolves a rule's criteria. The second result holds the
 // formula fields among them, whose batch indexes start at first.
 func (s *saveState) workflowItems(criteria []assignment.Criterion, first int) ([]workflowItem, []*formula.Checked, bool) {
@@ -121,8 +112,9 @@ func (s *saveState) workflowItems(criteria []assignment.Criterion, first int) ([
 		}
 		item := workflowItem{criterion: c, field: f, check: -1}
 		if f.Formula != nil {
-			check := s.workflowFormula(f.Name, formula.Options{Type: workflowFormulaType(f), Scale: f.Scale})
-			if check == nil {
+			// Compiled as the query source does, so both read one value.
+			check, problems := formula.Compile(s.p.Catalog, s.o.Name, f.Formula.Source, formula.FieldOptions(f))
+			if check == nil || len(problems) > 0 {
 				return nil, nil, false
 			}
 			item.check = first + len(checks)
@@ -150,6 +142,9 @@ func (s *saveState) workflowPredicates(items []workflowItem, row map[string]any,
 			value = fmt.Sprint(value) // json.Number, or a formula's text
 		}
 		col := fmt.Sprintf("($%d%s)", len(args)+1, workflowCast(item.field))
+		if item.check >= 0 {
+			col = formula.StoredSQL(item.field, col)
+		}
 		pred, next, err := workflowPredicate(s.o, col, item.field, item.criterion, append(args, value), s.workflowEnv.Now, s.workflowEnv.Zone)
 		if err != nil {
 			return nil, nil, false
@@ -172,19 +167,4 @@ func workflowCast(f Field) string {
 		return "::boolean"
 	}
 	return "::text"
-}
-
-func workflowFormulaType(f Field) formula.Type {
-	if f.Kind().Numeric() {
-		return formula.TNumber
-	}
-	switch f.Kind() {
-	case fieldtype.Date:
-		return formula.TDate
-	case fieldtype.DateTime:
-		return formula.TDateTime
-	case fieldtype.Checkbox:
-		return formula.TBool
-	}
-	return formula.TText
 }

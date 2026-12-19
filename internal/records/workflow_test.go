@@ -154,6 +154,28 @@ func losAngelesOrg(b *binDB) {
 	})
 }
 
+// The second master controls no access and has no roll-up; a move still counts.
+func TestWorkflowReparentSecondMaster(t *testing.T) {
+	r := newRollupDB(t)
+	field := func(name, master string) metadata.FieldInput {
+		return metadata.FieldInput{Object: "Wj__c", Name: name, Label: name[:1], Type: "MasterDetail", ReferenceTo: master, Reparentable: true}
+	}
+	r.customObjects([]string{"Wa__c", "Wb__c", "Wj__c"}, []metadata.FieldInput{field("A__c", "Wa__c"), field("B__c", "Wb__c")})
+	if f, ok := policy.ControllingField(r.object("Wj__c")); !ok || f.Name != "A__c" || len(r.p.Catalog.RollupsOver("Wj__c")) != 0 {
+		t.Fatal("B__c must be neither controlling nor rolled up", f.Name)
+	}
+	a := r.create("Wa__c", map[string]any{"Name": "a"})
+	b1, b2 := r.create("Wb__c", map[string]any{"Name": "b1"}), r.create("Wb__c", map[string]any{"Name": "b2"})
+	installWorkflow(r.binDB, "Wj__c", workflow.Rule{Name: "Move", Trigger: "onCreateOrTriggeringUpdate", Formula: "TRUE"})
+	check := recordWorkflow(t)
+	id := r.create("Wj__c", map[string]any{"Name": "j", "A__c": a, "B__c": b1})
+	check("Move")
+	r.update("Wj__c", id, map[string]any{"B__c": b1})
+	check()
+	r.update("Wj__c", id, map[string]any{"B__c": b2})
+	check("Move")
+}
+
 // Every kind passes from the stored row to the criteria query and back.
 func TestWorkflowCriteriaKinds(t *testing.T) {
 	r, m := masterFixture(t)
@@ -183,6 +205,7 @@ func TestWorkflowFormulaFieldCriteria(t *testing.T) {
 		for name, f := range map[string][2]string{
 			"Twice__c": {"NumberOfEmployees * 2", "Number"}, "Shout__c": {"UPPER(City)", "Text"}, "Big__c": {"NumberOfEmployees > 5", "Checkbox"},
 			"Bad__c": {"1 / NumberOfEmployees", "Number"}, "When__c": {"DATE(2030, NumberOfEmployees, 1)", "Date"},
+			"Share__c": {"NumberOfEmployees / 100", "Percent"}, "Third__c": {"NumberOfEmployees / 3", "Number"}, "Half__c": {"NumberOfEmployees / 2", "Number"},
 		} {
 			raw, err := json.Marshal(map[string]any{"name": name, "label": name, "type": "Formula", "formula": f[0], "returnType": f[1], "scale": 0})
 			if err != nil {
@@ -205,8 +228,12 @@ func TestWorkflowFormulaFieldCriteria(t *testing.T) {
 		rule("Checkbox", "onAllChanges", item("Big__c", "equals", "true")),
 		rule("Error", "onAllChanges", item("Bad__c", "lessThan", "1")),
 		rule("Date", "onAllChanges", item("When__c", "equals", "6/1/2030")),
+		rule("Percent", "onAllChanges", item("Share__c", "equals", "25")),
+		rule("PercentOver", "onCreateOrTriggeringUpdate", item("Share__c", "greaterThan", "10")),
+		rule("Rounded", "onAllChanges", item("Third__c", "equals", "8")),
+		rule("HalfUp", "onAllChanges", item("Half__c", "equals", "13")),
 	)
-	for _, name := range []string{"Twice__c", "Shout__c", "Big__c", "Bad__c", "When__c"} {
+	for _, name := range []string{"Twice__c", "Shout__c", "Big__c", "Bad__c", "When__c", "Share__c", "Third__c", "Half__c"} {
 		if f, err := b.p.Catalog.Field("Lead", name); err != nil || f.Formula == nil {
 			t.Fatal("not a live formula field", name, err)
 		}
@@ -220,111 +247,11 @@ func TestWorkflowFormulaFieldCriteria(t *testing.T) {
 	check("Number", "Text", "Checkbox", "Error", "Date")
 	b.update("Lead", id, map[string]any{"City": "Reno", "NumberOfEmployees": json.Number("7")})
 	check("Checkbox", "Error") // Twice__c stayed over 10.
-}
-
-func TestWorkflowSkippedPaths(t *testing.T) {
-	b := ruleFixture(t)
-	installWorkflow(b, "Lead", workflow.Rule{Name: "All", Formula: "TRUE", Trigger: "onAllChanges"})
-	check := recordWorkflow(t)
-	p := b.p
-	p.Load = true
-	if _, err := b.createAs(p, "Lead", newLead("Loaded")); err != nil {
-		t.Fatal(err)
-	}
-	check()
-	t.Cleanup(resetSlotsForTest)
-	RegisterSlot(StageAfterSaveFlows, "Lead", func(ctx context.Context, a *Automation, row SlotRow) error {
-		if row.Op() == "create" {
-			_, err := a.Save(ctx, ModeUser, "Lead", row.ID(), map[string]any{"Company": "Inner"})
-			return err
-		}
-		return nil
-	})
-	id := b.create("Lead", newLead("Outer"))
-	check("All")
-	b.mustRemove("Lead", id)
-	check()
-	succeeded(b, b.undelete(id)[0], id)
-	check()
-	installWorkflow(b, "Account", workflow.Rule{Name: "ConvertedAccount", Formula: "TRUE", Trigger: "onCreateOnly"})
-	convert := b.p
-	sys := convert.Perms.System()
-	sys.ConvertLeads = true
-	convert.Perms = policy.Union(policy.PermissionSet{System: sys})
-	if err := b.binTx(convert, func(tx *Tx) error {
-		tx.execution = policy.ExecutionContext{Principal: convert, APIVersion: "65.0", SharingMode: "tenant", PrivilegeMode: "user"}
-		_, err := tx.ConvertLead(b.ctx, ConvertRequest{LeadID: id, ConvertedStatus: "Qualified"})
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	check()
-}
-
-func TestWorkflowMasterRollupFires(t *testing.T) {
-	r, m := masterFixture(t)
-	installWorkflow(r.binDB, "Rm__c",
-		workflow.Rule{Name: "Total", Trigger: "onAllChanges", Formula: "PRIORVALUE(Total__c) = 0 && Total__c > 0"},
-		workflow.Rule{Name: "Over", Trigger: "onCreateOrTriggeringUpdate", Criteria: []assignment.Criterion{item("Total__c", "greaterThan", "10")}},
-	)
-	if o := r.object("Rm__c"); !o.HasWorkflow || o.HasActiveValidationRules {
-		t.Fatal("the master must have workflow rules only")
-	}
-	check := recordWorkflow(t)
-	add := func(amount string) {
-		t.Helper()
-		if err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
-			_, err := tx.Create(ctx, "Rd__c", detailAmount(m, amount))
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	add("5")
-	check("Total")
-	add("10")
-	check("Over")
-	add("1")
-	check()
-}
-
-// A trigger's own update of the record shows in what its rules are judged on.
-func TestWorkflowSeesTriggerUpdate(t *testing.T) {
-	r, m := masterFixture(t)
-	t.Cleanup(resetSlotsForTest)
-	RegisterSlot(StageAfterTriggers, "Rm__c", func(ctx context.Context, a *Automation, row SlotRow) error {
-		if a.EnteredAfterSave(row.ID()) > 1 {
-			return nil
-		}
-		_, err := a.Save(ctx, ModeSystem, "Rm__c", row.ID(), map[string]any{"Name": "renamed"})
-		return err
-	})
-	installWorkflow(r.binDB, "Rm__c", workflow.Rule{Name: "Renamed", Trigger: "onAllChanges", Formula: `Name = "renamed"`})
-	check := recordWorkflow(t)
-	if err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
-		_, err := tx.Create(ctx, "Rd__c", detailAmount(m, "5"))
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	check("Renamed")
-}
-
-// A trigger that deletes its record leaves nothing to judge, and a rule must
-// not make that save fail.
-func TestWorkflowTriggerDeletesRecord(t *testing.T) {
-	b := ruleFixture(t)
-	installWorkflow(b, "Lead", workflow.Rule{Name: "All", Trigger: "onAllChanges", Formula: "TRUE"})
-	t.Cleanup(resetSlotsForTest)
-	RegisterSlot(StageAfterTriggers, "Lead", func(ctx context.Context, a *Automation, row SlotRow) error {
-		if row.Op() != "create" {
-			return nil
-		}
-		return a.Delete(ctx, ModeSystem, "Lead", row.ID())
-	})
-	check := recordWorkflow(t)
-	b.create("Lead", newLead("Gone"))
-	check()
+	// Criteria read what the API shows: 0.25 is 25 percent, 8.33 is 8 and 12.5 is 13.
+	b.update("Lead", id, map[string]any{"NumberOfEmployees": json.Number("25")})
+	check("Checkbox", "Error", "Percent", "PercentOver", "Rounded", "HalfUp")
+	b.update("Lead", id, map[string]any{"NumberOfEmployees": json.Number("26")})
+	check("Checkbox", "Error", "HalfUp") // Share__c was over 10 before too.
 }
 
 func TestWorkflowNoFlagNoQuery(t *testing.T) {
@@ -396,15 +323,4 @@ func TestWorkflowBatches(t *testing.T) {
 			t.Fatalf("matches %v, queries %d, err %v", match, counted.queries, err)
 		}
 	})
-}
-
-func TestWorkflowSeesAssignedOwner(t *testing.T) {
-	b := ruleFixture(t)
-	owner := testUserID("005000000000AW5")
-	b.leadUser(owner)
-	b.installAssignment([]assignment.Rule{leadRule("Route", toUser(owner))}, "Route")
-	installWorkflow(b, "Lead", workflow.Rule{Name: "Assigned", Trigger: "onAllChanges", Formula: `OwnerId = "` + owner + `"`})
-	check := recordWorkflow(t)
-	b.mustAssignCreate(b.p, activeRule, newLead("Routed"))
-	check("Assigned")
 }

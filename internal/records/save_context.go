@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 // SaveMode identifies whether a save runs as the user or the system.
@@ -59,6 +60,7 @@ type saveContext struct {
 	dmlRows       int
 	depth         int
 	entries       map[string]int
+	now           time.Time // see instant
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
@@ -142,7 +144,18 @@ func (u *saveContext) failLimit(msg string) error {
 	return u.limit
 }
 
+// instant is the time the chunk's saves judge rules at: the request's, or
+// outside a request the first one asked for, so that a save and the master
+// saves it causes agree.
+func (u *saveContext) instant(ctx context.Context) time.Time {
+	if u.now.IsZero() {
+		u.now = requestTime(ctx)
+	}
+	return u.now
+}
+
 func (u *saveContext) resetChunk() {
+	u.now = time.Time{}
 	clear(u.charged)
 	u.row = 0
 	u.savingRows = nil

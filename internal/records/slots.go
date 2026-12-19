@@ -115,10 +115,7 @@ func (r *slotRow) Object() string   { return r.s.object }
 func (r *slotRow) Op() string       { return r.s.op }
 func (r *slotRow) ID() string       { return r.s.id }
 func (r *slotRow) Old(field string) any {
-	if r.s.before != nil {
-		return r.s.before[field]
-	}
-	return r.s.slotOld[field]
+	return r.s.priorRow()[field]
 }
 func (r *slotRow) New(field string) any {
 	s := r.s
@@ -247,6 +244,15 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 		}
 	}
 	return nil
+}
+
+// priorRow is the row as it was before this save, nil on a create or when no
+// stage needed it.
+func (s *saveState) priorRow() map[string]any {
+	if s.before != nil {
+		return s.before
+	}
+	return s.slotOld
 }
 
 func (s *saveState) slotSnapshot(ctx context.Context) error {

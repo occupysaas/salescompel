@@ -139,15 +139,11 @@ func (s *saveState) assignmentFormulas(ctx context.Context, checks []*formula.Ch
 	if err != nil {
 		return nil, err
 	}
-	old := s.before
-	if old == nil {
-		old = s.slotOld
-	}
 	zone := s.p.Location
 	if zone == nil {
 		zone = time.UTC
 	}
-	in := formula.WriteRow{New: pickFields(row, current), Old: pickFields(old, prior), IsNew: s.op == "create"}
+	in := formula.WriteRow{New: pickFields(row, current), Old: pickFields(s.priorRow(), prior), IsNew: s.op == "create"}
 	results, err := formula.EvalAll(ctx, s.db, s.p.Catalog, checks, assignmentObject, formula.Env{Now: time.Now(), Zone: zone}, []formula.WriteRow{in})
 	if err != nil {
 		return nil, dbError(err)
