@@ -172,7 +172,9 @@ func (v *MetadataView) fromRule(cp mdapi.Component, r rule, hasData func(string)
 
 func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool) {
 	cp := c.Component
-	if cp.Type == "ValidationRule" {
+	// Applied email templates and folders still report what is sent and who
+	// reads them (Plan 79), not the generic applied item.
+	if cp.Type == "ValidationRule" || cp.Type == "EmailTemplate" || cp.Type == "EmailFolder" {
 		v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
 		return
 	}
