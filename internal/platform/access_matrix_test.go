@@ -100,6 +100,12 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// the rows are limited to records they can read.
 					want = [4]bool{true}
 				}
+				if sub.api && !sub.admin && metadata.IsTerritoryObject(obj.Name) {
+					// Plan 82 (D82-11): every API user reads the territory
+					// objects; the access predicate limits the rows to the
+					// active model. Writing needs a setup permission.
+					want = [4]bool{true}
+				}
 				if obj.Name == "OpportunityHistory" {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
 					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}
