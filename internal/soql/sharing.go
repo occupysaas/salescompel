@@ -201,13 +201,37 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 	return out
 }
 
+// ForecastReadable reports whether the principal may see sums of opportunity
+// amounts: Read on Opportunity and on Opportunity.Amount (Plan 81, D81-07).
+func ForecastReadable(p policy.Principal) bool {
+	if p.Catalog == nil || !p.Perms.Object("Opportunity").Read {
+		return false
+	}
+	o, err := p.Catalog.Object("Opportunity")
+	if err != nil {
+		return false
+	}
+	for _, f := range o.Fields {
+		if f.Name == "Amount" {
+			return p.Perms.FieldRead("Opportunity", f)
+		}
+	}
+	return false
+}
+
 // forecastObject limits the forecast objects to the user's part of the role
 // hierarchy (Plan 81, D81-07): items and quotas of the user and of everyone
 // in a role below, and the adjustments made to those below. View All Data and
 // Modify All Data read everything. Periods and forecast types are not
-// limited.
+// limited. Without Read on Opportunity none of the numbers is readable.
 func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
+	item := strings.EqualFold(obj.Name, "ForecastingItem")
 	if sys := s.p.Perms.System(); sys.ViewAllData || sys.ModifyAllData {
+		if item {
+			// The view holds each item twice; this is the one with the
+			// manager's adjustment.
+			return "NOT " + alias + ".for_owner"
+		}
 		return ""
 	}
 	mine := func(col string) string { return alias + "." + col + " IN " + s.principals(alias) }
@@ -216,13 +240,20 @@ func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
 		return ""
 	}
 	// The numbers are sums of opportunity amounts: without Read on
-	// Opportunity a user reads none of them.
-	if !s.p.Perms.Object("Opportunity").Read {
+	// Opportunity and on its Amount field a user reads none of them.
+	if !ForecastReadable(*s.p) {
 		return "FALSE"
+	}
+	if strings.EqualFold(obj.Name, "ForecastingQuota") && s.p.Perms.System().ManageUsers {
+		return "" // who sets quotas reads them
 	}
 	switch strings.ToLower(obj.Name) {
 	case "forecastingitem":
-		return mine("owner_id")
+		// A user reads their own item as they forecast it, without the
+		// adjustment a manager made to it (which they can't read either),
+		// and the items below them with it.
+		me := alias + ".owner_id=" + s.userParam()
+		return "((" + me + " AND " + alias + ".for_owner) OR (" + mine("owner_id") + " AND NOT " + me + " AND NOT " + alias + ".for_owner))"
 	case "forecastingquota":
 		return mine("quota_owner_id")
 	case "forecastingadjustment":

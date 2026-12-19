@@ -48,7 +48,7 @@ CREATE TABLE sc_setup.forecasting_adjustments(
  period_id varchar(18) GENERATED ALWAYS AS (('026000000'||lpad(((extract(year FROM start_date)*100+extract(month FROM start_date))::int)::text,6,'0')||'AAA')::varchar(18)) STORED,
  forecasting_item_category varchar(40) NOT NULL CHECK(forecasting_item_category IN ('BestCaseOnly','CommitOnly')),
  forecast_category_name varchar(40) GENERATED ALWAYS AS (CASE forecasting_item_category WHEN 'BestCaseOnly' THEN 'Best Case' WHEN 'CommitOnly' THEN 'Commit' END) STORED,
- forecasting_item_id varchar(18) GENERATED ALWAYS AS (('0Dc'||left(md5(forecasting_type_id||':'||forecast_owner_id||':'||((extract(year FROM start_date)*100+extract(month FROM start_date))::int)::text||':'||forecasting_item_category),12)||'AAA')::varchar(18)) STORED,
+ forecasting_item_id varchar(18) GENERATED ALWAYS AS (('0Dc'||left(md5(forecasting_type_id||':'||forecast_owner_id||':'||((extract(year FROM start_date)*100+extract(month FROM start_date))::int)::text||':'||forecasting_item_category),12)||'CAA')::varchar(18)) STORED,
  adjusted_amount numeric(18,2) NOT NULL,
  adjustment_note varchar(255),
  is_amount boolean NOT NULL DEFAULT true,
@@ -97,7 +97,12 @@ CREATE VIEW sc_setup.periods WITH (security_invoker=true) AS
 --  own:   each owner's opportunities by month and category
 --  raw:   a user's own amount, and the total with everyone below
 --  delta: what the adjustments below a user change in that user's total;
---         the adjustment nearest the user replaces what is below it
+--         the adjustment nearest the user replaces what is below it, and
+--         what is below a role is replaced once for all its adjusted users
+-- Each item is there twice (D81-07): for_owner is the item as its owner reads
+-- it, without the adjustment a manager made to it; the access predicate picks
+-- one. An item ID is '0Dc' + 12 hexadecimal characters; with the upper-case D
+-- its 18-character suffix is CAA.
 CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
  WITH own AS (
   SELECT o.tenant_id,o.owner_id,date_trunc('month',o.close_date)::date AS m,
@@ -120,18 +125,21 @@ CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
   LEFT JOIN own o ON o.tenant_id=k.tenant_id AND o.owner_id=p.principal_id AND o.m=k.m AND o.cat=k.cat
   GROUP BY 1,2,3,4),
  delta AS (
-  SELECT p.tenant_id,p.user_id AS uid,a.m,a.cat,sum(a.amt-r.total) AS d
-  FROM adj a
-  JOIN sc_sharing.user_principals p ON p.tenant_id=a.tenant_id AND p.principal_id=a.uid AND p.user_id<>a.uid
-  JOIN raw r ON r.tenant_id=a.tenant_id AND r.uid=a.uid AND r.m=a.m AND r.cat=a.cat
-  WHERE NOT EXISTS(
-   SELECT 1 FROM adj b
-   JOIN sc_sharing.user_principals pb ON pb.tenant_id=b.tenant_id AND pb.user_id=p.user_id AND pb.principal_id=b.uid
-   JOIN sc_sharing.user_principals pa ON pa.tenant_id=b.tenant_id AND pa.user_id=b.uid AND pa.principal_id=a.uid
-   WHERE b.tenant_id=a.tenant_id AND b.m=a.m AND b.cat=a.cat AND b.uid<>p.user_id AND b.uid<>a.uid)
+  SELECT x.tenant_id,x.uid,x.m,x.cat,sum(x.d) AS d FROM (
+   SELECT p.tenant_id,p.user_id AS uid,a.m,a.cat,sum(a.amt-r.own_only)-max(r.total-r.own_only) AS d
+   FROM adj a
+   JOIN sc_sharing.user_principals p ON p.tenant_id=a.tenant_id AND p.principal_id=a.uid AND p.user_id<>a.uid
+   JOIN raw r ON r.tenant_id=a.tenant_id AND r.uid=a.uid AND r.m=a.m AND r.cat=a.cat
+   JOIN sc_setup.users u ON u.tenant_id=a.tenant_id AND u.id=a.uid
+   WHERE NOT EXISTS(
+    SELECT 1 FROM adj b
+    JOIN sc_sharing.user_principals pb ON pb.tenant_id=b.tenant_id AND pb.user_id=p.user_id AND pb.principal_id=b.uid
+    JOIN sc_sharing.user_principals pa ON pa.tenant_id=b.tenant_id AND pa.user_id=b.uid AND pa.principal_id=a.uid
+    WHERE b.tenant_id=a.tenant_id AND b.m=a.m AND b.cat=a.cat AND b.uid<>p.user_id AND b.uid<>a.uid)
+   GROUP BY p.tenant_id,p.user_id,a.m,a.cat,coalesce(u.user_role_id,a.uid)) x
   GROUP BY 1,2,3,4)
  SELECT r.tenant_id,
-  ('0Dc'||left(md5(t.id||':'||r.uid||':'||((extract(year FROM r.m)*100+extract(month FROM r.m))::int)::text||':'||r.cat),12)||'AAA')::varchar(18) AS id,
+  ('0Dc'||left(md5(t.id||':'||r.uid||':'||((extract(year FROM r.m)*100+extract(month FROM r.m))::int)::text||':'||r.cat),12)||'CAA')::varchar(18) AS id,
   r.uid::varchar(18) AS owner_id,t.id AS forecasting_type_id,
   ('026000000'||to_char(r.m,'YYYYMM')||'AAA')::varchar(18) AS period_id,
   r.cat::varchar(40) AS forecasting_item_category,
@@ -139,10 +147,11 @@ CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
   r.own_only::numeric(18,2) AS owner_only_amount,
   r.total::numeric(18,2) AS amount_without_adjustments,
   (r.total+coalesce(d.d,0))::numeric(18,2) AS amount_without_manager_adjustment,
-  coalesce(a.amt,r.total+coalesce(d.d,0))::numeric(18,2) AS forecast_amount,
-  a.uid IS NOT NULL AS has_adjustment,true AS is_amount,false AS is_quantity
+  (CASE WHEN v.for_owner THEN r.total+coalesce(d.d,0) ELSE coalesce(a.amt,r.total+coalesce(d.d,0)) END)::numeric(18,2) AS forecast_amount,
+  (a.uid IS NOT NULL AND NOT v.for_owner) AS has_adjustment,true AS is_amount,false AS is_quantity,v.for_owner
  FROM raw r
  JOIN sc_setup.forecasting_types t ON t.tenant_id=r.tenant_id AND t.is_active AND t.is_amount
+ CROSS JOIN (VALUES(false),(true)) v(for_owner)
  LEFT JOIN delta d ON d.tenant_id=r.tenant_id AND d.uid=r.uid AND d.m=r.m AND d.cat=r.cat
  LEFT JOIN adj a ON a.tenant_id=r.tenant_id AND a.uid=r.uid AND a.m=r.m AND a.cat=r.cat;
 
@@ -162,7 +171,7 @@ BEGIN
  FOR tid IN SELECT tenant_id FROM sc_catalog.revisions ORDER BY tenant_id LOOP
   PERFORM set_config('salescompel.tenant_id',tid,true);
   INSERT INTO sc_setup.forecasting_types(id,tenant_id,developer_name,master_label)
-   VALUES(('0Db'||left(md5('forecast:'||tid),12)||'AAA')::varchar(18),tid,'OpportunityRevenue','Opportunity Revenue');
+   VALUES(('0Db'||left(md5('forecast:'||tid),12)||'CAA')::varchar(18),tid,'OpportunityRevenue','Opportunity Revenue');
   clash := NULL;
   -- A custom object that adopted one of these prefixes from loaded IDs would
   -- make record IDs ambiguous.

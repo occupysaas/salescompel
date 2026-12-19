@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"salescompel/internal/metadata"
+	"salescompel/internal/soql"
 )
 
 // The writes of the forecast objects (Plan 81): the forecast type, quotas
@@ -153,7 +154,7 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 	const object = "ForecastingAdjustment"
 	var err error
 	// As for reading them: the numbers are sums of opportunity amounts.
-	if !forecastAdmin(w.p) && !w.p.Perms.Object("Opportunity").Read {
+	if !forecastAdmin(w.p) && !soql.ForecastReadable(w.p) {
 		return "", errInsufficientAccess
 	}
 	if op != "create" {

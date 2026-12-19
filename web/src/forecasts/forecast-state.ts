@@ -67,9 +67,10 @@ export interface ForecastRow {
   /** Closed as a share of the quota, 0 to 1 and above; null without a quota. */
   attainment: number | null;
 }
-/** One row per team member: the items and quotas of the period's months added up. */
+/** One row per active team member: the items and quotas of the period's months added up. An inactive user has no
+ * forecast of their own; their opportunities are in the numbers above them. */
 export function forecastRows(members: TeamMember[], items: ForecastItem[], quotas: ForecastQuota[]): ForecastRow[] {
-  return members.map(({ user, depth }) => {
+  return members.filter(m => m.user.active).map(({ user, depth }) => {
     const amounts = Object.fromEntries(forecastCategories.map(c => [c, 0])) as Record<ForecastCategory, number>;
     const adjusted = Object.fromEntries(forecastCategories.map(c => [c, false])) as Record<ForecastCategory, boolean>;
     for (const item of items) {
@@ -109,8 +110,11 @@ export class ForecastState {
   detail: ForecastDetail | null = null;
   detailLoading = false; detailError = '';
   busy = false; actionError = '';
-  /** The adjustment form. */
+  /** The adjustment form, and what it held when the number was opened. */
   amount = ''; note = '';
+  private opened = { amount: '', note: '' };
+  /** The form holds an edit that was not saved. */
+  get dirty(): boolean { return !!this.detail?.canAdjust && (this.amount !== this.opened.amount || this.note !== this.opened.note); }
   private members: TeamMember[] = []; private users: ForecastUser[] = []; private roles: ForecastRole[] = [];
   private adjustments: ForecastAdjustment[] = [];
   private version = 0; private detailVersion = 0;
@@ -156,7 +160,8 @@ export class ForecastState {
     const adjustment = this.adjustments.find(a => a.forecastOwnerId === row.user.id && a.category === category) ?? null;
     const canAdjust = this.period.kind === 'Month' && row.depth > 0 && adjustable.includes(category) && (!adjustment || adjustment.ownerId === this.me);
     this.detail = { row, category, opportunities: [], partial: false, adjustment, canAdjust };
-    Object.assign(this, { detailError: '', actionError: '', detailLoading: true, amount: adjustment ? String(adjustment.amount) : '', note: adjustment?.note ?? '' });
+    this.opened = { amount: adjustment ? String(adjustment.amount) : '', note: adjustment?.note ?? '' };
+    Object.assign(this, { detailError: '', actionError: '', detailLoading: true, ...this.opened });
     try {
       const owners = team(row.user.id, this.users, this.roles).map(m => m.user.id);
       const { start, end } = periodRange(this.period);

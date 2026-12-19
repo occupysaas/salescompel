@@ -66,7 +66,7 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	f := newWriteFixture(t)
 	team := newForecastTeam(t, f)
 	names := map[string]string{team.top.user: "top", team.boss.user: "boss", team.rep1.user: "rep1", team.rep2.user: "rep2", team.outsider.user: "out", f.user: "admin"}
-	forecastOpp(t, f, team.rep1, "100.00", "2031-03-10", "Pipeline")
+	pipeline := forecastOpp(t, f, team.rep1, "100.00", "2031-03-10", "Pipeline")
 	forecastOpp(t, f, team.rep1, "200.00", "2031-03-31", "Commit")
 	forecastOpp(t, f, team.rep2, "50.00", "2031-03-01", "Commit")
 	forecastOpp(t, f, team.boss, "1000.00", "2031-03-15", "Commit")
@@ -93,6 +93,18 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	if got := team.boss.rows("SELECT Owner.Name, Period.StartDate, Period.Type, ForecastingType.DeveloperName, ForecastCategoryName FROM ForecastingItem WHERE OwnerId = '" + team.boss.user + "' AND ForecastingItemCategory = 'CommitOnly'"); len(got) != 1 ||
 		got[0].(map[string]any)["Period"].(map[string]any)["StartDate"] != "2031-03-01" || got[0].(map[string]any)["ForecastingType"].(map[string]any)["DeveloperName"] != "OpportunityRevenue" || got[0].(map[string]any)["ForecastCategoryName"] != "Commit" {
 		t.Fatalf("relationships %v", got)
+	}
+
+	// An item has a record ID: it is fetched and filtered by it, by those who can read it.
+	item := team.boss.one("SELECT Id FROM ForecastingItem WHERE OwnerId = '"+team.boss.user+"' AND ForecastingItemCategory = 'CommitOnly'", "Id")
+	if code, body := team.boss.do("GET", "sobjects/ForecastingItem/"+item, "", false); code != 200 || fmt.Sprint(body.(map[string]any)["ForecastAmount"]) != "1250" {
+		t.Fatalf("retrieve an item: %d %v", code, body)
+	}
+	if got := team.top.rows("SELECT Id FROM ForecastingItem WHERE Id = '" + item + "'"); len(got) != 1 {
+		t.Fatalf("filter by item ID: %v", got)
+	}
+	if code, body := team.rep1.do("GET", "sobjects/ForecastingItem/"+item, "", false); code != 404 {
+		t.Fatalf("rep1 retrieves the boss's item: %d %v", code, body)
 	}
 
 	// The boss adjusts rep1's Commit forecast; everyone above sees it.
@@ -125,6 +137,10 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 		fmt.Sprint(a["ForecastingItem"].(map[string]any)["ForecastAmount"]) != "500" {
 		t.Fatalf("adjustment %v", a)
 	}
+	// rep1 reads their own forecast as they made it: no sign of the adjustment.
+	if got := forecastItems(team.rep1, forecastMarch, names); got != "rep1 CommitOnly 200/200/200/200; rep1 PipelineOnly 100/100/100/100" {
+		t.Fatalf("rep1 reads their adjusted item as %s", got)
+	}
 	if got := team.rep1.rows("SELECT Id FROM ForecastingAdjustment"); len(got) != 0 {
 		t.Fatalf("rep1 reads the adjustment of their own forecast: %v", got)
 	}
@@ -138,6 +154,12 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	}
 	if got := team.boss.rows("SELECT Id FROM ForecastingAdjustment"); len(got) != 1 {
 		t.Fatalf("boss reads the adjustment of their own forecast: %v", got)
+	}
+	if got := forecastItems(team.boss, forecastMarch, names); !strings.Contains(got, "boss CommitOnly 1000/1250/1550/1550;") || !strings.Contains(got, "rep1 CommitOnly 200/200/200/500*") {
+		t.Fatalf("boss reads their adjusted item as %s", got)
+	}
+	if got := forecastItems(f.readFixture, forecastMarch, names); !strings.Contains(got, "boss CommitOnly 1000/1250/1550/2000*") || strings.Count(got, "boss CommitOnly") != 1 {
+		t.Fatalf("admin reads %s", got)
 	}
 
 	// Only its owner (or Modify All Data) changes an adjustment.
@@ -161,6 +183,14 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 		t.Fatalf("after deleting the adjustment: %s", got)
 	}
 
+	// Items follow the opportunities: a new owner moves the amount at once.
+	if code, body = f.do("PATCH", "sobjects/Opportunity/"+pipeline, `{"OwnerId":"`+team.rep2.user+`"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if got := forecastItems(team.boss, forecastMarch, names); !strings.Contains(got, "rep2 PipelineOnly 100/100/100/100") || strings.Contains(got, "rep1 PipelineOnly") || !strings.Contains(got, "boss PipelineOnly 0/100/100/100") {
+		t.Fatalf("after the owner change: %s", got)
+	}
+
 	// A type that is switched off has no items.
 	kind := f.one("SELECT Id FROM ForecastingType WHERE DeveloperName = 'OpportunityRevenue'", "Id")
 	code, body = team.boss.do("PATCH", "sobjects/ForecastingType/"+kind, `{"IsActive":false}`, false)
@@ -179,6 +209,15 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 	if got := forecastItems(team.boss, forecastMarch, names); got == "" {
 		t.Fatal("the boss reads no items before the permission goes")
 	}
+	amount := f.one("SELECT Id FROM FieldPermissions WHERE Field = 'Opportunity.Amount' AND ParentId IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = '"+team.boss.user+"')", "Id")
+	if code, body = f.do("DELETE", "sobjects/FieldPermissions/"+amount, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if got := forecastItems(team.boss, forecastMarch, names); got != "" {
+		t.Fatalf("items without Read on Opportunity.Amount: %s", got)
+	}
+	code, body = adjust(team.boss, team.rep2.user, "CommitOnly", "9.00")
+	wantREST(t, "adjust without Read on Opportunity.Amount", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
 	grant := f.one("SELECT Id FROM ObjectPermissions WHERE SobjectType = 'Opportunity' AND ParentId IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = '"+team.boss.user+"')", "Id")
 	if code, body = f.do("DELETE", "sobjects/ObjectPermissions/"+grant, "", false); code != 204 {
 		t.Fatal(code, body)

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+
+	"salescompel/internal/recordid"
 )
 
 // TestForecastingItemsView checks the arithmetic of sc_setup.forecasting_items
@@ -30,7 +32,7 @@ func TestForecastingItemsView(t *testing.T) {
 		t.Helper()
 		var out string
 		if e := tx.QueryRow(ctx, `SELECT coalesce(string_agg(substr(owner_id,13,4)||' '||forecasting_item_category||' '||owner_only_amount||'/'||amount_without_adjustments||'/'||amount_without_manager_adjustment||'/'||forecast_amount||CASE WHEN has_adjustment THEN '*' ELSE '' END,'; '
-			ORDER BY owner_id,forecasting_item_category),'') FROM sc_setup.forecasting_items WHERE period_id=$1`, period).Scan(&out); e != nil {
+			ORDER BY owner_id,forecasting_item_category),'') FROM sc_setup.forecasting_items WHERE period_id=$1 AND NOT for_owner`, period).Scan(&out); e != nil {
 			t.Fatal(e)
 		}
 		return out
@@ -89,9 +91,43 @@ func TestForecastingItemsView(t *testing.T) {
 		if got := items(tx, "026000000203105AAA"); got != "001A BestCaseOnly 0.00/0.00/40.00/40.00; 002A BestCaseOnly 0.00/0.00/40.00/40.00; 004A BestCaseOnly 0.00/0.00/0.00/40.00*" {
 			t.Fatalf("may %s", got)
 		}
+		// Two adjusted users in one role share what is below them: it is replaced once.
+		const boss2 = "005000000000005AAA"
+		exec(tx, "INSERT INTO sc_setup.user_roles(id,tenant_id,name,developer_name) VALUES('00E000000000001AAA','f81','VP','VP')")
+		exec(tx, "INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role) VALUES($1,'f81','f81-5@example.invalid','f81-5@example.invalid','unused','admin')", boss2)
+		exec(tx, `INSERT INTO sc_setup.users(id,tenant_id,username,username_canonical,last_name,alias,email,profile_id,time_zone_sid_key,locale_sid_key,language_locale_key,email_encoding_key)
+			SELECT $1,'f81','f81-5@example.invalid','f81-5@example.invalid','U','u','u@example.invalid',id,'America/Los_Angeles','en_US','en_US','UTF-8' FROM sc_setup.profiles WHERE tenant_id='f81' ORDER BY name LIMIT 1`, boss2)
+		exec(tx, "UPDATE sc_setup.users SET user_role_id='00E000000000001AAA' WHERE tenant_id='f81' AND id IN ($1,$2)", boss, boss2)
+		for user, principal := range map[string][]string{top: {boss2}, boss2: {boss2, rep1, rep2}} {
+			for _, id := range principal {
+				exec(tx, "INSERT INTO sc_sharing.user_principals(tenant_id,user_id,principal_id) VALUES('f81',$1,$2)", user, id)
+			}
+		}
+		exec(tx, "INSERT INTO public.opportunities(tenant_id,id,name,stage_name,close_date,owner_id,amount,forecast_category_name) VALUES('f81','006000000000099AAA','Deal','Qualify','2031-06-10',$1,100,'Commit')", rep1)
+		adjust("0Ja000000000004AAA", top, boss, "2031-06-01", "CommitOnly", "150")
+		adjust("0Ja000000000005AAA", top, boss2, "2031-06-01", "CommitOnly", "150")
+		if got := items(tx, "026000000203106AAA"); got != "001A CommitOnly 0.00/100.00/300.00/300.00; 002A CommitOnly 0.00/100.00/100.00/150.00*; 003A CommitOnly 100.00/100.00/100.00/100.00; 005A CommitOnly 0.00/100.00/100.00/150.00*" {
+			t.Fatalf("june %s", got)
+		}
+		// A calculated ID is a valid record ID, so an item can be fetched by it.
+		var itemID, linkID string
+		if e := tx.QueryRow(ctx, "SELECT i.id,a.forecasting_item_id FROM sc_setup.forecasting_items i JOIN sc_setup.forecasting_adjustments a ON a.tenant_id=i.tenant_id AND a.forecasting_item_id=i.id WHERE i.tenant_id='f81' AND NOT i.for_owner LIMIT 1").Scan(&itemID, &linkID); e != nil {
+			t.Fatal(e)
+		}
+		for _, id := range []string{itemID, linkID} {
+			if got, e := recordid.Normalize("0Dc", id); e != nil || got != id {
+				t.Fatalf("calculated ID %s: %s %v", id, got, e)
+			}
+		}
+		// Each item is there twice: as its owner sees it and as those above do.
+		var owner, above string
+		if e := tx.QueryRow(ctx, `SELECT max(forecast_amount::text||has_adjustment::text) FILTER (WHERE for_owner),max(forecast_amount::text||has_adjustment::text) FILTER (WHERE NOT for_owner)
+			FROM sc_setup.forecasting_items WHERE tenant_id='f81' AND owner_id=$1 AND period_id='026000000203106AAA'`, boss).Scan(&owner, &above); e != nil || owner != "100.00false" || above != "150.00true" {
+			t.Fatalf("owner's and manager's copy: %s %s %v", owner, above, e)
+		}
 		// The stored item ID of an adjustment is the item's.
 		var linked int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.forecasting_adjustments a JOIN sc_setup.forecasting_items i ON i.tenant_id=a.tenant_id AND i.id=a.forecasting_item_id AND i.owner_id=a.forecast_owner_id AND i.period_id=a.period_id WHERE a.tenant_id='f81'").Scan(&linked); e != nil || linked != 3 {
+		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.forecasting_adjustments a JOIN sc_setup.forecasting_items i ON i.tenant_id=a.tenant_id AND i.id=a.forecasting_item_id AND i.owner_id=a.forecast_owner_id AND i.period_id=a.period_id WHERE a.tenant_id='f81' AND NOT i.for_owner").Scan(&linked); e != nil || linked != 5 {
 			t.Fatalf("adjustments linked to their items: %d %v", linked, e)
 		}
 		var periods int

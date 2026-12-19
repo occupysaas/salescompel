@@ -17,7 +17,7 @@ if (!props.state) void state.load();
 onBeforeUnmount(() => state.cancel());
 const id = useId();
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
-const money = (value: number | null) => value === null ? '—' : new Intl.NumberFormat(locale.value, { style: 'currency', currency: state.currency, maximumFractionDigits: 0 }).format(value);
+const money = (value: number | null, currency = '') => value === null ? '—' : new Intl.NumberFormat(locale.value, { style: 'currency', currency: currency || state.currency, maximumFractionDigits: 0 }).format(value);
 const percent = (value: number | null) => value === null ? '—' : new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 0 }).format(value);
 const day = (value: string) => {
   const date = new Date(`${value}T00:00:00Z`);
@@ -31,9 +31,13 @@ const periodLabel = computed(() => {
 const category = (c: ForecastCategory) => t(`forecasts.category.${c}`);
 const modal = ref<InstanceType<typeof AppModal>>();
 function open(row: ForecastRow, c: ForecastCategory) { void state.open(row, c); modal.value?.open(); }
-function closeDetail() { modal.value?.close(); state.close(); }
+function closeDetail() { confirm.value?.close(); modal.value?.close(); state.close(); }
 async function save() { if (await state.saveAdjustment()) closeDetail(); }
+// Removing an adjustment changes the forecasts above: it asks first, in its own modal.
+const confirm = ref<InstanceType<typeof AppModal>>();
+function askRemove() { state.actionError = ''; confirm.value?.open(); }
 async function remove() { if (await state.removeAdjustment()) closeDetail(); }
+const otherCurrency = computed(() => !!state.detail?.opportunities.some(o => o.currency && o.currency !== state.currency));
 const detailTitle = computed(() => state.detail ? t('forecasts.detailTitle', { category: category(state.detail.category), name: state.detail.row.user.name, period: periodLabel.value }) : '');
 </script>
 <template>
@@ -81,7 +85,7 @@ const detailTitle = computed(() => state.detail ? t('forecasts.detailTitle', { c
     <p v-else-if="!state.loading && !state.error" role="status">{{ t('forecasts.empty') }}</p>
     <p v-if="state.rows.some(r => forecastCategories.some(c => r.adjusted[c]))">{{ t('forecasts.adjustedNote') }}</p>
     <LoadingSpinner v-if="state.loading && state.rows.length" inline />
-    <AppModal ref="modal" :title="detailTitle" :busy="state.busy" :error="state.actionError" @close="closeDetail">
+    <AppModal ref="modal" :title="detailTitle" :busy="state.busy" :error="state.actionError" :dirty="state.dirty" @close="closeDetail">
       <template v-if="state.detail">
         <p v-if="state.detailError" class="p-error" role="alert"><RequestError :code="state.detailError" bare /></p>
         <LoadingSpinner v-if="state.detailLoading" />
@@ -94,12 +98,13 @@ const detailTitle = computed(() => state.detail ? t('forecasts.detailTitle', { c
               <tbody><tr v-for="o in state.detail.opportunities" :key="o.id">
                 <th scope="row"><RouterLink :to="`/r/Opportunity/${encodeURIComponent(o.id)}`"><bdi>{{ o.name }}</bdi></RouterLink></th>
                 <td><bdi>{{ o.account }}</bdi></td><td><bdi>{{ o.owner }}</bdi></td><td><bdi>{{ o.stage }}</bdi></td><td>{{ day(o.closeDate) }}</td>
-                <td class="num">{{ money(o.amount) }}</td>
+                <td class="num">{{ money(o.amount, o.currency) }}</td>
               </tr></tbody>
             </table>
           </div>
           <p v-else>{{ t('forecasts.noOpportunities') }}</p>
           <p v-if="state.detail.partial">{{ t('forecasts.partial', { count: opportunityLimit }) }}</p>
+          <p v-if="otherCurrency">{{ t('forecasts.otherCurrency', { currency: state.currency }) }}</p>
         </template>
         <form v-if="state.detail.canAdjust" class="adjust" @submit.prevent="save">
           <h3>{{ t('forecasts.adjustTitle') }}</h3>
@@ -114,8 +119,15 @@ const detailTitle = computed(() => state.detail ? t('forecasts.detailTitle', { c
       </template>
       <template #footer>
         <button v-if="state.detail?.canAdjust" type="button" :disabled="state.busy" @click="save">{{ t('forecasts.saveAdjustment') }}</button>
-        <button v-if="state.detail?.canAdjust && state.detail.adjustment" type="button" class="p-danger" :disabled="state.busy" @click="remove">{{ t('forecasts.removeAdjustment') }}</button>
+        <button v-if="state.detail?.canAdjust && state.detail.adjustment" type="button" :disabled="state.busy" @click="askRemove">{{ t('forecasts.removeAdjustment') }}</button>
         <button type="button" :disabled="state.busy" @click="closeDetail">{{ t('action.close') }}</button>
+      </template>
+    </AppModal>
+    <AppModal ref="confirm" :title="t('forecasts.removeTitle')" :busy="state.busy" :error="state.actionError" initial-focus="[data-initial]" @close="confirm?.close()">
+      <p>{{ t('forecasts.removeConfirm', { name: state.detail?.row.user.name ?? '' }) }}</p>
+      <template #footer>
+        <button type="button" data-initial :disabled="state.busy" @click="confirm?.close()">{{ t('action.cancel') }}</button>
+        <button type="button" class="p-danger" :disabled="state.busy" @click="remove">{{ t('forecasts.removeAdjustment') }}</button>
       </template>
     </AppModal>
   </section>

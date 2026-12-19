@@ -1,7 +1,8 @@
 // Client for the Forecasts page (Plan 81). Everything is read with SOQL: the role hierarchy, the calculated
 // forecast items, quotas, manager adjustments and the opportunities behind a number. Adjustments are written
 // through the record API.
-import { api } from '../api.ts';
+import { api, ApiError } from '../api.ts';
+import { queryLocator } from '../records/query-locator.ts';
 
 export type Request = (path: string, method?: string, data?: unknown) => Promise<unknown>;
 /** The single-category rollups, in the order the page shows them. */
@@ -12,12 +13,13 @@ export const categoryNames: Record<ForecastCategory, string> = { ClosedOnly: 'Cl
 /** The rollups a manager can adjust. */
 export const adjustable: ForecastCategory[] = ['CommitOnly', 'BestCaseOnly'];
 
-export interface ForecastUser { id: string; name: string; roleId: string | null }
+export interface ForecastUser { id: string; name: string; roleId: string | null; active: boolean }
 export interface ForecastRole { id: string; parentId: string | null }
 export interface ForecastItem { ownerId: string; periodId: string; category: ForecastCategory; amount: number; hasAdjustment: boolean }
 export interface ForecastQuota { ownerId: string; periodId: string; amount: number }
 export interface ForecastAdjustment { id: string; ownerId: string; forecastOwnerId: string; periodId: string; category: ForecastCategory; amount: number; note: string }
-export interface ForecastOpportunity { id: string; name: string; account: string; owner: string; amount: number | null; closeDate: string; stage: string }
+/** currency is the opportunity's own, where the org has several; its amount is not converted. */
+export interface ForecastOpportunity { id: string; name: string; account: string; owner: string; amount: number | null; currency: string; closeDate: string; stage: string }
 
 /** How many owners one opportunity query names, and how many opportunities it lists. */
 export const ownerLimit = 150;
@@ -30,11 +32,23 @@ const list = (ids: string[]) => ids.map(id => `'${id.replace(/[^A-Za-z0-9]/g, ''
 export const monthPeriodId = (year: number, month: number) => `026000000${year}${String(month).padStart(2, '0')}AAA`;
 
 export const forecastApi = (request: Request = api) => {
-  const query = async (soql: string) => ((await request(`query?q=${enc(soql)}`)) as { records?: Row[] }).records ?? [];
+  // Every page of a result: a quarter of a large team is more than one.
+  const query = async (soql: string): Promise<Row[]> => {
+    const out: Row[] = [];
+    for (let path = `query?q=${enc(soql)}`; path;) {
+      const page = (await request(path)) as { records?: Row[]; nextRecordsUrl?: string };
+      out.push(...page.records ?? []);
+      path = page.nextRecordsUrl ? queryLocator(page.nextRecordsUrl) : '';
+    }
+    return out;
+  };
+  // Opportunity.CurrencyIsoCode exists only where the org has several currencies; learned on the first query.
+  let currencies: boolean | undefined;
   return {
     roles: async (): Promise<ForecastRole[]> => (await query('SELECT Id, ParentRoleId FROM UserRole')).map(r => ({ id: r.Id, parentId: r.ParentRoleId ?? null })),
+    /** Every user, inactive ones too: their opportunities still count in the forecasts above them. */
     users: async (): Promise<ForecastUser[]> =>
-      (await query('SELECT Id, Name, UserRoleId FROM User WHERE IsActive = true ORDER BY Name LIMIT 2000')).map(r => ({ id: r.Id, name: r.Name ?? '', roleId: r.UserRoleId ?? null })),
+      (await query('SELECT Id, Name, UserRoleId, IsActive FROM User ORDER BY Name')).map(r => ({ id: r.Id, name: r.Name ?? '', roleId: r.UserRoleId ?? null, active: r.IsActive !== false })),
     items: async (periods: string[]): Promise<ForecastItem[]> =>
       (await query(`SELECT OwnerId, PeriodId, ForecastingItemCategory, ForecastAmount, HasAdjustment FROM ForecastingItem WHERE PeriodId IN (${list(periods)})`)).map(r => ({
         ownerId: r.OwnerId, periodId: r.PeriodId, category: r.ForecastingItemCategory, amount: Number(r.ForecastAmount ?? 0), hasAdjustment: r.HasAdjustment === true,
@@ -48,12 +62,24 @@ export const forecastApi = (request: Request = api) => {
         id: r.Id, ownerId: r.OwnerId, forecastOwnerId: r.ForecastOwnerId, periodId: r.PeriodId, category: r.ForecastingItemCategory, amount: Number(r.AdjustedAmount ?? 0), note: r.AdjustmentNote ?? '',
       })),
     /** The opportunities of these owners that close from start to end (YYYY-MM-DD) in one forecast category, largest first. */
-    opportunities: async (owners: string[], category: ForecastCategory, start: string, end: string): Promise<ForecastOpportunity[]> =>
-      (await query(`SELECT Id, Name, Account.Name, Owner.Name, Amount, CloseDate, StageName FROM Opportunity WHERE CloseDate >= ${start} AND CloseDate <= ${end}`
-        + ` AND ForecastCategoryName = '${categoryNames[category]}' AND OwnerId IN (${list(owners)}) ORDER BY Amount DESC NULLS LAST LIMIT ${opportunityLimit + 1}`)).map(r => ({
+    opportunities: async (owners: string[], category: ForecastCategory, start: string, end: string): Promise<ForecastOpportunity[]> => {
+      const soql = (currency: boolean) => `SELECT Id, Name, Account.Name, Owner.Name, Amount${currency ? ', CurrencyIsoCode' : ''}, CloseDate, StageName FROM Opportunity WHERE CloseDate >= ${start} AND CloseDate <= ${end}`
+        + ` AND ForecastCategoryName = '${categoryNames[category]}' AND OwnerId IN (${list(owners)}) ORDER BY Amount DESC NULLS LAST LIMIT ${opportunityLimit + 1}`;
+      const page = async (text: string) => ((await request(`query?q=${enc(text)}`)) as { records?: Row[] }).records ?? [];
+      let found: Row[];
+      try {
+        found = await page(soql(currencies !== false));
+        currencies ??= true;
+      } catch (e) {
+        if (currencies !== undefined || !(e instanceof ApiError) || e.code !== 'INVALID_FIELD') throw e;
+        currencies = false;
+        found = await page(soql(false));
+      }
+      return found.map(r => ({
         id: r.Id, name: r.Name ?? '', account: r.Account?.Name ?? '', owner: r.Owner?.Name ?? '', amount: r.Amount === null || r.Amount === undefined ? null : Number(r.Amount),
-        closeDate: r.CloseDate ?? '', stage: r.StageName ?? '',
-      })),
+        currency: r.CurrencyIsoCode ?? '', closeDate: r.CloseDate ?? '', stage: r.StageName ?? '',
+      }));
+    },
     adjust: (forecastOwnerId: string, startDate: string, category: ForecastCategory, amount: string, note: string) =>
       request('sobjects/ForecastingAdjustment', 'POST', { ForecastOwnerId: forecastOwnerId, StartDate: startDate, ForecastingItemCategory: category, AdjustedAmount: amount, ...(note ? { AdjustmentNote: note } : {}) }),
     changeAdjustment: (id: string, amount: string, note: string) => request(`sobjects/ForecastingAdjustment/${enc(id)}`, 'PATCH', { AdjustedAmount: amount, AdjustmentNote: note || null }),
