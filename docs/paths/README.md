@@ -11,11 +11,12 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plan 73 (Workflow Rules, independent in track H) is in progress on branch
-`plan-73-workflow-rules`. Active rules update fields, create tasks and queue
-time-dependent actions. Email alerts wait for email templates
-([#141](https://github.com/occupysaas/salescompel/issues/141)). It closes
-[#121](https://github.com/occupysaas/salescompel/issues/121) when it merges.
+Plan 73 (Workflow Rules, independent in track H) merged on 2026-12-19
+([#168](https://github.com/occupysaas/salescompel/pull/168), closing
+[#121](https://github.com/occupysaas/salescompel/issues/121)). Active rules
+update fields, create tasks and queue time-dependent actions. Email alerts
+wait for email templates
+([#141](https://github.com/occupysaas/salescompel/issues/141)).
 [Decisions, gaps and tests](../compat/plan-73-workflow-rules.md).
 
 Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
