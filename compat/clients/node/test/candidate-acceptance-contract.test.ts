@@ -381,6 +381,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "flows/scheduled-path",
     "flows/subflow-email",
     "flows/failure-log",
+    "flows/screen-run",
     "order/master-rule",
     "assignment/deploy-retrieve",
     "assignment/rest-header",

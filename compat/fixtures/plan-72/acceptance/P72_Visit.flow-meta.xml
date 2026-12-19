@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+  <apiVersion>65.0</apiVersion>
+  <dynamicChoiceSets>
+    <name>VisitAccounts</name>
+    <dataType>String</dataType>
+    <displayField>Name</displayField>
+    <filterLogic>and</filterLogic>
+    <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>recordId</elementReference></value></filters>
+    <limit>1</limit>
+    <object>Account</object>
+    <valueField>Id</valueField>
+  </dynamicChoiceSets>
+  <interviewLabel>Visit desk {!$Flow.CurrentDateTime}</interviewLabel>
+  <label>Visit desk</label>
+  <processType>Flow</processType>
+  <recordCreates>
+    <name>RegisterVisitor</name><label>Register the visitor</label>
+    <locationX>0</locationX><locationY>200</locationY>
+    <connector><targetReference>Handoff</targetReference></connector>
+    <inputAssignments><field>AccountId</field><value><elementReference>Host</elementReference></value></inputAssignments>
+    <inputAssignments><field>LastName</field><value><elementReference>Visitor</elementReference></value></inputAssignments>
+    <object>Contact</object><storeOutputAutomatically>true</storeOutputAutomatically>
+  </recordCreates>
+  <screens>
+    <name>Arrival</name><label>Visitor arrival</label>
+    <locationX>0</locationX><locationY>100</locationY>
+    <allowBack>false</allowBack><allowFinish>false</allowFinish><allowPause>false</allowPause>
+    <connector><targetReference>RegisterVisitor</targetReference></connector>
+    <fields>
+      <name>Visitor</name><dataType>String</dataType>
+      <fieldText>Visitor surname</fieldText><fieldType>InputField</fieldType><isRequired>true</isRequired>
+      <validationRule><errorMessage>Enter at least three letters.</errorMessage><formulaExpression>LEN({!Visitor}) &gt;= 3</formulaExpression></validationRule>
+    </fields>
+    <fields>
+      <name>Host</name><choiceReferences>VisitAccounts</choiceReferences><dataType>String</dataType>
+      <fieldText>Hosting account</fieldText><fieldType>DropdownBox</fieldType><isRequired>true</isRequired>
+    </fields>
+    <showFooter>true</showFooter><showHeader>true</showHeader>
+  </screens>
+  <screens>
+    <name>Handoff</name><label>Visit handoff</label>
+    <locationX>0</locationX><locationY>300</locationY>
+    <allowBack>true</allowBack><allowFinish>true</allowFinish><allowPause>true</allowPause>
+    <fields><name>Note</name><fieldText>Handoff note</fieldText><fieldType>LargeTextArea</fieldType></fields>
+    <pausedText>The visit handoff has been saved.</pausedText>
+    <showFooter>true</showFooter><showHeader>true</showHeader>
+  </screens>
+  <start><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Arrival</targetReference></connector></start>
+  <status>Active</status>
+  <variables><name>recordId</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+</Flow>

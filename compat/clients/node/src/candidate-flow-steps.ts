@@ -26,6 +26,7 @@ import { flowAfterSave } from "./candidate-after-save-steps.ts";
 import { flowScheduledPath } from "./candidate-scheduled-steps.ts";
 import { flowFailureLog, flowSubflowEmail } from "./candidate-subflow-steps.ts";
 import { flowRunAutolaunched } from "./candidate-flow-run-steps.ts";
+import { flowScreenRun } from "./candidate-screen-flow-steps.ts";
 import { ROOT } from "./versions.ts";
 
 export const flowSteps = [
@@ -38,6 +39,7 @@ export const flowSteps = [
   "flows/scheduled-path",
   "flows/subflow-email",
   "flows/failure-log",
+  "flows/screen-run",
 ];
 
 export const FLOW_FIXTURES = join(ROOT, "compat/fixtures/plan-66");
@@ -349,4 +351,5 @@ export async function flowFlows(c: GateContext, o: Options) {
   await flowScheduledPath(c, o);
   await flowSubflowEmail(c, o);
   await flowFailureLog(c, o);
+  await flowScreenRun(c, o);
 }

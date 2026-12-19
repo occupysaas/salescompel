@@ -30,6 +30,7 @@
     "test/flows.spec.ts",
     "test/assignment-rules.spec.ts",
     "test/workflow-rules.spec.ts",
+    "test/screen-flows.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

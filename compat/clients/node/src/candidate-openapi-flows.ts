@@ -17,7 +17,12 @@ export const flowOperations = [
   ],
   [flow + "/deactivate", "post", "candidateFlowsDeactivate", ["200"]],
   [screens, "get", "candidateScreenFlowsList", ["200"]],
-  [screens + "/{name}/runs", "post", "candidateScreenFlowsStart", ["201", "409"]],
+  [
+    screens + "/{name}/runs",
+    "post",
+    "candidateScreenFlowsStart",
+    ["201", "409"],
+  ],
   [runs, "get", "candidateScreenFlowsPaused", ["200"]],
   [run, "get", "candidateScreenFlowsGet", ["200", "409"]],
   [run, "delete", "candidateScreenFlowsDiscard", ["204"]],

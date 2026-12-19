@@ -131,6 +131,15 @@ execution. Each one overrides the design where they differ.
 | G72-20 | A choice without a value is refused. |
 | G72-21 | `WasSelected` works for a single choice, not for a choice set. |
 | G72-22 | A condition that compares a field from an earlier screen with a field of the current one uses the current field's saved answer, not what is being typed. |
+| G72-23 | When records in a choice set share the same value, they count as one choice, and the first one's label is used. |
+| G72-24 | A screen with `allowFinish` or `showFooter` set to false is refused. What each one hides wasn't observed, and ignoring it would let people past a screen meant to stop them. |
+
+## What a visibility rule shows the browser
+
+Fields appear and disappear while a person types, so the browser gets the
+value that a rule compares with, even when it comes from a hidden variable or
+a record the flow read. Don't compare a field with a secret in a visibility
+rule. A validation rule runs on the server and sends only its result.
 
 ## Opening a link runs the flow
 
