@@ -189,12 +189,42 @@ func TestTerritoryObjectRules(t *testing.T) {
 	if code, _ := std.query("SELECT Id, Name, ParentTerritory2.Name, Territory2Model.State FROM Territory2"); code != 200 {
 		t.Fatalf("standard user can't read territories: %d", code)
 	}
-	// Deleting the model takes its territories, groups and assignments along.
+	// A group's name doesn't show a territory that Territory2 hides (D82-11).
+	code, groups := std.query("SELECT Name FROM Group WHERE Type = 'Territory' ORDER BY Name")
+	if code != 200 {
+		t.Fatal(code, groups)
+	}
+	var names []string
+	for _, r := range groups.(map[string]any)["records"].([]any) {
+		names = append(names, r.(map[string]any)["Name"].(string))
+	}
+	if got := strings.Join(names, ","); got != "California,West" {
+		t.Fatalf("territory groups a standard user reads: %q", got)
+	}
+	// A rule created active must be one that can be evaluated.
+	code, body = f.do("POST", "sobjects/ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"Name":"Bad","DeveloperName":"Bad","Territory2ModelId":%q,"IsActive":true,"BooleanFilter":"1 AND 2"}`, m.model), false)
+	wantREST(t, "unusable rule created active", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	rule := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"Name":"Kept","DeveloperName":"Kept","Territory2ModelId":%q}`, m.model))
+	member := f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, std.user, m.west))
+	// An archived model and everything in it can't be changed (D82-03).
 	if code, body = f.do("PATCH", "sobjects/Territory2Model/"+m.model, `{"State":"Archived"}`, false); code != 204 {
 		t.Fatal(code, body)
 	}
-	code, body = f.do("PATCH", "sobjects/Territory2/"+m.west, `{"Name":"Renamed"}`, false)
-	wantREST(t, "change in an archived model", code, body, 400, "INVALID_OPERATION")
+	for _, refused := range [][3]string{
+		{"PATCH", "sobjects/Territory2/" + m.west, `{"Name":"Renamed"}`},
+		{"DELETE", "sobjects/Territory2/" + m.california, ""},
+		{"PATCH", "sobjects/Territory2Model/" + m.model, `{"Name":"Renamed"}`},
+		{"POST", "sobjects/UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, f.user, m.west)},
+		{"DELETE", "sobjects/UserTerritory2Association/" + member, ""},
+		{"POST", "sobjects/ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, f.account, m.california)},
+		{"POST", "sobjects/ObjectTerritory2AssignmentRuleItem", fmt.Sprintf(`{"RuleId":%q,"Field":"Account.BillingState","Operation":"equals","Value":"CA","SortOrder":1}`, rule)},
+		{"POST", "sobjects/RuleTerritory2Association", fmt.Sprintf(`{"RuleId":%q,"Territory2Id":%q}`, rule, m.west)},
+		{"DELETE", "sobjects/ObjectTerritory2AssignmentRule/" + rule, ""},
+	} {
+		code, body = f.do(refused[0], refused[1], refused[2], false)
+		wantREST(t, "archived model: "+refused[0]+" "+refused[1], code, body, 400, "INVALID_OPERATION")
+	}
+	// Deleting the model takes its territories, groups and assignments along.
 	if code, body = f.do("DELETE", "sobjects/Territory2Model/"+m.model, "", false); code != 204 {
 		t.Fatal(code, body)
 	}

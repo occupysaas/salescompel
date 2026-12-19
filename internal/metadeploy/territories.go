@@ -404,6 +404,13 @@ func destructiveTerritory(ctx context.Context, s *Snapshot, c mdapi.Component) (
 	if errors.Is(err, pgx.ErrNoRows) {
 		return missingComponent(c)
 	}
+	if err == nil && (c.Type == "Territory2" || c.Type == "Territory2Rule") {
+		// D82-03: what belongs to an archived model can't be changed.
+		var archived bool
+		if archived, err = s.territoryExists(ctx, "select from sc_setup.territory2_models where tenant_id=$1 and lower(developer_name)=lower($2) and state='Archived'", model); err == nil && archived {
+			return failure(c, "The territory model "+model+" is archived and can't be changed.")
+		}
+	}
 	if err == nil && refuse != "" {
 		var blocked bool
 		if blocked, err = s.territoryExists(ctx, refuse, id); err == nil && blocked {

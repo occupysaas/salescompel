@@ -125,6 +125,8 @@ func (w setupWriter) territoryModel(op, id string, data map[string]any) (string,
 		next, _ := data["State"].(string)
 		var extra map[string]any
 		switch {
+		case state == metadata.TerritoryArchived:
+			return "", invalid("INVALID_OPERATION", "An archived territory model can't be changed.")
 		case next == "" || next == state:
 			next = state
 		case state == metadata.TerritoryPlanning && next == metadata.TerritoryActive:
@@ -199,8 +201,34 @@ func (w setupWriter) openModel(model string) error {
 	return nil
 }
 
+// openTerritory refuses a change to what belongs to a territory of an
+// archived model.
+func (w setupWriter) openTerritory(territory string) error {
+	model, err := w.text("territory2", "territory2_model_id", territory)
+	if err != nil {
+		return err
+	}
+	return w.openModel(model)
+}
+
+// openVia refuses a change to the row id of table whose column names a
+// territory (rule false) or a rule of an archived model.
+func (w setupWriter) openVia(table, column, id string, rule bool) error {
+	owner, err := w.text(table, column, id)
+	if err != nil {
+		return err
+	}
+	if rule {
+		return w.openRule(owner)
+	}
+	return w.openTerritory(owner)
+}
+
 func (w setupWriter) territory(op, id string, data map[string]any) (string, error) {
 	if op == "delete" {
+		if err := w.openTerritory(id); err != nil {
+			return "", err
+		}
 		if parent, err := w.exists("SELECT FROM sc_setup.territory2 WHERE tenant_id=$1 AND parent_territory2_id=$2", id); err != nil {
 			return "", err
 		} else if parent {
@@ -278,6 +306,11 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 }
 
 func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, error) {
+	if op != "create" {
+		if err := w.openVia("user_territory2_associations", "territory2_id", id, false); err != nil {
+			return "", err
+		}
+	}
 	switch op {
 	case "update":
 		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserTerritory2Association", id, data, nil)
@@ -295,6 +328,9 @@ func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, 
 	if err != nil {
 		return "", err
 	}
+	if err = w.openTerritory(territory); err != nil {
+		return "", err
+	}
 	if err = w.duplicate("SELECT id FROM sc_setup.user_territory2_associations WHERE tenant_id=$1 AND user_id=$2 AND territory2_id=$3", user, territory); err != nil {
 		return "", err
 	}
@@ -309,6 +345,9 @@ func (w setupWriter) userTerritory(op, id string, data map[string]any) (string, 
 // nothing is rebuilt.
 func (w setupWriter) objectTerritory(op, id string, data map[string]any) (string, error) {
 	if op == "delete" {
+		if err := w.openVia("object_territory2_associations", "territory2_id", id, false); err != nil {
+			return "", err
+		}
 		return id, removeRecord(w.ctx, w.db, w.p, "ObjectTerritory2Association", id)
 	}
 	raw, _ := data["ObjectId"].(string)
@@ -335,123 +374,11 @@ func (w setupWriter) objectTerritory(op, id string, data map[string]any) (string
 	if err != nil {
 		return "", err
 	}
+	if err = w.openTerritory(territory); err != nil {
+		return "", err
+	}
 	if err = w.duplicate("SELECT id FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=$2 AND territory2_id=$3", object, territory); err != nil {
 		return "", err
 	}
 	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2Association", data, "", nil)
-}
-
-func (w setupWriter) territoryRule(op, id string, data map[string]any) (string, error) {
-	if op == "delete" {
-		return id, removeRecord(w.ctx, w.db, w.p, "ObjectTerritory2AssignmentRule", id)
-	}
-	if v, ok := data["ObjectType"].(string); ok && v != "Account" {
-		return "", fieldProblem(integrityCode, "Territory assignment rules are supported for accounts only.", "ObjectType")
-	}
-	var model string
-	var err error
-	if op == "create" {
-		model, err = w.reference(data, "Territory2ModelId", "Territory2Model")
-	} else {
-		model, err = w.text("object_territory2_assignment_rules", "territory2_model_id", id)
-	}
-	if err == nil {
-		err = w.openModel(model)
-	}
-	if err == nil {
-		err = w.uniqueDeveloperName("object_territory2_assignment_rules", "territory2_model_id", model, id, data)
-	}
-	if err != nil {
-		return "", err
-	}
-	if op == "create" {
-		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2AssignmentRule", data, "", nil)
-	}
-	if err = updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2AssignmentRule", id, data, nil); err != nil {
-		return "", err
-	}
-	return id, w.usableRule(id)
-}
-
-// usableRule refuses a change that leaves an active rule the evaluation
-// can't build, so a rule that runs is always one that can (fail closed).
-func (w setupWriter) usableRule(rule string) error {
-	if active, err := w.text("object_territory2_assignment_rules", "is_active", rule); err != nil || active != "true" {
-		return err
-	}
-	rules, err := loadTerritoryRules(w.ctx, w.db, w.p.Tenant, rule)
-	if err != nil {
-		return err
-	}
-	if _, err = planTerritoryRules(w.p, rules); err != nil {
-		return invalid(integrityCode, "The territory assignment rule can't be evaluated: "+err.Error())
-	}
-	return nil
-}
-
-func (w setupWriter) territoryRuleItem(op, id string, data map[string]any) (string, error) {
-	var rule string
-	var err error
-	if op == "create" {
-		rule, err = w.reference(data, "RuleId", "ObjectTerritory2AssignmentRule")
-	} else {
-		rule, err = w.text("object_territory2_assignment_rule_items", "rule_id", id)
-	}
-	if err != nil {
-		return "", err
-	}
-	if op == "delete" {
-		if err = removeRecord(w.ctx, w.db, w.p, "ObjectTerritory2AssignmentRuleItem", id); err != nil {
-			return "", err
-		}
-		return id, w.usableRule(rule)
-	}
-	if order, ok := data["SortOrder"]; ok && order != nil {
-		if err = w.duplicate("SELECT id FROM sc_setup.object_territory2_assignment_rule_items WHERE tenant_id=$1 AND rule_id=$2 AND sort_order=$3 AND id<>$4", rule, order, id); err != nil {
-			return "", err
-		}
-	}
-	if op == "create" {
-		var count int
-		if err = w.db.QueryRow(w.ctx, "SELECT count(*) FROM sc_setup.object_territory2_assignment_rule_items WHERE tenant_id=$1 AND rule_id=$2", w.p.Tenant, rule).Scan(&count); err != nil {
-			return "", dbError(err)
-		}
-		if count >= maxTerritoryRuleItems {
-			return "", invalid("LIMIT_EXCEEDED", "A territory assignment rule can have up to 10 rule items.")
-		}
-		id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2AssignmentRuleItem", data, "", nil)
-	} else {
-		err = updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "ObjectTerritory2AssignmentRuleItem", id, data, nil)
-	}
-	if err != nil {
-		return "", err
-	}
-	return id, w.usableRule(rule)
-}
-
-func (w setupWriter) ruleTerritory(op, id string, data map[string]any) (string, error) {
-	switch op {
-	case "update":
-		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "RuleTerritory2Association", id, data, nil)
-	case "delete":
-		return id, removeRecord(w.ctx, w.db, w.p, "RuleTerritory2Association", id)
-	}
-	rule, err := w.reference(data, "RuleId", "ObjectTerritory2AssignmentRule")
-	if err != nil {
-		return "", err
-	}
-	territory, err := w.reference(data, "Territory2Id", "Territory2")
-	if err != nil {
-		return "", err
-	}
-	if same, err := w.exists(`SELECT FROM sc_setup.object_territory2_assignment_rules r JOIN sc_setup.territory2 t ON t.tenant_id=r.tenant_id AND t.territory2_model_id=r.territory2_model_id
-		WHERE r.tenant_id=$1 AND r.id=$2 AND t.id=$3`, rule, territory); err != nil {
-		return "", err
-	} else if !same {
-		return "", fieldProblem(integrityCode, "The rule and the territory must belong to the same territory model.", "Territory2Id")
-	}
-	if err = w.duplicate("SELECT id FROM sc_setup.rule_territory2_associations WHERE tenant_id=$1 AND rule_id=$2 AND territory2_id=$3", rule, territory); err != nil {
-		return "", err
-	}
-	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "RuleTerritory2Association", data, "", nil)
 }

@@ -142,7 +142,9 @@ export class TerritoryDetailState {
     this.busy = true; this.actionError = '';
     try {
       await call();
-      if (version === this.version) await this.load(this.id, true);
+      // Another territory was opened meanwhile: its page and its forms are not this action's.
+      if (version !== this.version) return false;
+      await this.load(this.id, true);
       return true;
     } catch (e) {
       if (version !== this.version) return false;

@@ -66,7 +66,7 @@ async function confirmed() {
       <h2>{{ t('setup.territories.hierarchy') }}</h2>
       <p class="choose">
         <label :for="`${id}-model`">{{ t('setup.territories.model') }}</label>
-        <select :id="`${id}-model`" :value="state.modelId" :disabled="state.loading" @change="state.select(($event.target as HTMLSelectElement).value)">
+        <select :id="`${id}-model`" :value="state.modelId" :disabled="state.loading || state.busy" @change="state.select(($event.target as HTMLSelectElement).value)">
           <option v-for="model in state.models" :key="model.id" :value="model.id">{{ model.name }} ({{ stateName(model.state) }})</option>
         </select>
       </p>

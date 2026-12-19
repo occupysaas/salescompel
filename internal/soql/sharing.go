@@ -142,6 +142,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if metadata.IsTerritoryObject(obj.Name) {
 		return s.territoryObject(alias, obj, depth)
 	}
+	if obj.Name == "Group" {
+		return s.territoryGroup(alias)
+	}
 	if metadata.IsSetupObject(obj.Name) || column(obj, "OwnerId") == "" {
 		return "" // setup objects keep Plan 33's rules; they have no owner
 	}
@@ -272,6 +275,17 @@ func (s *sharer) territoryObject(alias string, obj metadata.Object, depth int) s
 		return out
 	}
 	return "FALSE"
+}
+
+// territoryGroup hides the groups of territories outside the active model
+// from the users territoryObject limits, so a group's name doesn't show a
+// territory that Territory2 hides (D82-11). Other groups are unaffected.
+func (s *sharer) territoryGroup(alias string) string {
+	if sys := s.p.Perms.System(); sys.ManageUsers || sys.ViewAllData || sys.ModifyAllData {
+		return ""
+	}
+	return "(" + alias + ".territory2_id IS NULL OR EXISTS(SELECT 1 FROM sc_setup.territory2 at JOIN sc_setup.territory2_models am ON am.tenant_id=at.tenant_id AND am.id=at.territory2_model_id AND am.state='Active'" +
+		" WHERE at.tenant_id=" + alias + ".tenant_id AND at.id=" + alias + ".territory2_id))"
 }
 
 // parent admits alias when its parent row (column col of alias) is
