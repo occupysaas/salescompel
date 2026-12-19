@@ -3,6 +3,7 @@ package dryrun
 import (
 	"testing"
 
+	"salescompel/internal/mdapi"
 	"salescompel/internal/metadeploy"
 )
 
@@ -29,7 +30,10 @@ func TestEmailTemplateAndFolderRows(t *testing.T) {
 		{name: "folder Hidden", c: s("EmailFolder", "F", "<EmailFolder><accessType> Hidden </accessType><name>F</name></EmailFolder>"), class: Supported, sev: Warning, code: "email-folder-admins-only"},
 		{name: "folder Public", c: s("EmailFolder", "F", "<EmailFolder><accessType>Public</accessType><name>F</name></EmailFolder>"), class: Supported, sev: Info, code: "email-folder-supported"},
 		{name: "folder PublicInternal", c: s("EmailFolder", "F", "<EmailFolder><accessType>PublicInternal</accessType><name>F</name></EmailFolder>"), class: Supported, sev: Info, code: "email-folder-supported"},
-		{name: "folder without accessType", c: s("EmailFolder", "F", "<EmailFolder><name>F</name></EmailFolder>"), class: Supported, sev: Info, code: "email-folder-supported"},
+		// The deploy stores a folder without accessType as Hidden (D79-08).
+		{name: "folder without accessType", c: s("EmailFolder", "F", "<EmailFolder><name>F</name></EmailFolder>"), class: Supported, sev: Warning, code: "email-folder-admins-only"},
+		// A Lightning folder without accessType is stored as Hidden as well.
+		{name: "Lightning folder without accessType", c: s("EmailTemplateFolder", "F", "<EmailTemplateFolder><name>F</name></EmailTemplateFolder>"), class: Supported, sev: Warning, code: "email-folder-admins-only"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,15 +53,15 @@ func TestEmailTemplateAndFolderRows(t *testing.T) {
 // A template or folder whose -meta.xml could not be read has a nil node and
 // falls to the supported row.
 func TestEmailRowsNilNode(t *testing.T) {
-	for kind, want := range map[string]string{"EmailTemplate": "email-template-supported", "EmailFolder": "email-folder-supported"} {
+	for kind, want := range map[string]string{"EmailTemplate": "email-template-supported", "EmailFolder": "email-folder-supported", "EmailTemplateFolder": "email-folder-supported"} {
 		if r := match(kind, "F/T", nil); r.Code != want || r.Class != Supported || r.Severity != Info {
 			t.Errorf("%s: %+v", kind, r)
 		}
 	}
 }
 
-// EmailTemplate and EmailFolder are no longer presentation-stored; Letterhead
-// and EmailTemplateFolder are unchanged.
+// EmailTemplate and EmailFolder are no longer presentation-stored, and an
+// EmailTemplateFolder deploys as a folder; Letterhead is unchanged.
 func TestEmailTypesLeftPresentationStored(t *testing.T) {
 	for _, r := range rules {
 		if r.Code == "presentation-stored" && (r.Type == "EmailTemplate" || r.Type == "EmailFolder") {
@@ -67,7 +71,8 @@ func TestEmailTypesLeftPresentationStored(t *testing.T) {
 	if r := match("Letterhead", "L", nil); r.Code != "presentation-stored" {
 		t.Errorf("Letterhead: %+v", r)
 	}
-	if r := match("EmailTemplateFolder", "F", nil); r.Code != "type-not-reviewed" {
+	public := &mdapi.Node{Name: "EmailTemplateFolder", Children: []*mdapi.Node{{Name: "accessType", Text: "Public"}}}
+	if r := match("EmailTemplateFolder", "F", public); r.Code != "email-folder-supported" {
 		t.Errorf("EmailTemplateFolder: %+v", r)
 	}
 }

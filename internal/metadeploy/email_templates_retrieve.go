@@ -22,13 +22,13 @@ const destructivePreFile = "destructiveChangesPre.xml"
 const emailTemplateJoin = `sc_setup.email_templates t on t.tenant_id=c.tenant_id and lower((t.folder_name||'/'||t.developer_name) collate "C")=lower(c.full_name collate "C")`
 
 // emailListQuery is ListMetadata's property query ($1 tenant, $2 type) for
-// EmailTemplate and EmailFolder; ok is false for every other type.
+// EmailTemplate and both folder types; ok is false for every other type.
 func emailListQuery(kind string) (query string, ok bool) {
 	switch kind {
 	case "EmailTemplate":
 		return `select c.full_name,c.path,c.modified_by,c.modified_at from sc_setup.metadata_components c join ` + emailTemplateJoin + `
  where c.tenant_id=$1 and c.type=$2`, true
-	case "EmailFolder":
+	case "EmailFolder", "EmailTemplateFolder":
 		return `select c.full_name,c.path,c.modified_by,c.modified_at from sc_setup.metadata_components c where c.tenant_id=$1 and c.type=$2
  and exists(select from sc_setup.email_folders f where f.tenant_id=c.tenant_id and lower(f.developer_name collate "C")=lower(c.full_name collate "C"))`, true
 	}
@@ -77,12 +77,13 @@ func emailMetaFile(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePr
 }
 
 // destructiveEmail deletes an email template (F/T) or folder (F, under
-// EmailTemplate or EmailFolder). handled is false when no template or folder
-// row has the name, so the caller falls back to the stored component path
-// (which also removes a row left before Plan 79, D79-19) and its "No T named"
-// warning.
+// EmailTemplate, EmailFolder or EmailTemplateFolder). handled is false when
+// no template or folder row has the name, or when the folder is stored under
+// the other folder type than the one named, so the caller falls back to the
+// stored component path (which also removes a row left before Plan 79,
+// D79-19) and its "No T named" warning.
 func destructiveEmail(ctx context.Context, s *Snapshot, c mdapi.Component) (msgs []mdapi.DeployMessage, step *Step, handled bool) {
-	if c.Type == "EmailFolder" || !strings.Contains(c.FullName, "/") {
+	if c.Type != "EmailTemplate" || !strings.Contains(c.FullName, "/") {
 		return destructiveEmailFolder(ctx, s, c)
 	}
 	var id string
@@ -110,6 +111,13 @@ func destructiveEmailFolder(ctx context.Context, s *Snapshot, c mdapi.Component)
 	id, name, found, err := lookupEmailFolder(ctx, s.Tx, s.Tenant, c.FullName)
 	if err != nil || !found {
 		return failIf(c, err)
+	}
+	if c.Type != "EmailTemplate" {
+		// A folder type names only a folder stored under that type.
+		kind, err := storedFolderType(ctx, s.Tx, s.Tenant, name)
+		if err != nil || (kind != "" && kind != c.Type) {
+			return failIf(c, err)
+		}
 	}
 	named, err := destructiveTemplateNames(s, c.FileName)
 	if err != nil {
@@ -199,7 +207,7 @@ func removeEmailFolder(ctx context.Context, tx pgx.Tx, tenant, id string, templa
 		}
 	}
 	_, err := tx.Exec(ctx, `delete from sc_setup.metadata_components c using sc_setup.email_folders f
- where f.tenant_id=$1 and f.id=$2 and c.tenant_id=$1 and c.type='EmailFolder' and lower(c.full_name collate "C")=lower(f.developer_name collate "C")`, tenant, id)
+ where f.tenant_id=$1 and f.id=$2 and c.tenant_id=$1 and c.type in ('EmailFolder','EmailTemplateFolder') and lower(c.full_name collate "C")=lower(f.developer_name collate "C")`, tenant, id)
 	if err != nil {
 		return err
 	}

@@ -32,13 +32,13 @@ var apiVersionPattern = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
 // emailState is what validate knows of this deploy's email components, keyed
 // by asciiLower names as the tables' unique indexes compare them.
 type emailState struct {
-	folders   map[string]bool   // folders this deploy validated
+	folders   map[string]string // folder -> its type, folders this deploy validated
 	templates map[string]string // developer name -> folder, this deploy
 }
 
 func (s *Snapshot) emailState() *emailState {
 	if s.email == nil {
-		s.email = &emailState{folders: map[string]bool{}, templates: map[string]string{}}
+		s.email = &emailState{folders: map[string]string{}, templates: map[string]string{}}
 	}
 	return s.email
 }
@@ -60,13 +60,19 @@ func emailApplied(c mdapi.Component) mdapi.DeployMessage {
 	return m
 }
 
-// emailFolder validates an EmailFolder file. EmailTemplateFolder has no
-// applier: it stays stored only (D79-09).
-func emailFolder(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+// emailFolder validates a folder file, Classic (EmailFolder) or Lightning
+// (EmailTemplateFolder). Both register a folder row under the same access
+// rules (D79-08, D79-09), so a template inside either deploys. A name is one
+// folder: a folder of the other type with that name in any case, stored or
+// earlier in this deploy, refuses this one.
+func emailFolder(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
 	raw := s.Files[c.FileName]
-	f, _, err := emailtemplate.ParseFolder(raw)
+	f, root, err := emailtemplate.ParseFolder(raw)
 	if err != nil {
-		return failure(c, "Invalid EmailFolder: "+err.Error())
+		return failure(c, "Invalid "+c.Type+": "+err.Error())
+	}
+	if root != c.Type {
+		return failure(c, "Invalid "+c.Type+": root element is "+root)
 	}
 	if asciiLower(c.FullName) == unfiledFolder {
 		return failure(c, unfiledFolder+" is the public folder and can't be deployed.")
@@ -90,17 +96,33 @@ func emailFolder(_ context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.Dep
 	default:
 		return failure(c, "In field: publicFolderAccess - unknown value "+f.PublicFolderAccess)
 	}
-	s.emailState().folders[asciiLower(c.FullName)] = true
+	st := s.emailState()
+	kind, seen := st.folders[asciiLower(c.FullName)]
+	if !seen {
+		if kind, err = storedFolderType(ctx, s.Tx, s.Tenant, c.FullName); err != nil {
+			return failure(c, err.Error())
+		}
+	}
+	if kind != "" && kind != c.Type {
+		return failure(c, fmt.Sprintf("A folder named %s already exists as an %s.", c.FullName, kind))
+	}
+	st.folders[asciiLower(c.FullName)] = c.Type
 	return []mdapi.DeployMessage{emailApplied(c)}, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		stored, _, err := storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
 		if err != nil {
 			return false, false, err
 		}
 		changed, created, err := putEmailFolder(ctx, tx, s.Tenant, s.User, c.FullName, f.Name, access, f.PublicFolderAccess)
-		if err == nil && changed {
+		if err != nil {
+			return false, false, err
+		}
+		// A rename that changes only the case reaches the stored rows and
+		// the folder's templates.
+		settled, err := settleEmailFolderCase(ctx, tx, s.Tenant, s.User, c)
+		if err == nil && (changed || settled) {
 			err = bumpSetupRevision(ctx, tx, s.Tenant)
 		}
-		return stored || changed, created, err
+		return stored || changed || settled, created, err
 	}}
 }
 
@@ -122,7 +144,7 @@ func emailTemplate(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	st := s.emailState()
 	if asciiLower(folder) == unfiledFolder {
 		folder = unfiledFolder
-	} else if !st.folders[asciiLower(folder)] {
+	} else if st.folders[asciiLower(folder)] == "" {
 		var found bool
 		err := s.Tx.QueryRow(ctx, `select exists(select from sc_setup.email_folders where tenant_id=$1 and lower(developer_name collate "C")=lower($2::text collate "C"))`, s.Tenant, folder).Scan(&found)
 		if err != nil {
@@ -150,14 +172,15 @@ func emailTemplate(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	st.templates[key] = asciiLower(folder)
 	row := templateRow{folder: folder, name: name, meta: m, content: content}
 	return emailTemplateMessages(c, m), &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-		// The key (EmailTemplate, F/T) replaces a row an earlier deploy left
-		// holding the content file (D79-19).
-		stored, _, err := storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
+		changed, created, err := putEmailTemplate(ctx, tx, s.Tenant, s.User, row)
 		if err != nil {
 			return false, false, err
 		}
-		changed, created, err := putEmailTemplate(ctx, tx, s.Tenant, s.User, row)
-		if err == nil && changed {
+		// The stored -meta.xml bytes replace a row an earlier deploy left
+		// under the same name in any case, holding the content file
+		// (D79-19) or another case's bytes.
+		stored, err := storeEmailTemplate(ctx, tx, s.Tenant, s.User, c, raw, name)
+		if err == nil && (changed || stored) {
 			err = bumpSetupRevision(ctx, tx, s.Tenant)
 		}
 		return stored || changed, created, err

@@ -215,6 +215,21 @@ func TestTemplateNotFoundRefused(t *testing.T) {
 	f.wantNothing(t)
 }
 
+// TestTemplateCheckOrder pins D79-06's order: with no address input, the
+// recipient's address and D52-03's count come before the template and the
+// recipient are checked, so a missing recipient or a missing template with
+// a blank-email recipient both fail as "0 recipients".
+func TestTemplateCheckOrder(t *testing.T) {
+	f := newEmailFixture(t)
+	blank := f.created("Contact", `{"LastName":"Blank"}`)
+	tpl := insertTemplate(t, f.writeFixture, "text", "", true, "Hello", "Body", "")
+	for _, in := range []emailInput{templateInput(tpl, testID("003")), templateInput(testID("00X"), blank)} {
+		in.Log = true
+		wantAction(t, f.send(f.user, in), "EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR", "0 recipients")
+		f.wantNothing(t)
+	}
+}
+
 func TestTemplateVisualforceRefused(t *testing.T) {
 	f := newEmailFixture(t)
 	contact := f.created("Contact", `{"LastName":"Lee","Email":"pat@example.com"}`)

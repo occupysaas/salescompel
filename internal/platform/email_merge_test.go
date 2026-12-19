@@ -130,6 +130,41 @@ func TestMergeSources(t *testing.T) {
 	}
 }
 
+// TestMergeSameObjectRecipientFirst: with a recipient and a related record of
+// the same object, {!Contact.X} reads the recipient (D79-02).
+func TestMergeSameObjectRecipientFirst(t *testing.T) {
+	f := newMergeFixture(t)
+	a := mustCreate(t, f.writeFixture, f.user, "Contact", map[string]any{"LastName": "Recipient"})
+	b := mustCreate(t, f.writeFixture, f.user, "Contact", map[string]any{"LastName": "Related"})
+	tpl := f.template(t, "text", "Hi {!Contact.LastName}", "{!Contact.LastName}", "")
+	out, refused := f.merge(t, f.user, tpl, a, b)
+	if refused != nil || out.Text != "Recipient" || out.Subject != "Hi Recipient" {
+		t.Fatalf("recipient A, related B: %+v %+v", out, refused)
+	}
+	if got := f.mergeText(t, f.user, tpl, b, a); got != "Related" {
+		t.Fatalf("recipient B, related A: %q", got)
+	}
+}
+
+// TestMergeUserAlwaysSender: {!User.X} merges the sender, also when the
+// recipient or the related record is another user (D79-02).
+func TestMergeUserAlwaysSender(t *testing.T) {
+	f := newMergeFixture(t)
+	f.sqlAs(`UPDATE sc_setup.users SET first_name='Sender' WHERE tenant_id=$1 AND id=$2`, f.tenant, f.user)
+	f.sqlAs(`UPDATE sc_setup.users SET first_name='Other' WHERE tenant_id=$1 AND id=$2`, f.tenant, f.b)
+	if got := f.emailRow(t, "SELECT FirstName FROM User WHERE Id = '"+f.b+"'")["FirstName"]; got != "Other" {
+		t.Fatalf("the other user reads as %v", got)
+	}
+	contact := mustCreate(t, f.writeFixture, f.user, "Contact", map[string]any{"LastName": "Reader"})
+	tpl := f.template(t, "text", "From {!User.FirstName}", "{!User.FirstName}", "")
+	for name, ids := range map[string][2]string{"user as recipient": {f.b, ""}, "user as related record": {contact, f.b}} {
+		out, refused := f.merge(t, f.user, tpl, ids[0], ids[1])
+		if refused != nil || out.Text != "Sender" || out.Subject != "From Sender" {
+			t.Errorf("%s: %+v %+v", name, out, refused)
+		}
+	}
+}
+
 func TestMergeHiddenFieldBlank(t *testing.T) {
 	f := newMergeFixture(t)
 	contact := mustCreate(t, f.writeFixture, f.user, "Contact", map[string]any{"LastName": "Shown", "Phone": "555-0100", "OwnerId": f.b})

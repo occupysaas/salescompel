@@ -40,16 +40,23 @@ func emailTemplatePartial(_ string, n *mdapi.Node) bool {
 }
 
 // emailFolderAdminsOnly reports whether an EmailFolder's access type limits
-// its templates to users with View All Data or Modify All Data.
+// its templates to users with View All Data or Modify All Data. The deploy
+// stores a folder without accessType as Hidden (D79-08).
 func emailFolderAdminsOnly(_ string, n *mdapi.Node) bool {
-	return slices.Contains([]string{"Shared", "Hidden"}, trimmedValue(n, "accessType"))
+	if n == nil {
+		return false
+	}
+	return slices.Contains([]string{"", "Shared", "Hidden"}, trimmedValue(n, "accessType"))
 }
 
-// emailRules are the EmailTemplate and EmailFolder rows; first match wins.
+// emailRules are the EmailTemplate rows and the folder rows, which the deploy
+// applies alike to EmailFolder and EmailTemplateFolder; first match wins.
 var emailRules = []rule{
 	{Type: "EmailTemplate", When: emailTemplateNotSent, Class: StoredNotEnforced, Severity: Warning, Code: "email-template-not-sent"},
 	{Type: "EmailTemplate", When: emailTemplatePartial, Class: Supported, Severity: Warning, Code: "email-template-partial"},
 	{Type: "EmailTemplate", Class: Supported, Severity: Info, Code: "email-template-supported"},
 	{Type: "EmailFolder", When: emailFolderAdminsOnly, Class: Supported, Severity: Warning, Code: "email-folder-admins-only"},
 	{Type: "EmailFolder", Class: Supported, Severity: Info, Code: "email-folder-supported"},
+	{Type: "EmailTemplateFolder", When: emailFolderAdminsOnly, Class: Supported, Severity: Warning, Code: "email-folder-admins-only"},
+	{Type: "EmailTemplateFolder", Class: Supported, Severity: Info, Code: "email-folder-supported"},
 }

@@ -70,6 +70,7 @@ func init() {
 	RegisterApplier("Flow", validator(flowVersion))
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
 	RegisterApplier("EmailFolder", validator(emailFolder))
+	RegisterApplier("EmailTemplateFolder", validator(emailFolder))
 	RegisterApplier("EmailTemplate", validator(emailTemplate))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {

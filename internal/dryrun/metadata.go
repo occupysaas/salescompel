@@ -64,7 +64,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 	}
 	all := slices.Clone(r.Components)
 	for _, c := range code {
-		all = append(all, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+		all = append(all, codeChecked(c))
 	}
 	seen := map[string]bool{}
 	for _, c := range all {

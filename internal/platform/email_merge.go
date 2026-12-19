@@ -172,7 +172,11 @@ func (m *merger) record(id string) (*mergeSource, error) {
 		return nil, errMergeCrossReference
 	}
 	src := &mergeSource{object: object, id: n}
-	m.sources[strings.ToLower(object)] = src
+	if object != "User" {
+		// User always names the sender (D79-02), so a User recipient or
+		// related record never stands in for it.
+		m.sources[strings.ToLower(object)] = src
+	}
 	return src, nil
 }
 
@@ -193,12 +197,12 @@ func (m *merger) resolve(t emailtemplate.Token) (*mergeSource, string) {
 		return nil, ""
 	}
 	switch {
+	case o.Name == "User":
+		return m.source(o.Name, m.p.User), f.Name
 	case m.recipient != nil && o.Name == m.recipient.object:
 		return m.recipient, f.Name
 	case m.related != nil && o.Name == m.related.object:
 		return m.related, f.Name
-	case o.Name == "User":
-		return m.source(o.Name, m.p.User), f.Name
 	}
 	if src := m.parent(o.Name); src != nil {
 		return src, f.Name

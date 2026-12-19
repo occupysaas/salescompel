@@ -20,9 +20,10 @@ const (
 //   - email/<F>/<T>.<ext> with email/<F>/<T>.<ext>-meta.xml is one EmailTemplate
 //     F/T. FileName is the content file; Node is the parsed -meta.xml file.
 //     The content file is never parsed: a text template is not XML.
-//   - email/<F>-meta.xml and email/<F>.emailFolder-meta.xml are the folder F.
-//     The type is the root element (EmailFolder or EmailTemplateFolder) and
-//     FileName the path as deployed.
+//   - email/<F>-meta.xml, email/<F>.emailFolder-meta.xml and
+//     email/<F>.emailTemplateFolder-meta.xml are the folder F. The type is
+//     the root element (EmailFolder or EmailTemplateFolder) and FileName the
+//     path as deployed; a failure on the file takes the type its name gives.
 //
 // Half a pair, a template outside a folder and a nested folder are a failure
 // message on the file present. names is the sorted list of every file in a;
@@ -63,9 +64,15 @@ func splitEmail(a *Archive, names []string, perFile int, remaining *int) (out []
 		rel := strings.TrimPrefix(file, emailDir+"/")
 		if !strings.Contains(rel, "/") && strings.HasSuffix(rel, "-meta.xml") {
 			full := strings.TrimSuffix(rel, "-meta.xml")
+			// A failure names the type the file name gives, so a manifest
+			// that lists the folder under that type reports it.
+			kind := "EmailFolder"
+			if strings.HasSuffix(full, ".emailTemplateFolder") {
+				kind = "EmailTemplateFolder"
+			}
 			full = strings.TrimSuffix(full, ".emailFolder")
 			full = strings.TrimSuffix(full, ".emailTemplateFolder")
-			n, msg, stop := emailParse(file, full, "EmailFolder", a.Files[file], perFile, remaining)
+			n, msg, stop := emailParse(file, full, kind, a.Files[file], perFile, remaining)
 			if stop != nil {
 				return nil, nil, stop
 			}
@@ -73,7 +80,7 @@ func splitEmail(a *Archive, names []string, perFile int, remaining *int) (out []
 			case msg != nil:
 				msgs = append(msgs, *msg)
 			case n.Name != "EmailFolder" && n.Name != "EmailTemplateFolder":
-				msgs = append(msgs, emailProblem(file, full, "EmailFolder", emailFolderRoot))
+				msgs = append(msgs, emailProblem(file, full, kind, emailFolderRoot))
 			default:
 				out = append(out, Component{Type: n.Name, FullName: full, FileName: file, Node: n})
 			}

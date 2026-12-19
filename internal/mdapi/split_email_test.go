@@ -71,3 +71,35 @@ func TestSplitEmailPairs(t *testing.T) {
 		}
 	}
 }
+
+// TestSplitEmailTemplateFolderFailureType: a folder file named
+// <F>.emailTemplateFolder-meta.xml splits as an EmailTemplateFolder, and a
+// failure on it carries that type, so a manifest that lists the folder under
+// EmailTemplateFolder reports the failure.
+func TestSplitEmailTemplateFolderFailureType(t *testing.T) {
+	a := &Archive{Files: map[string][]byte{
+		"email/Promo.emailTemplateFolder-meta.xml":  []byte(`<EmailTemplateFolder xmlns="http://soap.sforce.com/2006/04/metadata"><name>Promo</name></EmailTemplateFolder>`),
+		"email/Broken.emailTemplateFolder-meta.xml": []byte(`<EmailTemplateFolder><name>x</EmailTemplateFolder>`),
+		"email/Wrong.emailTemplateFolder-meta.xml":  []byte(`<EmailTemplate><name>x</name></EmailTemplate>`),
+		"email/Classic.emailFolder-meta.xml":        []byte(`<EmailTemplate><name>x</name></EmailTemplate>`),
+	}}
+	cs, ms := Split(a)
+	if len(cs) != 1 || cs[0].Type != "EmailTemplateFolder" || cs[0].FullName != "Promo" || cs[0].FileName != "email/Promo.emailTemplateFolder-meta.xml" {
+		t.Fatalf("components %+v", cs)
+	}
+	type want struct{ kind, full, problem string }
+	wantMessages := map[string]want{
+		"email/Broken.emailTemplateFolder-meta.xml": {"EmailTemplateFolder", "Broken", "Error parsing file: "},
+		"email/Wrong.emailTemplateFolder-meta.xml":  {"EmailTemplateFolder", "Wrong", emailFolderRoot},
+		"email/Classic.emailFolder-meta.xml":        {"EmailFolder", "Classic", emailFolderRoot},
+	}
+	if len(ms) != len(wantMessages) {
+		t.Fatalf("messages %+v", ms)
+	}
+	for _, m := range ms {
+		w, ok := wantMessages[m.FileName]
+		if !ok || m.ComponentType != w.kind || m.FullName != w.full || m.ProblemType != "Error" || !strings.HasPrefix(m.Problem, w.problem) {
+			t.Fatalf("message %+v, want %+v", m, w)
+		}
+	}
+}
