@@ -44,9 +44,9 @@ report names every blocker for your data and metadata.
   [32](compat/plan-32-bulk-api.md)).
 - **Single sign-on.** SAML and OpenID Connect sign-in (G36-14,
   [record](compat/plan-36-application-shell.md)).
-- **Email beyond single messages.** Templates, attachments, mass email and
-  bounce or open tracking (G52-01, G52-03, G52-09,
-  [record](compat/plan-52-activity-email.md)).
+- **Email beyond single messages.** Mass and list email, and bounce or open
+  tracking (G52-03, G52-09, [record](compat/plan-52-activity-email.md);
+  [Plan 80](paths/plan-80-email-deliverability.md)).
 
 ## Gaps you're likely to hit
 
@@ -114,6 +114,13 @@ report names every blocker for your data and metadata.
 - Sign-in and API throttles are kept per server process, so several server
   processes multiply the limits (G48-03,
   [record](compat/plan-48-security-review.md)).
+- Email template folders aren't shared: a template in a `Shared` or
+  `Hidden` folder is visible only to administrators with View All Data or
+  Modify All Data (G79-05).
+- A file attached to a logged email is linked to it only when the sender
+  owns the file (G79-11). The link gives no access: a user who reads the
+  email sees the file only if they can read it some other way (G79-12,
+  [record](compat/plan-79-email-templates.md)).
 
 ### Sales app
 
@@ -127,7 +134,9 @@ report names every blocker for your data and metadata.
 - Opportunity stages are a fixed list, and the forecast category follows
   the stage (G38-01, G38-05, [record](compat/plan-38-opportunities.md)).
 - Files and notes can't be uploaded or edited in the app; it lists them
-  read-only (G45-06, [record](compat/plan-45-data-load.md)).
+  read-only (G45-06, [record](compat/plan-45-data-load.md)). The one
+  exception is the email dialog, which uploads attachments of up to about
+  750 KB each (G79-14, [record](compat/plan-79-email-templates.md)).
 - Quotes have no PDF and can't be emailed (G53-02, G53-03,
   [record](compat/plan-53-quotes.md)).
 - The language you pick is kept in your browser, not on your user record
@@ -162,6 +171,11 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (G62-02, G62-03, [record](compat/plan-62-validation-rules.md)).
 - Metadata API deploys and saves on the Validation Rules Setup page need the
   metadata worker running ([Deployment](deployment.md#metadata-worker)).
+- Email templates arrive only through Metadata API deploys. `EmailTemplate`
+  is read-only through REST, Composite, Collections and Bulk, and the app
+  has no template editor. Templates deployed before Plan 79 must be
+  deployed again (G79-06, G79-17,
+  [record](compat/plan-79-email-templates.md)).
 - Flows deploy and retrieve with numbered versions. An active autolaunched
   flow runs through the actions API: `GET /actions/custom/flow` lists the
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
@@ -257,10 +271,18 @@ restrictions are the exception, and the first item below.
 - **File and email flags:** `Attachment.IsPrivate` (G45-21), sharing types
   on file links beyond the stored value (G45-09), and `EmailMessage`
   `IsBounced` and `IsOpened` (G52-03).
+- **Email templates:** Lightning and Visualforce templates are stored and
+  returned on retrieve but never sent. Letterheads aren't applied and
+  template attachments aren't sent. Folder sharing (`sharedTo`) isn't
+  applied, so a template in a `Shared` or `Hidden` folder is visible to
+  administrators only (G79-01 to G79-05,
+  [`email-template-not-sent`](migration/dry-run-codes.md#email-template-not-sent),
+  [`email-template-partial`](migration/dry-run-codes.md#email-template-partial),
+  [`email-folder-admins-only`](migration/dry-run-codes.md#email-folder-admins-only)).
 - **Locale formatting:** a user's locale is stored, but the app doesn't
   format numbers and dates by it (G33-07).
 - **Presentation, configuration and settings:** imported list views,
-  layouts, tabs, apps, reports, dashboards, email templates, labels,
+  layouts, tabs, apps, reports, dashboards, letterheads, labels,
   translations, value sets, quick actions, paths, record types, queues and
   `*Settings` files
   ([`presentation-stored`](migration/dry-run-codes.md#presentation-stored),
@@ -331,6 +353,14 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [account hierarchy](compat/plan-57-account-hierarchy.md),
   [recently viewed](compat/plan-58-recently-viewed.md),
   [translations](compat/plan-55-translations.md)).
+- **Email templates and attachments:** Classic text, HTML and custom HTML
+  templates with `{!Object.Field}` merge fields, in `emailSimple` and in
+  the app's email dialog on Contact and Lead pages, and attachments of
+  files the sender can read, up to 10 files and 25 MB. A merge shows only
+  what the sender can read: a field hidden from the sender merges blank,
+  and a recipient the sender can't read refuses the send. A template in a
+  `Shared` or `Hidden` folder is visible to administrators only
+  ([record](compat/plan-79-email-templates.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see

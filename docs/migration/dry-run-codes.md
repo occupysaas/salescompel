@@ -322,7 +322,7 @@ The metadata holds a text, HTML or custom email template.
 
 ## email-folder-admins-only
 
-The metadata holds an email folder whose access type is Shared or Hidden.
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is Shared or Hidden, or that names none.
 
 **After a load:** The folder deploys. Its templates are readable only by users with View All Data or Modify All Data, because who the folder is shared with is stored, not enforced, and access fails closed. This is a warning; the item is supported.
 
@@ -330,7 +330,7 @@ The metadata holds an email folder whose access type is Shared or Hidden.
 
 ## email-folder-supported
 
-The metadata holds an email folder whose access type is public, or that names none.
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is public.
 
 **After a load:** The folder deploys, and every API-enabled user can read its templates. This is info; the item is supported.
 
