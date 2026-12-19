@@ -80,6 +80,25 @@ func TestTerritoryAccess(t *testing.T) {
 	if got := visible(rep, "Opportunity") + "|" + visible(rep, "Contact") + "|" + visible(manager, "Opportunity"); got != "Deal|Person|Deal" {
 		t.Fatalf("children: %q", got)
 	}
+	// D82-11: a user without setup rights reads the active model only, and
+	// an assignment only when they can read its account.
+	count := func(u readFixture, q string) int {
+		code, body := u.query(q)
+		if code != 200 {
+			t.Fatal(code, body)
+		}
+		return len(body.(map[string]any)["records"].([]any))
+	}
+	planning := f.created("Territory2Model", `{"Name":"Draft","DeveloperName":"Draft"}`)
+	f.created("Territory2", fmt.Sprintf(`{"Name":"Secret","DeveloperName":"Secret","Territory2ModelId":%q,"Territory2TypeId":%q}`, planning, m.kind))
+	if got := []int{count(outsider, "SELECT Id FROM Territory2Model"), count(outsider, "SELECT Id FROM Territory2"), count(outsider, "SELECT Id FROM UserTerritory2Association"),
+		count(outsider, "SELECT Id FROM ObjectTerritory2Association"), count(rep, "SELECT Id FROM ObjectTerritory2Association"), count(f.readFixture, "SELECT Id FROM Territory2")}; fmt.Sprint(got) != "[1 2 2 0 1 3]" {
+		t.Fatalf("territory object rows: %v", got)
+	}
+	if code, body := outsider.do("GET", "sobjects/Territory2Model/"+planning, "", false); code != 404 {
+		t.Fatal(code, body)
+	}
+
 	// The child territory gives Edit; the parent's users keep the child
 	// territory's level on its accounts and Read on their own.
 	if code, body := rep.do("PATCH", "sobjects/Account/"+inCalifornia, `{"Description":"mine"}`, false); code != 204 {
@@ -181,5 +200,94 @@ func TestTerritoryObjectRules(t *testing.T) {
 	}
 	if n := f.setupCount("SELECT (SELECT count(*) FROM sc_setup.territory2 WHERE tenant_id=$1 AND territory2_model_id=$2)+(SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1 AND type='Territory' AND territory2_id<>$3)", m.model, elsewhere); n != 0 {
 		t.Fatalf("left behind: %d", n)
+	}
+}
+
+// D82-08 to D82-10: active rules place an account when it is saved and every
+// account on demand; assignments made by hand are left alone.
+func TestTerritoryAssignmentRules(t *testing.T) {
+	f := newWriteFixture(t)
+	setOWD(t, f, "Account", "None")
+	m := newTerritoryModel(t, f)
+	rep := f.newUser("t82-rule-rep", "Standard User")
+	f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, rep.user, m.california))
+	f.created("Account", `{"Name":"T82 Early","BillingState":"CA","Industry":"Banking"}`)
+	byHand := f.created("Account", `{"Name":"T82 By hand","BillingState":"NV"}`)
+	f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, byHand, m.california))
+	rule := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":"California banks","DeveloperName":"CA_Banks","Territory2ModelId":%q,"BooleanFilter":"1 AND (2 OR 3)"}`, m.model))
+	for i, item := range []string{`"Field":"BillingState","Operation":"equals","Value":"CA"`, `"Field":"Industry","Operation":"equals","Value":"Banking"`, `"Field":"Account.Name","Operation":"startsWith","Value":"T82 Bank"`} {
+		f.created("ObjectTerritory2AssignmentRuleItem", fmt.Sprintf(`{"RuleId":%q,"SortOrder":%d,%s}`, rule, i+1, item))
+	}
+	f.created("RuleTerritory2Association", fmt.Sprintf(`{"RuleId":%q,"Territory2Id":%q}`, rule, m.california))
+	// A rule that can't be evaluated can't be turned on.
+	bad := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":"Bad","DeveloperName":"Bad","Territory2ModelId":%q}`, m.model))
+	f.created("ObjectTerritory2AssignmentRuleItem", fmt.Sprintf(`{"RuleId":%q,"SortOrder":1,"Field":"NoSuchField__c","Operation":"equals","Value":"x"}`, bad))
+	code, body := f.do("PATCH", "sobjects/ObjectTerritory2AssignmentRule/"+bad, `{"IsActive":true}`, false)
+	wantREST(t, "unusable rule", code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
+	if code, body = f.do("PATCH", "sobjects/ObjectTerritory2AssignmentRule/"+rule, `{"IsActive":true}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	code, body = f.do("POST", "candidate/territories/runRules", "", false)
+	wantREST(t, "run without an active model", code, body, 400, "INVALID_OPERATION")
+	m.activate(t, f)
+	assigned := func() string {
+		var out *string
+		if e := f.s.pool.QueryRow(t.Context(), `SELECT string_agg(substr(a.name,5)||':'||replace(o.association_cause,'Territory2',''),',' ORDER BY a.name)
+			FROM sc_setup.object_territory2_associations o JOIN public.accounts a ON a.tenant_id=o.tenant_id AND a.id=o.object_id
+			WHERE o.tenant_id=$1 AND o.territory2_id=$2`, f.tenant, m.california).Scan(&out); e != nil {
+			t.Fatal(e)
+		}
+		if out == nil {
+			return ""
+		}
+		return *out
+	}
+	if got := assigned(); got != "By hand:Manual" {
+		t.Fatalf("before any run: %q", got)
+	}
+	// On save.
+	bank := f.created("Account", `{"Name":"T82 Bank of Somewhere","BillingState":"CA"}`)
+	moving := f.created("Account", `{"Name":"T82 Moving","BillingState":"CA","Industry":"Banking"}`)
+	f.created("Account", `{"Name":"T82 Texas","BillingState":"TX","Industry":"Banking"}`)
+	if got := assigned(); got != "Bank of Somewhere:AssignmentRule,By hand:Manual,Moving:AssignmentRule" {
+		t.Fatalf("after saves: %q", got)
+	}
+	if got := visible(rep, "Account"); got != "Bank of Somewhere,By hand,Moving" {
+		t.Fatalf("rep sees %q", got)
+	}
+	if code, body = f.do("PATCH", "sobjects/Account/"+moving, `{"BillingState":"TX"}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	if got := assigned(); got != "Bank of Somewhere:AssignmentRule,By hand:Manual" {
+		t.Fatalf("after the move: %q", got)
+	}
+	// On demand: the account from before the rule is placed.
+	code, body = f.do("POST", "candidate/territories/runRules", "", false)
+	if code != 200 || body.(map[string]any)["accounts"].(float64) < 5 {
+		t.Fatal(code, body)
+	}
+	if got := assigned(); got != "Bank of Somewhere:AssignmentRule,By hand:Manual,Early:AssignmentRule" {
+		t.Fatalf("after the run: %q", got)
+	}
+	_, model := f.query("SELECT LastRunRulesEndDate FROM Territory2Model WHERE Id = '" + m.model + "'")
+	if model.(map[string]any)["records"].([]any)[0].(map[string]any)["LastRunRulesEndDate"] == nil {
+		t.Fatal(model)
+	}
+	std := f.newUser("t82-rule-std", "Standard User")
+	code, body = std.do("POST", "candidate/territories/runRules", "", false)
+	wantREST(t, "standard user runs rules", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	// An inherited rule also places accounts in the territories below.
+	if code, body = f.do("DELETE", "sobjects/Account/"+bank, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	wide := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":"Nevada","DeveloperName":"Nevada","Territory2ModelId":%q,"IsActive":false}`, m.model))
+	f.created("ObjectTerritory2AssignmentRuleItem", fmt.Sprintf(`{"RuleId":%q,"SortOrder":1,"Field":"BillingState","Operation":"equals","Value":"NV"}`, wide))
+	f.created("RuleTerritory2Association", fmt.Sprintf(`{"RuleId":%q,"Territory2Id":%q,"IsInherited":true}`, wide, m.west))
+	if code, body = f.do("PATCH", "sobjects/ObjectTerritory2AssignmentRule/"+wide, `{"IsActive":true}`, false); code != 204 {
+		t.Fatal(code, body)
+	}
+	nevada := f.created("Account", `{"Name":"T82 Reno","BillingState":"NV"}`)
+	if n := f.setupCount("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=$2 AND association_cause='Territory2AssignmentRule'", nevada); n != 2 {
+		t.Fatalf("inherited rule placed the account in %d territories", n)
 	}
 }
