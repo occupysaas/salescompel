@@ -20,10 +20,17 @@ export interface ScreenRun {
 }
 export interface FieldError { field: string; code: string; message: string }
 export interface LookupRecord { id: string; name: string }
+export interface MenuFlow { name: string; label: string; description: string }
+export interface PausedRun {
+  id: string; revision: number; flowName: string; flowLabel: string; reason: string; recordId: string;
+  updatedAt: string; expiresAt: string;
+}
 const base = 'candidate/screenFlows';
 const saved = (id: string) => base + '/-/runs/' + encodeURIComponent(id);
 export type Step = 'next' | 'previous' | 'pause' | 'resume';
 export const screenFlowsApi = {
+  menu: async () => (await api<{ flows: MenuFlow[] }>(base)).flows,
+  paused: async () => (await api<{ runs: PausedRun[] }>(base + '/-/runs?status=paused')).runs,
   start: (name: string, requestId: string, inputs: Record<string, unknown>) =>
     api<ScreenRun>(base + '/' + encodeURIComponent(name) + '/runs', 'POST', { requestId, inputs }),
   open: (id: string) => api<ScreenRun>(saved(id)),

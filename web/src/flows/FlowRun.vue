@@ -13,6 +13,7 @@ import LeaveDialog from '../records/LeaveDialog.vue';
 import PauseDialog from './PauseDialog.vue';
 import RichText from './RichText.vue';
 import ScreenField from './ScreenField.vue';
+import { currentPausedFlows } from './paused-flows-state.ts';
 import { blurCode, newRequestId, ScreenRunState } from './screen-run-state.ts';
 import type { FieldError, FieldView, ScreenRun } from './screen-flows-api.ts';
 defineProps<{ name?: string; id?: string }>();
@@ -64,6 +65,7 @@ async function action(fn: () => Promise<void>, finishing = false) {
   local.value = Object.create(null);
   await fn();
   const run = state.value.run;
+  if (previous?.status === 'running' && run?.status === 'paused') void currentPausedFlows()?.load(true);
   const under = layers.value;
   const hasPage = under && (under.detail || under.page !== '/' || router.options.history.state.back === '/');
   if (finishing && run?.status === 'finished' && (run.recordId || hasPage)) {
@@ -93,7 +95,12 @@ watch(() => route.fullPath, async () => {
   } else {
     const original = router.options.history.state.flowStartPath;
     startPath.value = typeof original === 'string' && original.startsWith('/flow/') ? original : '';
-    await action(() => state.value.open(String(route.params.id)));
+    const id = String(route.params.id);
+    const opening = currentPausedFlows()?.takeOpening(id);
+    await action(async () => {
+      if (opening) state.value = opening;
+      else await state.value.open(id);
+    });
   }
 }, { immediate: true });
 async function retry() {
