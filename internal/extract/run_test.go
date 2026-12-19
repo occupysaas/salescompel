@@ -166,7 +166,26 @@ func TestRunTokenExpiresMidway(t *testing.T) {
 	o.failDescribeAt = 3
 	opts := runOpts(t.TempDir())
 	_, err := Run(context.Background(), o.client(t), opts)
-	if !errors.Is(err, ErrUnauthorized) {
+	var kept *InterruptedError
+	if !errors.Is(err, ErrUnauthorized) || !errors.As(err, &kept) || kept.Partial != opts.Out+".partial" {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(opts.Out); !os.IsNotExist(err) {
+		t.Errorf("%s exists: %v", opts.Out, err)
+	}
+	// The two objects that finished are kept for --resume.
+	if _, err := os.Stat(filepath.Join(kept.Partial, stateFile)); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRunFailsBeforeAnyObject(t *testing.T) {
+	o := newOrg(t)
+	o.failDescribeAt = 1
+	opts := runOpts(t.TempDir())
+	_, err := Run(context.Background(), o.client(t), opts)
+	var kept *InterruptedError
+	if !errors.Is(err, ErrUnauthorized) || errors.As(err, &kept) {
 		t.Fatalf("err = %v", err)
 	}
 	for _, p := range []string{opts.Out, opts.Out + ".partial"} {
@@ -199,9 +218,6 @@ func TestRunKeepsOldOutOnFailure(t *testing.T) {
 	}
 	if b, err := os.ReadFile(marker); err != nil || string(b) != "old" {
 		t.Fatalf("marker: %q %v", b, err)
-	}
-	if _, err := os.Stat(opts.Out + ".partial"); !os.IsNotExist(err) {
-		t.Fatalf("partial left: %v", err)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -67,6 +68,26 @@ type Client struct {
 	token   string
 	version string
 	hc      *http.Client
+	// skew is the source's clock minus this machine's, in nanoseconds, from
+	// the Date header of the latest answer; haveSkew says one was read.
+	skew     atomic.Int64
+	haveSkew atomic.Bool
+}
+
+// clockTolerance is the clock difference SourceTime ignores. Bundle times
+// are cut to the minute and a delta reads 15 minutes back, so less than a
+// minute changes nothing; it also keeps a slow answer from looking like a
+// clock that is off.
+const clockTolerance = time.Minute
+
+// SourceTime converts a time read from this machine's clock to the source's
+// clock, when the two differ by clockTolerance or more.
+func (c *Client) SourceTime(local time.Time) time.Time {
+	skew := time.Duration(c.skew.Load())
+	if !c.haveSkew.Load() || (skew > -clockTolerance && skew < clockTolerance) {
+		return local
+	}
+	return local.Add(skew)
 }
 
 // NewClient validates instanceURL (https, or http on 127.0.0.1 / localhost)
@@ -211,6 +232,10 @@ func (c *Client) do(ctx context.Context, op string, mk func() (*http.Request, er
 			continue
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			if d, err := http.ParseTime(resp.Header.Get("Date")); err == nil {
+				c.skew.Store(int64(time.Until(d)))
+				c.haveSkew.Store(true)
+			}
 			if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 				zr, err := gzip.NewReader(resp.Body)
 				if err != nil {

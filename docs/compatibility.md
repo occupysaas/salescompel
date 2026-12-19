@@ -246,10 +246,14 @@ See the [record](compat/plan-43-reports-dashboards.md).
 
 - Formula values and fields without a column are dropped on import (see
   above).
-- Connected extraction reads data through REST only, can't name fields and
-  rows hidden from the extracting user, and starts again from the
-  beginning after a failure (G47-12 to G47-14,
+- Connected extraction reads data through REST only and can't name fields
+  and rows hidden from the extracting user (G47-12, G47-13,
   [record](compat/plan-47-connected-extraction.md)).
+- A delta extraction lists deletions only as far back as the source does
+  (about 15 days in Salesforce) and says which objects that leaves
+  incomplete; a resumed extraction reads the object it was cut off in
+  again; a delta can't be loaded yet (G83-03, G83-06, G83-08,
+  [record](compat/plan-83-delta-extraction.md)).
 - An export leaves out the recycle bin and earlier load runs. Reconcile
   compares records and files, not permissions, sharing or reports (G46-02
   to G46-04, [record](compat/plan-46-reconciliation-export.md)).

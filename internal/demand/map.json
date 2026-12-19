@@ -51,6 +51,8 @@
     "flow-stored", "automation-stored", "assignment-users-missing", "assignment-email-not-sent", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
     "value-rejected", "validation-rule-rejects-rows", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
     "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
-    "id-column-missing", "package-column"
+    "id-column-missing", "package-column",
+    "delta-bundle", "delta-object", "delta-object-full", "delta-deletions-incomplete", "delta-deletions-unlisted",
+    "delta-base-not-given", "delta-base-mismatch", "delta-base-is-delta", "delta-base-gap", "delta-columns-changed"
   ]
 }

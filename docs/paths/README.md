@@ -18,6 +18,13 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
+Plan 83 (delta extraction, track D) is implemented on branch
+`plan-83-delta-extraction` and awaits review. `extract --since` writes a
+delta bundle with the changed and deleted records, `--resume` continues an
+interrupted run, and the dry run reports a delta against its base. Plan 84
+([#146](https://github.com/occupysaas/salescompel/issues/146)) needs it to
+merge. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
+
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
 ([#162](https://github.com/occupysaas/salescompel/pull/162), closing
 [#124](https://github.com/occupysaas/salescompel/issues/124)).
