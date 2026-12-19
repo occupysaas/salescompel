@@ -597,6 +597,7 @@
   "setup.flowFailures.source.api": "API-Aufruf",
   "setup.flowFailures.source.before-save": "Vor dem Speichern eines Datensatzes",
   "setup.flowFailures.source.after-save": "Nach dem Speichern eines Datensatzes",
+  "setup.flowFailures.source.before-delete": "Bevor ein Datensatz gelöscht wird",
   "setup.flowFailures.source.scheduled-path": "Geplanter Pfad",
   "setup.flowFailures.source.schedule": "Zeitplan",
   "setup.flowFailures.source.email-delivery": "E-Mail-Zustellung",
