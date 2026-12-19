@@ -1,0 +1,19 @@
+{
+ "variant": "updformula_text_on_number",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowFieldUpdate",
+   "fullName": "Opportunity.P73_Uf",
+   "problemType": "Error",
+   "problem": "Formula result is data type (Text), incompatible with expected data type (Currency)."
+  },
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 Uf",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Uf found"
+  }
+ ]
+}

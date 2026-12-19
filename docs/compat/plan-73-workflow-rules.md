@@ -35,6 +35,10 @@ All read 2026-12-18.
 | 1b | `ISCHANGED`, `PRIORVALUE` or `ISNEW` with `onCreateOnly` or `onCreateOrTriggeringUpdate` (`ISNEW` and `PRIORVALUE` tried with the second only) | "Function ISNEW may not be used in this type of formula" |
 | 1c | `ISCHANGED` with `onAllChanges` | accepted |
 | 1d | a reference to a missing action | "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Nope found" |
+| 1t | `ISNEW`, `ISCHANGED` or `PRIORVALUE` in a field update's formula, whatever the rule's trigger type | accepted |
+| 1u | a field update whose formula gives text for a currency | "Formula result is data type (Text), incompatible with expected data type (Currency)." |
+| 1v | a text field as a task's `offsetFromField` | "Invalid offsetFromField, 'Opportunity.NextStep'" |
+| 1w | a checkbox criterion `True`, `true`, `1` or `0` | accepted |
 | 1s | a rule naming an action deployed earlier and not in the file | accepted; in another case (`p73_next`) it is refused as in 1d |
 | 1e | an update of `ExpectedRevenue` | "Invalid target field for field update." |
 | 1f | neither criteria nor formula | "Criteria or formula required on workflow rule" |
@@ -115,8 +119,9 @@ running user of a delayed action (the org has one usable user).
   to 1g, 1i, 1l and 1n at deploy. An active rule with no action (1h) is
   `no-runnable-action` and stays inactive, since it would do nothing. An offset
   over 999 stays refused at activation, as W5 says; 1k was inactive.
-- **D73-02a (changes D73-02).** `ISNEW` needs `onAllChanges`, like
-  `ISCHANGED`. Blanks follow 2d, which Plan 76's filters don't. Date criteria
+- **D73-02a (changes D73-02).** In a rule's own formula,
+  `ISNEW` needs `onAllChanges`, like `ISCHANGED`; a field update's formula may
+  always use them (1t). Blanks follow 2d, which Plan 76's filters don't. Date criteria
   take the US form with or without a time, and relative date words.
 - **D73-03a (changes D73-03).** Two rules: the rule created last stands. One
   rule: the last action name stands (3d, 3e). A refused value fails the save

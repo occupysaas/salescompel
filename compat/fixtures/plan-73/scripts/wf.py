@@ -47,6 +47,9 @@ V = {
  **{f"dtcrit_{n}": [NEXT, rule("P73 A", when=crit("Opportunity.P70When__c", "lessThan", v), actions=FU("P73_Next"))] for n, v in (("space", "1/1/2030 12:00 AM"), ("nnbsp", "1/1/2030, 12:00\u202fAM"))},
  "stored_action": [rule("P73 Stored", when=NAME("P73"), actions=FU("P73_Next"), active=False)],
  "stored_action_case": [rule("P73 Stored", when=NAME("P73"), actions=FU("p73_next"), active=False)],
+ **{f"updformula_{k}_{t}": [upd("P73_Uf", "Amount", "Formula", formula=x), rule("P73 Uf", t, NAME("P73"), FU("P73_Uf"), active=False)] for t in ("onCreateOnly", "onCreateOrTriggeringUpdate") for k, x in (("prior", "PRIORVALUE(Amount)"), ("changed", "IF(ISCHANGED(Amount), 1, 2)"), ("isnew", "IF(ISNEW(), 1, 2)"))},
+ "updformula_text_on_number": [upd("P73_Uf", "Amount", "Formula", formula="Name"), rule("P73 Uf", when=NAME("P73"), actions=FU("P73_Uf"), active=False)],
+ "task_bad_offset": ["<tasks><fullName>P73_Tb</fullName><assignedToType>owner</assignedToType><dueDateOffset>1</dueDateOffset><notifyAssignee>false</notifyAssignee><offsetFromField>Opportunity.NextStep</offsetFromField><priority>High</priority><protected>false</protected><status>Not Started</status><subject>x</subject></tasks>", rule("P73 Uf", when=NAME("P73"), actions=[("P73_Tb", "Task")], active=False)],
  "merge_two": [NEXT, rule("P73 A", when=NAME("P73"), actions=FU("P73_Next"), active=False), rule("P73 B", when=NAME("P73"), actions=FU("P73_Next"), active=False)],
  "merge_one": [NEXT, rule("P73 A", when=NAME("P73x"), actions=FU("P73_Next"), active=False)],
 }
