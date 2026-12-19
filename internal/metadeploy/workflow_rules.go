@@ -24,7 +24,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		}
 		s.workflows[strings.ToLower(c.FullName)] = workflowPreview{set: workflow.Set{Object: c.FullName}, parent: true}
 		return info(c), &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-			cleared, err := clearWorkflow(ctx, tx, s.Tenant, c.FullName)
+			cleared, err := metadata.ClearWorkflowTx(ctx, tx, s.Tenant, c.FullName)
 			if err != nil {
 				return false, false, err
 			}

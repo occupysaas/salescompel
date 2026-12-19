@@ -28,6 +28,10 @@ type Checked struct {
 	// StoredElements names, for a Profile or PermissionSet, the top-level
 	// elements kept in the remainder instead of applied. Sorted, unique.
 	StoredElements []string
+	// Catalog is set for a Workflow file: the tenant catalog with the objects
+	// and fields the archive adds. The dry run checks the file's rules
+	// against it.
+	Catalog *metadata.Snapshot
 }
 
 // CheckResult is the result of Check.

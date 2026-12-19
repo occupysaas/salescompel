@@ -106,6 +106,9 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del {
 					checked.StoredElements = s.storedElements[storedKey(c)]
 				}
+				if c.Type == "Workflow" {
+					checked.Catalog = &s.Snapshot
+				}
 				seen(checked)
 				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {
 					embedded(c, seen)
