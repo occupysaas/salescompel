@@ -10,7 +10,7 @@ import LoadingSpinner from "./LoadingSpinner.vue";
 import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
-import { navigation as inventory, liveNavigation, setupNavigation } from "./navigation";
+import { navigation as inventory, forecastNavigation, liveNavigation, setupNavigation } from "./navigation";
 import { setupAllowed, checkSetupAccess } from "../setup/setup-access";
 import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
@@ -18,6 +18,7 @@ const route = useRoute(),
   router = useRouter();
 const navigation = computed(() => liveNavigation(inventory, objects.value));
 const setupItem = computed(() => setupNavigation(setupAllowed.value));
+const forecastItem = computed(() => forecastNavigation(objects.value));
 onMounted(() => { void checkSetupAccess(); });
 // The page stays mounted under any modal routes; modals render after it.
 const page = computed(() => (layers.value ? pageRoute.value : route));
@@ -144,6 +145,7 @@ async function logout() {
               :key="item.key"
               :item="item"
             />
+            <NavItem v-if="forecastItem" :item="forecastItem" />
             <NavItem v-if="setupItem" :item="setupItem" />
           </ul>
         </nav>

@@ -43,6 +43,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/flow-failures/:id', component: components.flowFailureDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/assignment-rules', component: components.assignmentRules ?? {} },
       { path: 'setup/assignment-rules/:id', component: components.assignmentRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
+      { path: 'forecasts', component: components.forecasts ?? {} },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },
       { path: 'unavailable', component: components.unavailable ?? {} },
       { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },
