@@ -29,9 +29,17 @@ type Options struct {
 	// RetrievePoll and RetrieveDeadline default to 5s and 30 minutes.
 	RetrievePoll     time.Duration
 	RetrieveDeadline time.Duration
+	// Delta makes the run a delta: only what changed since Delta.Since.
+	Delta *Delta
+	// Resume continues the interrupted run kept in Out+".partial".
+	Resume bool
+	// NoResume removes the partial folder on every failure, for a caller
+	// that offers no way to resume.
+	NoResume bool
 }
 
-// Summary counts what a run wrote.
+// Summary counts what a run wrote. Deleted and DeletionGaps are a delta's:
+// the deletions listed, and the objects whose deletions may be incomplete.
 type Summary struct {
 	Path         string
 	Objects      int
@@ -39,13 +47,36 @@ type Summary struct {
 	Files        int
 	Components   int
 	Inaccessible int
+	Deleted      int64
+	DeletionGaps int
+}
+
+// InterruptedError is a failed run whose finished part was kept in Partial,
+// for a later run with Options.Resume.
+type InterruptedError struct {
+	Err     error
+	Partial string
+}
+
+func (e *InterruptedError) Error() string { return e.Err.Error() }
+func (e *InterruptedError) Unwrap() error { return e.Err }
+
+// run is one extraction in progress.
+type run struct {
+	ctx     context.Context
+	c       *Client
+	w       *bundle.Writer
+	o       Options
+	st      *runState
+	partial string
 }
 
 // Run extracts the org into o.Out. It writes o.Out+".partial" and renames it
-// into place on success; on any error the partial folder is removed and an
-// existing o.Out is left as it was.
+// into place on success. When a run fails after finishing at least one
+// object, the partial folder is kept and the error is an *InterruptedError;
+// otherwise the partial folder is removed. An existing o.Out is left as it
+// was on any error.
 func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
-	var sum Summary
 	if o.SourceKind == "" {
 		o.SourceKind = "salesforce"
 	}
@@ -63,116 +94,83 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	}
 	out, err := PrepareOut(o.Out, o.Force)
 	if err != nil {
-		return sum, err
+		return Summary{}, err
 	}
 	o.Out = out
-	partial := o.Out + ".partial"
-	if err := os.RemoveAll(partial); err != nil {
-		return sum, err
+	r := &run{ctx: ctx, c: c, o: o, partial: o.Out + ".partial"}
+	if o.Resume {
+		err = r.resume()
+	} else {
+		err = r.start()
 	}
-	if err := os.MkdirAll(filepath.Dir(partial), 0o700); err != nil {
-		return sum, err
-	}
-	w, err := bundle.NewWriter(partial, bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion}, o.Now)
 	if err != nil {
-		return sum, err
-	}
-	if err := extractAll(ctx, c, w, o, &sum); err != nil {
-		os.RemoveAll(partial)
 		return Summary{}, err
 	}
-	if err := w.Close(); err != nil {
-		os.RemoveAll(partial)
+	if err := r.extractAll(); err != nil {
+		if !o.NoResume && r.worthKeeping() {
+			return Summary{}, &InterruptedError{Err: err, Partial: r.partial}
+		}
+		os.RemoveAll(r.partial)
 		return Summary{}, err
 	}
-	if err := install(partial, o.Out, o.Force); err != nil {
-		os.RemoveAll(partial)
+	if err := r.finish(); err != nil {
+		os.RemoveAll(r.partial)
 		return Summary{}, err
 	}
+	sum := r.st.Sum
 	sum.Path = o.Out
 	return sum, nil
 }
 
-// PrepareOut checks the output path before anything is read from the org and
-// returns it cleaned. The path must be a new or empty directory, or, with
-// force, a non-empty directory. A file, "." or "/" is never accepted, and
-// neither is a left-over <out>.old from an earlier forced run.
-func PrepareOut(out string, force bool) (string, error) {
-	if out == "" {
-		return "", errors.New("output directory is required")
+// start begins a new bundle in the partial folder, replacing a left-over one.
+func (r *run) start() error {
+	if err := os.RemoveAll(r.partial); err != nil {
+		return err
 	}
-	clean := filepath.Clean(out)
-	if b := filepath.Base(clean); b == "." || b == ".." || b == string(filepath.Separator) {
-		return "", fmt.Errorf("%s is not a usable output directory", out)
+	if err := os.MkdirAll(filepath.Dir(r.partial), 0o700); err != nil {
+		return err
 	}
-	if _, err := os.Lstat(clean + ".old"); err == nil {
-		return "", fmt.Errorf("%s.old exists from an earlier run; remove or rename it first", clean)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	fi, err := os.Lstat(clean)
-	if errors.Is(err, os.ErrNotExist) {
-		return clean, nil
-	}
+	w, err := bundle.NewWriter(r.partial, bundle.ManifestSource{Kind: r.o.SourceKind, APIVersion: r.o.APIVersion}, r.o.Now)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if !fi.IsDir() {
-		return "", fmt.Errorf("%s exists and is not a directory", clean)
-	}
-	ents, err := os.ReadDir(clean)
-	if err != nil {
-		return "", err
-	}
-	if len(ents) > 0 && !force {
-		return "", fmt.Errorf("%s exists and is not empty; use --force to replace it", clean)
-	}
-	return clean, nil
+	r.w, r.st = w, &runState{Version: stateVersion, Fingerprint: fingerprint(r.o, r.c.base), Done: map[string]bool{}}
+	return nil
 }
 
-// install renames partial to out. A non-empty out is moved aside only with
-// force, and removed only after the new folder is in place.
-func install(partial, out string, force bool) error {
-	fi, err := os.Lstat(out)
-	if err != nil {
-		return os.Rename(partial, out)
-	}
-	if !fi.IsDir() {
-		return fmt.Errorf("%s exists and is not a directory", out)
-	}
-	ents, err := os.ReadDir(out)
-	if err != nil {
+// finish writes the manifest and moves the bundle into place.
+func (r *run) finish() error {
+	if err := r.dropState(); err != nil {
 		return err
 	}
-	if len(ents) > 0 && !force {
-		return fmt.Errorf("%s exists and is not empty; use --force to replace it", out)
-	}
-	old := out + ".old"
-	if _, err := os.Lstat(old); err == nil {
-		return fmt.Errorf("%s exists; remove or rename it first", old)
-	}
-	if err := os.Rename(out, old); err != nil {
+	if err := r.w.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(partial, out); err != nil {
-		if rerr := os.Rename(old, out); rerr != nil {
-			return errors.Join(err, fmt.Errorf("could not restore %s; the previous output is in %s", out, old))
-		}
-		return err
-	}
-	return os.RemoveAll(old)
+	return install(r.partial, r.o.Out, r.o.Force)
 }
 
-func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum *Summary) error {
-	say := func(format string, a ...any) {
-		if o.Progress != nil {
-			fmt.Fprintf(o.Progress, format+"\n", a...)
-		}
+func (r *run) say(format string, a ...any) {
+	if r.o.Progress != nil {
+		fmt.Fprintf(r.o.Progress, format+"\n", a...)
 	}
-	record := func(e *bundle.InaccessibleEntry) {
-		if e != nil {
-			w.Inaccessible(*e)
-			sum.Inaccessible++
+}
+
+func (r *run) record(e *bundle.InaccessibleEntry) {
+	if e != nil {
+		r.w.Inaccessible(*e)
+		r.st.Sum.Inaccessible++
+	}
+}
+
+func (r *run) extractAll() error {
+	ctx, c, w, o, st := r.ctx, r.c, r.w, r.o, r.st
+	if err := r.identify(); err != nil {
+		return err
+	}
+	if len(st.Done) == 0 {
+		st.Writer = w.State()
+		if err := r.save(); err != nil {
+			return err
 		}
 	}
 	if !o.NoData {
@@ -180,10 +178,13 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 		if err != nil {
 			return err
 		}
-		if o.SourceKind == "salescompel" {
+		if o.SourceKind == "salescompel" && !st.Done[droppedStep] {
 			// Declared so a reconcile does not report them as not exported.
 			for _, n := range dropped {
-				record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: "not extracted: share, history or feed object"})
+				r.record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: "not extracted: share, history or feed object"})
+			}
+			if err := r.checkpoint(droppedStep); err != nil {
+				return err
 			}
 		}
 		var plain, files []string
@@ -201,64 +202,23 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 				plain = append(plain, n)
 			}
 		}
-		var docIDs []string
-		haveVersions := false
 		for _, n := range append(plain, files...) {
-			obj, err := Describe(ctx, c, n)
-			if err != nil {
-				var ae *APIError
-				if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
-					record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: ae.Code})
-					continue
-				}
-				return err
-			}
-			if n == "Attachment" || n == "ContentVersion" {
-				res, entries, err := extractFileObject(ctx, c, w, obj, o.SourceKind == "salescompel")
-				if err != nil {
-					return err
-				}
-				record(res.Inaccessible)
-				for i := range entries {
-					record(&entries[i])
-				}
-				if res.Inaccessible == nil {
-					sum.Objects++
-					sum.Rows += res.Rows
-					sum.Files += int(res.Files)
-					say("object %s: %d rows", n, res.Rows)
-					say("files %s: %d files", n, res.Files)
-					if n == "ContentVersion" {
-						haveVersions = true
-						docIDs = res.DocIDs
-					}
-				}
+			if st.Done[n] {
 				continue
 			}
-			res, err := ExtractObject(ctx, c, w, obj, "")
-			if err != nil {
+			if err := r.object(n); err != nil {
 				return err
 			}
-			record(res.Inaccessible)
-			if res.Inaccessible == nil {
-				sum.Objects++
-				sum.Rows += res.Rows
-				say("object %s: %d rows", n, res.Rows)
-			}
-		}
-		if wantLinks && !haveVersions {
-			record(&bundle.InaccessibleEntry{Area: "data", Object: "ContentDocumentLink", Reason: "needs ContentVersion"})
-		}
-		if wantLinks && haveVersions {
-			res, err := ExtractLinks(ctx, c, w, docIDs)
-			if err != nil {
+			if err := r.checkpoint(n); err != nil {
 				return err
 			}
-			record(res.Inaccessible)
-			if res.Inaccessible == nil {
-				sum.Objects++
-				sum.Rows += res.Rows
-				say("object ContentDocumentLink: %d rows", res.Rows)
+		}
+		if wantLinks && !st.Done[linkObject] {
+			if err := r.links(); err != nil {
+				return err
+			}
+			if err := r.checkpoint(linkObject); err != nil {
+				return err
 			}
 		}
 	}
@@ -269,23 +229,143 @@ func extractAll(ctx context.Context, c *Client, w *bundle.Writer, o Options, sum
 			return err
 		}
 		namespace = res.Namespace
-		sum.Components = res.Components
+		st.Sum.Components = res.Components
 		for _, e := range res.Inaccessible {
 			w.Inaccessible(e)
-			sum.Inaccessible++
+			st.Sum.Inaccessible++
 		}
-		say("metadata: %d components", res.Components)
+		r.say("metadata: %d components", res.Components)
 	}
-	edition, err := orgEdition(ctx, c)
-	if err != nil {
-		return err
-	}
-	id, err := orgID(ctx, c)
-	if err != nil {
-		return err
-	}
-	w.SetSource(bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion, Edition: edition, OrgID: id, Namespace: namespace})
+	w.SetSource(bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion, Edition: st.Edition, OrgID: st.OrgID, Namespace: namespace})
+	w.Update(func(m *bundle.Manifest) { m.CoveredUntil, m.Delta = st.Until, st.Delta })
 	return nil
+}
+
+// object extracts one object's rows and, in a delta, its deletions.
+func (r *run) object(n string) error {
+	ctx, c, w, st := r.ctx, r.c, r.w, r.st
+	obj, err := Describe(ctx, c, n)
+	if err != nil {
+		var ae *APIError
+		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
+			r.record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: ae.Code})
+			return nil
+		}
+		return err
+	}
+	where, whole := r.changedSince(obj)
+	if n == "Attachment" || n == "ContentVersion" {
+		j, err := openJournal(r.partial, n)
+		if err != nil {
+			return err
+		}
+		res, entries, err := extractFileObject(ctx, c, w, obj, fileOptions{allVersions: r.o.SourceKind == "salescompel", where: where, journal: j})
+		if cerr := j.close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return err
+		}
+		r.record(res.Inaccessible)
+		for i := range entries {
+			r.record(&entries[i])
+		}
+		if res.Inaccessible != nil {
+			return nil
+		}
+		st.Sum.Objects++
+		st.Sum.Rows += res.Rows
+		st.Sum.Files += int(res.Files)
+		r.say("object %s: %d rows", n, res.Rows)
+		r.say("files %s: %d files", n, res.Files)
+		if n == "ContentVersion" {
+			st.HaveVersions, st.DocIDs = true, res.DocIDs
+		}
+		r.copiedWhole(obj, whole)
+		return r.deletions(obj)
+	}
+	res, err := ExtractObject(ctx, c, w, obj, where)
+	if err != nil {
+		return err
+	}
+	r.record(res.Inaccessible)
+	if res.Inaccessible != nil {
+		return nil
+	}
+	st.Sum.Objects++
+	st.Sum.Rows += res.Rows
+	r.say("object %s: %d rows", n, res.Rows)
+	r.copiedWhole(obj, whole)
+	return r.deletions(obj)
+}
+
+// links extracts ContentDocumentLink for the extracted documents. A delta
+// asks about every document, since an unchanged one can gain a link.
+func (r *run) links() error {
+	st := r.st
+	if !st.HaveVersions {
+		r.record(&bundle.InaccessibleEntry{Area: "data", Object: linkObject, Reason: "needs ContentVersion"})
+		return nil
+	}
+	docIDs := st.DocIDs
+	if st.Delta != nil {
+		all, reason, err := r.allDocumentIDs()
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			r.record(&bundle.InaccessibleEntry{Area: "data", Object: linkObject, Reason: reason})
+			return nil
+		}
+		docIDs = all
+	}
+	var described Object
+	whole := false
+	res, err := extractLinks(r.ctx, r.c, r.w, docIDs, func(o Object) (where string) {
+		described = o
+		where, whole = r.changedSince(o)
+		return where
+	})
+	if err != nil {
+		return err
+	}
+	r.record(res.Inaccessible)
+	if res.Inaccessible != nil {
+		return nil
+	}
+	st.Sum.Objects++
+	st.Sum.Rows += res.Rows
+	r.say("object %s: %d rows", linkObject, res.Rows)
+	r.copiedWhole(described, whole)
+	return r.deletions(described)
+}
+
+// identify reads the org's edition and ID and fixes the time the bundle
+// covers the source up to. A resumed run must be against the same org.
+func (r *run) identify() error {
+	st := r.st
+	edition, err := orgEdition(r.ctx, r.c)
+	if err != nil {
+		return err
+	}
+	id, err := orgID(r.ctx, r.c)
+	if err != nil {
+		return err
+	}
+	if r.o.Resume && st.OrgID != "" && id != "" && st.OrgID != id {
+		return errors.New("the interrupted run read another org; sign in to the same org, or run without --resume to start over")
+	}
+	// An org that would not say who it is this time keeps what it said before.
+	if edition != "" || !r.o.Resume {
+		st.Edition = edition
+	}
+	if id != "" || !r.o.Resume {
+		st.OrgID = id
+	}
+	if st.Until == "" {
+		st.Until = r.c.SourceTime(r.o.Now).UTC().Truncate(time.Minute).Format(time.RFC3339)
+	}
+	return r.beginDelta()
 }
 
 // orgEdition returns the org's edition, or "" when it cannot be read. Only a

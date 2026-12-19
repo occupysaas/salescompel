@@ -54,16 +54,33 @@ func (r readFailure) Read(p []byte) (int, error) {
 // returned entries, one per distinct reason. ContentVersion rows with a
 // ContentUrl are links and get no download.
 func ExtractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Object) (FileResult, []bundle.InaccessibleEntry, error) {
-	return extractFileObject(ctx, c, w, o, false)
+	return extractFileObject(ctx, c, w, o, fileOptions{})
 }
 
-func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Object, allVersions bool) (FileResult, []bundle.InaccessibleEntry, error) {
+// fileOptions narrows a file object's extraction. allVersions keeps every
+// ContentVersion, not only the latest; where is one more SOQL condition;
+// journal remembers stored bodies so a resumed run does not download them
+// again.
+type fileOptions struct {
+	allVersions bool
+	where       string
+	journal     *journal
+}
+
+func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Object, fo fileOptions) (FileResult, []bundle.InaccessibleEntry, error) {
 	bodyField, where := "Body", ""
+	var conds []string
 	if o.Name == "ContentVersion" {
 		bodyField = "VersionData"
-		if !allVersions {
-			where = " WHERE IsLatest = true"
+		if !fo.allVersions {
+			conds = append(conds, "IsLatest = true")
 		}
+	}
+	if fo.where != "" {
+		conds = append(conds, fo.where)
+	}
+	if len(conds) > 0 {
+		where = " WHERE " + strings.Join(conds, " AND ")
 	}
 	soql := "SELECT " + strings.Join(o.Fields, ",") + " FROM " + o.Name + where
 	inacc := func(reason string) (FileResult, []bundle.InaccessibleEntry, error) {
@@ -106,6 +123,7 @@ func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Objec
 		return FileResult{}, nil, err
 	}
 	idCol, urlCol, docCol := indexOf(header, "Id"), indexOf(header, "ContentUrl"), indexOf(header, "ContentDocumentId")
+	stampCol := indexOf(header, "SystemModstamp")
 	var files int64
 	docSeen := map[string]bool{}
 	var docIDs []string
@@ -140,9 +158,22 @@ func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Objec
 		if idCol >= 0 && row[idCol] != "" && !isLink {
 			reason := "BAD_ID"
 			if idRE.MatchString(row[idCol]) {
-				sha, reason, err = downloadBody(ctx, c, w, "sobjects/"+o.Name+"/"+row[idCol]+"/"+bodyField)
-				if err != nil {
+				// A body is the same while the row's stamp is the same.
+				key := row[idCol]
+				if stampCol >= 0 {
+					key += "|" + row[stampCol]
+				}
+				if sha, reason, err = fo.journal.stored(w, key); err != nil {
 					return fail(err)
+				}
+				if sha == "" {
+					sha, reason, err = downloadBody(ctx, c, w, "sobjects/"+o.Name+"/"+row[idCol]+"/"+bodyField)
+					if err == nil && reason == "" {
+						err = fo.journal.add(key, sha)
+					}
+					if err != nil {
+						return fail(err)
+					}
 				}
 			}
 			if reason != "" {
@@ -217,6 +248,12 @@ func indexOf(h []string, name string) int {
 // given ContentDocument ids, queried in batches that keep each query under
 // maxSOQL and at most maxLinkIDs ids.
 func ExtractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []string) (DataResult, error) {
+	return extractLinks(ctx, c, w, docIDs, nil)
+}
+
+// extractLinks is ExtractLinks with an optional condition built from the
+// described object, which a delta uses to keep only the changed links.
+func extractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []string, and func(Object) string) (DataResult, error) {
 	const name = "ContentDocumentLink"
 	inacc := func(reason string) DataResult {
 		return DataResult{Inaccessible: &bundle.InaccessibleEntry{Area: "data", Object: name, Reason: reason}}
@@ -236,9 +273,15 @@ func ExtractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []str
 		return DataResult{}, err
 	}
 	prefix := "SELECT " + strings.Join(o.Fields, ",") + " FROM " + name + " WHERE ContentDocumentId IN ("
+	suffix := ""
+	if and != nil {
+		if cond := and(o); cond != "" {
+			suffix = " AND " + cond
+		}
+	}
 	quote := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
 	for _, id := range docIDs {
-		if len(prefix)+len(quote.Replace(id))+3 > maxSOQL {
+		if len(prefix)+len(quote.Replace(id))+3+len(suffix) > maxSOQL {
 			return inacc("query too long"), nil
 		}
 	}
@@ -261,7 +304,7 @@ func ExtractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []str
 			if count > 0 {
 				q = "," + q
 			}
-			if count > 0 && len(prefix)+list.Len()+len(q)+1 > maxSOQL {
+			if count > 0 && len(prefix)+list.Len()+len(q)+1+len(suffix) > maxSOQL {
 				break
 			}
 			list.WriteString(q)
@@ -269,7 +312,7 @@ func ExtractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []str
 		}
 		docIDs = docIDs[count:]
 		first := true
-		n, err := WriteRows(ctx, c, prefix+list.String()+")", o.Fields, func(row []string) error {
+		n, err := WriteRows(ctx, c, prefix+list.String()+")"+suffix, o.Fields, func(row []string) error {
 			if first {
 				first = false
 				return nil
