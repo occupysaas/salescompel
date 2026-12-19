@@ -108,7 +108,7 @@ jobs:
     needs: select
     if: ${{ fromJSON(needs.select.outputs.selection).Groups[0] != null }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}
+    timeout-minutes: ${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}
     strategy:
       fail-fast: false
       matrix:

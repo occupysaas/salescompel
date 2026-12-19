@@ -4,7 +4,8 @@ import {
 } from "./candidate-acceptance-selection.ts";
 import { candidateNodeTestArgs } from "./candidate-acceptance-names.ts";
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
-import { goFailures } from "./candidate-acceptance-go-failures.ts";
+import { goFailures, goSlowest } from "./candidate-acceptance-go-failures.ts";
+import { platformGates } from "./candidate-acceptance-platform.ts";
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
 import {
   provisionGroupFixtures,
@@ -254,9 +255,11 @@ export async function runAcceptance(
       if (kind === "playwright")
         for (const line of playwrightFailures(await readFile(path, "utf8")))
           console.error(line);
-      if (kind === "go")
-        for (const line of goFailures(await readFile(path, "utf8")))
+      if (kind === "go") {
+        const text = await readFile(path, "utf8");
+        for (const line of [...goFailures(text), ...goSlowest(text)])
           console.error(line);
+      }
       const result = await readGateResult(
         kind,
         path,
@@ -303,9 +306,8 @@ export async function runAcceptance(
           stepResult(ctx, "database", ["database/vet"]),
         ]);
       });
-      await step("platform", () =>
-        runGoTests("platform", command, load, goSelection),
-      );
+      for (const gate of platformGates)
+        await step(gate, () => runGoTests(gate, command, load, goSelection));
       await step("lab", async () => {
         const path = join(ctx.scratch, "lab.jsonl"),
           r = await command(

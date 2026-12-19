@@ -8,9 +8,11 @@ import {
   requiredCoverage,
 } from "../src/candidate-acceptance-contract.ts";
 
+import { platformGates } from "../src/candidate-acceptance-platform.ts";
+
 const perf = ["TestSearchPerformance", "TestReportPerformance"];
 
-test("race gates run exactly their packages with shared flags", async (t) => {
+test("the database gate runs exactly its packages with shared flags", async (t) => {
   const { runGoTests } =
     await import("../src/candidate-acceptance-database.ts");
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
@@ -24,7 +26,7 @@ test("race gates run exactly their packages with shared flags", async (t) => {
     path,
     [...others, "salescompel/internal/platform", ""].join("\n"),
   );
-  for (const gate of ["database", "platform"] as const) {
+  for (const gate of ["database"] as const) {
     const calls: string[][] = [];
     await runGoTests(
       gate,
@@ -56,7 +58,7 @@ test("race gates run exactly their packages with shared flags", async (t) => {
       },
     );
     assert.deepEqual(calls, [
-      ...(gate === "database" ? [["list", "./..."]] : []),
+      ["list", "./..."],
       [
         "test",
         "-p",
@@ -66,7 +68,7 @@ test("race gates run exactly their packages with shared flags", async (t) => {
         "-timeout",
         "90m",
         "-json",
-        ...(gate === "database" ? others : ["./internal/platform"]),
+        ...others,
       ],
     ]);
   }
@@ -75,7 +77,7 @@ test("race gates run exactly their packages with shared flags", async (t) => {
 test("Go gates partition the original required coverage", () => {
   const combined = [
     ...requiredCoverage.database,
-    ...requiredCoverage.platform,
+    ...platformGates.flatMap((g) => requiredCoverage[g]),
   ].sort();
   assert.equal(new Set(combined).size, combined.length);
   assert.deepEqual(combined, [
@@ -164,20 +166,21 @@ test("Go gates partition the original required coverage", () => {
 });
 
 test("wall-clock performance tests are optional: never required, skips allowed", () => {
-  for (const id of perf) assert.ok(!requiredCoverage.platform.includes(id));
-  const passed = requiredCoverage.platform.map((id) => ({
+  for (const id of perf)
+    assert.ok(!requiredCoverage["platform-1"].includes(id));
+  const passed = requiredCoverage["platform-1"].map((id) => ({
     id,
     outcome: "passed" as const,
   }));
   const base = {
     schemaVersion: 1 as const,
     runId: "b".repeat(24),
-    suite: "platform" as const,
+    suite: "platform-1" as const,
     exitCode: 0,
     complete: true,
   };
   for (const outcome of ["skipped", "passed", "absent"] as const) {
-    const result = assessCoverage("platform", {
+    const result = assessCoverage("platform-1", {
       ...base,
       tests: [
         ...passed,
@@ -187,7 +190,7 @@ test("wall-clock performance tests are optional: never required, skips allowed",
     assert.equal(result.outcome, "passed", outcome);
   }
   assert.deepEqual(
-    assessCoverage("platform", {
+    assessCoverage("platform-1", {
       ...base,
       tests: [
         ...passed,
@@ -197,14 +200,14 @@ test("wall-clock performance tests are optional: never required, skips allowed",
     perf,
   );
   assert.equal(
-    assessCoverage("platform", {
+    assessCoverage("platform-1", {
       ...base,
       tests: [...passed, { id: "UnexpectedSkip", outcome: "skipped" }],
     }).outcome,
     "failed",
   );
   assert.equal(
-    assessCoverage("platform", { ...base, tests: passed.slice(1) }).outcome,
+    assessCoverage("platform-1", { ...base, tests: passed.slice(1) }).outcome,
     "failed",
   );
 });
@@ -213,8 +216,8 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   const { acceptanceBudgetMS, databaseCommandTimeout } =
     await import("../src/candidate-acceptance-database.ts");
   assert.equal(acceptanceBudgetMS("group", "database"), 110 * 60_000);
-  assert.equal(acceptanceBudgetMS("group", "platform"), 110 * 60_000);
-  assert.equal(databaseCommandTimeout("platform"), 100 * 60_000);
+  assert.equal(acceptanceBudgetMS("group", "platform-1"), 110 * 60_000);
+  assert.equal(databaseCommandTimeout("platform-1"), 100 * 60_000);
   assert.equal(acceptanceBudgetMS("full"), 110 * 60_000);
   assert.equal(acceptanceBudgetMS("group", "api"), 35 * 60_000);
   assert.equal(acceptanceBudgetMS("candidate-only"), 35 * 60_000);
@@ -228,7 +231,7 @@ test("database timeouts fit inside the runner and database matrix job budgets", 
   );
   assert.equal(
     workflow.jobs.acceptance["timeout-minutes"],
-    "${{ (matrix.group == 'database' || matrix.group == 'platform') && 130 || 45 }}",
+    "${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}",
   );
 });
 
@@ -263,9 +266,8 @@ const skip = "^(TestA)$";
 
 for (const [gate, selected, expected] of [
   ["database", soql + " " + platform, [soql]],
-  ["platform", soql + " " + platform, ["./internal/platform"]],
   ["database", platform, []],
-  ["platform", soql, []],
+  ["platform-1", soql, []],
 ] as const) {
   test(gate + " runs its selected packages from " + selected, async () => {
     const { runGoTests } =
@@ -401,15 +403,18 @@ test("partial group coverage retains selected obligations and process failures",
   const result = {
     schemaVersion: 1 as const,
     runId: "run",
-    suite: "platform" as const,
+    suite: "platform-1" as const,
     complete: true,
     exitCode: 0,
     tests: [],
   };
   const selection = { goPackages: [soql] };
-  assert.equal(assessCoverage("platform", result, selection).outcome, "passed");
   assert.equal(
-    assessCoverage("platform", { ...result, exitCode: 1 }, selection).outcome,
+    assessCoverage("platform-1", result, selection).outcome,
+    "passed",
+  );
+  assert.equal(
+    assessCoverage("platform-1", { ...result, exitCode: 1 }, selection).outcome,
     "failed",
   );
   const db = {
@@ -459,7 +464,7 @@ test("filtered group reports validate against their selection and preserve full 
     ["database/vet"],
   );
   assert.deepEqual(
-    report.gates.find((g) => g.id === "platform")?.coverage.expected,
+    report.gates.find((g) => g.id === "platform-1")?.coverage.expected,
     [],
   );
   assert.deepEqual(

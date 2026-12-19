@@ -5,10 +5,14 @@ import {
   type Scope,
   type GroupID,
 } from "./candidate-acceptance-ids.ts";
+import { isPlatformGate } from "./candidate-acceptance-platform.ts";
 export { groupIDs, type GroupID } from "./candidate-acceptance-ids.ts";
 export const acceptanceGroups: Record<GroupID, readonly GateID[]> = {
   database: ["database"],
-  platform: ["platform"],
+  "platform-1": ["platform-1"],
+  "platform-2": ["platform-2"],
+  "platform-3": ["platform-3"],
+  "platform-4": ["platform-4"],
   lab: ["lab"],
   web: ["web", "preview"],
   clients: ["jsforce", "python", "cli"],
@@ -58,5 +62,6 @@ export const scopeGates = (s: Scope, group?: GroupID) =>
       ? gateIDs
       : gateIDs.filter(
           (id) =>
-            !["database", "platform", "lab", "web", "preview"].includes(id),
+            !["database", "lab", "web", "preview"].includes(id) &&
+            !isPlatformGate(id),
         );

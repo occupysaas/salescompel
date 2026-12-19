@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { platformGateOf } from "../src/candidate-acceptance-platform.ts";
 import {
   assessCoverage,
   aggregateReport,
@@ -44,31 +45,49 @@ test("acceptance publication permits the exact new offline OpenAPI skip", async 
 test("coverage requires the OpenAPI parent and database route measurement", () => {
   for (const [suite, id] of [
     ["jsforce", "candidate/openapi/traffic"],
-    ["platform", "TestHTTPServedOpenAPI"],
-    ["platform", "TestCompositeAtomic"],
-    ["platform", "TestHTTPCompositeAtomic"],
+    [platformGateOf("TestHTTPServedOpenAPI"), "TestHTTPServedOpenAPI"],
+    [platformGateOf("TestCompositeAtomic"), "TestCompositeAtomic"],
+    [platformGateOf("TestHTTPCompositeAtomic"), "TestHTTPCompositeAtomic"],
     ["jsforce", "candidate/composite/atomic"],
     ["jsforce", "candidate/composite/partial"],
     ["jsforce", "candidate/collections/jsforce"],
-    ["platform", "TestCompositePartialSuccess"],
-    ["platform", "TestCollectionsAllOrNone"],
+    [
+      platformGateOf("TestCompositePartialSuccess"),
+      "TestCompositePartialSuccess",
+    ],
+    [platformGateOf("TestCollectionsAllOrNone"), "TestCollectionsAllOrNone"],
     ["jsforce", "candidate/foundation/decisions"],
     ["jsforce", "candidate/composite/graph"],
     ["jsforce", "candidate/composite/tree"],
     ["cli", "cli/tree-files"],
     ["cli", "cli/tree-plan"],
     ["jsforce", "candidate/composite/batch"],
-    ["platform", "TestCompositeGraphLimits"],
-    ["platform", "TestCompositeGraphIndependent"],
-    ["platform", "TestCompositeGraphStorageFailure"],
-    ["platform", "TestCompositeBatchHaltOnError"],
-    ["platform", "TestCompositeBatchStorageFailure"],
-    ["platform", "TestHTTPCompositeBatch"],
-    ["platform", "TestTreePlanning"],
-    ["platform", "TestTreeNestedCreates"],
-    ["platform", "TestTreeFailureWritesNothing"],
-    ["platform", "TestTreeHTTP"],
-    ["platform", "TestCompositeTreeOpenAPI"],
+    [platformGateOf("TestCompositeGraphLimits"), "TestCompositeGraphLimits"],
+    [
+      platformGateOf("TestCompositeGraphIndependent"),
+      "TestCompositeGraphIndependent",
+    ],
+    [
+      platformGateOf("TestCompositeGraphStorageFailure"),
+      "TestCompositeGraphStorageFailure",
+    ],
+    [
+      platformGateOf("TestCompositeBatchHaltOnError"),
+      "TestCompositeBatchHaltOnError",
+    ],
+    [
+      platformGateOf("TestCompositeBatchStorageFailure"),
+      "TestCompositeBatchStorageFailure",
+    ],
+    [platformGateOf("TestHTTPCompositeBatch"), "TestHTTPCompositeBatch"],
+    [platformGateOf("TestTreePlanning"), "TestTreePlanning"],
+    [platformGateOf("TestTreeNestedCreates"), "TestTreeNestedCreates"],
+    [
+      platformGateOf("TestTreeFailureWritesNothing"),
+      "TestTreeFailureWritesNothing",
+    ],
+    [platformGateOf("TestTreeHTTP"), "TestTreeHTTP"],
+    [platformGateOf("TestCompositeTreeOpenAPI"), "TestCompositeTreeOpenAPI"],
   ] as const) {
     const complete: ParsedResult = {
       schemaVersion: 1,
@@ -158,7 +177,11 @@ test("publication is exclusive and rejects secret-bearing extra properties", asy
 test("coverage requires query metadata regressions", () => {
   for (const [suite, ids] of [
     ["cli", ["cli/query-contact", "cli/query-empty"]],
-    ["platform", ["TestHTTPQueryColumns", "TestHTTPQueryColumnsPolicy"]],
+    [platformGateOf("TestHTTPQueryColumns"), ["TestHTTPQueryColumns"]],
+    [
+      platformGateOf("TestHTTPQueryColumnsPolicy"),
+      ["TestHTTPQueryColumnsPolicy"],
+    ],
   ] as const) {
     const tests = [...new Set([...requiredCoverage[suite], ...ids])].map(
       (id) => ({ id, outcome: "passed" as const }),

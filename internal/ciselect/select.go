@@ -96,7 +96,9 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 		for _, p := range affected(pkg, reverse) {
 			packages[p] = true
 			if p == "salescompel/internal/platform" {
-				selected["platform"] = true
+				for _, g := range platformGroups {
+					selected[g] = true
+				}
 			} else {
 				selected["database"] = true
 			}

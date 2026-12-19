@@ -10,6 +10,12 @@ import {
   platformPackage,
   type Selection,
 } from "./candidate-acceptance-selection.ts";
+import {
+  isPlatformGate,
+  listedTests,
+  platformGateOf,
+  type PlatformGate,
+} from "./candidate-acceptance-platform.ts";
 
 export const databaseTestArgs = (packages: string[], skip?: string) => [
   "test",
@@ -24,20 +30,19 @@ export const databaseTestArgs = (packages: string[], skip?: string) => [
   ...packages,
 ];
 
-// Go's per-package timeout (internal/platform alone takes over 30 minutes
-// under -race, and the whole suite runs one package at a time) must fit
+// Go's per-package timeout (the suite runs one package at a time under -race) must fit
 // inside both runner limits and the CI job.
 // Budgets are hang guards, not measurements: a slow runner must never reach
 // them (AGENTS.md, "Timing in tests").
 export function acceptanceBudgetMS(scope: Scope, group?: string): number {
   return (
-    (scope === "full" || group === "database" || group === "platform"
+    (scope === "full" || group === "database" || isPlatformGate(group)
       ? 110
       : 35) * 60_000
   );
 }
 export function databaseCommandTimeout(gate: GateID): number | undefined {
-  return gate === "database" || gate === "platform" ? 100 * 60_000 : undefined;
+  return gate === "database" || isPlatformGate(gate) ? 100 * 60_000 : undefined;
 }
 
 type Command = (
@@ -53,7 +58,7 @@ type Load = (kind: "go", path: string, gate: GateID) => Promise<ParsedResult>;
 // CI runners vary in size, so a time limit cannot be a merge gate. Run them by
 // hand with TIMING_TESTS=1 on a dedicated machine.
 export async function runGoTests(
-  gate: "database" | "platform",
+  gate: "database" | PlatformGate,
   command: Command,
   load: Load,
   selection?: Selection & { runId: string },
@@ -83,10 +88,29 @@ export async function runGoTests(
       .filter((pkg) => pkg && pkg !== platformPackage);
     if (!packages.length) throw new Error("COVERAGE");
   }
-  const main = await command(
+  const args = databaseTestArgs(packages, selection?.goSkip);
+  if (gate === "database") {
+    const main = await command("go", args, gate);
+    return load("go", main.resultPath, gate);
+  }
+  // Listing with -race builds the same test binary the run below uses.
+  const list = await command(
     "go",
-    databaseTestArgs(packages, selection?.goSkip),
+    ["test", "-race", "-list", ".", ...packages],
     gate,
   );
-  return load("go", main.resultPath, gate);
+  if (!list.complete || list.exitCode !== 0) throw new Error("PROCESS");
+  const names = listedTests(await readFile(list.resultPath, "utf8")).filter(
+    (name) => platformGateOf(name) === gate,
+  );
+  if (!names.length) throw new Error("COVERAGE");
+  args.splice(-packages.length, 0, "-run", `^(${names.join("|")})$`);
+  const main = await command("go", args, gate);
+  const parsed = await load("go", main.resultPath, gate);
+  // Every listed test must report a result, unless quarantine skipped it.
+  const skip = selection?.goSkip && new RegExp(selection.goSkip);
+  const reported = new Set(parsed.tests.map((t) => t.id));
+  if (names.some((name) => !reported.has(name) && !(skip && skip.test(name))))
+    throw new Error("COVERAGE");
+  return parsed;
 }
