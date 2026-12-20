@@ -156,16 +156,15 @@ func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 	return &unitSavepoint{
 		unitTx:  &unitTx{Tx: sp, u: u, root: tx.rootTx(), sink: tx.sink, emailer: tx.emailer},
 		masters: maps.Clone(u.masters),
-		entries: maps.Clone(u.entries),
+		history: u.recordHistory.clone(),
 	}, nil
 }
 
-// A rollback restores the queued masters and the record entry counts that
-// determine which flow stages run on the next save.
+// A rollback restores queued masters, record entries and process runs.
 type unitSavepoint struct {
 	*unitTx
 	masters map[masterKey]queuedMaster
-	entries map[string]int
+	history recordHistory
 }
 
 func (sp *unitSavepoint) Rollback(ctx context.Context) error {
@@ -173,7 +172,7 @@ func (sp *unitSavepoint) Rollback(ctx context.Context) error {
 		return err
 	}
 	sp.u.masters = sp.masters
-	sp.u.entries = sp.entries
+	sp.u.recordHistory = sp.history
 	sp.u.forgetAssignees() // a user may be as before
 	return nil
 }

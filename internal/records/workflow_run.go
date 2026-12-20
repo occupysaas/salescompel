@@ -27,7 +27,7 @@ type WorkflowOutcome struct {
 func (t *Tx) RunWorkflowItem(ctx context.Context, ruleID, triggerID, recordID string, now time.Time) (WorkflowOutcome, error) {
 	ctx = context.WithValue(UnitContext(WithRequestTime(ctx, now), t.db), workflowWorkerKey{}, true)
 	u := unit(ctx)
-	masters, entries, checks := maps.Clone(u.masters), maps.Clone(u.entries), u.postCommitChecks
+	masters, history, checks := maps.Clone(u.masters), u.recordHistory.clone(), u.postCommitChecks
 	restoreCredit := emailRollbackCredit(t.db)
 	var out WorkflowOutcome
 	err := pgx.BeginFunc(ctx, t.db, func(sp pgx.Tx) error {
@@ -39,7 +39,7 @@ func (t *Tx) RunWorkflowItem(ctx context.Context, ruleID, triggerID, recordID st
 	})
 	if err != nil {
 		restoreCredit()
-		u.masters, u.entries, u.postCommitChecks = masters, entries, checks
+		u.masters, u.recordHistory, u.postCommitChecks = masters, history, checks
 		var chunk *ChunkError
 		if errors.As(err, &chunk) && len(chunk.Failures) > 0 {
 			err = chunk.Failures[0].Err

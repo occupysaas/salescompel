@@ -33,7 +33,7 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 	}
 	initial := *u
 	initial.masters = maps.Clone(u.masters)
-	initial.entries = maps.Clone(u.entries)
+	initial.recordHistory = u.recordHistory.clone()
 	failed := map[int]error{}
 	for attempt := 1; ; attempt++ {
 		sp, err := tx.Begin(ctx)
@@ -53,7 +53,7 @@ func RetryChunk(ctx context.Context, tx pgx.Tx, rows int, run func(context.Conte
 		initial.flowDefinitions = u.flowDefinitions
 		*u = initial
 		u.masters = maps.Clone(initial.masters)
-		u.entries = maps.Clone(initial.entries)
+		u.recordHistory = initial.recordHistory.clone()
 		var limit *LimitError
 		if errors.As(err, &limit) {
 			for i := range rows {
