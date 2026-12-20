@@ -31,7 +31,9 @@ type ProcessRun struct {
 	number int
 }
 
-// StartProcessRun admits a run until six have reached an action or wait.
+// StartProcessRun admits a run until six have reached an action or wait. Runs
+// are numbered in this order, so call it when the run's values are read: a run
+// on newer values must get the higher number (see Decide).
 func (a *Automation) StartProcessRun(definitionID, recordID string) (*ProcessRun, bool) {
 	key := processRecord{definitionID, recordID}
 	runs := a.unit.processes[key]
@@ -47,6 +49,12 @@ func (a *Automation) StartProcessRun(definitionID, recordID string) (*ProcessRun
 	}
 	runs.started++
 	return &ProcessRun{a.unit, key, runs.started}, true
+}
+
+// Admitted reports whether the run may still go ahead. Runs that began after it
+// was numbered can have used up the limit.
+func (r *ProcessRun) Admitted() bool {
+	return len(r.unit.processes[r.key].counted) < maxProcessRuns
 }
 
 // Count charges the run once, when it reaches its first action or wait.

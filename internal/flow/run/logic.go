@@ -136,6 +136,11 @@ func (r *runner) logic(g group) {
 			}
 			m = pending
 		}
+	case "waits":
+		// The events belong to the scheduler, so the interview ends here.
+		for _, i := range m {
+			i.wait, i.next = n.Wait, ""
+		}
 	case "loops":
 		l := n.Loop
 		items := r.read(m, flow.Operand{Ref: l.CollectionReference})

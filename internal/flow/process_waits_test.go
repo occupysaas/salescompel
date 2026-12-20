@@ -3,6 +3,7 @@ package flow
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -245,6 +246,16 @@ func TestCompileWaitPathReads(t *testing.T) {
 					t.Fatal(r)
 				}
 			})
+		}
+	}
+}
+
+func TestCompileWaitOutsideProcess(t *testing.T) {
+	registerForTest(t, "waits", "start")
+	for _, start := range []string{"", "<object>Account</object><triggerType>RecordAfterSave</triggerType><recordTriggerType>Create</recordTriggerType>"} {
+		_, r := Compile(nil, []byte("<Flow><processType>AutoLaunchedFlow</processType><start>"+start+"<connector><targetReference>Later</targetReference></connector></start><waits><name>Later</name></waits></Flow>"))
+		if !slices.ContainsFunc(r.Reasons, func(r Reason) bool { return r.Element == "waits" && r.Code == CodeRuntimeMissing }) {
+			t.Fatal(r)
 		}
 	}
 }

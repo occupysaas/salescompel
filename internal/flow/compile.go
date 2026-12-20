@@ -265,7 +265,8 @@ func (c *compiler) checkElement(e *xmlOption) {
 	if g.Trigger != nil && c.beforeElement(e) {
 		return
 	}
-	if !Supports(k) {
+	// Only processes have waits, and checkProcessElement has handled those.
+	if !Supports(k) || k == "waits" {
 		c.reason(e, CodeRuntimeMissing, msgRuntimeMissing)
 		return
 	}

@@ -16,7 +16,12 @@ func init() {
 func savedSnapshotNeed(stage records.Stage) records.SnapshotNeed {
 	return func(ctx context.Context, a *records.Automation, object, op string) (bool, error) {
 		flows, err := savedFlows(ctx, a, object, op, stage)
-		return len(flows) > 0, err
+		if err != nil || len(flows) > 0 || stage != records.StageProcesses || op != "update" {
+			return len(flows) > 0, err
+		}
+		// Waiting actions follow a changed date, also those of inactive processes.
+		list, err := activeFlows(ctx, a)
+		return err == nil && len(list.waitDates(object)) > 0, err
 	}
 }
 
@@ -62,6 +67,10 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 		wrap = func(label string, err error) error { return processError(label, err, nested) }
 		ctx = context.WithValue(ctx, processContextKey{}, true)
 	}
+	var runs map[string]*records.ProcessRun
+	if stage == records.StageProcesses {
+		runs = startProcesses(a, row, flows)
+	}
 	var rec, prior map[string]any
 	for _, f := range flows {
 		o := f.origin(row, "after-save")
@@ -70,12 +79,9 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 			o.triggerFault(a, &interview{}, err, triggerTime(ctx))
 			return wrap(f.label, err)
 		}
-		var run *records.ProcessRun
-		if stage == records.StageProcesses {
-			var admitted bool
-			if run, admitted = f.startProcess(a, row); !admitted {
-				continue
-			}
+		run := runs[f.definitionID]
+		if stage == records.StageProcesses && (run == nil || !run.Admitted()) {
+			continue
 		}
 		if rec == nil {
 			if rec, prior, err = storedRecord(ctx, a, row); err != nil {
@@ -86,7 +92,11 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 		matches, entered, err := f.entryStatus(ctx, a, rec, prior, now)
 		o.triggerFault(a, &interview{}, err, now)
 		if err == nil && entered && f.graph.Start != "" {
-			err = runAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now, run)
+			var end waitEnd
+			end, err = runAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now, run)
+			if err == nil && run != nil {
+				err = f.settleWaits(ctx, a, row, run, end, now)
+			}
 		}
 		if err == nil && stage == records.StageAfterSaveFlows && len(f.graph.Trigger.Paths) > 0 {
 			err = f.schedulePaths(ctx, a, row.ID(), rec, prior, now, matches, entered)
@@ -94,6 +104,9 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 		if err != nil {
 			return wrap(f.label, err)
 		}
+	}
+	if stage == records.StageProcesses {
+		return retimeWaits(ctx, a, row, triggerTime(ctx))
 	}
 	return nil
 }

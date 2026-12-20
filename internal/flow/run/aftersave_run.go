@@ -14,10 +14,11 @@ import (
 
 // RunAfterSave executes one checked after-save interview in the caller's save unit.
 func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) error {
-	return runAfterSave(ctx, a, q, g, o, key, rec, prior, now, nil)
+	_, err := runAfterSave(ctx, a, q, g, o, key, rec, prior, now, nil)
+	return err
 }
 
-func runAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time, run *records.ProcessRun) (err error) {
+func runAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time, run *records.ProcessRun) (end waitEnd, err error) {
 	if run != nil {
 		ctx = records.WithProcessSaves(ctx)
 	}
@@ -41,19 +42,22 @@ func runAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 		r.element(g, rec)
 	}
 	if r.err != nil {
-		return r.err
+		return end, r.err
 	}
 	if r.limited {
-		return &records.LimitError{Message: limitMessage}
+		return end, &records.LimitError{Message: limitMessage}
 	}
 	if faults := i.result.Errors; len(faults) > 0 {
 		code := "CANNOT_EXECUTE_FLOW_TRIGGER"
 		if i.elementKind == "subflows" {
 			code = faults[0].StatusCode
 		}
-		return &FlowError{Code: code, Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
+		return end, &FlowError{Code: code, Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
 	}
-	return nil
+	if run != nil && i.wait != nil {
+		run.Count()
+	}
+	return i.waitEnd(g.Trigger), nil
 }
 
 // Keep only updateable fields whose typed value changed during the interview.
