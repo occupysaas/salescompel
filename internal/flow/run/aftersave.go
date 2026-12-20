@@ -9,17 +9,18 @@ import (
 )
 
 func init() {
-	records.RegisterSlotSnapshot(records.StageAfterSaveFlows, "*", afterSave, afterSaveApplies)
+	records.RegisterSlotSnapshot(records.StageAfterSaveFlows, "*", afterSave, savedSnapshotNeed(records.StageAfterSaveFlows))
 }
 
-// afterSaveApplies tells records, before the write, whether an update needs
-// its pre-write row for $Record__Prior: only when an after-save flow applies.
-func afterSaveApplies(ctx context.Context, a *records.Automation, object, op string) (bool, error) {
-	flows, err := afterFlows(ctx, a, object, op)
-	return len(flows) > 0, err
+// Ask for the pre-write row only when the object has an applicable interview.
+func savedSnapshotNeed(stage records.Stage) records.SnapshotNeed {
+	return func(ctx context.Context, a *records.Automation, object, op string) (bool, error) {
+		flows, err := savedFlows(ctx, a, object, op, stage)
+		return len(flows) > 0, err
+	}
 }
 
-func afterFlows(ctx context.Context, a *records.Automation, object, op string) ([]triggerFlow, error) {
+func savedFlows(ctx context.Context, a *records.Automation, object, op string, stage records.Stage) ([]triggerFlow, error) {
 	if op != "create" && op != "update" {
 		return nil, nil
 	}
@@ -27,8 +28,12 @@ func afterFlows(ctx context.Context, a *records.Automation, object, op string) (
 	if err != nil {
 		return nil, err
 	}
+	byObject := list.after
+	if stage == records.StageProcesses {
+		byObject = list.processes
+	}
 	var out []triggerFlow
-	for _, f := range list.after[strings.ToLower(object)] {
+	for _, f := range byObject[strings.ToLower(object)] {
 		if f.runsOn(op) {
 			out = append(out, f)
 		}
@@ -40,12 +45,20 @@ func afterFlows(ctx context.Context, a *records.Automation, object, op string) (
 // updated record, but not on a master save after a roll-up (D68-08). A
 // record's second save in one transaction never reaches this stage (D69-03a).
 func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) error {
+	return runSavedFlows(ctx, a, row, records.StageAfterSaveFlows)
+}
+
+func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotRow, stage records.Stage) error {
 	if row.MasterSave() {
 		return nil
 	}
-	flows, err := afterFlows(ctx, a, row.Object(), row.Op())
+	flows, err := savedFlows(ctx, a, row.Object(), row.Op(), stage)
 	if err != nil {
 		return err
+	}
+	wrap := afterSaveError
+	if stage == records.StageProcesses {
+		wrap = processError
 	}
 	var rec, prior map[string]any
 	for _, f := range flows {
@@ -53,7 +66,14 @@ func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) 
 		if f.problem != "" {
 			err := &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: f.problem}
 			o.triggerFault(a, &interview{}, err, triggerTime(ctx))
-			return afterSaveError(f.label, err)
+			return wrap(f.label, err)
+		}
+		var run *records.ProcessRun
+		if stage == records.StageProcesses {
+			var admitted bool
+			if run, admitted = f.startProcess(a, row); !admitted {
+				continue
+			}
 		}
 		if rec == nil {
 			if rec, prior, err = storedRecord(ctx, a, row); err != nil {
@@ -64,13 +84,13 @@ func afterSave(ctx context.Context, a *records.Automation, row records.SlotRow) 
 		matches, entered, err := f.entryStatus(ctx, a, rec, prior, now)
 		o.triggerFault(a, &interview{}, err, now)
 		if err == nil && entered && f.graph.Start != "" {
-			err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now)
+			err = runAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, prior, now, run)
 		}
-		if err == nil && len(f.graph.Trigger.Paths) > 0 {
+		if err == nil && stage == records.StageAfterSaveFlows && len(f.graph.Trigger.Paths) > 0 {
 			err = f.schedulePaths(ctx, a, row.ID(), rec, prior, now, matches, entered)
 		}
 		if err != nil {
-			return afterSaveError(f.label, err)
+			return wrap(f.label, err)
 		}
 	}
 	return nil

@@ -13,7 +13,14 @@ import (
 )
 
 // RunAfterSave executes one checked after-save interview in the caller's save unit.
-func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) (err error) {
+func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time) error {
+	return runAfterSave(ctx, a, q, g, o, key, rec, prior, now, nil)
+}
+
+func runAfterSave(ctx context.Context, a *records.Automation, q formula.Querier, g *flow.Graph, o Origin, key string, rec, prior map[string]any, now time.Time, run *records.ProcessRun) (err error) {
+	if run != nil {
+		ctx = records.WithProcessSaves(ctx)
+	}
 	i := &interview{}
 	defer func() { o.triggerFault(a, i, err, now) }()
 	r := runner{origin: o, ctx: ctx, auto: a, q: q, g: g, now: now, mode: records.ModeSystem, triggerKey: key, members: []*interview{i}}
@@ -25,7 +32,13 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 	r.defaults()
 	for groups, ok := r.step(); ok; groups, ok = r.step() {
 		// A single interview can reach only one record element per step.
-		r.element(groups[0], rec)
+		g := groups[0]
+		// Charge the first action before its DML can start a nested interview.
+		if run != nil && (g.node.Record == nil || g.node.Record.Op != "lookup") {
+			run.Count()
+			run = nil
+		}
+		r.element(g, rec)
 	}
 	if r.err != nil {
 		return r.err

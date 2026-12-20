@@ -133,6 +133,11 @@ func (r *runner) reservationOK(g group, err error) bool {
 func (r *runner) recordError(g group, err error) {
 	var limit *records.LimitError
 	if errors.As(err, &limit) {
+		// A process can re-enter the save pipeline until it hits the save depth.
+		if r.g.IsProcess() {
+			r.err = limit
+			return
+		}
 		r.limit(g.members[0])
 		return
 	}

@@ -3,6 +3,8 @@ package run
 import "salescompel/internal/flow"
 
 func init() {
+	flow.RegisterType("Workflow", "")
+	flow.RegisterType("InvocableProcess", "")
 	flow.RegisterType("Flow", "")
 	flow.RegisterType("AutoLaunchedFlow", "")
 	flow.RegisterType("AutoLaunchedFlow", "RecordBeforeSave")
