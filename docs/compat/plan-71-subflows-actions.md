@@ -134,7 +134,7 @@ design where they differ.
 
 | Gap | What differs |
 |---|---|
-| G71-01 | Email alerts (`emailAlert`) are refused: they need Workflow email alerts (Plan 73) and templates (Plan 79). |
+| G71-01 | Email alerts (`emailAlert`) are refused: they need templates (Plan 79). Plan 73 stores workflow email alerts but doesn't send them ([G73-01](plan-73-workflow-rules.md#gaps)). |
 | G71-02 | Chatter posts (`chatterPost`) are refused: there is no Chatter. |
 | G71-03 | Custom notifications (`customNotificationAction`) are refused. |
 | G71-04 | Quick actions (`quickAction`) and the `createTask` action are refused. A Create Records element on Task does the same work. |

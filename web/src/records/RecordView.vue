@@ -8,6 +8,7 @@ import { recordId as recordIdPattern } from './layout.ts';
 import { stageErrorLocation } from './path-state.ts';
 import type { RecordState } from './record-state.ts';
 import AppModal from '../app/AppModal.vue';
+import RunFlowMenu from '../flows/RunFlowMenu.vue';
 import LayoutSection from './LayoutSection.vue';
 import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
 import SalesPath from './SalesPath.vue';
@@ -51,6 +52,7 @@ async function remove() {
     <template v-if="!state.notFound" #actions>
       <RouterLink v-if="state.description?.updateable && !state.convertedLead" :to="`/r/${encodeURIComponent(state.object)}/${state.id}/edit`">{{ t('record.edit') }}</RouterLink>
       <RouterLink v-if="state.canConvert" :to="`/r/Lead/${state.id}/convert`">{{ t('lead.convert') }}</RouterLink>
+      <RunFlowMenu v-if="state.description && !state.convertedLead" :key="state.id" :record-id="state.id" />
       <slot v-if="!state.convertedLead" />
       <button data-action="delete" v-if="state.description?.deletable" @click="dialog?.open()">{{ t('action.delete') }}</button>
     </template>

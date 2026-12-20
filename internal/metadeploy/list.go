@@ -15,6 +15,17 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		byName := map[string]mdapi.FileProperties{}
 		propertyQuery := "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=$2"
 		args := []any{tenant, kind}
+		if workflowTags[kind] != "" {
+			table := "workflow_actions"
+			condition := " and kind=$3"
+			if kind == "WorkflowRule" {
+				table = "workflow_rules"
+				condition = ""
+			} else {
+				args = append(args, strings.TrimPrefix(kind, "Workflow"))
+			}
+			propertyQuery += " union all select w.sobject_type||'.'||w.name,c.path,c.modified_by,c.modified_at from sc_setup." + table + " w join sc_setup.metadata_components c on c.tenant_id=w.tenant_id and c.type='Workflow' and lower(c.full_name)=lower(w.sobject_type) where w.tenant_id=$1" + condition
+		}
 		if kind == "ValidationRule" {
 			propertyQuery += " union all select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
 		}

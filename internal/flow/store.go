@@ -44,6 +44,7 @@ type Definition struct {
 
 // Version is one numbered version with the fields parsed at deploy.
 type Version struct {
+	APIName                                                              string // populated by ListActiveScreens for the record menu
 	ID, DefinitionID                                                     string
 	Number                                                               int
 	Content                                                              []byte
@@ -81,10 +82,15 @@ const versionColumns = `id,definition_id,version_number,content,sha256,coalesce(
 
 func scanVersion(row pgx.Row) (Version, error) {
 	var v Version
-	err := row.Scan(&v.ID, &v.DefinitionID, &v.Number, &v.Content, &v.SHA256, &v.DeclaredStatus, &v.Label, &v.Description,
-		&v.ProcessType, &v.TriggerType, &v.RecordTriggerType, &v.TriggerObject, &v.RunInMode, &v.APIVersion,
-		&v.TriggerOrder, &v.DeployedBy, &v.DeployedAt)
+	err := v.scan(row)
 	return v, err
+}
+
+func (v *Version) scan(row pgx.Row, extra ...any) error {
+	fields := []any{&v.ID, &v.DefinitionID, &v.Number, &v.Content, &v.SHA256, &v.DeclaredStatus, &v.Label, &v.Description,
+		&v.ProcessType, &v.TriggerType, &v.RecordTriggerType, &v.TriggerObject, &v.RunInMode, &v.APIVersion,
+		&v.TriggerOrder, &v.DeployedBy, &v.DeployedAt}
+	return row.Scan(append(fields, extra...)...)
 }
 
 // Get returns a flow and its versions in number order; found is false when no

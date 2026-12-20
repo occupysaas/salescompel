@@ -93,7 +93,7 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 	var selected []mdapi.FileProperties
 	for _, t := range req.Unpackaged.Types {
 		if !known[t.Name] {
-			r.Messages = append(r.Messages, mdapi.RetrieveMessage{FileName: "unpackaged/package.xml", Problem: fmt.Sprintf("Entity type '%s' is not available in this organization", t.Name)})
+			r.Messages = append(r.Messages, mdapi.RetrieveMessage{FileName: "unpackaged/package.xml", Problem: unavailableType(t.Name)})
 			continue
 		}
 		props, err := ListMetadata(ctx, tx, tenant, []mdapi.ListQuery{{Type: t.Name}})

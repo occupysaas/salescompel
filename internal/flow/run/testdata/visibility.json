@@ -1,0 +1,1114 @@
+[
+  {
+    "name": "text operators and membership",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "Text",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Blank",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Missing",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Prefix",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "StartsWith",
+                "value": "cat",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Suffix",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "EndsWith",
+                "value": "NAP",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Contains",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "Contains",
+                "value": "T N",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "In",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "In",
+                "value": [
+                  "CAT NAP",
+                  "dog"
+                ],
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "NotIn",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "NotIn",
+                "value": [
+                  "cat nap"
+                ],
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Equal",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "EqualTo",
+                "value": "cat NAP",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Different",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Text",
+                "operator": "NotEqualTo",
+                "value": "Cat nap",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Null",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Missing",
+                "operator": "IsNull",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "BlankText",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Blank",
+                "operator": "IsBlank",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "BlankIsNull",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Blank",
+                "operator": "IsNull",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "MissingIsBlank",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Missing",
+                "operator": "IsBlank",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {
+      "Text": "Cat nap",
+      "Blank": "  "
+    },
+    "visible": [
+      "Blank",
+      "BlankText",
+      "Contains",
+      "Equal",
+      "In",
+      "Missing",
+      "MissingIsBlank",
+      "Null",
+      "Prefix",
+      "Suffix",
+      "Text"
+    ]
+  },
+  {
+    "name": "number date and valueField",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "N",
+          "type": "number",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 2,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "M",
+          "type": "number",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 2,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Day",
+          "type": "date",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "At",
+          "type": "datetime",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Greater",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "N",
+                "operator": "GreaterThan",
+                "valueField": "M",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "AtLeast",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "N",
+                "operator": "GreaterThanOrEqualTo",
+                "value": 12.35,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "AtMost",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "N",
+                "operator": "LessThanOrEqualTo",
+                "value": 12.34,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Before",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Day",
+                "operator": "LessThan",
+                "value": "2026-12-20",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Instant",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "At",
+                "operator": "EqualTo",
+                "value": "2026-12-19T13:00:00+0100",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "PickedDay",
+          "type": "dropdown",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": [
+            {
+              "id": "Sunday",
+              "label": "Sunday",
+              "value": "2026-12-20"
+            }
+          ],
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "ChoiceIsLater",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Day",
+                "operator": "LessThan",
+                "valueField": "PickedDay",
+                "result": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {
+      "N": 12.345,
+      "M": 2,
+      "Day": "2026-12-19",
+      "At": "2026-12-19T12:00:00Z",
+      "PickedDay": "Sunday"
+    },
+    "visible": [
+      "At",
+      "AtLeast",
+      "Before",
+      "ChoiceIsLater",
+      "Day",
+      "Greater",
+      "Instant",
+      "M",
+      "N",
+      "PickedDay"
+    ]
+  },
+  {
+    "name": "choice values selected IDs and multi-select",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "Pick",
+          "type": "dropdown",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": [
+            {
+              "id": "Blue",
+              "label": "Ocean",
+              "value": "stored blue"
+            },
+            {
+              "id": "Sky",
+              "label": "Sky",
+              "value": "stored blue"
+            }
+          ],
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Many",
+          "type": "multiselect",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": [
+            {
+              "id": "Set.red",
+              "label": "Red",
+              "value": "R"
+            },
+            {
+              "id": "Set.blue",
+              "label": "Blue",
+              "value": "B"
+            }
+          ],
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Check",
+          "type": "checkbox",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "Value",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Pick",
+                "operator": "EqualTo",
+                "value": "stored blue",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Multi",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Many",
+                "operator": "EqualTo",
+                "value": "R;B",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Selected",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Blue",
+                "operator": "WasSelected",
+                "valueField": "Check",
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "Unselected",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Sky",
+                "operator": "WasSelected",
+                "value": false,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "WrongID",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Sky",
+                "operator": "WasSelected",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {
+      "Pick": "Blue",
+      "Many": [
+        "Set.red",
+        "Set.blue"
+      ],
+      "Check": true
+    },
+    "visible": [
+      "Check",
+      "Many",
+      "Multi",
+      "Pick",
+      "Selected",
+      "Unselected",
+      "Value"
+    ]
+  },
+  {
+    "name": "logic and saved result",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "All",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "",
+                "operator": "",
+                "result": true
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "Any",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "or",
+            "conditions": [
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "Grouped",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "(1 OR 2) AND 3",
+            "conditions": [
+              {
+                "field": "",
+                "operator": "",
+                "result": true
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              }
+            ]
+          }
+        },
+        {
+          "name": "Precedence",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "1 OR 2 AND 3",
+            "conditions": [
+              {
+                "field": "",
+                "operator": "",
+                "result": true
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              },
+              {
+                "field": "",
+                "operator": "",
+                "result": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {},
+    "visible": [
+      "Any",
+      "Precedence"
+    ]
+  },
+  {
+    "name": "hidden field chain",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "Switch",
+          "type": "toggle",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 0,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": null
+        },
+        {
+          "name": "C",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "B",
+                "operator": "IsNull",
+                "value": false,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "B",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "A",
+                "operator": "IsNull",
+                "value": false,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "A",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "Switch",
+                "operator": "EqualTo",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {
+      "Switch": false,
+      "A": "a",
+      "B": "b",
+      "C": "c"
+    },
+    "visible": [
+      "Switch"
+    ]
+  },
+  {
+    "name": "cycle stops at field count",
+    "view": {
+      "name": "Screen",
+      "back": false,
+      "pause": true,
+      "last": true,
+      "fields": [
+        {
+          "name": "A",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "B",
+                "operator": "IsNull",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        },
+        {
+          "name": "B",
+          "type": "text",
+          "label": "",
+          "help": "",
+          "required": false,
+          "scale": 0,
+          "maxLength": 255,
+          "value": null,
+          "valueLabel": "",
+          "choices": null,
+          "content": null,
+          "visible": {
+            "logic": "and",
+            "conditions": [
+              {
+                "field": "A",
+                "operator": "IsNull",
+                "value": true,
+                "result": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "answers": {
+      "A": "typed",
+      "B": "typed"
+    },
+    "visible": [
+      "A",
+      "B"
+    ]
+  }
+]

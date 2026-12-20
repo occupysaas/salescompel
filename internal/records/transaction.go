@@ -174,6 +174,7 @@ func (sp *unitSavepoint) Rollback(ctx context.Context) error {
 	}
 	sp.u.masters = sp.masters
 	sp.u.entries = sp.entries
+	sp.u.forgetAssignees() // a user may be as before
 	return nil
 }
 func (tx *unitTx) saveUnit() *saveContext { return tx.u }

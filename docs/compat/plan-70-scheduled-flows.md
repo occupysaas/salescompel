@@ -227,6 +227,7 @@ schedule row can't be deleted: deactivating the flow removes it.
 | G70-12 | A schedule run selects its object's matching records in the worker, page by page, in one transaction, and stores the ids with the row; very large objects make it slow. |
 | G70-13 | While an async path runs for a batch, a save that would queue the same async path for any record of that batch, not only the interview's own record, fails with `SELF_RESCHEDULING_ASYNC_PATH`. |
 | G70-14 | Deleting a record removes its pending items only; its failed items stay on the flow's page until an admin deletes them. |
+| G70-15 | Where clocks skip midnight, a path that counts from a Date field can be due at the wrong time: `flow.DueAt` (`internal/flow/timecalc.go`) resolves the skipped midnight wrongly. West of UTC (Santiago, Havana) it gives 23:00 on the day before, also when only the day the offset reaches is affected. In Cairo a path counted from the day of the change runs on the right day at 01:00, not at midnight. Workflow rules' delayed actions don't have this error. |
 
 ## Open questions
 

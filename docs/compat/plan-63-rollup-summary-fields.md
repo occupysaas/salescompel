@@ -104,7 +104,7 @@ Copied from the spec, "Calls made in this design".
 - D63-01 The value is a real column of the result's kind (approach A).
 - D63-02 Always the full aggregate per master, never a delta (cost: G63-11).
 - D63-03 Empty set: COUNT and SUM 0, also on a new master; MIN and MAX null (G63-02).
-- D63-04 Masters are locked first, by an earlier statement, sorted by table and id; a cascade locks the surviving masters of junction rows with its root.
+- D63-04 Masters are locked first, by an earlier statement, sorted by table and id; a cascade locks the surviving masters of junction rows with its root. Since Plan 73 the level comes before the table (G63-10).
 - D63-05 Existing records are always calculated by the job, never in the deploy's transaction.
 - D63-06 Unsupported definitions stay stored; `rollup-not-live` stays the code.
 - D63-07 Relative date filter values are unsupported (G63-09).
@@ -204,15 +204,20 @@ refused and nothing is stored (D63-14).
 ### G63-10: lock order and its exceptions
 
 Assumed and accepted. Outside its exceptions the lock order holds: the
-masters are locked before their detail row, sorted by table, then by id in
-byte order (`COLLATE "C"`). The known exceptions, where two transactions can
+masters are locked before their detail row, sorted by level (a master above
+its details), then by table, then by id in byte order (`COLLATE "C"`). Plan 73
+added the level, because a save that runs workflow rules can also lock the
+masters of a master ([record](plan-73-workflow-rules.md)). The known exceptions, where two transactions can
 deadlock:
 
 - (a) The general case: one transaction that writes detail rows under
   several masters (a Collections, Composite or Bulk chunk, or a reparent)
   locks master M2 while it already holds detail row R1.
-- (b) A nested cascade whose second master sorts against the order.
-- (c) A root's master that is also a cascaded row's second master.
+- (b) A nested cascade whose second master sorts against the order: it has
+  the level of a cascaded master, or a deeper one.
+- (c) Closed by Plan 73: a root's master that is also a cascaded row's second
+  master. Its level puts it before the root, in a delete and in a write of
+  the cascaded row.
 - (d) A junction's master that carries no roll-up over the junction,
   deleted while a junction writer holds the other master.
 - (e) Standard parents that a delete hook locks after the lock step
