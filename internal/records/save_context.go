@@ -62,7 +62,7 @@ type saveContext struct {
 	entries       map[string]int
 	// deleting holds the records whose before-delete automation is running.
 	deleting map[string]bool
-	now           time.Time // see instant
+	now      time.Time // see instant
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.

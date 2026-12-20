@@ -49,7 +49,7 @@ func (m members) includes(c mdapi.Component) bool {
 				}
 			}
 		}
-  }
+	}
 	if c.Parent != "" {
 		objects := m["CustomObject"]
 		return objects["*"] || objects[c.Parent] || names[c.Parent+".*"]

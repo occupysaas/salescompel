@@ -86,6 +86,7 @@ func TestHistoricalMigrationChecksumsAccepted(t *testing.T) {
 		10: "59f09ce71f373809f37fcd1608feabbe7d2a8bb9e38cdeed13fa7eb3a60b1b21",
 		11: "f0dfabbe874322c22cededcb16abe13d62ce02e585141535aeb39408fafd0c1c",
 		15: "df2d454fc051b96ead56599eb5676c003362a2a1f49ae8ff415428990d84dc82",
+		40: "e9e2ead52272d92e3c4511c2d2246ed8dd0d3dabbeab038b71e2d7b3d9bb940c",
 	}
 	for ver, sum := range legacy {
 		if _, e := p.Exec(ctx, "UPDATE sc_control.schema_migrations SET checksum=$1 WHERE version=$2", sum, ver); e != nil {
