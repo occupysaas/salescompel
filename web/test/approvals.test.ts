@@ -25,9 +25,9 @@ test('Approval History: what the signed-in user can do, requests sent and histor
     const query = async (path: string) => {
       if (path === 'process/approvals') return { approvals: { Account: [{ id: '04a000000000001AAA', name: 'Deal', object: 'Account', sortOrder: 1, description: null }] } };
       const q = decodeURIComponent(path.replace('query?q=', ''));
-      if (q.includes('FROM ProcessInstanceHistory')) return { records: pending ? [
+      if (q.includes('FROM StepsAndWorkitems')) return { records: pending ? [{ Id: '04g000000000001AAA', StepsAndWorkitems: { records: [
         { Id: ITEM, StepStatus: 'Pending', IsPending: true, ActorId: ME, Actor: { Name: 'Me' }, CreatedDate: '2026-12-20T10:01:00.000+0000' },
-        { Id: '04h000000000001AAA', StepStatus: 'Started', IsPending: false, ActorId: BOSS, Actor: { Name: 'Boss <b>' }, Comments: 'please', CreatedDate: '2026-12-20T10:00:00.000+0000' }] : [] };
+        { Id: '04h000000000001AAA', StepStatus: 'Started', IsPending: false, ActorId: BOSS, Actor: { Name: 'Boss <b>' }, Comments: 'please', CreatedDate: '2026-12-20T10:00:00.000+0000' }] } }] : [] };
       assert.match(q, /FROM ProcessInstanceWorkitem WHERE ProcessInstance\.TargetObjectId = '001000000000001AAA'/);
       return { records: pending ? [{ Id: ITEM, ActorId: ME, ProcessInstance: { SubmittedById: BOSS } }] : [] };
     };

@@ -31,7 +31,10 @@ export class ApprovalState {
       const [me, processes, history, items] = await Promise.all([
         this.user(),
         this.query('process/approvals') as unknown as Promise<{ approvals?: Record<string, unknown[]> }>,
-        rows(`SELECT Id, StepStatus, ActorId, Actor.Name, Comments, CreatedDate, IsPending FROM ProcessInstanceHistory WHERE TargetObjectId = '${id}' ORDER BY CreatedDate DESC, Id DESC`, this.query),
+        // History is read as the StepsAndWorkitems subquery, the only form the
+        // reference documents for ProcessInstanceHistory.
+        rows(`SELECT Id, (SELECT Id, StepStatus, ActorId, Actor.Name, Comments, CreatedDate, IsPending FROM StepsAndWorkitems ORDER BY CreatedDate DESC, Id DESC) FROM ProcessInstance WHERE TargetObjectId = '${id}' ORDER BY CreatedDate DESC, Id DESC`, this.query)
+          .then(instances => instances.flatMap(r => ((r.StepsAndWorkitems as { records?: Row[] } | null | undefined)?.records ?? []))),
         rows(`SELECT Id, ActorId, ProcessInstance.SubmittedById FROM ProcessInstanceWorkitem WHERE ProcessInstance.TargetObjectId = '${id}' ORDER BY CreatedDate, Id`, this.query)]);
       if (version !== this.version) return;
       const user = me?.id ?? '';

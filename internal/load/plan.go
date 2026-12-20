@@ -36,10 +36,12 @@ var (
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
 	// RecentlyViewed and the flow views are read-only views, not data.
-	// Assignment rules move as metadata (Plan 76).
-	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule"}
-	setupFirst  = []string{"CampaignMemberStatus"}
-	priority    = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
+	// Assignment rules (Plan 76) and approval processes (Plan 75) move as
+	// metadata; approval history is not moved (G75-08).
+	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule",
+		"ProcessDefinition", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"}
+	setupFirst = []string{"CampaignMemberStatus"}
+	priority   = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
 	// extraEdges are ordering rules no lookup expresses: {before, after}.
 	// Members reference campaign statuses by label.
 	extraEdges  = [][2]string{{"CampaignMemberStatus", "CampaignMember"}}

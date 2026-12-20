@@ -14,10 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered flows, Process Builder, approval
-  processes, Case assignment rules, and duplicate and matching rules are
+- **Automation.** Delete-triggered flows, Process Builder, Case assignment
+  rules, and duplicate and matching rules are
   stored but never run. An imported active one becomes inactive, and the dry
-  run reports it as a blocker. Lead assignment rules and Workflow Rules run
+  run reports it as a blocker. Lead assignment rules, Workflow Rules and
+  approval processes run
   (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
@@ -301,12 +302,17 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types,
-  processes, approval processes, Case assignment rules, and duplicate and
+  processes, Case assignment rules, and duplicate and
   matching rules (see above).
 - **Workflow rules, in part:** email alerts, outbound messages and the other
   actions that don't run are stored and come back on retrieve
   ([`workflow-action-not-run`](migration/dry-run-codes.md#workflow-action-not-run),
   G73-01 to G73-04, [record](compat/plan-73-workflow-rules.md#gaps)).
+- **Approval processes, in part:** queue and hierarchy approvers aren't
+  assigned, email alerts don't run, portal submitters match nobody, and
+  delegates, approval emails and `ProcessInstanceNode` are not modelled. A
+  process that can't run is stored inactive. Approval history is not migrated
+  (G75-01 to G75-10, [record](compat/plan-75-approval-processes.md#gaps)).
 - **Lead assignment rules, in part:** a rule that assigns to a queue is
   stored inactive and can't be activated (G76-01). An entry's notification
   email (`template`) and `notifyCcRecipients` are stored but no email is
@@ -434,6 +440,15 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).
+- **Approval processes:** deployed processes run through REST
+  `process/approvals` (submit, approve, reject, recall), with sequential steps,
+  unanimous or first-response approvers (users, a user lookup field or the
+  submitter's choice), entry and step criteria, and field updates and tasks as
+  actions. A record in approval is locked on every write path. Approval
+  history is queryable with the record's sharing, a work item is reassigned by
+  updating `ActorId`, and the app has Submit, Approve, Reject and Recall, an
+  Approval History panel and Home's Items to Approve
+  ([record](compat/plan-75-approval-processes.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see
