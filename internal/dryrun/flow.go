@@ -29,8 +29,8 @@ func activeVersionSet(_ string, n *mdapi.Node) bool {
 // FlowDefinition whose version file is in the deploy, that the runtime
 // accepts when compiled with the target catalog, and reports true. It also
 // reports true after adding flow-inactive for one whose subflows can't call
-// their targets. Any other flow is left to the rule table, which reports
-// flow-inactive.
+// their targets, or for a process that can't run. Any other flow is left to
+// the rule table, which reports flow-inactive.
 func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte, archiveCalls func() callTargets) bool {
 	cp := c.Component
 	if c.Outcome == metadeploy.OutcomeApplied || cp.Node == nil {
@@ -60,7 +60,13 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 	}
 	g, report := flow.Compile(snap, content)
 	if !report.Supported {
-		return false
+		p, err := flow.Parse(content)
+		if err != nil || p.ProcessType != "Workflow" && p.ProcessType != "InvocableProcess" {
+			return false
+		}
+		v.classify(c, nil)
+		v.Items[len(v.Items)-1].Message += processReasons(report.Reasons)
+		return true
 	}
 	self := cp.FullName
 	if cp.Type == "Flow" {
@@ -86,6 +92,24 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 	}
 	v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Info, Message: flowRunsMessage})
 	return true
+}
+
+// processReasons says why a process can't run. Unlike flowReasons it gives each
+// reason's message: an admin whose process worked until now needs to know what
+// is missing, such as the email templates of an alert.
+func processReasons(reasons []flow.Reason) string {
+	var parts []string
+	for _, r := range reasons[:min(len(reasons), shownFlowReasons)] {
+		part := strings.TrimSuffix(r.Message, ".")
+		if r.Element != "" {
+			part = flowReasonName(r) + ": " + part
+		}
+		parts = append(parts, part)
+	}
+	if more := len(reasons) - shownFlowReasons; more > 0 {
+		parts = append(parts, fmt.Sprintf("and %d more", more))
+	}
+	return " It can't run: " + strings.Join(parts, "; ") + "."
 }
 
 const flowRunsMessage = "The runtime accepts this active flow."

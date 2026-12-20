@@ -77,6 +77,27 @@ test('the flows list shows label, API name, type, the active version or None, an
   });
 });
 
+test('the list and the detail name the type of a process, and show any other type as it is', async () => {
+  const flow = (apiName: string, processType: string): Flow => ({ apiName, label: '', description: '', processType, triggerType: '', activeVersion: null, latestVersion: 1 });
+  const want: [string, string][] = [['Workflow', 'Process'], ['InvocableProcess', 'Process (launched by another process)'], ['CustomEvent', 'CustomEvent'], ['toString', 'toString']];
+  await withServer(async (load, render) => {
+    const Flows = await load('/src/setup/Flows.vue'), Detail = await load('/src/setup/FlowDetail.vue');
+    const list = new FlowListState(t, fakeApi({ list: async () => want.map(([type], i) => flow(`F${i}`, type)) }));
+    await list.load();
+    const html = await render(Flows, { state: list });
+    const types = [...html.slice(html.indexOf('<tbody')).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(row => text([...row[1]!.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)][1]![1]!));
+    assert.deepEqual(types, want.map(([, label]) => label));
+    for (const [processType, label] of want) {
+      const state = new FlowDetailState(t, fakeApi({ get: async () => detail([version(1)], { processType, triggerType: '' }) }));
+      await state.load('Close_Won');
+      assert.match(text(await render(Detail, { name: 'Close_Won', state })), new RegExp(`Description Marks won deals Type ${escape(label)} Versions`));
+    }
+    const none = new FlowDetailState(t, fakeApi({ get: async () => detail([], { processType: '', triggerType: '' }) }));
+    await none.load('Close_Won');
+    assert.match(text(await render(Detail, { name: 'Close_Won', state: none })), /Marks won deals Versions/, 'a flow without versions has no type');
+  });
+});
+
 test('a list that fails to load shows the error and no rows', async () => {
   const state = new FlowListState(t, fakeApi({ list: async () => { throw new ApiError(403, 'INSUFFICIENT_ACCESS'); } }));
   await state.load();
