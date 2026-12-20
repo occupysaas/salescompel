@@ -52,6 +52,7 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
+	Wait        *Wait
 	Screen      *ScreenOp
 	Subflow     *SubflowOp
 	Action      *ActionOp

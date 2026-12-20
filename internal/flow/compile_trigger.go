@@ -7,6 +7,8 @@ import (
 )
 
 type Trigger struct {
+	Waits              []Wait
+	CancelVar          string
 	Paths              []ScheduledPath
 	Process, Repeat    bool
 	AfterSave          bool

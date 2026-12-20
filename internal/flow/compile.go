@@ -56,6 +56,7 @@ type compiler struct {
 	recordVariable, priorVariable string
 	refusedFields                 map[string]bool
 	autoSubflows                  map[string]bool
+	processWriters                map[string][]string
 	resourceRefs                  map[string][]string
 	formulaEnv                    *formulaEnv
 	names                         map[string]string
@@ -329,6 +330,7 @@ var schemas = map[string]string{
 	"inputAssignments":  "field value",
 	"outputAssignments": "field assignToReference",
 	"start":             placement + "connector triggerType recordTriggerType object",
+	"waitEvents":        "name label description conditionLogic conditions connector eventType inputParameters",
 	"scheduledPaths":    "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
 	"schedule":          "frequency startDate startTime",
 	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
@@ -357,7 +359,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 			c.element = e
 			continue
 		}
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths waitEvents filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
 			c.unsupported(ch, k)
 			continue
 		}

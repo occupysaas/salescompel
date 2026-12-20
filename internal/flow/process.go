@@ -178,7 +178,7 @@ func (c *compiler) processMergeFields(s string) string {
 // Bind formula merge tokens case-insensitively, as the formula checker does.
 // The caller continues with catalog checks when a snapshot is available.
 func (c *compiler) processFormula(e *xmlOption, f *FormulaRef) bool {
-	source, problem := formula.RewriteFlowReferences(e.Text, func(ref string) string {
+	source, usesPrior, problem := formula.RewriteFlowReferences(e.Text, func(ref string) string {
 		ref = c.processRef(ref, true)
 		if c.snap == nil {
 			f.Refs = append(f.Refs, ref)
@@ -189,6 +189,9 @@ func (c *compiler) processFormula(e *xmlOption, f *FormulaRef) bool {
 	if problem != nil {
 		c.reason(e, CodeUnsupportedOption, problem.Message)
 		return false
+	}
+	if c.snap == nil && usesPrior {
+		c.reference(e, "$Record__Prior", false)
 	}
 	f.Source = source
 	return c.snap != nil
@@ -204,7 +207,15 @@ func (c *compiler) checkProcessElement(e *xmlOption) bool {
 			c.invalid(e, "start connector")
 		}
 		return true
-	case "waits", "recordDeletes", "subflows":
+	case "waits":
+		if c.g.ProcessType != "Workflow" {
+			c.unsupported(e, "waits in an InvocableProcess")
+		} else if !Supports(k) {
+			c.unsupported(e, k)
+		}
+		// Events depend on fully compiled resources and decisions.
+		return true
+	case "recordDeletes", "subflows":
 		c.unsupported(e, k)
 		return true
 	case "actionCalls":

@@ -47,24 +47,29 @@ func (o Options) displayParam(name string) string {
 	return name
 }
 
-// RewriteFlowReferences visits merge tokens without interpreting comments or quoted text as references.
-func RewriteFlowReferences(src string, rewrite func(string) string) (string, *Problem) {
+// RewriteFlowReferences rewrites merge tokens and reports implicit prior-record reads by write functions.
+func RewriteFlowReferences(src string, rewrite func(string) string) (string, bool, *Problem) {
 	l := lexer{rest: src, pos: Pos{1, 1}, flow: true}
 	var b strings.Builder
 	remaining := src
+	var usesPrior, writeName bool
 	for {
 		t := l.next()
 		switch t.kind {
 		case end:
 			if b.Len() == 0 {
-				return src, nil
+				return src, usesPrior, nil
 			}
 			b.WriteString(remaining)
-			return b.String(), nil
+			return b.String(), usesPrior, nil
 		case invalid:
 			p := parser{tok: t}
 			p.syntax("")
-			return src, &p.problems[0]
+			return src, false, &p.problems[0]
+		case punctuation:
+			if writeName && t.text == "(" {
+				usesPrior = true
+			}
 		case mergeReference:
 			ref := rewrite(t.text)
 			if ref != t.text {
@@ -75,6 +80,7 @@ func RewriteFlowReferences(src string, rewrite func(string) string) (string, *Pr
 				remaining = l.rest
 			}
 		}
+		writeName = t.kind == identifier && isWriteFunction(strings.ToUpper(t.text))
 	}
 }
 

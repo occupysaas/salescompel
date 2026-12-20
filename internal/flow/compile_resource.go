@@ -96,6 +96,10 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		return nil
 	}
 	if base == "$Flow" {
+		if c.g.IsProcess() {
+			owner := c.element.field("name")
+			c.resourceRefs[owner] = append(c.resourceRefs[owner], ref)
+		}
 		kind, ok := globals[field]
 		if !ok || write {
 			c.unsupported(at, ref)
@@ -135,7 +139,14 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 	// A choice label can display the choice without its value depending on itself.
 	if at.XMLName.Local != "choiceText" && (resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil) {
 		owner := c.element.field("name")
-		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+		if c.g.IsProcess() && write {
+			if c.processWriters == nil {
+				c.processWriters = make(map[string][]string)
+			}
+			c.processWriters[base] = append(c.processWriters[base], owner)
+		} else {
+			c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+		}
 	}
 	if !qualified || r.Kind == ScreenInput && c.g.Resources[ref] == r {
 		return &r.Type

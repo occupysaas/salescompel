@@ -160,7 +160,7 @@ func (c *compiler) recordFields(e *xmlOption, r *RecordOp) {
 			r.Filters = append(r.Filters, Filter{field, op, operand})
 		case "inputAssignments":
 			field, dst := c.recordField(ch.at("field"), r.Object, ch.field("field"))
-			v, src := c.requiredOperand(ch, "value")
+			v, src := c.processOperand(ch, "value", dst, r.Op == "create" || r.Op == "update")
 			if dst != nil && src != nil && !dst.CanAssign("Assign", *src) {
 				c.unsupported(ch, "inputAssignments type")
 			}

@@ -145,7 +145,6 @@ func TestCompileProcessRefusals(t *testing.T) {
 		{pbFirst, pbFirst + action("chatterPost"), CodeUnsupportedOption, "chatterPost"},
 		{pbFirst, pbFirst + action("flow"), CodeUnsupportedOption, "flow"},
 		{pbFirst, pbFirst + action("emailAlert"), CodeUnsupportedOption, "email templates"},
-		{pbFirst, pbFirst + "<waits><name>Wait</name></waits>", CodeUnsupportedOption, "wait"},
 		{pbFirst, pbFirst + afterAssignment("beforeTicket.Name"), CodeInvalidReference, "beforeTicket.Name"},
 		{pbFirst, pbFirst + afterAssignment("ticket.Owner.Name"), CodeUnsupportedOption, "ticket.Owner.Name"},
 		{pbFirst, pbFirst + "<formulas><name>F</name><dataType>String</dataType><expression>{!ticket.NoSuch}</expression></formulas>", CodeInvalidReference, "ticket.NoSuch"},
