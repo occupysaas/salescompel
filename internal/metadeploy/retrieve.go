@@ -109,8 +109,7 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 		for _, name := range t.Members {
 			found := false
 			for _, p := range props {
-				// "*" selects no EmailTemplate (D79-10).
-				if name == p.FullName || name == "*" && t.Name != "EmailTemplate" && (t.Name != "CustomObject" || strings.HasSuffix(p.FullName, "__c")) {
+				if name == p.FullName || matchingRuleMember(t.Name, name, p.FullName) || name == "*" && t.Name != "EmailTemplate" && (t.Name != "CustomObject" || strings.HasSuffix(p.FullName, "__c")) {
 					found = true
 					if !scope[t.Name][p.FullName] {
 						selected = append(selected, p)

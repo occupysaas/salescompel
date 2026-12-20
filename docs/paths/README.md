@@ -172,6 +172,11 @@ table needs it, so it frees nothing; it closes
 [#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
 [Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
 
+Plan 77 (duplicate and matching rules, independent in track H) is implemented
+on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
+create and edit, with the standard account, contact and lead rules active in
+every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
+
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
 related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)

@@ -1,5 +1,5 @@
 import { lookupOptions } from './lookup-options.ts';
-import { api, ApiError, type Description, type Field, type RecordData } from '../api.ts';
+import { api, ApiError, type Description, type DuplicateWarning, type Field, type RecordData } from '../api.ts';
 import { describe, layouts } from './metadata.ts';
 import { recordId, type ViewSection } from './layout.ts';
 import { changedFields, fromApiValue, toApiValue, type ControlValue } from './fields.ts';
@@ -30,6 +30,8 @@ export class FormState {
   lookupTargets: Record<string, string> = {};
   lookupOptions: Record<string, LookupOption[]> = {};
   fieldErrors: Record<string, string> = {};
+  /** What a duplicate rule found on the last save, until the next save. */
+  duplicates?: DuplicateWarning;
   currency = 'USD'; loading = false; saving = false; error = ''; notFound = false;
   /** Lead only: the assignment checkbox the server offers (null when none), and whether it is checked. */
   assignBox: AssignBox | null = null; assign = false;
@@ -125,10 +127,14 @@ export class FormState {
       else this.error = errorCode(e);
     } finally { if (version === this.version) this.loading = false; }
   }
-  async save(): Promise<string | null> {
+  /**
+   * Saves the record. A duplicate rule may refuse it: `duplicates` then holds
+   * what it found, and save(true) sends the record again with the alert accepted.
+   */
+  async save(allowDuplicates = false): Promise<string | null> {
     if (!this.description || this.loading || this.saving || this.needsRecordType) return null;
     const version = this.version;
-    this.saving = true; this.error = ''; this.fieldErrors = {};
+    this.saving = true; this.error = ''; this.fieldErrors = {}; this.duplicates = undefined;
     try {
       const changed = new Set(changedFields(this.fields, this.original, this.values));
       const data: Record<string, unknown> = this.id ? {} : { ...this.createDefaults };
@@ -147,7 +153,8 @@ export class FormState {
       const box = this.assignBox, run = box ? (box.show ? this.assign : box.default) : false;
       const headers = this.object === 'Lead' ? { 'Sforce-Auto-Assign': run ? 'TRUE' : 'FALSE' } : undefined;
       const result = this.object === 'Quote' && !this.id ? await createQuote(data)
-        : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data, undefined, headers);
+        : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data, undefined,
+          { ...headers, 'Sforce-Duplicate-Rule-Header': `allowSave=${allowDuplicates}; includeRecordDetails=true` });
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const id = this.id || result?.id || null;
@@ -155,6 +162,10 @@ export class FormState {
       return id;
     } catch (e) {
       if (version !== this.version) return null;
+      if (e instanceof ApiError && e.duplicates) {
+        this.duplicates = e.duplicates; // the form asks; nothing was saved
+        return null;
+      }
       if (errorCode(e) === 'INSUFFICIENT_ACCESS_OR_READONLY') {
         this.error = 'record.editDenied';
         await announceAction(this.error);
