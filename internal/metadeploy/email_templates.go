@@ -31,16 +31,35 @@ var apiVersionPattern = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
 
 // emailState is what validate knows of this deploy's email components, keyed
 // by asciiLower names as the tables' unique indexes compare them.
+// A name this deploy's destructiveChangesPre.xml deletes is held with the
+// value "": absent, whatever the tables still hold during validation.
 type emailState struct {
 	folders   map[string]string // folder -> its type, folders this deploy validated
 	templates map[string]string // developer name -> folder, this deploy
+	gone      map[string]bool   // folders the pre-deploy list deletes
 }
 
 func (s *Snapshot) emailState() *emailState {
 	if s.email == nil {
-		s.email = &emailState{folders: map[string]string{}, templates: map[string]string{}}
+		s.email = &emailState{folders: map[string]string{}, templates: map[string]string{}, gone: map[string]bool{}}
 	}
 	return s.email
+}
+
+// preDeleted records what a delete in the pre-deploy list removes before the
+// components are written: the folder (when folder != "") and the templates,
+// each named F/T.
+func (s *Snapshot) preDeleted(folder string, templates []string) {
+	st := s.emailState()
+	if folder != "" {
+		key := asciiLower(folder)
+		st.folders[key], st.gone[key] = "", true
+	}
+	for _, t := range templates {
+		if _, name, ok := strings.Cut(t, "/"); ok {
+			st.templates[asciiLower(name)] = ""
+		}
+	}
 }
 
 // asciiLower lower-cases as lower(x COLLATE "C") does: ASCII letters only.
@@ -107,6 +126,7 @@ func emailFolder(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		return failure(c, fmt.Sprintf("A folder named %s already exists as an %s.", c.FullName, kind))
 	}
 	st.folders[asciiLower(c.FullName)] = c.Type
+	delete(st.gone, asciiLower(c.FullName))
 	return []mdapi.DeployMessage{emailApplied(c)}, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		stored, _, err := storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
 		if err != nil {
@@ -144,6 +164,8 @@ func emailTemplate(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	st := s.emailState()
 	if asciiLower(folder) == unfiledFolder {
 		folder = unfiledFolder
+	} else if st.gone[asciiLower(folder)] && st.folders[asciiLower(folder)] == "" {
+		return failure(c, "Cannot find folder: "+folder)
 	} else if st.folders[asciiLower(folder)] == "" {
 		var found bool
 		err := s.Tx.QueryRow(ctx, `select exists(select from sc_setup.email_folders where tenant_id=$1 and lower(developer_name collate "C")=lower($2::text collate "C"))`, s.Tenant, folder).Scan(&found)

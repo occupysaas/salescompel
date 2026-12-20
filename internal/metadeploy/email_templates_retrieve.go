@@ -26,7 +26,11 @@ const emailTemplateJoin = `sc_setup.email_templates t on t.tenant_id=c.tenant_id
 func emailListQuery(kind string) (query string, ok bool) {
 	switch kind {
 	case "EmailTemplate":
-		return `select c.full_name,c.path,c.modified_by,c.modified_at from sc_setup.metadata_components c join ` + emailTemplateJoin + `
+		// The component row holds only the -meta.xml bytes, so a change to
+		// the content file alone moves only the template row: the later of
+		// the two is the template's date and user.
+		return `select c.full_name,c.path,case when t.modified_at>c.modified_at then t.modified_by else c.modified_by end,greatest(c.modified_at,t.modified_at)
+ from sc_setup.metadata_components c join ` + emailTemplateJoin + `
  where c.tenant_id=$1 and c.type=$2`, true
 	case "EmailFolder", "EmailTemplateFolder":
 		return `select c.full_name,c.path,c.modified_by,c.modified_at from sc_setup.metadata_components c where c.tenant_id=$1 and c.type=$2
@@ -94,6 +98,9 @@ func destructiveEmail(ctx context.Context, s *Snapshot, c mdapi.Component) (msgs
 	if err != nil {
 		return failIf(c, err)
 	}
+	if c.FileName == destructivePreFile {
+		s.preDeleted("", []string{c.FullName})
+	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		err := removeEmailTemplate(ctx, tx, s.Tenant, id)
 		if err == nil {
@@ -152,6 +159,13 @@ func destructiveEmailFolder(ctx context.Context, s *Snapshot, c mdapi.Component)
 	if inUse {
 		m, _ := failure(c, fmt.Sprintf("Folder %s is not empty.", c.FullName))
 		return m, nil, true
+	}
+	if c.FileName == destructivePreFile {
+		names := make([]string, len(held))
+		for i, h := range held {
+			names[i] = h[1]
+		}
+		s.preDeleted(name, names)
 	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		err := removeEmailFolder(ctx, tx, s.Tenant, id, remove)
