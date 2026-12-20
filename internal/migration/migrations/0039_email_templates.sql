@@ -86,7 +86,7 @@ BEGIN
   -- rather than a bare unique violation (as migration 35 does for 01Q).
   SELECT o.api_name INTO clash FROM sc_catalog.objects o WHERE o.tenant_id=tid AND o.prefix='00X' ORDER BY o.api_name LIMIT 1;
   IF FOUND THEN
-   RAISE EXCEPTION 'migration 37: tenant % has object % with key prefix 00X, which EmailTemplate needs; change that object''s prefix first',tid,clash;
+   RAISE EXCEPTION 'migration 39: tenant % has object % with key prefix 00X, which EmailTemplate needs; change that object''s prefix first',tid,clash;
   END IF;
   oid := md5('object:'||tid||':EmailTemplate');
   INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable)

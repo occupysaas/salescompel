@@ -64,7 +64,7 @@ func ownerOnCreate(ctx context.Context, db database, p Principal, o Object, data
 // accepts an inactive owner and one who can't read the object ("Update
 // Records with Inactive Owners"); the user must still exist.
 func checkOwner(ctx context.Context, db database, p Principal, object, owner string) error {
-	if owner == p.User && p.Role == "" {
+	if owner == p.User && p.Role == "" || object == "Task" && unit(ctx).ownsTasks(owner) {
 		return nil
 	}
 	var active bool

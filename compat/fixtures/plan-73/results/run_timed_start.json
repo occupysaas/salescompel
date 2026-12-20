@@ -1,0 +1,231 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W1 keep",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPl3AAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W1 stop",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPmfAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W1 back",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPoHAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W1 del",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPptAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W2 future",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPrVAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W2 moved",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPt7AAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W2 past",
+   "StageName": "Prospecting",
+   "CloseDate": "2026-12-01"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPujAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W2 today",
+   "StageName": "Prospecting",
+   "CloseDate": "2026-12-19"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPxxAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W3 now",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPI2AAM",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W4 untouched",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQ1BAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W4 edited",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPwMAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73W5 back",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQ2nAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPmfAAE",
+  "body": {
+   "Name": "no P73W1 stop"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "stop",
+  "value": "ok"
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPoHAAU",
+  "body": {
+   "Name": "no P73W1 back"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPoHAAU",
+  "body": {
+   "Name": "P73W1 back"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gQ2nAAE",
+  "body": {
+   "Name": "no P73W5 back"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gQ2nAAE",
+  "body": {
+   "Name": "P73W5 back"
+  },
+  "status": 204,
+  "response": null
+ }
+]

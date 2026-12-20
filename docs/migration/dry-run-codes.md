@@ -192,6 +192,8 @@ The metadata holds a workflow rule, approval process, assignment rule, auto-resp
 
 An active Lead assignment rule that SalesCompel can run is applied instead; when it can't run, the message names its first reasons and counts the rest.
 
+Each active rule of a workflow file has an item of its own. A rule that SalesCompel can run is applied instead, with `workflow-action-not-run` when some of its actions are left out. When a rule can't run, the message says why. The dry run lists every active rule of the file, also when `package.xml` names only some of them.
+
 **After a load:** It is stored but never fires. This is a blocker.
 
 **To remove it:** Replace it with manual steps, or accept the loss. Deactivating it in the source org turns this into `automation-stored`.
@@ -211,6 +213,14 @@ The metadata holds an active Lead assignment rule that SalesCompel can run, but 
 **After a load:** The rule is stored inactive, because the load creates users after the metadata. New leads keep the owner they are created with until the rule is activated. This is a warning.
 
 **To remove it:** After the users are loaded, make sure each assignee is active and can read leads, then activate the rule in Setup → Assignment rules.
+
+## workflow-action-not-run
+
+The metadata holds an active workflow rule that SalesCompel can run, but not with all of its actions, for example because one is an email alert or an outbound message. The message names those actions. It also names an action that runs but whose assignee notification isn't sent.
+
+**After a load:** The rule is active and its other actions run. The named ones don't. This is a warning.
+
+**To remove it:** Replace the named actions another way, or remove them from the rule. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)). Setup → Workflow rules shows why each action doesn't run.
 
 ## assignment-email-not-sent
 

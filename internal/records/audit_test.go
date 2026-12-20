@@ -34,6 +34,10 @@ func auditTenant(t *testing.T) (context.Context, *pgxpool.Pool, Principal) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A failed setup step calls t.Fatal, which runs the pool.Close cleanup
+	// below; without the rollback, Close waits forever for the transaction's
+	// connection. It does nothing after a successful Commit.
+	defer tx.Rollback(ctx)
 	if _, err = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1)", tenant); err != nil {
 		t.Fatal(err)
 	}

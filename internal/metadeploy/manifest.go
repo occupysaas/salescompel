@@ -1,6 +1,7 @@
 package metadeploy
 
 import (
+	"fmt"
 	"salescompel/internal/mdapi"
 	"strings"
 )
@@ -23,6 +24,15 @@ func (m members) includes(c mdapi.Component) bool {
 	names := m[c.Type]
 	if names["*"] || names[c.FullName] {
 		return true
+	}
+	if c.Type == "Workflow" {
+		for kind := range workflowTags {
+			for name := range m[kind] {
+				if name == "*" || strings.HasPrefix(name, c.FullName+".") {
+					return true
+				}
+			}
+		}
 	}
 	if c.Type == "CustomLabels" && len(m["CustomLabel"]) > 0 {
 		return true
@@ -55,4 +65,18 @@ func (m members) includesFile(msg mdapi.DeployMessage) bool {
 		}
 	}
 	return false
+}
+
+// These Workflow elements travel with the object but have no independently
+// addressable Metadata API child type.
+func unavailableWorkflowChild(kind string) bool {
+	switch kind {
+	case "WorkflowFlowAction", "WorkflowFlowAutomation", "WorkflowKnowledgePublish", "WorkflowSend":
+		return true
+	}
+	return false
+}
+
+func unavailableType(kind string) string {
+	return fmt.Sprintf("Entity type '%s' is not available in this organization", kind)
 }

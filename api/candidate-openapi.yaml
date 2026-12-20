@@ -2803,6 +2803,384 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows:
+    get:
+      operationId: candidateScreenFlowsList
+      x-source: candidate
+      description: Lists active screen flows that accept a scalar text recordId input.
+      parameters:
+      - name: recordId
+        in: query
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: Matching entries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenMenu'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/{name}/runs:
+    post:
+      operationId: candidateScreenFlowsStart
+      x-source: candidate
+      description: Starts the named active flow. Repeating a requestId returns the same run. Scalar address parameters may be supplied as text. Invalid input returns 400 INVALID_INPUT.
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateScreenStartBody'}
+      responses:
+        '201':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs:
+    get:
+      operationId: candidateScreenFlowsPaused
+      x-source: candidate
+      description: Lists the signed-in user’s paused runs and running runs they have resumed, newest first.
+      parameters:
+      - name: status
+        in: query
+        required: true
+        schema: {type: string, enum: [paused]}
+      responses:
+        '200':
+          description: Matching entries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenPausedList'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}:
+    get:
+      operationId: candidateScreenFlowsGet
+      x-source: candidate
+      description: Reloads the current screen or paused text. Another user’s run and a missing run both return 404 NOT_FOUND. An unavailable flow returns 409 FLOW_UNAVAILABLE.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    delete:
+      operationId: candidateScreenFlowsDiscard
+      x-source: candidate
+      description: Discards this user’s running or paused run.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '204':
+          description: Run discarded
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}/next:
+    post:
+      operationId: candidateScreenFlowsNext
+      x-source: candidate
+      description: Checks the current answers and advances one step. A failed step returns a failed run.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateScreenStepBody'}
+      responses:
+        '200':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          description: INVALID_ANSWERS carries the field errors. INVALID_INPUT uses the standard error list.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenInvalidAnswers'}, {$ref: '#/components/schemas/Errors'}]}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}/previous:
+    post:
+      operationId: candidateScreenFlowsPrevious
+      x-source: candidate
+      description: Saves answers without validation and returns to the preceding screen.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateScreenStepBody'}
+      responses:
+        '200':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}/pause:
+    post:
+      operationId: candidateScreenFlowsPause
+      x-source: candidate
+      description: Saves the current answers and optional pause reason.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateScreenStepBody'}
+      responses:
+        '200':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}/resume:
+    post:
+      operationId: candidateScreenFlowsResume
+      x-source: candidate
+      description: Reopens this user’s paused screen. For an already resumed run at the current revision, returns the current screen without changing the run.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateScreenStepBody'}
+      responses:
+        '200':
+          description: Current run
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenRun'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          content:
+            application/json:
+              schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/screenFlows/-/runs/{id}/lookup:
+    get:
+      operationId: candidateScreenFlowsLookup
+      x-source: candidate
+      description: Returns up to 20 readable lookup records ordered by name. The search text is a literal substring.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      - name: field
+        in: query
+        required: true
+        schema: {type: string}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: Matching entries
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateScreenLookupList'}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/flowFailures:
     get:
       operationId: candidateFlowFailuresList
@@ -2966,6 +3344,181 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules:
+    get:
+      operationId: candidateWorkflowRulesList
+      x-source: candidate
+      description: Lists rules in object and position order. Requires Modify All Data.
+      parameters:
+      - name: object
+        in: query
+        required: false
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateWorkflowRule'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}:
+    get:
+      operationId: candidateWorkflowRulesGet
+      x-source: candidate
+      description: Returns criteria, actions, support report and up to 200 pending or failed items. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/activate:
+    post:
+      operationId: candidateWorkflowRulesActivate
+      x-source: candidate
+      description: Checks the stored rule and activates it when supported. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '409':
+          description: Unsupported workflow rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowRefusal'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/deactivate:
+    post:
+      operationId: candidateWorkflowRulesDeactivate
+      x-source: candidate
+      description: Deactivates the rule. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateWorkflowDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/workflowRules/{id}/items/{itemId}:
+    delete:
+      operationId: candidateWorkflowRulesDeleteItem
+      x-source: candidate
+      description: Deletes a pending or failed workflow item. A running item returns 409. Requires Modify All Data.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      - name: itemId
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '204':
+          description: Item deleted
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/assignmentRules:
@@ -13524,6 +14077,169 @@ components:
       - message
       - report
       additionalProperties: false
+    CandidateScreenMenu:
+      type: object
+      additionalProperties: false
+      required: [flows]
+      properties:
+        flows: {type: array, items: {$ref: '#/components/schemas/CandidateScreenMenuItem'}}
+    CandidateScreenMenuItem:
+      type: object
+      additionalProperties: false
+      required: [name, label, description]
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+    CandidateScreenStartBody:
+      type: object
+      additionalProperties: false
+      required: [requestId]
+      properties:
+        requestId: {type: string, minLength: 1, maxLength: 255}
+        inputs: {anyOf: [{$ref: '#/components/schemas/CompositeObject'}, {type: "null"}]}
+    CandidateScreenStepBody:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: integer}
+        answers: {anyOf: [{$ref: '#/components/schemas/CompositeObject'}, {type: "null"}]}
+        reason: {type: string, maxLength: 255}
+    CandidateScreenRun:
+      type: object
+      additionalProperties: false
+      required: [id, revision, status, flowLabel, recordId, changed, resumed, screen, pausedText]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        status: {enum: [running, paused, failed, finished]}
+        flowLabel: {type: string}
+        recordId: {type: string}
+        changed: {type: boolean}
+        resumed: {type: boolean, description: True only while the run is running after a resume.}
+        screen: {$ref: '#/components/schemas/CandidateScreenView'}
+        pausedText: {type: [array, "null"], items: {$ref: '#/components/schemas/CandidateScreenTextNode'}}
+    CandidateScreenView:
+      type: [object, "null"]
+      additionalProperties: false
+      required: [name, back, pause, last, fields]
+      properties:
+        name: {type: string}
+        back: {type: boolean}
+        pause: {type: boolean}
+        last: {type: boolean}
+        fields: {type: array, items: {$ref: '#/components/schemas/CandidateScreenField'}}
+    CandidateScreenField:
+      type: object
+      additionalProperties: false
+      required: [name, type, label, help, required, scale, maxLength, value, valueLabel, choices, content, visible]
+      properties:
+        name: {type: string}
+        type: {enum: [text, number, currency, checkbox, date, datetime, longText, displayText, dropdown, radio, checkboxGroup, multiselect, lookup, email, phone, url, toggle]}
+        label: {type: string}
+        help: {type: string}
+        required: {type: boolean}
+        scale: {type: integer}
+        maxLength: {type: integer}
+        value: {$ref: '#/components/schemas/CandidateScreenValue'}
+        valueLabel: {type: string}
+        choices: {type: [array, "null"], items: {$ref: '#/components/schemas/CandidateScreenChoice'}}
+        content: {type: [array, "null"], items: {$ref: '#/components/schemas/CandidateScreenTextNode'}}
+        visible: {$ref: '#/components/schemas/CandidateScreenVisibility'}
+    CandidateScreenValue:
+      anyOf:
+        - {$ref: '#/components/schemas/CompositeScalar'}
+        - {type: array, items: {$ref: '#/components/schemas/CompositeScalar'}}
+    CandidateScreenChoice:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id: {type: string}
+        label: {type: string}
+        value: {$ref: '#/components/schemas/CandidateScreenValue'}
+    CandidateScreenTextNode:
+      type: object
+      additionalProperties: false
+      properties:
+        text: {type: string}
+        tag: {enum: [p, br, b, i, u, ul, ol, li, a]}
+        href: {type: string}
+        children: {type: array, description: Nested text nodes with the same shape.}
+    CandidateScreenVisibility:
+      type: [object, "null"]
+      additionalProperties: false
+      required: [logic, conditions]
+      properties:
+        logic: {type: string}
+        conditions: {type: array, items: {$ref: '#/components/schemas/CandidateScreenCondition'}}
+    CandidateScreenCondition:
+      type: object
+      additionalProperties: false
+      required: [field, operator, result]
+      properties:
+        field: {type: string}
+        operator: {type: string}
+        value: {$ref: '#/components/schemas/CandidateScreenValue'}
+        valueField: {type: string}
+        result: {type: [boolean, "null"]}
+    CandidateScreenPausedList:
+      type: object
+      additionalProperties: false
+      required: [runs]
+      properties:
+        runs: {type: array, items: {$ref: '#/components/schemas/CandidateScreenPausedRun'}}
+    CandidateScreenPausedRun:
+      type: object
+      additionalProperties: false
+      required: [id, revision, flowName, flowLabel, reason, recordId, updatedAt, expiresAt]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        flowName: {type: string}
+        flowLabel: {type: string}
+        reason: {type: string}
+        recordId: {type: string}
+        updatedAt: {type: string}
+        expiresAt: {type: string}
+    CandidateScreenLookupList:
+      type: object
+      additionalProperties: false
+      required: [records]
+      properties:
+        records: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/CandidateScreenLookupRecord'}}
+    CandidateScreenLookupRecord:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    CandidateScreenStale:
+      type: object
+      additionalProperties: false
+      required: [errorCode, message, run]
+      properties:
+        errorCode: {const: STALE_REVISION}
+        message: {type: string}
+        run: {$ref: '#/components/schemas/CandidateScreenRun'}
+    CandidateScreenInvalidAnswers:
+      type: object
+      additionalProperties: false
+      required: [errorCode, message, fields]
+      properties:
+        errorCode: {const: INVALID_ANSWERS}
+        message: {type: string}
+        fields: {type: array, items: {$ref: '#/components/schemas/CandidateScreenFieldError'}}
+    CandidateScreenFieldError:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field: {type: string}
+        code: {type: string}
+        message: {type: string}
     CandidateFlowFailures:
       type: object
       properties:
@@ -13559,7 +14275,7 @@ components:
           type: string
         source:
           type: string
-          enum: [api, before-save, after-save, scheduled-path, schedule, email-delivery]
+          enum: [api, before-save, after-save, scheduled-path, schedule, screen, email-delivery]
           description: 'What started the interview; email-delivery is an email of the flow that could not be sent.'
         recordId:
           type: string
@@ -13604,6 +14320,153 @@ components:
             type: string
       required:
       - recipients
+      additionalProperties: false
+    CandidateWorkflowRule:
+      type: object
+      properties:
+        id: {type: string}
+        object: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        declaredActive: {type: boolean}
+        trigger: {type: string}
+        runs: {type: boolean}
+        missing: {type: integer}
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes]
+      additionalProperties: false
+    CandidateWorkflowDetail:
+      type: object
+      properties:
+        id: {type: string}
+        object: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        declaredActive: {type: boolean}
+        trigger: {type: string}
+        runs: {type: boolean}
+        missing: {type: integer}
+        missingTypes:
+          type: array
+          description: Distinct types of omitted actions, excluding unsent assignee notifications.
+          items: {type: string}
+        firstReason:
+          $ref: '#/components/schemas/CandidateWorkflowBlocker'
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateAssignmentCriterion'
+        booleanFilter: {type: string}
+        formula: {type: string}
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowAction'
+        timeTriggers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowTrigger'
+        report:
+          $ref: '#/components/schemas/CandidateWorkflowReport'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowItem'
+      required: [id, object, name, active, declaredActive, trigger, runs, missing, missingTypes, criteria, booleanFilter, formula, actions, timeTriggers, report, items]
+      additionalProperties: false
+    CandidateWorkflowBlocker:
+      type: object
+      properties:
+        code: {type: string}
+        action: {type: string}
+        message: {type: string}
+      required: [code, action, message]
+      additionalProperties: false
+    CandidateWorkflowAction:
+      type: object
+      properties:
+        type: {type: string}
+        name: {type: string}
+        runs: {type: boolean}
+        notificationNotSent:
+          type: boolean
+          description: True when this action runs without sending its assignee notification.
+        code: {type: string}
+        message: {type: string}
+        field: {type: string}
+        operation: {type: string}
+        value: {type: string}
+        formula: {type: string}
+        lookupValue: {type: string}
+        lookupValueType: {type: string}
+        targetObject: {type: string}
+        subject: {type: string}
+        assignedTo: {type: string}
+        assignedToType: {type: string}
+        offsetFromField: {type: string}
+        dueDateOffset: {type: integer}
+      required: [type, name, runs]
+      additionalProperties: false
+    CandidateWorkflowTrigger:
+      type: object
+      properties:
+        id: {type: string}
+        offset: {type: integer}
+        unit: {type: string}
+        field: {type: string}
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowAction'
+      required: [id, offset, unit, field, actions]
+      additionalProperties: false
+    CandidateWorkflowReport:
+      type: object
+      properties:
+        runs: {type: boolean}
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowReason'
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateWorkflowReason'
+      required: [runs, reasons, missing]
+      additionalProperties: false
+    CandidateWorkflowReason:
+      type: object
+      properties:
+        rule: {type: string}
+        action: {type: string}
+        code: {type: string}
+        message: {type: string}
+      required: [rule, action, code, message]
+      additionalProperties: false
+    CandidateWorkflowRefusal:
+      type: object
+      properties:
+        errorCode: {type: string}
+        message: {type: string}
+        report:
+          $ref: '#/components/schemas/CandidateWorkflowReport'
+      required: [errorCode, message, report]
+      additionalProperties: false
+    CandidateWorkflowItem:
+      type: object
+      properties:
+        id: {type: string}
+        recordId: {type: string}
+        dueAt: {type: string}
+        state: {type: string}
+        attempts: {type: integer}
+        error: {type: string}
+      required: [id, recordId, dueAt, state, attempts, error]
       additionalProperties: false
     CandidateAssignmentRule:
       type: object

@@ -1,0 +1,13 @@
+{
+ "variant": "datecrit_iso",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Invalid date (Valid date format 12/18/2026)"
+  }
+ ]
+}

@@ -19,6 +19,22 @@ templates deploy through the Metadata API and merge as the sender in
 It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
 [Decisions and gaps](../compat/plan-79-email-templates.md).
 
+Plan 72 (screen flows, independent in track H) merged on 2026-12-19
+([#176](https://github.com/occupysaas/salescompel/pull/176), closing
+[#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
+flow runs in a window over the page, with record choices, lookups, validation,
+Pause and Resume. A record page has a Run flow menu, and Paused flows lists a
+person's saved runs.
+[Decisions, gaps and tests](../compat/plan-72-screen-flows.md).
+
+Plan 73 (Workflow Rules, independent in track H) merged on 2026-12-19
+([#168](https://github.com/occupysaas/salescompel/pull/168), closing
+[#121](https://github.com/occupysaas/salescompel/issues/121)). Active rules
+update fields, create tasks and queue time-dependent actions. Email alerts
+wait for email templates
+([#141](https://github.com/occupysaas/salescompel/issues/141)).
+[Decisions, gaps and tests](../compat/plan-73-workflow-rules.md).
+
 Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
 on 2026-12-18 ([#163](https://github.com/occupysaas/salescompel/pull/163),
 closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can

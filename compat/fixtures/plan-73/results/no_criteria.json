@@ -1,0 +1,13 @@
+{
+ "variant": "no_criteria",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Criteria or formula required on workflow rule"
+  }
+ ]
+}

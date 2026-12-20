@@ -181,6 +181,14 @@ its start.
 Leases last 2 minutes on the app clock, so keep host clocks in sync. See
 the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 
+### Scheduler workers
+
+Scheduled flow paths, schedule-triggered flows and the time-dependent actions
+of workflow rules run in scheduler workers inside `salescompel serve`:
+`--scheduler-workers=N` sets how many (default 1, `0` turns them off). They use
+their own database pool. Without a worker, the work waits in the database and
+runs once a `serve` process with a worker starts.
+
 ### Mail workers
 
 Email that flows queue (Send Email actions and flow error emails) is sent by
@@ -204,6 +212,11 @@ Sent rows are kept for 24 hours and failed rows for 30 days.
 The run log keeps entries for 30 days, at most 10,000 for each tenant. The
 scheduler worker enforces both limits, so with `--scheduler-workers=0` the
 log isn't pruned.
+
+The scheduler worker also deletes stale screen flow runs: a running one after a
+day, a finished or failed one after a day, and a paused one after 90 days. A
+resumed run that has been idle for a day goes back to paused. With
+`--scheduler-workers=0` they stay.
 
 Once flows send email, the request, bulk and scheduler pools each open up to
 2 more connections to `DATABASE_URL`. Allow for them in the database's

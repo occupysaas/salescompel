@@ -113,6 +113,10 @@ func createWithUpload(svc *bulk.Service, ctx context.Context, p Principal, w htt
 			// One byte over the limit shows a part that is too long; a
 			// prefix of it is never decoded as the job.
 			data, e := io.ReadAll(io.LimitReader(part, jobPartLimit+1))
+			if e == io.ErrUnexpectedEOF {
+				abort(bulkErr(400, "API_ERROR", "Invalid multipart request"))
+				return
+			}
 			if e != nil {
 				abort(uploadFault(e))
 				return

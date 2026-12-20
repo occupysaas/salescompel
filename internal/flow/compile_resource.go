@@ -120,7 +120,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if c.unregistered(base) {
+	if c.unregistered(base) || c.refusedFields[base] {
 		return nil
 	}
 	r := c.g.Resources[base]
@@ -132,11 +132,12 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil {
+	// A choice label can display the choice without its value depending on itself.
+	if at.XMLName.Local != "choiceText" && (resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil) {
 		owner := c.element.field("name")
 		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
 	}
-	if !qualified {
+	if !qualified || r.Kind == ScreenInput && c.g.Resources[ref] == r {
 		return &r.Type
 	}
 	if strings.Contains(field, ".") {
