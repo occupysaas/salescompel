@@ -1,0 +1,13 @@
+{
+ "variant": "isnew_triggering",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Function ISNEW may not be used in this type of formula"
+  }
+ ]
+}

@@ -53,13 +53,15 @@ export function validateDecimal(
 export function serializeBody(data: unknown): string {
   const raw: string[] = [];
   const json = JSON.stringify(data, (_key, value) => {
-    if (value instanceof RawNumber) {
-      raw.push(value.text);
+    // Keep user strings containing the marker delimiter as quoted JSON too.
+    // A literal field value must never be replaced with a numeric slot.
+    if (value instanceof RawNumber || typeof value === "string" && value.includes("\u0000")) {
+      raw.push(value instanceof RawNumber ? value.text : JSON.stringify(value));
       return `\u0000raw${raw.length - 1}\u0000`;
     }
     return value;
   });
-  return json.replace(/"\\u0000raw(\d+)\\u0000"/g, (_m, i) => raw[Number(i)]);
+  return json.replace(/"\\u0000raw(\d+)\\u0000"(?!:)/g, (_m, i) => raw[Number(i)]);
 }
 
 /** JSON.parse that keeps numbers whose text a double cannot represent exactly. */

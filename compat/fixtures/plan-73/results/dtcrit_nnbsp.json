@@ -1,0 +1,13 @@
+{
+ "variant": "dtcrit_nnbsp",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Invalid date (Valid date format 12/18/2026 or 12/18/2026, 6:09 PM)"
+  }
+ ]
+}

@@ -4,6 +4,9 @@ import (
 	"context"
 	"maps"
 	"slices"
+
+	"salescompel/internal/formula"
+	"salescompel/internal/workflow"
 )
 
 // Stage names a step in record execution order.
@@ -93,7 +96,7 @@ func stagesMask(stages ...Stage) stageMask {
 var (
 	maskFull             = stagesMask(slices.Concat(SaveStages, DeleteStages, UndeleteStages)...)
 	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
-	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers)
+	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageRollups, StageSharing)
 	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
 	// System and setup writes calculate roll-ups, as insertRecord and
 	// updateRecord did before the save stages.
@@ -118,8 +121,9 @@ type saveState struct {
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
-	resave                              bool // the owner resave of an assignment rule
-	formulaDefaulted                    bool // createDefaults evaluated the default formulas
+	resave                              bool   // the second save of an assignment or workflow rule
+	systemRecordType                    string // set by a workflow rule, whatever the user may choose
+	formulaDefaulted                    bool   // createDefaults evaluated the default formulas
 	rollup                              *rollupWrite
 	transfer                            func() error
 	ctx                                 context.Context // may carry a blob removed from data in access
@@ -127,6 +131,9 @@ type saveState struct {
 	resultID, inputID                   string
 	cols, casts, stamps                 []string
 	values                              []any
+	workflowRow                         map[string]any  // the record as last read, nil after an update
+	workflowMatches                     map[string]bool // rule id: whether workflowRow meets its criteria
+	workflowEnv                         formula.Env     // the instant, org zone and user rules are judged with
 }
 
 func newSaveState(db database, p Principal, op, object, id string, data map[string]any, mask stageMask) *saveState {
@@ -173,6 +180,25 @@ func setObserver(fn func(context.Context, Stage, *saveState)) func(context.Conte
 	return old
 }
 
+// workflowObserved is a test observer of the rules that fired in a save, told
+// after their actions ran. It is set and read under the slots lock.
+var workflowObserved func(s *saveState, rules []workflow.Rule)
+
+func workflowObserver() func(*saveState, []workflow.Rule) {
+	slots.RLock()
+	defer slots.RUnlock()
+	return workflowObserved
+}
+
+// setWorkflowObserver installs fn and returns the observer it replaces.
+func setWorkflowObserver(fn func(*saveState, []workflow.Rule)) func(*saveState, []workflow.Rule) {
+	slots.Lock()
+	defer slots.Unlock()
+	old := workflowObserved
+	workflowObserved = fn
+	return old
+}
+
 func runStages(ctx context.Context, s *saveState, stages []Stage) error {
 	return runStageSequence(ctx, s, stages, s.runSaveStage)
 }
@@ -201,6 +227,10 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 		err = s.share(ctx)
 	case StageDuplicateRules:
 		if err = s.duplicateRules(ctx); err == nil {
+			err = s.runSlots(ctx, st)
+		}
+	case StageWorkflowRules:
+		if err = s.workflow(ctx); err == nil {
 			err = s.runSlots(ctx, st)
 		}
 	case StageAssignmentRules:
@@ -233,7 +263,7 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue
 		}
-		// The owner resave is part of the save that entered (D76-08).
+		// A resave is part of the save that entered (D76-08, D73-03).
 		if st == StageAfterTriggers && (s.op == "create" || s.op == "update") && !s.resave {
 			u.entered(s.id)
 		}

@@ -37,6 +37,9 @@ func remainder(ctx context.Context, tx pgx.Tx, tenant, kind, name string) (*mdap
 func defaultOwned(p []string) bool { return len(p) == 1 && p[0] == "defaultValue" }
 
 func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FileProperties, scope selection) ([]byte, error) {
+	if p.Type == "Workflow" || workflowTags[p.Type] != "" {
+		return workflowContent(ctx, tx, tenant, p, scope)
+	}
 	if isFlowType(p.Type) {
 		return flowContent(ctx, tx, p)
 	}

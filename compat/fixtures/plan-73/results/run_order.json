@@ -1,0 +1,111 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73O",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPwLAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPwLAAU?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPwLAAU"
+   },
+   "NextStep": "go",
+   "Description": null,
+   "Id": "006i8000003gPwLAAU"
+  }
+ },
+ {
+  "label": "reevaluate=False",
+  "value": {
+   "NextStep": "go",
+   "Description": null
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73O",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQ4PAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQ4PAAU?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQ4PAAU"
+   },
+   "NextStep": "go",
+   "Description": "second fired",
+   "Id": "006i8000003gQ4PAAU"
+  }
+ },
+ {
+  "label": "reevaluate=True",
+  "value": {
+   "NextStep": "go",
+   "Description": "second fired"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73O",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQ61AAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQ61AAE?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQ61AAE"
+   },
+   "NextStep": "from 2 (listed first)",
+   "Id": "006i8000003gQ61AAE"
+  }
+ },
+ {
+  "label": "two rules update one field",
+  "value": {
+   "NextStep": "from 2 (listed first)"
+  }
+ }
+]

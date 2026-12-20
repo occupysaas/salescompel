@@ -64,6 +64,19 @@ func (r *runner) logic(g group) {
 			eval := r.evaluate(m)
 			conditions := make([][]bool, len(m))
 			for _, cond := range rule.Conditions {
+				if cond.Operator == "WasVisited" || cond.Operator == "WasSelected" {
+					for j, expected := range eval.operand(cond.Right) {
+						s := m[j].screenState
+						var yes bool
+						if cond.Operator == "WasVisited" {
+							yes = s.wasVisited(cond.Left)
+						} else {
+							yes = s.wasSelected(r.g, cond.Left)
+						}
+						conditions[j] = append(conditions[j], expected.Param() == yes)
+					}
+					continue
+				}
 				l := eval.ref(cond.Left)
 				v := eval.operand(cond.Right)
 				var prior, records []value.Value
