@@ -39,9 +39,10 @@ The table describes 389 distinct files by what they use. A second count
 measures the finished compiler: it was run over the same survey, grouped
 differently into 431 distinct files, and **280 of the 431 compile**. The files
 were compiled without an org's objects and fields, so a custom field that is
-missing in a target org can still keep a process inactive there. Most of the
-other 151 need an email alert, Apex, Chatter, a custom notification or an
-approval (G74-06). The two totals come from different groupings, so don't
+missing in a target org can still keep a process inactive there. Of the 151 refusals, the first diagnostic was
+`unsupported-option` for 139, `invalid-reference` for 9 and `unparseable` for 3.
+Unsupported actions include email alerts, Apex, Chatter, custom notifications
+and approvals (G74-06). The two totals come from different groupings, so don't
 compare their rows.
 
 ## Observations
@@ -162,6 +163,10 @@ D74-01 to D74-06 are in the design. Added while building:
 - **G74-12:** an after-save flow that passes the whole record to a subflow can
   fetch the child definition before its entry condition rejects the record.
   An unused formula field on the object can therefore add one SQL read.
+- **G74-13:** when several records in a save batch share a parent, each
+  record starts a separate interview and can read that parent again. The
+  related-record cache is shared only within one element of one interview
+  batch.
 
 Found while building, and not part of this plan: a before-save flow reads a
 formula field of `$Record` as null

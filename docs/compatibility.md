@@ -300,13 +300,13 @@ See the [record](compat/plan-43-reports-dashboards.md).
   several possible objects, and scheduled actions inside a process that other
   processes launch. Processes started by a platform event don't run.
   Processes don't run on data loads or roll-up master saves. Setup can't
-  create or edit them (G74-01 to G74-11,
+  create or edit them (G74-01 to G74-13,
   [record](compat/plan-74-process-builder.md#gaps)).
 - A process's scheduled actions need a scheduler worker, as above. They run
   under the version that queued them, also after the process is deactivated.
   A version can't be deleted or replaced while it has actions that haven't
-  run. An edit made in the moment the worker picks up an action can come too
-  late to cancel or move it (G74-09).
+  run. An edit that moves an action while the worker holds its lock can be
+  missed. Cancellations are recorded for the next worker transaction (G74-09).
 
 ### Migration
 
