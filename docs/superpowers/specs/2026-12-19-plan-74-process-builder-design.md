@@ -109,6 +109,7 @@ Trial org, 2026-12-19, API 67.0. Scripts and results:
 | S7 | An action that already ran doesn't run again when the date moves. |
 | S8 | Deactivating the process leaves waiting actions, and they run. |
 | S9 | Deleting the record drops its waiting actions. |
+| S10 | A process with waiting actions can't be deleted; once they are gone, it can. |
 
 Documented (S1 of Plan 65): processes run after workflow and escalation rules
 and before after-save flows.
@@ -170,6 +171,9 @@ marked *my call* aren't documented or observed.
   made by it (*my call*).
 - Each such process runs at most 6 times per record and transaction. Only a
   run that reaches an action or a wait counts (O2).
+- Repeats are nested saves, so the save depth of 16 (D65-07) still applies.
+  Several processes that keep setting each other off can reach it first, and
+  the save then fails with the depth error (*my call*, a gap).
 - In a repeat, the prior record is the record before that save (*my call*).
 - Other stages on such a save stay as Plan 69 decided.
 
@@ -181,6 +185,14 @@ marked *my call* aren't documented or observed.
   subflow machinery, with its depth and cycle rules. Inputs may be the
   record itself. Plan 71's target checks apply at deploy, activation and in
   the dry run. Only processes may launch invocable processes.
+- For a process these checks go further: the target must have an active version
+  that the runtime accepts, or get one in the same deploy. This follows from
+  the maintainer's rule that a process with an action that can't run stays
+  off; otherwise every save that reaches the launch would fail. A deploy
+  activates launched flows before the processes that launch them.
+- If the target is deactivated later, the launch fails the save (O6) for every
+  user. Plan 71's exception that lets an administrator run an inactive
+  subflow doesn't apply.
 - An invocable process takes `SObject` or `SObjectId` and looks the record up
   itself, with elements the runtime has. It never runs on a save by itself and
   isn't offered by the actions API or the Run flow menu.
@@ -195,6 +207,15 @@ marked *my call* aren't documented or observed.
   the wait's start-time variable). Its only condition is that it hasn't run.
   Its path ends at the wait or just ends. Anything else is refused, as is a
   wait in an invocable process.
+- **Only once per match.** In an `onAllChanges` process every way to a wait
+  must pass a decision on the prior record, as Process Builder itself writes
+  it (all 58 in the survey). Without it the action's own update could queue
+  the action again without end, so the process is refused.
+- **What a scheduled path may read:** the record, constants, formulas over
+  them, and variables the path itself sets. The prior record, decision
+  outcomes from the save and variables set before the wait are gone by then,
+  so a reference to them is refused, as Plan 70 does. One of 166 events in the
+  survey has one.
 - **Queue.** Reaching a wait queues one item per event, in the save's
   transaction. Due times follow D70-05a: days keep the org's wall-clock time,
   hours add elapsed time. A time in the past is due at once.
@@ -206,6 +227,10 @@ marked *my call* aren't documented or observed.
   S2 and S3 without a rule of its own. Items an older version queued are
   matched by wait name too (*my call*: an action for a record that no longer
   qualifies is worse than one lost to a renamed wait).
+- **Changes during the run** (*my call*). Due times come from the record as
+  stored when the run ends. If an action made the same process run again for
+  the record, the newer run decides: a wait it cancelled isn't queued by the
+  older run, and one it queued isn't replaced.
 - **Re-time.** An edit that changes the date moves the record's waiting items
   for both trigger types, including those of a process since deactivated. A
   date moved into the past is due at once (S4). As for flows, a later save in
@@ -215,7 +240,11 @@ marked *my call* aren't documented or observed.
   active or not (S8), with the record as stored at that moment (S1), as the
   user whose save queued it. The actions and the removal of the item commit
   together. Retries, leases and an unavailable user follow D70-04a.
-- A record's deletion removes its items, as for flows.
+- While an item runs, a save it causes may queue the same event for the same
+  record again only for a future time. If it would be due at once, the item
+  fails like Plan 70's self-rescheduling async path (*my call*).
+- A record's deletion removes its items, as for flows. A version with waiting
+  items can't be deleted, alone or with its process; the error says so (S10).
 - The queue gets a new item kind, so that flow paths keep their own rules
   (current version, no run after deactivation).
 
@@ -239,9 +268,10 @@ file layout; the wording of reasons.
 ## Testing
 
 - Compiler: own fixtures for each shape in the survey, and one refusal each.
-- Runtime against PostgreSQL: O1 to O10 and S1 to S9 as tests, with their
+- Runtime against PostgreSQL: O1 to O10 and S1 to S10 as tests, with their
   numbers. Two workers run an item once; a crash between lease and commit
-  loses nothing; one process, 200 rows.
+  loses nothing; one process, 200 rows; an action that moves the record out of
+  the criteria, or moves its date, before the wait is reached.
 - Every write path: REST, Collections, Composite, Bulk; a data load skips.
 - Dry run, Setup API and page. One acceptance step in the Node client and one
   browser journey: deploy a process, activate it, save a record, see the
