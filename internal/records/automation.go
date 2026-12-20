@@ -195,8 +195,8 @@ func (a *Automation) RelatedRecord(ctx context.Context, object, id string, field
 	if id, err = normalizeID(a.principal, o.Name, id); err != nil {
 		return nil, nil // an Id that no record of the object can have
 	}
-	text := "SELECT " + strings.Join(fields, ",") + " FROM " + o.Name + " WHERE Id = '" + id + "'"
-	result, err := a.uncountedQuery(ctx, systemPrincipal(a.principal), text, soql.Options{MaxResultRows: 1, Now: now})
+	text := "SELECT " + strings.Join(fields, ",") + " FROM " + o.Name
+	result, err := a.uncountedQuery(ctx, systemPrincipal(a.principal), text, soql.Options{RestrictIDs: []string{id}, MaxResultRows: 1, Now: now})
 	if err != nil || len(result.Records) == 0 {
 		return nil, err
 	}

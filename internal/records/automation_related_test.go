@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"salescompel/internal/policy"
+	"salescompel/internal/recordid"
 )
 
 func TestRelatedRecordIsSystemReadOutsideLimits(t *testing.T) {
@@ -13,6 +14,13 @@ func TestRelatedRecordIsSystemReadOutsideLimits(t *testing.T) {
 	err := automationWrite(b, func(ctx context.Context, a *Automation, row SlotRow) error {
 		caller := *a
 		caller.principal.Perms = policy.Union(policy.PermissionSet{}) // no access to the object
+		missing, err := recordid.New("001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rec, err := caller.RelatedRecord(ctx, "Account", missing, fields, nil); err != nil || rec != nil {
+			t.Fatal(rec, err)
+		}
 		for range 101 {
 			rec, err := caller.RelatedRecord(ctx, "Account", row.ID(), fields, nil)
 			if err != nil || rec["Name"] != "outer" || rec["Id"] != row.ID() {
