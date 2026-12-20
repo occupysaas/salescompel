@@ -11,12 +11,12 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plan 72 (screen flows, independent in track H) is implemented on branch
-`plan-72-screen-flows` and awaits review. An active screen flow runs in a
-window over the page, with record choices, lookups, validation, Pause and
-Resume. A record page has a Run flow menu, and Paused flows lists a person's
-saved runs. It closes
-[#120](https://github.com/occupysaas/salescompel/issues/120) when it merges.
+Plan 72 (screen flows, independent in track H) merged on 2026-12-19
+([#176](https://github.com/occupysaas/salescompel/pull/176), closing
+[#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
+flow runs in a window over the page, with record choices, lookups, validation,
+Pause and Resume. A record page has a Run flow menu, and Paused flows lists a
+person's saved runs.
 [Decisions, gaps and tests](../compat/plan-72-screen-flows.md).
 
 Plan 73 (Workflow Rules, independent in track H) merged on 2026-12-19
