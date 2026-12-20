@@ -223,7 +223,7 @@ These change or confirm the design's decisions.
   | Assign, Add, Subtract, AddItem, AddAtStart, RemoveFirst, RemoveAll, RemoveAfterFirst, RemoveBeforeFirst, RemovePosition, RemoveUncommon, AssignCount | assignment | supported, on the types Salesforce allows each |
   | EqualTo, NotEqualTo, GreaterThan, LessThan, GreaterThanOrEqualTo, LessThanOrEqualTo, StartsWith, EndsWith, Contains, IsNull, In, NotIn, IsBlank, IsEmpty | decision condition; record filter where Flow Builder offers it | supported |
   | IsChanged | condition | supported in before-save record-triggered flows (Plan 68), false on create. Autolaunched flows without a record trigger refuse it (`unsupported-option`) |
-  | WasSet, WasSelected, WasVisited | condition | refused; screen flows, Plan 72 |
+  | WasSet, WasSelected, WasVisited | condition | refused here; in screen flows, WasSelected and WasVisited work within the limits in [Plan 72](plan-72-screen-flows.md#gaps) |
   | any other name | | refused at activation |
 - **Q67-02:** whether a limit reached inside a save that a flow element
   started can be caught by that element's fault connector. Plan 65 treats it

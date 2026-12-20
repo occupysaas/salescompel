@@ -83,7 +83,11 @@ func (c *compiler) recordField(at *xmlOption, object, name string) (string, *val
 }
 
 func (c *compiler) record(e *xmlOption) *RecordOp {
-	c.schema(e, schemas[e.XMLName.Local])
+	allowed := schemas[e.XMLName.Local]
+	if c.g.ProcessType == "Flow" && e.XMLName.Local == "recordCreates" {
+		allowed += " storeOutputAutomatically"
+	}
+	c.schema(e, allowed)
 	r := &RecordOp{Op: recordOps[e.XMLName.Local], Object: e.field("object"), FilterLogic: e.field("filterLogic"), Input: e.field("inputReference"), Output: e.field("outputReference"), IDTo: e.field("assignRecordIdToReference")}
 	r.First = c.recordBool(e, "getFirstRecordOnly")
 	r.OutputAuto = c.recordBool(e, "storeOutputAutomatically")
@@ -104,6 +108,12 @@ func (c *compiler) record(e *xmlOption) *RecordOp {
 		if dst != nil && (dst.Collection || dst.Kind != value.KString) {
 			c.unsupported(ch, "assignRecordIdToReference type")
 		}
+	}
+	if r.Op == "create" && r.OutputAuto {
+		if r.IDTo != "" || r.Input != "" {
+			c.unsupported(e, "multiple create output modes")
+		}
+		r.IDTo = e.field("name")
 	}
 	return r
 }

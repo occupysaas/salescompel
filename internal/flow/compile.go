@@ -52,14 +52,15 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
-	autoSubflows map[string]bool
-	resourceRefs map[string][]string
-	formulaEnv   *formulaEnv
-	names        map[string]string
-	g            *Graph
-	snap         *metadata.Snapshot
-	element      *xmlOption
-	diagnostics  []diagnostic
+	refusedFields map[string]bool
+	autoSubflows  map[string]bool
+	resourceRefs  map[string][]string
+	formulaEnv    *formulaEnv
+	names         map[string]string
+	g             *Graph
+	snap          *metadata.Snapshot
+	element       *xmlOption
+	diagnostics   []diagnostic
 }
 
 func (c *compiler) reason(at *xmlOption, code, message string) {
@@ -79,7 +80,9 @@ const headers = "apiVersion description environments interviewLabel label proces
 func listed(list, name string) bool {
 	return slices.Contains(strings.Fields(list), name)
 }
-func resourceKind(s string) bool { return listed("variables constants formulas textTemplates", s) }
+func resourceKind(s string) bool {
+	return listed("variables constants formulas textTemplates choices", s)
+}
 func recordKind(s string) bool {
 	return listed("recordLookups recordUpdates recordCreates recordDeletes", s)
 }
@@ -112,6 +115,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	c.declareCallOutputs(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
+	c.declareScreenFields(&doc)
 	var reasons []Reason
 	if !SupportsType(g.ProcessType, g.TriggerType) || triggered && g.TriggerType == "" {
 		name := g.ProcessType
@@ -135,6 +139,7 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	if len(reasons) > 0 {
 		return nil, Report{Reasons: reasons}
 	}
+	g.markLastScreens()
 	sort.Strings(g.Inputs)
 	sort.Strings(g.Outputs)
 	return g, Report{Supported: true}
@@ -182,7 +187,9 @@ func (c *compiler) declare(doc *xmlOption) bool {
 			if !Supports(k) {
 				continue
 			}
-			if resourceKind(k) {
+			if k == "choices" || k == "dynamicChoiceSets" {
+				c.declareChoice(e)
+			} else if resourceKind(k) {
 				r := &Resource{Name: name, Kind: ResourceKind(k), Input: e.field("isInput") == "true", Output: e.field("isOutput") == "true"}
 				r.Type = value.Type{Kind: dataTypes[e.field("dataType")], Object: e.field("objectType"), Collection: e.field("isCollection") == "true"}
 				r.Type.Scale, _ = strconv.Atoi(e.field("scale"))
@@ -261,6 +268,14 @@ func (c *compiler) checkElement(e *xmlOption) {
 	}
 	c.schema(e, schemas[k])
 	switch {
+	case k == "screens":
+		if g.ProcessType != "Flow" {
+			c.unsupported(e, k)
+		} else if n := g.Nodes[e.field("name")]; n != nil {
+			c.screen(e, n)
+		}
+	case k == "choices" || k == "dynamicChoiceSets":
+		c.checkChoice(e)
 	case k == "subflows" || k == "actionCalls":
 		if n := g.Nodes[e.field("name")]; n != nil {
 			c.call(e, n)
@@ -286,6 +301,12 @@ const targets = "targetReference"
 const literals = "stringValue numberValue booleanValue dateValue dateTimeValue elementReference"
 
 var schemas = map[string]string{
+	"screens":           placement + "allowBack allowFinish allowPause pausedText connector fields showHeader showFooter styleProperties",
+	"defaultValue":      literals,
+	"validationRule":    "errorMessage formulaExpression",
+	"visibilityRule":    "conditionLogic conditions",
+	"choices":           "name description dataType choiceText value",
+	"dynamicChoiceSets": "name description dataType object displayField valueField sortField sortOrder filterLogic filters limit picklistObject picklistField",
 	"subflows":          placement + "connector flowName inputAssignments outputAssignments storeOutputAutomatically",
 	"actionCalls":       placement + "connector faultConnector actionName actionType flowTransactionModel nameSegment versionSegment versionString offset inputParameters outputParameters storeOutputAutomatically",
 	"inputParameters":   "name value",
@@ -326,11 +347,14 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 			c.element = e
 			continue
 		}
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments inputParameters outputParameters", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
 			c.unsupported(ch, k)
 			continue
 		}
 		seen[k] = true
+		if e.XMLName.Local == "screens" && k == "fields" || k == "styleProperties" {
+			continue
+		}
 		fields := schemas[k]
 		if e.XMLName.Local == "subflows" {
 			switch k {

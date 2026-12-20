@@ -1,0 +1,523 @@
+[
+  {
+    "name": "S1",
+    "back": false,
+    "pause": true,
+    "last": false,
+    "fields": [
+      {
+        "name": "Intro",
+        "type": "displayText",
+        "label": "",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": [
+          {
+            "tag": "p",
+            "children": [
+              {
+                "text": "Record: shown"
+              }
+            ]
+          }
+        ],
+        "visible": null
+      },
+      {
+        "name": "Txt",
+        "type": "text",
+        "label": "Text",
+        "help": "",
+        "required": true,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Num",
+        "type": "number",
+        "label": "Number",
+        "help": "",
+        "required": false,
+        "scale": 2,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Day",
+        "type": "date",
+        "label": "Date",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "At",
+        "type": "datetime",
+        "label": "Date time",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Check",
+        "type": "checkbox",
+        "label": "Check",
+        "help": "",
+        "required": true,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Hidden",
+        "type": "text",
+        "label": "Shown when checked",
+        "help": "",
+        "required": true,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": {
+          "logic": "and",
+          "conditions": [
+            {
+              "field": "Check",
+              "operator": "EqualTo",
+              "value": true,
+              "result": null
+            }
+          ]
+        }
+      },
+      {
+        "name": "Area",
+        "type": "longText",
+        "label": "Long text",
+        "help": "P72 help",
+        "required": false,
+        "scale": 0,
+        "maxLength": 131072,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Pick",
+        "type": "dropdown",
+        "label": "Pick",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": [
+          {
+            "id": "Red",
+            "label": "Red"
+          },
+          {
+            "id": "Blue",
+            "label": "Blue"
+          }
+        ],
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Radio",
+        "type": "radio",
+        "label": "Radio",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": [
+          {
+            "id": "Red",
+            "label": "Red"
+          },
+          {
+            "id": "Blue",
+            "label": "Blue"
+          }
+        ],
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Multi",
+        "type": "checkboxGroup",
+        "label": "Multi",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": [
+          {
+            "id": "Red",
+            "label": "Red"
+          },
+          {
+            "id": "Blue",
+            "label": "Blue"
+          }
+        ],
+        "content": null,
+        "visible": null
+      }
+    ]
+  },
+  {
+    "name": "S2",
+    "back": true,
+    "pause": true,
+    "last": false,
+    "fields": [
+      {
+        "name": "Echo",
+        "type": "displayText",
+        "label": "",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": [
+          {
+            "tag": "p",
+            "children": [
+              {
+                "text": "Made $createdId txt=P72 probe num= day= at= check= hidden= pick= radio= multi="
+              }
+            ]
+          }
+        ],
+        "visible": null
+      },
+      {
+        "name": "Second",
+        "type": "text",
+        "label": "Second text",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      }
+    ]
+  },
+  {
+    "name": "S1",
+    "back": false,
+    "pause": true,
+    "last": false,
+    "fields": [
+      {
+        "name": "Txt",
+        "type": "text",
+        "label": "Text",
+        "help": "",
+        "required": true,
+        "scale": 0,
+        "maxLength": 255,
+        "value": "from default",
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Area",
+        "type": "longText",
+        "label": "Name for account",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 131072,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "RecPick",
+        "type": "dropdown",
+        "label": "Record choice",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": [
+          {
+            "id": "Accts.$createdId",
+            "label": "P72 probe"
+          }
+        ],
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Ind",
+        "type": "dropdown",
+        "label": "Industry",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": [
+          {
+            "id": "Industries.Agriculture",
+            "label": "Agriculture"
+          },
+          {
+            "id": "Industries.Apparel",
+            "label": "Apparel"
+          },
+          {
+            "id": "Industries.Banking",
+            "label": "Banking"
+          },
+          {
+            "id": "Industries.Biotechnology",
+            "label": "Biotechnology"
+          },
+          {
+            "id": "Industries.Chemicals",
+            "label": "Chemicals"
+          },
+          {
+            "id": "Industries.Communications",
+            "label": "Communications"
+          },
+          {
+            "id": "Industries.Construction",
+            "label": "Construction"
+          },
+          {
+            "id": "Industries.Consulting",
+            "label": "Consulting"
+          },
+          {
+            "id": "Industries.Education",
+            "label": "Education"
+          },
+          {
+            "id": "Industries.Electronics",
+            "label": "Electronics"
+          },
+          {
+            "id": "Industries.Energy",
+            "label": "Energy"
+          },
+          {
+            "id": "Industries.Engineering",
+            "label": "Engineering"
+          },
+          {
+            "id": "Industries.Entertainment",
+            "label": "Entertainment"
+          },
+          {
+            "id": "Industries.Environmental",
+            "label": "Environmental"
+          },
+          {
+            "id": "Industries.Finance",
+            "label": "Finance"
+          },
+          {
+            "id": "Industries.Food & Beverage",
+            "label": "Food & Beverage"
+          },
+          {
+            "id": "Industries.Government",
+            "label": "Government"
+          },
+          {
+            "id": "Industries.Healthcare",
+            "label": "Healthcare"
+          },
+          {
+            "id": "Industries.Hospitality",
+            "label": "Hospitality"
+          },
+          {
+            "id": "Industries.Insurance",
+            "label": "Insurance"
+          },
+          {
+            "id": "Industries.Machinery",
+            "label": "Machinery"
+          },
+          {
+            "id": "Industries.Manufacturing",
+            "label": "Manufacturing"
+          },
+          {
+            "id": "Industries.Media",
+            "label": "Media"
+          },
+          {
+            "id": "Industries.Not For Profit",
+            "label": "Not For Profit"
+          },
+          {
+            "id": "Industries.Other",
+            "label": "Other"
+          },
+          {
+            "id": "Industries.Recreation",
+            "label": "Recreation"
+          },
+          {
+            "id": "Industries.Retail",
+            "label": "Retail"
+          },
+          {
+            "id": "Industries.Shipping",
+            "label": "Shipping"
+          },
+          {
+            "id": "Industries.Technology",
+            "label": "Technology"
+          },
+          {
+            "id": "Industries.Telecommunications",
+            "label": "Telecommunications"
+          },
+          {
+            "id": "Industries.Transportation",
+            "label": "Transportation"
+          },
+          {
+            "id": "Industries.Utilities",
+            "label": "Utilities"
+          }
+        ],
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Look",
+        "type": "lookup",
+        "label": "Lookup account",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Mail",
+        "type": "email",
+        "label": "Email",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Tel",
+        "type": "phone",
+        "label": "Phone",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Site",
+        "type": "url",
+        "label": "Website",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 255,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      },
+      {
+        "name": "Tog",
+        "type": "toggle",
+        "label": "Toggle",
+        "help": "",
+        "required": false,
+        "scale": 0,
+        "maxLength": 0,
+        "value": null,
+        "valueLabel": "",
+        "choices": null,
+        "content": null,
+        "visible": null
+      }
+    ]
+  }
+]

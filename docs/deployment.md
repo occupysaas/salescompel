@@ -213,6 +213,11 @@ The run log keeps entries for 30 days, at most 10,000 for each tenant. The
 scheduler worker enforces both limits, so with `--scheduler-workers=0` the
 log isn't pruned.
 
+The scheduler worker also deletes stale screen flow runs: a running one after a
+day, a finished or failed one after a day, and a paused one after 90 days. A
+resumed run that has been idle for a day goes back to paused. With
+`--scheduler-workers=0` they stay.
+
 Once flows send email, the request, bulk and scheduler pools each open up to
 2 more connections to `DATABASE_URL`. Allow for them in the database's
 connection limit.

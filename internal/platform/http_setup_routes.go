@@ -2,14 +2,21 @@ package platform
 
 import "net/http"
 
+type candidateRoute func(*Store, Principal, http.ResponseWriter, *http.Request, []string)
+
 // setupRoutes serves the Setup pages' endpoints under candidate/, by the
 // path segment after it; each gets the rest of the path.
-var setupRoutes = map[string]func(*Store, Principal, http.ResponseWriter, *http.Request, []string){
-	"validationRules": serveValidationRules,
-	"flows":           serveFlows,
-	"assignmentRules": serveAssignmentRules,
-	"workflowRules":   serveWorkflowRules,
-	"formulaFields":   serveFormulaFields,
-	"flowFailures":    serveFlowFailures,
-	"flowErrorEmail":  serveFlowErrorEmail,
+func setupRoutes(o Options) map[string]candidateRoute {
+	return map[string]candidateRoute{
+		"screenFlows": func(s *Store, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
+			serveScreenFlows(s, p, w, r, parts, o.now())
+		},
+		"validationRules": serveValidationRules,
+		"flows":           serveFlows,
+		"assignmentRules": serveAssignmentRules,
+		"workflowRules":   serveWorkflowRules,
+		"formulaFields":   serveFormulaFields,
+		"flowFailures":    serveFlowFailures,
+		"flowErrorEmail":  serveFlowErrorEmail,
+	}
 }

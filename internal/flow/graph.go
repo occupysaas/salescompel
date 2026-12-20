@@ -7,6 +7,8 @@ import (
 )
 
 type Graph struct {
+	Choices                                         map[string]*Choice
+	ChoiceSets                                      map[string]*ChoiceSet
 	Deferred                                        map[string]bool
 	Schedule                                        *Schedule
 	Trigger                                         *Trigger
@@ -20,10 +22,11 @@ type Graph struct {
 type ResourceKind string
 
 const (
-	Variable     ResourceKind = "variables"
-	Constant     ResourceKind = "constants"
-	Formula      ResourceKind = "formulas"
-	TextTemplate ResourceKind = "textTemplates"
+	ChoiceResource ResourceKind = "choices"
+	Variable       ResourceKind = "variables"
+	Constant       ResourceKind = "constants"
+	Formula        ResourceKind = "formulas"
+	TextTemplate   ResourceKind = "textTemplates"
 )
 
 type Resource struct {
@@ -47,6 +50,7 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
+	Screen      *ScreenOp
 	Subflow     *SubflowOp
 	Action      *ActionOp
 	Name, Kind  string

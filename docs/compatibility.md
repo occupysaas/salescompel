@@ -14,7 +14,7 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered and screen flows, Process Builder, approval
+- **Automation.** Delete-triggered flows, Process Builder, approval
   processes, Case assignment rules, and duplicate and matching rules are
   stored but never run. An imported active one becomes inactive, and the dry
   run reports it as a blocker. Lead assignment rules and Workflow Rules run
@@ -181,7 +181,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
   invokes it with up to 2,000 inputs per call. Assignments, decisions,
   loops, formulas and text templates, Get, Create, Update and Delete
-  Records, fault connectors and partial success work. Screen flows, Apex and
+  Records, fault connectors and partial success work. Apex and
   every core action except Send Email don't run, and activating a flow that
   uses them is refused: it stays inactive and its deploy carries a Warning. All inputs of a call share one transaction and the
   governor limits of Plan 65; a step guard stands in for the CPU limit and a
@@ -226,6 +226,22 @@ See the [record](compat/plan-43-reports-dashboards.md).
   services and every other type. Send Email refuses templates, attachments,
   threading tokens and any sender but the running user (G71-01 to G71-16,
   [record](compat/plan-71-subflows-actions.md#gaps)).
+- Screen flows run in a window in the app, from a record page's Run flow menu
+  or the address `#/flow/<name>`. A person can pause a run, resume it from
+  Paused flows and go back with Previous. A run belongs to one person, is kept
+  for 24 hours while running and 90 days while paused, and asks before it
+  closes. A link to a flow starts it, so the elements before the first screen
+  run each time someone opens the link. Password, name, address, file upload
+  and data table components, sections with columns, choices with their own
+  input, fields bound to a record's fields and custom components are refused,
+  as is `WasSet`. Typed text and record values show as plain text in display
+  text and choice labels, and Finish closes the window instead of starting
+  the flow again. Screens with `allowFinish` or `showFooter` set to false are
+  refused. A visibility rule's comparison value can be read in the browser
+  ([what a rule shows](compat/plan-72-screen-flows.md#what-a-visibility-rule-shows-the-browser)).
+  Quick actions can't launch a flow, and screen flows can't
+  be subflows (G72-01 to G72-24,
+  [record](compat/plan-72-screen-flows.md#gaps)).
 - Email from a flow is sent after the save commits. It needs
   `SALESCOMPEL_SMTP_URL` and a running mail worker, which `serve` starts
   (`--mail-workers`, default 1). Without the URL, the Send Email action fails.
