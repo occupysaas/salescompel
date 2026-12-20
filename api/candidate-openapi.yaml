@@ -14275,7 +14275,7 @@ components:
           type: string
         source:
           type: string
-          enum: [api, before-save, after-save, scheduled-path, schedule, screen, email-delivery]
+          enum: [api, before-save, after-save, before-delete, scheduled-path, schedule, screen, email-delivery]
           description: 'What started the interview; email-delivery is an email of the flow that could not be sent.'
         recordId:
           type: string

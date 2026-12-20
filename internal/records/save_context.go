@@ -60,6 +60,8 @@ type saveContext struct {
 	dmlRows       int
 	depth         int
 	entries       map[string]int
+	// deleting holds the records whose before-delete automation is running.
+	deleting map[string]bool
 	now           time.Time // see instant
 }
 

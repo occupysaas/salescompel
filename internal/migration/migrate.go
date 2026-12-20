@@ -279,6 +279,12 @@ func manifest() []change {
 	}
 	sum39 := sha256.Sum256(sql39)
 	m = append(m, change{Entry{39, "email templates", hex.EncodeToString(sum39[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql39)); return e }})
+  sql40, err := sources.ReadFile("migrations/0040_flow_delete_source.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum40 := sha256.Sum256(sql40)
+	m = append(m, change{Entry{40, "flow delete source", hex.EncodeToString(sum40[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql40)); return err }})
 	return m
 
 }

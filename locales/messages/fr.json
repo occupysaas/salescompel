@@ -621,6 +621,7 @@
   "setup.flowFailures.source.api": "Appel d’API",
   "setup.flowFailures.source.before-save": "Avant la sauvegarde d’un enregistrement",
   "setup.flowFailures.source.after-save": "Après la sauvegarde d’un enregistrement",
+  "setup.flowFailures.source.before-delete": "Avant la suppression d’un enregistrement",
   "setup.flowFailures.source.scheduled-path": "Chemin planifié",
   "setup.flowFailures.source.schedule": "Planification",
   "setup.flowFailures.source.screen": "Flux d’écran",

@@ -24,11 +24,12 @@ type triggerFlow struct {
 type flowsByObject map[string][]triggerFlow
 
 // triggeredFlows is the one listing of active record-triggered flows that
-// before-save and after-save slots share per transaction and catalog.
+// before-save, after-save and before-delete slots share per transaction and
+// catalog.
 type triggeredFlows struct {
-	before, after flowsByObject
-	catalog       *metadata.Snapshot
-	children      map[string]childDefinition
+	before, after, deleting flowsByObject
+	catalog                 *metadata.Snapshot
+	children                map[string]childDefinition
 }
 
 func (f triggerFlow) runsOn(op string) bool {
@@ -41,14 +42,14 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
  FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
  ON (d.tenant_id,d.id,d.active_version)=(v.tenant_id,v.definition_id,v.version_number)
  LEFT JOIN sc_catalog.settings s ON s.tenant_id=d.tenant_id
- WHERE d.tenant_id=$1 AND v.process_type='AutoLaunchedFlow' AND v.trigger_type IN ('RecordBeforeSave','RecordAfterSave')
+ WHERE d.tenant_id=$1 AND v.process_type='AutoLaunchedFlow' AND v.trigger_type IN ('RecordBeforeSave','RecordAfterSave','RecordBeforeDelete')
  ORDER BY CASE WHEN v.trigger_order<=1000 THEN 0 WHEN v.trigger_order IS NULL THEN 1 ELSE 2 END,
  v.trigger_order, CASE WHEN v.trigger_order IS NULL THEN v.deployed_at END, lower(d.api_name COLLATE "C") COLLATE "C"`, c.Tenant)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
-		list := &triggeredFlows{catalog: c, children: map[string]childDefinition{}, before: flowsByObject{}, after: flowsByObject{}}
+		list := &triggeredFlows{catalog: c, children: map[string]childDefinition{}, before: flowsByObject{}, after: flowsByObject{}, deleting: flowsByObject{}}
 		for rows.Next() {
 			var f triggerFlow
 			var name, object, trigger, zone string
@@ -73,8 +74,11 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			}
 			object = strings.ToLower(object)
 			target := list.before
-			if trigger == "RecordAfterSave" {
+			switch trigger {
+			case "RecordAfterSave":
 				target = list.after
+			case "RecordBeforeDelete":
+				target = list.deleting
 			}
 			target[object] = append(target[object], f)
 		}

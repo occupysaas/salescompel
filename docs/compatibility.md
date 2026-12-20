@@ -14,7 +14,7 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered flows, Process Builder, approval
+- **Automation.** Delete-triggered flows, Screen flows, Process Builder, Workflow Rules, approval
   processes, Case assignment rules, and duplicate and matching rules are
   stored but never run. An imported active one becomes inactive, and the dry
   run reports it as a blocker. Lead assignment rules and Workflow Rules run
@@ -215,13 +215,20 @@ See the [record](compat/plan-43-reports-dashboards.md).
   a failed batch receive the unit's limit error (G68-01 to G68-09,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
-  Data loads and roll-up master saves skip both kinds of flow. Delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
-  and Custom Error ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
-  are refused at activation. DML in a loop costs one statement per chunk.
+  Data loads and roll-up master saves skip both kinds of flow. Custom Error
+  ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
+  is refused at activation. DML in a loop costs one statement per chunk.
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no
   save. Later flows see an earlier flow's self-update through Get Records
   only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
+- Active before-delete record-triggered flows run before a record is
+  deleted, on REST, Collections, Composite and Bulk deletes. `$Record` is
+  read-only and their other elements work as in an after-save flow. A record
+  deleted with its parent runs no flow of its own. None of this was observed
+  on an org: the element set, the failure message, cascades and a flow that
+  deletes its own record are inferred (G87-01 to G87-10,
+  [record](compat/plan-87-delete-triggered-flows.md#gaps)).
 - Scheduled paths on after-save flows and schedule-triggered flows (Once,
   Daily, Weekly, in the org's time zone) run from scheduler workers that
   `serve` starts (`--scheduler-workers`, default 1). Scheduled work is stored
@@ -334,7 +341,8 @@ restrictions are the exception, and the first item below.
   API. Active before- and after-save flows run on every create and update path.
   Scheduled paths and schedule-triggered flows run from the scheduler
   workers. Subflows and the Send Email action run in them, except before
-  save. Delete-triggered and screen flows, other core actions and Apex don't
+  save. Before-delete flows run when a record is deleted. Screen flows,
+  other core actions and Apex don't
   run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),

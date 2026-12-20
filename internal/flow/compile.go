@@ -343,6 +343,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 	for _, ch := range e.Children {
 		k := ch.XMLName.Local
 		if c.g.Trigger != nil && !c.g.Trigger.AfterSave && e.XMLName.Local == "start" && k == "scheduledPaths" {
+			// Only an after-save flow has scheduled paths.
 			c.refuseBefore(ch, CodeUnsupportedOption)
 			c.element = e
 			continue

@@ -42,6 +42,11 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
+Plan 87 (delete-triggered flows, independent in track G) is implemented on
+branch `plan-87-delete-triggered-flows` and awaits review. Active
+before-delete flows run in the `before-delete-flows` stage. No plan in the
+Needs table needs it. [Decisions and gaps](../compat/plan-87-delete-triggered-flows.md).
+
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
 ([#162](https://github.com/occupysaas/salescompel/pull/162), closing
 [#124](https://github.com/occupysaas/salescompel/issues/124)).
