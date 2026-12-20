@@ -1,6 +1,9 @@
 package emailtemplate
 
-import "strings"
+import (
+	"html"
+	"strings"
+)
 
 // Token is one Classic merge field, {!Object.Field} or {!Object.Field, default}.
 // Start and End are the byte offsets of the whole field in the scanned text,
@@ -55,6 +58,18 @@ func token(inner string, start, end int) Token {
 // holds "{!User.Email}" comes out as written. A nil escape leaves values as
 // they are; a nil value gives every field its default.
 func Merge(s string, value func(Token) string, escape func(string) string) string {
+	return merge(s, value, escape, escape)
+}
+
+// MergeHTML merges an HTML part. A value is escaped; a default is already
+// HTML, as written in the template, so its entities are decoded before it is
+// escaped: "Friends &amp; Family" and "Friends & Family" both come out as
+// "Friends &amp; Family", never as raw markup or a doubly escaped entity.
+func MergeHTML(s string, value func(Token) string) string {
+	return merge(s, value, html.EscapeString, func(d string) string { return html.EscapeString(html.UnescapeString(d)) })
+}
+
+func merge(s string, value func(Token) string, escapeValue, escapeDefault func(string) string) string {
 	toks := Tokens(s)
 	if len(toks) == 0 {
 		return s
@@ -67,8 +82,9 @@ func Merge(s string, value func(Token) string, escape func(string) string) strin
 		if value != nil {
 			v = value(t)
 		}
+		escape := escapeValue
 		if v == "" {
-			v = t.Default
+			v, escape = t.Default, escapeDefault
 		}
 		if escape != nil {
 			v = escape(v)

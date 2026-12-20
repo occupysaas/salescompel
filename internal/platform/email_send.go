@@ -243,8 +243,10 @@ func newMessageID() string {
 }
 
 // stripTags is the text of an HTML body: tags removed, entities decoded
-// (D52-14).
+// (D52-14). Comments and the contents of style, script and title elements are
+// dropped first, so a style block never becomes text (review of #167).
 func stripTags(s string) string {
+	s = dropHiddenHTML(s)
 	var b strings.Builder
 	inTag := false
 	for _, r := range s {
@@ -272,4 +274,65 @@ func asActionError(err error) *actionError {
 		return &actionError{api.Code, api.Message}
 	}
 	return errEmailNotSent
+}
+
+// hiddenElements hold text that is never shown as the body.
+var hiddenElements = []string{"style", "script", "title"}
+
+// dropHiddenHTML removes HTML comments and every style, script and title
+// element with its contents, matching names in any ASCII case. An unclosed
+// comment or element runs to the end of s.
+func dropHiddenHTML(s string) string {
+	lower := asciiLower(s)
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if strings.HasPrefix(lower[i:], "<!--") {
+			end := strings.Index(lower[i+4:], "-->")
+			if end < 0 {
+				break
+			}
+			i += 4 + end + 3
+			continue
+		}
+		if name := hiddenElementAt(lower[i:]); name != "" {
+			end := strings.Index(lower[i:], "</"+name)
+			if end < 0 {
+				break
+			}
+			close := strings.IndexByte(lower[i+end:], '>')
+			if close < 0 {
+				break
+			}
+			i += end + close + 1
+			continue
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
+// hiddenElementAt is the name of the hidden element whose start tag begins s,
+// or "".
+func hiddenElementAt(s string) string {
+	for _, name := range hiddenElements {
+		if !strings.HasPrefix(s, "<"+name) {
+			continue
+		}
+		if rest := s[1+len(name):]; rest == "" || strings.IndexByte(">/ \t\r\n\f", rest[0]) >= 0 {
+			return name
+		}
+	}
+	return ""
+}
+
+// asciiLower lowers A-Z only, so byte offsets stay those of s.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }

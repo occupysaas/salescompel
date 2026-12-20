@@ -3,7 +3,6 @@ package platform
 import (
 	"context"
 	"errors"
-	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,7 +79,7 @@ func (s *Store) mergeTemplate(ctx context.Context, p Principal, templateID, reci
 		Text:    emailtemplate.Merge(textSource, m.value, nil),
 	}
 	if htmlSource != "" {
-		out.HTML = emailtemplate.Merge(htmlSource, m.value, html.EscapeString)
+		out.HTML = emailtemplate.MergeHTML(htmlSource, m.value)
 	}
 	if utf8.RuneCountInString(out.Subject) > mergedSubjectMax {
 		out.Subject = string([]rune(out.Subject)[:mergedSubjectMax])

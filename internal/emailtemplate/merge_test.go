@@ -172,3 +172,19 @@ func FuzzMergeTokens(f *testing.F) {
 		}
 	})
 }
+
+func TestMergeHTMLDefaultIsAuthoredHTML(t *testing.T) {
+	blank := func(Token) string { return "" }
+	for in, want := range map[string]string{
+		"{!Contact.FirstName, Friends &amp; Family}": "Friends &amp; Family",
+		"{!Contact.FirstName, A & B}":                "A &amp; B",
+		"{!Contact.FirstName, &lt;b&gt;}":            "&lt;b&gt;",
+	} {
+		if got := MergeHTML(in, blank); got != want {
+			t.Errorf("MergeHTML(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := MergeHTML("<p>{!Contact.FirstName, x}</p>", func(Token) string { return "<b>&amp;</b>" }); got != "<p>&lt;b&gt;&amp;amp;&lt;/b&gt;</p>" {
+		t.Errorf("value: got %q, want it escaped as written", got)
+	}
+}
