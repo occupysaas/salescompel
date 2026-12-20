@@ -8,11 +8,18 @@ import (
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"salescompel/internal/validation"
+	"salescompel/internal/workflow"
 	"slices"
 	"strings"
 )
 
 func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	if unavailableWorkflowChild(c.Type) {
+		return failure(c, unavailableType(c.Type))
+	}
+	if c.Type == "Workflow" || workflowTags[c.Type] != "" {
+		return destructiveWorkflow(ctx, s, c)
+	}
 	obj, name, _ := strings.Cut(c.FullName, ".")
 	o, _ := s.Object(obj)
 	var guard func(context.Context, pgx.Tx, *metadata.Snapshot) error
@@ -39,6 +46,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				return failure(c, deleteProblem(err))
 			}
 			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
+			// Its workflow rules go with it: an object this deploy recreates
+			// starts without them.
+			s.workflows[strings.ToLower(obj)] = workflowPreview{set: workflow.Set{Object: obj}}
 			for key := range s.RecordTypes {
 				if strings.HasPrefix(key, obj+".") {
 					delete(s.RecordTypes, key)

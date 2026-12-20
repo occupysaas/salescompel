@@ -16,4 +16,4 @@ Add `ForecastingType`, `ForecastingQuota` and `ForecastingAdjustment` as stored 
 
 ## Impact
 
-Adds migration `0037_forecasting.sql` (three tables and two views in `sc_setup`), `internal/metadata/seed_forecast.go`, `internal/records/setup_write_forecast.go`, `internal/load/forecast.go` and `web/src/forecasts/`. Changes the access predicate, setup object access, the runtime's table check, the load's natural keys, the dry run's data classification and the app's navigation. Quantity, product family, split and territory forecasts, cumulative rollups, owner adjustments and custom fiscal years stay out of scope.
+Adds migration `0039_forecasting.sql` (three tables and two views in `sc_setup`), `internal/metadata/seed_forecast.go`, `internal/records/setup_write_forecast.go`, `internal/load/forecast.go` and `web/src/forecasts/`. Changes the access predicate, setup object access, the runtime's table check, the load's natural keys, the dry run's data classification and the app's navigation. Quantity, product family, split and territory forecasts, cumulative rollups, owner adjustments and custom fiscal years stay out of scope.

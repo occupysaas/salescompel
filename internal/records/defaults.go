@@ -191,6 +191,22 @@ func compileDefaults(p Principal, o Object) []compiledDefault {
 	return out
 }
 
+// formulaValue gives a formula's result in the shape a request sends, a number
+// as decimal text.
+func formulaValue(result any) (any, bool) {
+	switch x := result.(type) {
+	case nil, string, bool:
+		return x, true
+	case time.Time:
+		return x.UTC().Format(time.RFC3339Nano), true
+	case pgtype.Numeric:
+		text, err := x.Value()
+		s, ok := text.(string)
+		return s, err == nil && ok
+	}
+	return nil, false
+}
+
 // defaultValue converts one formula result to the shape a request sends for
 // f, or reports false when the field stays blank: an error, a blank result,
 // a value coerce refuses, or a picklist value that is not active (the value
@@ -200,20 +216,8 @@ func defaultValue(f Field, r formula.Result) (any, bool) {
 	if r.Err || r.Value == nil {
 		return nil, false
 	}
-	var v any
-	switch x := r.Value.(type) {
-	case string, bool:
-		v = x
-	case time.Time:
-		v = x.UTC().Format(time.RFC3339Nano)
-	case pgtype.Numeric:
-		text, err := x.Value()
-		s, ok := text.(string)
-		if err != nil || !ok {
-			return nil, false
-		}
-		v = s
-	default:
+	v, ok := formulaValue(r.Value)
+	if !ok {
 		return nil, false
 	}
 	if f.Kind() == fieldtype.Picklist {

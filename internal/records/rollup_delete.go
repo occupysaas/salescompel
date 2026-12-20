@@ -89,13 +89,10 @@ func beginRollupDelete(ctx context.Context, db database, p Principal, o Object, 
 	if deferRollupMasters(ctx, p, all) {
 		return &rollupDelete{deferred: true}, nil
 	}
-	// The root's own masters first, then the root FOR UPDATE at its sorted
-	// place among the surviving masters. The second call runs also without
-	// surviving masters, so the root is always locked after its masters.
-	if err = lockRollupMasters(ctx, db, p, own, nil); err != nil {
-		return nil, err
-	}
-	if err = lockRollupMasters(ctx, db, p, surviving, &masterRef{Object: o, ID: id}); err != nil {
+	// One sort for all: the root, FOR UPDATE, comes after its own masters
+	// because they are above its object, and the masters that workflow rules
+	// can reach above the surviving ones sort with its own.
+	if err = lockRollupMasters(ctx, db, p, all, &masterRef{Object: o, ID: id}); err != nil {
 		return nil, err
 	}
 	if len(keys) > 0 {

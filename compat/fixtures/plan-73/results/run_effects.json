@@ -1,0 +1,79 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73S",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPBaAAM",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPBaAAM?fields=StageName,Probability,ForecastCategory,IsWon,IsClosed",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPBaAAM"
+   },
+   "StageName": "Closed Won",
+   "Probability": 100,
+   "ForecastCategory": "Closed",
+   "IsWon": true,
+   "IsClosed": true,
+   "Id": "006i8000003gPBaAAM"
+  }
+ },
+ {
+  "label": "StageName by update",
+  "value": {
+   "StageName": "Closed Won",
+   "Probability": 100,
+   "ForecastCategory": "Closed",
+   "IsWon": true,
+   "IsClosed": true
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73Z",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 400,
+  "response": [
+   {
+    "message": "Required fields are missing: [Name]",
+    "errorCode": "REQUIRED_FIELD_MISSING",
+    "fields": [
+     "Name"
+    ]
+   }
+  ]
+ },
+ {
+  "label": "required Name set to null",
+  "value": [
+   400,
+   [
+    {
+     "message": "Required fields are missing: [Name]",
+     "errorCode": "REQUIRED_FIELD_MISSING",
+     "fields": [
+      "Name"
+     ]
+    }
+   ]
+  ]
+ }
+]

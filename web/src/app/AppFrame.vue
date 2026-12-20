@@ -25,6 +25,8 @@ const page = computed(() => (layers.value ? pageRoute.value : route));
 const modalRoutes = computed(() =>
   [detailRoute.value, route].filter((r): r is NonNullable<typeof r> => !!r && isModal(r as unknown as RouteLike)),
 );
+// Keep the mounted screen when a successful start replaces its address.
+const modalKey = (path: string) => /^\/flow(?:-run)?\//.test(path) ? 'flow-runner' : path;
 const preferences = usePreferencesStore();
 const open = ref(false),
   menuButton = ref<HTMLButtonElement>();
@@ -156,7 +158,7 @@ async function logout() {
         <RouterView :route="page" v-slot="{ Component }">
           <component :is="Component" :key="page.path" />
         </RouterView>
-        <RouterView v-for="r in modalRoutes" :key="r.path" :route="r" />
+        <RouterView v-for="r in modalRoutes" :key="modalKey(r.path)" :route="r" />
       </main>
     </div>
   </div>

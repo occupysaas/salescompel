@@ -115,6 +115,10 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 
 func (r *runner) drive() {
 	r.defaults()
+	r.runElements()
+}
+
+func (r *runner) runElements() {
 	for {
 		groups, ok := r.step()
 		if !ok {
@@ -180,9 +184,12 @@ func (r *runner) step() ([]group, bool) {
 				finished = append(finished, i)
 				continue
 			}
-			live = append(live, i)
 			n := r.g.Nodes[i.next]
 			i.element, i.elementKind = r.path+n.Name, n.Kind
+			if n.Screen != nil {
+				continue
+			}
+			live = append(live, i)
 			if n.Boundary() {
 				add(&records, ri, n, i)
 				continue

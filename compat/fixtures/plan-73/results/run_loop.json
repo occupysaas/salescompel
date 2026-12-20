@@ -1,0 +1,73 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73L",
+   "NextStep": "0",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQKXAA2",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQKXAA2?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQKXAA2"
+   },
+   "NextStep": "6",
+   "Id": "006i8000003gQKXAA2"
+  }
+ },
+ {
+  "label": "chain of 8 re-evaluating rules from 0",
+  "value": {
+   "NextStep": "6"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73L self",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQSbAAM",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQSbAAM?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQSbAAM"
+   },
+   "NextStep": "x",
+   "Id": "006i8000003gQSbAAM"
+  }
+ },
+ {
+  "label": "one onAllChanges rule that re-evaluates itself",
+  "value": {
+   "NextStep": "x"
+  }
+ }
+]

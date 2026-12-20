@@ -1,6 +1,7 @@
 package soql
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -85,6 +86,29 @@ func TestDateFieldUsesLocalDate(t *testing.T) {
 	s, _ = dateBounds(t, b)
 	if !s.Equal(at("2026-11-14T15:00:00Z")) {
 		t.Fatalf("At__c = TODAY starts %s", s.UTC())
+	}
+}
+
+// A Date field is a calendar day: every date function reads it directly, and
+// only a DateTime field goes through the UTC time-zone conversion.
+func TestDateFunctionOnDateFieldAvoidsTimezone(t *testing.T) {
+	f := newBindFixture()
+	sql := func(text string) string {
+		b, err := f.bind(text, f.admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, err := Compile(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan.Stmt.SQL
+	}
+	if got := sql("select CALENDAR_MONTH(Day__c) from Item__c"); strings.Contains(got, "AT TIME ZONE") {
+		t.Fatalf("Date field went through a time zone: %s", got)
+	}
+	if got := sql("select CALENDAR_MONTH(At__c) from Item__c"); !strings.Contains(got, "AT TIME ZONE 'UTC'") {
+		t.Fatalf("DateTime field lost its UTC conversion: %s", got)
 	}
 }
 

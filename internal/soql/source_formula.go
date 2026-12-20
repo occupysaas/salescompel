@@ -207,9 +207,8 @@ var formulaNull = map[fieldtype.Kind]string{
 }
 
 // value is the SQL of one formula field's stored form: what a column of the
-// field's type would hold. A runtime error reads as blank, and as false for
-// a checkbox (docs/compat D60-01). A number is rounded to the field's
-// scale, half away from zero; a percent is held as shown (0.25 is 25).
+// field's type would hold (formula.StoredSQL). A runtime error reads as
+// blank, and as false for a checkbox (docs/compat D60-01).
 func (r *formulaResolver) value(o metadata.Object, f metadata.Field) string {
 	null := formulaNull[f.Kind()]
 	if r.c.formulas == nil || r.c.formulas.Catalog == nil {
@@ -234,15 +233,5 @@ func (r *formulaResolver) value(o metadata.Object, f metadata.Field) string {
 	// OFFSET 0 keeps the composite from being expanded into one evaluation
 	// per attribute.
 	v := "(SELECT CASE WHEN (sc_x.c).e THEN NULL ELSE (sc_x.c).v END FROM (SELECT " + expr + " AS c OFFSET 0) sc_x)"
-	switch k := f.Kind(); {
-	case k == fieldtype.Percent:
-		return "round(" + v + "*100," + itoa(f.Scale) + ")"
-	case k.Numeric():
-		return "round(" + v + "," + itoa(f.Scale) + ")"
-	case k == fieldtype.Checkbox:
-		return "COALESCE(" + v + ",false)"
-	case k == fieldtype.Text:
-		return "NULLIF(" + v + ",'')"
-	}
-	return v
+	return formula.StoredSQL(f, v)
 }

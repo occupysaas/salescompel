@@ -12,7 +12,7 @@ import (
 
 // Plan 81 forecasting catalog: Period, ForecastingType, ForecastingQuota,
 // ForecastingAdjustment and the calculated ForecastingItem
-// (docs/compat/plan-81-forecasting.md, D81-01). Migration 0037 repeats these
+// (docs/compat/plan-81-forecasting.md, D81-01). Migration 0039 repeats these
 // definitions for existing tenants; TestCatalogSeedParity keeps them in step.
 
 // ForecastRevenueType is the developer name of the one forecast type a

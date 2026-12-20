@@ -77,9 +77,19 @@ func (c *compiler) rule(e *xmlOption) Rule {
 			continue
 		}
 		cond := Condition{Left: ch.field("leftValueReference"), Operator: ch.field("operator")}
-		left := c.reference(ch.at("leftValueReference"), cond.Left, false)
+
 		operand, right := c.requiredOperand(ch, "rightValue")
 		cond.Right = operand
+		if c.g.ProcessType == "Flow" && listed("WasVisited WasSelected WasSet", cond.Operator) {
+			n := c.g.Nodes[cond.Left]
+			valid := cond.Operator == "WasVisited" && n != nil && n.Kind == "screens" || cond.Operator == "WasSelected" && c.g.Choices[cond.Left] != nil
+			if !valid || right != nil && (right.Kind != value.KBoolean || right.Collection) {
+				c.unsupported(ch.at("operator"), cond.Operator)
+			}
+			r.Conditions = append(r.Conditions, cond)
+			continue
+		}
+		left := c.reference(ch.at("leftValueReference"), cond.Left, false)
 		if cond.Operator == "IsChanged" && c.g.Trigger != nil {
 			if !strings.HasPrefix(cond.Left, "$Record.") || right == nil || right.Kind != value.KBoolean || right.Collection {
 				c.unsupported(ch.at("operator"), cond.Operator)

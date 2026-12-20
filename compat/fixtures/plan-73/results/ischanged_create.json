@@ -1,0 +1,13 @@
+{
+ "variant": "ischanged_create",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "Function ISCHANGED may not be used in this type of formula"
+  }
+ ]
+}

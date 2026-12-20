@@ -1,0 +1,13 @@
+{
+ "variant": "stored_action_case",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 Stored",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowFieldUpdate named Opportunity.p73_next found"
+  }
+ ]
+}

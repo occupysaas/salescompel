@@ -47,7 +47,7 @@ func TestRunnerHonorsMask(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	want := []Stage{StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers}
+	want := []Stage{StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageRollups, StageSharing}
 	if !slices.Equal(got, want) {
 		t.Fatalf("resave observed %v, want %v", got, want)
 	}

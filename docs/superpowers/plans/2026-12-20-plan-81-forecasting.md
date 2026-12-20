@@ -4,7 +4,7 @@
 
 **Goal:** Forecast items exist as Salesforce's `ForecastingItem`: opportunity revenue per user, month and forecast category, rolled up the role hierarchy, with quotas and manager adjustments, visible to the right users and always up to date.
 
-**Architecture:** Three tables in `sc_setup` (forecast types, quotas, adjustments) and two views (periods, forecast items) in migration `0037_forecasting.sql`, seeded by `internal/metadata/seed_forecast.go`. The item view sums opportunities through Plan 34's role closure and applies adjustments; the access predicate in `internal/soql` picks each reader's rows. `internal/records/setup_write_forecast.go` holds the write rules. `internal/load` maps the forecast type and loads quotas and adjustments. The app gets a Forecasts page.
+**Architecture:** Three tables in `sc_setup` (forecast types, quotas, adjustments) and two views (periods, forecast items) in migration `0039_forecasting.sql`, seeded by `internal/metadata/seed_forecast.go`. The item view sums opportunities through Plan 34's role closure and applies adjustments; the access predicate in `internal/soql` picks each reader's rows. `internal/records/setup_write_forecast.go` holds the write rules. `internal/load` maps the forecast type and loads quotas and adjustments. The app gets a Forecasts page.
 
 **Tech Stack:** Go, PostgreSQL 17, Vue 3 + TypeScript. No new dependency.
 
@@ -20,7 +20,7 @@
 
 ## Task 2: Objects and the calculation
 
-- [x] Migration `0037_forecasting.sql`: three tables, the `periods` and `forecasting_items` views, catalog rows and the forecast type for existing tenants.
+- [x] Migration `0039_forecasting.sql`: three tables, the `periods` and `forecasting_items` views, catalog rows and the forecast type for existing tenants.
 - [x] `internal/metadata/seed_forecast.go`; key prefixes; the forecast type of a new tenant.
 - [x] Test the view's arithmetic in SQL: `TestForecastingItemsView`.
 

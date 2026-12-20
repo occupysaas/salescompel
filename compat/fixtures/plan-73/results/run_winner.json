@@ -1,0 +1,134 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73Ka",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQkLAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQkLAAU?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQkLAAU"
+   },
+   "NextStep": "P73 Mb / P73_My",
+   "Id": "006i8000003gQkLAAU"
+  }
+ },
+ {
+  "label": "listed [('P73 Ma', 'P73_Mz'), ('P73 Mb', 'P73_My')]",
+  "value": "P73 Mb / P73_My"
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73Kb",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQlxAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQlxAAE?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQlxAAE"
+   },
+   "NextStep": "P73 Na / P73_Nz",
+   "Id": "006i8000003gQlxAAE"
+  }
+ },
+ {
+  "label": "listed [('P73 Nb', 'P73_Ny'), ('P73 Na', 'P73_Nz')]",
+  "value": "P73 Na / P73_Nz"
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73Kc",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQpBAAU",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQpBAAU?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQpBAAU"
+   },
+   "NextStep": "P73 Ob / P73_Oa",
+   "Id": "006i8000003gQpBAAU"
+  }
+ },
+ {
+  "label": "listed [('P73 Oc', 'P73_Ob'), ('P73 Oa', 'P73_Oc'), ('P73 Ob', 'P73_Oa')]",
+  "value": "P73 Ob / P73_Oa"
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73Kq",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gQqnAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gQqnAAE?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gQqnAAE"
+   },
+   "NextStep": "P73_Qb listed first",
+   "Id": "006i8000003gQqnAAE"
+  }
+ },
+ {
+  "label": "listed one rule: Qb, Qa",
+  "value": "P73_Qb listed first"
+ }
+]

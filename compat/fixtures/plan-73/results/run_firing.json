@@ -1,0 +1,200 @@
+[
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "P73F one",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPczAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPczAAE"
+   },
+   "NextStep": "c",
+   "Description": "t",
+   "Id": "006i8000003gPczAAE"
+  }
+ },
+ {
+  "label": "create matching (c=create rule, t=triggering)",
+  "value": {
+   "NextStep": "c",
+   "Description": "t"
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE",
+  "body": {
+   "Amount": 5
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPczAAE"
+   },
+   "NextStep": "c",
+   "Description": "t",
+   "Id": "006i8000003gPczAAE"
+  }
+ },
+ {
+  "label": "update while still matching",
+  "value": {
+   "NextStep": "c",
+   "Description": "t"
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE",
+  "body": {
+   "Name": "x P73"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPczAAE"
+   },
+   "NextStep": "c",
+   "Description": "t",
+   "Id": "006i8000003gPczAAE"
+  }
+ },
+ {
+  "label": "update to not matching",
+  "value": {
+   "NextStep": "c",
+   "Description": "t"
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE",
+  "body": {
+   "Name": "P73F again"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPczAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPczAAE"
+   },
+   "NextStep": "c",
+   "Description": "tt",
+   "Id": "006i8000003gPczAAE"
+  }
+ },
+ {
+  "label": "update to matching again",
+  "value": {
+   "NextStep": "c",
+   "Description": "tt"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "Name": "other P73",
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003gPebAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPebAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPebAAE"
+   },
+   "NextStep": null,
+   "Description": null,
+   "Id": "006i8000003gPebAAE"
+  }
+ },
+ {
+  "label": "create not matching",
+  "value": {
+   "NextStep": null,
+   "Description": null
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003gPebAAE",
+  "body": {
+   "Name": "P73F later"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003gPebAAE?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003gPebAAE"
+   },
+   "NextStep": null,
+   "Description": "t",
+   "Id": "006i8000003gPebAAE"
+  }
+ },
+ {
+  "label": "then update to matching",
+  "value": {
+   "NextStep": null,
+   "Description": "t"
+  }
+ }
+]
