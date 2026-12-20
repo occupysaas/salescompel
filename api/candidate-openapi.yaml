@@ -23846,13 +23846,13 @@ components:
             additionalProperties: false
             required: [actionType, contextId]
             properties:
-              actionType: {enum: [Submit, Approve, Reject, Removed]}
+              actionType: {type: string, enum: [Submit, Approve, Reject, Removed]}
               contextId: {type: string}
               contextActorId: {type: string}
               comments: {type: string}
               nextApproverIds: {type: array, items: {type: string}}
               processDefinitionNameOrId: {type: string}
-              skipEntryCriteria: {type: [boolean, string]}
+              skipEntryCriteria: {oneOf: [{type: boolean}, {type: string, enum: ["true", "false"]}]}
     ProcessApprovalResult:
       type: object
       additionalProperties: false
@@ -23871,7 +23871,7 @@ components:
               message: {type: string}
               fields: {type: array, items: {type: string}}
         instanceId: {type: [string, "null"]}
-        instanceStatus: {enum: [Pending, Approved, Rejected, Removed, null]}
+        instanceStatus: {type: [string, "null"], enum: [Pending, Approved, Rejected, Removed, null]}
         newWorkitemIds: {type: array, items: {type: string}}
         success: {type: boolean}
     ActionsIndex:
