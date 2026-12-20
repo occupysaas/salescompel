@@ -1,0 +1,1343 @@
+[
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20Id%2CName%2CNextStep%2CP70When__c%2CLastModifiedDate%20FROM%20Opportunity%20WHERE%20Name%3D%27P74T%20cleared%20then%20set%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 1,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "Opportunity",
+      "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ijCbAAI"
+     },
+     "Id": "006i8000003ijCbAAI",
+     "Name": "P74T cleared then set",
+     "NextStep": "-",
+     "P70When__c": "2026-12-20T03:15:40.000+0000",
+     "LastModifiedDate": "2026-12-20T03:13:43.000+0000"
+    }
+   ]
+  }
+ },
+ {
+  "label": "cleared then set, later",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": "2026-12-20T03:15:40.000+0000",
+   "LastModifiedDate": "2026-12-20T03:13:43.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20InterviewLabel%2CInterviewStatus%2CCurrentElement%2CCreatedDate%20FROM%20FlowInterview%20WHERE%20InterviewLabel%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 3,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EVn7CAG"
+     },
+     "InterviewLabel": "P74 Met_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:09.000+0000"
+    },
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EW3FCAW"
+     },
+     "InterviewLabel": "P74 Once_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:39.000+0000"
+    },
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EWhZCAW"
+     },
+     "InterviewLabel": "P74 Met_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T03:13:35.000+0000"
+    }
+   ]
+  }
+ },
+ {
+  "label": "queue",
+  "value": [
+   [
+    "P74 Met_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:09.000+0000"
+   ],
+   [
+    "P74 Met_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T03:13:35.000+0000"
+   ],
+   [
+    "P74 Once_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:39.000+0000"
+   ]
+  ]
+ },
+ {
+  "label": "time",
+  "value": "2026-12-20T03:20:51Z"
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CLatestVersion.VersionNumber%20FROM%20FlowDefinition%20WHERE%20DeveloperName%3D%27P65_Obs5_SelfUpdate%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007dm41AAA"
+     },
+     "Id": "300i8000007dm41AAA",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EEWJJAA5"
+      },
+      "VersionNumber": 9
+     }
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Metadata%20FROM%20Flow%20WHERE%20Definition.DeveloperName%3D%27P65_Obs5_SelfUpdate%27%20ORDER%20BY%20VersionNumber%20DESC%20LIMIT%201",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "Flow",
+   "records": [
+    {
+     "attributes": {
+      "type": "Flow",
+      "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EEWJJAA5"
+     },
+     "Metadata": {
+      "accessType": null,
+      "actionCalls": [],
+      "apexPluginCalls": [],
+      "apiVersion": 66,
+      "areMetricsLoggedToDataCloud": false,
+      "assignments": [
+       {
+        "assignmentItems": [
+         {
+          "assignToReference": "outText",
+          "operator": "Assign",
+          "processMetadataValues": [],
+          "value": {
+           "apexValue": null,
+           "booleanValue": null,
+           "collectionElements": null,
+           "complexValue": null,
+           "complexValueType": null,
+           "dateTimeValue": null,
+           "dateValue": null,
+           "elementReference": "text",
+           "formulaDataType": null,
+           "formulaExpression": null,
+           "inputConfiguratorMode": null,
+           "isReverseValueMapping": null,
+           "numberValue": null,
+           "setupReference": null,
+           "setupReferenceType": null,
+           "sobjectValue": null,
+           "stringValue": null,
+           "timeValue": null,
+           "transform": null,
+           "transformValueReference": null,
+           "valueMapName": null
+          }
+         }
+        ],
+        "connector": {
+         "isGoTo": null,
+         "processMetadataValues": [],
+         "targetReference": "Set_Num"
+        },
+        "description": null,
+        "elementSubtype": null,
+        "group": null,
+        "label": "Echo",
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Echo",
+        "processMetadataValues": []
+       },
+       {
+        "assignmentItems": [
+         {
+          "assignToReference": "outNum",
+          "operator": "Assign",
+          "processMetadataValues": [],
+          "value": {
+           "apexValue": null,
+           "booleanValue": null,
+           "collectionElements": null,
+           "complexValue": null,
+           "complexValueType": null,
+           "dateTimeValue": null,
+           "dateValue": null,
+           "elementReference": "num",
+           "formulaDataType": null,
+           "formulaExpression": null,
+           "inputConfiguratorMode": null,
+           "isReverseValueMapping": null,
+           "numberValue": null,
+           "setupReference": null,
+           "setupReferenceType": null,
+           "sobjectValue": null,
+           "stringValue": null,
+           "timeValue": null,
+           "transform": null,
+           "transformValueReference": null,
+           "valueMapName": null
+          }
+         }
+        ],
+        "connector": {
+         "isGoTo": null,
+         "processMetadataValues": [],
+         "targetReference": "Route"
+        },
+        "description": null,
+        "elementSubtype": null,
+        "group": null,
+        "label": "Set_Num",
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Set_Num",
+        "processMetadataValues": []
+       }
+      ],
+      "choices": [],
+      "collectionFilterCriteria": [],
+      "collectionProcessors": [],
+      "constants": [],
+      "customErrors": [],
+      "customProperties": [],
+      "dataSpace": null,
+      "decisions": [
+       {
+        "attributes": null,
+        "defaultConnector": null,
+        "defaultConnectorLabel": "Other",
+        "description": null,
+        "elementSubtype": null,
+        "group": null,
+        "label": "Route",
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Route",
+        "processMetadataValues": [],
+        "rules": [
+         {
+          "attributes": null,
+          "conditionLogic": "and",
+          "conditions": [
+           {
+            "aggregationField": null,
+            "aggregationOperator": null,
+            "conditionLogic": null,
+            "conditionType": null,
+            "conditions": [],
+            "leftValueReference": "mode",
+            "operator": "EqualTo",
+            "processMetadataValues": [],
+            "rightValue": {
+             "apexValue": null,
+             "booleanValue": null,
+             "collectionElements": null,
+             "complexValue": null,
+             "complexValueType": null,
+             "dateTimeValue": null,
+             "dateValue": null,
+             "elementReference": null,
+             "formulaDataType": null,
+             "formulaExpression": null,
+             "inputConfiguratorMode": null,
+             "isReverseValueMapping": null,
+             "numberValue": null,
+             "setupReference": null,
+             "setupReferenceType": null,
+             "sobjectValue": null,
+             "stringValue": "fail",
+             "timeValue": null,
+             "transform": null,
+             "transformValueReference": null,
+             "valueMapName": null
+            }
+           }
+          ],
+          "connector": {
+           "isGoTo": null,
+           "processMetadataValues": [],
+           "targetReference": "Kept_Account"
+          },
+          "description": null,
+          "doesRequireRecordChangedToMeetCriteria": null,
+          "isGroupedConditions": null,
+          "label": "isFail",
+          "name": "isFail",
+          "processMetadataValues": []
+         },
+         {
+          "attributes": null,
+          "conditionLogic": "and",
+          "conditions": [
+           {
+            "aggregationField": null,
+            "aggregationOperator": null,
+            "conditionLogic": null,
+            "conditionType": null,
+            "conditions": [],
+            "leftValueReference": "mode",
+            "operator": "EqualTo",
+            "processMetadataValues": [],
+            "rightValue": {
+             "apexValue": null,
+             "booleanValue": null,
+             "collectionElements": null,
+             "complexValue": null,
+             "complexValueType": null,
+             "dateTimeValue": null,
+             "dateValue": null,
+             "elementReference": null,
+             "formulaDataType": null,
+             "formulaExpression": null,
+             "inputConfiguratorMode": null,
+             "isReverseValueMapping": null,
+             "numberValue": null,
+             "setupReference": null,
+             "setupReferenceType": null,
+             "sobjectValue": null,
+             "stringValue": "query",
+             "timeValue": null,
+             "transform": null,
+             "transformValueReference": null,
+             "valueMapName": null
+            }
+           }
+          ],
+          "connector": {
+           "isGoTo": null,
+           "processMetadataValues": [],
+           "targetReference": "Child_Get"
+          },
+          "description": null,
+          "doesRequireRecordChangedToMeetCriteria": null,
+          "isGroupedConditions": null,
+          "label": "isQuery",
+          "name": "isQuery",
+          "processMetadataValues": []
+         }
+        ]
+       }
+      ],
+      "description": null,
+      "dynamicChoiceSets": [],
+      "environments": [
+       "Default"
+      ],
+      "exitRules": [],
+      "experiments": [],
+      "formulas": [],
+      "groups": [],
+      "interviewLabel": "P71 Child {!$Flow.CurrentDateTime}",
+      "isAdditionalPermissionRequiredToRun": null,
+      "isOverridable": null,
+      "isTemplate": null,
+      "label": "P71 Child",
+      "loops": [],
+      "migratedFromWorkflowRuleName": null,
+      "orchestratedStages": [],
+      "overriddenFlow": null,
+      "processMetadataValues": [],
+      "processType": "AutoLaunchedFlow",
+      "recordCreates": [
+       {
+        "assignRecordIdToReference": null,
+        "connector": null,
+        "description": null,
+        "doesUpsert": null,
+        "doesUpsertAllOrNone": null,
+        "elementSubtype": null,
+        "faultConnector": null,
+        "filterLogic": null,
+        "filters": [],
+        "group": null,
+        "inputAssignments": [
+         {
+          "field": "FirstName",
+          "processMetadataValues": [],
+          "value": {
+           "apexValue": null,
+           "booleanValue": null,
+           "collectionElements": null,
+           "complexValue": null,
+           "complexValueType": null,
+           "dateTimeValue": null,
+           "dateValue": null,
+           "elementReference": null,
+           "formulaDataType": null,
+           "formulaExpression": null,
+           "inputConfiguratorMode": null,
+           "isReverseValueMapping": null,
+           "numberValue": null,
+           "setupReference": null,
+           "setupReferenceType": null,
+           "sobjectValue": null,
+           "stringValue": "P71",
+           "timeValue": null,
+           "transform": null,
+           "transformValueReference": null,
+           "valueMapName": null
+          }
+         }
+        ],
+        "inputReference": null,
+        "label": "Bad_Contact",
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Bad_Contact",
+        "object": "Contact",
+        "operationMultMatchingRecords": null,
+        "operationOneMatchingRecord": null,
+        "operationZeroMatchingRecords": null,
+        "processMetadataValues": [],
+        "storeOutputAutomatically": true,
+        "upsertExternalIdField": null,
+        "upsertStandardIdField": null
+       },
+       {
+        "assignRecordIdToReference": null,
+        "connector": {
+         "isGoTo": null,
+         "processMetadataValues": [],
+         "targetReference": "Bad_Contact"
+        },
+        "description": null,
+        "doesUpsert": null,
+        "doesUpsertAllOrNone": null,
+        "elementSubtype": null,
+        "faultConnector": null,
+        "filterLogic": null,
+        "filters": [],
+        "group": null,
+        "inputAssignments": [
+         {
+          "field": "Name",
+          "processMetadataValues": [],
+          "value": {
+           "apexValue": null,
+           "booleanValue": null,
+           "collectionElements": null,
+           "complexValue": null,
+           "complexValueType": null,
+           "dateTimeValue": null,
+           "dateValue": null,
+           "elementReference": null,
+           "formulaDataType": null,
+           "formulaExpression": null,
+           "inputConfiguratorMode": null,
+           "isReverseValueMapping": null,
+           "numberValue": null,
+           "setupReference": null,
+           "setupReferenceType": null,
+           "sobjectValue": null,
+           "stringValue": "P71 child wrote {!text}",
+           "timeValue": null,
+           "transform": null,
+           "transformValueReference": null,
+           "valueMapName": null
+          }
+         }
+        ],
+        "inputReference": null,
+        "label": "Kept_Account",
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Kept_Account",
+        "object": "Account",
+        "operationMultMatchingRecords": null,
+        "operationOneMatchingRecord": null,
+        "operationZeroMatchingRecords": null,
+        "processMetadataValues": [],
+        "storeOutputAutomatically": true,
+        "upsertExternalIdField": null,
+        "upsertStandardIdField": null
+       }
+      ],
+      "recordDeletes": [],
+      "recordLookups": [
+       {
+        "assignNullValuesIfNoRecordsFound": false,
+        "connector": null,
+        "description": null,
+        "elementSubtype": null,
+        "faultConnector": null,
+        "filterLogic": "and",
+        "filters": [
+         {
+          "field": "Name",
+          "operator": "StartsWith",
+          "processMetadataValues": [],
+          "value": {
+           "apexValue": null,
+           "booleanValue": null,
+           "collectionElements": null,
+           "complexValue": null,
+           "complexValueType": null,
+           "dateTimeValue": null,
+           "dateValue": null,
+           "elementReference": null,
+           "formulaDataType": null,
+           "formulaExpression": null,
+           "inputConfiguratorMode": null,
+           "isReverseValueMapping": null,
+           "numberValue": null,
+           "setupReference": null,
+           "setupReferenceType": null,
+           "sobjectValue": null,
+           "stringValue": "P71",
+           "timeValue": null,
+           "transform": null,
+           "transformValueReference": null,
+           "valueMapName": null
+          }
+         }
+        ],
+        "getFirstRecordOnly": true,
+        "group": null,
+        "label": "Child_Get",
+        "limit": null,
+        "locationX": 0,
+        "locationY": 0,
+        "name": "Child_Get",
+        "object": "Account",
+        "outputAssignments": [],
+        "outputReference": null,
+        "processMetadataValues": [],
+        "queriedFields": null,
+        "relatedRecords": null,
+        "sortField": null,
+        "sortOrder": null,
+        "storeOutputAutomatically": true
+       }
+      ],
+      "recordRollbacks": [],
+      "recordUpdates": [],
+      "runInMode": null,
+      "screens": [],
+      "sourceTemplate": null,
+      "start": {
+       "activation": null,
+       "activationDef": null,
+       "activationTemplate": null,
+       "capabilityTypes": [],
+       "conditionLogic": null,
+       "conditions": [],
+       "connector": {
+        "isGoTo": null,
+        "processMetadataValues": [],
+        "targetReference": "Echo"
+       },
+       "dataGraph": null,
+       "dataTypeMappings": [],
+       "description": null,
+       "doesRequireRecordChangedToMeetCriteria": null,
+       "elementSubtype": null,
+       "entryType": null,
+       "eventName": null,
+       "eventType": null,
+       "fanOutAction": null,
+       "filterFormula": null,
+       "filterLogic": null,
+       "filters": [],
+       "flowRunAsUser": null,
+       "form": null,
+       "group": null,
+       "individualObjectRelatedField": null,
+       "inputs": [],
+       "isAsync": null,
+       "label": null,
+       "listAction": null,
+       "locationX": 0,
+       "locationY": 0,
+       "maxBatchSize": null,
+       "name": null,
+       "object": null,
+       "objectContainer": null,
+       "prioritizedContactPointsList": null,
+       "processMetadataValues": [],
+       "publishSegment": null,
+       "recordTriggerType": null,
+       "schedule": null,
+       "scheduledPaths": [],
+       "segment": null,
+       "sendMsgToOneContactPtPerIndv": null,
+       "triggerType": null,
+       "triggeringDataGraph": null,
+       "triggeringDataModelObjectPath": null,
+       "versionString": null
+      },
+      "startElementReference": null,
+      "status": "Obsolete",
+      "steps": [],
+      "subflows": [],
+      "textTemplates": [],
+      "timeZoneSidKey": null,
+      "transforms": [],
+      "triggerOrder": null,
+      "urls": null,
+      "variables": [
+       {
+        "apexClass": null,
+        "dataType": "String",
+        "description": null,
+        "isCollection": false,
+        "isInput": false,
+        "isOutput": false,
+        "name": "hidden",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": null,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "String",
+        "description": null,
+        "isCollection": false,
+        "isInput": true,
+        "isOutput": false,
+        "name": "mode",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": null,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "Number",
+        "description": null,
+        "isCollection": false,
+        "isInput": true,
+        "isOutput": false,
+        "name": "num",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": 2,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "String",
+        "description": null,
+        "isCollection": false,
+        "isInput": false,
+        "isOutput": true,
+        "name": "outNull",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": null,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "Number",
+        "description": null,
+        "isCollection": false,
+        "isInput": false,
+        "isOutput": true,
+        "name": "outNum",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": 2,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "String",
+        "description": null,
+        "isCollection": false,
+        "isInput": false,
+        "isOutput": true,
+        "name": "outText",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": null,
+        "value": null
+       },
+       {
+        "apexClass": null,
+        "dataType": "String",
+        "description": null,
+        "isCollection": false,
+        "isInput": true,
+        "isOutput": false,
+        "name": "text",
+        "objectType": null,
+        "processMetadataValues": [],
+        "scale": null,
+        "value": null
+       }
+      ],
+      "waits": []
+     }
+    }
+   ]
+  }
+ },
+ {
+  "label": "self flow start",
+  "value": {
+   "filters": [],
+   "filterLogic": null,
+   "recordTriggerType": null
+  }
+ },
+ {
+  "label": "deploy again_True",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPE4XAAX"
+      },
+      "VersionNumber": 4
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 4
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P65 Obs5 P74 True",
+   "P65Count__c": 0,
+   "P65Note__c": "self"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003iXY2AAM",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iXY2AAM?fields=Description,P65Count__c",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iXY2AAM"
+   },
+   "Description": null,
+   "P65Count__c": 1,
+   "Id": "006i8000003iXY2AAM"
+  }
+ },
+ {
+  "label": "repeat True",
+  "value": {
+   "Description": null,
+   "P65Count__c": 1
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "self flow off",
+  "value": 204
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPE4XAAX"
+      },
+      "VersionNumber": 4
+     },
+     "ActiveVersionId": "301i800000EPE4XAAX"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "label": "deploy again_False",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOjoqAAD"
+      },
+      "VersionNumber": 5
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 5
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P65 Obs5 P74 False",
+   "P65Count__c": 0,
+   "P65Note__c": "self"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ie3GAAQ",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ie3GAAQ?fields=Description,P65Count__c",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ie3GAAQ"
+   },
+   "Description": null,
+   "P65Count__c": 1,
+   "Id": "006i8000003ie3GAAQ"
+  }
+ },
+ {
+  "label": "repeat False",
+  "value": {
+   "Description": null,
+   "P65Count__c": 1
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "self flow off",
+  "value": 204
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOjoqAAD"
+      },
+      "VersionNumber": 5
+     },
+     "ActiveVersionId": "301i800000EOjoqAAD"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ }
+]

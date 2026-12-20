@@ -1,0 +1,1068 @@
+[
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDefinition.DeveloperName%20FROM%20Flow%20WHERE%20Definition.DeveloperName%20IN%20%28%27P74_Off%27%2C%27P74_Blanks%27%2C%27P74_Now%27%2C%27P74_Once%27%29",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 4,
+   "totalSize": 4,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "Flow",
+   "records": [
+    {
+     "attributes": {
+      "type": "Flow",
+      "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP2AAL"
+     },
+     "Id": "301i800000EOsP2AAL",
+     "Definition": {
+      "attributes": {
+       "type": "FlowDefinition",
+       "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB8AAM"
+      },
+      "DeveloperName": "P74_Now"
+     }
+    },
+    {
+     "attributes": {
+      "type": "Flow",
+      "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP3AAL"
+     },
+     "Id": "301i800000EOsP3AAL",
+     "Definition": {
+      "attributes": {
+       "type": "FlowDefinition",
+       "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB9AAM"
+      },
+      "DeveloperName": "P74_Off"
+     }
+    },
+    {
+     "attributes": {
+      "type": "Flow",
+      "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+     },
+     "Id": "301i800000EOsP4AAL",
+     "Definition": {
+      "attributes": {
+       "type": "FlowDefinition",
+       "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+      },
+      "DeveloperName": "P74_Once"
+     }
+    },
+    {
+     "attributes": {
+      "type": "Flow",
+      "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOs43AAD"
+     },
+     "Id": "301i800000EOs43AAD",
+     "Definition": {
+      "attributes": {
+       "type": "FlowDefinition",
+       "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uKL0AAM"
+      },
+      "DeveloperName": "P74_Blanks"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "label": "removed P74_Now",
+  "value": true
+ },
+ {
+  "label": "removed P74_Off",
+  "value": true
+ },
+ {
+  "label": "removed P74_Once",
+  "value": false
+ },
+ {
+  "label": "removed P74_Blanks",
+  "value": true
+ },
+ {
+  "label": "deploy inv",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 3,
+   "totalSize": 3,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uRW9AAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Inv",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "label": "deploy last",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjIAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPB8HAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmxAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Call",
+    204,
+    null
+   ],
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjIAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOtjIAAT"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOtjJAAT"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPB8HAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHB7AAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Met",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74I ok"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ij9NAAQ",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ij9NAAQ?fields=Description,NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ij9NAAQ"
+   },
+   "Description": "launched",
+   "NextStep": "then",
+   "Id": "006i8000003ij9NAAQ"
+  }
+ },
+ {
+  "label": "P74I ok",
+  "value": {
+   "Description": "launched",
+   "NextStep": "then"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74I fault"
+  },
+  "status": 400,
+  "response": [
+   {
+    "message": "We can't save this record because the \u201cP74 Call\u201d process failed. Give your Salesforce admin these details. This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [LastName]. You can look up ExceptionCode values in the SOAP API Developer Guide.\n",
+    "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+    "fields": []
+   }
+  ]
+ },
+ {
+  "label": "P74I fault",
+  "value": [
+   400,
+   [
+    {
+     "message": "We can't save this record because the \u201cP74 Call\u201d process failed. Give your Salesforce admin these details. This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [LastName]. You can look up ExceptionCode values in the SOAP API Developer Guide.\n",
+     "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+     "fields": []
+    }
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74T cleared then set",
+   "P70When__c": "2026-12-20T03:43:32Z",
+   "NextStep": "-",
+   "Description": "old"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ijCbAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003ijCbAAI",
+  "body": {
+   "P70When__c": null
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003ijCbAAI",
+  "body": {
+   "P70When__c": "2026-12-20T03:15:40Z"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "clear, set",
+  "value": [
+   "ok",
+   "ok"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74T moved after it ran",
+   "P70When__c": "2026-12-20T02:13:44Z",
+   "NextStep": "-",
+   "Description": "old"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ijEDAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%3D%27P65_Obs5_SelfUpdate%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007dm41AAA"
+     },
+     "Id": "300i8000007dm41AAA",
+     "DeveloperName": "P65_Obs5_SelfUpdate",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EEWJJAA5"
+      },
+      "VersionNumber": 9
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 9
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "self flow on",
+  "value": 204
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74R one",
+   "P65Count__c": 0
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003iZzeAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iZzeAAE?fields=Description,P65Count__c",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iZzeAAE"
+   },
+   "Description": null,
+   "P65Count__c": 0,
+   "Id": "006i8000003iZzeAAE"
+  }
+ },
+ {
+  "label": "repeat after an after-save flow's update",
+  "value": {
+   "Description": null,
+   "P65Count__c": 0
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007dm41AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "self flow off",
+  "value": 204
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOsP1AAL"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjIAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOtjIAAT"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOtjJAAT"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPB8HAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmxAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHmwAAE",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Call",
+    204,
+    null
+   ],
+   [
+    "P74_Rec",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ijEDAAY?fields=NextStep",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ijEDAAY"
+   },
+   "NextStep": "- ran/old",
+   "Id": "006i8000003ijEDAAY"
+  }
+ },
+ {
+  "label": "b ran",
+  "value": "- ran/old"
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003ijEDAAY",
+  "body": {
+   "P70When__c": "2026-12-20T03:16:23Z"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "move b",
+  "value": "ok"
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ijCbAAI?fields=NextStep,P70When__c",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ijCbAAI"
+   },
+   "NextStep": "-",
+   "P70When__c": "2026-12-20T03:15:40.000+0000",
+   "Id": "006i8000003ijCbAAI"
+  }
+ },
+ {
+  "label": "cleared then set",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": "2026-12-20T03:15:40.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ijEDAAY?fields=NextStep,P70When__c",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ijEDAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T03:16:23.000+0000",
+   "Id": "006i8000003ijEDAAY"
+  }
+ },
+ {
+  "label": "moved after it ran",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T03:16:23.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20InterviewLabel%2CInterviewStatus%2CCurrentElement%2CCreatedDate%20FROM%20FlowInterview%20WHERE%20InterviewLabel%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 3,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EVn7CAG"
+     },
+     "InterviewLabel": "P74 Met_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:09.000+0000"
+    },
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EW3FCAW"
+     },
+     "InterviewLabel": "P74 Once_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:39.000+0000"
+    },
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EWhZCAW"
+     },
+     "InterviewLabel": "P74 Met_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T03:13:35.000+0000"
+    }
+   ]
+  }
+ },
+ {
+  "label": "queue",
+  "value": [
+   [
+    "P74 Met_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:09.000+0000"
+   ],
+   [
+    "P74 Met_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T03:13:35.000+0000"
+   ],
+   [
+    "P74 Once_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:39.000+0000"
+   ]
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 5,
+   "totalSize": 5,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHB7AAM"
+     },
+     "Id": "300i8000007uHB7AAM",
+     "DeveloperName": "P74_Met",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP1AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOsP1AAL"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHBAAA2"
+     },
+     "Id": "300i8000007uHBAAA2",
+     "DeveloperName": "P74_Once",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOsP4AAL"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmwAAE"
+     },
+     "Id": "300i8000007uHmwAAE",
+     "DeveloperName": "P74_Rec",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjIAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uHmxAAE"
+     },
+     "Id": "300i8000007uHmxAAE",
+     "DeveloperName": "P74_Call",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOtjJAAT"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uRW9AAM"
+     },
+     "Id": "300i8000007uRW9AAM",
+     "DeveloperName": "P74_Inv",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPB8HAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPB8HAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uHB7AAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uRW9AAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Met",
+    204,
+    null
+   ],
+   [
+    "P74_Inv",
+    204,
+    null
+   ]
+  ]
+ }
+]
