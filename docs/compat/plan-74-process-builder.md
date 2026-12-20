@@ -69,7 +69,9 @@ variable is named only in the root metadata; no element uses it.
 D74-01 to D74-06 are in the design. Added while building:
 
 - **D74-01a, related records:** processes may read fields through up to five
-  single-target lookups (R1 to R3). Ordinary flows still can't (G67-08).
+  single-target lookups (R1 to R3). Ordinary flows still can't (G67-08). The
+  reads use system access and don't count toward the governor limits (*our
+  call*).
 - **D74-05a, replacing a version:** a version with waiting actions can't be
   replaced with other bytes, as it can't be deleted (S10). The actions would
   otherwise run steps that the save didn't queue. *Our call.*
@@ -93,7 +95,8 @@ D74-01 to D74-06 are in the design. Added while building:
   for Plan 75.
 - **G74-07:** scheduled actions inside an invocable process keep it inactive.
 - **G74-08:** org-wide values (`$User`, `$Label`, `$Setup`, custom metadata)
-  and lookups with several possible objects keep a process inactive.
+  and lookups with several possible objects keep a process inactive. So does
+  "is changed" on a field of a related record.
 
 ## Open questions
 

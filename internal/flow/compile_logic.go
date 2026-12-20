@@ -111,7 +111,7 @@ func (c *compiler) rule(e *xmlOption) Rule {
 		operand, right := c.processOperand(ch, "rightValue", left, listed("EqualTo NotEqualTo", cond.Operator))
 		cond.Right = operand
 		if cond.Operator == "IsChanged" && c.g.Trigger != nil {
-			if !strings.HasPrefix(cond.Left, "$Record.") || right == nil || right.Kind != value.KBoolean || right.Collection {
+			if !strings.HasPrefix(cond.Left, "$Record.") || strings.Count(cond.Left, ".") > 1 || right == nil || right.Kind != value.KBoolean || right.Collection {
 				c.unsupported(ch.at("operator"), cond.Operator)
 			} else if left != nil || c.snap == nil {
 				c.reference(ch, "$Record__Prior."+strings.TrimPrefix(cond.Left, "$Record."), false)

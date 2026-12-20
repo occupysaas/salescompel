@@ -61,11 +61,13 @@ func (r *runner) logic(g group) {
 				r.store(i, n.Name, value.Text(""))
 			}
 		}
+		related := relatedRows{} // the rules are one element
 		for _, rule := range n.Rules {
 			if len(m) == 0 {
 				break
 			}
 			eval := r.evaluate(m)
+			eval.related = related
 			conditions := make([][]bool, len(m))
 			for _, cond := range rule.Conditions {
 				if cond.Operator == "WasVisited" || cond.Operator == "WasSelected" {

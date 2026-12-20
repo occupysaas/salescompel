@@ -84,11 +84,14 @@ func RewriteFlowReferences(src string, rewrite func(string) string) (string, boo
 	}
 }
 
+// UnsupportedPath is the problem for a relationship path that Params doesn't declare.
+func UnsupportedPath(ref string) string { return "Relationship path " + ref + " is unsupported" }
+
 func (f *frame) bindParam(x *mergeField, t *typedNode) {
 	name := strings.ToLower(x.name)
 	typ, ok := f.opts.Params[name]
-	if strings.Count(name, ".") > 1 {
-		f.fail(x.Pos(), CodeUnsupportedFieldType, "Relationship path %s is unsupported", f.opts.displayParam(x.name))
+	if !ok && strings.Count(name, ".") > 1 {
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "%s", UnsupportedPath(f.opts.displayParam(x.name)))
 		return
 	}
 	if !ok {

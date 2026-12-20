@@ -152,8 +152,11 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		return &r.Type
 	}
 	if strings.Contains(field, ".") {
-		c.unsupported(at, ref)
-		return nil
+		if write || !c.g.IsProcess() {
+			c.unsupported(at, ref)
+			return nil
+		}
+		return c.relatedReference(at, ref, r.Type)
 	}
 	if field == "" || r.Type.Kind != value.KRecord || r.Type.Collection {
 		c.invalid(at, ref)

@@ -62,6 +62,10 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []
 	if tx != nil {
 		q = tx.FormulaQuerier()
 	}
+	// Reading related records needs the record transaction too.
+	if len(g.Related) > 0 && tx != nil {
+		return runBatch(ctx, tx, g, o, inputs, nil, now)
+	}
 	// Pure logic has no writes that need rollback.
 	for _, n := range g.Nodes {
 		if n.Boundary() && tx != nil {

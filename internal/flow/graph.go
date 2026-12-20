@@ -13,6 +13,7 @@ type Graph struct {
 	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
+	Related                                         map[string]RelatedField // by reference, in processes only
 	ProcessType, TriggerType, RunInMode, APIVersion string
 	Start                                           string
 	Resources                                       map[string]*Resource
