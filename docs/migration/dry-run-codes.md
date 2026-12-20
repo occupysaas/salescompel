@@ -174,6 +174,8 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 This also covers the flows that a subflow calls: the calling flow is reported when one of them is missing, calls itself, or can't be called because it has a trigger or screens. The import's version of a called flow counts before the one already stored.
 
+A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert, which needs email templates. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
+
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
 ## flow-stored

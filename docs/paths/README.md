@@ -11,6 +11,13 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 74 (Process Builder, independent in track H) is implemented on branch
+`plan-74-process-builder` and awaits review. Active processes run on saves,
+launch flows and queue scheduled actions, and a process that can't run says
+why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
+when it merges.
+[Decisions, gaps and tests](../compat/plan-74-process-builder.md).
+
 Plan 72 (screen flows, independent in track H) merged on 2026-12-19
 ([#176](https://github.com/occupysaas/salescompel/pull/176), closing
 [#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen

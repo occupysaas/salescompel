@@ -5,6 +5,7 @@ import { rollupSteps } from "./candidate-rollup-steps.ts";
 import { flowSteps } from "./candidate-flow-steps.ts";
 import { assignmentSteps } from "./candidate-assignment-steps.ts";
 import { workflowSteps } from "./candidate-workflow-steps.ts";
+import { processSteps } from "./candidate-process-steps.ts";
 import { dryRunSteps } from "./candidate-dry-run.ts";
 import { extractSteps } from "./candidate-extract.ts";
 import { loadSteps, reconcileSteps } from "./candidate-load.ts";
@@ -24,6 +25,7 @@ export const laterOauthSteps = [
   ...orderSteps,
   ...assignmentSteps,
   ...workflowSteps,
+  ...processSteps,
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,

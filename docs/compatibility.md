@@ -14,11 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered flows, Process Builder, approval
-  processes, Case assignment rules, and duplicate and matching rules are
-  stored but never run. An imported active one becomes inactive, and the dry
-  run reports it as a blocker. Lead assignment rules and Workflow Rules run
-  (see [What works](#what-works)). The others are on the
+- **Automation.** Delete-triggered flows, approval processes, Case assignment
+  rules, and duplicate and matching rules are stored but never run. An
+  imported active one becomes inactive, and the dry run reports it as a
+  blocker. Lead assignment rules, Workflow Rules and processes (Process
+  Builder) run (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -198,7 +198,8 @@ See the [record](compat/plan-43-reports-dashboards.md).
   time. A lookup in a loop is charged once per chunk across all passes at
   the same save depth for that flow version and element. The non-limit fault
   message is inferred, fault messages omit the Error ID, and other rows in
-  a failed batch receive the unit's limit error (G68-01 to G68-09,
+  a failed batch receive the unit's limit error. A formula field of `$Record`
+  reads as null in a before-save flow (G68-01 to G68-10,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
   Data loads and roll-up master saves skip both kinds of flow. Delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
@@ -269,6 +270,22 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (`--scheduler-workers`, default 1). Without one, delayed actions wait. They
   run as the user whose save queued them, or else as the user who deployed the
   rule (G73-05). Rules don't run on data loads or lead conversion (G73-07).
+- A process runs only when every one of its elements can run. Otherwise it is
+  stored inactive, and the deploy, Setup → Flows and the dry run give the
+  reasons. Email alerts (they need templates,
+  [#141](https://github.com/occupysaas/salescompel/issues/141)), Apex, Chatter
+  posts, approvals, custom notifications, quick actions and Quip keep it
+  inactive. So do org-wide values such as `$User` and `$Label`, lookups with
+  several possible objects, and scheduled actions inside a process that other
+  processes launch. Processes started by a platform event don't run.
+  Processes don't run on data loads or roll-up master saves. Setup can't
+  create or edit them (G74-01 to G74-11,
+  [record](compat/plan-74-process-builder.md#gaps)).
+- A process's scheduled actions need a scheduler worker, as above. They run
+  under the version that queued them, also after the process is deactivated.
+  A version can't be deleted or replaced while it has actions that haven't
+  run. An edit made in the moment the worker picks up an action can come too
+  late to cancel or move it (G74-09).
 
 ### Migration
 
@@ -301,7 +318,7 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types,
-  processes, approval processes, Case assignment rules, and duplicate and
+  processes with an element that can't run, approval processes, Case assignment rules, and duplicate and
   matching rules (see above).
 - **Workflow rules, in part:** email alerts, outbound messages and the other
   actions that don't run are stored and come back on retrieve
@@ -434,6 +451,14 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).
+- **Processes (Process Builder):** active processes run on creates and, if
+  they are set to, updates through the API, Bulk jobs and the app, after
+  workflow rules and before after-save flows. They create and update records,
+  launch flows and other processes, send simple email, read fields of related
+  records, and queue scheduled actions that follow the record's dates. The
+  option to evaluate a record several times in one transaction works. Setup →
+  Flows lists them as processes, with their scheduled work, and turns them on
+  and off ([record](compat/plan-74-process-builder.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see
@@ -449,4 +474,4 @@ Every plan that closes or adds a gap updates this page in its documentation
 step. Found a gap that isn't listed? Open an
 [issue](https://github.com/occupysaas/salescompel/issues).
 
-Last reviewed 2026-12-19.
+Last reviewed 2026-12-20.

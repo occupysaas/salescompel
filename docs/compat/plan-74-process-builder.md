@@ -35,6 +35,15 @@ default path, 58 belong to `onAllChanges` processes and all of those sit behind
 a decision on the prior record, and no offset is fractional. The repeat
 variable is named only in the root metadata; no element uses it.
 
+The table describes 389 distinct files by what they use. A second count
+measures the finished compiler: it was run over the same survey, grouped
+differently into 431 distinct files, and **280 of the 431 compile**. The files
+were compiled without an org's objects and fields, so a custom field that is
+missing in a target org can still keep a process inactive there. Most of the
+other 151 need an email alert, Apex, Chatter, a custom notification or an
+approval (G74-06). The two totals come from different groupings, so don't
+compare their rows.
+
 ## Observations
 
 | # | Observation |
@@ -97,11 +106,75 @@ D74-01 to D74-06 are in the design. Added while building:
 - **G74-06:** processes started by a platform event, Apex, Chatter posts,
   approvals, custom notifications, quick actions, Quip and email alerts keep a
   process inactive, with the reason. Email alerts wait for Plan 79, approvals
-  for Plan 75.
+  for Plan 75. Deploy, Setup and the dry run give the reasons.
 - **G74-07:** scheduled actions inside an invocable process keep it inactive.
 - **G74-08:** org-wide values (`$User`, `$Label`, `$Setup`, custom metadata)
   and lookups with several possible objects keep a process inactive. So does
   "is changed" on a field of a related record.
+- **G74-09:** an edit that cancels or moves a scheduled action is missed in two
+  windows: while the worker's transaction that claims the action or
+  renews its lease is open, and while the action's batch (up to 200 records)
+  runs, if the action then fails and is retried. The action later runs on the
+  edited record, unless another edit cancels or moves it first. Saves never
+  wait for the worker, which is why the windows exist (*our call*).
+- **G74-10:** a formula field that reads a parent record uses the parent as it
+  is now, also for the prior value (D74-02a). A change of only the parent
+  isn't seen as a change of the field. An action due from such a formula date
+  moves only when the process's own record is saved.
+- **G74-11:** an action that has failed for good, after five retries, stays in
+  the process's Scheduled work list. Later edits neither cancel nor move it.
+
+Found while building, and not part of this plan: a before-save flow reads a
+formula field of `$Record` as null
+([G68-10](plan-68-before-save-flows.md#gaps)).
+
+## Tests
+
+Where to start reading. Database tests need `TEST_DATABASE_URL`,
+`TEST_RECORDS_URL` and `TEST_IDENTITY_URL`.
+
+| Observation | Tests (`internal/flow/run` unless named) |
+|---|---|
+| O1 | `TestProcessRepeats` |
+| O2 | `TestProcessRepeatUncounted` |
+| O3 | `TestProcessNotRepeatedByFlow` |
+| O4 | `TestProcessSeesRunStart` |
+| O5 | `TestProcessCreateOnly` |
+| O6 | `TestProcessError`, `TestLaunchErrorNamesOuterProcess` |
+| O7 | `TestProcessBlankCompare` |
+| O8 | `TestProcessPriorOnCreate` (SalesCompel's answer, G74-01) |
+| O9 | `TestProcessChangeFormulas` |
+| O10 | `TestProcessBlankParentUpdate` |
+| S1 | `TestProcessItemRuns` (`internal/flow/schedule`) |
+| S2 | `TestProcessCancels` |
+| S3 | `TestProcessCreateOnlyKeeps` |
+| S4 | `TestProcessRetimes`, `TestProcessQueues` (a date already past) |
+| S5, S6 | `TestProcessBlankDate` (S6 differs, G74-04) |
+| S7 | `TestProcessRanStaysDone` |
+| S8 | `TestProcessDeactivatedRetimes`; `TestProcessItemRunsDeactivated` (`internal/flow/schedule`) |
+| S9 | `TestProcessRecordDeleted` |
+| S10 | `TestDeleteVersionWithWaitingItems` (`internal/metadeploy`) |
+| R1 | `TestRelatedFieldReads` |
+| R2 | `TestRelatedFieldBlank` |
+| R3 | `TestRelatedFieldOfPrior` |
+| N1 | `TestProcessNullChoice`; `TestCompileProcessNullChoice` (`internal/flow`) |
+
+| Area | Tests |
+|---|---|
+| Compiling (D74-01, D74-05) | `TestCompileProcess`, `TestCompileInvocableProcess`, `TestCompileProcessRefusals`, `TestCompileWaitShapes`, `TestCompileWaitRefusals`, `TestCompileWaitNeedsPriorDecision`, `TestCompileWaitPathReads`, `TestRelatedFieldRefusals` (`internal/flow`) |
+| Every write path (D74-02) | `TestProcessWritePaths` (`internal/platform`); `TestProcessSkips`, `TestProcessStageOrder`, `TestProcessListingQueries` (`internal/flow/run`) |
+| Repeat limit and save depth (D74-03) | `TestProcessRunLimit`, `TestProcessLedgerRollsBack` (`internal/records`); `TestProcessesDepthLimit`, `TestProcessSaveDepthError` (`internal/flow/run`) |
+| Launching flows (D74-04) | `TestLaunchRuns`, `TestLaunchInactiveFailsForAdmin` (`internal/flow/run`); `TestLaunchTargets`, `TestLaunchOnlyInProcesses` (`internal/flow`); `TestDeployProcessWithLaunchedFlow`, `TestDeployProcessWithRefusedLaunch` (`internal/metadeploy`); `TestInvocableProcessNotOffered` (`internal/platform`) |
+| Formula fields (D74-02a) | `TestOwnFormulaOnSave`, `TestOwnFormulaPrior`, `TestOwnFormulaInScheduledRuns`, `TestOwnFormulaDatesWaits` (`internal/flow/run`) |
+| Queue and worker (D74-05) | `TestProcessOlderValuesDontDecide`, `TestProcessActionChangesDate`, `TestProcessWaitSelfReschedule` (`internal/flow/run`); `TestProcessItemTwoWorkers`, `TestProcessItemCrash`, `TestProcessItemRetries`, `TestProcessItemReplaced`, `TestProcessEditWhileItemLocked`, `TestProcessPassedOverEditUnseen` (`internal/flow/schedule`) |
+| Replacing a version (D74-05a) | `TestReplaceVersionWithWaitingItems` (`internal/metadeploy`) |
+| Setup and dry run (D74-06) | `TestScheduledListParkedItem`, `TestDryRunProcessFiles`, `TestDryRunProcessLaunch` (`internal/platform`); `TestDryRunProcess` (`internal/dryrun`) |
+
+The acceptance step `process/rule`
+(`compat/clients/node/src/candidate-process-steps.ts`, fixture in
+`compat/fixtures/plan-74/acceptance/`) and the Playwright case "processes
+journey en_US" (`web/test/processes.spec.ts`) run in CI only; this record
+claims no result for them.
 
 ## Open questions
 
