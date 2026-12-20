@@ -94,7 +94,7 @@ func TestProcessQueueRetimes(t *testing.T) {
 				t.Fatal(item)
 			}
 			due := map[string]time.Time{"W.Lease": queueNow}[item.PathName]
-			if err := a.RetimeProcessItem(b.ctx, item.ID, due); err != nil {
+			if err := a.RetimeProcessItem(b.ctx, item, queueNow, due); err != nil {
 				t.Fatal(err)
 			}
 		}

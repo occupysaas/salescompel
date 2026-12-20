@@ -232,8 +232,10 @@ func deleteItem(ctx context.Context, tx pgx.Tx, tenant, id string) error {
 	return e
 }
 func failItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fault run.Error, now time.Time) error {
-	if removed, err := dropReplaced(ctx, tx, tenant, it.id); err != nil || removed {
-		return err
+	if it.kind == "workflow" || it.kind == "process" {
+		if removed, err := dropReplaced(ctx, tx, tenant, it.id); err != nil || removed {
+			return err
+		}
 	}
 	msg := fault.StatusCode + ": " + fault.Message
 	if it.attempts >= 5 {

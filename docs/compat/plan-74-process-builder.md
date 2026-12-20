@@ -80,7 +80,7 @@ D74-01 to D74-06 are in the design. Added while building:
 - **D74-01a, related records:** processes may read fields through up to five
   single-target lookups (R1 to R3). Ordinary flows still can't (G67-08). The
   reads use system access and don't count toward the governor limits (*our
-  call*).
+  call*). Formula fields on related records use the interview clock.
 - **D74-02a, formula fields of the record:** processes, after-save flows and
   scheduled runs read them as calculated when the run starts. `$Record__Prior`
   and the prior record have the value calculated over the old row. A formula
@@ -89,6 +89,14 @@ D74-01 to D74-06 are in the design. Added while building:
 - **D74-05a, replacing a version:** a version with waiting actions can't be
   replaced with other bytes, as it can't be deleted (S10). The actions would
   otherwise run steps that the save didn't queue. *Our call.*
+- **D74-05b, self-rescheduling:** queuing or re-timing the running event's
+  replacement for the same record to run at once fails the interview. The
+  failure passes through nested processes and fault connectors. The worker
+  rolls back the actions and retries the original item.
+- **D74-05c, invalid parked version:** when an edit reaches the process stage
+  and the version that queued an undated action no longer compiles, mark that
+  action failed with the compiler diagnostic. It then drops out of the
+  version's waiting count. Dated actions reach the worker for diagnosis.
 
 ## Gaps
 
@@ -116,13 +124,19 @@ D74-01 to D74-06 are in the design. Added while building:
   renews its lease is open, and while the action's batch (up to 200 records)
   runs, if the action then fails and is retried. The action later runs on the
   edited record, unless another edit cancels or moves it first. Saves never
-  wait for the worker, which is why the windows exist (*our call*).
+  wait for a locked process item, including on delete. A worker that read the
+  record before an open edit committed can also overwrite that edit from its
+  earlier snapshot. Ordinary scheduled flow paths likewise read the source
+  without a record lock.
 - **G74-10:** a formula field that reads a parent record uses the parent as it
   is now, also for the prior value (D74-02a). A change of only the parent
   isn't seen as a change of the field. An action due from such a formula date
   moves only when the process's own record is saved.
 - **G74-11:** an action that has failed for good, after five retries, stays in
   the process's Scheduled work list. Later edits neither cancel nor move it.
+- **G74-12:** an after-save flow that passes the whole record to a subflow can
+  fetch the child definition before its entry condition rejects the record.
+  An unused formula field on the object can therefore add one SQL read.
 
 Found while building, and not part of this plan: a before-save flow reads a
 formula field of `$Record` as null
@@ -139,7 +153,7 @@ Where to start reading. Database tests need `TEST_DATABASE_URL`,
 | O2 | `TestProcessRepeatUncounted` |
 | O3 | `TestProcessNotRepeatedByFlow` |
 | O4 | `TestProcessSeesRunStart` |
-| O5 | `TestProcessCreateOnly` |
+| O5 | `TestProcessCreateOnly`, `TestInvalidCreateOnlyProcessAllowsUpdate` |
 | O6 | `TestProcessError`, `TestLaunchErrorNamesOuterProcess` |
 | O7 | `TestProcessBlankCompare` |
 | O8 | `TestProcessPriorOnCreate` (SalesCompel's answer, G74-01) |
@@ -152,9 +166,9 @@ Where to start reading. Database tests need `TEST_DATABASE_URL`,
 | S5, S6 | `TestProcessBlankDate` (S6 differs, G74-04) |
 | S7 | `TestProcessRanStaysDone` |
 | S8 | `TestProcessDeactivatedRetimes`; `TestProcessItemRunsDeactivated` (`internal/flow/schedule`) |
-| S9 | `TestProcessRecordDeleted` |
+| S9 | `TestProcessRecordDeleted`, `TestClaimedProcessItemRemovedBeforeRestore` (direct and cascade deletes, `internal/flow/schedule`) |
 | S10 | `TestDeleteVersionWithWaitingItems` (`internal/metadeploy`) |
-| R1 | `TestRelatedFieldReads` |
+| R1 | `TestRelatedFieldReads`, `TestRelatedFormulaUsesInterviewTime` |
 | R2 | `TestRelatedFieldBlank` |
 | R3 | `TestRelatedFieldOfPrior` |
 | N1 | `TestProcessNullChoice`; `TestCompileProcessNullChoice` (`internal/flow`) |
@@ -167,6 +181,8 @@ Where to start reading. Database tests need `TEST_DATABASE_URL`,
 | Launching flows (D74-04) | `TestLaunchRuns`, `TestLaunchInactiveFailsForAdmin` (`internal/flow/run`); `TestLaunchTargets`, `TestLaunchOnlyInProcesses` (`internal/flow`); `TestDeployProcessWithLaunchedFlow`, `TestDeployProcessWithRefusedLaunch` (`internal/metadeploy`); `TestInvocableProcessNotOffered` (`internal/platform`) |
 | Formula fields (D74-02a) | `TestOwnFormulaOnSave`, `TestOwnFormulaPrior`, `TestOwnFormulaInScheduledRuns`, `TestOwnFormulaDatesWaits` (`internal/flow/run`) |
 | Queue and worker (D74-05) | `TestProcessOlderValuesDontDecide`, `TestProcessActionChangesDate`, `TestProcessWaitSelfReschedule` (`internal/flow/run`); `TestProcessItemTwoWorkers`, `TestProcessItemCrash`, `TestProcessItemRetries`, `TestProcessItemReplaced`, `TestProcessEditWhileItemLocked`, `TestProcessPassedOverEditUnseen` (`internal/flow/schedule`) |
+| Retry and rollback (D74-05b) | `TestProcessEventCannotRetimeOwnReplacementToNow`, `TestProcessSelfRescheduleBypassesUpdateFaultConnector`, `TestOrdinaryPathRowFailuresRetryWithoutQueueDeletes` (`internal/flow/schedule`) |
+| Invalid parked version (D74-05c) | `TestParkedProcessFailsAfterActionFieldDeletion` (`internal/flow/run`) |
 | Replacing a version (D74-05a) | `TestReplaceVersionWithWaitingItems` (`internal/metadeploy`) |
 | Setup and dry run (D74-06) | `TestScheduledListParkedItem`, `TestDryRunProcessFiles`, `TestDryRunProcessLaunch` (`internal/platform`); `TestDryRunProcess` (`internal/dryrun`) |
 

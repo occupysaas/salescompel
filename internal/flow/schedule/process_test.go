@@ -254,9 +254,9 @@ func TestProcessItemVersionsApart(t *testing.T) {
 func TestProcessItemRecordGone(t *testing.T) {
 	f := processProbe(t, processFlow(false, logRecord, "One"))
 	id := f.contact("gone", "2040-01-01")
-	groups := f.claimed("w") // so that the deletion leaves the item
+	groups := f.claimed("w")
 	f.save(func(tx *records.Tx) error { return tx.Delete(t.Context(), "Contact", id) })
-	f.items(1, "state='running'")
+	f.items(0, "true")
 	f.runGroups("w", groups)
 	f.tasks(0, "")
 	f.items(0, "true")

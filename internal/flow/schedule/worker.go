@@ -92,8 +92,8 @@ func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 // Other items run the active version, whichever queued them, and leave it empty.
 type pathKey struct{ definition, path, user, kind, version string }
 type item struct {
-	id, record string
-	attempts   int
+	id, record, kind string
+	attempts         int
 }
 
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
@@ -236,6 +236,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 			if e := rows.Scan(&it.id, &it.record, &it.attempts, &k.definition, &k.path, &k.user, &k.kind, &k.version, &state); e != nil {
 				return e
 			}
+			it.kind = k.kind
 			did = true
 			if state == "running" {
 				if k.kind == "workflow" {

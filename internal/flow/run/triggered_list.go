@@ -31,7 +31,8 @@ type triggeredFlows struct {
 	children                 map[string]childDefinition
 	// By version id, the processes with waits that are active or have actions
 	// waiting. The list outlives a save, so an active one counts before it has any.
-	waiting map[string]triggerFlow
+	waiting      map[string]triggerFlow
+	invalidWaits flowsByObject
 }
 
 func (f triggerFlow) runsOn(op string) bool {
@@ -55,7 +56,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			return nil, err
 		}
 		defer rows.Close()
-		list := &triggeredFlows{catalog: c, children: map[string]childDefinition{}, waiting: map[string]triggerFlow{}, before: flowsByObject{}, after: flowsByObject{}, processes: flowsByObject{}}
+		list := &triggeredFlows{catalog: c, invalidWaits: flowsByObject{}, children: map[string]childDefinition{}, waiting: map[string]triggerFlow{}, before: flowsByObject{}, after: flowsByObject{}, processes: flowsByObject{}}
 		for rows.Next() {
 			var f triggerFlow
 			var object, trigger, processType, zone string
@@ -72,9 +73,6 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 				if len(g.Trigger.Waits) > 0 {
 					list.waiting[f.versionID] = f
 				}
-			}
-			if !active {
-				continue
 			}
 			if !report.Supported {
 				var reasons []string
@@ -93,13 +91,23 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 						f.op = "Create"
 					}
 				} else {
-					object = flow.ProcessObject(content)
+					var createOnly, hasWaits bool
+					object, createOnly, hasWaits = flow.StoredProcessTrigger(content)
+					if createOnly {
+						f.op = "Create"
+					}
+					if hasWaits {
+						key := strings.ToLower(object)
+						list.invalidWaits[key] = append(list.invalidWaits[key], f)
+					}
 				}
 			case trigger == "RecordAfterSave":
 				target = list.after
 			}
-			object = strings.ToLower(object)
-			target[object] = append(target[object], f)
+			if active {
+				object = strings.ToLower(object)
+				target[object] = append(target[object], f)
+			}
 		}
 		return list, rows.Err()
 	})

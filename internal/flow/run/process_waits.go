@@ -121,6 +121,12 @@ func retimeWaits(ctx context.Context, a *records.Automation, row records.SlotRow
 	if err != nil {
 		return err
 	}
+	// Parked items cannot reach the worker to report a compile failure.
+	for _, f := range list.invalidWaits[strings.ToLower(row.Object())] {
+		if err := a.FailParkedProcessItems(ctx, row.ID(), f.versionID, f.problem); err != nil {
+			return err
+		}
+	}
 	dates := list.waitDates(row.Object())
 	if len(dates) == 0 {
 		return nil
@@ -147,8 +153,8 @@ func retimeWaits(ctx context.Context, a *records.Automation, row records.SlotRow
 			continue // its version no longer compiles; the worker reports that
 		}
 		if event, ok := f.graph.WaitEvent(item.PathName); ok && moved(event.Source) {
-			if err := a.RetimeProcessItem(ctx, item.ID, f.eventDue(event, rec, now)); err != nil {
-				return err
+			if err := a.RetimeProcessItem(ctx, item, now, f.eventDue(event, rec, now)); err != nil {
+				return processError(f.label, err, false)
 			}
 		}
 	}

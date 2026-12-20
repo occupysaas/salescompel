@@ -113,7 +113,10 @@ func (s *deleteState) deleteRows(ctx context.Context) error {
 		return err
 	}
 	ids := set.ids()
-	if _, err = db.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2) AND state='pending'", p.Tenant, ids); err != nil {
+	if _, err = db.Exec(ctx, `WITH gone AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
+ AND kind='process' AND state IN ('pending','running') ORDER BY id FOR UPDATE SKIP LOCKED)
+ DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
+ AND (id IN (SELECT id FROM gone) OR kind<>'process' AND state='pending')`, p.Tenant, ids); err != nil {
 		return err
 	}
 	if err = removeSearch(ctx, db, p, ids); err != nil {

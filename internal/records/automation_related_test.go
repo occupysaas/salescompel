@@ -14,7 +14,7 @@ func TestRelatedRecordIsSystemReadOutsideLimits(t *testing.T) {
 		caller := *a
 		caller.principal.Perms = policy.Union(policy.PermissionSet{}) // no access to the object
 		for range 101 {
-			rec, err := caller.RelatedRecord(ctx, "Account", row.ID(), fields)
+			rec, err := caller.RelatedRecord(ctx, "Account", row.ID(), fields, nil)
 			if err != nil || rec["Name"] != "outer" || rec["Id"] != row.ID() {
 				t.Fatal(rec, err)
 			}
@@ -30,7 +30,7 @@ func TestRelatedRecordIsSystemReadOutsideLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		for object, id := range map[string]string{"Contact": id, "Account": "not an id"} {
-			if rec, err := a.RelatedRecord(ctx, object, id, []string{"Id"}); rec != nil || err != nil {
+			if rec, err := a.RelatedRecord(ctx, object, id, []string{"Id"}, nil); rec != nil || err != nil {
 				t.Fatal(object, rec, err)
 			}
 		}

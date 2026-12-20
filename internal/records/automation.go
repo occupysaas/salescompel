@@ -55,7 +55,7 @@ func (a *Automation) Query(ctx context.Context, mode SaveMode, text string) (soq
 }
 
 func (a *Automation) query(ctx context.Context, p Principal, text string) (soql.Result, error) {
-	result, err := a.uncountedQuery(ctx, p, text, maxQueryRows-a.unit.queryRows+1)
+	result, err := a.uncountedQuery(ctx, p, text, soql.Options{MaxResultRows: maxQueryRows - a.unit.queryRows + 1})
 	if err != nil {
 		return soql.Result{}, err
 	}
@@ -75,7 +75,7 @@ func (a *Automation) query(ctx context.Context, p Principal, text string) (soql.
 	return result, nil
 }
 
-func (a *Automation) uncountedQuery(ctx context.Context, p Principal, text string, maxRows int) (soql.Result, error) {
+func (a *Automation) uncountedQuery(ctx context.Context, p Principal, text string, opts soql.Options) (soql.Result, error) {
 	db, ok := a.db.(pgx.Tx)
 	if !ok {
 		return soql.Result{}, fmt.Errorf("automation query requires a record transaction")
@@ -84,7 +84,7 @@ func (a *Automation) uncountedQuery(ctx context.Context, p Principal, text strin
 	if err != nil {
 		return soql.Result{}, err
 	}
-	return Bind(db, execution, *p.Catalog).Query(ctx, text, soql.Options{MaxResultRows: maxRows})
+	return Bind(db, execution, *p.Catalog).Query(ctx, text, opts)
 }
 
 func (a *Automation) Save(ctx context.Context, mode SaveMode, object, id string, data map[string]any) (string, error) {
@@ -168,7 +168,7 @@ func (a *Automation) StoredRecord(ctx context.Context, object, id string) (map[s
 // RelatedRecord reads fields of the record a lookup names, with system access
 // and outside the governor limits. It queries them, because a formula field
 // has no stored value. The result is nil when the record is missing or deleted.
-func (a *Automation) RelatedRecord(ctx context.Context, object, id string, fields []string) (map[string]any, error) {
+func (a *Automation) RelatedRecord(ctx context.Context, object, id string, fields []string, now soql.Clock) (map[string]any, error) {
 	o, err := a.principal.Catalog.Object(object)
 	if err != nil {
 		return nil, err
@@ -177,7 +177,7 @@ func (a *Automation) RelatedRecord(ctx context.Context, object, id string, field
 		return nil, nil // an Id that no record of the object can have
 	}
 	text := "SELECT " + strings.Join(fields, ",") + " FROM " + o.Name + " WHERE Id = '" + id + "'"
-	result, err := a.uncountedQuery(ctx, systemPrincipal(a.principal), text, 1)
+	result, err := a.uncountedQuery(ctx, systemPrincipal(a.principal), text, soql.Options{MaxResultRows: 1, Now: now})
 	if err != nil || len(result.Records) == 0 {
 		return nil, err
 	}

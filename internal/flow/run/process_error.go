@@ -14,7 +14,7 @@ func processError(label string, err error, nested bool) error {
 	var limit *records.LimitError
 	var fault *FlowError
 	var api *records.APIError
-	var message string
+	var code, message string
 	switch {
 	case errors.As(err, &limit):
 		if nested {
@@ -22,11 +22,14 @@ func processError(label string, err error, nested bool) error {
 		} // The outer process supplies the label.
 		return &records.LimitError{Message: flowPrefix(label) + limit.Message}
 	case errors.As(err, &fault):
-		message = fault.Message
+		code, message = fault.Code, fault.Message
 	case errors.As(err, &api) && api.Status < 500:
-		message = api.Message
+		code, message = api.Code, api.Message
 	default:
 		return err
 	}
-	return &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: flowPrefix(label) + message, Fields: []string{}}
+	if code != "SELF_RESCHEDULING_ASYNC_PATH" {
+		code = "CANNOT_EXECUTE_FLOW_TRIGGER"
+	}
+	return &records.APIError{Status: 400, Code: code, Message: flowPrefix(label) + message, Fields: []string{}}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
@@ -50,7 +51,7 @@ func (e *evaluation) relatedRow(object, id string) map[string]any {
 		e.err = errors.New("related records require a bound transaction")
 		return nil
 	}
-	row, e.err = e.auto.RelatedRecord(e.ctx, object, id, e.relatedFields(object))
+	row, e.err = e.auto.RelatedRecord(e.ctx, object, id, e.relatedFields(object), func() time.Time { return e.now })
 	e.related[key] = row
 	return row
 }

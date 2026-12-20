@@ -44,7 +44,7 @@ const processItems = ` FROM sc_flow.scheduled_items i WHERE tenant_id=$1 AND rec
  AND NOT (state='running' AND definition_id=$3 AND path_name=$4)`
 
 // ProcessItem identifies a waiting action of a process.
-type ProcessItem struct{ ID, DefinitionID, VersionID, PathName string }
+type ProcessItem struct{ ID, DefinitionID, VersionID, PathName, RecordID string }
 
 // CancelProcessWaits deletes the record's waiting actions of these waits,
 // whichever version of the process queued them.
@@ -63,7 +63,7 @@ func (a *Automation) CancelProcessWaits(ctx context.Context, definitionID, recor
 // returns the newer: moving both to one time could run the event twice.
 func (a *Automation) WaitingProcessItems(ctx context.Context, recordID string) ([]ProcessItem, error) {
 	definition, path := runningEvent(ctx, recordID)
-	rows, err := a.db.Query(ctx, `SELECT id,definition_id,version_id,path_name`+processItems+`
+	rows, err := a.db.Query(ctx, `SELECT id,definition_id,version_id,path_name,record_id`+processItems+`
  AND NOT EXISTS (SELECT FROM sc_flow.scheduled_items n WHERE (n.tenant_id,n.record_id,n.kind,n.definition_id,n.path_name)=(i.tenant_id,i.record_id,i.kind,i.definition_id,i.path_name)
  AND n.state IN ('pending','running') AND n.created_at>i.created_at)
  ORDER BY id FOR UPDATE OF i SKIP LOCKED`, a.principal.Tenant, recordID, definition, path)
@@ -73,21 +73,41 @@ func (a *Automation) WaitingProcessItems(ctx context.Context, recordID string) (
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ProcessItem])
 }
 
+// FailParkedProcessItems records why the worker cannot run this version's undated items.
+func (a *Automation) FailParkedProcessItems(ctx context.Context, recordID, versionID, message string) error {
+	_, err := a.db.Exec(ctx, `WITH parked AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=$2 AND version_id=$3
+ AND kind='process' AND state='pending' AND due_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED)
+ UPDATE sc_flow.scheduled_items i SET state='failed',last_error=$4,updated_at=now() FROM parked WHERE i.tenant_id=$1 AND i.id=parked.id`,
+		a.principal.Tenant, recordID, versionID, message)
+	return err
+}
+
 // RetimeProcessItem moves an item that WaitingProcessItems locked. A zero time
 // parks it. The new time is a fresh start: earlier failures no longer count.
-func (a *Automation) RetimeProcessItem(ctx context.Context, itemID string, due time.Time) error {
+func (a *Automation) RetimeProcessItem(ctx context.Context, item ProcessItem, now, due time.Time) error {
+	if err := checkProcessDue(ctx, item.DefinitionID, item.PathName, item.RecordID, now, due); err != nil {
+		return err
+	}
 	_, err := a.db.Exec(ctx, `UPDATE sc_flow.scheduled_items SET due_at=$3,state='pending',attempts=0,reclaims=0,last_error=NULL,
- lease_owner=NULL,lease_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND kind='process'`, a.principal.Tenant, itemID, dueOrParked(due))
+ lease_owner=NULL,lease_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND kind='process'`, a.principal.Tenant, item.ID, dueOrParked(due))
 	return err
+}
+
+// A running event can leave its replacement parked or due in the future.
+func checkProcessDue(ctx context.Context, definition, path, recordID string, now, due time.Time) error {
+	runningDefinition, runningPath := runningEvent(ctx, recordID)
+	if runningDefinition != "" && definition == runningDefinition && path == runningPath && !due.IsZero() && !due.After(now) {
+		return invalid("SELF_RESCHEDULING_ASYNC_PATH", "SELF_RESCHEDULING_ASYNC_PATH: a scheduled action cannot schedule itself to run at once for the same record")
+	}
+	return nil
 }
 
 // QueueProcessItems queues actions as seen at now. The caller has cancelled the
 // wait's earlier ones.
 func (a *Automation) QueueProcessItems(ctx context.Context, now time.Time, items []ScheduledItem) error {
 	for _, item := range items {
-		definition, path := runningEvent(ctx, item.RecordID)
-		if item.DefinitionID == definition && item.PathName == path && !item.DueAt.IsZero() && !item.DueAt.After(now) {
-			return invalid("SELF_RESCHEDULING_ASYNC_PATH", "SELF_RESCHEDULING_ASYNC_PATH: a scheduled action cannot schedule itself to run at once for the same record")
+		if err := checkProcessDue(ctx, item.DefinitionID, item.PathName, item.RecordID, now, item.DueAt); err != nil {
+			return err
 		}
 		id, err := recordid.New("0SI")
 		if err != nil {
