@@ -119,15 +119,24 @@ D74-01 to D74-06 are in the design. Added while building:
 - **G74-08:** org-wide values (`$User`, `$Label`, `$Setup`, custom metadata)
   and lookups with several possible objects keep a process inactive. So does
   "is changed" on a field of a related record.
-- **G74-09:** an edit that cancels or moves a scheduled action is missed in two
-  windows: while the worker's transaction that claims the action or
-  renews its lease is open, and while the action's batch (up to 200 records)
-  runs, if the action then fails and is retried. The action later runs on the
-  edited record, unless another edit cancels or moves it first. Saves never
-  wait for a locked process item, including on delete. A worker that read the
-  record before an open edit committed can also overwrite that edit from its
-  earlier snapshot. Ordinary scheduled flow paths likewise read the source
-  without a record lock.
+- **G74-09:** an edit that moves or parks a scheduled action can be missed
+  while the worker's claim or lease renewal locks its item, or while its batch
+  (up to 200 records) runs and the action later retries. Saves never wait
+  for a locked process item. A cancellation skipped for this reason, including
+  on delete, is recorded for the worker's next transaction. A successful
+  action that only reads the edited source has the effects of running before
+  the edit.
+
+  A process batch reads the sources without locking them. A save or delete
+  caused by the batch checks the source's stored modification stamp under
+  the record's own write lock. If another transaction changed it since that
+  read, the worker rolls back the whole batch and starts again in a fresh
+  transaction, rechecking item ownership and cancellations. Up to three
+  immediate reruns are allowed. On further contention, still-owned items
+  return to pending, due five seconds later by the worker's clock, with their
+  retry history intact. The conflict isn't an interview failure or a lease
+  reclaim. Ordinary scheduled flow paths still read the source without a
+  record lock and can overwrite a concurrent edit.
 - **G74-10:** a formula field that reads a parent record uses the parent as it
   is now, also for the prior value (D74-02a). A change of only the parent
   isn't seen as a change of the field. An action due from such a formula date
@@ -182,6 +191,7 @@ Where to start reading. Database tests need `TEST_DATABASE_URL`,
 | Formula fields (D74-02a) | `TestOwnFormulaOnSave`, `TestOwnFormulaPrior`, `TestOwnFormulaInScheduledRuns`, `TestOwnFormulaDatesWaits` (`internal/flow/run`) |
 | Queue and worker (D74-05) | `TestProcessOlderValuesDontDecide`, `TestProcessActionChangesDate`, `TestProcessWaitSelfReschedule` (`internal/flow/run`); `TestProcessItemTwoWorkers`, `TestProcessItemCrash`, `TestProcessItemRetries`, `TestProcessItemReplaced`, `TestProcessEditWhileItemLocked`, `TestProcessPassedOverEditUnseen` (`internal/flow/schedule`) |
 | Retry and rollback (D74-05b) | `TestProcessEventCannotRetimeOwnReplacementToNow`, `TestProcessSelfRescheduleBypassesUpdateFaultConnector`, `TestOrdinaryPathRowFailuresRetryWithoutQueueDeletes` (`internal/flow/schedule`) |
+| Concurrent source edits (G74-09) | `TestProcessEventPreservesCommittedSourceDescription`, `TestBusyProcessSourcePreservesUserEdit`, `TestProcessSourceEditCancelsWaitingAction`, `TestProcessSourceTwoUpdatesInSameTransaction`, `TestProcessSourceVersionBypassesFaultConnector`, `TestProcessSourceVersionRerunLimit`, `TestProcessSourceVersionSurvivesPartialSavepointRollback`, `TestProcessSourceVersionUserCrossRecordSaves`, `TestProcessSourceVersionCrossRecordWorkers` (`internal/flow/schedule`); `TestProcessSourceVersionRejectsChangedDelete` (`internal/records`) |
 | Invalid parked version (D74-05c) | `TestParkedProcessFailsAfterActionFieldDeletion` (`internal/flow/run`) |
 | Replacing a version (D74-05a) | `TestReplaceVersionWithWaitingItems` (`internal/metadeploy`) |
 | Setup and dry run (D74-06) | `TestScheduledListParkedItem`, `TestDryRunProcessFiles`, `TestDryRunProcessLaunch` (`internal/platform`); `TestDryRunProcess` (`internal/dryrun`) |

@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"maps"
@@ -42,7 +43,17 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, execution policy.Exec
 	if unit(ctx) == nil {
 		ctx = BeginUnit(ctx)
 	}
-	if e = fn(&unitTx{Tx: tx, u: unit(ctx), sink: outcomes(ctx), emailer: flowEmailerFrom(ctx)}); e != nil {
+	sink := outcomes(ctx)
+	mark := 0
+	if sink != nil {
+		mark = len(sink.failures)
+	}
+	if e = fn(&unitTx{Tx: tx, u: unit(ctx), sink: sink, emailer: flowEmailerFrom(ctx)}); e != nil {
+		if sink != nil && errors.Is(e, ErrProcessSourceChanged) {
+			// These interviews will be replayed, including any row faults
+			// observed before the source conflict aborted the batch.
+			sink.failures = sink.failures[:mark]
+		}
 		return e
 	}
 	if len(unit(ctx).masters) > 0 {

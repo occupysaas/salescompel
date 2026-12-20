@@ -108,7 +108,8 @@ func TestProcessEditWhileItemLocked(t *testing.T) {
 }
 
 // The save holds the record before the worker locks the item, and the action
-// updates that record. The save passes over the item, so both can finish.
+// updates that record. The save records the cancellation without waiting and
+// the worker's source check rolls back the action.
 func TestProcessEditAgainstAction(t *testing.T) {
 	f := processProbe(t, processFlow(false, updateContact("Later", "Description", "<stringValue>acted</stringValue>", ""), "One"))
 	id := f.contact("edited", "2040-01-01")
@@ -137,7 +138,7 @@ func TestProcessEditAgainstAction(t *testing.T) {
 	must(t, <-done)
 	f.use(func(tx *records.Tx) error {
 		rs, err := tx.Query(t.Context(), "SELECT LastName,Description FROM Contact", soql.Options{})
-		if err == nil && (rs.TotalSize != 1 || rs.Records[0]["LastName"] != "left" || rs.Records[0]["Description"] != "acted") {
+		if err == nil && (rs.TotalSize != 1 || rs.Records[0]["LastName"] != "left" || rs.Records[0]["Description"] != "edited") {
 			return fmt.Errorf("contacts = %v", rs.Records)
 		}
 		return err

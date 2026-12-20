@@ -79,7 +79,19 @@ func (w *Worker) runPath(ctx context.Context, tenant, token, user string, k path
 		if e != nil {
 			return e
 		}
-		e = w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
+		e = w.runPathChunk(ctx, tenant, token, user, k, path, o, chunk)
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// Retry a stale source snapshot in a new transaction, without charging an
+// interview attempt or a lease reclaim. Leave other path kinds unchanged.
+func (w *Worker) runPathChunk(ctx context.Context, tenant, token, user string, k pathKey, path *flow.ScheduledPath, o run.Origin, chunk []item) error {
+	for reruns := 0; ; reruns++ {
+		e := w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
 			ctx, a := tx.Automation(ctx)
 			db := a.FlowTx()
 			own := ownedItems
@@ -101,6 +113,7 @@ func (w *Worker) runPath(ctx context.Context, tenant, token, user string, k path
 			}
 			switch {
 			case k.kind == "process":
+				ctx = records.WithProcessSources(ctx, path.Graph.Trigger.Object, recs)
 				ctx = records.WithRunningProcess(records.WithProcessSaves(ctx), k.definition, k.path, active)
 			case path.Async:
 				ctx = records.WithRunningAsync(ctx, k.definition, active)
@@ -122,8 +135,25 @@ func (w *Worker) runPath(ctx context.Context, tenant, token, user string, k path
 			}
 			return nil
 		})
-		if e != nil {
+		if k.kind != "process" || !errors.Is(e, records.ErrProcessSourceChanged) {
 			return e
+		}
+		if reruns == 3 {
+			return w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+				return deferProcessChunk(ctx, tx, tenant, token, chunk, w.now())
+			})
+		}
+	}
+}
+
+func deferProcessChunk(ctx context.Context, tx pgx.Tx, tenant, token string, chunk []item, now time.Time) error {
+	ids, err := lockProcessItems(ctx, tx, tenant, token, chunk)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := setPending(ctx, tx, tenant, id, "due_at=$3,updated_at=$4", now.Add(5*time.Second), now); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -68,10 +68,11 @@ func (w *Worker) runProcess(ctx context.Context, tenant, token string, k pathKey
 // it can't cancel or move that item. A record read after the lock could hold
 // such a save's values, and the actions would run on a record that has left the
 // criteria. With the record read first, either the save changed the item before
-// the lock, which shows here, or the run comes before the save.
+// the lock, which shows here, or the snapshot precedes the save. A write to
+// a concurrently edited source restarts the batch.
 //
-// An edit that cancelled, parked or moved an item since the claim ended its
-// lease, so an item that is still leased to token is also still due.
+// An edit that cancelled, parked or moved an item since the claim can end
+// its lease. Cancellation of a locked item is recorded for a later attempt.
 func ownedProcessItems(ctx context.Context, a *records.Automation, tenant, token, object string, chunk []item) (live []item, recs []map[string]any, err error) {
 	stored := make([]map[string]any, len(chunk))
 	for i, it := range chunk {
@@ -111,7 +112,8 @@ func lockProcessItems(ctx context.Context, tx pgx.Tx, tenant, token string, chun
 		ids = append(ids, it.id)
 	}
 	rows, err := tx.Query(ctx, `WITH found AS (
- SELECT DISTINCT i.id,EXISTS(SELECT FROM sc_flow.scheduled_items n WHERE n.tenant_id=$1 AND n.state IN ('pending','running') AND n.created_at>i.created_at
+ SELECT DISTINCT i.id,EXISTS(SELECT FROM sc_flow.process_cancellations c WHERE c.tenant_id=$1 AND c.item_id=i.id)
+ OR EXISTS(SELECT FROM sc_flow.scheduled_items n WHERE n.tenant_id=$1 AND n.state IN ('pending','running') AND n.created_at>i.created_at
  AND (n.kind,n.definition_id,n.path_name,n.record_id)=(i.kind,i.definition_id,i.path_name,i.record_id)) AS replaced
  FROM sc_flow.scheduled_items mine JOIN sc_flow.scheduled_items i ON i.tenant_id=mine.tenant_id
  AND (i.kind,i.definition_id,i.path_name,i.record_id)=(mine.kind,mine.definition_id,mine.path_name,mine.record_id)

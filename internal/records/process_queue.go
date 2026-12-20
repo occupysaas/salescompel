@@ -14,7 +14,8 @@ import (
 //
 // A worker locks the item and then the record. A save already holds the record,
 // so nothing here may wait for an item: what another transaction has locked is
-// its to run, and is skipped. An item that is only leased is still the save's
+// its to run, and is skipped. Record skipped cancellations for the worker's
+// next transaction. An item that is only leased is still the save's
 // to delete or move; its worker then finds that it no longer owns it.
 
 type runningProcessKey struct{}
@@ -53,7 +54,10 @@ func (a *Automation) CancelProcessWaits(ctx context.Context, definitionID, recor
 		return nil
 	}
 	definition, path := runningEvent(ctx, recordID)
-	_, err := a.db.Exec(ctx, `WITH gone AS (SELECT id`+processItems+` AND definition_id=$5 AND split_part(path_name,'.',1)=ANY($6) FOR UPDATE SKIP LOCKED)
+	_, err := a.db.Exec(ctx, `WITH candidates AS (SELECT id`+processItems+` AND definition_id=$5 AND split_part(path_name,'.',1)=ANY($6)),
+ gone AS (SELECT id`+processItems+` AND definition_id=$5 AND split_part(path_name,'.',1)=ANY($6) FOR UPDATE SKIP LOCKED),
+ skipped AS (INSERT INTO sc_flow.process_cancellations(tenant_id,item_id)
+ SELECT $1,id FROM candidates WHERE id NOT IN (SELECT id FROM gone))
  DELETE FROM sc_flow.scheduled_items s USING gone WHERE s.tenant_id=$1 AND s.id=gone.id`, a.principal.Tenant, recordID, definition, path, definitionID, waits)
 	return err
 }
