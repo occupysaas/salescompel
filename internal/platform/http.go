@@ -243,7 +243,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if path == strings.TrimSuffix(apiBase, "/") {
 			if method(w, r, "GET") {
-				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions"})
+				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions", "process": apiBase + "process"})
 			}
 			return
 		}
@@ -291,6 +291,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if parts[0] == "actions" {
 			serveActions(s, ctx, p, o, w, r, parts)
+			return
+		}
+		if parts[0] == "process" && len(parts) == 2 && parts[1] == "approvals" {
+			serveProcessApprovals(s, ctx, p, w, r)
 			return
 		}
 		if parts[0] == "search" || parts[0] == "parameterizedSearch" {

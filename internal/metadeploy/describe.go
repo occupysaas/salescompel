@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var baseTypes = map[string][2]string{"Workflow": {"workflows", "workflow"}, "CustomObject": {"objects", "object"}, "Profile": {"profiles", "profile"}, "PermissionSet": {"permissionsets", "permissionset"}, "Layout": {"layouts", "layout"}, "CustomObjectTranslation": {"objectTranslations", "objectTranslation"}, "Translations": {"translations", "translation"}, "Flow": {"flows", "flow"}, "FlowDefinition": {"flowDefinitions", "flowDefinition"}, "AssignmentRules": {"assignmentRules", "assignmentRules"}}
+var baseTypes = map[string][2]string{"Workflow": {"workflows", "workflow"}, "CustomObject": {"objects", "object"}, "Profile": {"profiles", "profile"}, "PermissionSet": {"permissionsets", "permissionset"}, "Layout": {"layouts", "layout"}, "CustomObjectTranslation": {"objectTranslations", "objectTranslation"}, "Translations": {"translations", "translation"}, "Flow": {"flows", "flow"}, "FlowDefinition": {"flowDefinitions", "flowDefinition"}, "AssignmentRules": {"assignmentRules", "assignmentRules"}, "ApprovalProcess": {"approvalProcesses", "approvalProcess"}}
 var childTags = map[string]string{"CustomField": "fields", "BusinessProcess": "businessProcesses", "RecordType": "recordTypes", "CompactLayout": "compactLayouts", "WebLink": "webLinks", "ValidationRule": "validationRules", "SharingReason": "sharingReasons", "ListView": "listViews", "FieldSet": "fieldSets"}
 
 func DescribeMetadata(ctx context.Context, q Querier, tenant string) (mdapi.DescribeMetadataResult, error) {

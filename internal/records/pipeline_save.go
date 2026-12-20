@@ -44,6 +44,9 @@ func (s *saveState) initializeWrite(ctx context.Context, o Object) error {
 			s.caller = s.data
 		}
 		s.transfer, err = checkUpdate(s.ctx, s.db, s.p, o, s.id, s.data)
+		if err == nil {
+			err = approvalLockOnUpdate(s.ctx, s.db, s.p, o, s.id)
+		}
 	}
 	s.translateErrors = true
 	return err

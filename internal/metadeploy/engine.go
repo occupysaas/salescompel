@@ -72,6 +72,7 @@ func init() {
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
 	RegisterApplier("AssignmentRules", validator(assignmentRules))
 	RegisterApplier("Workflow", validator(workflowRules))
+	RegisterApplier("ApprovalProcess", validator(approvalProcess))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}

@@ -69,6 +69,9 @@ func (s *deleteState) initializeDelete(ctx context.Context, o Object) error {
 	if err != nil {
 		return err
 	}
+	if err = checkApprovalLock(ctx, db, p, o, nid); err != nil {
+		return err
+	}
 	// checkDelete only reads. The roll-up lock step takes the first locks (the
 	// masters, then the root), then the delete hook, then the cascade set
 	// below, so the lock order holds (Plan 39, Plan 63). Lookups the hook

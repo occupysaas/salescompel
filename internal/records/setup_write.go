@@ -44,6 +44,10 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
 	}
+	if metadata.IsApprovalObject(object) {
+		// Approvers and admins reassign work items; nothing else is written.
+		return approvalWrite(ctx, db, p, op, object, id, data)
+	}
 	if !setupWriteAllowed(p) {
 		return "", errInsufficientAccess // D33-08
 	}

@@ -372,6 +372,16 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	if e = deleteWorkflowTx(ctx, tx, tenant, o.Name); e != nil {
 		return e
 	}
+	// Its approval processes and their requests go too (Plan 75).
+	for _, q := range []string{
+		"DELETE FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND process_definition_id IN (SELECT id FROM sc_setup.approval_processes WHERE tenant_id=$1 AND lower(sobject_type)=lower($2))",
+		"DELETE FROM sc_setup.approval_processes WHERE tenant_id=$1 AND lower(sobject_type)=lower($2)",
+		"DELETE FROM sc_setup.metadata_components WHERE tenant_id=$1 AND type='ApprovalProcess' AND lower(split_part(full_name,'.',1))=lower($2)",
+	} {
+		if _, e = tx.Exec(ctx, q, tenant, o.Name); e != nil {
+			return e
+		}
+	}
 	if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
 		return e
 	}

@@ -82,6 +82,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if metadata.IsApprovalObject(obj.Name) {
+		return s.approvalClause(alias, obj, level, depth)
+	}
 	activity := metadata.IsActivityObject(obj.Name) || obj.Name == "Note"
 	if activity || metadata.IsFileObject(obj.Name) || metadata.IsEmailObject(obj.Name) {
 		if s.p.Perms.Bypass(obj.Name, level != LevelRead) {

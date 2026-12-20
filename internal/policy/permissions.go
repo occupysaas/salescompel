@@ -174,6 +174,14 @@ func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
 		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
 		return ObjectAccess{Read: api, Create: api, Edit: api, Delete: api}
 	}
+	if metadata.IsApprovalObject(object) {
+		// Every API user reads the approval objects; the access predicate
+		// limits requests to records the user can read. An admin or the
+		// current approver reassigns a work item; the write rules decide
+		// (D75-12, D75-13).
+		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
+		return ObjectAccess{Read: api, Edit: api && metadata.IsApprovalWorkitem(object), ViewAll: s.ViewAllData}
+	}
 	read := (everyone && s.APIEnabled) || s.ManageUsers || s.ViewAllData
 	return ObjectAccess{Read: read, ViewAll: s.ViewAllData}
 }
