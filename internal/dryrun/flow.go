@@ -2,7 +2,6 @@ package dryrun
 
 import (
 	"fmt"
-	"maps"
 	"strconv"
 	"strings"
 
@@ -32,7 +31,7 @@ func activeVersionSet(_ string, n *mdapi.Node) bool {
 // reports true after adding flow-inactive for one whose subflows can't call
 // their targets. Any other flow is left to the rule table, which reports
 // flow-inactive.
-func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte, calls callTargets) bool {
+func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte, archiveCalls func() callTargets) bool {
 	cp := c.Component
 	if c.Outcome == metadeploy.OutcomeApplied || cp.Node == nil {
 		return false
@@ -52,6 +51,10 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 	default:
 		return false
 	}
+	if c.FlowContent != nil {
+		content = c.FlowContent
+		snap = c.Catalog
+	}
 	if len(content) == 0 {
 		return false
 	}
@@ -62,6 +65,13 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 	self := cp.FullName
 	if cp.Type == "Flow" {
 		self, _ = metadeploy.FlowName(self)
+	}
+	calls := callTargets{known: c.FlowTargets}
+	if c.FlowTargets == nil && len(g.TargetNames()) != 0 {
+		calls = archiveCalls()
+		if g.IsProcess() {
+			calls.unread = nil
+		}
 	}
 	if reasons := flow.TargetReasons(g, self, calls.known, calls.unread); len(reasons) > 0 {
 		v.classify(c, nil)
@@ -90,39 +100,9 @@ type callTargets struct {
 
 // flowTargets lays the import's flows over the tenant's. Of several versions
 // in the import it takes the one the load would activate, else the last.
-func flowTargets(r metadeploy.CheckResult) callTargets {
-	calls := callTargets{known: map[string]flow.Target{}, unread: map[string]bool{}}
-	maps.Copy(calls.known, r.StoredFlows)
-	defined := map[string]int{} // the active version each definition names, 0 for none
-	for _, c := range r.Components {
-		if cp := c.Component; cp.Type == "FlowDefinition" && cp.Node != nil {
-			n, _ := strconv.Atoi(strings.TrimSpace(cp.Node.Value("activeVersionNumber")))
-			defined[strings.ToLower(cp.FullName)] = n
-		}
-	}
-	active := map[string]bool{}
-	for _, c := range r.Components { // a flow's versions come in order
-		if c.Component.Type != "Flow" {
-			continue
-		}
-		base, n := metadeploy.FlowName(c.Component.FullName)
-		key := strings.ToLower(base)
-		p, err := flow.Parse(r.Files[c.Component.FileName])
-		if err != nil {
-			calls.unread[key] = true
-			continue
-		}
-		activates := p.Status == "Active"
-		if want, ok := defined[key]; ok {
-			activates = want > 0 && (n == want || n == 0)
-		}
-		if active[key] && !activates {
-			continue
-		}
-		active[key] = activates
-		calls.known[key] = flow.Target{ProcessType: p.ProcessType, TriggerType: p.TriggerType, RecordTriggerType: p.RecordTriggerType}
-	}
-	return calls
+func flowTargets(snap *metadata.Snapshot, r metadeploy.CheckResult) callTargets {
+	known, unread := r.ImportFlowTargets(snap)
+	return callTargets{known: known, unread: unread}
 }
 
 // flowReasons adds to the last item, a stored Flow, why SalesCompel can't

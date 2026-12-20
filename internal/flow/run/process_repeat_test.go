@@ -99,9 +99,11 @@ func TestProcessSaveDepthError(t *testing.T) {
 	f := afterProbe(t)
 	body := `<recordCreates><name>Step</name><object>Account</object><inputAssignments><field>Name</field><value><stringValue>child</stringValue></value></inputAssignments></recordCreates>`
 	activateBefore(t, f, "NextAccount", processXML("Account", "onCreateOnly", body, false))
-	_, err := f.tx.Create(t.Context(), "Account", map[string]any{"Name": "parent"})
+	outer := processXML("Contact", "onCreateOnly", body, false)
+	activateBefore(t, f, "FirstAccount", strings.Replace(outer, "P74 Act", "First process", 1))
+	_, err := f.tx.Create(t.Context(), "Contact", map[string]any{"LastName": "parent"})
 	var limit *records.LimitError
-	if !errors.As(err, &limit) || !strings.Contains(limit.Message, "maximum trigger depth exceeded") {
+	if !errors.As(err, &limit) || limit.Message != flowPrefix("First process")+"maximum trigger depth exceeded" {
 		t.Fatalf("save error = %#v", err)
 	}
 }

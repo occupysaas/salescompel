@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -70,7 +71,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 	for _, c := range all {
 		seen[c.Component.Type+"/"+c.Component.FullName] = true
 	}
-	calls := flowTargets(r)
+	archiveCalls := sync.OnceValue(func() callTargets { return flowTargets(snap, r) })
 	createdObjects := map[string]bool{}
 	packages := map[string]int{}
 	var order []string
@@ -97,7 +98,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
 			createdObjects[strings.ToLower(cp.FullName)] = true
 		}
-		if v.flowRuns(snap, c, r.Files, calls) {
+		if v.flowRuns(snap, c, r.Files, archiveCalls) {
 			continue
 		}
 		if cp.Type == "Workflow" && v.workflowRules(c, r.Files[cp.FileName], r.Catalog) {

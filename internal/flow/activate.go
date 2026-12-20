@@ -51,7 +51,7 @@ func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying .
 	for _, name := range deploying {
 		names[strings.ToLower(name)] = true
 	}
-	reasons, err := CheckTargets(ctx, tx, g, apiName, names)
+	reasons, err := checkStoredTargets(ctx, tx, &snap, g, apiName, names)
 	if err != nil || len(reasons) > 0 {
 		return Report{Reasons: reasons}, err
 	}

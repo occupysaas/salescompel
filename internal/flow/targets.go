@@ -2,16 +2,22 @@ package flow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/metadata"
 )
 
-// Target is what the subflow rules need to know of the flow a subflow names.
-type Target struct{ ProcessType, TriggerType, RecordTriggerType string }
+// Target describes the version a subflow or process launch would call.
+type Target struct {
+	ProcessType, TriggerType, RecordTriggerType string
+	Active                                      bool
+	Problem                                     string
+}
 
 func (t Target) callable() bool {
 	return t.ProcessType == "AutoLaunchedFlow" && t.TriggerType == "" && t.RecordTriggerType == ""
@@ -20,42 +26,103 @@ func (t Target) callable() bool {
 // CheckTargets validates named subflows against their active or latest version.
 // The package owns the eventual contents of targets deployed alongside self.
 func CheckTargets(ctx context.Context, tx pgx.Tx, g *Graph, self string, deploying map[string]bool) ([]Reason, error) {
-	names := []string{}
-	for _, n := range g.Nodes {
-		if n.Subflow != nil {
-			names = append(names, strings.ToLower(n.Subflow.Flow))
-		}
-	}
+	names := g.TargetNames()
 	if len(names) == 0 {
 		return nil, nil
 	}
-	stored, err := StoredTargets(ctx, tx, names)
+	snap, err := targetCatalog(ctx, tx)
 	if err != nil {
 		return nil, err
 	}
-	return TargetReasons(g, self, stored, deploying), nil
+	return checkStoredTargets(ctx, tx, snap, g, self, deploying)
 }
 
-// StoredTargets reads the active or else latest version of the tenant's
-// flows with these lower-case names, or of all its flows when names is nil.
-// The keys are lower-case names.
-func StoredTargets(ctx context.Context, tx pgx.Tx, names []string) (map[string]Target, error) {
-	rows, err := tx.Query(ctx, `select distinct on (d.id) lower(d.api_name collate "C"),coalesce(v.process_type,''),coalesce(v.trigger_type,''),coalesce(v.record_trigger_type,'')
- from sc_catalog.flow_definitions d join sc_catalog.flow_versions v on (v.tenant_id,v.definition_id)=(d.tenant_id,d.id)
- where d.tenant_id=`+tenant+` and ($1::text[] is null or lower(d.api_name collate "C")=any($1))
- and (d.active_version is null or v.version_number=d.active_version)
- order by d.id,v.version_number desc`, names)
+// TargetNames returns the distinct lower-case flow names this graph calls.
+func (g *Graph) TargetNames() []string {
+	names := map[string]bool{}
+	for _, n := range g.Nodes {
+		if n.Subflow != nil {
+			names[strings.ToLower(n.Subflow.Flow)] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+func targetCatalog(ctx context.Context, tx pgx.Tx) (*metadata.Snapshot, error) {
+	var tenantID string
+	if err := tx.QueryRow(ctx, "SELECT "+tenant).Scan(&tenantID); err != nil {
+		return nil, err
+	}
+	snap, err := metadata.Load(ctx, tx, tenantID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &snap, nil
+	} // A tenant may not have a catalog yet.
+	return &snap, err
+}
+
+func checkStoredTargets(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, g *Graph, self string, trusted map[string]bool) ([]Reason, error) {
+	names := g.TargetNames()
+	if len(names) == 0 {
+		return nil, nil
+	}
+	load := storedCandidates(ctx, tx)
+	targets, err := NewTargetResolver(snap, load, trusted).GraphTargets(g, self)
 	if err != nil {
 		return nil, err
 	}
-	targets := map[string]Target{}
-	var name string
-	var t Target
-	_, err = pgx.ForEachRow(rows, []any{&name, &t.ProcessType, &t.TriggerType, &t.RecordTriggerType}, func() error {
-		targets[name] = t
+	return TargetReasons(g, self, targets, trusted), nil
+}
+
+func storedCandidates(ctx context.Context, tx pgx.Tx) TargetLoader {
+	return func(name string) ([]TargetVersion, error) {
+		v, active, err := Active(ctx, tx, name)
+		if err != nil {
+			return nil, err
+		}
+		if !active {
+			var found bool
+			v, found, err = Latest(ctx, tx, name)
+			if err != nil || !found {
+				return nil, err
+			}
+		}
+		return []TargetVersion{{Content: v.Content, Active: active}}, nil
+	}
+}
+
+// StoredTargets reads active (else latest) versions, checking active launch
+// targets against the tenant catalog, including their own calls.
+func StoredTargets(ctx context.Context, tx pgx.Tx, names []string) (map[string]Target, error) {
+	// The dry run requests every flow. Fetch those contents in one query.
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (d.id) lower(d.api_name COLLATE "C"), v.content, d.active_version IS NOT NULL
+ FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v ON (v.tenant_id,v.definition_id)=(d.tenant_id,d.id)
+ WHERE d.tenant_id=`+tenant+` AND ($1::text[] IS NULL OR lower(d.api_name COLLATE "C")=ANY($1))
+ AND (d.active_version IS NULL OR d.active_version=v.version_number)
+ ORDER BY d.id,v.version_number DESC`, names)
+	if err != nil {
+		return nil, err
+	}
+	versions := map[string][]TargetVersion{}
+	var key string
+	var v TargetVersion
+	_, err = pgx.ForEachRow(rows, []any{&key, &v.Content, &v.Active}, func() error {
+		versions[key] = []TargetVersion{v}
 		return nil
 	})
-	return targets, err
+	if err != nil || len(versions) == 0 {
+		return map[string]Target{}, err
+	}
+	snap, err := targetCatalog(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	load := func(key string) ([]TargetVersion, error) {
+		if vs, ok := versions[key]; ok || names == nil {
+			return vs, nil
+		}
+		return storedCandidates(ctx, tx)(key)
+	}
+	return NewTargetResolver(snap, load, nil).Targets(slices.Sorted(maps.Keys(versions)))
 }
 
 // TargetReasons says which subflows of flow self can't call their target.
@@ -70,6 +137,12 @@ func TargetReasons(g *Graph, self string, targets map[string]Target, trusted map
 		}
 		target := n.Subflow.Flow
 		t, found := targets[strings.ToLower(target)]
+		if n.Subflow.Launch {
+			if r := launchReason(n, self, t, found, trusted[strings.ToLower(target)]); r.Code != "" {
+				reasons = append(reasons, r)
+			}
+			continue
+		}
 		r := Reason{Element: n.Kind, Name: name}
 		switch {
 		case strings.EqualFold(target, self):

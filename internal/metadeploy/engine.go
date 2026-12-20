@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"slices"
@@ -27,6 +28,8 @@ type Snapshot struct {
 	storedElements map[string][]string
 	// flows holds what validate knows of each flow (lower-case name), and
 	// flowDefinitions the flows whose definition this deploy carries.
+	launchDeps      map[string][]string
+	targetPlan      map[string][]flow.TargetVersion
 	flows           map[string]*flowState
 	deployingFlows  map[string]bool
 	flowDefinitions map[string]bool

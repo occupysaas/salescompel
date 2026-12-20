@@ -143,7 +143,6 @@ func TestCompileProcessRefusals(t *testing.T) {
 		{pbFirst, pbFirst + "<apexPluginCalls><name>CallApex</name></apexPluginCalls>", CodeUnsupportedOption, "apexPluginCalls"},
 		{pbFirst, pbFirst + action("apex"), CodeUnsupportedOption, "apex"},
 		{pbFirst, pbFirst + action("chatterPost"), CodeUnsupportedOption, "chatterPost"},
-		{pbFirst, pbFirst + action("flow"), CodeUnsupportedOption, "flow"},
 		{pbFirst, pbFirst + action("emailAlert"), CodeUnsupportedOption, "email templates"},
 		{pbFirst, pbFirst + afterAssignment("beforeTicket.Name"), CodeInvalidReference, "beforeTicket.Name"},
 		{pbFirst, pbFirst + afterAssignment("ticket.Owner.Name"), CodeUnsupportedOption, "ticket.Owner.Name"},

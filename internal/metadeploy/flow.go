@@ -131,16 +131,34 @@ func (s *Snapshot) activation(ctx context.Context, c mdapi.Component, name strin
 	}
 	g, r := flow.Compile(&s.Snapshot, content)
 	if r.Supported {
-		reasons, err := flow.CheckTargets(ctx, s.Tx, g, name, s.deployingFlows)
+		targets, err := s.targetsForGraph(ctx, g, name)
 		if err != nil {
 			return nil, false, err
 		}
+		// Ordinary subflows keep the package-name exception from Plan 71.
+		trusted := map[string]bool{}
+		for _, node := range g.Nodes {
+			if node.Subflow != nil && !node.Subflow.Launch {
+				key := strings.ToLower(node.Subflow.Flow)
+				trusted[key] = s.deployingFlows[key] && targets[key].ProcessType != "InvocableProcess"
+			}
+		}
+		reasons := flow.TargetReasons(g, name, targets, trusted)
 		if len(reasons) > 0 {
 			r = flow.Report{Reasons: reasons}
 		}
 	}
 	if !r.Supported {
 		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false, nil
+	}
+	if g.IsProcess() {
+		if deps := g.TargetNames(); len(deps) > 0 {
+			if s.launchDeps == nil {
+				s.launchDeps = map[string][]string{}
+			}
+			key := strings.ToLower(name)
+			s.launchDeps[key] = append(s.launchDeps[key], deps...)
+		}
 	}
 	st.active = n
 	return nil, true, nil
@@ -185,30 +203,28 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		return failure(c, err.Error())
 	}
 	content := s.Files[c.FileName]
-	latest, created := st.latest(), !st.exists
+	created := !st.exists
 	var write func(context.Context, pgx.Tx) error
-	switch {
-	case n == 0 && latest > 0 && bytes.Equal(st.versions[latest], content):
-		n = latest
-	case n == 0:
-		n = latest + 1
-		want := n
-		write = func(ctx context.Context, tx pgx.Tx) error {
-			got, _, err := flow.AddVersion(ctx, tx, base, content, s.User)
-			if err == nil && got != want {
-				err = fmt.Errorf("flow %s: stored version %d, validated %d", base, got, want)
+	bare := n == 0
+	n, replace, err := st.versionNumber(base, n, content)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	if replace {
+		if bare {
+			want := n
+			write = func(ctx context.Context, tx pgx.Tx) error {
+				got, _, err := flow.AddVersion(ctx, tx, base, content, s.User)
+				if err == nil && got != want {
+					err = fmt.Errorf("flow %s: stored version %d, validated %d", base, got, want)
+				}
+				return err
 			}
-			return err
-		}
-	case n != latest+1 && !st.has(n):
-		return failure(c, fmt.Sprintf("Version %d of flow %s can't be deployed: the next version number is %d.", n, base, latest+1))
-	case n != latest+1 && bytes.Equal(st.versions[n], content):
-	case n != latest+1 && st.active == n:
-		return failure(c, fmt.Sprintf("Version %d of flow %s is active and can't be replaced.", n, base))
-	default:
-		version := n
-		write = func(ctx context.Context, tx pgx.Tx) error {
-			return flow.PutVersion(ctx, tx, base, version, content, s.User)
+		} else {
+			version := n
+			write = func(ctx context.Context, tx pgx.Tx) error {
+				return flow.PutVersion(ctx, tx, base, version, content, s.User)
+			}
 		}
 	}
 	if write != nil {
@@ -229,7 +245,7 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	}
 	version := n
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-		changed, err := applyFlow(ctx, tx, base, write, activate, version, s.deployingFlows)
+		changed, err := applyFlow(ctx, tx, base, write, activate, version, s.trustedFlows())
 		return changed, created && changed, err
 	}}
 }
@@ -297,7 +313,7 @@ func flowDefinition(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdap
 			}
 			changed = true
 		}
-		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n, s.deployingFlows)
+		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n, s.trustedFlows())
 		return changed || ch, created, err
 	}}
 }

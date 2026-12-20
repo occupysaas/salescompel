@@ -58,7 +58,9 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 	}
 	wrap := afterSaveError
 	if stage == records.StageProcesses {
-		wrap = processError
+		nested := ctx.Value(processContextKey{}) != nil
+		wrap = func(label string, err error) error { return processError(label, err, nested) }
+		ctx = context.WithValue(ctx, processContextKey{}, true)
 	}
 	var rec, prior map[string]any
 	for _, f := range flows {

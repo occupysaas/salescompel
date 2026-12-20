@@ -84,6 +84,7 @@ type CallParam struct {
 }
 type CallOutput struct{ Name, Target string }
 type SubflowOp struct {
+	Launch  bool // A process action that requires an active target.
 	Flow    string
 	Inputs  []CallParam
 	Outputs []CallOutput
