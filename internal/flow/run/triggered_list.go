@@ -26,9 +26,9 @@ type flowsByObject map[string][]triggerFlow
 // triggeredFlows is the one listing of active record-triggered flows and processes that
 // the save stages share per transaction and catalog.
 type triggeredFlows struct {
-	before, after, processes flowsByObject
-	catalog                  *metadata.Snapshot
-	children                 map[string]childDefinition
+	before, after, deleting, processes flowsByObject
+	catalog                            *metadata.Snapshot
+	children                           map[string]childDefinition
 	// By version id, the processes with waits that are active or have actions
 	// waiting. The list outlives a save, so an active one counts before it has any.
 	waiting      map[string]triggerFlow
@@ -47,7 +47,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
  FROM sc_catalog.flow_definitions d JOIN sc_catalog.flow_versions v
  ON (d.tenant_id,d.id)=(v.tenant_id,v.definition_id)
  LEFT JOIN sc_catalog.settings s ON s.tenant_id=d.tenant_id
- WHERE d.tenant_id=$1 AND (v.version_number=d.active_version AND (v.process_type='Workflow' OR (v.process_type='AutoLaunchedFlow' AND v.trigger_type IN ('RecordBeforeSave','RecordAfterSave')))
+ WHERE d.tenant_id=$1 AND (v.version_number=d.active_version AND (v.process_type='Workflow' OR (v.process_type='AutoLaunchedFlow' AND v.trigger_type IN ('RecordBeforeSave','RecordAfterSave','RecordBeforeDelete')))
  OR v.process_type='Workflow' AND v.id IN (SELECT version_id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND kind='process' AND state IN ('pending','running')))
  ORDER BY CASE WHEN v.process_type='Workflow' THEN lower(d.api_name COLLATE "C") END,
  CASE WHEN v.trigger_order<=1000 THEN 0 WHEN v.trigger_order IS NULL THEN 1 ELSE 2 END,
@@ -56,7 +56,7 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 			return nil, err
 		}
 		defer rows.Close()
-		list := &triggeredFlows{catalog: c, invalidWaits: flowsByObject{}, children: map[string]childDefinition{}, waiting: map[string]triggerFlow{}, before: flowsByObject{}, after: flowsByObject{}, processes: flowsByObject{}}
+		list := &triggeredFlows{catalog: c, invalidWaits: flowsByObject{}, children: map[string]childDefinition{}, waiting: map[string]triggerFlow{}, before: flowsByObject{}, after: flowsByObject{}, deleting: flowsByObject{}, processes: flowsByObject{}}
 		for rows.Next() {
 			var f triggerFlow
 			var object, trigger, processType, zone string
@@ -103,6 +103,8 @@ func activeFlows(ctx context.Context, a *records.Automation) (*triggeredFlows, e
 				}
 			case trigger == "RecordAfterSave":
 				target = list.after
+			case trigger == "RecordBeforeDelete":
+				target = list.deleting
 			}
 			if active {
 				object = strings.ToLower(object)

@@ -273,12 +273,24 @@ func manifest() []change {
 	}
 	sum38 := sha256.Sum256(sql38)
 	m = append(m, change{Entry{38, "flow interviews", hex.EncodeToString(sum38[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql38)); return err }})
-	sql39, err := sources.ReadFile("migrations/0039_process_items.sql")
+	sql39, err := sources.ReadFile("migrations/0039_email_templates.sql")
+	if err != nil {
+		panic("migration: embedded 0039_email_templates.sql unreadable")
+	}
+	sum39 := sha256.Sum256(sql39)
+	m = append(m, change{Entry{39, "email templates", hex.EncodeToString(sum39[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql39)); return e }})
+	sql40, err := sources.ReadFile("migrations/0040_flow_delete_source.sql")
 	if err != nil {
 		panic(err)
 	}
-	sum39 := sha256.Sum256(sql39)
-	m = append(m, change{Entry{39, "process items", hex.EncodeToString(sum39[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql39)); return err }})
+	sum40 := sha256.Sum256(sql40)
+	m = append(m, change{Entry{40, "flow delete source", hex.EncodeToString(sum40[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql40)); return err }})
+	sql41, err := sources.ReadFile("migrations/0041_process_items.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum41 := sha256.Sum256(sql41)
+	m = append(m, change{Entry{41, "process items", hex.EncodeToString(sum41[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql41)); return err }})
 	return m
 
 }

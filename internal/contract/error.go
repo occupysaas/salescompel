@@ -13,6 +13,8 @@ type APIError struct {
 	// Cause is the storage failure behind a 5xx answer, kept for callers
 	// that retry on it (Bulk API lock conflicts). It is never written out.
 	Cause error `json:"-"`
+	// DuplicateResult describes the duplicates behind DUPLICATES_DETECTED.
+	DuplicateResult any `json:"duplicateResult,omitempty"`
 }
 
 func (e *APIError) Error() string { return e.Code + ": " + e.Message }

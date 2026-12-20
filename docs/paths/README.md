@@ -18,6 +18,14 @@ why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
 when it merges.
 [Decisions, gaps and tests](../compat/plan-74-process-builder.md).
 
+Plan 79 (email templates and attachments, track C) is implemented on branch
+`plan-79-email-templates`, awaiting review and CI
+([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
+templates deploy through the Metadata API and merge as the sender in
+`emailSimple` and the app's email dialog, and emails carry file attachments.
+It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
+[Decisions and gaps](../compat/plan-79-email-templates.md).
+
 Plan 72 (screen flows, independent in track H) merged on 2026-12-19
 ([#176](https://github.com/occupysaas/salescompel/pull/176), closing
 [#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
@@ -40,6 +48,11 @@ closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can
 call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
+
+Plan 87 (delete-triggered flows, independent in track G) is implemented on
+branch `plan-87-delete-triggered-flows` and awaits review. Active
+before-delete flows run in the `before-delete-flows` stage. No plan in the
+Needs table needs it. [Decisions and gaps](../compat/plan-87-delete-triggered-flows.md).
 
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
 ([#162](https://github.com/occupysaas/salescompel/pull/162), closing
@@ -170,6 +183,11 @@ Assignment rules shows and switches the active rule. No plan in the Needs
 table needs it, so it frees nothing; it closes
 [#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
 [Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
+
+Plan 77 (duplicate and matching rules, independent in track H) is implemented
+on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
+create and edit, with the standard account, contact and lead rules active in
+every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of

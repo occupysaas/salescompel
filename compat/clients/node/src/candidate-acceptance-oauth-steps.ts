@@ -14,6 +14,7 @@ import { bulkSteps } from "./candidate-bulk.ts";
 import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
 import { formulaFieldSteps } from "./candidate-formula-fields.ts";
 import { formulaDefaultSteps } from "./candidate-formula-defaults.ts";
+import { duplicateRuleSteps } from "./candidate-duplicate-rules.ts";
 import { limitSteps } from "./candidate-limits-steps.ts";
 
 /** Steps the OAuth worker records after the quote steps, in run order. */
@@ -35,5 +36,6 @@ export const laterOauthSteps = [
   ...accountHierarchySteps,
   ...formulaFieldSteps,
   ...formulaDefaultSteps,
+  ...duplicateRuleSteps,
   ...limitSteps,
 ];

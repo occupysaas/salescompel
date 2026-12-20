@@ -26,6 +26,8 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"AssignmentRule": {"01Q", false, false, false},
 		// Plan 35: record types are read-only through the API.
 		"RecordType": {"012", false, false, false},
+		// Plan 79: templates arrive through the Metadata API only.
+		"EmailTemplate": {"00X", false, false, false},
 	}
 	objects := SetupObjects()
 	if len(objects) != len(want) {

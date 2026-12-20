@@ -65,7 +65,9 @@ type saveContext struct {
 	dmlStatements int
 	dmlRows       int
 	depth         int
-	now           time.Time // see instant
+	// deleting holds the records whose before-delete automation is running.
+	deleting map[string]bool
+	now      time.Time // see instant
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.

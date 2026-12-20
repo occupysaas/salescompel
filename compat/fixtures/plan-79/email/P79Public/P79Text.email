@@ -1,0 +1,3 @@
+Hello {!Contact.FirstName},
+this acceptance note is about {!Account.Name}.
+Phone on file: {!Contact.Phone, none}
