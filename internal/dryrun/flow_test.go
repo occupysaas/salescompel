@@ -145,6 +145,33 @@ func TestDryRunScheduledFlowsNotInactive(t *testing.T) {
 	}
 }
 
+// A Custom Error in a record-triggered flow is accepted; elsewhere the flow stays inactive.
+func TestDryRunCustomErrorFlowsNotInactive(t *testing.T) {
+	registerForTest(t)
+	flow.Register("customErrors")
+	t.Cleanup(func() { flow.Unregister("customErrors") })
+	const toStop = "<start><connector><targetReference>Stop</targetReference></connector>"
+	const element = "<customErrors><name>Stop</name><customErrorMessages><errorMessage>No</errorMessage></customErrorMessages></customErrors></Flow>"
+	for _, trig := range []string{"RecordBeforeSave", "RecordAfterSave"} {
+		xml := strings.Replace(strings.Replace(activeFlow("AutoLaunchedFlow", trig), "<start>", toStop, 1), "</Flow>", element, 1)
+		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+		for _, it := range v.Items {
+			if it.Code == "flow-inactive" {
+				t.Fatalf("%s: %+v", trig, it)
+			}
+		}
+		if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+			t.Fatalf("%s: %+v", trig, v.Items)
+		}
+	}
+	xml := `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>F</label><status>Active</status>` +
+		`<processType>AutoLaunchedFlow</processType>` + toStop + `</start>` + element
+	v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+	if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
+		t.Fatalf("autolaunched: %+v", v.Items)
+	}
+}
+
 func registerSubflows(t *testing.T) {
 	registerForTest(t)
 	flow.Register("subflows")

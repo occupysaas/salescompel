@@ -195,6 +195,11 @@ func (c *compiler) finishPaths(doc *xmlOption) {
 	}
 	for _, e := range doc.Children {
 		name := e.field("name")
+		if reachable[name] && e.XMLName.Local == "customErrors" {
+			// A path runs after the save has committed, so there is no save left to fail.
+			c.element = e
+			c.reason(e, CodeUnsupportedOption, msgCustomErrorScheduled)
+		}
 		if reachable[name] && c.referencesPrior(name, map[string]bool{}) {
 			c.element = e
 			kind := map[string]string{"recordCreates": "Create Records", "recordUpdates": "Update Records", "recordDeletes": "Delete Records", "recordLookups": "Get Records", "assignments": "Assignment", "decisions": "Decision", "loops": "Loop"}[e.XMLName.Local]

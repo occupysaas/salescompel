@@ -50,16 +50,24 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
-	Screen      *ScreenOp
-	Subflow     *SubflowOp
-	Action      *ActionOp
-	Name, Kind  string
-	Next, Fault string
-	Assign      []AssignItem
-	Rules       []Rule
-	DefaultNext string
-	Loop        *Loop
-	Record      *RecordOp
+	Screen       *ScreenOp
+	Subflow      *SubflowOp
+	Action       *ActionOp
+	Name, Kind   string
+	Next, Fault  string
+	Assign       []AssignItem
+	Rules        []Rule
+	DefaultNext  string
+	Loop         *Loop
+	Record       *RecordOp
+	CustomErrors []CustomMessage
+}
+
+// CustomMessage is one message of a Custom Error element. Field is empty for a
+// message shown for the whole record, or the triggering object's field name.
+type CustomMessage struct {
+	Text  []Part
+	Field string
 }
 type AssignItem struct {
 	Target, Operator string
