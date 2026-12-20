@@ -37,6 +37,10 @@ func (m members) includes(c mdapi.Component) bool {
 	if c.Type == "CustomLabels" && len(m["CustomLabel"]) > 0 {
 		return true
 	}
+	// A folder may be listed beside its templates (D79-10).
+	if (c.Type == "EmailFolder" || c.Type == "EmailTemplateFolder") && m["EmailTemplate"][c.FullName] {
+		return true
+	}
 	if c.Parent != "" {
 		objects := m["CustomObject"]
 		return objects["*"] || objects[c.Parent] || names[c.Parent+".*"]

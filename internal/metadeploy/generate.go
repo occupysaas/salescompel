@@ -43,6 +43,9 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if isFlowType(p.Type) {
 		return flowContent(ctx, tx, p)
 	}
+	if p.Type == "EmailTemplate" {
+		return emailContent(ctx, tx, tenant, p)
+	}
 	if isLeadRules(p.Type, p.FullName) {
 		return assignmentContent(ctx, tx, tenant, p)
 	}

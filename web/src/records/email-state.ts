@@ -5,6 +5,10 @@ export interface EmailSettings { enabled: boolean; sendEmail: boolean }
 export interface EmailForm {
   to: string; cc: string; bcc: string; subject: string; body: string;
   recipientId?: string; relatedRecordId?: string;
+  /** An email template to merge at send; the subject and body are then not sent. */
+  templateId?: string;
+  /** ContentVersion IDs to attach. */
+  attachmentIds?: string[];
 }
 interface ActionResult { isSuccess: boolean; errors: { statusCode?: string; message?: string }[] | null }
 
@@ -29,9 +33,11 @@ export function emailDefaults(object: string, record: { Id?: string; Email?: str
 export async function sendEmail(form: EmailForm): Promise<void> {
   const input = {
     emailAddresses: form.to, ccRecipientAddressList: form.cc, bccRecipientAddressList: form.bcc,
-    emailSubject: form.subject, emailBody: form.body, logEmailOnSend: true,
+    ...(form.templateId ? { emailTemplateId: form.templateId } : { emailSubject: form.subject, emailBody: form.body }),
+    logEmailOnSend: true,
     ...(form.recipientId ? { recipientId: form.recipientId } : {}),
     ...(form.relatedRecordId ? { relatedRecordId: form.relatedRecordId } : {}),
+    ...(form.attachmentIds?.length ? { attachmentIdCollection: [...form.attachmentIds] } : {}),
   };
   const [result] = await api<ActionResult[]>('actions/standard/emailSimple', 'POST', { inputs: [input] });
   if (result?.isSuccess) return;
