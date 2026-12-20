@@ -35,8 +35,8 @@ that other processes launch has `processType` `InvocableProcess`.
   (Plan 75), custom notifications, quick actions, Quip, and email alerts
   (Plan 79, [#141](https://github.com/occupysaas/salescompel/issues/141)).
 - Scheduled actions inside an invocable process (2 of 83 in the survey).
-- A Setup list of waiting scheduled actions. Flows have none either; it is a
-  recorded gap.
+- A new Setup list of waiting scheduled actions. (Corrected while planning: a
+  flow's page already has a Scheduled work list, so waiting actions show there.)
 
 ## Anti-goals
 
@@ -62,6 +62,11 @@ that other processes launch has `processType` `InvocableProcess`.
 389 distinct public `Workflow` files. 279 use only record changes and launched
 flows. 40 are blocked only by an email alert. 103 have scheduled actions, 31
 use the repeat option.
+
+Found while planning: 92 of the 279 also read a field of a related record, such
+as the account's owner, and 12 read an org-wide value such as `$User` or
+`$Label`. The flow runtime refuses both (G67-08), so 182 of the 279 have neither.
+Task 10 of the plan adds related-record fields if the maintainer agrees.
 
 Their shape is regular:
 
