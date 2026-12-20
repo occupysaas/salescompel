@@ -35,6 +35,8 @@ var skipNames = map[string]bool{
 	"FlowDefinitionView": true, "FlowVersionView": true,
 	// Assignment rules, likewise: they move as metadata (Plan 76).
 	"AssignmentRule": true,
+	// Email templates move as metadata (Plan 79).
+	"EmailTemplate": true,
 }
 
 func skipped(name string) bool {

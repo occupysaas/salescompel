@@ -8,6 +8,7 @@ import {
   removeLeadFixtures,
   type LeadFixtures,
 } from "./candidate-leads-cleanup.ts";
+import { emailTemplateFlows } from "./candidate-email-template-steps.ts";
 import { withReportCleanup } from "./candidate-reports-assertions.ts";
 import {
   ACTION,
@@ -28,7 +29,7 @@ type Row = Record<string, unknown>;
 
 export async function emailFlows(
   c: GateContext,
-  o: Parameters<typeof sharingUser>[1],
+  o: Parameters<typeof sharingUser>[1] & { sfEnv: NodeJS.ProcessEnv },
 ) {
   const conn = o.admin;
   const dir = c.env.SALESCOMPEL_ACCEPTANCE_SMTP_DIR;
@@ -352,4 +353,5 @@ export async function emailFlows(
         assert.ok((await conn.sobject(object).destroy(id)).success);
       }),
   );
+  await emailTemplateFlows(c, o);
 }

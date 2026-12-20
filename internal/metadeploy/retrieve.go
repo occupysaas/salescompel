@@ -97,6 +97,9 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 			continue
 		}
 		props, err := ListMetadata(ctx, tx, tenant, []mdapi.ListQuery{{Type: t.Name}})
+		if err == nil {
+			props, err = withEmailFolders(ctx, tx, tenant, t.Name, props)
+		}
 		if err != nil {
 			return r, nil, err
 		}
@@ -106,7 +109,7 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 		for _, name := range t.Members {
 			found := false
 			for _, p := range props {
-				if name == p.FullName || matchingRuleMember(t.Name, name, p.FullName) || name == "*" && (t.Name != "CustomObject" || strings.HasSuffix(p.FullName, "__c")) {
+				if name == p.FullName || matchingRuleMember(t.Name, name, p.FullName) || name == "*" && t.Name != "EmailTemplate" && (t.Name != "CustomObject" || strings.HasSuffix(p.FullName, "__c")) {
 					found = true
 					if !scope[t.Name][p.FullName] {
 						selected = append(selected, p)
@@ -137,6 +140,9 @@ func buildRetrieve(ctx context.Context, tx pgx.Tx, tenant string, req mdapi.Retr
 				return r, nil, err
 			}
 			files[p.FileName] = b
+			if err := emailMetaFile(ctx, tx, tenant, p, files); err != nil {
+				return r, nil, err
+			}
 		}
 		p.FileName = "unpackaged/" + p.FileName
 		r.FileProperties = append(r.FileProperties, p)

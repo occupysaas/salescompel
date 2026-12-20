@@ -92,7 +92,7 @@ func TestCodeComponentsAreClassified(t *testing.T) {
 		{Type: "EmailTemplate", FullName: "F/E", FileName: "email/F/E.email"},
 	}
 	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{}}, code, "", nil)
-	want := []string{"ApexTrigger:T:apex-not-run:blocker", "LightningComponentBundle:hello:custom-ui-not-run:blocker", "StaticResource:Logo:asset-stored:warning", "EmailTemplate:F/E:presentation-stored:warning"}
+	want := []string{"ApexTrigger:T:apex-not-run:blocker", "LightningComponentBundle:hello:custom-ui-not-run:blocker", "StaticResource:Logo:asset-stored:warning", "EmailTemplate:F/E:email-template-supported:info"}
 	got := codes(v.Items)
 	if len(got) != len(want) {
 		t.Fatalf("got %v", got)

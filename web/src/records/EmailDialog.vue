@@ -1,36 +1,53 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, reactive, ref, useId } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';
+import EmailTemplatePicker from './EmailTemplatePicker.vue';
+import EmailAttachments from './EmailAttachments.vue';
 import { ApiError } from '../api.ts';
 import { errorKey, unknownCode } from '../error-messages.ts';
 import { errorCode } from './errors.ts';
 import { emailDefaults, sendEmail, type EmailForm } from './email-state.ts';
+import { TemplateState, templatesOffered } from './email-template-state.ts';
+import { AttachmentsState, listRefusal } from './email-attachments-state.ts';
+import { formatSize } from './notes-state.ts';
 
 const props = defineProps<{ object: string; id: string; email?: string }>();
 const emit = defineEmits<{ sent: [] }>();
 const modal = ref<InstanceType<typeof AppModal>>();
+const subjectInput = ref<HTMLInputElement>();
 const formId = useId();
 const addresses = ['to', 'cc', 'bcc'] as const;
 const blank = (): EmailForm => ({ to: '', cc: '', bcc: '', subject: '', body: '' });
 const form = ref<EmailForm>(blank()), start = ref<EmailForm>(blank());
 const sending = ref(false), error = ref(''), code = ref<string>();
-const dirty = computed(() => (['to', 'cc', 'bcc', 'subject', 'body'] as const).some(k => form.value[k] !== start.value[k]));
+const templates = reactive(new TemplateState()), attachments = reactive(new AttachmentsState());
+const offered = computed(() => templatesOffered(props.object));
+const dirty = computed(() => (['to', 'cc', 'bcc', 'subject', 'body'] as const).some(k => form.value[k] !== start.value[k])
+  || !!templates.chosenId || attachments.items.length > 0);
+// A template is merged for the record, whose Email the server always adds (D79-06), so it is shown as fixed.
+const fixedRecipient = computed(() => templates.chosen && form.value.recipientId ? props.email ?? '' : '');
 const ids = Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'body'].map(f => [f, `${formId}-${f}`]));
 
 function open() {
   form.value = { ...blank(), ...emailDefaults(props.object, { Id: props.id, Email: props.email }) };
   start.value = { ...form.value };
   error.value = ''; code.value = undefined;
+  void templates.open(offered.value);
+  void attachments.open(props.id);
   modal.value?.open();
 }
 function set(field: 'to' | 'cc' | 'bcc' | 'subject' | 'body', event: Event) { form.value[field] = (event.target as HTMLInputElement).value; }
 function close() { if (!sending.value) modal.value?.close(); }
+async function templateRemoved() { await nextTick(); subjectInput.value?.focus(); }
 async function send() {
-  if (sending.value) return;
+  if (sending.value || attachments.uploading) return;
+  const refused = listRefusal(attachments.items);
+  if (refused) { error.value = t(refused.key, { count: refused.count ?? 0, limit: formatSize(refused.bytes ?? null) }); code.value = undefined; return; }
   sending.value = true; error.value = ''; code.value = undefined;
   try {
-    await sendEmail(form.value);
+    // A chosen template replaces the typed subject and body, which stay in the form for "Remove template".
+    await sendEmail({ ...form.value, templateId: templates.chosenId || undefined, attachmentIds: attachments.ids });
     sending.value = false;
     modal.value?.close();
     emit('sent');
@@ -49,17 +66,22 @@ defineExpose({ open });
       <template v-for="field in addresses" :key="field">
         <label :for="ids[field]">{{ t('email.' + field) }}</label>
         <input :id="ids[field]" :value="form[field]" @input="set(field, $event)" type="text" inputmode="email" autocomplete="off" dir="ltr"
-          :aria-required="field === 'to' || undefined" :disabled="sending" :aria-describedby="`${formId}-hint`" />
+          :aria-required="field === 'to' || undefined" :disabled="sending" :aria-describedby="fixedRecipient ? `${formId}-hint ${formId}-fixed` : `${formId}-hint`" />
       </template>
       <p :id="`${formId}-hint`" class="email-hint">{{ t('email.addressHint') }}</p>
-      <label :for="ids.subject">{{ t('email.subject') }}</label>
-      <input :id="ids.subject" :value="form.subject" @input="set('subject', $event)" type="text" :disabled="sending" dir="auto" />
-      <label :for="ids.body">{{ t('email.body') }}</label>
-      <textarea :id="ids.body" :value="form.body" @input="set('body', $event)" rows="8" :disabled="sending" dir="auto"></textarea>
+      <p v-if="fixedRecipient" :id="`${formId}-fixed`" class="email-hint email-fixed" dir="auto">{{ t('email.templateRecipient', { address: fixedRecipient }) }}</p>
+      <EmailTemplatePicker v-if="offered" :state="templates" :disabled="sending" @removed="templateRemoved" />
+      <template v-if="!templates.chosen">
+        <label :for="ids.subject">{{ t('email.subject') }}</label>
+        <input ref="subjectInput" :id="ids.subject" :value="form.subject" @input="set('subject', $event)" type="text" :disabled="sending" dir="auto" />
+        <label :for="ids.body">{{ t('email.body') }}</label>
+        <textarea :id="ids.body" :value="form.body" @input="set('body', $event)" rows="8" :disabled="sending" dir="auto"></textarea>
+      </template>
+      <EmailAttachments :state="attachments" :disabled="sending" />
     </form>
     <template #footer>
       <button type="button" :disabled="sending" @click="close">{{ t('action.cancel') }}</button>
-      <button type="submit" :form="formId" :disabled="sending || !form.to.trim()">{{ t(sending ? 'email.sending' : 'email.send') }}</button>
+      <button type="submit" :form="formId" :disabled="sending || !!attachments.uploading || (!form.to.trim() && !fixedRecipient)">{{ t(sending ? 'email.sending' : 'email.send') }}</button>
     </template>
   </AppModal>
 </template>
@@ -67,5 +89,6 @@ defineExpose({ open });
 .email-form { display: grid; gap: .25rem; }
 .email-form label { margin-block-start: .5rem; font-weight: 600; }
 .email-hint { margin: .25rem 0 0; font-size: .875rem; }
+.email-fixed { font-weight: 600; }
 textarea { resize: vertical; }
 </style>

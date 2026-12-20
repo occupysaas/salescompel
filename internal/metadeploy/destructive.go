@@ -29,6 +29,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		return destructiveFlow(ctx, s, c)
 	case "MatchingRule", "MatchingRules":
 		return destroyMatchingRules(ctx, s, c)
+	case "EmailTemplate", "EmailFolder", "EmailTemplateFolder":
+		if m, step, ok := destructiveEmail(ctx, s, c); ok {
+			return m, step
+		}
 	case "AssignmentRules":
 		if m, step, ok := destructiveAssignment(ctx, s, c); ok {
 			return m, step

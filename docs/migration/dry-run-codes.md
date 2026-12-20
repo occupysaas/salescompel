@@ -326,9 +326,49 @@ The object is not in SalesCompel. In the metadata it is a standard object that S
 
 **To remove it:** Add the object to the metadata so Plan 35 creates it (custom objects only), or remove the CSV file if you accept the loss.
 
+## email-template-not-sent
+
+The metadata holds a Visualforce email template (`type` visualforce) or a Lightning email template (`uiType` SFX or SFX_Sample).
+
+**After a load:** The template is stored and comes back on retrieve, but SalesCompel never sends it. This is a warning.
+
+**To remove it:** Rebuild the template as a text, HTML or custom template with classic merge fields.
+
+## email-template-partial
+
+The metadata holds an email template that SalesCompel sends, but that names a letterhead or carries attachments (`letterhead`, `attachments` or `attachedDocuments`).
+
+**After a load:** The template sends with its subject and body. Its letterhead and its own attachments are stored and come back on retrieve, but they are not part of the email. This is a warning; the item is supported.
+
+**To remove it:** Attach the files when you send the email, or put the letterhead's content into the template's body.
+
+## email-template-supported
+
+The metadata holds a text, HTML or custom email template.
+
+**After a load:** The template deploys, reads as `EmailTemplate` and sends with classic merge fields. This is info; the item is supported.
+
+**To remove it:** Nothing is needed.
+
+## email-folder-admins-only
+
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is Shared or Hidden, or that names none.
+
+**After a load:** The folder deploys. Its templates are readable only by users with View All Data or Modify All Data, because who the folder is shared with is stored, not enforced, and access fails closed. This is a warning; the item is supported.
+
+**To remove it:** Make the folder public in the source org, or grant View All Data to the users who need its templates.
+
+## email-folder-supported
+
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is public.
+
+**After a load:** The folder deploys, and every API-enabled user can read its templates. This is info; the item is supported.
+
+**To remove it:** Nothing is needed.
+
 ## presentation-stored
 
-The metadata holds list views, layouts, tabs, apps, reports, dashboards, email templates, labels, translations or similar presentation items.
+The metadata holds list views, layouts, tabs, apps, reports, dashboards, letterheads, labels, translations or similar presentation items.
 
 **After a load:** They are stored and come back on retrieve, but they have no effect in SalesCompel. This is a warning.
 

@@ -20,7 +20,9 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 			propertyQuery = "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=any($2)"
 			args = []any{tenant, matchingTypes}
 		}
-		if workflowTags[kind] != "" {
+		if email, ok := emailListQuery(kind); ok { // legacy rows skipped (D79-19)
+			propertyQuery = email
+		} else if workflowTags[kind] != "" {
 			table := "workflow_actions"
 			condition := " and kind=$3"
 			if kind == "WorkflowRule" {

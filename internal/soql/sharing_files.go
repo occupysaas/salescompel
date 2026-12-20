@@ -1,6 +1,7 @@
 package soql
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -48,6 +49,10 @@ func (s *sharer) document(alias string, level Level, depth int) string {
 	if !ok || !found {
 		return own
 	}
+	// A link to an email gives no access (D79-13, G79-12): reading the email
+	// doesn't make the files linked to it readable, also not through the
+	// records the email is related to.
+	f.ReferenceTo = slices.DeleteFunc(slices.Clone(f.ReferenceTo), metadata.IsEmailObject)
 	la := "sl" + itoa(depth+1)
 	return "(" + own + " OR EXISTS(SELECT 1 FROM " + links.TableSQL() + " " + la + " WHERE " + la + ".tenant_id=" + alias + ".tenant_id AND " + la +
 		".content_document_id=" + alias + ".id AND (" + la + ".linked_entity_id=" + s.userParam() + " OR " + s.anyParent(la, f, LevelRead, depth+1) + ")))"
