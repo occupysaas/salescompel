@@ -41,7 +41,7 @@ The `ToAddress` order for two addresses plus a `recipientId` put the recipient's
 
 | ID | Gap |
 | --- | --- |
-| G52-01 | Templates, attachments, org-wide and workflow-user senders, threading tokens (refused, see "Refusals"). |
+| G52-01 | Org-wide and workflow-user senders, threading tokens (refused, see "Refusals"). Templates and attachments: closed by [Plan 79](plan-79-email-templates.md). |
 | G52-02 | Restricted-user behavior: Send Email permission errors and `EmailMessage` access are from the documentation, unobserved. |
 | G52-03 | Bounces, open tracking, deliverability levels; `IsBounced`, `IsOpened` are stored and never set by the candidate. |
 | G52-04 | No tracking image in `HtmlBody`. |
@@ -55,10 +55,10 @@ The `ToAddress` order for two addresses plus a `recipientId` put the recipient's
 | G52-12 | The compose dialog shows the server's English message. It isn't translated; Plan 59 owns that. |
 | G52-13 | The web app reads the email settings once and keeps them for the whole browser session. A change to the transport or to the user's permission shows after a reload. The server still refuses a send that is no longer allowed. |
 
-SalesCompel supplies the wording for these messages. Each is ours and unobserved in the reference; the first six replace behavior the reference doesn't have:
+G52-01 is closed for templates and attachments by [Plan 79](plan-79-email-templates.md); org-wide and workflow-user senders, threading tokens and `EmailMessage.EmailTemplateId` stay open.
 
-- Email templates (`INVALID_INPUT`): `Email templates aren't supported yet.`
-- Email attachments (`INVALID_INPUT`): `Email attachments aren't supported yet.`
+SalesCompel supplies the wording for these messages. Each is ours and unobserved in the reference; the first four replace behavior the reference doesn't have:
+
 - Sender types `DefaultWorkflowUser` and `OrgWideEmailAddress` (`INVALID_ARGUMENT_TYPE`): `Only the CurrentUser sender type is supported.`
 - Any other sender type (`INVALID_ARGUMENT_TYPE`): `Invalid sender type: <value>`, the reference's observed wording (D52-07) applied to every unknown value.
 - Threading tokens (`INVALID_INPUT`): `Email threading tokens aren't supported yet.`
@@ -68,10 +68,12 @@ SalesCompel supplies the wording for these messages. Each is ours and unobserved
 - More than 150 addresses in To, Cc or Bcc (`INVALID_INPUT`): `You can send an email to at most 150 addresses in each of To, Cc and Bcc.`
 - Daily allowance used up (`EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR`): `Probably Limit Exceeded or 0 recipients`, as observed (D52-17).
 
+Replaced by Plan 79: this list first held two more refusals (`INVALID_INPUT`), `Email templates aren't supported yet.` and `Email attachments aren't supported yet.` Templates and attachments now send; their messages are in the [Plan 79 record](plan-79-email-templates.md#decisions) (D79-05, D79-06, D79-11, D79-12).
+
 Other SalesCompel choices with no reference observation:
 
 - A subject with a CR or LF is refused with `INVALID_INPUT`, `The email subject can't contain line breaks.` It stops header injection.
-- A field over its length limit fails the input. Nothing is truncated.
+- A field over its length limit fails the input. Nothing that is sent is truncated, except a merged template subject, which Plan 79 cuts to 230 characters (D79-04). The logged copy of any email is cut to the length of the fields that hold it, without a marker (D79-13).
 - `senderType` of `""` is accepted and means CurrentUser.
 - `useLineBreaks` and `senderAddress` are accepted and ignored. A flow that sets `senderAddress` is refused at activation (Plan 71).
 - The `EmailMessage.ReplyToEmailMessageId` label is "Email Message ID".

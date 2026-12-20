@@ -5,9 +5,10 @@ check it with a dry run, fix what blocks it, load it, check the result, and
 switch your users over. Each step has its own page with every flag; this
 guide puts them in order.
 
-Before you start, read [Compatibility](compatibility.md). Apex, Flow and
-other automation, custom UI and formula field values don't come across in
-the first release. The dry run tells you which of them your org uses.
+Before you start, read [Compatibility](compatibility.md). Apex, custom UI and
+some automation don't come across in the first release. Flows, Lead
+assignment rules and Workflow Rules run where SalesCompel supports what they
+use. The dry run tells you what your org would lose.
 
 You need a running SalesCompel (see [Deployment](deployment.md)), a tenant
 with an administrator, and the operator connection in
@@ -52,6 +53,8 @@ blockers left are ones you accept. Typical ones:
 
 - `apex-not-run`, `flow-*` and `automation-*`: decide how you'll do that
   work without automation for now.
+- `workflow-action-not-run` (a warning): the workflow rule runs without the
+  actions the report names, such as email alerts.
 - `formula-not-live`: the formula's values won't be calculated.
 - `security-not-enforced`: set up SalesCompel's own roles and sharing
   after the load.
@@ -67,6 +70,11 @@ The load keeps record IDs where it can, maps owners through the users file,
 and keeps audit values. Run it again to resume after a failure: rows
 already loaded are skipped. See [Loading data](migration/load.md) for the
 flags, the users mapping file and the report.
+
+Workflow rules don't run on loaded records, and delayed actions still pending
+in the source org don't come across. After the load, check Setup → Workflow
+rules: it shows which rules are active and what each can't run. Their delayed
+actions need a [scheduler worker](deployment.md#scheduler-workers).
 
 ## 5. Reconcile
 
@@ -97,7 +105,8 @@ as a remapped ID. Investigate anything it can't explain. See
 
 The dry run's report is the list for your org. In general:
 
-- automation, Apex and custom UI are stored, not run;
+- Apex, custom UI and automation SalesCompel doesn't support are stored, not
+  run;
 - formula values, and fields SalesCompel keeps without a column;
 - sharing rules, roles and territories (stored, not enforced);
 - reports, dashboards, list views and layouts (stored, rebuilt by hand);

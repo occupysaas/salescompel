@@ -15,6 +15,24 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		byName := map[string]mdapi.FileProperties{}
 		propertyQuery := "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=$2"
 		args := []any{tenant, kind}
+		if kind == "MatchingRule" || kind == "MatchingRules" {
+			// An object's matching rules file is listed under either name.
+			propertyQuery = "select full_name,path,modified_by,modified_at from sc_setup.metadata_components where tenant_id=$1 and type=any($2)"
+			args = []any{tenant, matchingTypes}
+		}
+		if email, ok := emailListQuery(kind); ok { // legacy rows skipped (D79-19)
+			propertyQuery = email
+		} else if workflowTags[kind] != "" {
+			table := "workflow_actions"
+			condition := " and kind=$3"
+			if kind == "WorkflowRule" {
+				table = "workflow_rules"
+				condition = ""
+			} else {
+				args = append(args, strings.TrimPrefix(kind, "Workflow"))
+			}
+			propertyQuery += " union all select w.sobject_type||'.'||w.name,c.path,c.modified_by,c.modified_at from sc_setup." + table + " w join sc_setup.metadata_components c on c.tenant_id=w.tenant_id and c.type='Workflow' and lower(c.full_name)=lower(w.sobject_type) where w.tenant_id=$1" + condition
+		}
 		if kind == "ValidationRule" {
 			propertyQuery += " union all select object||'.'||name,'objects/'||object||'.object',modified_by,modified_at from sc_catalog.validation_rules where tenant_id=$1"
 		}
@@ -47,6 +65,7 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
+		standardRuleProperties(kind, byName)
 		query := map[string]string{
 			"CustomObject":  "select api_name,case when standard then '' else id end from sc_catalog.objects where tenant_id=$1",
 			"CustomField":   `select o.api_name||'.'||f.api_name,f.id from sc_catalog.fields f join sc_catalog.objects o on (o.tenant_id,o.id)=(f.tenant_id,f.object_id) where f.tenant_id=$1 and right(f.api_name,3)='__c' union all select o.api_name||'.'||a.api_name,a.id from sc_catalog.artifacts a join sc_catalog.objects o on (o.tenant_id,o.id)=(a.tenant_id,a.object_id) where a.tenant_id=$1 and not a.active`,

@@ -5,6 +5,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"slices"
+	"sort"
 	"strings"
 )
 
@@ -31,7 +33,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}}
+		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}}
 		for _, c := range cs {
 			if c.Type == "Flow" {
 				base, _, err := flowName(c.FullName)
@@ -104,6 +106,10 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del {
 					checked.StoredElements = s.storedElements[storedKey(c)]
 				}
+				if c.Type == "Workflow" {
+					checked.Catalog = &s.Snapshot
+					checked.Workflow = s.workflows[strings.ToLower(c.FullName)].deployed
+				}
 				seen(checked)
 				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {
 					embedded(c, seen)
@@ -132,7 +138,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
 					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
 				}
-				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {
@@ -148,7 +154,10 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		}
 		deletes := func(p *mdapi.Package, path string) error {
 			if p != nil {
-				for _, typ := range p.Types {
+				// Resolve rule references in this destructive manifest before its actions.
+				types := slices.Clone(p.Types)
+				sort.SliceStable(types, func(i, j int) bool { return types[i].Name == "WorkflowRule" && types[j].Name != "WorkflowRule" })
+				for _, typ := range types {
 					for _, name := range typ.Members {
 						if err := visit(mdapi.Component{Type: typ.Name, FullName: name, FileName: path}, true); err != nil {
 							return err

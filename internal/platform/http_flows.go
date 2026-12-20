@@ -247,35 +247,12 @@ func writeFlow(ctx context.Context, s *Store, p Principal, apiName string, n int
 	return out, 200, err
 }
 
-// runFlowJob queues the job and waits until the worker finishes it, at most
-// ruleDeployWait.
+// runFlowJob queues the activation job and waits for it.
 func runFlowJob(ctx context.Context, s *Store, p Principal, apiName string, n int) (metadeploy.FlowActivation, error) {
-	ctx, cancel := context.WithTimeout(ctx, ruleDeployWait)
-	defer cancel()
-	var id string
-	err := inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-		id, e = metadeploy.SubmitFlowActivation(ctx, q, p.Tenant, p.User, apiName, n)
-		return e
+	return runMetadataJob(ctx, s, p, func(ctx context.Context, q metadeploy.Querier) (string, error) {
+		return metadeploy.SubmitFlowActivation(ctx, q, p.Tenant, p.User, apiName, n)
+	}, func(ctx context.Context, q metadeploy.Querier, id string) (metadeploy.FlowActivation, bool, error) {
+		res, err := metadeploy.FlowActivationResult(ctx, q, p.Tenant, id)
+		return res, res.Done, err
 	})
-	if err != nil {
-		return metadeploy.FlowActivation{}, dbError(err)
-	}
-	for {
-		var res metadeploy.FlowActivation
-		err = inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-			res, e = metadeploy.FlowActivationResult(ctx, q, p.Tenant, id)
-			return e
-		})
-		if err != nil && ctx.Err() == nil {
-			return res, dbError(err)
-		}
-		if err == nil && res.Done {
-			return res, nil
-		}
-		select {
-		case <-ctx.Done():
-			return res, problem(503, "SERVER_UNAVAILABLE", "The change was queued but hasn't been applied yet. Check that the metadata worker is running, then reload the page.")
-		case <-time.After(ruleDeployPoll):
-		}
-	}
 }

@@ -1,6 +1,7 @@
 package metadeploy
 
 import (
+	"fmt"
 	"salescompel/internal/mdapi"
 	"strings"
 )
@@ -24,9 +25,31 @@ func (m members) includes(c mdapi.Component) bool {
 	if names["*"] || names[c.FullName] {
 		return true
 	}
+	if c.Type == "Workflow" {
+		for kind := range workflowTags {
+			for name := range m[kind] {
+				if name == "*" || strings.HasPrefix(name, c.FullName+".") {
+					return true
+				}
+			}
+		}
+	}
 	if c.Type == "CustomLabels" && len(m["CustomLabel"]) > 0 {
 		return true
 	}
+	// A folder may be listed beside its templates (D79-10).
+	if (c.Type == "EmailFolder" || c.Type == "EmailTemplateFolder") && m["EmailTemplate"][c.FullName] {
+		return true
+	}
+	if c.Type == "MatchingRule" || c.Type == "MatchingRules" {
+		for _, kind := range []string{"MatchingRule", "MatchingRules"} {
+			for name := range m[kind] {
+				if object, _, _ := strings.Cut(name, "."); name == "*" || object == c.FullName {
+					return true
+				}
+			}
+		}
+  }
 	if c.Parent != "" {
 		objects := m["CustomObject"]
 		return objects["*"] || objects[c.Parent] || names[c.Parent+".*"]
@@ -51,4 +74,18 @@ func (m members) includesFile(msg mdapi.DeployMessage) bool {
 		}
 	}
 	return false
+}
+
+// These Workflow elements travel with the object but have no independently
+// addressable Metadata API child type.
+func unavailableWorkflowChild(kind string) bool {
+	switch kind {
+	case "WorkflowFlowAction", "WorkflowFlowAutomation", "WorkflowKnowledgePublish", "WorkflowSend":
+		return true
+	}
+	return false
+}
+
+func unavailableType(kind string) string {
+	return fmt.Sprintf("Entity type '%s' is not available in this organization", kind)
 }

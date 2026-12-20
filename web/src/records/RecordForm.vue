@@ -14,6 +14,7 @@ import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
 import AssignCheckbox from './AssignCheckbox.vue';
 import AppModal from '../app/AppModal.vue';
+import DuplicateDialog from './DuplicateDialog.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ object: string; id?: string }>();
 const router = useRouter();
@@ -26,6 +27,7 @@ const { close, overDetail } = useRouteModal();
 const state = reactive(new FormState());
 const updatePage = usePageUpdate();
 const modal = ref<InstanceType<typeof AppModal>>();
+const duplicates = ref<InstanceType<typeof DuplicateDialog>>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
@@ -67,7 +69,9 @@ async function chooseType(id: string) {
   if (await updatePage()) focusFirstField();
 }
 async function save() {
-  const id = await state.save();
+  let id = await state.save();
+  // A duplicate rule refused the save: show what it found. An alert may be accepted.
+  if (!id && state.duplicates && await duplicates.value?.ask(state.duplicates)) id = await state.save(true);
   if (id) {
     // Edits and creates over a detail return to it; a create over a page opens the new record.
     if (props.id || overDetail.value) await close();
@@ -118,6 +122,7 @@ function cancel() { void discard(); }
       <button v-if="!state.notFound" class="p-primary" type="submit" :form="formId" :disabled="!state.description || state.loading || state.saving">{{ t('action.save') }}</button>
     </template>
   </AppModal>
+  <DuplicateDialog ref="duplicates" />
 </template>
 <style scoped>
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }

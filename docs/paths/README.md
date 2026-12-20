@@ -11,6 +11,30 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 79 (email templates and attachments, track C) is implemented on branch
+`plan-79-email-templates`, awaiting review and CI
+([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
+templates deploy through the Metadata API and merge as the sender in
+`emailSimple` and the app's email dialog, and emails carry file attachments.
+It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
+[Decisions and gaps](../compat/plan-79-email-templates.md).
+
+Plan 72 (screen flows, independent in track H) merged on 2026-12-19
+([#176](https://github.com/occupysaas/salescompel/pull/176), closing
+[#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
+flow runs in a window over the page, with record choices, lookups, validation,
+Pause and Resume. A record page has a Run flow menu, and Paused flows lists a
+person's saved runs.
+[Decisions, gaps and tests](../compat/plan-72-screen-flows.md).
+
+Plan 73 (Workflow Rules, independent in track H) merged on 2026-12-19
+([#168](https://github.com/occupysaas/salescompel/pull/168), closing
+[#121](https://github.com/occupysaas/salescompel/issues/121)). Active rules
+update fields, create tasks and queue time-dependent actions. Email alerts
+wait for email templates
+([#141](https://github.com/occupysaas/salescompel/issues/141)).
+[Decisions, gaps and tests](../compat/plan-73-workflow-rules.md).
+
 Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
 on 2026-12-18 ([#163](https://github.com/occupysaas/salescompel/pull/163),
 closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can
@@ -152,6 +176,11 @@ Assignment rules shows and switches the active rule. No plan in the Needs
 table needs it, so it frees nothing; it closes
 [#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
 [Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
+
+Plan 77 (duplicate and matching rules, independent in track H) is implemented
+on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
+create and edit, with the standard account, contact and lead rules active in
+every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of

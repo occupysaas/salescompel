@@ -75,6 +75,12 @@ func errUploadTooLarge(limit int64) *Error {
 	return fault(http.StatusRequestEntityTooLarge, "BULK_API_ERROR", fmt.Sprintf("The upload exceeds the limit of %d bytes per upload request", limit))
 }
 
+// errUploadCutShort is a body that ended early: before its Content-Length, or
+// before the closing boundary of a multipart create.
+func errUploadCutShort() *Error {
+	return fault(http.StatusBadRequest, "API_ERROR", "The request body ended before the upload was complete")
+}
+
 func errDeleteNotFinished() *Error {
 	return apiError("Error encountered when deleting the job because the job is not terminated")
 }

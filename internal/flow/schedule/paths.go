@@ -66,10 +66,7 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		return e
 	}
 	for chunk := range slices.Chunk(items, path.BatchSize) {
-		e = w.scoped(ctx, tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "UPDATE sc_flow.scheduled_items SET lease_until=$3 WHERE tenant_id=$1 AND lease_owner=$2", tenant, token, w.now().Add(w.leaseDuration()))
-			return err
-		})
+		e = w.scoped(ctx, tenant, func(tx pgx.Tx) error { return w.renewLease(ctx, tx, tenant, token) })
 		if e != nil {
 			return e
 		}
@@ -136,6 +133,11 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		}
 	}
 	return nil
+}
+
+func (w *Worker) renewLease(ctx context.Context, tx pgx.Tx, tenant, token string) error {
+	_, err := tx.Exec(ctx, "UPDATE sc_flow.scheduled_items SET lease_until=$3 WHERE tenant_id=$1 AND lease_owner=$2", tenant, token, w.now().Add(w.leaseDuration()))
+	return err
 }
 
 // Row locks fence queue transitions and record effects against a new owner.
@@ -208,7 +210,7 @@ func failItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fault run.
 }
 
 // A concurrent save may already occupy the unique pending slot. Preserve both
-// interviews in that case, including their independent due times and users.
+// flow interviews. A replacement workflow item supersedes the claimed one.
 func setPending(ctx context.Context, tx pgx.Tx, tenant, id, changes string, values ...any) error {
 	args := append([]any{tenant, id}, values...)
 	query := "UPDATE sc_flow.scheduled_items SET state='pending',lease_owner=NULL,lease_until=NULL," + changes
@@ -216,6 +218,10 @@ func setPending(ctx context.Context, tx pgx.Tx, tenant, id, changes string, valu
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error { _, err := sp.Exec(ctx, query+where, args...); return err })
 	var conflict *pgconn.PgError
 	if errors.As(err, &conflict) && conflict.Code == "23505" && conflict.ConstraintName == "scheduled_items_pending_path" {
+		tag, delErr := tx.Exec(ctx, "DELETE FROM sc_flow.scheduled_items"+where+" AND kind='workflow'", tenant, id)
+		if delErr != nil || tag.RowsAffected() != 0 {
+			return delErr
+		}
 		_, err = tx.Exec(ctx, query+",pending_slot=id"+where, args...)
 	}
 	return err

@@ -39,6 +39,8 @@ type treeError struct {
 	StatusCode string   `json:"statusCode"`
 	Message    string   `json:"message"`
 	Fields     []string `json:"fields"`
+	// DuplicateResult is set on DUPLICATES_DETECTED.
+	DuplicateResult any `json:"duplicateResult,omitempty"`
 }
 
 const treeRecordLimit = 200
@@ -167,7 +169,7 @@ func treeEntries(roots []treeNode) []treeEntry {
 }
 
 func treeProblem(id, code, message string) treeResult {
-	return treeResult{ReferenceID: id, Errors: []treeError{{code, message, []string{}}}}
+	return treeResult{ReferenceID: id, Errors: []treeError{{StatusCode: code, Message: message, Fields: []string{}}}}
 }
 
 func planTree(snap metadata.Snapshot, object, version string, roots []treeNode, p Principal) (treePlan, *treeFailure, error) {

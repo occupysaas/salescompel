@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
 )
 
 type interview struct {
+	screenState          *State
 	element, elementKind string
 	index                int
 	next, guid           string
@@ -41,13 +43,17 @@ func (r *runner) start(i *interview, in map[string]json.RawMessage) {
 	i.next = r.g.Start
 	i.loops = map[string]int{}
 	i.values = map[string]value.Value{}
+	parse := value.FromJSON
+	if r.g.ProcessType == "Flow" {
+		parse = value.FromScreenJSON
+	}
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		res := r.g.Resources[name]
 		if res == nil || !res.Input {
 			i.fail("INVALID_INPUT", fmt.Sprintf("The flow doesn't have a variable with the name \"%s\", or the variable isn't available for input.", name))
 			return
 		}
-		v, e := value.FromJSON(res.Type, name, in[name])
+		v, e := parse(res.Type, name, in[name])
 		if e != nil {
 			i.fail("INVALID_INPUT", e.Message)
 			return
@@ -79,7 +85,12 @@ func (r *runner) global(i *interview, name string) value.Value {
 	switch name {
 	case "$Flow.CurrentDate":
 		return value.Date(r.now.UTC().Format(time.DateOnly))
-	case "$Flow.CurrentDateTime", "$Flow.InterviewStartTime":
+	case "$Flow.InterviewStartTime":
+		if v, ok := i.values[name]; ok {
+			return v
+		}
+		fallthrough
+	case "$Flow.CurrentDateTime":
 		return value.DateTime(r.now)
 	case "$Flow.InterviewGuid":
 		return value.Text(i.guid)
@@ -100,7 +111,8 @@ func (r *runner) defaults() {
 	}
 	eval := r.evaluate(members)
 	for _, name := range slices.Sorted(maps.Keys(r.g.Resources)) {
-		if r.g.Resources[name].Default == nil {
+		res := r.g.Resources[name]
+		if res.Default == nil || res.Kind == flow.ChoiceResource || res.Kind == flow.ScreenInput {
 			continue
 		}
 		for j, v := range eval.ref(name) {

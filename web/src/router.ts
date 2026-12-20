@@ -1,3 +1,5 @@
+import PausedFlows from './flows/PausedFlows.vue';
+import FlowRun from './flows/FlowRun.vue';
 import LeadConvert from './records/LeadConvert.vue';
 import DashboardView from './analytics/DashboardView.vue';
 import DashboardEditor from './analytics/DashboardEditor.vue';
@@ -24,7 +26,9 @@ import Flows from "./setup/Flows.vue";
 import FlowDetail from "./setup/FlowDetail.vue";
 import FlowFailures from "./setup/FlowFailures.vue";
 import FlowFailureDetail from "./setup/FlowFailureDetail.vue";
+import WorkflowRules from "./setup/WorkflowRules.vue";
 import AssignmentRules from "./setup/AssignmentRules.vue";
+import WorkflowRuleDetail from "./setup/WorkflowRuleDetail.vue";
 import AssignmentRuleDetail from "./setup/AssignmentRuleDetail.vue";
 import ObjectList from "./records/ObjectList.vue";
 import RecordPage from "./records/RecordPage.vue";
@@ -41,8 +45,8 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, notFound: AppNotFound, unavailable: Unavailable }),
+    ...appRoutes({ flowRun: FlowRun, pausedFlows: PausedFlows, analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, workflowRules: WorkflowRules, workflowRuleDetail: WorkflowRuleDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
   scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },

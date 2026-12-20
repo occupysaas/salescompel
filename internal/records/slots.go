@@ -116,10 +116,7 @@ func (r *slotRow) Object() string   { return r.s.object }
 func (r *slotRow) Op() string       { return r.s.op }
 func (r *slotRow) ID() string       { return r.s.id }
 func (r *slotRow) Old(field string) any {
-	if r.s.before != nil {
-		return r.s.before[field]
-	}
-	return r.s.slotOld[field]
+	return r.s.priorRow()[field]
 }
 func (r *slotRow) New(field string) any {
 	s := r.s
@@ -250,6 +247,15 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 	return nil
 }
 
+// priorRow is the row as it was before this save, nil on a create or when no
+// stage needed it.
+func (s *saveState) priorRow() map[string]any {
+	if s.before != nil {
+		return s.before
+	}
+	return s.slotOld
+}
+
 func (s *saveState) slotSnapshot(ctx context.Context) error {
 	if (s.op != "update" && s.op != "delete") || s.before != nil || s.slotOld != nil {
 		return nil
@@ -274,6 +280,10 @@ func (s *saveState) slotSnapshot(ctx context.Context) error {
 func (s *saveState) snapshotForAfterSlots(ctx context.Context, remaining []Stage) error {
 	if s.p.Load || s.before != nil || s.slotOld != nil || (s.op != "update" && s.op != "delete") {
 		return nil
+	}
+	// Workflow rules are judged on the prior values and follow moved dates.
+	if s.mask[StageWorkflowRules] && s.o.HasWorkflow && s.op == "update" {
+		return s.slotSnapshot(ctx)
 	}
 	// An assignment rule's formulas read prior values (ISCHANGED, PRIORVALUE).
 	if s.mask[StageAssignmentRules] && s.assignmentApplies(ctx) {

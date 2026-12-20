@@ -12,6 +12,8 @@ import (
 
 type Snapshot struct {
 	metadata.Snapshot
+	workflowMembers   members
+	workflows         map[string]workflowPreview
 	User              string
 	Tx                pgx.Tx
 	Files             map[string][]byte
@@ -31,6 +33,8 @@ type Snapshot struct {
 	// computed holds the bundle's formula and Summary fields, keyed by lower
 	// case "object.field", so a roll-up's check does not depend on order.
 	computed map[string]bool
+	// email holds the email folders and templates this deploy validated.
+	email *emailState
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -69,6 +73,10 @@ func init() {
 	RegisterApplier("Flow", validator(flowVersion))
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
 	RegisterApplier("AssignmentRules", validator(assignmentRules))
+	RegisterApplier("EmailFolder", validator(emailFolder))
+	RegisterApplier("EmailTemplateFolder", validator(emailFolder))
+	RegisterApplier("EmailTemplate", validator(emailTemplate))
+	RegisterApplier("Workflow", validator(workflowRules))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -96,6 +104,11 @@ type operation struct {
 func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.DeployMessage, invalid string) {
 	cs, msgs := mdapi.Split(a)
 	set := manifestMembers(a.Manifest)
+	for _, typ := range a.Manifest.Types {
+		if unavailableWorkflowChild(typ.Name) {
+			failures = append(failures, mdapi.DeployMessage{FileName: "package.xml", ComponentType: typ.Name, ProblemType: "Error", Problem: unavailableType(typ.Name)})
+		}
+	}
 	cs = slices.DeleteFunc(cs, func(c mdapi.Component) bool { return !set.includes(c) })
 	for _, m := range msgs {
 		if strings.HasPrefix(m.Problem, "The deployment package is invalid:") {
@@ -105,7 +118,9 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 			failures = append(failures, m)
 		}
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8,
+		// A template's folder comes first: it may be in the same deploy.
+		"EmailFolder": 9, "EmailTemplateFolder": 9, "EmailTemplate": 10}
 	rank := func(c mdapi.Component) int {
 		// A roll-up comes after the other custom fields: its detail's fields
 		// may be in the same bundle.

@@ -22,6 +22,10 @@ func (s *Store) SetMailer(m mail.Sender) {
 	s.mailer = m
 }
 
+// errFlowEmailTemplate refuses an email template or attachment in a flow's
+// Send Email action, which flows don't support yet (G71-15).
+var errFlowEmailTemplate = &actionError{"INVALID_INPUT", "Email templates and attachments aren't supported in flows yet."}
+
 // QueueFlowEmail reserves recipient allowance independently and queues the message with the save.
 func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Principal, m records.FlowEmail, now time.Time) (err error) {
 	defer func() {
@@ -61,6 +65,11 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 		}
 		return ae
 	}
+	// Flow activation refuses these inputs (G71-15); a queued message is
+	// never merged or given files, so refuse them here too (fail closed).
+	if in.TemplateID != "" || len(in.Attachments) > 0 {
+		return errFlowEmailTemplate
+	}
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
 	if n > emailMaxAddresses {
 		return &actionError{"INVALID_INPUT", "You can send an email to at most 150 addresses in To, Cc and Bcc together."}
@@ -94,7 +103,7 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	}
 	records.AddEmailReservation(tx, records.EmailReservation{OutboxID: id, Count: n, At: now})
 	if in.Log {
-		if err := scoped.logEmail(ctx, writer, in, msg, now); err != nil {
+		if err := scoped.logEmail(ctx, writer, in, msg, nil, now); err != nil {
 			return err
 		}
 	}
