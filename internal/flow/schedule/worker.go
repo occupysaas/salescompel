@@ -88,7 +88,9 @@ func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 	})
 }
 
-type pathKey struct{ definition, path, user, kind string }
+// A process item runs the version that queued it, so version is part of its key.
+// Other items run the active version, whichever queued them, and leave it empty.
+type pathKey struct{ definition, path, user, kind, version string }
 type item struct {
 	id, record string
 	attempts   int
@@ -169,7 +171,7 @@ func releaseItems(ctx context.Context, tx pgx.Tx, tenant, token string, items []
 	}
 	msg := cause.Error()
 	for _, id := range ids {
-		if removed, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+		if removed, err := dropReplaced(ctx, tx, tenant, id); err != nil {
 			return err
 		} else if removed {
 			continue
@@ -216,13 +218,13 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
  WHERE tenant_id=$1 AND kind='workflow' AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
  ORDER BY due_at,id LIMIT 200 FOR UPDATE SKIP LOCKED), flow_due AS (
  SELECT id,reclaims+(state='running')::int AS n FROM sc_flow.scheduled_items
- WHERE tenant_id=$1 AND kind IN ('async','path','schedule') AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
+ WHERE tenant_id=$1 AND kind IN ('async','path','schedule','process') AND ((state='pending' AND due_at<=$2) OR (state='running' AND lease_until<=$2))
  ORDER BY due_at,id LIMIT (2000 - (SELECT count(*) FROM workflow_due)) FOR UPDATE SKIP LOCKED),
  due AS (SELECT * FROM workflow_due UNION ALL SELECT * FROM flow_due), claimed AS (
  UPDATE sc_flow.scheduled_items s SET reclaims=c.n,state=CASE WHEN c.n>$5 THEN 'failed' ELSE 'running' END,
  last_error=CASE WHEN c.n>$5 THEN 'Maximum lease reclaims exceeded' ELSE s.last_error END,
  lease_owner=CASE WHEN c.n<=$5 THEN $3 END,lease_until=CASE WHEN c.n<=$5 THEN $4::timestamptz END,updated_at=$2
- FROM due c WHERE s.tenant_id=$1 AND s.id=c.id RETURNING s.id,coalesce(s.record_id,''),s.attempts,s.definition_id,s.path_name,s.run_as,s.kind,s.state) SELECT * FROM claimed ORDER BY definition_id COLLATE "C",path_name COLLATE "C",run_as COLLATE "C",kind COLLATE "C",id COLLATE "C"`, tenant, now, token, now.Add(lease), MaxReclaims)
+ FROM due c WHERE s.tenant_id=$1 AND s.id=c.id RETURNING s.id,coalesce(s.record_id,''),s.attempts,s.definition_id,s.path_name,s.run_as,s.kind,CASE WHEN s.kind='process' THEN s.version_id ELSE '' END AS version,s.state) SELECT * FROM claimed ORDER BY definition_id COLLATE "C",path_name COLLATE "C",run_as COLLATE "C",kind COLLATE "C",version COLLATE "C",id COLLATE "C"`, tenant, now, token, now.Add(lease), MaxReclaims)
 		if e != nil {
 			return e
 		}
@@ -231,7 +233,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 			var k pathKey
 			var it item
 			var state string
-			if e := rows.Scan(&it.id, &it.record, &it.attempts, &k.definition, &k.path, &k.user, &k.kind, &state); e != nil {
+			if e := rows.Scan(&it.id, &it.record, &it.attempts, &k.definition, &k.path, &k.user, &k.kind, &k.version, &state); e != nil {
 				return e
 			}
 			did = true
@@ -245,7 +247,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 				}
 				group := &groups[len(groups)-1]
 				group.items = append(group.items, it)
-			} else if k.kind == "workflow" {
+			} else {
 				exhausted = append(exhausted, it.id)
 			}
 		}
@@ -254,7 +256,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) ([]pathGroup, 
 		}
 		rows.Close()
 		for _, id := range exhausted {
-			if _, err := dropReplacedWorkflow(ctx, tx, tenant, id); err != nil {
+			if _, err := dropReplaced(ctx, tx, tenant, id); err != nil {
 				return err
 			}
 		}
