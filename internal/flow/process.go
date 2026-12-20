@@ -2,6 +2,8 @@ package flow
 
 import (
 	"encoding/xml"
+	"iter"
+	"maps"
 	"slices"
 	"strings"
 
@@ -181,6 +183,7 @@ func (c *compiler) processFormula(e *xmlOption, f *FormulaRef) bool {
 	source, usesPrior, problem := formula.RewriteFlowReferences(e.Text, func(ref string) string {
 		ref = c.processRef(ref, true)
 		if c.snap == nil {
+			ref = c.formulaName(ref)
 			f.Refs = append(f.Refs, ref)
 			c.reference(e, ref, false)
 		}
@@ -195,6 +198,30 @@ func (c *compiler) processFormula(e *xmlOption, f *FormulaRef) bool {
 	}
 	f.Source = source
 	return c.snap != nil
+}
+
+// formulaName gives a formula reference the declared spelling of its resource.
+func (c *compiler) formulaName(ref string) string {
+	base, path, _ := strings.Cut(ref, ".")
+	if strings.EqualFold(base, "$Flow") {
+		for name := range globals {
+			if strings.EqualFold(name, path) {
+				return "$Flow." + name
+			}
+		}
+		return ref
+	}
+	if c.names[base] != "" {
+		return ref
+	}
+	for _, names := range []iter.Seq[string]{maps.Keys(c.names), maps.Keys(c.g.Resources)} {
+		for name := range names {
+			if strings.EqualFold(name, base) {
+				return name + ref[len(base):]
+			}
+		}
+	}
+	return ref
 }
 
 func (c *compiler) checkProcessElement(e *xmlOption) bool {

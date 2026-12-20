@@ -54,6 +54,9 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 		}
 	}
 	if c.processLaunch(e) {
+		if ch := e.child("faultConnector"); ch != nil {
+			c.reason(ch, CodeUnsupportedOption, n.Name+" (Action) - A faultConnector isn't supported on a flow that a process launches: when that flow fails, the process fails")
+		}
 		n.Subflow = &SubflowOp{Flow: e.field("actionName"), Auto: auto, Launch: true}
 		if n.Subflow.Flow == "" {
 			c.invalid(e.at("actionName"), "actionName")

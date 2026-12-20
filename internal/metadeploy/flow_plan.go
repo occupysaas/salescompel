@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -41,96 +42,170 @@ func (st *flowState) versionNumber(base string, n int, content []byte) (int, boo
 	return n, true, nil
 }
 
-// Project version writes before validation mutates the snapshot. A refused
-// activation leaves the preceding active version available to its callers.
+// flowPlans says what each flow of the package will be after the deploy. It is
+// the only place that decides activations: validation reports its decisions.
+type flowPlans struct {
+	flows       map[string]*flowPlan // by lower-case name
+	files       map[string][]byte
+	definitions map[string]bool
+	stored      flow.TargetLoader // flows outside the package
+	resolver    *flow.TargetResolver
+	// decisions holds, by component, the checks of requested activations.
+	decisions map[string]flow.Target
+}
+
+// flowPlan starts as the stored flow. settle moves it to its final state.
+type flowPlan struct {
+	flowState
+	components []mdapi.Component
+}
+
+// planFlows takes the flows as they are before validation changes the snapshot.
 func (s *Snapshot) planFlows(ctx context.Context, cs []mdapi.Component) error {
-	var err error
-	s.targetPlan, err = projectFlowFiles(cs, s.Files, s.flowDefinitions, func(base string) (*flowState, error) { return s.flowState(ctx, base) })
+	stored := func(key string, check flow.TargetCheck) (flow.Target, bool, error) {
+		st, err := s.flowState(ctx, key)
+		if err != nil || len(st.versions) == 0 {
+			return flow.Target{}, false, err
+		}
+		t, err := st.target(check)
+		return t, true, err
+	}
+	p, err := newFlowPlans(&s.Snapshot, cs, s.Files, s.deployingFlows, s.flowDefinitions, stored, func(base string) (*flowState, error) { return s.flowState(ctx, base) })
+	s.plans = p
 	return err
 }
 
-func projectFlowFiles(cs []mdapi.Component, files map[string][]byte, definitions map[string]bool, initial func(string) (*flowState, error)) (map[string][]flow.TargetVersion, error) {
-	plan := map[string][]flow.TargetVersion{}
-	type projection struct {
-		flowState
-		candidates []flow.TargetVersion
-	}
-	states := map[string]*projection{}
+func newFlowPlans(snap *metadata.Snapshot, cs []mdapi.Component, files map[string][]byte, trusted, definitions map[string]bool, stored flow.TargetLoader, initial func(string) (*flowState, error)) (*flowPlans, error) {
+	p := &flowPlans{flows: map[string]*flowPlan{}, files: files, definitions: definitions, stored: stored, decisions: map[string]flow.Target{}}
+	p.resolver = flow.NewPlannedResolver(snap, p.load, trusted)
 	for _, c := range cs {
 		if c.Type != "Flow" && c.Type != "FlowDefinition" {
 			continue
 		}
-		base, n := c.FullName, 0
+		base := c.FullName
 		if c.Type == "Flow" {
-			base, n = FlowName(base)
+			base, _ = FlowName(base)
 		}
 		key := strings.ToLower(base)
-		st := states[key]
-		if st == nil {
-			stored, err := initial(base)
+		if p.flows[key] == nil {
+			st, err := initial(base)
 			if err != nil {
 				return nil, err
 			}
-			st = &projection{flowState: *stored}
-			st.versions = maps.Clone(stored.versions)
-			if st.active != 0 {
-				st.candidates = append(st.candidates, flow.TargetVersion{Content: st.versions[st.active], Active: true})
-			}
-			states[key] = st
+			f := &flowPlan{flowState: *st}
+			f.versions = maps.Clone(st.versions)
+			p.flows[key] = f
 		}
-		content := files[c.FileName]
+		p.flows[key].components = append(p.flows[key].components, c)
+	}
+	return p, nil
+}
+
+func (p *flowPlans) load(key string, check flow.TargetCheck) (flow.Target, bool, error) {
+	f := p.flows[key]
+	if f == nil {
+		return p.stored(key, check)
+	}
+	return p.settle(key, f, check)
+}
+
+// target checks the active version, or describes the latest one.
+func (st *flowState) target(check flow.TargetCheck) (flow.Target, error) {
+	if st.active == 0 {
+		return flow.DescribeTarget(st.versions[st.latest()]), nil
+	}
+	t, err := check(st.versions[st.active])
+	t.Active = true
+	return t, err
+}
+
+// settle makes the writes and activations of one flow in the order validation
+// makes them. A refused activation leaves the preceding version active.
+func (p *flowPlans) settle(key string, f *flowPlan, check flow.TargetCheck) (flow.Target, bool, error) {
+	var last *flow.Target // the last decision about a version that could be the final one
+	request := func(c mdapi.Component, n int) error {
+		if f.active == n {
+			return nil
+		}
+		t, err := check(f.versions[n])
+		if err != nil {
+			return err
+		}
+		if t.Problem == "" {
+			t.Active, f.active = true, n
+			last = &t
+		} else if f.active == 0 {
+			last = &t
+		}
+		p.decisions[storedKey(c)] = t
+		return nil
+	}
+	for _, c := range f.components {
+		content := p.files[c.FileName]
 		if c.Type == "Flow" {
-			n, _, err := st.versionNumber(base, n, content)
+			base, n := FlowName(c.FullName)
+			n, _, err := f.versionNumber(base, n, content)
 			if err != nil {
 				continue
 			}
-			st.versions[n] = content
-			if p, err := flow.Parse(content); !definitions[key] && err == nil && p.Status == "Active" {
-				st.candidates = append(st.candidates, flow.TargetVersion{Content: content, Activate: true})
+			f.versions[n] = content
+			if declared, err := flow.Parse(content); !p.definitions[key] && err == nil && declared.Status == "Active" {
+				if err := request(c, n); err != nil {
+					return flow.Target{}, false, err
+				}
 			}
-		} else {
-			d, err := flow.ParseDefinition(content)
-			if err != nil {
-				continue
-			}
-			switch {
-			case d.ActiveVersionNumber == nil || *d.ActiveVersionNumber == 0:
-				st.candidates = nil
-			case st.has(*d.ActiveVersionNumber):
-				st.candidates = append(st.candidates, flow.TargetVersion{Content: st.versions[*d.ActiveVersionNumber], Activate: true})
+			continue
+		}
+		d, err := flow.ParseDefinition(content)
+		if err != nil {
+			continue
+		}
+		switch n := d.ActiveVersionNumber; {
+		case n == nil || *n == 0:
+			f.active, last = 0, nil
+		case f.has(*n):
+			if err := request(c, *n); err != nil {
+				return flow.Target{}, false, err
 			}
 		}
 	}
-	for key, st := range states {
-		slices.Reverse(st.candidates)
-		if len(st.candidates) == 0 && st.latest() != 0 {
-			st.candidates = []flow.TargetVersion{{Content: st.versions[st.latest()]}}
-		}
-		plan[key] = st.candidates
+	if last != nil {
+		return *last, true, nil
 	}
-	return plan, nil
+	if len(f.versions) == 0 {
+		return flow.Target{}, false, nil
+	}
+	t, err := f.target(check)
+	return t, true, err
 }
 
-func (s *Snapshot) plannedTargets(ctx context.Context, names []string) (map[string]flow.Target, error) {
-	return s.targetResolver(ctx).Targets(names)
+// decision is the check of the activation that component c of flow name asks for.
+func (p *flowPlans) decision(c mdapi.Component, name string) (flow.Target, bool, error) {
+	_, err := p.resolver.Targets([]string{name})
+	t, ok := p.decisions[storedKey(c)]
+	return t, ok, err
 }
 
-func (s *Snapshot) targetResolver(ctx context.Context) *flow.TargetResolver {
-	load := func(key string) ([]flow.TargetVersion, error) {
-		if vs, ok := s.targetPlan[key]; ok {
-			return vs, nil
-		}
-		st, err := s.flowState(ctx, key)
-		if err != nil || len(st.versions) == 0 {
-			return nil, err
-		}
-		n := st.active
-		if n == 0 {
-			n = st.latest()
-		}
-		return []flow.TargetVersion{{Content: st.versions[n], Active: st.active != 0}}, nil
+// calls checks a version that the package doesn't ask to activate, such as one
+// that is active already. A process takes its own place in the cycle check, so
+// it can't use what the plan's resolver found with another version there.
+func (p *flowPlans) calls(snap *metadata.Snapshot, g *flow.Graph, self string) (map[string]flow.Target, error) {
+	if !g.IsProcess() {
+		return p.resolver.Targets(g.TargetNames())
 	}
-	return flow.NewTargetResolver(&s.Snapshot, load, nil)
+	final := func(key string, check flow.TargetCheck) (flow.Target, bool, error) {
+		f := p.flows[key]
+		if f == nil {
+			return p.stored(key, check)
+		}
+		settled, err := p.resolver.Targets([]string{key})
+		if t, ok := settled[key]; err != nil || !ok || !t.Active {
+			return t, ok, err
+		}
+		t, err := f.target(check)
+		return t, true, err
+	}
+	return flow.NewPlannedResolver(snap, final, nil).GraphTargets(g, self)
 }
 
 func (s *Snapshot) trustedFlows() map[string]bool {
@@ -139,9 +214,11 @@ func (s *Snapshot) trustedFlows() map[string]bool {
 	return names
 }
 
+// checkFlowTargets describes for the dry run the version that c asks to activate.
 func (s *Snapshot) checkFlowTargets(ctx context.Context, c *Checked) error {
 	cp := c.Component
 	content := s.Files[cp.FileName]
+	self := cp.FullName
 	if cp.Type == "FlowDefinition" {
 		d, err := flow.ParseDefinition(content)
 		if err != nil || d.ActiveVersionNumber == nil || *d.ActiveVersionNumber == 0 {
@@ -151,36 +228,37 @@ func (s *Snapshot) checkFlowTargets(ctx context.Context, c *Checked) error {
 		if err != nil {
 			return err
 		}
+		if !st.has(*d.ActiveVersionNumber) {
+			c.MissingVersion = *d.ActiveVersionNumber
+			return nil
+		}
 		content = st.versions[*d.ActiveVersionNumber]
 	} else if cp.Node == nil || cp.Node.Value("status") != "Active" {
 		return nil
+	} else {
+		self, _ = FlowName(self)
 	}
 	c.FlowContent = content
 	c.Catalog = &s.Snapshot
+	t, ok, err := s.plans.decision(cp, self)
+	if err != nil {
+		return err
+	}
+	if ok {
+		c.FlowTargets = t.Calls
+		return nil
+	}
 	g, r := flow.Compile(&s.Snapshot, content)
 	if !r.Supported {
 		return nil
 	}
-	var err error
-	self := cp.FullName
-	if cp.Type == "Flow" {
-		self, _ = FlowName(self)
-	}
-	c.FlowTargets, err = s.targetsForGraph(ctx, g, self)
+	c.FlowTargets, err = s.plans.calls(&s.Snapshot, g, self)
 	return err
 }
 
-// A process version that would replace an active version must take its
-// own place in the graph while its launch targets are checked.
-func (s *Snapshot) targetsForGraph(ctx context.Context, g *flow.Graph, self string) (map[string]flow.Target, error) {
-	if g.IsProcess() {
-		return s.targetResolver(ctx).GraphTargets(g, self)
-	}
-	return s.plannedTargets(ctx, g.TargetNames())
-}
-
 // Keep each flow's version writes and definition together, moving launch
-// targets ahead of the processes that need them in the apply transaction.
+// targets ahead of the processes that need them in the apply transaction. It
+// also marks those processes for recheckLaunches.
 func orderLaunches(ops []operation, depends map[string][]string) {
 	if len(depends) == 0 {
 		return
@@ -199,6 +277,9 @@ func orderLaunches(ops []operation, depends map[string][]string) {
 		key := strings.ToLower(name)
 		if len(byName[key]) == 0 {
 			names = append(names, key)
+		}
+		if len(depends[key]) > 0 {
+			op.launches = name
 		}
 		byName[key] = append(byName[key], op)
 		slots = append(slots, i)
@@ -221,6 +302,23 @@ func orderLaunches(ops []operation, depends map[string][]string) {
 	for _, key := range names {
 		order(key)
 	}
+}
+
+// recheckLaunches checks the processes this deploy activated against the active
+// versions it leaves. Validation foresaw them, but a flow can be activated or
+// deactivated between the two, and a later deletion can break a target.
+func recheckLaunches(ctx context.Context, tx pgx.Tx, ops []operation) error {
+	var names []string
+	for _, op := range ops {
+		if op.launches != "" && !slices.Contains(names, op.launches) {
+			names = append(names, op.launches)
+		}
+	}
+	name, reasons, err := flow.CheckActiveLaunches(ctx, tx, names)
+	if err == nil && len(reasons) > 0 {
+		err = fmt.Errorf("the process %s can't be activated by this deploy. %s", name, summary(reasons))
+	}
+	return err
 }
 
 // ImportFlowTargets projects an archive-only CheckResult, for callers without
@@ -252,16 +350,17 @@ func (r CheckResult) ImportFlowTargets(snap *metadata.Snapshot) (map[string]flow
 		}
 		cs = append(cs, cp)
 	}
-	// Everything needed for the projection is already in memory.
-	plan, _ := projectFlowFiles(cs, files, defined, func(string) (*flowState, error) { return &flowState{versions: map[int][]byte{}}, nil })
-	resolver := flow.NewTargetResolver(snap, func(key string) ([]flow.TargetVersion, error) { return plan[key], nil }, nil)
-	names := slices.Sorted(maps.Keys(plan))
+	stored := func(key string, _ flow.TargetCheck) (flow.Target, bool, error) {
+		t, ok := r.StoredFlows[key]
+		return t, ok, nil
+	}
+	// Everything needed for the plans is already in memory.
+	plans, _ := newFlowPlans(snap, cs, files, nil, defined, stored, func(string) (*flowState, error) { return &flowState{versions: map[int][]byte{}}, nil })
+	targets, _ := plans.resolver.Targets(slices.Collect(maps.Keys(plans.flows)))
 	for key, t := range r.StoredFlows {
-		if vs := plan[key]; len(vs) == 0 || (!vs[0].Active && !vs[0].Activate && t.Active && !defined[key]) {
-			resolver.SetKnown(key, t)
-			names = append(names, key)
+		if planned, ok := targets[key]; !ok || t.Active && !planned.Active && planned.Reasons == nil && !defined[key] {
+			targets[key] = t
 		}
 	}
-	targets, _ := resolver.Targets(names)
 	return targets, unread
 }

@@ -135,34 +135,21 @@ func (s *Snapshot) activation(ctx context.Context, c mdapi.Component, name strin
 	if st.active == n {
 		return nil, false, nil
 	}
-	content, ok := st.versions[n]
-	if !ok {
+	if !st.has(n) {
 		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Flow %s: no such version %d; the active version is unchanged.", name, n))}, false, nil
 	}
-	g, r := flow.Compile(&s.Snapshot, content)
-	if r.Supported {
-		targets, err := s.targetsForGraph(ctx, g, name)
-		if err != nil {
-			return nil, false, err
-		}
-		// Ordinary subflows keep the package-name exception from Plan 71.
-		trusted := map[string]bool{}
-		for _, node := range g.Nodes {
-			if node.Subflow != nil && !node.Subflow.Launch {
-				key := strings.ToLower(node.Subflow.Flow)
-				trusted[key] = s.deployingFlows[key] && targets[key].ProcessType != "InvocableProcess"
-			}
-		}
-		reasons := flow.TargetReasons(g, name, targets, trusted)
-		if len(reasons) > 0 {
-			r = flow.Report{Reasons: reasons}
-		}
+	t, decided, err := s.plans.decision(c, name)
+	if err != nil {
+		return nil, false, err
 	}
-	if !r.Supported {
-		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false, nil
+	if !decided {
+		return nil, false, fmt.Errorf("flow %s: the activation of version %d wasn't planned", name, n)
 	}
-	if g.IsProcess() {
-		if deps := g.TargetNames(); len(deps) > 0 {
+	if t.Problem != "" {
+		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(t.Reasons)))}, false, nil
+	}
+	if t.Graph.IsProcess() {
+		if deps := t.Graph.TargetNames(); len(deps) > 0 {
 			if s.launchDeps == nil {
 				s.launchDeps = map[string][]string{}
 			}
@@ -175,10 +162,10 @@ func (s *Snapshot) activation(ctx context.Context, c mdapi.Component, name strin
 }
 
 // summary lists the check's reasons, grouped by their message in order.
-func summary(r flow.Report) string {
+func summary(reasons []flow.Reason) string {
 	var order []string
 	parts := map[string][]string{}
-	for _, x := range r.Reasons {
+	for _, x := range reasons {
 		if _, ok := parts[x.Message]; !ok {
 			order = append(order, x.Message)
 			parts[x.Message] = []string{}
@@ -274,7 +261,7 @@ func applyFlow(ctx context.Context, tx pgx.Tx, name string, write func(context.C
 			return false, err
 		}
 		if !r.Supported {
-			return false, fmt.Errorf("version %d of flow %s can no longer be activated", n, name)
+			return false, fmt.Errorf("version %d of flow %s can no longer be activated. %s", n, name, summary(r.Reasons))
 		}
 		changed = true
 	}

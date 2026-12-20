@@ -92,6 +92,10 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 			c.unsupported(at, ref)
 		} else {
 			c.g.Deferred[ref] = true
+			if c.g.IsProcess() {
+				owner := c.element.field("name")
+				c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+			}
 		}
 		return nil
 	}
@@ -236,7 +240,7 @@ func (c *compiler) operand(e *xmlOption) (Operand, *value.Type) {
 func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
 	f := &FormulaRef{Source: ch.Text, Type: typ}
 
-	if c.g.ProcessType == "Workflow" && !c.processFormula(ch, f) {
+	if c.g.IsProcess() && !c.processFormula(ch, f) {
 		return f
 	}
 	if c.snap != nil {

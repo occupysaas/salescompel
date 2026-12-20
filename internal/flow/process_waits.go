@@ -1,7 +1,6 @@
 package flow
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -102,7 +101,7 @@ func (c *compiler) finishWaits(doc *xmlOption) {
 			if !c.eventNotRun(path.event, p.Name, path.nodes, visits) {
 				c.unsupported(path.event, "wait event condition other than checking that "+p.Name+" has not run")
 			}
-			c.checkWaitPath(doc, w, p, path.nodes, canEnd)
+			c.checkWaitPath(doc, w, waitPath{p.Name, p.Graph.Start, path.nodes, visits, map[string]bool{}}, canEnd)
 		}
 	}
 }
@@ -246,64 +245,6 @@ func (c *compiler) waitStartClock(name, wait string) bool {
 		return true
 	}
 	return len(setsClock) > 0 && !c.g.reachable([]string{c.g.Start}, func(n *Node) bool { return setsClock[n.Name] })[wait]
-}
-
-func (c *compiler) checkWaitPath(doc *xmlOption, w *Wait, p *ScheduledPath, nodes, canEnd map[string]bool) {
-	seen := map[string]bool{}
-	for _, e := range doc.Children {
-		name := e.field("name")
-		if !nodes[name] {
-			continue
-		}
-		if !canEnd[name] {
-			c.unsupported(e, "wait event "+p.Name+" cannot end from "+name)
-		}
-		if e.XMLName.Local == "waits" {
-			if name != w.Name {
-				c.unsupported(e, "wait event "+p.Name+" leading to another wait "+name)
-			}
-			continue
-		}
-		c.checkWaitReads(name, nodes, seen, p.Name, e)
-	}
-}
-
-func (c *compiler) checkWaitReads(owner string, nodes, seen map[string]bool, event string, at *xmlOption) {
-	for _, ref := range c.resourceRefs[owner] {
-		if seen[ref] {
-			continue
-		}
-		seen[ref] = true
-		r := c.g.Resources[ref]
-		switch {
-		case ref == "$Record":
-			continue
-		case ref == "$Record__Prior" || r == nil:
-		case r.Kind == Outcome:
-			if nodes[r.Decision] {
-				continue
-			}
-		case r.Kind == Variable:
-			// Loop items and automatic lookup results are set by their own node.
-			local := nodes[ref]
-			for _, writer := range c.processWriters[ref] {
-				local = nodes[writer]
-				if !local {
-					break
-				}
-			}
-			if local {
-				if resourceKind(c.names[ref]) {
-					c.checkWaitReads(ref, nodes, seen, event, at)
-				}
-				continue
-			}
-		default:
-			c.checkWaitReads(ref, nodes, seen, event, at)
-			continue
-		}
-		c.reason(at, CodeUnsupportedOption, fmt.Sprintf("Wait event %s cannot read %s in %s", event, c.sourceRef(ref), owner))
-	}
 }
 
 // Walk back from interview ends, including waits. An event cannot hand its

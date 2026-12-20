@@ -74,16 +74,16 @@ func viewFlowSummary(d flow.Definition) flowSummary {
 		ProcessType: d.ProcessType, TriggerType: d.TriggerType}
 }
 
-func viewFlowDetail(d flow.Definition, vs []flow.Version) flowDetail {
+func viewFlowDetail(d flow.Definition, vs []flow.Version, reports []flow.Report) flowDetail {
 	out := flowDetail{flowSummary: viewFlowSummary(d), Versions: make([]flowVersionView, 0, len(vs))}
-	for _, v := range vs {
+	for i, v := range vs {
 		status := "Inactive"
 		if d.ActiveVersion != nil && *d.ActiveVersion == v.Number {
 			status = "Active"
 		}
 		out.Versions = append(out.Versions, flowVersionView{Number: v.Number, Status: status, DeclaredStatus: v.DeclaredStatus,
 			Label: v.Label, ProcessType: v.ProcessType, TriggerType: v.TriggerType, DeployedBy: v.DeployedBy,
-			DeployedAt: v.DeployedAt.UTC(), Report: viewFlowReport(flow.Check(v.Content))})
+			DeployedAt: v.DeployedAt.UTC(), Report: viewFlowReport(reports[i])})
 	}
 	return out
 }
@@ -115,7 +115,11 @@ func readFlowDetail(ctx context.Context, tx pgx.Tx, apiName string) (flowDetail,
 	if !found {
 		return flowDetail{}, problem(404, "NOT_FOUND", "Flow not found")
 	}
-	return viewFlowDetail(d, vs), nil
+	reports, e := flow.VersionReports(ctx, tx, d.APIName, vs)
+	if e != nil {
+		return flowDetail{}, e
+	}
+	return viewFlowDetail(d, vs, reports), nil
 }
 
 // serveFlows is candidate/flows, the Setup page's flows API. It needs Modify

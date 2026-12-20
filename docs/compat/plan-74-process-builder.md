@@ -86,6 +86,15 @@ D74-01 to D74-06 are in the design. Added while building:
   and the prior record have the value calculated over the old row. A formula
   that reads a parent uses the parent as it is now, so a change of only the
   parent isn't seen as a change of the field (*our call*).
+- **D74-04a, what a launch needs:** the launched flow must be able to run, with
+  every flow it calls in turn. So a process stays inactive when a subflow at any
+  depth is missing, inactive or can't run, although Plan 71 lets the flow
+  between them be active on its own. A deploy checks this against the versions
+  that are active after its last write. If another change in the meantime broke
+  a launch, the deploy fails and names the process. *Our call.*
+- **D74-04b, fault paths:** a fault connector on a launch keeps a process
+  inactive. A failure in a launched flow fails the save (O6), so that path
+  would never run. *Our call.*
 - **D74-05a, replacing a version:** a version with waiting actions can't be
   replaced with other bytes, as it can't be deleted (S10). The actions would
   otherwise run steps that the save didn't queue. *Our call.*
@@ -97,6 +106,13 @@ D74-01 to D74-06 are in the design. Added while building:
   and the version that queued an undated action no longer compiles, mark that
   action failed with the compiler diagnostic. It then drops out of the
   version's waiting count. Dated actions reach the worker for diagnosis.
+- **D74-05d, elements shared with the save:** a scheduled action may read a
+  variable, a decision's outcome or the output of a launched flow only if its
+  own path sets it. If the save or another event can also run the element that
+  sets it, every way to the action must pass such an element again. Otherwise
+  the process stays inactive, with the name in the reason. *Our call.*
+- **D74-05e, deleting an object:** deleting a custom object deletes the
+  scheduled actions of its records, in any state. *Our call.*
 
 ## Gaps
 
@@ -184,17 +200,18 @@ Where to start reading. Database tests need `TEST_DATABASE_URL`,
 
 | Area | Tests |
 |---|---|
-| Compiling (D74-01, D74-05) | `TestCompileProcess`, `TestCompileInvocableProcess`, `TestCompileProcessRefusals`, `TestCompileWaitShapes`, `TestCompileWaitRefusals`, `TestCompileWaitNeedsPriorDecision`, `TestCompileWaitPathReads`, `TestRelatedFieldRefusals` (`internal/flow`) |
+| Compiling (D74-01, D74-05) | `TestCompileProcess`, `TestCompileInvocableProcess`, `TestCompileProcessRefusals`, `TestCompileWaitShapes`, `TestCompileWaitRefusals`, `TestCompileWaitNeedsPriorDecision`, `TestCompileWaitPathReads`, `TestWaitEventSharedElements`, `TestWaitEventRequiresLaunchOutputOnPath`, `TestWaitEventRequiresWriteOnReadingBranch`, `TestInvocableFormulaBindsInputInPreflight`, `TestRelatedFieldRefusals` (`internal/flow`) |
 | Every write path (D74-02) | `TestProcessWritePaths` (`internal/platform`); `TestProcessSkips`, `TestProcessStageOrder`, `TestProcessListingQueries` (`internal/flow/run`) |
 | Repeat limit and save depth (D74-03) | `TestProcessRunLimit`, `TestProcessLedgerRollsBack` (`internal/records`); `TestProcessesDepthLimit`, `TestProcessSaveDepthError` (`internal/flow/run`) |
-| Launching flows (D74-04) | `TestLaunchRuns`, `TestLaunchInactiveFailsForAdmin` (`internal/flow/run`); `TestLaunchTargets`, `TestLaunchOnlyInProcesses` (`internal/flow`); `TestDeployProcessWithLaunchedFlow`, `TestDeployProcessWithRefusedLaunch` (`internal/metadeploy`); `TestInvocableProcessNotOffered` (`internal/platform`) |
+| Launching flows (D74-04) | `TestLaunchRuns`, `TestLaunchInactiveFailsForAdmin` (`internal/flow/run`); `TestLaunchTargets`, `TestLaunchOnlyInProcesses`, `TestProcessLaunchRefusesFaultConnector` (`internal/flow`); `TestDeployProcessWithLaunchedFlow`, `TestDeployProcessWithRefusedLaunch`, `TestProcessLaunchUsesFinalReplacement`, `TestProcessLaunchChecksNestedSubflows`, `TestProcessLaunchRefusesSubflowThatCannotRun`, `TestDeployFailsWhenLaunchTargetChanges` (`internal/metadeploy`); `TestInvocableProcessNotOffered` (`internal/platform`) |
 | Formula fields (D74-02a) | `TestOwnFormulaOnSave`, `TestOwnFormulaPrior`, `TestOwnFormulaInScheduledRuns`, `TestOwnFormulaDatesWaits` (`internal/flow/run`) |
 | Queue and worker (D74-05) | `TestProcessOlderValuesDontDecide`, `TestProcessActionChangesDate`, `TestProcessWaitSelfReschedule` (`internal/flow/run`); `TestProcessItemTwoWorkers`, `TestProcessItemCrash`, `TestProcessItemRetries`, `TestProcessItemReplaced`, `TestProcessEditWhileItemLocked`, `TestProcessPassedOverEditUnseen` (`internal/flow/schedule`) |
 | Retry and rollback (D74-05b) | `TestProcessEventCannotRetimeOwnReplacementToNow`, `TestProcessSelfRescheduleBypassesUpdateFaultConnector`, `TestOrdinaryPathRowFailuresRetryWithoutQueueDeletes` (`internal/flow/schedule`) |
 | Concurrent source edits (G74-09) | `TestProcessEventPreservesCommittedSourceDescription`, `TestBusyProcessSourcePreservesUserEdit`, `TestProcessSourceEditCancelsWaitingAction`, `TestProcessSourceTwoUpdatesInSameTransaction`, `TestProcessSourceVersionBypassesFaultConnector`, `TestProcessSourceVersionRerunLimit`, `TestProcessSourceVersionSurvivesPartialSavepointRollback`, `TestProcessSourceVersionUserCrossRecordSaves`, `TestProcessSourceVersionCrossRecordWorkers` (`internal/flow/schedule`); `TestProcessSourceVersionRejectsChangedDelete` (`internal/records`) |
 | Invalid parked version (D74-05c) | `TestParkedProcessFailsAfterActionFieldDeletion` (`internal/flow/run`) |
 | Replacing a version (D74-05a) | `TestReplaceVersionWithWaitingItems` (`internal/metadeploy`) |
-| Setup and dry run (D74-06) | `TestScheduledListParkedItem`, `TestDryRunProcessFiles`, `TestDryRunProcessLaunch` (`internal/platform`); `TestDryRunProcess` (`internal/dryrun`) |
+| Deleting an object (D74-05e) | `TestDeleteObjectDropsProcessItems` (`internal/metadeploy`) |
+| Setup and dry run (D74-06) | `TestSetupProcessVersionReportsMissingLaunch`, `TestDryRunNamesMissingProcessVersion`, `TestScheduledListParkedItem`, `TestDryRunProcessFiles`, `TestDryRunProcessLaunch` (`internal/platform`); `TestDryRunProcess` (`internal/dryrun`) |
 
 The acceptance step `process/rule`
 (`compat/clients/node/src/candidate-process-steps.ts`, fixture in

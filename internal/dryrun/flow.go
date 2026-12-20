@@ -29,7 +29,8 @@ func activeVersionSet(_ string, n *mdapi.Node) bool {
 // FlowDefinition whose version file is in the deploy, that the runtime
 // accepts when compiled with the target catalog, and reports true. It also
 // reports true after adding flow-inactive for one whose subflows can't call
-// their targets, or for a process that can't run. Any other flow is left to
+// their targets, for a process that can't run, or for a definition naming a
+// version that won't exist. Any other flow is left to
 // the rule table, which reports flow-inactive.
 func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, files map[string][]byte, archiveCalls func() callTargets) bool {
 	cp := c.Component
@@ -50,6 +51,11 @@ func (v *MetadataView) flowRuns(snap *metadata.Snapshot, c metadeploy.Checked, f
 		content = files["flows/"+cp.FullName+".flow"]
 	default:
 		return false
+	}
+	if c.MissingVersion != 0 {
+		v.classify(c, nil)
+		v.Items[len(v.Items)-1].Message += fmt.Sprintf(" The flow has no version %d.", c.MissingVersion)
+		return true
 	}
 	if c.FlowContent != nil {
 		content = c.FlowContent

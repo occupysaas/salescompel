@@ -51,6 +51,9 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 				return err
 			}
 		}
+		if err := recheckLaunches(ctx, tx, ops); err != nil {
+			return err
+		}
 		if err := recheckAssignment(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}

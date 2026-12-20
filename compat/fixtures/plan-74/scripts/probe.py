@@ -1,12 +1,28 @@
 #!/usr/bin/env python3
 """Plan 74 runtime probes. Usage: probe.py rerun|values|related|nulls|timed-start|timed-check|off|clean.
 Each group deploys its processes, activates them, makes its calls and deactivates
-them (timed-start leaves them active for timed-check). Records are named P74..."""
-import json, re, sys, time, urllib.parse
+them (timed-start leaves them active for timed-check). Records are named P74...
+The IDs of created records and flow versions go to a journal outside the repo's
+files; off and clean touch only what it lists."""
+import json, re, sys, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pb import *
 LOG = []
+STATE = HERE.parent.parent.parent / ".superpowers/plan-74/p74-timed.json"
+JOURNAL = STATE.with_name("p74-created.json")
+LOCK = threading.Lock()
+def journal(change=None):
+    """Reads what the probes created: records as [object, id] and flow version ids by flow name. change edits it first."""
+    with LOCK:
+        j = json.loads(JOURNAL.read_text()) if JOURNAL.exists() else {"records": [], "flows": {}}
+        if change:
+            change(j); new_file = JOURNAL.with_suffix(".tmp"); new_file.write_text(json.dumps(j, indent=1) + "\n"); new_file.replace(JOURNAL)
+        return j
+def ready():
+    """Without a place to keep the IDs, nothing in the org may change."""
+    STATE.parent.mkdir(parents=True, exist_ok=True); journal(lambda j: None)
 def call(method, path, body=None):
     cmd = ["sf", "api", "request", "rest", "/services/data/v67.0/" + path, "--method", method, "--include", "--target-org", ORG]
     if body is not None: cmd += ["--body", json.dumps(body)]
@@ -15,6 +31,7 @@ def call(method, path, body=None):
     if not m: raise SystemExit(f"no response from {method} {path}")
     starts = [k for k in (raw.find("\n{"), raw.find("\n[")) if k >= 0]
     code, out = int(m[1]), json.loads(raw[min(starts):]) if starts else None
+    if method == "POST" and code == 201 and path.startswith("sobjects/"): journal(lambda j: j["records"].append([path.split("/")[1], out["id"]]))
     LOG.append({"method": method, "path": path, "body": body, "status": code, "response": out}); return code, out
 def new(**f):
     c, o = call("POST", "sobjects/Opportunity", {"StageName": "Prospecting", "CloseDate": "2027-06-30", **f}); return o["id"] if c == 201 else (c, o)
@@ -22,7 +39,15 @@ def edit(i, **f): c, o = call("PATCH", f"sobjects/Opportunity/{i}", f); return "
 def get(i, *fields):
     o = call("GET", f"sobjects/Opportunity/{i}?fields=" + ",".join(fields))[1]; return {k: o.get(k) for k in fields} if isinstance(o, dict) else o
 def soql(q, tooling=False): return call("GET", ("tooling/" if tooling else "") + "query?q=" + urllib.parse.quote(q))[1]["records"]
-def remove(obj, id, tooling=False): return sf("data", "delete", "record", "-o", ORG, "-s", obj, "-i", id, *(["-t"] if tooling else [])).get("status") == 0
+def remove(obj, id, tooling=False):
+    """Deletes one journaled record or flow version. True when it is gone, also when it was before."""
+    gone = sf("data", "delete", "record", "-o", ORG, "-s", obj, "-i", id, *(["-t"] if tooling else [])).get("status") == 0
+    if not gone: gone = call("GET", ("tooling/" if tooling else "") + f"sobjects/{obj}/{id}")[0] == 404
+    def drop(j):
+        j["records"] = [r for r in j["records"] if r != [obj, id]]
+        j["flows"] = {n: left for n, ids in j["flows"].items() if (left := [i for i in ids if i != id])}
+    if gone: journal(drop)
+    return gone
 def say(label, value): LOG.append({"label": label, "value": value}); print(label, "=>", value, flush=True)
 def save(name): (HERE / "results" / f"{name}.json").write_text(json.dumps(LOG, indent=1) + "\n")
 def activate(names, on=True):
@@ -31,8 +56,29 @@ def activate(names, on=True):
         v = defs[n]["LatestVersion"]["VersionNumber"] if on else 0
         c, o = call("PATCH", f"tooling/sobjects/FlowDefinition/{defs[n]['Id']}", {"Metadata": {"activeVersionNumber": v}}); return n, c, None if c == 204 else o
     r = [one(n) for n in names]; say("activate" if on else "deactivate", r); return all(c == 204 for _, c, _ in r)
+def versions(names): return {f["Id"]: f["Definition"]["DeveloperName"] for f in soql("SELECT Id,Definition.DeveloperName FROM Flow WHERE Definition.DeveloperName IN (" + ",".join(f"'{n}'" for n in names) + ")", True)}
+def put(name, flows):
+    """Deploys and journals the new versions. A flow of the same name that the probes didn't create stays untouched."""
+    before, ours = versions(flows), journal()["flows"]
+    if strange := sorted({n for i, n in before.items() if i not in ours.get(n, [])}): raise SystemExit("not created by these probes: " + ", ".join(strange))
+    try: return deploy(name, flows)
+    finally:
+        made = {i: n for i, n in versions(flows).items() if i not in before}
+        def add(j):
+            for i, n in made.items(): j["flows"].setdefault(n, []).append(i)
+        journal(add)
+@contextmanager
+def self_flow(version=None):
+    """Runs P65_Obs5_SelfUpdate in the given or latest version, then puts back the version that was active, if any."""
+    d = soql("SELECT Id,ActiveVersion.VersionNumber,LatestVersion.VersionNumber FROM FlowDefinition WHERE DeveloperName='P65_Obs5_SelfUpdate'", True)[0]
+    was = d["ActiveVersion"]["VersionNumber"] if d["ActiveVersion"] else 0
+    switch = lambda n: call("PATCH", f"tooling/sobjects/FlowDefinition/{d['Id']}", {"Metadata": {"activeVersionNumber": n}})[0]
+    try: say("self flow on", switch(version or d["LatestVersion"]["VersionNumber"])); yield
+    finally:
+        say(f"self flow back to version {was}", code := switch(was))
+        if code != 204: raise SystemExit(f"P65_Obs5_SelfUpdate is not back on version {was}: restore it by hand")
 def up(name, flows):
-    r = deploy(name, flows); say("deploy " + name, r)
+    r = put(name, flows); say("deploy " + name, r)
     if r["status"] != "Succeeded": save(name); raise SystemExit(1)
     return activate(list(flows))
 CUR = "myVariable_current."
@@ -84,12 +130,18 @@ def values():
             j = new(Name=n, NextStep="start"); say(n, get(j, "NextStep", "Description") if isinstance(j, str) else j)
         say("onCreateOnly edited into criteria", (k := new(Name="P74 none", NextStep="start"), edit(k, Name="P74X stale later"), get(k, "NextStep", "Description")))
     finally: activate(list(flows), False); save("values")
-def clean_flows():
-    for f in soql("SELECT Id,Definition.DeveloperName,Status FROM Flow WHERE Definition.DeveloperName LIKE 'P74%'", True): print(f["Definition"]["DeveloperName"], remove('Flow', f['Id'], True))
+def off():
+    """Deactivates the journaled processes, such as those timed-start leaves active."""
+    if not (names := list(journal()["flows"])): return True
+    return activate(names, False)
 def clean():
-    clean_flows()
-    for o, w in (("Opportunity", "Name LIKE 'P74%'"), ("Contact", "LastName LIKE 'P74%'"), ("Account", "Name LIKE 'P74%'")):
-        for r in soql(f"SELECT Id,Name FROM {o} WHERE {w}"): print(r["Name"], remove(o, r['Id']))
+    """Records first: their waiting actions would keep the flow versions from being deleted."""
+    left = [[o, i] for o, i in reversed(journal()["records"]) if not remove(o, i)]
+    if left: raise SystemExit(f"not deleted, so the flows stay too: {left}")
+    if not off(): raise SystemExit("some processes are still active")
+    left = [(n, i) for n, ids in journal()["flows"].items() for i in ids if not remove("Flow", i, True)]
+    if left: raise SystemExit(f"not deleted: {left}")
+    print("everything in the journal is deleted")
 def blanks():
     """One comparison per record: "P74V a" runs only test a, so a fault names its test."""
     C = CUR
@@ -126,7 +178,6 @@ def timed(label, prefix, trigger, events, pmet, obj="Opportunity"):
         parts.append(decision("myPostWaitDecision_" + e, [rule("myPostWaitRule_" + e, [cond(CUR + field, "IsNull", False)], e + "_SA1")]) if field else decision("myPostWaitDecision_" + e, [rule("myPostWaitRule_" + e, [cond(CUR + "Id", "IsNull", False)], e + "_SA1")]))
     return process(label, "Opportunity", trigger, "myVariable_waitStartTimeAssignment", parts)
 iso = lambda **k: (datetime.now(timezone.utc) + timedelta(**k)).strftime("%Y-%m-%dT%H:%M:%SZ")
-STATE = HERE.parent.parent.parent / ".superpowers/plan-74/p74-timed.json"
 def queue(): return sorted((r["InterviewLabel"], r["InterviewStatus"], r["CurrentElement"], r["CreatedDate"]) for r in soql("SELECT InterviewLabel,InterviewStatus,CurrentElement,CreatedDate FROM FlowInterview WHERE InterviewLabel LIKE 'P74%'"))
 def timed_start():
     E1 = [(0, "Hours", "P70When__c", "Opportunity")]
@@ -149,23 +200,22 @@ def launch(name, next=None):
         f"<inputParameters><name>SObject</name><value>{val('@myVariable_current')}</value></inputParameters></actionCalls>")
 def last():
     """Launched processes, repeats after an after-save flow's update, and two date cases."""
-    for f in soql("SELECT Id,Definition.DeveloperName FROM Flow WHERE Definition.DeveloperName IN ('P74_Off','P74_Blanks','P74_Now','P74_Once')", True): say("removed " + f["Definition"]["DeveloperName"], remove("Flow", f["Id"], True))
+    for n in ("P74_Off", "P74_Blanks", "P74_Now", "P74_Once"):
+        for i in journal()["flows"].get(n, []): say("removed " + n, remove("Flow", i, True))
     inv = process("P74 Inv", "Opportunity", "onAllChanges", "myDecision", [decision("myDecision", [rule("myRule_1", [cond("SObject.Name", "Contains", "fault")], "bad")], "note", 0.0), create("bad", "Contact", {"FirstName": "P74"}), update("note", "Opportunity", {"Description": "launched"}, ref="@SObject.Id"),
       var("SObject", "SObject", True, True, obj="Opportunity"), var("SObjectId", "String", True, True)], ptype="InvocableProcess")
     for v in ("myVariable_current", "myVariable_old"): inv = re.sub(f"<variables><name>{v}<.*?</variables>", "", inv)
     inv = re.sub("<processMetadataValues><name>(ObjectVariable|OldObjectVariable|TriggerType)<.*?</processMetadataValues>", "", inv)
     saw = formula("f_saw", "{!myVariable_current.Description} &amp; &quot;s&quot;", "String")
-    r = deploy("inv", {"P74_Inv": inv}); say("deploy inv", r); assert r["status"] == "Succeeded"; activate(["P74_Inv"])
+    r = put("inv", {"P74_Inv": inv}); say("deploy inv", r); assert r["status"] == "Succeeded"; activate(["P74_Inv"])
     call_ = process("P74 Call", "Opportunity", "onCreateOnly", "myDecision", [decision("myDecision", [rule("myRule_1", [NAMEIS("P74I")], "myRule_1_A1")], None, 0.0), launch("myRule_1_A1", "myRule_1_A2"), update("myRule_1_A2", "Opportunity", {"NextStep": "then"})])
     up("last", {"P74_Call": call_, "P74_Rec": simple("P74 Rec", "P74R", {"Description": "@f_saw"}, [saw], conds=[cond(CUR + "P65Count__c", "GreaterThan", 0)], recursive=True)}); activate(["P74_Met"])
     for n in ("P74I ok", "P74I fault"): i = new(Name=n); say(n, get(i, "Description", "NextStep") if isinstance(i, str) else i)
     a = new(Name="P74T cleared then set", P70When__c=iso(minutes=30), NextStep="-", Description="old"); say("clear, set", (edit(a, P70When__c=None), edit(a, P70When__c=iso(minutes=2))))
     b = new(Name="P74T moved after it ran", P70When__c=iso(hours=-1), NextStep="-", Description="old")
-    self_ = [d for d in soql("SELECT Id,DeveloperName,LatestVersion.VersionNumber,ActiveVersionId FROM FlowDefinition WHERE DeveloperName='P65_Obs5_SelfUpdate'", True)][0]
-    path = f"tooling/sobjects/FlowDefinition/{self_['Id']}"
-    say("self flow on", call("PATCH", path, {"Metadata": {"activeVersionNumber": self_["LatestVersion"]["VersionNumber"]}})[0])
-    try: i = new(Name="P74R one", P65Count__c=0); say("repeat after an after-save flow's update", get(i, "Description", "P65Count__c") if isinstance(i, str) else i)
-    finally: say("self flow off", call("PATCH", path, {"Metadata": {"activeVersionNumber": 0}})[0]); activate(["P74_Call", "P74_Rec"], False)
+    try:
+        with self_flow(): i = new(Name="P74R one", P65Count__c=0); say("repeat after an after-save flow's update", get(i, "Description", "P65Count__c") if isinstance(i, str) else i)
+    finally: activate(["P74_Call", "P74_Rec"], False)
     for _ in range(12):
         if (x := get(b, "NextStep")["NextStep"]) != "-": break
         time.sleep(8)
@@ -175,14 +225,14 @@ def again():
     """A repeat-enabled process and an after-save flow's own update; and the overdue cleared-then-set record."""
     for r in soql("SELECT Id,Name,NextStep,P70When__c,LastModifiedDate FROM Opportunity WHERE Name='P74T cleared then set'"): say("cleared then set, later", {k: r[k] for k in ("NextStep", "P70When__c", "LastModifiedDate")})
     say("queue", queue()); say("time", iso())
-    d = soql("SELECT Id,LatestVersion.VersionNumber FROM FlowDefinition WHERE DeveloperName='P65_Obs5_SelfUpdate'", True)[0]; path = f"tooling/sobjects/FlowDefinition/{d['Id']}"
     start = soql("SELECT Metadata FROM Flow WHERE Definition.DeveloperName='P65_Obs5_SelfUpdate' ORDER BY VersionNumber DESC LIMIT 1", True)[0]["Metadata"]["start"]; say("self flow start", {k: start.get(k) for k in ("filters", "filterLogic", "recordTriggerType")})
     saw = formula("f_saw", "{!myVariable_current.Description} &amp; &quot;s&quot;", "String")
     for rec in (True, False):
         x = simple("P74 Rec", "P65", {"Description": "@f_saw"}, [saw], conds=[cond(CUR + "P65Count__c", "GreaterThan", 0)], recursive=rec); up(f"again_{rec}", {"P74_Rec": x})
-        call("PATCH", path, {"Metadata": {"activeVersionNumber": 1}})
-        try: i = new(Name=f"P65 Obs5 P74 {rec}", P65Count__c=0, P65Note__c="self"); say(f"repeat {rec}", get(i, "Description", "P65Count__c") if isinstance(i, str) else i); remove("Opportunity", i)
-        finally: say("self flow off", call("PATCH", path, {"Metadata": {"activeVersionNumber": 0}})[0]); activate(["P74_Rec"], False)
+        try:
+            with self_flow(1): i = new(Name=f"P65 Obs5 P74 {rec}", P65Count__c=0, P65Note__c="self"); say(f"repeat {rec}", get(i, "Description", "P65Count__c") if isinstance(i, str) else i)
+            if isinstance(i, str): say("removed the record", remove("Opportunity", i))
+        finally: activate(["P74_Rec"], False)
     save("again")
 def related():
     """Fields of a related record: a condition, a value, a formula, the prior record's lookup, a parent changed mid-run."""
@@ -220,4 +270,4 @@ def nulls():
             for k, out in ex.map(one, tests): say("N " + k, out)
         say("N clear", show(new(Name="P74N clear", Description="start")))
     finally: activate(list(flows), False); save("nulls")
-if __name__ == "__main__": globals()[sys.argv[1].replace("-", "_")]()
+if __name__ == "__main__": ready(); globals()[sys.argv[1].replace("-", "_")]()
