@@ -23,6 +23,7 @@ import {
 import { deployZip, packageXml, type Members } from "./metadata-zip.ts";
 import { flowBeforeSave } from "./candidate-before-save-steps.ts";
 import { flowAfterSave } from "./candidate-after-save-steps.ts";
+import { flowCustomError } from "./candidate-custom-error-steps.ts";
 import { flowScheduledPath } from "./candidate-scheduled-steps.ts";
 import { flowFailureLog, flowSubflowEmail } from "./candidate-subflow-steps.ts";
 import { flowRunAutolaunched } from "./candidate-flow-run-steps.ts";
@@ -36,6 +37,7 @@ export const flowSteps = [
   "flows/run-autolaunched",
   "flows/before-save",
   "flows/after-save",
+  "flows/custom-error",
   "flows/scheduled-path",
   "flows/subflow-email",
   "flows/failure-log",
@@ -348,6 +350,7 @@ export async function flowFlows(c: GateContext, o: Options) {
   await flowRunAutolaunched(c, o);
   await flowBeforeSave(c, o);
   await flowAfterSave(c, o);
+  await flowCustomError(c, o);
   await flowScheduledPath(c, o);
   await flowSubflowEmail(c, o);
   await flowFailureLog(c, o);
