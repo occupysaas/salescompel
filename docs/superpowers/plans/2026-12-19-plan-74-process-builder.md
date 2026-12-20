@@ -50,7 +50,7 @@ Done by the controller (`sf` for the org); no subagent.
 - Modify: `compat/fixtures/plan-74/scripts/probe.py`, `compat/fixtures/plan-74/results/`
 
 - [ ] **Step 1:** Record O1–O10, S1–S10, decisions D74-01..06 and the design's gaps as G74-01…
-- [ ] **Step 2:** Observe (for Task 10) in the trial org a condition, a field value and a formula that read `Account.Name` from a Contact: with an account, and with a blank `AccountId`. Record as R1–R3. Delete the probe processes and records, and check that none remain.
+- [ ] **Step 2:** Observe (for Task 10) in the trial org a condition, a field value and a formula that read a field of an Opportunity's account: a parent changed during the run, a blank `AccountId`, and the prior record's lookup. Record as R1–R3. Delete the probe processes and records, and check that none remain.
 - [ ] **Step 3:** Write the OpenSpec change, one requirement per design goal, with scenarios named after the tests below.
 - [ ] **Step 4:** Commit `docs(plan-74): compatibility record and OpenSpec change`.
 
@@ -327,10 +327,10 @@ A third of the surveyed processes that could otherwise run (92 of 279) read one,
   func (a *Automation) RelatedRecord(ctx context.Context, object, id string) (map[string]any, error) // system access, no governor count; nil when missing or deleted
   ```
 - Only in `Workflow` and `InvocableProcess`, only to read, at most 5 lookups, each with one target object. Anything else keeps its refusal. Ordinary flows don't change (G67-08).
-- Values are read when first used and kept for the rest of the run, like the record itself (O4). One batch reads each related record once. The prior record's lookups follow its old ids.
-- A blank lookup gives what Task 1's R1–R3 show.
+- The lookup ids come from the run's copy of the record (O4), but the related record is read again for each element that uses it, so a later action sees an earlier action's change to it (R1). One element reads each related record once per batch. The prior record's lookups follow its old ids (R3).
+- A blank lookup gives null everywhere (R2).
 
-- [ ] **Step 1: Write the failing tests:** `TestRelatedFieldCompiles` (a condition, a value, a merge field, a formula, two hops), `TestRelatedFieldRefusals` (a write, an unknown relationship, a lookup with several targets, 6 hops, an ordinary flow), `TestRelatedFieldReads`, `TestRelatedFieldBlank` (R1–R3), `TestRelatedFieldOfPrior`, `TestRelatedFieldInScheduledPath`, `TestRelatedFieldBatch` (200 rows with one parent read it once).
+- [ ] **Step 1: Write the failing tests:** `TestRelatedFieldCompiles` (a condition, a value, a merge field, a formula, two hops), `TestRelatedFieldRefusals` (a write, an unknown relationship, a lookup with several targets, 6 hops, an ordinary flow), `TestRelatedFieldReads` (R1: a parent changed during the run), `TestRelatedFieldBlank` (R2), `TestRelatedFieldOfPrior` (R3), `TestRelatedFieldInScheduledPath`, `TestRelatedFieldBatch` (200 rows with one parent read it once).
 - [ ] **Step 2:** `go test ./internal/flow/... -run RelatedField -count=1` fails.
 - [ ] **Step 3:** Implement. Declare formula paths as `declareFormulaCallRefs` does.
 - [ ] **Step 4:** Those pass, and so does `go test ./internal/flow/... -count=1`. Repeat Task 3's measurement and update the counts.

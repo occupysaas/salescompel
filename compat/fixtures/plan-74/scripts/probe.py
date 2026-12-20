@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan 74 runtime probes. Usage: probe.py rerun|values|timed-start|timed-check|off|clean.
+"""Plan 74 runtime probes. Usage: probe.py rerun|values|related|timed-start|timed-check|off|clean.
 Each group deploys its processes, activates them, makes its calls and deactivates
 them (timed-start leaves them active for timed-check). Records are named P74..."""
 import json, re, sys, time, urllib.parse
@@ -184,4 +184,21 @@ def again():
         try: i = new(Name=f"P65 Obs5 P74 {rec}", P65Count__c=0, P65Note__c="self"); say(f"repeat {rec}", get(i, "Description", "P65Count__c") if isinstance(i, str) else i); remove("Opportunity", i)
         finally: say("self flow off", call("PATCH", path, {"Metadata": {"activeVersionNumber": 0}})[0]); activate(["P74_Rec"], False)
     save("again")
+def related():
+    """Fields of a related record: a condition, a value, a formula, the prior record's lookup, a parent changed mid-run."""
+    A = "@" + CUR + "Account.Description"
+    parts = [decision("myDecision", [rule("myRule_1", [NAMEIS("P74R"), cond(CUR + "Account.Description", "StartsWith", "pa")], "parent")], "gate2", 0.0),
+      update("parent", "Account", {"Description": "changed"}, "own", "@" + CUR + "AccountId"), update("own", "Opportunity", {"NextStep": A, "Description": "@f_acc"}),
+      decision("gate2", [rule("myRule_2", [NAMEIS("P74R blank")], "blank")], "gate3", 1.0), update("blank", "Opportunity", {"NextStep": A, "Description": "@f_acc"}),
+      decision("gate3", [rule("myRule_3", [NAMEIS("P74R old"), cond("myVariable_old.Account.Description", "EqualTo", "first")], "old")], None, 2.0), update("old", "Opportunity", {"NextStep": "@myVariable_old.Account.Description"}),
+      formula("f_acc", "&quot;[&quot; &amp; {!myVariable_current.Account.Description} &amp; &quot;]&quot;", "String")]
+    flows = {"P74_Related": process("P74 Related", "Opportunity", "onAllChanges", "myDecision", parts)}
+    up("related", flows)
+    account = lambda n, d: call("POST", "sobjects/Account", {"Name": n, "Description": d})[1]["id"]
+    show = lambda i: get(i, "NextStep", "Description") if isinstance(i, str) else i
+    try:
+        a = account("P74 parent", "parent text"); i = new(Name="P74R set", AccountId=a); say("R1 set parent, changed mid-run", (show(i), call("GET", f"sobjects/Account/{a}?fields=Description")[1]["Description"]))
+        say("R2 blank parent, fields had values", show(new(Name="P74R blank", NextStep="start", Description="start")))
+        b, c = account("P74 first", "first"), account("P74 second", "second"); j = new(Name="P74 none", AccountId=b); say("R3 old parent", (edit(j, Name="P74R old", AccountId=c), show(j)))
+    finally: activate(list(flows), False); save("related")
 if __name__ == "__main__": globals()[sys.argv[1].replace("-", "_")]()
