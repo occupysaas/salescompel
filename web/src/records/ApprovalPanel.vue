@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import ErrorText from '../app/ErrorText.vue';
+import { reactive, ref, watch, onBeforeUnmount } from 'vue';
+import { t, i18n } from '../i18n';
+import AppModal from '../app/AppModal.vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { ApprovalState, type ApprovalAction } from './approval-state.ts';
+const props = defineProps<{ object: string; id: string; state?: ApprovalState }>();
+const emit = defineEmits<{ changed: [] }>();
+const state = props.state ?? reactive(new ApprovalState());
+watch(() => [props.object, props.id], () => { if (!props.state) void state.open(props.object, props.id); }, { immediate: true });
+onBeforeUnmount(() => state.cancel());
+// The modal exists only while open, so a closed panel adds no dialog.
+const open = ref(false);
+const action = ref<ApprovalAction>('Submit');
+const comments = ref('');
+const titles: Record<ApprovalAction, string> = { Submit: 'approval.submit', Approve: 'approval.approve', Reject: 'approval.reject', Removed: 'approval.recall' };
+const statuses: Record<string, string> = { Started: 'approval.status.Started', Pending: 'approval.status.Pending', Approved: 'approval.status.Approved',
+  Rejected: 'approval.status.Rejected', Removed: 'approval.status.Removed', Reassigned: 'approval.status.Reassigned', NoResponse: 'approval.status.NoResponse' };
+const statusLabel = (s: string) => statuses[s] ? t(statuses[s]) : s;
+const locale = () => String(i18n.global.locale.value).replace('_', '-');
+const date = (v: string) => { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(d) : ''; };
+function start(kind: ApprovalAction) {
+  action.value = kind; comments.value = ''; state.actionError = '';
+  open.value = true;
+}
+// The modal stays open on a refusal, with the error inside it.
+async function confirm() {
+  if (await state.act(action.value, comments.value)) { open.value = false; emit('changed'); }
+}
+</script>
+<template>
+  <section class="p-panel" data-panel="approvals">
+    <div class="p-title"><h3>{{ t('approval.heading') }}</h3>
+      <button v-if="state.canSubmit" type="button" data-approval="Submit" @click="start('Submit')">{{ t('approval.submit') }}</button>
+      <button v-if="state.workitem" type="button" data-approval="Approve" @click="start('Approve')">{{ t('approval.approve') }}</button>
+      <button v-if="state.workitem" type="button" data-approval="Reject" @click="start('Reject')">{{ t('approval.reject') }}</button>
+      <button v-if="state.recallItem" type="button" data-approval="Removed" @click="start('Removed')">{{ t('approval.recall') }}</button>
+    </div>
+    <div :aria-busy="state.loading">
+      <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
+        <button :disabled="state.loading" @click="state.open(object, id)">{{ t('app.retry') }}</button></p>
+      <LoadingSpinner v-if="state.loading" />
+      <div v-else-if="state.steps.length" class="p-table-wrap"><table>
+        <caption>{{ t('approval.heading') }}</caption>
+        <thead><tr><th scope="col">{{ t('approval.step') }}</th><th scope="col">{{ t('approval.actor') }}</th><th scope="col">{{ t('approval.date') }}</th><th scope="col">{{ t('approval.comments') }}</th></tr></thead>
+        <tbody><tr v-for="step in state.steps" :key="step.key">
+          <td>{{ statusLabel(step.status) }}</td><td><bdi>{{ step.actor }}</bdi></td><td>{{ date(step.date) }}</td><td><bdi>{{ step.comments }}</bdi></td>
+        </tr></tbody>
+      </table></div>
+      <p v-else-if="!state.error" role="status">{{ t('approval.empty') }}</p>
+    </div>
+    <AppModal v-if="open" open-on-mount :title="t(titles[action])" :busy="state.busy" initial-focus="#approval-comments" @close="open = false">
+      <label for="approval-comments">{{ t('approval.comments') }}</label>
+      <textarea id="approval-comments" v-model="comments" rows="4" maxlength="4000" dir="auto"></textarea>
+      <p v-if="state.actionError" class="p-error" role="alert"><ErrorText :code="state.actionError" /></p>
+      <template #footer>
+        <button type="button" :disabled="state.busy" @click="open = false">{{ t('action.cancel') }}</button>
+        <button type="button" :class="action === 'Reject' || action === 'Removed' ? 'p-danger' : 'p-primary'" :disabled="state.busy" @click="confirm">{{ t(titles[action]) }}</button>
+      </template>
+    </AppModal>
+  </section>
+</template>

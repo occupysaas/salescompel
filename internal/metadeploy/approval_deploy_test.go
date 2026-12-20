@@ -82,7 +82,6 @@ func TestDeployApprovalProcess(t *testing.T) {
 	// Refusals.
 	for name, c := range map[string]struct{ file, want string }{
 		"missing action":          {strings.Replace(file, "P75_Set", "P75_Nope", 1), "no WorkflowFieldUpdate named Account.P75_Nope"},
-		"unknown user":            {approvalFile(true, `<approver><name>nobody@example.invalid</name><type>user</type></approver>`, ""), "no user named nobody@example.invalid"},
 		"no label":                {strings.Replace(file, "<label>Discount</label>", "", 1), "Required field is missing: label"},
 		"reject first":            {strings.Replace(file, "<name>One</name>", "<name>One</name><rejectBehavior><type>RejectRequest</type></rejectBehavior>", 1), "rejectBehavior is not allowed on the first step"},
 		"both criteria":           {approvalFile(true, userStep, `<entryCriteria><formula>TRUE</formula><criteriaItems><field>Account.Name</field><operation>equals</operation><value>x</value></criteriaItems></entryCriteria>`), "not both"},
@@ -93,6 +92,13 @@ func TestDeployApprovalProcess(t *testing.T) {
 		if r.Success || !strings.Contains(problemsOf(r), c.want) {
 			t.Fatalf("%s: %v %s", name, r.Success, problemsOf(r))
 		}
+	}
+
+	// A user the org lacks: stored inactive, as a load deploys before users.
+	missing := strings.Replace(approvalFile(true, `<approver><name>nobody@example.invalid</name><type>user</type></approver>`, ""), "Discount", "Later", 1)
+	r = f.deployApproval(map[string]string{"approvalProcesses/Account.Later.approvalProcess": missing})
+	if !r.Success || f.approvalState("Later") != "Inactive/Admin" || !strings.Contains(problemsOf(r), "approval-users-missing") {
+		t.Fatalf("missing user: %v %s %s", r.Success, problemsOf(r), f.approvalState("Later"))
 	}
 
 	// A queue approver deploys, with a warning, and the process stays inactive.

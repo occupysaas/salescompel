@@ -863,6 +863,69 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/process/approvals:
+    get:
+      operationId: candidateProcessApprovalsList
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "The active approval processes, by object (Plan 75)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessApprovalsList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateProcessApprovalsRequest
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "Submits, approves, rejects or recalls approval requests. Each request succeeds or fails on its own (Plan 75)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessApprovalsRequest"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcessApprovalResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/limits:
     get:
       operationId: candidateLimits
@@ -17826,9 +17889,12 @@ components:
         - parameterizedSearch
         - composite
         - actions
+        - process
       properties:
         actions:
           const: /services/data/v65.0/actions
+        process:
+          const: /services/data/v65.0/process
         sobjects:
           const: /services/data/v65.0/sobjects
         search:
@@ -23744,6 +23810,70 @@ components:
           type: [string, 'null']
         RelationAddress:
           type: [string, 'null']
+    ProcessApprovalsList:
+      type: object
+      additionalProperties: false
+      required: [approvals]
+      properties:
+        approvals:
+          type: object
+          properties: {}
+          additionalProperties: false
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [description, id, name, object, sortOrder]
+                properties:
+                  description: {type: [string, "null"]}
+                  id: {type: string, pattern: "^04a[0-9A-Za-z]{15}$"}
+                  name: {type: string}
+                  object: {type: string}
+                  sortOrder: {type: integer}
+    ProcessApprovalsRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [actionType, contextId]
+            properties:
+              actionType: {enum: [Submit, Approve, Reject, Removed]}
+              contextId: {type: string}
+              contextActorId: {type: string}
+              comments: {type: string}
+              nextApproverIds: {type: array, items: {type: string}}
+              processDefinitionNameOrId: {type: string}
+              skipEntryCriteria: {type: [boolean, string]}
+    ProcessApprovalResult:
+      type: object
+      additionalProperties: false
+      required: [actorIds, entityId, errors, instanceId, instanceStatus, newWorkitemIds, success]
+      properties:
+        actorIds: {type: [array, "null"], items: {type: string}}
+        entityId: {type: [string, "null"]}
+        errors:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, message, fields]
+            properties:
+              statusCode: {type: string}
+              message: {type: string}
+              fields: {type: array, items: {type: string}}
+        instanceId: {type: [string, "null"]}
+        instanceStatus: {enum: [Pending, Approved, Rejected, Removed, null]}
+        newWorkitemIds: {type: array, items: {type: string}}
+        success: {type: boolean}
     ActionsIndex:
       type: object
       additionalProperties: false

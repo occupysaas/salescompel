@@ -230,6 +230,38 @@ The metadata holds an active Lead assignment rule whose entry names an email tem
 
 **To remove it:** Tell the new owners another way, or remove the template from the entry.
 
+## approval-users-missing
+
+The metadata holds an active approval process that SalesCompel can run, but it names users, roles or groups (as approvers or allowed submitters) that the target doesn't have yet.
+
+**After a load:** The process is stored inactive, because the load creates users after the metadata. Records can't be submitted to it until it is active. This is a warning.
+
+**To remove it:** After the users are loaded, deploy the process again: a process with the same steps is then stored active.
+
+## approval-action-not-run
+
+The metadata holds an approval process with an action SalesCompel stores but doesn't run, such as an email alert or an outbound message. The message on the process names it.
+
+**After a load:** The process runs and its field updates and tasks run. The named actions don't. This is a warning.
+
+**To remove it:** Replace the named actions another way, or remove them from the process. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)).
+
+## approval-approver-unsupported
+
+The metadata holds an approval process with a step whose approvers include a queue or the user hierarchy field (`userHierarchyField`), which SalesCompel can't assign.
+
+**After a load:** A step that still has a user, a user lookup field or a chosen approver runs with those. A step with none makes the process inactive, and the dry run reports `automation-inactive` for it. This is a warning.
+
+**To remove it:** Name users or a user lookup field instead of the queue or hierarchy field.
+
+## approval-submitter-unsupported
+
+The metadata holds an approval process that allows a kind of submitter SalesCompel matches to nobody, such as portal or partner users.
+
+**After a load:** Those people can't submit records. The process runs for its other submitters. This is a warning.
+
+**To remove it:** Nothing is needed unless those users submit records; SalesCompel has no portal users.
+
 ## validation-rule-unsupported
 
 The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Profile` or a field that does not exist.

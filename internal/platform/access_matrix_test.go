@@ -100,6 +100,11 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// the rows are limited to records they can read.
 					want = [4]bool{true}
 				}
+				if sub.api && !sub.admin && metadata.IsApprovalObject(obj.Name) {
+					// Plan 75: API users read approval history, filtered by the
+					// target record; work items are reassigned by update.
+					want = [4]bool{true, false, metadata.IsApprovalWorkitem(obj.Name), false}
+				}
 				if obj.Name == "OpportunityHistory" {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.
 					want = [4]bool{sub.admin || sub.objects["Opportunity"][0]}

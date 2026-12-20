@@ -57,6 +57,10 @@ import {
   plan73Sources,
 } from "./candidate-openapi-inventory-plan73.ts";
 import {
+  plan75Expected,
+  plan75Sources,
+} from "./candidate-openapi-inventory-plan75.ts";
+import {
   plan45Expected,
   plan45Sources,
 } from "./candidate-openapi-inventory-plan45.ts";
@@ -86,6 +90,7 @@ const expected = [
   ...plan71Expected,
   ...plan76Expected,
   ...plan73Expected,
+  ...plan75Expected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
     "post",
@@ -244,7 +249,8 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan71Sources[path]);
       continue;
     }
-    const setupSource = plan73Sources[path] ?? plan76Sources[path];
+    const setupSource =
+      plan73Sources[path] ?? plan76Sources[path] ?? plan75Sources[path];
     if (setupSource) {
       assert.equal(d.paths[path][method]["x-source"], setupSource);
       continue;
@@ -457,6 +463,7 @@ test("candidateContractShapes", async () => {
       openapi: "/services/data/v65.0/openapi.yaml",
       actions: "/services/data/v65.0/actions",
       composite: "/services/data/v65.0/composite",
+      process: "/services/data/v65.0/process",
     }),
     true,
   );

@@ -53,13 +53,15 @@ func approvalProcess(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 	if err == nil && stored.WasActive && stored.Shape != p.Shape() {
 		return failure(c, "The steps of an approval process that has been active can't be added, deleted or reordered, and their reject or skip behavior can't change.")
 	}
+	// Applied when it runs as declared; stored when it was forced inactive.
 	active := p.Active
-	ms := info(c)
+	ms := []mdapi.DeployMessage{message(c)}
 	for _, r := range reasons {
 		ms = append(ms, warning(c, fmt.Sprintf("Approval process %s: %s (%s).", p.Name, r.Message, r.Code)))
 		active = active && !r.Blocking
 	}
 	if p.Active && !active {
+		ms[0] = info(c)[0]
 		ms = append(ms, warning(c, fmt.Sprintf("Approval process %s was stored inactive.", p.Name)))
 	}
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
@@ -92,7 +94,8 @@ func (s *Snapshot) approvalActions(ctx context.Context, object string) (workflow
 
 // CheckApproval lists the parts of p SalesCompel stores without running and
 // returns the first refusal: an unknown object, a criterion or formula that
-// can't be read, an action, user, role or group that doesn't exist.
+// can't be read, an action that doesn't exist. A user, role or group the
+// org lacks is a blocking reason: the process is stored inactive.
 func CheckApproval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, p approval.Process, actions workflow.Set) ([]ApprovalReason, string, error) {
 	o, err := snap.Object(p.Object)
 	if err != nil || metadata.IsSetupObject(o.Name) {
@@ -156,7 +159,8 @@ func CheckApproval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, p ap
 			return nil, "", err
 		}
 		if !ok {
-			return nil, fmt.Sprintf("In field: allowedSubmitters - no %s named %s found", sub.Type, sub.Submitter), nil
+			// A load deploys metadata before it creates users: stored inactive.
+			note("approval-users-missing", fmt.Sprintf("no %s named %s for allowedSubmitters", sub.Type, sub.Submitter), true)
 		}
 	}
 	for _, st := range p.Steps {
@@ -172,7 +176,7 @@ func CheckApproval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, p ap
 					return nil, "", err
 				}
 				if !ok {
-					return nil, fmt.Sprintf("In field: approver - no user named %s found", ap.Name), nil
+					note("approval-users-missing", fmt.Sprintf("step %s: no user named %s", st.Name, ap.Name), true)
 				}
 				runs++
 			case "relatedUserField":
