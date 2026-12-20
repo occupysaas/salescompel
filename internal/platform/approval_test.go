@@ -298,3 +298,32 @@ func TestApprovalRecallReassignReject(t *testing.T) {
 		t.Fatalf("named and skipped: %v", res)
 	}
 }
+
+// Security safeguards: a parent's delete can't take a locked child, and the
+// submitter can't choose themselves as the approver.
+func TestApprovalCascadeLockAndChosenApprover(t *testing.T) {
+	f := newWriteFixture(t)
+	rep, boss := f.newUser("p75c-rep", "Standard User"), f.newUser("p75c-boss", "Standard User")
+	installApproval(t, f.readFixture, "Opportunity.Chosen", `<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+<active>true</active><allowRecall>false</allowRecall>
+<approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><type>adhoc</type></approver></assignedApprover><label>Pick</label><name>Pick</name></approvalStep>
+<finalApprovalRecordLock>true</finalApprovalRecordLock><finalRejectionRecordLock>false</finalRejectionRecordLock>
+<label>Chosen</label><recordEditability>AdminOnly</recordEditability></ApprovalProcess>`, true)
+	acct := rep.created("Account", `{"Name":"P75 cascade"}`)
+	opp := rep.created("Opportunity", `{"Name":"P75 opp","StageName":"Prospecting","CloseDate":"2031-01-01","AccountId":"`+acct+`"}`)
+	if got := approvalError(approve(t, rep, `{"actionType":"Submit","contextId":"`+opp+`","nextApproverIds":["`+rep.user+`"]}`)); got != "INVALID_OPERATION" {
+		t.Fatalf("submitter chooses themselves: %s", got)
+	}
+	if res := approve(t, rep, `{"actionType":"Submit","contextId":"`+opp+`","nextApproverIds":["`+boss.user+`"]}`); res["success"] != true || fmt.Sprint(res["actorIds"]) != "["+boss.user+"]" {
+		t.Fatalf("submit with a chosen approver: %v", res)
+	}
+	if code, body := rep.do("DELETE", "sobjects/Account/"+acct, "", false); code != 400 || !strings.Contains(fmt.Sprint(body), "ENTITY_IS_LOCKED") {
+		t.Fatalf("delete the parent of a locked record: %d %v", code, body)
+	}
+	if got := rep.one("SELECT Id FROM Opportunity WHERE Id = '"+opp+"'", "Id"); got != opp {
+		t.Fatalf("locked child gone: %q", got)
+	}
+	if code, body := f.do("DELETE", "sobjects/Account/"+acct, "", false); code != 204 {
+		t.Fatalf("admin deletes the parent: %d %v", code, body)
+	}
+}

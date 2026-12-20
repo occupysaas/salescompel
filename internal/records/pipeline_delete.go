@@ -90,6 +90,9 @@ func (s *deleteState) deleteRows(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err = checkCascadeLocks(ctx, db, p, nid, set); err != nil {
+		return err
+	}
 	s.checked = true
 	s.fx, err = prepareCascade(ctx, db, p, o.Name, nid, set, s.rd)
 	if err != nil {

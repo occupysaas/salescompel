@@ -49,3 +49,34 @@ func approvalLockOnUpdate(ctx context.Context, db database, p Principal, o Objec
 	}
 	return checkApprovalLock(ctx, db, p, o, nid)
 }
+
+// checkCascadeLocks refuses a delete whose cascade would take a record that
+// is locked in approval: deleting the parent mustn't get round the lock of a
+// child that can't be deleted itself.
+func checkCascadeLocks(ctx context.Context, db database, p Principal, root string, set binSet) error {
+	var ids []string
+	for name, rows := range set {
+		if metadata.IsSetupObject(name) || p.Perms.Bypass(name, true) {
+			continue
+		}
+		for _, id := range rows {
+			if id != root {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var locked bool
+	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.process_instance_rows i JOIN sc_setup.approval_processes a ON a.tenant_id=i.tenant_id AND a.id=i.process_definition_id
+ WHERE i.tenant_id=$1 AND i.target_object_id=ANY($2) AND i.locked AND NOT (a.record_editability='AdminOrCurrentApprover' AND EXISTS(
+  SELECT FROM sc_setup.process_instance_workitem_rows w WHERE w.tenant_id=i.tenant_id AND w.process_instance_id=i.id AND w.actor_id=$3)))`, p.Tenant, ids, p.User).Scan(&locked)
+	if err != nil {
+		return dbError(err)
+	}
+	if locked {
+		return errEntityLocked
+	}
+	return nil
+}

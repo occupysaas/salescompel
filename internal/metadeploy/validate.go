@@ -25,6 +25,10 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 // A job without an id (Check) records no progress.
 func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails, seen func(Checked)) ([]operation, error) {
 	var ops []operation
+	// Approval processes name fields and workflow actions: they come after
+	// the objects and workflow files of the same deploy (Plan 75).
+	cs = slices.Clone(cs)
+	sort.SliceStable(cs, func(i, j int) bool { return cs[i].Type != "ApprovalProcess" && cs[j].Type == "ApprovalProcess" })
 	err := func() error {
 		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", j.tenant); err != nil {
 			return err

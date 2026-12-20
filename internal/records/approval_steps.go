@@ -247,6 +247,15 @@ func (a *approvalRun) approvers(ctx context.Context, st approval.Step, row map[s
 			if err != nil {
 				return nil, err
 			}
+			// The submitter can't name themselves as the approver they choose
+			// (G75-09, a deliberate safeguard; no org was observed).
+			var self bool
+			if err = a.db().QueryRow(ctx, "SELECT submitted_by_id=$3 FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND id=$2", a.caller.Tenant, a.inst, id).Scan(&self); err != nil {
+				return nil, dbError(err)
+			}
+			if self {
+				return nil, invalid("INVALID_OPERATION", "The submitter can't be the chosen approver of step "+st.Name+".")
+			}
 			add(id)
 		}
 	}
