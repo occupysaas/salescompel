@@ -399,6 +399,7 @@
   "email.noFolder": "Sans dossier",
   "email.templatesError": "Les modèles n’ont pas pu être chargés. Vous pouvez quand même rédiger l’e-mail.",
   "email.templateNote": "Les champs de fusion sont remplis à l’envoi.",
+  "email.templateRecipient": "Tant qu’un modèle est choisi, l’e-mail est toujours envoyé aussi à {address} : le modèle est fusionné pour cet enregistrement.",
   "email.removeTemplate": "Retirer le modèle",
   "email.recordFiles": "Fichiers de cet enregistrement",
   "email.filesError": "Les fichiers de cet enregistrement n’ont pas pu être chargés.",

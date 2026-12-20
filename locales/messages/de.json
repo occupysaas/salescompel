@@ -399,6 +399,7 @@
   "email.noFolder": "Ohne Ordner",
   "email.templatesError": "Die Vorlagen konnten nicht geladen werden. Sie können die E-Mail trotzdem schreiben.",
   "email.templateNote": "Seriendruckfelder werden beim Senden ausgefüllt.",
+  "email.templateRecipient": "Solange eine Vorlage gewählt ist, geht die E-Mail immer auch an {address}: Die Vorlage wird für diesen Datensatz ausgefüllt.",
   "email.removeTemplate": "Vorlage entfernen",
   "email.recordFiles": "Dateien zu diesem Datensatz",
   "email.filesError": "Die Dateien zu diesem Datensatz konnten nicht geladen werden.",

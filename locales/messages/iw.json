@@ -399,6 +399,7 @@
   "email.noFolder": "ללא תיקייה",
   "email.templatesError": "לא ניתן היה לטעון את התבניות. עדיין אפשר לכתוב את ההודעה.",
   "email.templateNote": "שדות המיזוג ימולאו בעת השליחה.",
+  "email.templateRecipient": "כל עוד נבחרה תבנית, הדוא״ל נשלח תמיד גם אל {address}: התבנית ממוזגת עבור רשומה זו.",
   "email.removeTemplate": "הסרת התבנית",
   "email.recordFiles": "קבצים ברשומה זו",
   "email.filesError": "לא ניתן היה לטעון את הקבצים של רשומה זו.",

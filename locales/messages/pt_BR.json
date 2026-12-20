@@ -399,6 +399,7 @@
   "email.noFolder": "Sem pasta",
   "email.templatesError": "Não foi possível carregar os modelos. Você ainda pode escrever o e-mail.",
   "email.templateNote": "Os campos de mesclagem são preenchidos no envio.",
+  "email.templateRecipient": "Enquanto um modelo estiver escolhido, o email sempre vai também para {address}: o modelo é mesclado para este registro.",
   "email.removeTemplate": "Remover modelo",
   "email.recordFiles": "Arquivos deste registro",
   "email.filesError": "Não foi possível carregar os arquivos deste registro.",

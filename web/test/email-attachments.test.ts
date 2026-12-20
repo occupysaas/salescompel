@@ -8,7 +8,8 @@ const id = '003000000000001AAA';
 const contract = { Id: '069000000000001AAA', Title: 'Contract', FileType: 'PDF', FileExtension: 'pdf', ContentSize: 2048, LatestPublishedVersionId: '068000000000001AAA', LastModifiedDate: '2026-01-02T10:00:00.000+0000' };
 const docs = [contract,
   { Id: '069000000000002AAA', Title: 'Call notes', FileType: 'SNOTE', ContentSize: 20, LatestPublishedVersionId: '068000000000002AAA', LastModifiedDate: '2026-01-01T10:00:00.000+0000' },
-  { Id: '069000000000003AAA', Title: 'No version', FileType: 'PDF', ContentSize: 10, LatestPublishedVersionId: null, LastModifiedDate: '2026-01-01T09:00:00.000+0000' }];
+  { Id: '069000000000003AAA', Title: 'No version', FileType: 'PDF', ContentSize: 10, LatestPublishedVersionId: null, LastModifiedDate: '2026-01-01T09:00:00.000+0000' },
+  { Id: '069000000000004AAA', Title: 'Web link', FileType: 'LINK', ContentSize: 0, LatestPublishedVersionId: '068000000000004AAA', LastModifiedDate: '2026-01-01T08:00:00.000+0000' }];
 const uploadedId = '068000000000009AAA';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const flush = async () => { for (let i = 0; i < 8; i++) await settle(); await Vue.nextTick(); };
@@ -119,6 +120,7 @@ test('record files are listed; checking one sends its version id, unchecking rem
   assert.ok(shown.includes('Contract'));
   assert.ok(!shown.includes('Call notes'), 'notes are not offered');
   assert.ok(!shown.includes('No version'), 'a file without a version is not offered');
+  assert.ok(!shown.includes('Web link'), 'a link has no body to attach and is not offered');
   assert.equal(m.boxes().length, 1);
   assert.equal(await m.check(m.boxes()[0]!, true), true);
   assert.ok(text(m.dialog).includes('email.attachments'));

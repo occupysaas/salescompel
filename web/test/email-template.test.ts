@@ -129,3 +129,30 @@ test('a failed template load says so and leaves the subject and body working', a
   assert.equal(input.emailBody, 'Text');
   assert.ok(!('emailTemplateId' in input));
 });
+
+test('a chosen template shows the record address as a fixed addressee, and Send works with To cleared', async t => {
+  const m = await mount(t);
+  const submit = () => m.dialog.find('footer')[0]!.find('button')[1]!;
+  assert.ok(!text(m.dialog).includes('email.templateRecipient'), 'no fixed addressee without a template');
+  await m.type('to', 'colleague@example.com');
+  await m.choose(templates[0]!.Id);
+  const fixed = m.dialog.findAll(el => el.text === 'email.templateRecipient')[0]!;
+  assert.ok(fixed, 'the fixed addressee is shown');
+  assert.ok(String(m.field('to')!.props['aria-describedby']).split(' ').includes(fixed.props.id), 'To is described by it');
+  await m.type('to', '');
+  assert.equal(submit().props.disabled, false, 'the record address alone is enough to send');
+  await m.send();
+  const input = m.posts.find(p => p.path.endsWith('emailSimple'))!.body.inputs[0];
+  assert.equal(input.recipientId, id);
+  assert.equal(input.emailAddresses, '');
+});
+
+test('removing the template removes the fixed addressee, and an empty To blocks Send again', async t => {
+  const m = await mount(t);
+  const submit = () => m.dialog.find('footer')[0]!.find('button')[1]!;
+  await m.choose(templates[0]!.Id);
+  await m.type('to', '');
+  await m.button('email.removeTemplate')!.props.onClick(); await Vue.nextTick();
+  assert.equal(m.dialog.findAll(el => el.text === 'email.templateRecipient').length, 0);
+  assert.equal(submit().props.disabled, true);
+});

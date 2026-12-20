@@ -73,13 +73,13 @@ export class AttachmentsState {
   constructor(query: Query = api, post: Post = api) { this.query = query; this.post = post; }
   get ids(): string[] { return this.items.map(i => i.id); }
   has(id: string): boolean { return this.items.some(i => i.id === id); }
-  /** Starts empty and lists the record's files that have a version to attach. */
+  /** Starts empty and lists the record's files that have a version to attach; a link (FileType LINK) has no body to send. */
   async open(parentId: string): Promise<void> {
     const version = ++this.version;
     this.items = []; this.files = []; this.uploading = ''; this.notice = null; this.filesError = ''; this.filesLoading = true;
     try {
       const found = await loadNotes(parentId, this.query);
-      if (version === this.version) this.files = found.filter(i => i.kind === 'file' && !!i.versionId);
+      if (version === this.version) this.files = found.filter(i => i.kind === 'file' && !!i.versionId && i.type !== 'LINK');
     } catch (e) { if (version === this.version) this.filesError = errorCode(e); }
     finally { if (version === this.version) this.filesLoading = false; }
   }
