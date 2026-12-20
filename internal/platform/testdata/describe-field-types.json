@@ -1480,6 +1480,22 @@
    },
    {
     "cascadeDelete": false,
+    "childSObject": "ProcessInstance",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessInstances",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstanceHistory",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessSteps",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
     "childSObject": "Quote",
     "deprecatedAndHidden": false,
     "field": "AccountId",
@@ -2465,6 +2481,22 @@
     "deprecatedAndHidden": false,
     "field": "ParentId",
     "relationshipName": "Notes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstance",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessInstances",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstanceHistory",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessSteps",
     "restrictedDelete": false
    },
    {
@@ -3508,6 +3540,22 @@
     "deprecatedAndHidden": false,
     "field": "ContactId",
     "relationshipName": "OpportunityContactRoles",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstance",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessInstances",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstanceHistory",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessSteps",
     "restrictedDelete": false
    },
    {
@@ -6259,6 +6307,22 @@
     "deprecatedAndHidden": false,
     "field": "ParentId",
     "relationshipName": "Notes",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstance",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessInstances",
+    "restrictedDelete": false
+   },
+   {
+    "cascadeDelete": false,
+    "childSObject": "ProcessInstanceHistory",
+    "deprecatedAndHidden": false,
+    "field": "TargetObjectId",
+    "relationshipName": "ProcessSteps",
     "restrictedDelete": false
    },
    {
