@@ -9,6 +9,7 @@ import (
 	netmail "net/mail"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // sentParts decodes one sent message: its Subject, text part and HTML part.
@@ -282,5 +283,31 @@ func TestTemplateSendRespectsSenderAccess(t *testing.T) {
 	}
 	if _, _, text, _, _ := f.onlySent(t); text != "Own none" {
 		t.Fatalf("text %q", text)
+	}
+}
+
+func TestTemplateLogCutToFieldLengths(t *testing.T) {
+	f := newEmailFixture(t)
+	contact := f.created("Contact", `{"LastName":"Lee","Email":"pat@example.com"}`)
+	long := strings.Repeat("é", 140000)
+	tpl := insertTemplate(t, f.writeFixture, "html", "", true, "Long", "", "<p>"+long+"</p>")
+	in := templateInput(tpl, contact)
+	in.Log = true
+	if e := f.send(f.user, in); e != nil {
+		t.Fatal(e)
+	}
+	_, _, text, htmlPart, _ := f.onlySent(t)
+	if text != long || htmlPart != "<p>"+long+"</p>" {
+		t.Fatalf("sent message cut: text %d, html %d characters", utf8.RuneCountInString(text), utf8.RuneCountInString(htmlPart))
+	}
+	email := f.row("SELECT TextBody, HtmlBody FROM EmailMessage")
+	for field, want := range map[string]string{"TextBody": long[:2*131072], "HtmlBody": ("<p>" + long)[:3+2*131069]} {
+		if got, _ := email[field].(string); got != want {
+			t.Errorf("EmailMessage.%s has %d characters, want %d", field, utf8.RuneCountInString(got), utf8.RuneCountInString(want))
+		}
+	}
+	task := f.row("SELECT Description FROM Task")
+	if got, _ := task["Description"].(string); utf8.RuneCountInString(got) != 32000 || !strings.HasPrefix(got, "To: pat@example.com\n") {
+		t.Errorf("Task.Description has %d characters, want 32000 starting with the To line", utf8.RuneCountInString(got))
 	}
 }

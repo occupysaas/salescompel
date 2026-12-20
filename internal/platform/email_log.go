@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/mail"
@@ -49,8 +50,9 @@ func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail
 		"ToAddress": joinAddresses(m.To), "CcAddress": joinAddresses(m.Cc), "BccAddress": joinAddresses(m.Bcc),
 		"MessageDate": fieldtype.FormatDateTime(now), "MessageIdentifier": m.MessageID, "ThreadIdentifier": m.MessageID,
 	}
+	email["TextBody"] = fitField(p, "EmailMessage", "TextBody", m.Text)
 	if m.HTML != "" {
-		email["HtmlBody"] = m.HTML
+		email["HtmlBody"] = fitField(p, "EmailMessage", "HtmlBody", m.HTML)
 	}
 	if in.RecipientID != "" || in.RelatedID != "" {
 		task, err := tx.Create(ctx, "Task", emailTask(p, in, m, files, now))
@@ -96,8 +98,8 @@ func emailTask(p Principal, in emailInput, m mail.Message, files []emailFile, no
 	task := map[string]any{
 		"Subject": "Email: " + m.Subject, "Status": "Completed", "TaskSubtype": "Email", "Priority": "Normal",
 		"ActivityDate": now.In(zone).Format(time.DateOnly),
-		"Description": "To: " + strings.Join(m.To, "; ") + "\nCC: " + strings.Join(m.Cc, "; ") + "\nBCC: " + strings.Join(m.Bcc, "; ") +
-			"\nAttachment: " + attached + "\n\nSubject: " + m.Subject + "\nBody:\n" + m.Text,
+		"Description": fitField(p, "Task", "Description", "To: "+strings.Join(m.To, "; ")+"\nCC: "+strings.Join(m.Cc, "; ")+"\nBCC: "+strings.Join(m.Bcc, "; ")+
+			"\nAttachment: "+attached+"\n\nSubject: "+m.Subject+"\nBody:\n"+m.Text),
 	}
 	if in.RecipientID != "" {
 		task["WhoId"] = in.RecipientID
@@ -182,4 +184,15 @@ func readableObject(ctx context.Context, tx *records.Tx, p Principal, id string)
 		return "", err
 	}
 	return object, nil
+}
+
+// fitField cuts v to the length of object.field in characters, so the logged
+// copy of a long email (a template holds up to 384,000) still saves; the sent
+// message is whole (review of #167).
+func fitField(p Principal, object, field, v string) string {
+	f, err := p.Catalog.Field(object, field)
+	if err != nil || f.Length <= 0 || utf8.RuneCountInString(v) <= f.Length {
+		return v
+	}
+	return string([]rune(v)[:f.Length])
 }
