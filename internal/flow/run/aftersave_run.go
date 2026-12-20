@@ -33,6 +33,9 @@ func RunAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 	if r.limited {
 		return &records.LimitError{Message: limitMessage}
 	}
+	if i.custom != nil {
+		return i.custom
+	}
 	if faults := i.result.Errors; len(faults) > 0 {
 		code := "CANNOT_EXECUTE_FLOW_TRIGGER"
 		if i.elementKind == "subflows" {

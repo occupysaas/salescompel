@@ -23,6 +23,7 @@ type interview struct {
 	limited              bool
 	size                 int
 	result               Result
+	custom               *CustomError // set when a Custom Error element ended the interview
 }
 
 func (i *interview) done() bool { return i.result.OK || len(i.result.Errors) > 0 }
