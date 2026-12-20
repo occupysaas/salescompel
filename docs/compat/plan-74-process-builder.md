@@ -62,6 +62,7 @@ variable is named only in the root metadata; no element uses it.
 | R1 | A condition reads `Account.Description`; the process then updates that account. Later actions, through a value and through a formula, see the changed text. The related record is read again for each use, unlike the process's own record (O4). |
 | R2 | With a blank lookup, a related field is null: `IsNull` is true, `NotEqualTo` x is true, `ISBLANK` is true, and writing it to a field clears the field. |
 | R3 | `myVariable_old.Account.Description` follows the old `AccountId`. |
+| N1 | The "null" choice is stored as a condition or field value without a value element. `EqualTo` null is true for a blank number, text or lookup and false for 0 or text; `NotEqualTo` is the opposite. A field set to it is cleared. |
 
 ## Decisions
 

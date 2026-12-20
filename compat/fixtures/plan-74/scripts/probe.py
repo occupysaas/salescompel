@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan 74 runtime probes. Usage: probe.py rerun|values|related|timed-start|timed-check|off|clean.
+"""Plan 74 runtime probes. Usage: probe.py rerun|values|related|nulls|timed-start|timed-check|off|clean.
 Each group deploys its processes, activates them, makes its calls and deactivates
 them (timed-start leaves them active for timed-check). Records are named P74..."""
 import json, re, sys, time, urllib.parse
@@ -201,4 +201,23 @@ def related():
         say("R2 blank parent, fields had values", show(new(Name="P74R blank", NextStep="start", Description="start")))
         b, c = account("P74 first", "first"), account("P74 second", "second"); j = new(Name="P74 none", AccountId=b); say("R3 old parent", (edit(j, Name="P74R old", AccountId=c), show(j)))
     finally: activate(list(flows), False); save("related")
+def nulls():
+    """The null choice: Process Builder writes a condition or a field value without a value element."""
+    bare = lambda l, op: f"<conditions><leftValueReference>{l}</leftValueReference><operator>{op}</operator></conditions>"
+    tests = {"a": bare(CUR + "Amount", "EqualTo"), "b": bare(CUR + "Amount", "NotEqualTo"), "c": bare(CUR + "NextStep", "EqualTo"), "d": bare(CUR + "NextStep", "NotEqualTo"), "e": bare(CUR + "AccountId", "EqualTo"), "f": bare(CUR + "P65Count__c", "EqualTo")}
+    clear = update("clear", "Opportunity", {"Description": "x"}).replace("<value><stringValue>x</stringValue></value>", "")
+    parts = [update("yes", "Opportunity", {"Description": "yes"}), update("no", "Opportunity", {"Description": "no"}), clear]
+    ks = list(tests.items())
+    for n, (k, c) in enumerate(ks):
+        parts += [decision(f"gate_{k}", [rule(f"gater_{k}", [cond(CUR + "Name", "EqualTo", f"P74N {k}")], f"test_{k}")], f"gate_{ks[n + 1][0]}" if n + 1 < len(ks) else "gate_z"), decision(f"test_{k}", [rule(f"testr_{k}", [c], "yes")], "no")]
+    parts.append(decision("gate_z", [rule("gater_z", [NAMEIS("P74N clear")], "clear")]))
+    flows = {"P74_Nulls": process("P74 Nulls", "Opportunity", "onCreateOnly", "gate_a", parts)}
+    up("nulls", flows)
+    show = lambda i: get(i, "Description")["Description"] if isinstance(i, str) else i
+    def one(k): return k, {"blank": show(new(Name=f"P74N {k}")), "zero or text": show(new(Name=f"P74N {k}", Amount=0, P65Count__c=0, NextStep="t"))}
+    try:
+        with ThreadPoolExecutor(4) as ex:
+            for k, out in ex.map(one, tests): say("N " + k, out)
+        say("N clear", show(new(Name="P74N clear", Description="start")))
+    finally: activate(list(flows), False); save("nulls")
 if __name__ == "__main__": globals()[sys.argv[1].replace("-", "_")]()
