@@ -73,7 +73,7 @@ Replaced by Plan 79: this list first held two more refusals (`INVALID_INPUT`), `
 Other SalesCompel choices with no reference observation:
 
 - A subject with a CR or LF is refused with `INVALID_INPUT`, `The email subject can't contain line breaks.` It stops header injection.
-- A field over its length limit fails the input. Nothing is truncated, except a merged template subject, which Plan 79 cuts to 230 characters (D79-04).
+- A field over its length limit fails the input. Nothing that is sent is truncated, except a merged template subject, which Plan 79 cuts to 230 characters (D79-04). The logged copy of any email is cut to the length of the fields that hold it, without a marker (D79-13).
 - `senderType` of `""` is accepted and means CurrentUser.
 - `useLineBreaks` and `senderAddress` are accepted and ignored. A flow that sets `senderAddress` is refused at activation (Plan 71).
 - The `EmailMessage.ReplyToEmailMessageId` label is "Email Message ID".

@@ -369,3 +369,17 @@ func (f mergeFixture) emailRow(t *testing.T, q string) map[string]any {
 	}
 	return res.Records[0]
 }
+
+// The values of one email are bounded, whatever a template repeats.
+func TestMergeTooLarge(t *testing.T) {
+	f := newMergeFixture(t)
+	contact := mustCreate(t, f.writeFixture, f.user, "Contact", map[string]any{"LastName": "Long", "Description": strings.Repeat("d", 32000)})
+	fits := f.template(t, "text", "Fits", strings.Repeat("{!Contact.Description}", 100), "")
+	if out := f.mergeText(t, f.user, fits, contact, ""); len(out) != 3200000 {
+		t.Fatalf("merged %d bytes", len(out))
+	}
+	large := f.template(t, "html", "Large", strings.Repeat("{!Contact.Description}", 100), strings.Repeat("{!Contact.Description}", 100))
+	if out, refused := f.merge(t, f.user, large, contact, ""); refused != errMergedTooLarge || out != (mergedEmail{}) {
+		t.Fatalf("refused %+v", refused)
+	}
+}

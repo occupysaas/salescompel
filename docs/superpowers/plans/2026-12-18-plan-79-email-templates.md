@@ -164,7 +164,7 @@ Each is recorded in Task 1 as a D79 row. The marks below are those of the record
   - New code goes into the new files named per task. If a task would still take a file past 480 lines, a move-only commit (`<area>: move <group> to its own file`, checked with `git diff --color-moved` and the focused tests before and after) comes first.
 - No test compares elapsed time to a limit (AGENTS.md, "Timing in tests"). No `t.Skip` except for an unset database URL. No new top-level test name that exists in another package: `grep -rhoE '^func (Test|Fuzz|Example|Benchmark)[A-Za-z0-9_]*\(' --include='*_test.go' . | sort | uniq -d` prints nothing.
 - UI text through `locales/messages/{en_US,de,fr,iw,pt_BR}.json`; web work follows `docs/ui-ux.md`.
-- The migration takes the next free number now (0034 on `upstream/main` `467cf0fa`; 0037 after the merge of `879e2c63`) and is renumbered at merge if `main` moved (`CONTRIBUTING.md`, "Migration numbers").
+- The migration takes the next free number now (0034 on `upstream/main` `467cf0fa`; 0037 after the merge of `879e2c63`, 0039 after that of `7a4362db`) and is renumbered at merge if `main` moved (`CONTRIBUTING.md`, "Migration numbers").
 - Database tests run with `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and `TEST_IDENTITY_URL` on a throwaway PostgreSQL 17. A test skipped for want of them did not pass.
 - Checks before every commit:
   - Go: `gofmt -l .` prints nothing, `go vet ./...`, the task's focused tests (`go test -p 2 ./internal/<pkg> -run <Pattern> -count=1`), `sh scripts/check-file-size.sh`.
@@ -217,7 +217,7 @@ Each is recorded in Task 1 as a D79 row. The marks below are those of the record
 ### Task 2: Tables, the `EmailTemplate` object, the migration
 
 **Files:**
-- Create: `internal/migration/migrations/0037_email_templates.sql`, `internal/migration/email_templates_test.go`, `internal/metadata/seed_email_templates.go` (`emailTemplateObject()`)
+- Create: `internal/migration/migrations/0039_email_templates.sql`, `internal/migration/email_templates_test.go`, `internal/metadata/seed_email_templates.go` (`emailTemplateObject()`)
 - Modify:
   - `internal/migration/migrate.go`: manifest `{34, "email templates"}`.
   - `internal/metadata/seed_setup.go`: append the object.

@@ -92,3 +92,25 @@ func TestListMetadataEmailTemplateDateFollowsContent(t *testing.T) {
 		t.Fatalf("a content-only change kept the old date: %v", dates)
 	}
 }
+
+func TestDeployEmailTemplateBodyLength(t *testing.T) {
+	f := setup(t)
+	for _, tc := range []struct{ name, body, textOnly, want string }{
+		{"longest", strings.Repeat("é", 384000), "", ""},
+		{"content", strings.Repeat("a", 384001), "", "The content file of an email template holds at most 384000 characters."},
+		{"textOnly", "<p>Hi</p>", strings.Repeat("a", 384001), "In field: textOnly - at most 384000 characters."},
+	} {
+		meta := etMeta("Long note", "text", "")
+		if tc.textOnly != "" {
+			meta = etMeta("Long note", "custom", "<textOnly>"+tc.textOnly+"</textOnly>")
+		}
+		r := f.files(map[string]string{
+			"package.xml":                                 etTemplates("unfiled$public/P79Long"),
+			"email/unfiled$public/P79Long.email":          tc.body,
+			"email/unfiled$public/P79Long.email-meta.xml": meta,
+		})
+		if r.Success != (tc.want == "") || tc.want != "" && etFailure(r, "unfiled$public/P79Long") != tc.want {
+			t.Errorf("%s: %v %+v", tc.name, r.Success, r.Details.ComponentFailures)
+		}
+	}
+}

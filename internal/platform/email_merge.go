@@ -18,9 +18,14 @@ import (
 // mergedSubjectMax is the longest merged subject; the rest is cut (D79-04).
 const mergedSubjectMax = 230
 
+// mergedValuesMax bounds the bytes of all values merged into one email: a
+// template can repeat a long field thousands of times.
+const mergedValuesMax = 5 << 20
+
 var (
 	errMergeCrossReference = &actionError{"INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"}
 	errVisualforceTemplate = &actionError{"INVALID_INPUT", "Visualforce email templates aren't supported."}
+	errMergedTooLarge      = &actionError{"INVALID_INPUT", "The merged email is too large."}
 	errLightningTemplate   = &actionError{"INVALID_INPUT", "Lightning email templates aren't supported yet."}
 )
 
@@ -81,6 +86,9 @@ func (s *Store) mergeTemplate(ctx context.Context, p Principal, templateID, reci
 	if htmlSource != "" {
 		out.HTML = emailtemplate.MergeHTML(htmlSource, m.value)
 	}
+	if m.merged > mergedValuesMax {
+		return mergedEmail{}, errMergedTooLarge
+	}
 	if utf8.RuneCountInString(out.Subject) > mergedSubjectMax {
 		out.Subject = string([]rune(out.Subject)[:mergedSubjectMax])
 	}
@@ -119,6 +127,7 @@ type merger struct {
 	// is read.
 	sources map[string]*mergeSource
 	parents []mergeParent
+	merged  int // bytes of the values merged so far
 }
 
 // mergeParent is a parent source and the child lookups that may name it,
@@ -345,7 +354,8 @@ func (m *merger) query(ctx context.Context, src *mergeSource) (map[string]any, e
 	return res.Records[0], nil
 }
 
-// value is t's merged value, "" when it has none (D79-04).
+// value is t's merged value, "" when it has none (D79-04) or when the values
+// so far exceed mergedValuesMax, which refuses the send.
 func (m *merger) value(t emailtemplate.Token) string {
 	src, field := m.resolve(t)
 	if src == nil || src.row == nil {
@@ -354,6 +364,9 @@ func (m *merger) value(t emailtemplate.Token) string {
 	v := formatMergeValue(src.row[field])
 	if (field == "CreatedDate" || field == "LastModifiedDate") && len(v) >= 10 {
 		v = v[:10]
+	}
+	if m.merged += len(v); m.merged > mergedValuesMax {
+		return ""
 	}
 	return v
 }

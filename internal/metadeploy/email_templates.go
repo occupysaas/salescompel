@@ -209,6 +209,9 @@ func emailTemplate(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	}}
 }
 
+// emailBodyMax is the length of EmailTemplate.Body and HtmlValue in characters.
+const emailBodyMax = 384000
+
 // checkEmailTemplate refuses what the columns can't hold.
 func checkEmailTemplate(name string, m emailtemplate.Meta, content []byte) string {
 	switch {
@@ -224,6 +227,10 @@ func checkEmailTemplate(name string, m emailtemplate.Meta, content []byte) strin
 		return "In field: apiVersion - not a version number: " + m.APIVersion
 	case !utf8.Valid(content) || bytes.IndexByte(content, 0) >= 0:
 		return "The content file of an email template must be UTF-8 text."
+	case utf8.RuneCount(content) > emailBodyMax:
+		return "The content file of an email template holds at most 384000 characters."
+	case utf8.RuneCountInString(m.TextOnly) > emailBodyMax:
+		return "In field: textOnly - at most 384000 characters."
 	}
 	return ""
 }
