@@ -40,19 +40,57 @@ type param struct {
 	typ  Type
 }
 
+func (o Options) displayParam(name string) string {
+	if o.DisplayParam != nil {
+		return o.DisplayParam(name)
+	}
+	return name
+}
+
+// RewriteFlowReferences visits merge tokens without interpreting comments or quoted text as references.
+func RewriteFlowReferences(src string, rewrite func(string) string) (string, *Problem) {
+	l := lexer{rest: src, pos: Pos{1, 1}, flow: true}
+	var b strings.Builder
+	remaining := src
+	for {
+		t := l.next()
+		switch t.kind {
+		case end:
+			if b.Len() == 0 {
+				return src, nil
+			}
+			b.WriteString(remaining)
+			return b.String(), nil
+		case invalid:
+			p := parser{tok: t}
+			p.syntax("")
+			return src, &p.problems[0]
+		case mergeReference:
+			ref := rewrite(t.text)
+			if ref != t.text {
+				consumed := remaining[:len(remaining)-len(l.rest)]
+				begin := strings.LastIndex(consumed, "{!")
+				b.WriteString(consumed[:begin])
+				b.WriteString("{!" + ref + "}")
+				remaining = l.rest
+			}
+		}
+	}
+}
+
 func (f *frame) bindParam(x *mergeField, t *typedNode) {
 	name := strings.ToLower(x.name)
 	typ, ok := f.opts.Params[name]
 	if strings.Count(name, ".") > 1 {
-		f.fail(x.Pos(), CodeUnsupportedFieldType, "Relationship path %s is unsupported", x.name)
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "Relationship path %s is unsupported", f.opts.displayParam(x.name))
 		return
 	}
 	if !ok {
-		f.fail(x.Pos(), CodeUnknownField, "Unknown flow reference %s", x.name)
+		f.fail(x.Pos(), CodeUnknownField, "Unknown flow reference %s", f.opts.displayParam(x.name))
 		return
 	}
 	if typ < TNumber || typ > TDateTime {
-		f.fail(x.Pos(), CodeUnsupportedFieldType, "Flow reference %s requires a scalar value", x.name)
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "Flow reference %s requires a scalar value", f.opts.displayParam(x.name))
 		return
 	}
 	t.typ = typ

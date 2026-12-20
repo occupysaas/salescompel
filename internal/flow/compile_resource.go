@@ -222,8 +222,11 @@ func (c *compiler) operand(e *xmlOption) (Operand, *value.Type) {
 func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
 	f := &FormulaRef{Source: ch.Text, Type: typ}
 
+	if c.g.ProcessType == "Workflow" && !c.processFormula(ch, f) {
+		return f
+	}
 	if c.snap != nil {
-		c.declareFormulaCallRefs(ch.Text)
+		c.declareFormulaCallRefs(f.Source)
 		c.checkFormula(ch, f)
 		return f
 	}

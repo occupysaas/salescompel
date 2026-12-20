@@ -72,7 +72,11 @@ func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
 		return
 	}
 	env := c.formulaResources()
-	checked, problems := formula.Compile(c.snap, "", f.Source, formula.Options{Context: formula.ContextFlow, TriggeredFlow: c.g.Trigger != nil, Params: env.types, Type: typ, Blanks: formula.BlankAsBlank})
+	opts := formula.Options{Context: formula.ContextFlow, TriggeredFlow: c.g.Trigger != nil, Params: env.types, Type: typ, Blanks: formula.BlankAsBlank}
+	if c.g.ProcessType == "Workflow" {
+		opts.DisplayParam = c.sourceRef
+	}
+	checked, problems := formula.Compile(c.snap, "", f.Source, opts)
 	for _, p := range problems {
 		code := CodeUnsupportedOption
 		if p.Code == formula.CodeUnknownField {

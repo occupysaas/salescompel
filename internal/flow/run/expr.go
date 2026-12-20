@@ -139,6 +139,10 @@ func (e *evaluation) ref(name string) []value.Value {
 				e.members[j].fail("UNKNOWN_EXCEPTION", err.Error())
 			}
 		}
+	case res.Kind == flow.Outcome:
+		for j, i := range e.members {
+			out[j] = value.Bool(i.values[res.Decision].Param() == name)
+		}
 	case res.Kind == flow.ScreenInput:
 		for j, i := range e.members {
 			v, ok := i.values[res.Name]

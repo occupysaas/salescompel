@@ -151,3 +151,27 @@ func validConditionLogic(s string, count int) bool {
 	}
 	return depth == 0 && !needTerm
 }
+
+func (c *compiler) declareProcessOutcomes(doc *xmlOption) {
+	if !c.g.IsProcess() {
+		return
+	}
+	for _, e := range doc.Children {
+		if e.XMLName.Local != "decisions" {
+			continue
+		}
+		c.element = e
+		for _, rule := range e.Children {
+			name := rule.field("name")
+			if rule.XMLName.Local != "rules" || name == "" {
+				continue
+			}
+			if c.names[name] != "" {
+				c.invalid(rule, name)
+				continue
+			}
+			c.names[name] = "decisions"
+			c.g.Resources[name] = &Resource{Name: name, Kind: Outcome, Decision: e.field("name"), Type: value.Type{Kind: value.KBoolean}}
+		}
+	}
+}

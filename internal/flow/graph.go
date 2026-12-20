@@ -22,6 +22,7 @@ type Graph struct {
 type ResourceKind string
 
 const (
+	Outcome        ResourceKind = "rules"
 	ChoiceResource ResourceKind = "choices"
 	Variable       ResourceKind = "variables"
 	Constant       ResourceKind = "constants"
@@ -30,6 +31,7 @@ const (
 )
 
 type Resource struct {
+	Decision      string // owning decision for an outcome
 	Name          string
 	Kind          ResourceKind
 	Type          value.Type

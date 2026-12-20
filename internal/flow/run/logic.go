@@ -56,6 +56,10 @@ func (r *runner) logic(g group) {
 	case "decisions":
 		for _, i := range m {
 			i.next = n.DefaultNext
+			// A decision keeps only the name of its most recent outcome.
+			if _, taken := i.values[n.Name]; taken && r.g.IsProcess() {
+				r.store(i, n.Name, value.Text(""))
+			}
 		}
 		for _, rule := range n.Rules {
 			if len(m) == 0 {
@@ -120,6 +124,12 @@ func (r *runner) logic(g group) {
 				}
 				if matches(rule.ConditionLogic, conditions[j]) {
 					i.next = rule.Next
+					if res := r.g.Resources[rule.Name]; res != nil && res.Kind == flow.Outcome {
+						r.store(i, n.Name, value.Text(rule.Name))
+						if r.limited {
+							return
+						}
+					}
 				} else {
 					pending = append(pending, i)
 				}
