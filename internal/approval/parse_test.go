@@ -28,7 +28,7 @@ const sample = `<?xml version="1.0" encoding="UTF-8"?>
  <recordEditability>AdminOrCurrentApprover</recordEditability>
 </ApprovalProcess>`
 
-func TestParse(t *testing.T) {
+func TestParseApprovalProcess(t *testing.T) {
 	p, err := Parse("Opportunity.Deal_Desk", []byte(sample))
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestParseRefusals(t *testing.T) {
+func TestParseApprovalRefusals(t *testing.T) {
 	for want, file := range map[string]string{
 		"not Object.ProcessName":                         "",
 		"Required field is missing: active":              strings.Replace(sample, "<active>true</active>", "", 1),
