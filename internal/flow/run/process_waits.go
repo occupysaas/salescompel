@@ -57,6 +57,13 @@ func (f triggerFlow) settleWaits(ctx context.Context, a *records.Automation, row
 	if err != nil || rec == nil {
 		return err
 	}
+	var dates []string
+	for _, event := range end.reached.Events {
+		dates = append(dates, event.Source)
+	}
+	if err = calculate(ctx, a, row.Object(), nil, dates, now, rec); err != nil {
+		return err
+	}
 	var items []records.ScheduledItem
 	for _, event := range end.reached.Events {
 		items = append(items, records.ScheduledItem{Kind: "process", DefinitionID: f.definitionID, VersionID: f.versionID, RecordID: row.ID(),
@@ -122,7 +129,11 @@ func retimeWaits(ctx context.Context, a *records.Automation, row records.SlotRow
 	if err != nil || rec == nil {
 		return err
 	}
-	moved := func(date string) bool { return date != "" && !reflect.DeepEqual(row.Old(date), rec[date]) }
+	prior := priorValues(row, rec)
+	if err = calculate(ctx, a, row.Object(), nil, dates, now, rec, prior); err != nil {
+		return err
+	}
+	moved := func(date string) bool { return date != "" && !reflect.DeepEqual(prior[date], rec[date]) }
 	if !slices.ContainsFunc(dates, moved) {
 		return nil
 	}

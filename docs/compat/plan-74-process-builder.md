@@ -72,6 +72,11 @@ D74-01 to D74-06 are in the design. Added while building:
   single-target lookups (R1 to R3). Ordinary flows still can't (G67-08). The
   reads use system access and don't count toward the governor limits (*our
   call*).
+- **D74-02a, formula fields of the record:** processes, after-save flows and
+  scheduled runs read them as calculated when the run starts. `$Record__Prior`
+  and the prior record have the value calculated over the old row. A formula
+  that reads a parent uses the parent as it is now, so a change of only the
+  parent isn't seen as a change of the field (*our call*).
 - **D74-05a, replacing a version:** a version with waiting actions can't be
   replaced with other bytes, as it can't be deleted (S10). The actions would
   otherwise run steps that the save didn't queue. *Our call.*

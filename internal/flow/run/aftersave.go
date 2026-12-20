@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"salescompel/internal/flow"
 	"salescompel/internal/records"
 )
 
@@ -87,6 +88,9 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 			if rec, prior, err = storedRecord(ctx, a, row); err != nil {
 				return err
 			}
+			if err = calculateSaved(ctx, a, row, flows, runs, stage, rec, prior); err != nil {
+				return err
+			}
 		}
 		now := triggerTime(ctx)
 		matches, entered, err := f.entryStatus(ctx, a, rec, prior, now)
@@ -139,10 +143,36 @@ func storedRecord(ctx context.Context, a *records.Automation, row records.SlotRo
 		return nil, nil, err
 	}
 	if row.Op() == "update" {
-		prior = map[string]any{}
-		for field := range rec {
-			prior[field] = row.Old(field)
-		}
+		prior = priorValues(row, rec)
 	}
 	return rec, prior, nil
+}
+
+func priorValues(row records.SlotRow, rec map[string]any) map[string]any {
+	prior := make(map[string]any, len(rec))
+	for field := range rec {
+		prior[field] = row.Old(field)
+	}
+	return prior
+}
+
+// calculateSaved completes the record, which all the stage's flows share, with
+// the formula fields that any of them reads.
+func calculateSaved(ctx context.Context, a *records.Automation, row records.SlotRow, flows []triggerFlow, runs map[string]*records.ProcessRun, stage records.Stage, rec, prior map[string]any) error {
+	var graphs []*flow.Graph
+	var dates []string
+	for _, f := range flows {
+		if f.problem != "" || stage == records.StageProcesses && runs[f.definitionID] == nil {
+			continue
+		}
+		graphs = append(graphs, f.graph)
+		for _, path := range f.graph.Trigger.Paths {
+			dates = append(dates, path.Source)
+		}
+	}
+	rows := []map[string]any{rec}
+	if prior != nil {
+		rows = append(rows, prior)
+	}
+	return calculate(ctx, a, row.Object(), graphs, dates, triggerTime(ctx), rows...)
 }
