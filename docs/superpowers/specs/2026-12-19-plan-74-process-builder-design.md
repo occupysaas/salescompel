@@ -66,7 +66,8 @@ use the repeat option.
 Found while planning: 92 of the 279 also read a field of a related record, such
 as the account's owner, and 12 read an org-wide value such as `$User` or
 `$Label`. The flow runtime refuses both (G67-08), so 182 of the 279 have neither.
-Task 10 of the plan adds related-record fields if the maintainer agrees.
+Task 10 of the plan adds related-record fields (agreed by the maintainer,
+2026-12-19).
 
 Their shape is regular:
 

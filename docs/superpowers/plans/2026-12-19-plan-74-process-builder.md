@@ -50,7 +50,7 @@ Done by the controller (`sf` for the org); no subagent.
 - Modify: `compat/fixtures/plan-74/scripts/probe.py`, `compat/fixtures/plan-74/results/`
 
 - [ ] **Step 1:** Record O1–O10, S1–S10, decisions D74-01..06 and the design's gaps as G74-01…
-- [ ] **Step 2 (only with Task 10):** Observe in the trial org a condition, a field value and a formula that read `Account.Name` from a Contact: with an account, and with a blank `AccountId`. Record as R1–R3. Delete the probe processes and records, and check that none remain.
+- [ ] **Step 2:** Observe (for Task 10) in the trial org a condition, a field value and a formula that read `Account.Name` from a Contact: with an account, and with a blank `AccountId`. Record as R1–R3. Delete the probe processes and records, and check that none remain.
 - [ ] **Step 3:** Write the OpenSpec change, one requirement per design goal, with scenarios named after the tests below.
 - [ ] **Step 4:** Commit `docs(plan-74): compatibility record and OpenSpec change`.
 
@@ -307,9 +307,11 @@ Done by the controller (`sf` for the org); no subagent.
 - [ ] **Step 4:** Those pass, and so do `npm --prefix web run build` and the catalog completeness test.
 - [ ] **Step 5:** Commit `setup: show processes and protect their waiting actions`.
 
-### Task 10: Fields of related records — only if the maintainer agrees
+### Task 10: Fields of related records
 
-A third of the surveyed processes that could otherwise run (92 of 279) read one, such as `[Contact].Account.Name`. Without this task they stay inactive with a reason, and the gap is recorded. Nothing else depends on it.
+The maintainer agreed to this task on 2026-12-19.
+
+A third of the surveyed processes that could otherwise run (92 of 279) read one, such as `[Contact].Account.Name`. Nothing else depends on it.
 
 **Files:**
 - Create: `internal/flow/{related.go,related_test.go}`, `internal/flow/run/{related.go,related_test.go}`
