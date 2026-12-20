@@ -2,6 +2,7 @@ package run
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestProcessNullChoice(t *testing.T) {
 		t.Cleanup(func() { flow.UnregisterType("InvocableProcess", "") })
 	}
 	f := recordProbe(t)
-	for _, tc := range []struct {
+	for i, tc := range []struct {
 		name, field string
 		input       any
 		blank       bool
@@ -26,7 +27,7 @@ func TestProcessNullChoice(t *testing.T) {
 		{"text", "Description", "some text", false},
 		{"blank lookup", "ParentId", nil, true},
 	} {
-		for _, operator := range []string{"EqualTo", "NotEqualTo"} {
+		for j, operator := range []string{"EqualTo", "NotEqualTo"} {
 			t.Run(tc.name+"/"+operator, func(t *testing.T) {
 				file := `<Flow><processType>InvocableProcess</processType><startElementReference>Check</startElementReference>
 <variables><name>row</name><dataType>SObject</dataType><objectType>Account</objectType><isInput>true</isInput></variables>
@@ -38,7 +39,9 @@ func TestProcessNullChoice(t *testing.T) {
 				if !report.Supported {
 					t.Fatal(report)
 				}
-				row := map[string]any{"Name": tc.name, "Phone": "5551234", tc.field: tc.input}
+				// Distinct area codes keep the standard Account duplicate rule from matching cases.
+				initialPhone := fmt.Sprintf("%d-555-0100", 200+2*i+j)
+				row := map[string]any{"Name": tc.name, "Phone": initialPhone, tc.field: tc.input}
 				id, err := f.tx.Create(t.Context(), "Account", row)
 				check(t, err)
 				row["Id"] = id
@@ -54,7 +57,7 @@ func TestProcessNullChoice(t *testing.T) {
 				if len(res.Records) != 1 {
 					t.Fatal(res.Records)
 				}
-				var want any = "5551234"
+				var want any = initialPhone
 				if tc.blank == (operator == "EqualTo") {
 					want = nil
 				}
