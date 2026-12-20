@@ -18,6 +18,9 @@ Activation SHALL refuse:
 - a message without text, or a field message without a field or with an
   unknown field (`invalid-reference`);
 - any other child, a `faultConnector` among them (`unsupported-option`);
+- a second window message, a second message on the same field, a field
+  message on a compound field (a catalog field with components), or a
+  message longer than 255 characters as written (`unsupported-option`);
 - the element in any other flow type (`runtime-missing`, "Custom Error runs
   only in before-save and after-save flows.");
 - the element on a scheduled path (`unsupported-option`, "Custom Error isn't
@@ -33,6 +36,10 @@ Without the runtime's registration of the kind, the refusals that Plans 68 and
 #### Scenario: malformed element
 - **WHEN** the element has no message, an empty message, a field message without a field or with an unknown one, an `isFieldError` other than true or false, a fault connector, an unknown resource or a connector to a missing element
 - **THEN** activation is refused naming the element, with the code and message the record gives (TestCustomErrorRefusals)
+
+#### Scenario: message rules
+- **WHEN** the element has two window messages, two messages on one field in different case, a field message on a compound field, or a 256-character message
+- **THEN** activation is refused with `unsupported-option` and the record's message, while a 255-character message compiles (TestCustomErrorRefusals, TestCustomErrorCompiles)
 
 #### Scenario: where it can't run
 - **WHEN** the element is in an autolaunched flow without a trigger, a screen flow or a schedule-triggered flow, or a scheduled path reaches it

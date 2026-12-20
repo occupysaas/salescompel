@@ -9,15 +9,17 @@ the element can't activate those flows here. The
 [implementation plan](../../../docs/superpowers/plans/2026-12-20-plan-86-flow-custom-errors.md)
 defines the scope (a Short plan, no design). The
 [compatibility record](../../../docs/compat/plan-86-flow-custom-errors.md)
-holds the sources, decisions D86-01…13 and gaps G86-01…12 that this package
-restates. No org is authorized: Plan 68's observation 1c is the only observed
-shape. The rest is documented or assumed.
+holds the sources (read 2026-12-20), decisions D86-01…13 and gaps
+G86-01…14 that this package restates. No org is authorized: Plan 68's
+observation 1c is the only observed shape. The rest is documented or assumed.
 
 ## What Changes
 
 - Activation accepts Custom Error elements in before-save and after-save
   flows, with window and field messages. It still refuses them in other flow
-  types and on scheduled paths.
+  types and on scheduled paths, and refuses an element that breaks the
+  documented message rules: one window message, one message per field, no
+  compound field, at most 255 characters as written.
 - At run time the element fails the triggering record with
   `FIELD_CUSTOM_VALIDATION_EXCEPTION`, one error per message, and no flow
   prefix. In a bulk write or with `allOrNone` false, only that record fails.

@@ -171,6 +171,8 @@ active version is in the deploy. Refused active flows get `flow-inactive`.
 | G69-07 | All after-save flows on one save read one copy of the stored record, so a later flow's `$Record` doesn't show an earlier flow's self-update (its Get Records does); not observed. |
 | G69-08 | The recursive-save skip applies to every later save of a record in the transaction, including across Composite subrequests that share it and after a roll-up master save; observation 4b suggests Salesforce's rule may be narrower. |
 
+G69-01 is closed by Plan 86; see its [record](plan-86-flow-custom-errors.md).
+
 ## Open questions
 
 1. Why the chain in observation 4b, with a roll-up change, ran one round
