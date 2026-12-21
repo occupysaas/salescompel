@@ -67,6 +67,12 @@ func (f serveFlags) options(publicURL string) platform.Options {
 // one start-up line that says whether email is on. The line never holds the
 // URL, user, host, password or envelope sender.
 func emailFromEnv(getenv func(string) string) (mail.Sender, string, error) {
+	// Nothing reads the bounce mailbox yet, so nothing may be sent for it.
+	for _, name := range []string{"SALESCOMPEL_BOUNCE_ADDRESS", "SALESCOMPEL_BOUNCE_MAILBOX_URL", "SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD"} {
+		if getenv(name) != "" {
+			return nil, "", errors.New(name + " is not supported yet")
+		}
+	}
 	sender, err := mail.FromEnv(getenv)
 	if err != nil {
 		return nil, "", err

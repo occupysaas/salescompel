@@ -20,28 +20,28 @@ import (
 // EmailMessage (D52-09, D52-11), then its relations (D52-12). The Task goes
 // through the normal write path, so its access, Who/What and account rules
 // apply. Sent files mark the EmailMessage HasAttachment and link the ones
-// the sender owns to it (D79-13).
-func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail.Message, files []emailFile, now time.Time) error {
+// the sender owns to it (D79-13). It returns the EmailMessage's ID.
+func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail.Message, files []emailFile, now time.Time) (string, error) {
 	tx := s.recordTx(p)
 	recipient, _ := objectOf(p, in.RecipientID)
 	if recipient == "Lead" && in.RelatedID != "" {
-		return &actionError{"UNKNOWN_EXCEPTION", "WhatId is not available with saveAsActivity for sending emails to Leads."}
+		return "", &actionError{"UNKNOWN_EXCEPTION", "WhatId is not available with saveAsActivity for sending emails to Leads."}
 	}
 	related := ""
 	if in.RelatedID != "" {
 		var err error
 		if related, err = readableObject(ctx, tx, p, in.RelatedID); err != nil {
-			return err
+			return "", err
 		}
 		if related == "" {
-			return &actionError{"INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"}
+			return "", &actionError{"INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"}
 		}
 		what, err := p.Catalog.Field("Task", "WhatId")
 		if err != nil {
-			return err
+			return "", err
 		}
 		if _, ok := p.Catalog.ReferenceTarget(what, in.RelatedID); !ok {
-			return &actionError{"UNKNOWN_EXCEPTION", "SaveAsActivity is not allowed with whatId that is not supported as a task whatId."}
+			return "", &actionError{"UNKNOWN_EXCEPTION", "SaveAsActivity is not allowed with whatId that is not supported as a task whatId."}
 		}
 	}
 	email := map[string]any{
@@ -57,7 +57,7 @@ func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail
 	if in.RecipientID != "" || in.RelatedID != "" {
 		task, err := tx.Create(ctx, "Task", emailTask(p, in, m, files, now))
 		if err != nil {
-			return err
+			return "", err
 		}
 		email["ActivityId"] = task
 	}
@@ -71,12 +71,15 @@ func (s *Store) logEmail(ctx context.Context, p Principal, in emailInput, m mail
 	}
 	id, err := tx.Create(messageCtx, "EmailMessage", email)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := emailRelations(ctx, tx, p, id, in, m); err != nil {
-		return err
+		return "", err
 	}
-	return linkEmailFiles(ctx, tx, id, files)
+	if err := linkEmailFiles(ctx, tx, id, files); err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
 // emailTask is the logged Task's fields (D52-10). The send date is in the

@@ -6,7 +6,7 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80
 - [x] Add the settings, token and list email tables and the Contact and Lead fields.
 - [x] Enforce the access level on every send path, at queue time and at delivery.
 - [x] Read and set the access level through an endpoint.
-- [ ] Add one-time return addresses and tell uncertain send failures apart.
+- [x] Add one-time return addresses and tell uncertain send failures apart.
 - [ ] Parse delivery status reports.
 - [ ] Mark bounced emails, Contacts and Leads.
 - [ ] Poll the bounce mailbox over POP3.

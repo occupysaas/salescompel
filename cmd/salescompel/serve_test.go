@@ -149,3 +149,13 @@ func TestServeBadSMTPURLFails(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 }
+
+// Until the bounce mailbox is read, its settings stop the start.
+func TestServeRefusesBounceSettings(t *testing.T) {
+	for _, name := range []string{"SALESCOMPEL_BOUNCE_ADDRESS", "SALESCOMPEL_BOUNCE_MAILBOX_URL", "SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD"} {
+		_, _, err := emailFromEnv(func(k string) string { return map[string]string{name: "hunter2"}[k] })
+		if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

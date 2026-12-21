@@ -21,6 +21,9 @@ type Message struct {
 	To, Cc, Bcc           []string
 	Subject, Text, HTML   string
 	MessageID             string
+	// EnvelopeFrom, when set, is where delivery reports go. It names one
+	// message, so it is never stored: the outbox keeps messages as JSON.
+	EnvelopeFrom string `json:"-"`
 	// Attachments, when present, make the message multipart/mixed.
 	Attachments []Attachment
 }
@@ -56,6 +59,9 @@ func (m Message) Validate() error {
 		return fmt.Errorf("from address: %w", err)
 	} else if p.Name != "" || p.Address != m.FromAddress {
 		return errors.New("from address must be a bare address")
+	}
+	if m.EnvelopeFrom != "" && !bareAddress(m.EnvelopeFrom) {
+		return errors.New("envelope sender must be a bare address")
 	}
 	if len(m.To)+len(m.Cc)+len(m.Bcc) == 0 {
 		return errors.New("no recipients")

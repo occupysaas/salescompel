@@ -17,6 +17,7 @@ import (
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/bounce"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -29,6 +30,7 @@ var schema string
 type Store struct {
 	sidePool     *sidePool
 	mailer       mail.Sender
+	bounces      bounce.Base // the zero value tracks no bounces
 	pool         *pgxpool.Pool
 	auth         *pgxpool.Pool
 	tx           pgx.Tx

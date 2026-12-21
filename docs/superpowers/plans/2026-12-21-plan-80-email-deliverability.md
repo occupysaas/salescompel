@@ -385,7 +385,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 ### Task 5: Return addresses and certain failures
 
 **Files:**
-- Create: `internal/mail/bounce/address.go`, `address_test.go`; `internal/mail/bounce/tokens.go`, `tokens_test.go`
+- Create: `internal/mail/bounce/address.go`, `address_test.go`; `internal/mail/bounce/tokens.go`, `tokens_test.go`; `internal/platform/email_bounce.go`, `email_bounce_test.go`
 - Modify: `internal/mail/message.go` (`EnvelopeFrom string` with `json:"-"`), `smtp.go`, `errors.go`, `config.go`; `internal/platform/email_send.go`, `email_log.go`, `flow_email.go`; `cmd/salescompel/serve.go`, `bulk.go`
 
 **Behaviour:** D80-08, D80-09, and "certain" of D80-19.
@@ -393,10 +393,11 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - `Mint(ctx, tx, tenant, target) (envelopeFrom string, err error)` returns `""` when no base is set or the target isn't trackable. The message then goes out as today.
 - `logEmail` returns only an error today (`email_log.go:24`), but the token needs the message's ID. It returns the `EmailMessage` ID as well; its other caller, `flow_email.go:106`, ignores it.
 - A direct send mints in its send transaction. If that rolls back after the mail left, the token is gone and a bounce is ignored. Until it commits, a report finds no token (D80-13, "Unknown token").
-- `SendError` gains `Uncertain() bool`: true only when ending the message failed without a reply from the server. `mail.Uncertain(err)` is also true for an error that isn't a `SendError`, such as a panic.
+- The person is named only when the sender can read the Contact's or Lead's Email, as for the logged relation.
+- `SendError` gains `Uncertain() bool`: true only when ending the message failed without a 4xx or 5xx reply from the server. `mail.Uncertain(err)` is also true for an error that isn't a `SendError`, such as a panic.
 - Task 8 opens the mailbox. Until then `serve` refuses the bounce variables as not supported yet, so no tracked mail leaves without a reader.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - `TestTagLength`: a 25-character base gives a local part of exactly 64 octets; 26 characters and a base with `+` are refused.
   - `TestTagRoundTrip`, also after upper-casing the whole address; a changed length, alphabet or domain isn't a tag.
   - `TestEnvelopePrecedence` with the sink's `MAIL FROM`: message address, then the variable, then From.
@@ -404,9 +405,9 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestMintTargets`: one recipient with a logged message gives a token; two recipients, an unlogged message to no person, no bounce address set, and a person whose Email differs (then without the person) are as in D80-09.
   - `TestLogEmailReturnsID`: the returned ID is the logged row's, and the token row holds it.
   - `TestMessageJSONHasNoEnvelope`: the JSON of a message with the field set doesn't contain it.
-  - `TestSendUncertain`: the sink closes after the dot without a reply: true. `451` after the dot, `550` for the recipient, and a close before the dot: false.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/platform -run 'Tag|Envelope|Mint|LogEmail|Uncertain|MessageJSON' -count=1`. Expected: FAIL.
-- [ ] **Step 3:** Implement. **Step 4:** Tests pass; the checks. Commit `mail: one-time return addresses and uncertain failures`.
+  - `TestSendUncertain`: the sink closes after the dot without a reply: true. `451` after the dot, `550` for the recipient, and a close while a large message is still being sent: false. (A short message fits into the connection's buffer, so its end is sent before a close is noticed; that is uncertain.)
+- [x] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/platform -run 'Tag|Envelope|Mint|LogEmail|Uncertain|MessageJSON' -count=1`. Expected: FAIL.
+- [x] **Step 3:** Implement. **Step 4:** Tests pass; the checks. Commit `mail: one-time return addresses and uncertain failures`.
 
 ### Task 6: Read delivery reports
 
@@ -437,8 +438,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 ### Task 7: Write bounce marks
 
 **Files:**
-- Create: `internal/records/email_bounce.go`, `email_bounce_test.go`; `internal/platform/email_bounce.go`, `email_bounce_test.go`
-- Modify: `internal/records/lead_convert.go`
+- Create: `internal/records/email_bounce.go`, `email_bounce_test.go`
+- Modify: `internal/platform/email_bounce.go`, `email_bounce_test.go` (from Task 5), `internal/records/lead_convert.go`
 
 **Behaviour:** D80-11 and the conversion of D80-15.
 - `records.MarkBounced(ctx, tx, mark)` runs as the tenant's default owner with system access and uses `updateRecord(…, maskSystemUpdate, …)` with the columns as extra values, as `markConverted` does. That mask has no hook, automation or trigger stage (`pipeline.go:103`, `slots.go:63`), but it keeps `StageValidate`, so the context also carries `systemWriteKey`, which skips validation rules (`validation_rules.go:16`). So the rule that a sent message is read-only (`email_message.go`) stays as it is for every other caller.

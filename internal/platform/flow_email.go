@@ -110,7 +110,7 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	}
 	records.AddEmailReservation(tx, records.EmailReservation{OutboxID: id, Count: n, At: now})
 	if in.Log {
-		if err := scoped.logEmail(ctx, writer, in, msg, nil, now); err != nil {
+		if _, err := scoped.logEmail(ctx, writer, in, msg, nil, now); err != nil {
 			return err
 		}
 	}

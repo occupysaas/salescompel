@@ -47,10 +47,10 @@ var testHookAttachmentsRead func()
 
 // SendEmail sends one emailSimple input and, with Log, records it, in the
 // spec's order: transport, access level, permission, allowance, then one
-// records transaction that checks the log targets, writes the log, checks the
-// access level again, sends and commits. Any failure before the send completes
-// rolls the log back and refunds the allowance; a failure after it reports
-// errEmailUnlogged.
+// records transaction that checks the log targets, writes the log, makes the
+// return address, checks the access level again, sends and commits. Any
+// failure before the send completes rolls the log back and refunds the
+// allowance; a failure after it reports errEmailUnlogged.
 func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, in emailInput, now time.Time) *actionError {
 	if sender == nil || !sender.Enabled() {
 		return errEmailOff
@@ -132,10 +132,14 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 				return errEmailNotSent
 			}
 		}
+		message := ""
 		if in.Log {
-			if err = s.logEmail(txCtx, p, in, msg, files, now); err != nil {
+			if message, err = s.logEmail(txCtx, p, in, msg, files, now); err != nil {
 				return err
 			}
+		}
+		if msg.EnvelopeFrom, err = s.returnAddress(txCtx, p, in, msg, message); err != nil {
+			return err
 		}
 		permit, err := gate.New(sender).Authorize(txCtx, s.tx, p.Tenant, gate.User)
 		if err != nil {
