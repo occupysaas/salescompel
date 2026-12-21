@@ -34,10 +34,53 @@ func TestSnapshotWithPersonAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = CreateField(t.Context(), p, "people", FieldInput{
+		Object: "Contact", Name: "Foo__c", Label: "Foo", Type: "Lookup", ReferenceTo: "Account", ChildRelationshipName: "Foos__r",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = CreateField(t.Context(), p, "people", FieldInput{
+		Object: "Contact", Name: "Bar__c", Label: "Bar", Type: "Lookup", ReferenceTo: "Account",
+		RelationshipName: "Sponsor__r", ChildRelationshipName: "Sponsored__r",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = p.Exec(t.Context(), "UPDATE sc_catalog.settings SET person_accounts=true WHERE tenant_id='people'"); err != nil {
 		t.Fatal(err)
 	}
 	s := lifecycleSnapshot(t, p, "people")
+	for name, want := range map[string]string{
+		"PersonEmail": "person_email", "PersonMailingStreet": "person_mailing_street", "FirstName": "first_name",
+	} {
+		if f, err := s.Field("Account", name); err != nil || f.Column != want {
+			t.Errorf("%s column = %q, want %q (%v)", name, f.Column, want, err)
+		}
+	}
+	foo, err := s.Field("Account", "Foo__pc")
+	if err != nil || foo.RelationshipName == nil || *foo.RelationshipName != "Foo__pr" || foo.Options.ChildRelationshipName != "" {
+		t.Errorf("expected Foo__pr with no child name, got child %q (%v)", foo.Options.ChildRelationshipName, err)
+	}
+	bar, err := s.Field("Account", "Bar__pc")
+	if err != nil || bar.RelationshipName == nil || *bar.RelationshipName != "Sponsor__pr" {
+		t.Errorf("expected Bar__pc to preserve the Sponsor relationship stem (%v)", err)
+	}
+	count := 0
+	for _, rel := range s.ChildRelationships("Account") {
+		if rel.RelationshipName == "Foos__r" {
+			count++
+		}
+		if rel.ChildSObject == "Account" && rel.Field == "Foo__pc" {
+			t.Errorf("unexpected mirror relationship %s", rel.RelationshipName)
+		}
+	}
+	if count != 1 {
+		t.Errorf("got %d Foos__r relationships, want 1", count)
+	}
+	for _, rel := range s.ChildRelationships("Contact") {
+		if rel.ChildSObject == "Account" && rel.Field == "PersonContactId" {
+			t.Errorf("unexpected PersonContactId relationship %s", rel.RelationshipName)
+		}
+	}
 	pairs := PersonFieldMap(s)
 	for object, names := range personSystemFields {
 		for _, name := range names {

@@ -12,6 +12,7 @@ const PersonRecordTypeName = "PersonAccount"
 type PersonField struct{ Account, Contact string }
 
 // PersonFieldMap includes the compound address and its individual parts.
+// The compound PersonMailingAddress pair has no column. Callers write its five parts.
 func PersonFieldMap(s Snapshot) []PersonField {
 	var pairs []PersonField
 	for _, f := range personMirrors(s) {
@@ -61,6 +62,12 @@ func personMirrors(s Snapshot) []personMirror {
 			}
 			f.Name = strings.TrimSuffix(source, "__c") + "__pc"
 			f.Column = personColumn(f.Column)
+			if f.Options.Kind.Reference() {
+				if f.RelationshipName != nil {
+					f.RelationshipName = ptr(strings.TrimSuffix(*f.RelationshipName, "__r") + "__pr")
+				}
+				f.Options.ChildRelationshipName = ""
+			}
 		}
 		f.Nillable = true
 		mirrors = append(mirrors, personMirror{f, source})
