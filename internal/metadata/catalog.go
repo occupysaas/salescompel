@@ -54,6 +54,15 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 		if o.Standard && o.Schema == "public" && o.Name == "OpportunityHistory" {
 			o.Createable, o.Updateable, o.Deletable = false, false, false
 		}
+		if out.PersonAccounts && o.Name == "Lead" {
+			for j := range o.Fields {
+				if o.Fields[j].Name == "Company" {
+					o.Fields[j].Nillable = true
+				}
+			}
+			mobile := Complete(std("MobilePhone", "Mobile Phone", "mobile_phone", fieldtype.Phone, 40))
+			o.Fields = append(o.Fields, withID(mobile, o.ID))
+		}
 		fileObjectFlags(&o)
 		recordObjectFlags(&o)
 		if o.Table == "" {

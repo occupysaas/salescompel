@@ -1,6 +1,11 @@
 package records
 
-import "salescompel/internal/fieldtype"
+import (
+	"strings"
+
+	"salescompel/internal/fieldtype"
+	"salescompel/internal/metadata"
+)
 
 // D37-06 / R9: source Lead field, target field. Missing catalog fields
 // (currently Contact.LeadSource) are skipped. AccountSource and
@@ -58,4 +63,22 @@ func (t *Tx) conversionFields(object string, data map[string]any) map[string]any
 		}
 	}
 	return out
+}
+
+// Map Contact targets through the same mirror definitions as Account saves.
+// The static conversion catalog has no tenant mapping table. For custom
+// fields without an explicit target mapping, match the Contact API name.
+func (t *Tx) mappedPersonLead(lead map[string]any) map[string]any {
+	contact := t.mappedLead("Contact", lead)
+	data := map[string]any{"Phone": lead["Phone"]}
+	for _, pair := range metadata.PersonFieldMap(t.catalog) {
+		value := contact[pair.Contact]
+		if value == nil && (pair.Contact == "MobilePhone" || strings.HasSuffix(pair.Contact, "__c")) {
+			value = lead[pair.Contact]
+		}
+		if value != nil {
+			data[pair.Account] = value
+		}
+	}
+	return data
 }
