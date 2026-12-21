@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
+	"salescompel/internal/policy"
+	"salescompel/internal/soql"
 )
 
 // errEntityLocked is the refusal of a write to a record an approval process
@@ -77,6 +79,34 @@ func checkCascadeLocks(ctx context.Context, db database, p Principal, root strin
 	}
 	if locked {
 		return errEntityLocked
+	}
+	return nil
+}
+
+// Both answer and reassign lock the instance before reading the item in a
+// fresh statement. An answer ahead of us may have closed or replaced it.
+func lockPendingInstance(ctx context.Context, db database, tenant, item string) error {
+	var instance string
+	err := db.QueryRow(ctx, `SELECT id FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND status='Pending' AND id=(
+SELECT process_instance_id FROM sc_setup.process_instance_workitem_rows WHERE tenant_id=$1 AND id=$2) FOR UPDATE`, tenant, item).Scan(&instance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return invalid("INVALID_CROSS_REFERENCE_KEY", "contextId must name a pending approval work item.")
+	}
+	return dbError(err)
+}
+
+func approverRead(ctx context.Context, db database, p Principal, o Object, id, user string) error {
+	perms, _, err := policy.LoadPermissions(ctx, db, p.Tenant, user)
+	if err != nil {
+		return err
+	}
+	p.User, p.Perms, p.Role = user, perms, ""
+	read, _, err := recordAccess(ctx, db, p, o, id, soql.LevelRead)
+	if err != nil {
+		return err
+	}
+	if !Readable(p, o.Name) || !read {
+		return invalid("INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY", "The assigned approver cannot read this record.")
 	}
 	return nil
 }

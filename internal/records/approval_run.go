@@ -135,6 +135,9 @@ func (a *approvalRun) recordOf(ctx context.Context, id string) (Object, string, 
 	if err != nil {
 		return Object{}, "", dbError(pgx.ErrNoRows)
 	}
+	if !Readable(a.caller, o.Name) {
+		return Object{}, "", errObjectNotFound
+	}
 	if err = requireAccess(ctx, a.db(), a.caller, o, nid, soql.LevelRead); err != nil {
 		return Object{}, "", err
 	}
@@ -145,6 +148,10 @@ func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	var err error
 	if a.object, a.target, err = a.recordOf(ctx, r.ContextID); err != nil {
 		return err
+	}
+	// Serialize with other submissions and with UPDATE before checking pending.
+	if err = a.db().QueryRow(ctx, "SELECT id FROM "+a.object.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", a.caller.Tenant, a.target).Scan(&a.target); err != nil {
+		return dbError(err)
 	}
 	var pending bool
 	if err = a.db().QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=$2 AND status='Pending')`,
@@ -211,6 +218,9 @@ func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	if a.inst, err = recordid.New("04g"); err != nil {
 		return err
 	}
+	if _, err = a.db().Exec(ctx, `UPDATE sc_setup.process_instance_rows SET locked=false WHERE tenant_id=$1 AND target_object_id=$2 AND locked`, a.caller.Tenant, a.target); err != nil {
+		return dbError(err)
+	}
 	if _, err = a.db().Exec(ctx, `INSERT INTO sc_setup.process_instance_rows(tenant_id,id,process_definition_id,target_object_id,status,submitted_by_id,step_index,locked,
   created_date,created_by_id,last_modified_date,last_modified_by_id,system_modstamp)
  VALUES($1,$2,$3,$4,'Pending',$5,0,true,$6,$7,$6,$7,$6)`, a.caller.Tenant, a.inst, a.process.ID, a.target, submitter, a.now, a.caller.User); err != nil {
@@ -232,11 +242,14 @@ func (a *approvalRun) answer(ctx context.Context, r ApprovalRequest) error {
 	if err != nil {
 		return invalid("INVALID_CROSS_REFERENCE_KEY", "contextId must name a pending approval work item.")
 	}
+	if err = lockPendingInstance(ctx, a.db(), a.caller.Tenant, id); err != nil {
+		return err
+	}
 	var actor, original, submitter, def string
 	var index int
 	err = a.db().QueryRow(ctx, `SELECT w.actor_id,w.original_actor_id,w.step_index,i.id,i.target_object_id,coalesce(i.submitted_by_id,''),i.process_definition_id
  FROM sc_setup.process_instance_workitem_rows w JOIN sc_setup.process_instance_rows i ON i.tenant_id=w.tenant_id AND i.id=w.process_instance_id
- WHERE w.tenant_id=$1 AND w.id=$2 FOR UPDATE OF i`, a.caller.Tenant, id).Scan(&actor, &original, &index, &a.inst, &a.target, &submitter, &def)
+ WHERE w.tenant_id=$1 AND w.id=$2 AND i.status='Pending' FOR UPDATE OF w`, a.caller.Tenant, id).Scan(&actor, &original, &index, &a.inst, &a.target, &submitter, &def)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return invalid("INVALID_CROSS_REFERENCE_KEY", "contextId must name a pending approval work item.")
 	}

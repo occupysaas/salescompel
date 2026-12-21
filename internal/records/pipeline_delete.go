@@ -119,6 +119,10 @@ func (s *deleteState) deleteRows(ctx context.Context) error {
 		return err
 	}
 	ids := set.ids()
+	// Work items and history cascade from their instance.
+	if _, err = db.Exec(ctx, `DELETE FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=ANY($2)`, p.Tenant, ids); err != nil {
+		return dbError(err)
+	}
 	if _, err = db.Exec(ctx, `WITH candidates AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
  AND kind='process' AND state IN ('pending','running')),
  gone AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)

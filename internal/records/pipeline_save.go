@@ -389,6 +389,10 @@ func (s *saveState) update(ctx context.Context) error {
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
 	}
+	// A submit may have won the row lock after the access stage.
+	if err = checkApprovalLock(ctx, db, p, s.o, id); err != nil {
+		return err
+	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }
 

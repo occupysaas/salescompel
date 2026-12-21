@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"salescompel/internal/approval"
 	"salescompel/internal/contract"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/workflow"
@@ -17,6 +18,19 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		obj = o.Name
 	}
 	kind := strings.TrimPrefix(c.Type, "Workflow")
+	if kind == "" || kind == "FieldUpdate" {
+		processes, err := approval.Load(ctx, s.Tx, obj, false)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		for _, p := range processes {
+			for _, action := range p.Actions() {
+				if action.Ref.Type == "FieldUpdate" && (kind == "" || strings.EqualFold(action.Ref.Name, name)) {
+					return failure(c, "Field update "+action.Ref.Name+" is used by approval process "+p.Name)
+				}
+			}
+		}
+	}
 	key := strings.ToLower(obj)
 	preview, ok := s.workflows[key]
 	var err error

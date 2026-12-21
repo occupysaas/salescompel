@@ -34,7 +34,7 @@ No CLI, plugin or library source was read.
 | D75-02 | A file is refused when S1 marks it invalid (missing required fields, step limits, reject and skip rules, unknown types, a formula together with criteria items) or names a workflow action the object lacks. | documented; messages assumed | S1 |
 | D75-03 | Deploy validates approval processes after the objects and workflow files of the same deploy, so a process may name actions deployed with it. | assumed | Deploys aren't ordered by the file names |
 | D75-04 | Once a process has been active, a deploy that changes its steps' names, order, reject behavior or skip behavior is refused. | documented | S1 |
-| D75-05 | A part SalesCompel can't run is stored and reported: email alerts and outbound messages don't run (`approval-action-not-run`); queue and hierarchy approvers aren't assigned (`approval-approver-unsupported`); portal and partner submitters match nobody (`approval-submitter-unsupported`). A step with no approver SalesCompel can assign, criteria it can't evaluate, or users, roles or groups the org lacks (`approval-users-missing`) keep the process inactive. | assumed | Plan 66: never active without running |
+| D75-05 | A part SalesCompel can't run is stored and reported: email alerts and outbound messages don't run (`approval-action-not-run`); queue and hierarchy approvers aren't assigned (`approval-approver-unsupported`); portal and partner submitters match nobody (`approval-submitter-unsupported`). A unanimous step with any unsupported approver, a FirstResponse step with no supported approver, criteria it can't evaluate, or users, roles or groups the org lacks (`approval-users-missing`) keep the process inactive. | assumed | Plan 66: never active without running |
 | D75-06 | `ProcessDefinition` and the four request objects are read-only setup objects backed by views; history is computed from steps and pending work items. | assumed | S4 |
 | D75-07 | Approval actions (field updates and tasks) run through the workflow engine in system mode; the approval lock doesn't stop them. | assumed | The lock is for users |
 | D75-08 | Entry criteria and step criteria use the workflow criteria engine. | assumed | The same criteria items |
@@ -43,6 +43,11 @@ No CLI, plugin or library source was read.
 | D75-11 | A record in approval is locked: updates and deletes (including through Composite, Collections, Bulk and delete cascades) fail with `400 ENTITY_IS_LOCKED`, except for admins, and for the current approver when `recordEditability` is `AdminOrCurrentApprover`. | documented; status and wording assumed | S1 |
 | D75-12 | A work item is reassigned by updating its `ActorId`; an admin or the current approver may do it, and a `Reassigned` step is recorded. | documented; who may do it assumed | S4 |
 | D75-13 | Request objects are readable by API users who can read the target record; `ProcessDefinition` by every API user. | assumed | History follows its record |
+| D75-14 | Conversion applies the usual update lock to the Lead and explicitly supplied existing Account and Contact, even when conversion only links to them. | assumed | Keep conversion behavior consistent whether or not it overwrites Contact.LeadSource. |
+| D75-15 | A successful submission replaces earlier final locks. Submission and answers require object and record Read. Assignment and reassignment require the new actor to have both. Failure rolls back the request operation. | assumed | Avoid orphaned work items without granting access. |
+| D75-16 | Criteria formula errors abort submission or advancement. BackToPrevious skips steps without an approval. | assumed | A failed evaluation cannot authorize approval. A skipped step has no previous actors. |
+| D75-17 | Destructive deploy refuses to remove a field update referenced by a stored process, including by deleting its whole workflow. | assumed | Preserve action references for active and inactive processes. |
+| D75-18 | Record deletion removes approval history and pending work items, including for cascaded records. Undelete does not restore this history. | assumed | Avoid pending requests for missing targets. |
 
 ## Gaps
 
@@ -58,3 +63,4 @@ No CLI, plugin or library source was read.
 | G75-08 | Approval requests and history are not extracted or loaded; processes move as metadata. |
 | G75-09 | The submitter can't name themselves as the approver they choose (`nextApproverIds`). This is a deliberate safeguard, not observed behavior. |
 | G75-10 | Deleting an approval process that has requests is refused (assumed). |
+| G75-11 | OpportunityLineItem changes can affect Amount on a locked Opportunity. [Salesforce Help](https://help.salesforce.com/s/articleView?id=000335960&language=en_US&type=1) explains the calculation but I found no public rule on approval locks for these changes (2026-12-21). |

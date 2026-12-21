@@ -108,6 +108,18 @@ func TestDeployApprovalProcess(t *testing.T) {
 		t.Fatalf("queue: %v %s %s", r.Success, problemsOf(r), f.approvalState("Queued"))
 	}
 
+	for mode, want := range map[string]string{"Unanimous": "Inactive/Admin", "FirstResponse": "Active/Admin"} {
+		mixed := strings.Replace(queue, "</assignedApprover>", userStep+"<whenMultipleApprovers>"+mode+"</whenMultipleApprovers></assignedApprover>", 1)
+		r = f.deployApproval(map[string]string{"approvalProcesses/Account." + mode + ".approvalProcess": mixed})
+		if !r.Success || f.approvalState(mode) != want || !strings.Contains(problemsOf(r), "approval-approver-unsupported") {
+			t.Errorf("%s: %s %s", mode, f.approvalState(mode), problemsOf(r))
+		}
+	}
+	drop := mdapi.Package{Types: []mdapi.PackageType{{Name: "WorkflowFieldUpdate", Members: []string{"Account.P75_Set"}}}}
+	r = f.deploy(archive(t, map[string]string{"destructiveChanges.xml": string(drop.Marshal()), "package.xml": manifestOf()}), rollbackOnError)
+	if r.Success || !strings.Contains(problemsOf(r), "approval process") {
+		t.Errorf("drop action: %v %s", r.Success, problemsOf(r))
+	}
 	// Destructive changes delete it; with a request it can't go.
 	p := mdapi.Package{Types: []mdapi.PackageType{{Name: "ApprovalProcess", Members: []string{"Account.Queued"}}}}
 	files := map[string]string{"destructiveChanges.xml": string(p.Marshal()), "package.xml": manifestOf()}

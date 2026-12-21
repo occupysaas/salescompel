@@ -188,7 +188,7 @@ func CheckApproval(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, p ap
 			case "adhoc":
 				runs++
 			default:
-				note("approval-approver-unsupported", fmt.Sprintf("step %s: %s approvers are not supported", st.Name, ap.Type), false)
+				note("approval-approver-unsupported", fmt.Sprintf("step %s: %s approvers are not supported", st.Name, ap.Type), !st.FirstResponse())
 			}
 		}
 		if runs == 0 {

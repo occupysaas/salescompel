@@ -44,6 +44,9 @@ func (e *approvalEval) meets(ctx context.Context, c approval.Criteria, name stri
 	if c.Empty() {
 		return true, nil
 	}
+	if c.Rule(name).Formula != "" {
+		return e.s.timedMatch(ctx, c.Rule(name))
+	}
 	m, err := e.s.matches(ctx, []workflow.Rule{c.Rule(name)}, e.s.workflowRow, e.s.before, false)
 	if err != nil {
 		return false, err
@@ -194,6 +197,10 @@ func (a *approvalRun) enter(ctx context.Context, i int, next []string) error {
 // back returns a rejected request to step i: its work items go again to
 // those who approved it (D75-10).
 func (a *approvalRun) back(ctx context.Context, i int) error {
+	// Skipped steps have no approval history.
+	if err := a.db().QueryRow(ctx, `SELECT coalesce(max(step_index),-1) FROM sc_setup.process_instance_step_rows WHERE tenant_id=$1 AND process_instance_id=$2 AND step_index<=$3 AND step_status='Approved'`, a.caller.Tenant, a.inst, i).Scan(&i); err != nil {
+		return dbError(err)
+	}
 	rows, err := a.db().Query(ctx, `SELECT DISTINCT actor_id FROM sc_setup.process_instance_step_rows
  WHERE tenant_id=$1 AND process_instance_id=$2 AND step_index=$3 AND step_status='Approved' ORDER BY actor_id`, a.caller.Tenant, a.inst, i)
 	if err != nil {
@@ -269,6 +276,9 @@ func (a *approvalRun) approvers(ctx context.Context, st approval.Step, row map[s
 func (a *approvalRun) assign(ctx context.Context, i int, actors []string) error {
 	a.entered = true
 	for _, actor := range actors {
+		if err := approverRead(ctx, a.db(), a.caller, a.object, a.target, actor); err != nil {
+			return err
+		}
 		id, err := recordid.New("04i")
 		if err != nil {
 			return err

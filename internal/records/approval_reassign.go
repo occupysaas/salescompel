@@ -33,6 +33,9 @@ func approvalWrite(ctx context.Context, db database, p Principal, op, object, id
 	if actor == nil {
 		return nid, nil
 	}
+	if err = lockPendingInstance(ctx, db, p.Tenant, nid); err != nil {
+		return "", err
+	}
 	var current, original, inst, target string
 	var index int
 	var started time.Time
@@ -58,6 +61,12 @@ func approvalWrite(ctx context.Context, db database, p Principal, op, object, id
 	}
 	if err != nil {
 		return "", dbError(err)
+	}
+	if !ok {
+		return "", errObjectNotFound
+	}
+	if err = approverRead(ctx, db, p, o, target, next); err != nil {
+		return "", err
 	}
 	if next == current {
 		return nid, nil
