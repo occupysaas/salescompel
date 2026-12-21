@@ -59,7 +59,11 @@ func accountAfter(ctx context.Context, db database, p Principal, op, id string, 
 		}
 	}
 	for _, f := range metadata.PersonFieldMap(*p.Catalog) {
-		if f.Contact != "MailingAddress" {
+		target, err := p.Catalog.Field("Contact", f.Contact)
+		if err != nil {
+			return err
+		}
+		if f.Contact != "MailingAddress" && ((op == "create" && target.Createable) || (op == "update" && target.Updateable)) {
 			copyField(f.Account, f.Contact)
 		}
 	}

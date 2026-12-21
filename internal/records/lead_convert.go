@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"salescompel/internal/metadata"
+
 	"salescompel/internal/soql"
 )
 
@@ -93,7 +93,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			}
 			data = t.mappedPersonLead(lead)
 			for _, rt := range types {
-				if rt.Available && rt.DeveloperName == metadata.PersonRecordTypeName {
+				if rt.Available && rt.Person {
 					data["RecordTypeId"] = rt.RecordTypeID
 					break
 				}

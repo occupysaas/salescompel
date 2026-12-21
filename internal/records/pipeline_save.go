@@ -70,8 +70,10 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 		}
 	}
 	if s.object == "Account" && !s.p.Catalog.PersonAccounts {
-		if err = s.checkDisabledPersonType(ctx); err != nil {
-			return err
+		for key := range s.data {
+			if strings.EqualFold(key, "LastName") || strings.EqualFold(key, "FirstName") {
+				return invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
+			}
 		}
 	}
 	if s.data, err = canonicalFields(s.p, s.object, s.data); err != nil {

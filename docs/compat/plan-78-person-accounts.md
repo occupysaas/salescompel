@@ -35,10 +35,10 @@ Review and full CI are pending.
 | ID | Status | Contract and basis |
 |---|---|---|
 | D78-01 | documented | S1 and S3 gate person fields on enablement. |
-| D78-01 | assumed | S6 was unreadable. Retain the planned Setup options of Contact ControlledByParent or both Account and Contact Private pending verification. Enable once, idempotently, with no undo to preserve links. Seed PersonAccount and, if needed, Business_Account for tenants lacking types. Hide all new describe fields until enabled. Reject disabled person paths. |
+| D78-01 | assumed | S6 was unreadable. Retain the planned Setup options of Contact ControlledByParent or both Account and Contact Private pending verification. Enable once, idempotently, with no undo to preserve links. Adopt existing Account types named `PersonAccount` and `Business_Account` by developer name, preserving IDs and labels. Activate both, mark only the former as a person type and grant System Administrator visibility. Preserve existing defaults. Create missing PersonAccount and seed Business_Account when no other business type exists. Enablement does not convert existing rows. Hide all new describe fields until enabled. Reject disabled person paths. |
 | D78-02 | assumed | Uniform nullable Account columns including bin, Contact flag and unique tenant/PersonContactId link avoid per-tenant DDL and prevent sharing one Contact across accounts. |
 | D78-03 | documented | S1–S3 give the fields below. Account.Name allows create/update generally. A person record derives it from first, middle, last and suffix where available. LastName is required for a person. Business records cannot set person fields. |
-| D78-03 | assumed | Mirror only available Contact fields. Maintain `X__c` → `X__pc` through Contact schema changes and reject independent Account deployment to keep one definition. |
+| D78-03 | assumed | Treat null person values and unchecked person checkboxes as absent on business writes. Mirror only available Contact fields (exceptions in G78-11 and G78-12). Maintain `X__c` → `X__pc` through Contact schema changes and reject independent Account deployment to keep one definition. |
 | D78-04 | assumed | Select the person type by RecordTypeId or the user’s default Account record type. In either case require LastName. Reject changes between kinds because conversion is outside scope. Enforce S1 write restrictions by kind. |
 | D78-05 | assumed | Account creates or updates one Contact atomically with matching fields, owner and currency. Skip Contact triggers, flows and validation rules to avoid duplicate side effects. Roll back both on failure. |
 | D78-06 | assumed | Reject direct person Contact writes and ordinary Contact assignments to person accounts to keep Account as the single writer. |
@@ -48,7 +48,7 @@ Review and full CI are pending.
 | D78-10 | assumed | Transfer both owners together. Use parent access under ControlledByParent and ordinary private sharing for both-private tenants to reuse existing access checks. |
 | D78-11 | assumed | Store the 003 PersonContactId in CampaignMember.ContactId, OpportunityContactRole.ContactId and Task.WhoId because S7–S9 accept Contact IDs and S1 supplies one. Resolve Event.WhoId and email recipients the same way. |
 | D78-12 | documented | S4 marks Company nillable and specifies conversion to a person account for null Company with person record types enabled. |
-| D78-12 | assumed | Company is optional when enabled. Treat blank as null. Without a target create a person for blank Company, a business plus Contact otherwise. Explicit business target uses normal business conversion even for blank Company. Existing person target reuses its Contact. Map name, email, Phone, address and custom fields, return PersonContactId as contactId and ConvertedContactId and move memberships and activities there to preserve identity. Keep Company required when disabled. |
+| D78-12 | assumed | Company is optional when enabled. Treat blank as null. Without a target create a person for blank Company, a business plus Contact otherwise. Explicit business target uses normal business conversion even for blank Company. Existing person target reuses its Contact. Keep standard Account mappings except Name and overlay person fields for name, email, address and custom fields, return PersonContactId as contactId and ConvertedContactId and move memberships and activities there to preserve identity. Keep Company required when disabled. |
 | D78-12 | assumed | Without a Lead field mapping table, conversion falls back to matching custom field names. Lead X__c populates Account X__pc when Contact has X__c and no mapped value is available. |
 | D78-13 | assumed | Data Export includes Account.csv (Id, IsPersonAccount, PersonContactId, person fields) and Contact.csv (Id, IsPersonAccount, AccountId, mirrored fields). Each person contributes one row to each, both true, linked as in D78-09. Business flags are false. Expect the same shape on extract for round trips. |
 | D78-14 | assumed | Count person Accounts and block disabled targets with `person-accounts-disabled` (demand item 4), recommending `salescompel person-accounts enable --tenant <id>` before load to avoid losing person data. |
@@ -133,6 +133,9 @@ Prefix each suffix with `Person`. Braces expand each listed component.
 | G78-08 | assumed | Enablement bootstraps missing types and omits the unverified profile prerequisite (S6) in this plan. |
 | G78-09 | assumed | Lead lacks MobilePhone, so conversion cannot populate PersonMobilePhone from it. |
 | G78-10 | assumed | Load discards populated Contact-only values such as Phone and Description. `person-contact-differs` details the fields and sample rows. Reconciliation reports `load-gap` for these fields. |
+| G78-11 | assumed | Contact auto-numbers and roll-up summaries have no Account mirror. Their counters and aggregate relationships belong to Contact. Account copies omit uniqueness and external ID flags. Master-detail fields become nullable lookups with SetNull to avoid cascading Account deletion. |
+| G78-12 | assumed | The catalog stores no controlling field name. Account picklists retain their values but omit the dependency and validFor masks until the controller can be resolved. |
+| G78-13 | assumed | Lead Description maps to Contact Description, which has no person field. Person conversion omits it. |
 
 ## Tests
 

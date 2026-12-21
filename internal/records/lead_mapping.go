@@ -70,7 +70,8 @@ func (t *Tx) conversionFields(object string, data map[string]any) map[string]any
 // fields without an explicit target mapping, match the Contact API name.
 func (t *Tx) mappedPersonLead(lead map[string]any) map[string]any {
 	contact := t.mappedLead("Contact", lead)
-	data := map[string]any{"Phone": lead["Phone"]}
+	data := t.mappedLead("Account", lead)
+	delete(data, "Name")
 	for _, pair := range metadata.PersonFieldMap(t.catalog) {
 		value := contact[pair.Contact]
 		if value == nil && strings.HasSuffix(pair.Contact, "__c") {

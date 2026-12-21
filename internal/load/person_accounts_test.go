@@ -10,6 +10,9 @@ import (
 
 func personLoad(t *testing.T, files map[string]string) (*testTenant, *Loader) {
 	tt := newTestTenant(t)
+	if _, err := metadata.CreateField(tt.ctx, tt.pool, tt.tenant, metadata.FieldInput{Object: "Contact", Name: "Flag__c", Label: "Flag", Type: "Checkbox"}); err != nil {
+		t.Fatal(err)
+	}
 	tt.inTx(func(tx pgx.Tx) {
 		if _, err := metadata.AddRecordTypeFieldTx(tt.ctx, tx, tt.tenant, "Account"); err != nil {
 			t.Fatal(err)
@@ -117,5 +120,12 @@ func TestLoadPersonDeferredMirror(t *testing.T) {
 	a, c := tt.stepCounts(l, "Account"), tt.stepCounts(l, "Contact")
 	if a.Deferred["Link__pc"] != 1 || c.Skipped[codeMerged] != 1 || c.Warnings[codeDiffers] != 0 {
 		t.Fatal(a, c)
+	}
+}
+
+func TestLoadBusinessAccountFalsePersonCheckbox(t *testing.T) {
+	tt, l := personLoad(t, map[string]string{"Account.csv": "Id,Name,IsPersonAccount,Flag__pc\n001000000000Ac1,Co,false,false\n"})
+	if len(tt.query("SELECT Id FROM Account WHERE IsPersonAccount=false")) != 1 {
+		t.Fatal(tt.stepCounts(l, "Account"))
 	}
 }

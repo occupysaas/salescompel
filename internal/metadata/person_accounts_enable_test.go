@@ -175,3 +175,27 @@ func TestEnablePersonAccountsMissingAdmin(t *testing.T) {
 		t.Fatalf("missing profile error: %v", err)
 	}
 }
+
+func TestEnablePersonAccountsAdoptsTypes(t *testing.T) {
+	p := personOrg(t, "", "")
+	ctx := t.Context()
+	_, err := p.Exec(ctx, `INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,is_active,created_by,modified_by)
+ VALUES('people','012000000000003AAA','Account','PersonAccount','Individual',false,'actor','actor'),
+ ('people','012000000000004AAA','Account','Business_Account','Company',true,'actor','actor');
+ INSERT INTO sc_setup.record_type_visibilities(tenant_id,parent_id,record_type_id,sobject_type,visible,is_default)
+ SELECT tenant_id,permission_set_id,'012000000000003AAA','Account',false,false FROM sc_setup.profiles WHERE tenant_id='people' AND name='System Administrator'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := personTypes(t, p)
+	if err = EnablePersonAccounts(ctx, p, "people"); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	err = p.QueryRow(ctx, `SELECT count(*) FROM sc_setup.record_types r JOIN sc_setup.record_type_visibilities v ON v.tenant_id=r.tenant_id AND v.record_type_id=r.id
+ JOIN sc_setup.profiles p ON p.tenant_id=v.tenant_id AND p.permission_set_id=v.parent_id
+ WHERE r.tenant_id='people' AND p.name='System Administrator' AND v.visible AND r.is_active AND r.is_person_type=(r.developer_name='PersonAccount')`).Scan(&n)
+	if err != nil || n != 2 || ids != personTypes(t, p) {
+		t.Fatal(n, err)
+	}
+}

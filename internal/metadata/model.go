@@ -120,6 +120,7 @@ type ChildRelationship struct {
 const MasterRecordTypeID = "012000000000000AAA"
 
 type RecordTypeInfo struct {
+	Person        bool              `json:"-"`
 	RecordTypeID  string            `json:"recordTypeId"`
 	Name          string            `json:"name"`
 	DeveloperName string            `json:"developerName"`

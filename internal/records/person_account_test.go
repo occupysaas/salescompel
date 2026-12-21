@@ -30,7 +30,7 @@ func personFixture(t *testing.T, sharing string) (*binDB, map[string]any) {
 	b.customObjects(nil, nil)
 	return b, map[string]any{"RecordTypeId": b.text("select id from sc_setup.record_types where tenant_id=$1 and is_person_type"), "FirstName": "Ada", "LastName": "Smith", "PersonEmail": "ada@example.org"}
 }
-func personRefusal(b *binDB, obj, id string, d map[string]any, code, msg string) {
+func personRefusal(b *binDB, obj, id string, d map[string]any, code, msg string, wantField ...string) {
 	b.t.Helper()
 	err := b.attempt(func(db database) error {
 		if id != "" {
@@ -40,6 +40,9 @@ func personRefusal(b *binDB, obj, id string, d map[string]any, code, msg string)
 		return e
 	})
 	var a *APIError
+	if len(wantField) > 0 && errors.As(err, &a) && (len(a.Fields) != 1 || a.Fields[0] != wantField[0]) {
+		b.t.Fatalf("expected %v, got %v", wantField, a.Fields)
+	}
 	if !errors.As(err, &a) || a.Code != code || a.Message != msg {
 		b.t.Fatalf("want %s %s, got %+v", code, msg, err)
 	}
@@ -90,7 +93,8 @@ func TestPersonAccountNameNotWritable(t *testing.T) {
 	}
 	b.update("Account", b.create("Account", map[string]any{"Name": "Company"}), map[string]any{"Name": "New"})
 	delete(d, "LastName")
-	personRefusal(b, "Account", "", d, "REQUIRED_FIELD_MISSING", "Required value is missing")
+	delete(d, "FirstName")
+	personRefusal(b, "Account", "", d, "REQUIRED_FIELD_MISSING", "Required value is missing", "LastName")
 }
 func TestBusinessAccountRefusesPersonFields(t *testing.T) {
 	b, _ := personFixture(t, "")
@@ -228,4 +232,44 @@ func TestPersonAccountNotEnabled(t *testing.T) {
 	}
 	rt := b.text("select id from sc_setup.record_types where tenant_id=$1 and is_person_type")
 	personRefusal(b, "Account", "", map[string]any{"RecordTypeId": rt, "LastName": "Smith"}, "FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
+}
+
+func TestPersonContactAutoNumber(t *testing.T) {
+	b := ruleFixture(t)
+	// Standard-object DDL rejects new auto-numbers. Seed an existing definition on a nullable column.
+	f, err := metadata.CreateField(b.ctx, b.pool, b.p.Tenant, metadata.FieldInput{Object: "Contact", Name: "Seq__c", Label: "Sequence", Type: "Text", Length: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Options = metadata.Options{Kind: "AutoNumber", DisplayFormat: "S-{000}", StartingNumber: 1}
+	f.Createable, f.Updateable, f.AutoNumber = false, false, true
+	raw, err := metadata.EncodeDefinition(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = b.pool.Exec(b.ctx, `WITH changed AS (UPDATE sc_catalog.fields SET definition=$3 WHERE tenant_id=$1 AND id=$2 RETURNING tenant_id,id)
+ INSERT INTO sc_catalog.auto_numbers(tenant_id,field_id,next_value) SELECT tenant_id,id,1 FROM changed`, b.p.Tenant, f.ID, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := metadata.EnablePersonAccounts(b.ctx, b.pool, b.p.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	b.customObjects(nil, nil)
+	b.create("Account", map[string]any{"Name": "Co"})
+	b.create("Account", map[string]any{"LastName": "Smith", "RecordTypeId": b.text("select id from sc_setup.record_types where tenant_id=$1 and is_person_type")})
+}
+func TestBusinessAccountEmptyPersonValues(t *testing.T) {
+	b, _ := personFixture(t, "")
+	id := b.create("Account", map[string]any{"Name": "Co", "Flag__pc": false, "PersonEmail": nil})
+	b.update("Account", id, map[string]any{"Name": "New", "Flag__pc": false, "PersonEmail": nil})
+	personRefusal(b, "Account", id, map[string]any{"Flag__pc": true}, "INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: Flag__pc")
+}
+func TestDisabledPersonTypeNoQuery(t *testing.T) {
+	b := ruleFixture(t)
+	db := &workflowCountingDB{ruleCountingDB: ruleCountingDB{database: b.pool}}
+	_, err := isPersonRecordType(b.ctx, db, b.p, "012000000000001AAA")
+	if err != nil || db.queries != 0 {
+		t.Fatal(db.queries, err)
+	}
 }

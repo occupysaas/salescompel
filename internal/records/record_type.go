@@ -29,7 +29,7 @@ func customRecordTypes(ctx context.Context, q policy.Querier, p Principal, objec
  FROM sc_setup.record_type_visibilities v JOIN sets s ON s.id=v.parent_id
  WHERE v.tenant_id=$1 AND v.sobject_type=$3 GROUP BY v.record_type_id
  )
- SELECT r.id,r.name,r.developer_name,r.is_active,r.is_active AND coalesce(f.available,false),r.is_active AND coalesce(f.def,false)
+ SELECT r.id,r.name,r.developer_name,r.is_person_type,r.is_active,r.is_active AND coalesce(f.available,false),r.is_active AND coalesce(f.def,false)
  FROM sc_setup.record_types r LEFT JOIN flags f ON f.record_type_id=r.id
  WHERE r.tenant_id=$1 AND r.sobject_type=$3 ORDER BY r.developer_name`, p.Tenant, arg, object)
 	if e != nil {
@@ -39,7 +39,7 @@ func customRecordTypes(ctx context.Context, q policy.Querier, p Principal, objec
 	var infos []metadata.RecordTypeInfo
 	for rows.Next() {
 		var i metadata.RecordTypeInfo
-		if e := rows.Scan(&i.RecordTypeID, &i.Name, &i.DeveloperName, &i.Active, &i.Available, &i.Default); e != nil {
+		if e := rows.Scan(&i.RecordTypeID, &i.Name, &i.DeveloperName, &i.Person, &i.Active, &i.Available, &i.Default); e != nil {
 			return nil, e
 		}
 		infos = append(infos, i)

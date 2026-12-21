@@ -25,7 +25,7 @@ func convertPersonFixture(b *binDB, lead, account, contact string) (ConvertResul
 func TestConvertLeadToPersonAccount(t *testing.T) {
 	b, _ := personFixture(t, "")
 	b.customObjects(nil, []metadata.FieldInput{{Object: "Lead", Name: "Tier__c", Label: "Tier", Type: "Text", Length: 40}})
-	lead := b.create("Lead", map[string]any{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "Email": "jo@example.org", "Phone": "123", "Title": "Director", "Street": "Main", "City": "Boston", "State": "MA", "PostalCode": "02110", "Country": "US", "Tier__c": "gold"})
+	lead := b.create("Lead", map[string]any{"Website": "https://example.org", "Industry": "Banking", "FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "Email": "jo@example.org", "Phone": "123", "Title": "Director", "Street": "Main", "City": "Boston", "State": "MA", "PostalCode": "02110", "Country": "US", "Tier__c": "gold"})
 	campaign := b.create("Campaign", map[string]any{"Name": "Spring"})
 	member := b.create("CampaignMember", map[string]any{"CampaignId": campaign, "LeadId": lead})
 	task := b.create("Task", map[string]any{"Subject": "Call", "WhoId": lead})
@@ -36,7 +36,7 @@ func TestConvertLeadToPersonAccount(t *testing.T) {
 	if r.OpportunityID == nil || b.stored("Opportunity", "Name", *r.OpportunityID) != "Jo Lee" {
 		t.Fatal("expected opportunity named Jo Lee", r)
 	}
-	for k, v := range map[string]string{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "PersonEmail": "jo@example.org", "Phone": "123", "PersonTitle": "Director", "PersonMailingStreet": "Main", "PersonMailingCity": "Boston", "PersonMailingState": "MA", "PersonMailingPostalCode": "02110", "PersonMailingCountry": "US", "Tier__pc": "gold", "PersonContactId": r.ContactID, "IsPersonAccount": "true"} {
+	for k, v := range map[string]string{"Website": "https://example.org", "Industry": "Banking", "FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "PersonEmail": "jo@example.org", "Phone": "123", "PersonTitle": "Director", "PersonMailingStreet": "Main", "PersonMailingCity": "Boston", "PersonMailingState": "MA", "PersonMailingPostalCode": "02110", "PersonMailingCountry": "US", "Tier__pc": "gold", "PersonContactId": r.ContactID, "IsPersonAccount": "true"} {
 		if got := b.stored("Account", k, r.AccountID); got != v {
 			t.Errorf("%s=%q want %q", k, got, v)
 		}
@@ -96,6 +96,18 @@ func TestConvertLeadPersonWithoutSetting(t *testing.T) {
 	lead := b.create("Lead", map[string]any{"LastName": "Lee", "Company": "Shop"})
 	r, err := convertPersonFixture(b, lead, "", "")
 	if err != nil || b.stored("Account", "Name", r.AccountID) != "Shop" || b.stored("Contact", "AccountId", r.ContactID) != r.AccountID {
+		t.Fatal(r, err)
+	}
+}
+
+func TestConvertLeadRenamedPersonType(t *testing.T) {
+	b, _ := personFixture(t, "")
+	if _, err := b.pool.Exec(b.ctx, "UPDATE sc_setup.record_types SET developer_name='Individual' WHERE tenant_id=$1 AND is_person_type", b.p.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	lead := b.create("Lead", map[string]any{"LastName": "Lee"})
+	r, err := convertPersonFixture(b, lead, "", "")
+	if err != nil || b.stored("Account", "IsPersonAccount", r.AccountID) != "true" {
 		t.Fatal(r, err)
 	}
 }

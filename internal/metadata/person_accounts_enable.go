@@ -40,9 +40,10 @@ func EnablePersonAccountsTx(ctx context.Context, tx pgx.Tx, tenant string) error
 	}
 
 	var admin string
-	var hasTypes bool
-	err = tx.QueryRow(ctx, `SELECT permission_set_id,EXISTS(SELECT FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type='Account')
- FROM sc_setup.profiles WHERE tenant_id=$1 AND name='System Administrator'`, tenant).Scan(&admin, &hasTypes)
+	var hasOtherBusiness, hasBusiness bool
+	err = tx.QueryRow(ctx, `SELECT permission_set_id,EXISTS(SELECT FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type='Account' AND developer_name NOT IN ('PersonAccount','Business_Account')),
+ EXISTS(SELECT FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type='Account' AND developer_name='Business_Account')
+ FROM sc_setup.profiles WHERE tenant_id=$1 AND name='System Administrator'`, tenant).Scan(&admin, &hasOtherBusiness, &hasBusiness)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errors.New("System Administrator profile not found")
 	}
@@ -57,16 +58,19 @@ func EnablePersonAccountsTx(ctx context.Context, tx pgx.Tx, tenant string) error
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,is_person_type,created_by,modified_by)
- VALUES($1,$2,'Account',$3,$4,$5,'system','system')`, tenant, id, name, label, person)
+		err = tx.QueryRow(ctx, `INSERT INTO sc_setup.record_types(tenant_id,id,sobject_type,developer_name,name,is_person_type,created_by,modified_by)
+ VALUES($1,$2,'Account',$3,$4,$5,'system','system') ON CONFLICT(tenant_id,sobject_type,developer_name)
+ DO UPDATE SET is_active=true,is_person_type=excluded.is_person_type RETURNING id`, tenant, id, name, label, person).Scan(&id)
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO sc_setup.record_type_visibilities(tenant_id,parent_id,record_type_id,sobject_type,visible,is_default)
- VALUES($1,$2,$3,'Account',true,$4)`, tenant, admin, id, !person)
+ VALUES($1,$2,$3,'Account',true,$4 AND NOT EXISTS(SELECT FROM sc_setup.record_type_visibilities
+ WHERE tenant_id=$1 AND parent_id=$2 AND sobject_type='Account' AND is_default))
+ ON CONFLICT(tenant_id,parent_id,record_type_id) DO UPDATE SET visible=true`, tenant, admin, id, !person)
 		return err
 	}
-	if !hasTypes {
+	if !hasOtherBusiness || hasBusiness {
 		if err = addType("Business_Account", "Business Account", false); err != nil {
 			return err
 		}

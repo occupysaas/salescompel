@@ -1,6 +1,7 @@
 package metadata
 
 import (
+	"slices"
 	"strings"
 
 	"salescompel/internal/fieldtype"
@@ -57,11 +58,26 @@ func personMirrors(s Snapshot) []personMirror {
 				f.Options.Components = append(f.Options.Components, "Person"+part)
 			}
 		default:
-			if !strings.HasSuffix(source, "__c") {
+			if !strings.HasSuffix(source, "__c") || f.Kind() == fieldtype.AutoNumber || f.Options.Summary != nil {
 				continue
 			}
 			f.Name = strings.TrimSuffix(source, "__c") + "__pc"
 			f.Column = personColumn(f.Column)
+			f.Unique, f.ExternalID = false, false
+			// The catalog has no controller name to resolve against Account.
+			if f.DependentPicklist {
+				f.DependentPicklist = false
+				f.PicklistValues = slices.Clone(f.PicklistValues)
+				for i := range f.PicklistValues {
+					f.PicklistValues[i].ValidFor = nil
+				}
+			}
+			if f.Kind() == fieldtype.MasterDetail {
+				f.Options.Kind = fieldtype.Lookup
+				f.Options.DeleteBehavior = "SetNull"
+				f.Options.Reparentable = false
+				f.CascadeDelete, f.RestrictedDelete, f.RelationshipOrder = false, false, nil
+			}
 			if f.Options.Kind.Reference() {
 				if f.RelationshipName != nil {
 					f.RelationshipName = ptr(strings.TrimSuffix(*f.RelationshipName, "__r") + "__pr")

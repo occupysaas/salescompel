@@ -3,13 +3,14 @@ package records
 import (
 	"context"
 	"maps"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"strings"
 )
 
 func isPersonRecordType(ctx context.Context, db database, p Principal, id string) (bool, error) {
-	if id == "" {
+	if !p.Catalog.PersonAccounts || id == "" {
 		return false, nil
 	}
 	var person bool
@@ -17,25 +18,7 @@ func isPersonRecordType(ctx context.Context, db database, p Principal, id string
 	if err != nil {
 		return false, dbError(err)
 	}
-	if person && !p.Catalog.PersonAccounts {
-		return false, invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
-	}
 	return person, nil
-}
-
-// Check the type before field resolution. A disabled snapshot does not
-// describe the person fields in the same request.
-func (s *saveState) checkDisabledPersonType(ctx context.Context) error {
-	for key, v := range s.data {
-		if strings.EqualFold(key, "RecordTypeId") {
-			raw, _ := v.(string)
-			if id, err := normalizeID(s.p, "RecordType", raw); err == nil {
-				_, err = isPersonRecordType(ctx, s.db, s.p, id)
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // Validate caller fields before flows. Account.Before supplies the final Name
@@ -51,8 +34,12 @@ func (s *saveState) validateHookInput(ctx context.Context) error {
 			return err
 		}
 		if person {
+			name := personName(d)
+			if name == "" {
+				return fieldProblem("REQUIRED_FIELD_MISSING", "Required value is missing", "LastName")
+			}
 			d = maps.Clone(d)
-			d["Name"] = personName(d)
+			d["Name"] = name
 		}
 	}
 	return Validate(s.p, s.object, d, s.op == "create")
@@ -117,7 +104,15 @@ func personAccountBefore(ctx context.Context, db database, p Principal, op, id s
 	}
 	if !person {
 		for _, f := range metadata.PersonFieldMap(*p.Catalog) {
-			if _, ok := data[f.Account]; ok {
+			if v, ok := data[f.Account]; ok {
+				field, err := p.Catalog.Field("Account", f.Account)
+				if err != nil {
+					return err
+				}
+				if v == nil || (field.Kind() == fieldtype.Checkbox && v == false) {
+					delete(data, f.Account)
+					continue
+				}
 				return refuse(f.Account)
 			}
 		}
