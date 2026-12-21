@@ -133,3 +133,20 @@ func TestCustomErrorErrorShapes(t *testing.T) {
 		t.Fatalf("afterSaveError(fault) = %#v", got)
 	}
 }
+
+// TestCustomErrorStopsLaterFlows: the save ends at the first Custom Error, so
+// a later flow adds no message, before or after the save (D86-05, D86-06).
+func TestCustomErrorStopsLaterFlows(t *testing.T) {
+	for _, trigger := range []string{"RecordBeforeSave", "RecordAfterSave"} {
+		t.Run(trigger, func(t *testing.T) {
+			f := afterProbe(t)
+			for i, name := range []string{"First", "Second"} {
+				activateBefore(t, f, name, fmt.Sprintf("<Flow><label>%s</label><processType>AutoLaunchedFlow</processType><triggerOrder>%d</triggerOrder><start><object>Account</object><triggerType>%s</triggerType><recordTriggerType>Create</recordTriggerType><connector><targetReference>Step</targetReference></connector></start>%s</Flow>",
+					name, i+1, trigger, customElement("Step", windowMessage(name+" stops"))))
+			}
+			err := saveInUnit(t, f, createIn("Account", map[string]any{"Name": "acme"}))
+			wantSaveError(t, err, &records.APIError{Status: 400, Code: "FIELD_CUSTOM_VALIDATION_EXCEPTION", Message: "First stops", Fields: []string{}})
+			customRows(t, f, "Account", 0)
+		})
+	}
+}

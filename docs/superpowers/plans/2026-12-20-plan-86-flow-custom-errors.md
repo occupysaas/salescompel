@@ -105,7 +105,7 @@ Each is recorded in Task 1 as a D86 row, with its mark after the reading of 2026
 - **D86-11 Dry run.** No new code. The dry run compiles with the same checker (D69-06), so an accepted flow loses `flow-inactive`. A flow refused for a Custom Error on a scheduled path, or outside a record trigger, keeps it with the checker's reason.
 - **D86-12 The app (planner's decision: keep it as today, as for validation rules).** No change. The app saves through REST (`ui` session) and reads only `errors[0].fields` (`web/src/api.ts:185`, `web/src/records/form-state.ts:163-166`). `FIELD_CUSTOM_VALIDATION_EXCEPTION` is not in `web/src/error-messages.ts`, so the form shows the generic banner, never the author's message. A field is marked only when the first message is a field message; with a window message first (as in Task 4's `gateError`) no field is marked. Validation rules behave the same today. Gap G86-10.
 - **D86-13 Plan 87's seam.**
-  - **Checker:** whether a flow may hold the element is one function, `compiler.customErrorAllowed()` in `internal/flow/compile_errors.go` (today: `Graph.Trigger != nil`).
+  - **Checker:** whether a flow may hold the element is one function, `compiler.customErrorAllowed()` in `internal/flow/compile_errors.go` (a record trigger that is not `RecordBeforeDelete`; Plan 87 merged before this plan without using the seam).
   - **Runtime:** the error (`run.CustomError`) and its mapping (`customFailure` in `internal/flow/run/customerror.go`) don't depend on the operation.
   - **Plan 87 then:** allows RecordBeforeDelete in that function, calls `customFailure` from its delete slot, and decides field messages for deletes. S2 notes that some objects (for example `OpportunityTeamMember`, `CampaignMember`) don't support custom errors from a before-delete flow; that is Plan 87's to settle. Nothing for deletes is built here.
 
@@ -128,7 +128,7 @@ Each is recorded in Task 1 as a D86 row, with its mark after the reading of 2026
 | G86-06 | A before-save Custom Error stops the save at once: later flows and validation rules don't run and add no errors. |
 | G86-07 | A Custom Error is not logged as a failed interview and sends no flow error email; assumed (S5 doesn't mention it). |
 | G86-08 | Activation refuses the element on scheduled paths. That it can't run there is documented (S2, S4); that Salesforce refuses it at deploy rather than failing at run time is not stated. |
-| G86-09 | Screen flows (Plan 72's scope) and delete-triggered flows (Plan 87) still refuse the element. |
+| G86-09 | Screen flows (Plan 72's scope) and delete-triggered flows still refuse the element. Plan 87 merged first and leaves deletes to a follow-up (G87-06). |
 | G86-10 | The app shows the generic error banner, not the message, and marks a field only when the first message is a field message (it reads `errors[0].fields`); validation rules behave the same (D86-12). |
 | G86-11 | A Custom Error raised in a nested save reaches the outer record with its first message only. |
 | G86-12 | Collections `allOrNone` true: after an after-save Custom Error, later rows run in the same savepoint as the failed row's writes and unit counts; the whole request rolls back, so only side effects inside the request differ. Pre-existing for after-save validation failures (O69 3b). No `collections.go` change in this plan (D86-07). |

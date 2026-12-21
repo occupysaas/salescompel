@@ -47,7 +47,8 @@ observation 1c is the only observed shape. The rest is documented or assumed.
 
 Out of scope:
 - Custom errors in screen flows (Plan 72's scope) and in delete-triggered
-  flows (Plan 87, which uses this change's seam).
+  flows (Plan 87 merged first and refuses them; a follow-up can extend
+  `customErrorAllowed`).
 - Showing the message text in the app's record form: the app stays as it
   is for validation rules (D86-12, G86-10).
 - Changing how Collections `allOrNone` true isolates a row that an

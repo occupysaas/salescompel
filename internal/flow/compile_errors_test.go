@@ -61,6 +61,8 @@ func TestCustomErrorRefusals(t *testing.T) {
 	for _, tc := range []struct{ body, code, message string }{
 		{"", CodeInvalidReference, "The Custom Error element X has no error message."},
 		{msg(" ", ""), CodeInvalidReference, "The Custom Error element X has no error message."},
+		{valid + msg(" ", "<fieldSelection>Description</fieldSelection><isFieldError>true</isFieldError>"), CodeInvalidReference, "The Custom Error element X has no error message."},
+		{valid + "<customErrorMessages><isFieldError>maybe</isFieldError></customErrorMessages>", CodeInvalidReference, "The Custom Error element X has no error message."},
 		{msg("m", "<isFieldError>true</isFieldError>"), CodeInvalidReference, "Invalid flow reference: fieldSelection"},
 		{field("Missing"), CodeInvalidReference, "Invalid flow reference: Missing"},
 		{msg("m", "<isFieldError>maybe</isFieldError>"), CodeUnsupportedOption, "maybe isn't supported in flows yet"},
@@ -93,6 +95,7 @@ func TestCustomErrorRefusedElsewhere(t *testing.T) {
 	registerTypeForTest(t, "Flow", "")
 	registerTypeForTest(t, "AutoLaunchedFlow", "Scheduled")
 	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordBeforeDelete")
 	path := Reason{"customErrors", "X", CodeUnsupportedOption, "Custom Error isn't supported on scheduled paths."}
 	for _, tc := range []struct {
 		name, xml string
@@ -101,6 +104,7 @@ func TestCustomErrorRefusedElsewhere(t *testing.T) {
 		{"autolaunched", "<Flow><processType>AutoLaunchedFlow</processType><start>" + toX + "</start>" + element + "</Flow>", place},
 		{"screen", "<Flow><processType>Flow</processType><start>" + toX + "</start>" + element + "</Flow>", place},
 		{"scheduled", "<Flow><processType>AutoLaunchedFlow</processType><start><triggerType>Scheduled</triggerType><object>Account</object>" + schedule + toX + "</start>" + element + "</Flow>", place},
+		{"before delete", "<Flow><processType>AutoLaunchedFlow</processType><start><triggerType>RecordBeforeDelete</triggerType><recordTriggerType>Delete</recordTriggerType><object>Account</object>" + toX + "</start>" + element + "</Flow>", place},
 		{"scheduled path", string(afterXML("Create", "<scheduledPaths>"+toX+"<pathType>AsyncAfterCommit</pathType></scheduledPaths>", element)), path},
 	} {
 		_, r := Compile(snap, []byte(tc.xml))
@@ -124,6 +128,25 @@ func TestCustomErrorRefusedInProcess(t *testing.T) {
 		_, r := Compile(snap, []byte(file))
 		if !slices.Contains(r.Reasons, want) {
 			t.Errorf("%s: %+v, want %+v", name, r.Reasons, want)
+		}
+	}
+}
+
+// TestCustomErrorPriorOnScheduledPath: a message that reads prior values on a
+// scheduled path gives a second reason, which names the element's kind.
+func TestCustomErrorPriorOnScheduledPath(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerForTest(t, "customErrors")
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordAfterSave")
+	path := "<scheduledPaths><connector><targetReference>X</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>"
+	element := "<customErrors><name>X</name><customErrorMessages><errorMessage>Was {!$Record__Prior.Name}</errorMessage></customErrorMessages></customErrors>"
+	_, r := Compile(snap, []byte(afterXML("CreateAndUpdate", path, element)))
+	for _, want := range []Reason{
+		{"customErrors", "X", CodeUnsupportedOption, msgCustomErrorScheduled},
+		{"customErrors", "X", CodeInvalidReference, `X (Custom Error) - Only flow paths that run immediately can reference the prior values of the triggering record. Remove the $Record__Prior reference from the "X" Custom Error element.`},
+	} {
+		if !slices.Contains(r.Reasons, want) {
+			t.Errorf("%+v, want %+v", r.Reasons, want)
 		}
 	}
 }

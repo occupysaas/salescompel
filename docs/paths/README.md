@@ -11,6 +11,14 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 86 (Custom Error elements in record-triggered flows, independent in track
+G) is implemented on branch `plan-86-flow-custom-errors`, awaiting review and
+CI ([#158](https://github.com/occupysaas/salescompel/issues/158)). Before-save
+and after-save flows that hold the element now activate, and the element fails
+the record with its messages. Before-delete flows still refuse it. No plan in
+the Needs table needs it.
+[Decisions, gaps and tests](../compat/plan-86-flow-custom-errors.md).
+
 Plan 74 (Process Builder, independent in track H) is implemented on branch
 `plan-74-process-builder` and awaits review. Active processes run on saves,
 launch flows and queue scheduled actions, and a process that can't run says

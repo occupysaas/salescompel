@@ -69,7 +69,8 @@ What the pages say, in short:
   other elements saved, or to other records in the same batch, is not stated.
 - **Deletes (S2).** Some objects (for example `OpportunityTeamMember` and
   `CampaignMember`) don't support custom errors from a before-delete flow; the
-  user sees an error that explains it. That is Plan 87's scope.
+  user sees an error that explains it. Deletes are not part of this plan
+  (G86-09).
 - **Scheduled paths (S4).** Scheduled and asynchronous paths run as
   asynchronous flows; the page doesn't mention the element.
 - **Before-save versus after-save (S3).** The comparison table says a
@@ -139,7 +140,10 @@ The plan states each decision in full; this list gives its mark after Task 1.
   element and that the change then rolls back. That it is no failed interview
   and sends no error email is `assumed` (G86-07): S5 doesn't mention it.
 - **D86-09, a nested save.** Follows O69 3b; the first message only is
-  `assumed` (G86-11).
+  `assumed` (G86-11). When a process made the nested save, the record fails
+  with a process's own code, `CANNOT_EXECUTE_FLOW_TRIGGER`, and the message
+  holds the Custom Error's code and text; `assumed`, as for any fault in a
+  process.
 - **D86-10, values in the message.** Resources are evaluated when the element
   runs, in system context. A message can show a field the user can't read if
   the author put it there. The Director decided this on 2026-12-20: "Yes,
@@ -148,8 +152,9 @@ The plan states each decision in full; this list gives its mark after Task 1.
   supported (G86-14).
 - **D86-11, dry run.** Ours; no code change (D69-06).
 - **D86-12, the app.** Ours: unchanged, as for validation rules (G86-10).
-- **D86-13, Plan 87's seam.** Ours. Plan 87 also meets S2's note on objects
-  that refuse custom errors from before-delete flows.
+- **D86-13, the seam for deletes.** Ours: `customErrorAllowed` decides which
+  flows may hold the element. Whoever adds before-delete flows also meets S2's
+  note on objects that refuse custom errors from them.
 
 ## Decision for the Director
 
@@ -168,11 +173,60 @@ longer than 255 characters once evaluated.
 
 ## Built
 
-Filled in by Task 6.
+- **Checker** (`internal/flow/compile_errors.go`): a Custom Error element in
+  a before-save or after-save flow compiles to its messages. Anywhere else,
+  and on a scheduled path, activation refuses it and names the reason, and so
+  it does for an element that breaks a rule of D86-02a. The dry run uses the
+  same checker.
+- **Runtime** (`internal/flow/run/customerror.go`): when a flow reaches the
+  element, it evaluates the messages and the record fails with one
+  `FIELD_CUSTOM_VALIDATION_EXCEPTION` per message, HTTP 400, with no flow
+  prefix. A field message names its field in `fields`.
+- **Paths:** REST create and update, the app, Composite, sObject Collections
+  and Bulk API 2.0, all through the save stages of Plans 68 and 69. After an
+  after-save Custom Error the record, this flow's writes and those of earlier
+  flows roll back, and no scheduled path is queued.
+
+**Deviations met while building**
+
+- Plan 87 (delete-triggered flows) merged first, without this element
+  (G87-06). `customErrorAllowed` therefore excludes before-delete flows: they
+  still refuse it with `runtime-missing` (G86-09).
+- Plan 74 (Process Builder) merged first as well. A process has an after-save
+  trigger, so its checker refuses the element by name with
+  `unsupported-option`, as it did before the element had a runtime (G86-09).
+
+**Operator note.** Don't rely on a Custom Error alone to keep a value out: a
+second save of the same record in one request skips flows, while a validation
+rule still runs (G86-15). A message shows what the flow's author put in it, read in
+system context (D86-10): it can show the value of a field that the person
+saving the record can't read. Review the messages of flows you bring over.
+The app shows its generic error banner, not the message, and marks a field
+only when the element's first message is a field message (D86-12).
 
 ## Tests
 
-Filled in by Task 6.
+Where to start reading, by decision. Database tests need `TEST_DATABASE_URL`,
+`TEST_RECORDS_URL` and `TEST_IDENTITY_URL`.
+
+| Decision | Tests |
+|---|---|
+| D86-01, where it is accepted | `TestCustomErrorCompiles`, `TestCustomErrorRefusedElsewhere`, `TestCustomErrorRefusedInProcess`, `TestCustomErrorPriorOnScheduledPath` (`internal/flow`) |
+| D86-02 and D86-02a, shape and refusals | `TestCustomErrorCompiles`, `TestCustomErrorRefusals` (`internal/flow`) |
+| D86-03 and D86-04, the error | `TestCustomErrorErrorShapes`, `TestBeforeSaveCustomError` (`internal/flow/run`); `TestCustomErrorRest` (`internal/platform`) |
+| D86-05, after-save | `TestAfterSaveCustomError`, `TestAfterSaveCustomErrorRollsBack`, `TestCustomErrorNoScheduledWork` (`internal/flow/run`) |
+| D86-06, the save stops at once | `TestCustomErrorStopsLaterFlows` (`internal/flow/run`); `TestCustomErrorBeforeValidation` (`internal/platform`) |
+| D86-07, bulk and partial success | `TestCustomErrorCollections`, `TestCustomErrorAfterSaveCollections`, `TestCustomErrorAfterSaveAllOrNone`, `TestCustomErrorCollectionsUpdate`, `TestCustomErrorComposite`, `TestCustomErrorBulk` (`internal/platform`) |
+| D86-08, not a fault | `TestCustomErrorFromFaultPath` (`internal/flow/run`); `TestCustomErrorRest` (`internal/platform`) |
+| D86-09, a nested save | `TestCustomErrorInRelatedSave`, `TestCustomErrorInProcessSave` (`internal/flow/run`); `TestProcessItemCustomError` (`internal/flow/schedule`) |
+| G86-15, a second save | `TestCustomErrorCompositeSecondSave` (`internal/platform`) |
+| D86-10, values in the message | `TestCustomErrorMessageSeesAssignments` (`internal/flow/run`) |
+| D86-11, dry run | `TestDryRunCustomErrorFlowsNotInactive` (`internal/dryrun`) |
+
+The acceptance step `flows/custom-error`
+(`compat/clients/node/src/candidate-custom-error-steps.ts`, fixtures in
+`compat/fixtures/plan-86/acceptance/`) deploys a before-save and an after-save
+flow through JSforce and checks both with sObject Collections. It runs in CI.
 
 ## Gaps
 
@@ -186,12 +240,13 @@ Filled in by Task 6.
 | G86-06 | A before-save Custom Error stops the save at once: later flows and validation rules don't run and add no errors. |
 | G86-07 | A Custom Error is not logged as a failed interview and sends no flow error email; assumed (S5 doesn't mention it). |
 | G86-08 | Activation refuses the element on scheduled paths. That it can't run there is documented (S2, S4); that Salesforce refuses it at deploy rather than failing at run time is not stated. |
-| G86-09 | Screen flows (Plan 72's scope) and delete-triggered flows (Plan 87) still refuse the element. |
+| G86-09 | Screen flows (Plan 72's scope) and delete-triggered flows still refuse the element. Plan 87 merged before this plan and leaves deletes to it (G87-06); this plan's scope is saves, so deletes need a follow-up. Processes (Plan 74) refuse it too, although they run on saves: Process Builder is a different tool with its own list of actions, and the pages read name the element for flows only (assumed, not observed). |
 | G86-10 | The app shows the generic error banner, not the message, and marks a field only when the first message is a field message (it reads `errors[0].fields`); validation rules behave the same (D86-12). |
-| G86-11 | A Custom Error raised in a nested save reaches the outer record with its first message only. |
+| G86-11 | A Custom Error raised in a save that a flow or process made reaches the outer record with its first message only. When a workflow rule's task raises it, all its messages reach the outer record: only the first names the rule, and a field message keeps the task's field name. A validation rule on the task does the same. |
 | G86-12 | Collections `allOrNone` true: after an after-save Custom Error, later rows run in the same savepoint as the failed row's writes and unit counts; the whole request rolls back, so only side effects inside the request differ. Pre-existing for after-save validation failures (O69 3b). |
 | G86-13 | The 255-character limit is checked on the message as written; a message that grows past 255 characters once its resources are evaluated is sent whole. |
 | G86-14 | Messages translated with the Translation Workbench are not supported; the message as written is always shown. |
+| G86-15 | Flows skip a record's second save in one unit, such as a Composite request that creates a record and then updates it, or an update made by the record's own after-save flow or process (D69-03a). A Custom Error doesn't guard that second save; validation rules still run. |
 
 ## Open questions
 

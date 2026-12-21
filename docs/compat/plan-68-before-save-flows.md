@@ -99,9 +99,9 @@ These change or confirm the design's decisions.
   `inputAssignments` (run as assignments to `$Record`). Create Records,
   Delete Records, any other Update Records, Action, Subflow, Screen and
   scheduled paths are refused with `unsupported-option`, "<kind> isn't
-  supported in before-save flows" (observation 1a). Custom Error is allowed
-  by Salesforce but has no runtime here: it is refused with `runtime-missing`
-  (G68-01). Assigning the whole `$Record` is refused with
+  supported in before-save flows" (observation 1a). Custom Error, which
+  Salesforce allows, was refused with `runtime-missing` (G68-01) until Plan
+  86 added it ([record](plan-86-flow-custom-errors.md)). Assigning the whole `$Record` is refused with
   `unsupported-option` (G68-02). An assignment to `$Record__Prior` or to an
   unknown `$Record` field is refused with `invalid-reference`, as
   Salesforce refuses both (1a, 1c).
@@ -178,7 +178,7 @@ before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
 
 | Id | Gap |
 |---|---|
-| G68-01 | Custom Error elements are refused at activation; Salesforce runs them (400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, its message). |
+| G68-01 | Closed by Plan 86. Custom Error elements were refused at activation; Salesforce runs them (400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, its message). |
 | G68-02 | Assigning the whole `$Record` is refused; Salesforce accepts it. |
 | G68-03 | Assignments to fields the record can't take are refused at activation; Salesforce fails the save with `INVALID_FIELD_FOR_INSERT_UPDATE` when the assignment runs. |
 | G68-04 | Flows without a trigger order run by deployment time of the active version, not activation time. |

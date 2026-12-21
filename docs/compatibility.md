@@ -207,8 +207,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
 - Active before-save record-triggered flows run on every create and update
   path, including bulk writes. A roll-up master save skips its before-save
   flows ([#156](https://github.com/occupysaas/salescompel/issues/156)).
-  Activation refuses Custom Error, whole-record assignments and assignments
-  to non-updateable fields. Flows without a trigger order use deployment
+  A Custom Error element fails the record with its messages
+  (`FIELD_CUSTOM_VALIDATION_EXCEPTION`). Activation refuses whole-record
+  assignments and assignments to non-updateable fields. Flows without a trigger order use deployment
   time. A lookup in a loop is charged once per chunk across all passes at
   the same save depth for that flow version and element. The non-limit fault
   message is inferred, fault messages omit the Error ID, and other rows in
@@ -216,13 +217,23 @@ See the [record](compat/plan-43-reports-dashboards.md).
   reads as null in a before-save flow (G68-01 to G68-10,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
-  Data loads and roll-up master saves skip both kinds of flow. Custom Error
-  ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
-  is refused at activation. DML in a loop costs one statement per chunk.
+  Data loads and roll-up master saves skip both kinds of flow. A Custom Error
+  rolls back the save. DML in a loop costs one statement per chunk.
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no
   save. Later flows see an earlier flow's self-update through Get Records
   only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
+- A Custom Error message can show any field its author named, even one the
+  person saving can't read. The app shows its generic error banner instead of
+  the message. Screen flows, before-delete flows, processes and scheduled paths
+  refuse the element, and translated messages aren't supported. A before-save Custom
+  Error stops the save at once, so no validation errors are added. With
+  Collections `allOrNone` true, rows after an after-save Custom Error still
+  run before the whole request rolls back. The 255-character limit applies to
+  the message as written. A record's second save in one request skips flows,
+  so a Custom Error doesn't guard it; a validation rule does (G86-06, G86-08
+  to G86-10, G86-12 to G86-15,
+  [record](compat/plan-86-flow-custom-errors.md#gaps)).
 - Active before-delete record-triggered flows run before a record is
   deleted, on REST, Collections, Composite and Bulk deletes. `$Record` is
   read-only and their other elements work as in an after-save flow. A record

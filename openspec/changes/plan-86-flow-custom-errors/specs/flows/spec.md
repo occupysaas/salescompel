@@ -42,8 +42,8 @@ Without the runtime's registration of the kind, the refusals that Plans 68 and
 - **THEN** activation is refused with `unsupported-option` and the record's message, while a 255-character message compiles (TestCustomErrorRefusals, TestCustomErrorCompiles)
 
 #### Scenario: where it can't run
-- **WHEN** the element is in an autolaunched flow without a trigger, a screen flow or a schedule-triggered flow, or a scheduled path reaches it
-- **THEN** activation is refused (TestCustomErrorRefusedElsewhere)
+- **WHEN** the element is in an autolaunched flow without a trigger, a screen flow, a schedule-triggered flow, a before-delete flow or a process, or a scheduled path reaches it
+- **THEN** activation is refused (TestCustomErrorRefusedElsewhere, TestCustomErrorRefusedInProcess)
 
 ### Requirement: Custom Error fails the triggering record
 <!-- id: flow-49 -->

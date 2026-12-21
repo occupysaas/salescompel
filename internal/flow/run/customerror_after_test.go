@@ -70,3 +70,18 @@ func TestCustomErrorNoScheduledWork(t *testing.T) {
 	customRows(t, f, "Account", 0)
 	customRows(t, f, "Task", 0)
 }
+
+// TestCustomErrorInProcessSave: a process whose action meets a Custom Error
+// fails the outer save under its own code (D86-09), and everything rolls back.
+func TestCustomErrorInProcessSave(t *testing.T) {
+	f := afterProbe(t)
+	entry := "<filters><field>Description</field><operator>EqualTo</operator><value><stringValue>blocked</stringValue></value></filters>"
+	customBefore(t, f, "Gate", entry, customElement("Step", windowMessage("Stop here"), fieldMessage("Not this one", "Description")))
+	create := `<recordCreates><name>Blocked</name><object>Account</object><inputAssignments><field>Name</field><value><stringValue>made</stringValue></value></inputAssignments><inputAssignments><field>Description</field><value><stringValue>blocked</stringValue></value></inputAssignments></recordCreates>`
+	activateBefore(t, f, "Maker", processXML("Contact", "onAllChanges", processUpdate("Step", "Description", "<stringValue>touched</stringValue>", "Blocked")+create, false))
+	err := saveInUnit(t, f, createIn("Contact", map[string]any{"LastName": "contact"}))
+	want := flowPrefix("P74 Act") + "This error occurred when the flow tried to create records: FIELD_CUSTOM_VALIDATION_EXCEPTION: Stop here. You can look up ExceptionCode values in the SOAP API Developer Guide."
+	wantSaveError(t, err, &records.APIError{Status: 400, Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: want, Fields: []string{}})
+	customRows(t, f, "Account", 0)
+	customRows(t, f, "Contact", 0)
+}

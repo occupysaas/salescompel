@@ -187,7 +187,7 @@ func (c *compiler) finishPaths(doc *xmlOption) {
 		}
 		if reachable[name] && c.referencesPrior(name, map[string]bool{}) {
 			c.element = e
-			kind := map[string]string{"recordCreates": "Create Records", "recordUpdates": "Update Records", "recordDeletes": "Delete Records", "recordLookups": "Get Records", "assignments": "Assignment", "decisions": "Decision", "loops": "Loop"}[e.XMLName.Local]
+			kind := map[string]string{"recordCreates": "Create Records", "recordUpdates": "Update Records", "recordDeletes": "Delete Records", "recordLookups": "Get Records", "assignments": "Assignment", "decisions": "Decision", "loops": "Loop", "customErrors": "Custom Error"}[e.XMLName.Local]
 			c.reason(e, CodeInvalidReference, fmt.Sprintf("%s (%s) - Only flow paths that run immediately can reference the prior values of the triggering record. Remove the $Record__Prior reference from the %q %s element.", name, kind, name, kind))
 		}
 	}

@@ -81,8 +81,9 @@ These change or confirm the design's decisions.
   `invalid-reference`, as Plan 68 does. Scheduled paths, which Salesforce
   accepts, were refused with `unsupported-option`, "Scheduled paths aren't
   supported yet (Plan 70)", until Plan 70 added them
-  ([record](plan-70-scheduled-flows.md)). Custom Error, which Salesforce accepts, is
-  refused with `runtime-missing` as in Plan 68 (G69-01). Screens stay
+  ([record](plan-70-scheduled-flows.md)). Custom Error, which Salesforce accepts, was
+  refused with `runtime-missing` as in Plan 68 (G69-01), until Plan 86 added
+  it ([record](plan-86-flow-custom-errors.md)). Screens stay
   refused as Plan 67 refuses them. Subflows and actions were refused too,
   until Plan 71 added subflows and Send Email
   ([record](plan-71-subflows-actions.md)).
@@ -162,7 +163,7 @@ active version is in the deploy. Refused active flows get `flow-inactive`.
 
 | Id | Gap |
 |---|---|
-| G69-01 | Custom Error elements in after-save flows are refused at activation; Salesforce accepts them. |
+| G69-01 | Closed by Plan 86. Custom Error elements in after-save flows were refused at activation; Salesforce accepts them. |
 | G69-02 | A Create, Update or Delete Records inside a loop is charged once per chunk, not once per pass. |
 | G69-03 | The error for an unhandled fault other than a record element or a limit is built from the observed shapes, not observed. |
 | G69-05 | Roll-ups are recalculated on a record's second save in a transaction, though S1 lists them among the stages Salesforce skips (G65-11). |

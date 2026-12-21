@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"salescompel/internal/validation"
 )
 
 // gateFilter lets the before-save gate run only for names that start with
@@ -110,6 +112,25 @@ func TestCustomErrorRest(t *testing.T) {
 		t.Fatalf("stored name = %q", got)
 	}
 	noInterviewFailures(t, f)
+}
+
+// TestCustomErrorBeforeValidation: a before-save Custom Error ends the save
+// before the validation rules, so a failing rule adds no error (D86-06).
+func TestCustomErrorBeforeValidation(t *testing.T) {
+	f := newReadFixture(t)
+	rule := validation.Rule{Name: "Always", Formula: "true", Message: "Rule stops", Active: true}
+	ruleObservation{Object: "Opportunity", Rules: []validation.Rule{rule}}.install(t, f)
+	installGate(t, f)
+	code, out := f.do("POST", "sobjects/Opportunity", f.oppBody("Blocked one"), false)
+	if code != 400 || !reflect.DeepEqual(out, wantGate("Blocked one")) {
+		t.Fatalf("blocked: %d %v", code, out)
+	}
+	// The rule itself works: a record the flow lets through fails on it.
+	code, out = f.do("POST", "sobjects/Opportunity", f.oppBody("P86 open"), false)
+	want := []any{map[string]any{"message": "Rule stops", "errorCode": "FIELD_CUSTOM_VALIDATION_EXCEPTION", "fields": []any{}}}
+	if code != 400 || !reflect.DeepEqual(out, want) {
+		t.Fatalf("open: %d %v", code, out)
+	}
 }
 
 func TestCustomErrorCollections(t *testing.T) {
@@ -253,5 +274,32 @@ func TestCustomErrorBulk(t *testing.T) {
 	}
 	if got := f.rows("SELECT Id FROM Opportunity WHERE Name IN ('P86 a','P86 c')"); len(got) != 2 {
 		t.Fatal(got)
+	}
+}
+
+// TestCustomErrorCompositeSecondSave pins G86-15: flows skip a record's second
+// save in one request (D69-03a), so a Custom Error does not guard it.
+func TestCustomErrorCompositeSecondSave(t *testing.T) {
+	f := newReadFixture(t)
+	installGate(t, f)
+	first := `{"referenceId":"first","method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","body":` + f.oppBody("P86 twice") + `}`
+	second := `{"referenceId":"second","method":"PATCH","url":"/services/data/v65.0/sobjects/Opportunity/@{first.id}","body":{"Name":"Blocked twice"}}`
+	code, out := f.do("POST", "composite", `{"allOrNone":true,"compositeRequest":[`+first+","+second+"]}", false)
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	responses := out.(map[string]any)["compositeResponse"].([]any)
+	if len(responses) != 2 || responses[1].(map[string]any)["httpStatusCode"] != float64(204) {
+		t.Fatal(responses)
+	}
+	got := f.rows("SELECT Id FROM Opportunity WHERE Name = 'Blocked twice'")
+	if len(got) != 1 {
+		t.Fatal(got)
+	}
+	// In a request of its own the same change is refused.
+	id := responses[0].(map[string]any)["body"].(map[string]any)["id"].(string)
+	code, out = f.do("PATCH", "sobjects/Opportunity/"+id, `{"Name":"Blocked again"}`, false)
+	if code != 400 || !reflect.DeepEqual(out, wantGate("Blocked again")) {
+		t.Fatal(code, out)
 	}
 }

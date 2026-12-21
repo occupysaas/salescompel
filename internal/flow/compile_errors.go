@@ -12,9 +12,10 @@ const (
 )
 
 // customErrorAllowed reports whether this flow may hold a Custom Error element.
-// Today only flows with a record trigger (before-save and after-save) may.
+// Only flows that run on a save (before-save and after-save) may. A
+// before-delete flow may not yet (G87-06).
 func (c *compiler) customErrorAllowed() bool {
-	return c.g.Trigger != nil
+	return c.g.Trigger != nil && !c.g.Trigger.BeforeDelete
 }
 
 // customErrors checks a Custom Error element and stores its messages on the node.
@@ -25,18 +26,19 @@ func (c *compiler) customErrors(e *xmlOption) {
 	name := e.field("name")
 	prefix := "The Custom Error element " + name
 	var msgs []CustomMessage
-	missing := true
+	count, empty := 0, false
 	window := false
 	seen := map[string]bool{}
 	for _, ch := range e.Children {
 		if ch.XMLName.Local != "customErrorMessages" {
 			continue
 		}
+		count++
 		text := ch.child("errorMessage")
 		if text == nil || strings.TrimSpace(text.Text) == "" {
+			empty = true
 			continue
 		}
-		missing = false
 		if utf8.RuneCountInString(text.Text) > maxCustomErrorRunes {
 			c.reason(text, CodeUnsupportedOption, prefix+" has a message longer than 255 characters.")
 		}
@@ -66,7 +68,7 @@ func (c *compiler) customErrors(e *xmlOption) {
 		}
 		msgs = append(msgs, msg)
 	}
-	if missing {
+	if count == 0 || empty {
 		c.reason(e, CodeInvalidReference, prefix+" has no error message.")
 	}
 	n := c.g.Nodes[name]
