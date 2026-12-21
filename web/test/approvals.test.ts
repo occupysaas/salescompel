@@ -49,14 +49,14 @@ test('Approval History: what the signed-in user can do, requests sent and histor
     for (const code of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       const messages = JSON.parse(await readFile(new URL(`../../locales/messages/${code}.json`, import.meta.url), 'utf8'));
       i18n.global.setLocaleMessage(code, { ...messages });
-      for (const k of ['heading', 'submit', 'approve', 'reject', 'recall', 'comments', 'step', 'actor', 'date', 'empty', 'itemsHeading', 'itemsEmpty', 'record', 'submitter',
+      for (const k of ['reassign', 'approver', 'heading', 'submit', 'approve', 'reject', 'recall', 'comments', 'step', 'actor', 'date', 'empty', 'itemsHeading', 'itemsEmpty', 'record', 'submitter',
         'status.Started', 'status.Pending', 'status.Approved', 'status.Rejected', 'status.Removed', 'status.Reassigned', 'status.NoResponse']) assert.ok(messages['approval.' + k], `${code} ${k}`);
     }
     i18n.global.locale.value = 'en_US';
     const app = createSSRApp({ render: () => h(Panel, { object: 'Account', id: RECORD, state }) });
     app.use(i18n);
     const html = await renderToString(app);
-    assert.match(html, /Approval History/); assert.match(html, /data-approval="Approve"/); assert.match(html, /data-approval="Reject"/);
+    assert.match(html, /Approval History/); assert.match(html, /data-approval="Reassign"/); assert.match(html, /data-approval="Approve"/); assert.match(html, /data-approval="Reject"/);
     assert.doesNotMatch(html, /data-approval="Submit"/); assert.doesNotMatch(html, /data-approval="Removed"/);
     assert.match(html, /Boss &lt;b&gt;/); assert.match(html, /Submitted/);
   } finally {
@@ -87,3 +87,52 @@ test('Items to Approve lists my work items with record names, falling back to th
     await vite.close();
   }
 });
+
+for (const scenario of ['retry', 'reassign', 'characters', 'discard', 'errors']) {
+  test('Plan 75 approval panel ' + scenario, async () => {
+    const vite = await server();
+    try {
+      const { ApprovalState } = await vite.ssrLoadModule('/src/records/approval-state.ts');
+      const calls: unknown[] = [];
+      const query = async (path: string) => ({ records: decodeURIComponent(path).includes('FROM User') ?
+        [{ Id: BOSS, Name: 'Boss' }] : decodeURIComponent(path).includes('FROM ProcessInstanceWorkitem') ?
+          [{ Id: ITEM, ActorId: BOSS }] : [] });
+      const state = new ApprovalState(query, async (_: string, body: unknown) => {
+        calls.push(body);
+        return scenario === 'retry' && calls.length === 1 ?
+          [{ success: false, errors: [{ statusCode: 'REQUIRED_FIELD_MISSING', message: 'Step One needs nextApproverIds.' }] }] : [{ success: true }];
+      }, me, async (...args: unknown[]) => { calls.push(args); });
+      await state.open('Account', RECORD);
+      if (scenario === 'retry') {
+        const denied = new ApprovalState(query, async () => [{ success: false, errors: [{ statusCode: 'INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY' }] }], me);
+        await denied.open('Account', RECORD);
+        assert.equal(await denied.act('Submit', ''), false);
+        assert.equal(denied.actionError, 'APPROVER_NO_ACCESS');
+        assert.equal(await state.act('Submit', 'keep'), false);
+        assert.equal(state.actionError, 'CHOOSE_APPROVER');
+        assert.deepEqual(await state.users(), [{ id: BOSS, name: 'Boss' }]);
+        assert.equal(await state.act('Submit', 'keep', BOSS), true);
+        assert.deepEqual(calls[1], { requests: [{ actionType: 'Submit', contextId: RECORD, comments: 'keep', nextApproverIds: [BOSS] }] });
+      } else if (scenario === 'reassign') {
+        assert.equal(state.workitem, '');
+        assert.equal(await state.act('Reassign', '', ME, ITEM), true);
+        assert.deepEqual(calls, [['sobjects/ProcessInstanceWorkitem/' + ITEM, { ActorId: ME }]]);
+      } else if (scenario === 'characters') {
+        assert.equal(await state.act('Submit', '😀'.repeat(4000)), true);
+        assert.equal(await state.act('Submit', '😀'.repeat(4001)), false);
+        assert.equal(calls.length, 1);
+      } else if (scenario === 'discard') {
+        const panel = await readFile(new URL('../src/records/ApprovalPanel.vue', import.meta.url), 'utf8');
+        assert.match(panel, /:dirty="dirty"/);
+        assert.match(panel, /comments.value.length > 0/);
+        assert.match(panel, /useModalLeaveGuard\(/);
+        assert.doesNotMatch(panel, /maxlength=/);
+      } else {
+        const { errorKey } = await vite.ssrLoadModule('/src/error-messages.ts');
+        for (const code of ['ENTITY_IS_LOCKED', 'ALREADY_IN_PROCESS', 'NO_APPLICABLE_PROCESS', 'APPROVER_NO_ACCESS', 'CHOOSE_APPROVER', 'APPROVAL_COMMENT_TOO_LONG']) {
+          assert.equal(errorKey(code), 'error.' + code);
+        }
+      }
+    } finally { await vite.close(); }
+  });
+}

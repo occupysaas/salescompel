@@ -4,14 +4,17 @@ import { recordId } from './layout.ts';
 import { errorCode } from './record-data.ts';
 import { rows, type Query } from './query-rows.ts';
 type Row = Record<string, unknown>;
-export type ApprovalAction = 'Submit' | 'Approve' | 'Reject' | 'Removed';
+export type ApprovalAction = 'Submit' | 'Approve' | 'Reject' | 'Removed' | 'Reassign';
 export interface ApprovalStep { key: string; status: string; actor: string; comments: string; date: string; pending: boolean }
 export interface ApprovalItem { id: string; target: string; object: string; name: string; submitter: string; date: string }
 export type Post = (path: string, body: unknown) => Promise<unknown>;
 const str = (v: unknown) => typeof v === 'string' ? v : '';
 const name = (r: unknown, key: string) => str(((r as Row | null | undefined)?.[key] as Row | null | undefined)?.Name);
 const postApi: Post = (path, body) => api(path, 'POST', body);
-interface Result { success?: boolean; errors?: { statusCode?: string }[] | null }
+function approvalError(code: string) {
+  return code === 'INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY' ? 'APPROVER_NO_ACCESS' : code;
+}
+interface Result { success?: boolean; errors?: { statusCode?: string; message?: string }[] | null }
 
 // The Approval History panel of a record page (Plan 75): the request
 // history newest first, and what the signed-in user can do now — submit when
@@ -19,9 +22,15 @@ interface Result { success?: boolean; errors?: { statusCode?: string }[] | null 
 // their own pending work item, recall the request they submitted.
 export class ApprovalState {
   steps: ApprovalStep[] = []; loading = false; error = ''; busy = false; actionError = '';
+  pending: { id: string; actor: string }[] = [];
   canSubmit = false; workitem = ''; recallItem = '';
   private version = 0; private object = ''; private id = '';
-  constructor(private query: Query = api, private post: Post = postApi, private user: () => Promise<SessionUser | null> = bootstrap) {}
+  constructor(private query: Query = api, private post: Post = postApi, private user: () => Promise<SessionUser | null> = bootstrap,
+    private patch: Post = (path, body) => api(path, 'PATCH', body)) {}
+  async users() {
+    const list = await rows('SELECT Id, Name FROM User WHERE IsActive = true ORDER BY Name, Id', this.query);
+    return list.map(r => ({ id: str(r.Id), name: str(r.Name) }));
+  }
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
     const version = ++this.version;
@@ -35,18 +44,19 @@ export class ApprovalState {
         // reference documents for ProcessInstanceHistory.
         rows(`SELECT Id, (SELECT Id, StepStatus, ActorId, Actor.Name, Comments, CreatedDate, IsPending FROM StepsAndWorkitems ORDER BY CreatedDate DESC, Id DESC) FROM ProcessInstance WHERE TargetObjectId = '${id}' ORDER BY CreatedDate DESC, Id DESC`, this.query)
           .then(instances => instances.flatMap(r => ((r.StepsAndWorkitems as { records?: Row[] } | null | undefined)?.records ?? []))),
-        rows(`SELECT Id, ActorId, ProcessInstance.SubmittedById FROM ProcessInstanceWorkitem WHERE ProcessInstance.TargetObjectId = '${id}' ORDER BY CreatedDate, Id`, this.query)]);
+        rows(`SELECT Id, ActorId, Actor.Name, ProcessInstance.SubmittedById FROM ProcessInstanceWorkitem WHERE ProcessInstance.TargetObjectId = '${id}' ORDER BY CreatedDate, Id`, this.query)]);
       if (version !== this.version) return;
       const user = me?.id ?? '';
       const active = Object.entries(processes.approvals ?? {}).some(([o, list]) => o.toLowerCase() === object.toLowerCase() && list.length > 0);
       this.steps = history.map(r => ({ key: str(r.Id), status: r.IsPending === true ? 'Pending' : str(r.StepStatus), actor: name(r, 'Actor') || str(r.ActorId),
         comments: str(r.Comments), date: str(r.CreatedDate), pending: r.IsPending === true }));
+      this.pending = items.map(r => ({ id: str(r.Id), actor: name(r, 'Actor') || str(r.ActorId) }));
       this.canSubmit = active && items.length === 0;
       this.workitem = str(items.find(r => str(r.ActorId) === user)?.Id);
       this.recallItem = str(items.find(r => str((r.ProcessInstance as Row | null | undefined)?.SubmittedById) === user)?.Id);
     } catch (e) {
       if (version !== this.version) return;
-      this.steps = []; this.canSubmit = false; this.workitem = ''; this.recallItem = '';
+      this.steps = []; this.pending = []; this.canSubmit = false; this.workitem = ''; this.recallItem = '';
       this.error = errorCode(e);
     } finally {
       if (version === this.version) this.loading = false;
@@ -54,19 +64,35 @@ export class ApprovalState {
   }
   // act sends one request and reloads the history. It resolves true when the
   // request succeeded; a refused one leaves its code in actionError.
-  async act(action: ApprovalAction, comments: string): Promise<boolean> {
-    const contextId = action === 'Submit' ? this.id : action === 'Removed' ? this.recallItem : this.workitem;
+  async act(action: ApprovalAction, comments: string, actor = '', item = ''): Promise<boolean> {
+    if (action === 'Reassign' && (!actor || !this.pending.some(r => r.id === item))) return false;
+    const contextId = action === 'Reassign' ? item : action === 'Submit' ? this.id : action === 'Removed' ? this.recallItem : this.workitem;
     if (this.busy || !contextId) return false;
     this.busy = true; this.actionError = '';
     try {
+      if (action === 'Reassign') {
+        await this.patch('sobjects/ProcessInstanceWorkitem/' + item, { ActorId: actor });
+        await this.open(this.object, this.id);
+        return true;
+      }
+      if (Array.from(comments).length > 4000) {
+        this.actionError = 'APPROVAL_COMMENT_TOO_LONG';
+        return false;
+      }
       const request: Row = { actionType: action, contextId };
+      if (actor) request.nextApproverIds = [actor];
       if (comments.trim()) request.comments = comments.trim();
       const [result] = await this.post('process/approvals', { requests: [request] }) as Result[];
-      if (!result?.success) { this.actionError = str(result?.errors?.[0]?.statusCode) || 'REQUEST_FAILED'; return false; }
+      if (!result?.success) {
+        const error = result?.errors?.[0];
+        this.actionError = error?.statusCode === 'REQUIRED_FIELD_MISSING' && error.message?.includes('nextApproverIds')
+          ? 'CHOOSE_APPROVER' : approvalError(str(error?.statusCode) || 'REQUEST_FAILED');
+        return false;
+      }
       await this.open(this.object, this.id);
       return true;
     } catch (e) {
-      this.actionError = errorCode(e);
+      this.actionError = approvalError(errorCode(e));
       return false;
     } finally {
       this.busy = false;
