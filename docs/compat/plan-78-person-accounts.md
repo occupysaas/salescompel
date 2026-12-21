@@ -5,7 +5,7 @@ no org; documentation only
 Task 1, 2026-12-21. No Dev Hub, scratch org, profile, API session or client
 version to report. No captures, so no `compat/fixtures/plan-78/` directory.
 Under [CLEAN_ROOM.md](../../CLEAN_ROOM.md), `documented` means a public
-source states the behavior. `assumed` identifies a proposed SalesCompel
+source states the behavior. `assumed` identifies a SalesCompel
 contract and its rationale. No row represents a live test.
 
 ## Sources
@@ -28,6 +28,10 @@ Neither article could be verified.
 
 ## Decisions
 
+D78-01 through D78-16 are implemented on the branch subject to the gaps below.
+Evidence status remains documented or assumed pending reference-org testing.
+Review and full CI are pending.
+
 | ID | Status | Contract and basis |
 |---|---|---|
 | D78-01 | documented | S1 and S3 gate person fields on enablement. |
@@ -40,11 +44,12 @@ Neither article could be verified.
 | D78-06 | assumed | Reject direct person Contact writes and ordinary Contact assignments to person accounts to keep Account as the single writer. |
 | D78-07 | assumed | REST, Composite, Collections and Bulk API 2.0 use identical create/update/delete rules through the shared service. Upsert, load, conversion and automation also maintain the pair to prevent drift. |
 | D78-08 | assumed | Reject direct person Contact deletion. Cascade Account delete, SOAP undelete with original IDs and purge together to preserve references. |
-| D78-09 | assumed | SOQL on Account exposes and filters person columns. SOQL on Contact returns the row with Id = Account.PersonContactId, IsPersonAccount = true and AccountId = Account.Id, consistent with S1–S2. SOSL returning both objects yields only the Account once for matching name, email or phone to avoid duplicate hits. Account reports include it. |
+| D78-09 | assumed | SOQL on Account exposes and filters person columns. SOQL on Contact returns the row with Id = Account.PersonContactId, IsPersonAccount = true and AccountId = Account.Id, consistent with S1–S2. SOSL returning both objects yields only the Account once for matching name, email or phone to avoid duplicate hits. Account reports include it. Previously indexed person Contact terms clear on the next index sync or rebuild. |
 | D78-10 | assumed | Transfer both owners together. Use parent access under ControlledByParent and ordinary private sharing for both-private tenants to reuse existing access checks. |
 | D78-11 | assumed | Store the 003 PersonContactId in CampaignMember.ContactId, OpportunityContactRole.ContactId and Task.WhoId because S7–S9 accept Contact IDs and S1 supplies one. Resolve Event.WhoId and email recipients the same way. |
 | D78-12 | documented | S4 marks Company nillable and specifies conversion to a person account for null Company with person record types enabled. |
-| D78-12 | assumed | Company is optional when enabled. Treat blank as null. Without a target create a person for blank Company, a business plus Contact otherwise. Explicit business target uses normal business conversion even for blank Company. Existing person target reuses its Contact. Map name, email, phones, address and custom fields, return PersonContactId as contactId and ConvertedContactId and move memberships and activities there to preserve identity. Keep Company required when disabled. |
+| D78-12 | assumed | Company is optional when enabled. Treat blank as null. Without a target create a person for blank Company, a business plus Contact otherwise. Explicit business target uses normal business conversion even for blank Company. Existing person target reuses its Contact. Map name, email, Phone, address and custom fields, return PersonContactId as contactId and ConvertedContactId and move memberships and activities there to preserve identity. Keep Company required when disabled. |
+| D78-12 | assumed | Without a Lead field mapping table, conversion falls back to matching custom field names. Lead X__c populates Account X__pc when Contact has X__c and no mapped value is available. |
 | D78-13 | assumed | Data Export includes Account.csv (Id, IsPersonAccount, PersonContactId, person fields) and Contact.csv (Id, IsPersonAccount, AccountId, mirrored fields). Each person contributes one row to each, both true, linked as in D78-09. Business flags are false. Expect the same shape on extract for round trips. |
 | D78-14 | assumed | Count person Accounts and block disabled targets with `person-accounts-disabled` (demand item 4), recommending `salescompel person-accounts enable --tenant <id>` before load to avoid losing person data. |
 | D78-15 | assumed | Load Account first, bind source person Contact ID to generated PersonContactId, never insert a second Contact. Report a missing Account as a failed Contact row. Warn on differences, Account wins. Reconcile both objects to detect dropped references. |
@@ -72,7 +77,7 @@ name, such as `LastName` or `PersonEmail`.
 Use the individual LastName entry where S1’s summary lists Nillable. C/U/N/D mean
 createable, updateable, nillable and defaulted on create. A missing flag
 is false in that entry. The last column compares
-[seed.go](../../internal/metadata/seed.go) with the proposed map.
+[seed.go](../../internal/metadata/seed.go) with the implemented map.
 Flags describe the object. D78-04 still checks each record's kind.
 
 | Field on Account unless qualified | Type | Flags | Status | Local counterpart or action |
@@ -126,3 +131,29 @@ Prefix each suffix with `Person`. Braces expand each listed component.
 | G78-06 | assumed | Carry forward [G77-14](plan-77-duplicate-rules.md). No standard person-account rule is seeded. Plan 77's alert localization remains unchanged. |
 | G78-07 | assumed | No org. Verify describe, CRUD errors and automation, SOQL/SOSL, conversion, reference IDs and both CSVs against synthetic records before claiming parity. |
 | G78-08 | assumed | Enablement bootstraps missing types and omits the unverified profile prerequisite (S6) in this plan. |
+| G78-09 | assumed | Lead lacks MobilePhone, so conversion cannot populate PersonMobilePhone from it. |
+| G78-10 | assumed | Load discards populated Contact-only values such as Phone and Description. `person-contact-differs` details the fields and sample rows. Reconciliation reports `load-gap` for these fields. |
+
+## Tests
+
+These are candidate checks. Their presence does not establish Salesforce parity.
+
+| Test name | Decision |
+|---|---|
+| `TestPersonAccountsCommandUsage`, `TestEnablePersonAccountsTwice`, `TestEnablePersonAccountsPrivatePair`, `TestEnablePersonAccountsNeedsParentSharing`, `TestPersonAccountNotEnabled` | D78-01 |
+| `TestPersonAccountsMigration` | D78-02 |
+| `TestSnapshotWithoutPersonAccounts`, `TestSnapshotWithPersonAccounts`, `TestContactCustomFieldAddsPC`, `candidateContractShapes` | D78-01, D78-03 |
+| `TestPersonAccountNameNotWritable`, `TestBusinessAccountRefusesPersonFields`, `TestPersonAccountKindChangeRefused` | D78-04 |
+| `TestPersonAccountCreateMakesContact`, `TestPersonAccountUpdateMirrors`, `TestPersonAccountRollbackLeavesNoContact` | D78-05 |
+| `TestPersonContactDirectWriteRefused`, `TestBusinessContactCannotJoinPersonAccount` | D78-06 |
+| `TestPersonAccountEveryWritePath`, `TestPersonAccountUpsertCreatesOneContact` | D78-07 |
+| `TestPersonAccountDeleteTakesContact`, `TestPersonContactDeleteRefused`, `TestPersonAccountUndeleteRestoresContact`, `TestPersonAccountEmptyBin` | D78-08 |
+| `TestPersonAccountReads`, `TestPersonAccountSearchRebuild` | D78-09 |
+| `TestPersonAccountOwnerTransfer` | D78-10 |
+| `TestPersonAccountReferences` | D78-11 |
+| `TestConvertLeadToPersonAccount`, `TestConvertLeadWithCompanyStaysBusiness`, `TestConvertLeadIntoExistingPersonAccount`, `TestConvertLeadPersonWithoutSetting` | D78-12 |
+| `TestExportPersonAccountsRoundTrip` | D78-13, D78-15 |
+| `TestDryRunPersonAccountsDisabled`, `TestDryRunPersonAccountsEnabled`, `TestDryRunBusinessOnlyPersonColumns` | D78-14 |
+| `TestLoadPersonAccounts`, `TestLoadPersonContactDiffers`, `TestLoadPersonContactWithoutAccount`, `TestLoadPersonContactFields`, `TestExpectPersonContactGap` | D78-15 |
+| `person account: create from the Accounts tab and log a call` | D78-16 |
+| `accounts/person-accounts` (JSforce, simple-salesforce and sf data) | D78-01, D78-05, D78-07, D78-09 |

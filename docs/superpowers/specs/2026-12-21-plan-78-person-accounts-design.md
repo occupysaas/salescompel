@@ -46,8 +46,8 @@ account with the same fields and the same related records.
 
 ## Task 1: observation
 
-The trial org lacks person accounts. Salesforce supports self-service
-enablement in Setup (S6). A scratch org can have them: a Developer Edition org
+The trial org lacks person accounts. Self-service enablement in Setup
+is assumed (S6 was unreadable). A scratch org can have them: a Developer Edition org
 can act as a Dev Hub, and the scratch org definition takes the
 `PersonAccounts` feature. Task 1 creates one and records, under
 CLEAN_ROOM.md:
@@ -97,11 +97,10 @@ assumed, and log the gap. Task 1 never blocks the plan.
 ### Turning it on (D78-01)
 
 - `salescompel person-accounts enable --tenant <id>`, in the shape of the
-  currency command. It is one owner transaction and can't be undone, as in
-  Salesforce *(call: the brief asked whether SalesCompel should allow
-  undoing it; matching Salesforce keeps exports and reloads symmetric)*.
+  currency command. It is one owner transaction and can't be undone *(call: the brief asked whether SalesCompel should allow
+  undoing it; one-way enablement keeps exports and reloads symmetric)*.
 - Allow Contact sharing `ControlledByParent` or both Account and Contact
-  `Private` (S6). Refuse other combinations.
+  `Private` (assumed, S6). Refuse other combinations.
 - It adds `sc_catalog.settings.person_accounts`, the person fields on Account,
   `IsPersonAccount` on Account and Contact, `PersonContactId` on Account and
   `IsPersonType` on RecordType. It creates an active Account record type
@@ -224,7 +223,7 @@ becomes optional when the setting is on (to confirm in Task 1).
   history, opportunities and contact roles. The person Contact never has a
   page of its own: links to it open the Account.
 - Show person contacts with an indicator in Contacts list views. Exclude
-  them from Contacts Recently Viewed (S5).
+  them from Contacts Recently Viewed (assumed, S5).
 - All new text is in `locales/messages/` for every catalog.
 
 ### Duplicate rules

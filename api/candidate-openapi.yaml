@@ -16160,9 +16160,55 @@ components:
     AccountCreate:
       type: object
       additionalProperties: false
-      required:
-        - Name
+      oneOf:
+        - required: [Name]
+          properties: { Name: { type: string } }
+        - required: [RecordTypeId, LastName]
+          properties: { RecordTypeId: { type: string }, LastName: { type: string } }
       properties:
+        RecordTypeId:
+          x-source: documented
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16279,6 +16325,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountPatch:
@@ -16286,6 +16335,49 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: documented
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16402,6 +16494,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountUpsert:
@@ -16409,6 +16504,49 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: documented
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         Name:
           type: string
           maxLength: 255
@@ -16665,6 +16803,58 @@ components:
         - Name
         - Compat_Key__c
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: documented
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           anyOf:
             - type: string
@@ -16786,6 +16976,9 @@ components:
         ShippingAddress:
           $ref: "#/components/schemas/AddressValue"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     ContactRead:
@@ -16798,6 +16991,9 @@ components:
         - LastName
         - AccountId
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         OwnerId:
           anyOf:
             - type: string
@@ -16902,6 +17098,58 @@ components:
       required:
         - attributes
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: documented
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         Quotes:
           x-source: assumed
           anyOf:
@@ -17044,6 +17292,9 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/ChildResult"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
         ^[A-Za-z][A-Za-z0-9_]*__r$:
@@ -17057,6 +17308,9 @@ components:
       required:
         - attributes
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         Quotes:
           x-source: assumed
           anyOf:
