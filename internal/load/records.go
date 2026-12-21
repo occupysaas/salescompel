@@ -108,12 +108,15 @@ type sourceRow struct {
 
 // objectLoad is one records step in progress.
 type objectLoad struct {
-	l          *Loader
-	step       Step
-	shape      *rowShape
-	checkpoint int64
-	counts     StepCounts
-	canRead    map[string]bool
+	personCol, accountCol int
+	mirrorFields          []string
+	mirrorColumns         []Column
+	l                     *Loader
+	step                  Step
+	shape                 *rowShape
+	checkpoint            int64
+	counts                StepCounts
+	canRead               map[string]bool
 }
 
 // loadObject loads one step: adopts the source prefix before the first
@@ -152,6 +155,23 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 	shape := newRowShape(o, header, step.Deferred)
 	counts.IgnoredColumns = shape.ignored
 	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
+	ol.personCol = colIndex(header, "IsPersonAccount")
+	if o.Name == "Contact" {
+		ol.accountCol = colIndex(header, "AccountId")
+		if cat.PersonAccounts {
+			ol.mirrorFields = []string{"PersonContactId"}
+			for _, pair := range metadata.PersonFieldMap(*cat) {
+				if i := colIndex(header, pair.Contact); i >= 0 && pair.Contact != "MailingAddress" {
+					field, err := cat.Field("Contact", pair.Contact)
+					if err != nil {
+						return err
+					}
+					ol.mirrorFields = append(ol.mirrorFields, pair.Account)
+					ol.mirrorColumns = append(ol.mirrorColumns, Column{i, field})
+				}
+			}
+		}
+	}
 	return l.streamChunks(file, ol.checkpoint, func(rows []sourceRow, final bool) error { return ol.commit(ctx, rows, final) })
 }
 
@@ -220,12 +240,29 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 		out.Kind = kindAlready
 		return out, nil, err
 	}
+	person := personRow(r.cells, ol.personCol)
+	if person && s.object.Name == "Contact" {
+		return ol.mergePerson(ctx, tx, ops, b, r, key, out)
+	}
 	data, warns, fault, err := b.build(ctx, r.cells)
 	if err != nil {
 		return out, nil, err
 	}
 	if fault != nil {
 		return fail(kindFailed, fault.Code, fault.Fields...)
+	}
+	if person && s.object.Name == "Account" {
+		mapped, _ := data["RecordTypeId"].(string)
+		typ, err := PersonRecordType(ctx, tx, b.tenantID, mapped)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fail(kindFailed, "FEATURENOTENABLED", "IsPersonAccount")
+		}
+		if err != nil {
+			return out, nil, err
+		}
+		delete(data, "Name")
+		data["RecordTypeId"] = typ
+		warns = slices.DeleteFunc(warns, func(w warning) bool { return w.code == codeUnresolved && w.detail == "RecordTypeId" })
 	}
 	id, reason, err := chooseID(ctx, tx, s.object, source)
 	if err != nil {

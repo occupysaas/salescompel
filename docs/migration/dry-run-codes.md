@@ -638,3 +638,19 @@ In pass 2 (references), the row was not loaded in pass 1, so there are no lookup
 **After a load:** The row is skipped without a second report line. Pass 1 gives the reason, and the loss is counted there. It does not change the exit code by itself.
 
 **To remove it:** Fix the pass 1 failure and rerun.
+
+## person-contact-merged
+
+The loader mapped this Contact ID to the Contact created with its person account.
+References to the source Contact use that generated ID.
+
+## person-contact-differs
+
+A mirrored Contact field differs from the Account value. The Account value wins.
+Correct the Account CSV before loading if the Contact value should win.
+
+## person-account-missing
+
+The loader could not find a person account for this Contact's AccountId.
+Include the matching Account row with IsPersonAccount set to true and resolve
+any Account load errors. The Contact row failed.
