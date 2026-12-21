@@ -24,8 +24,8 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 	criterion := func(field, value string) string {
 		return "<criteriaItems><field>Account." + field + "</field><operation>equals</operation><value>" + value + "</value></criteriaItems>"
 	}
-	entry := criterion("RecordTypeId", "PersonAccount") + criterion("IsPersonAccount", "true") + criterion("PersonEmail", "ada@example.org") + criterion("Tier__pc", "gold")
-	step := strings.NewReplacer("ada@example.org", "pending@example.org", ">PersonAccount<", ">"+rt+"<").Replace(entry)
+	entry := criterion("RecordTypeId", "Person Account") + criterion("RecordTypeId", "Business Account,Person Account") + criterion("RecordTypeId", "PersonAccount") + criterion("RecordTypeId", rt) + criterion("IsPersonAccount", "true") + criterion("PersonEmail", "ada@example.org") + criterion("Tier__pc", "gold")
+	step := strings.NewReplacer("ada@example.org", "pending@example.org", ">Person Account<", ">"+rt[:15]+"<").Replace(entry)
 	action := func(tag, name string) string {
 		return "<" + tag + "><action><name>" + name + "</name><type>FieldUpdate</type></action></" + tag + ">"
 	}
@@ -34,8 +34,10 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 	for _, u := range [][3]string{{"Email", "PersonEmail", "pending@example.org"}, {"First", "FirstName", "Grace"}, {"Last", "LastName", "Jones"}, {"Rejected", "Tier__pc", "silver"}, {"Recall", "LastName", "Recall"}} {
 		actions += fmt.Sprintf("<fieldUpdates><fullName>%s</fullName><field>%s</field><operation>Literal</operation><literalValue>%s</literalValue></fieldUpdates>", u[0], u[1], u[2])
 	}
+	actions = strings.Replace(actions, "<field>FirstName</field>", "<field>FirstName</field><reevaluateOnChange>true</reevaluateOnChange>", 1)
 	actions += "</Workflow>"
 	installApprovalActions(t, f.readFixture, "Account.Person", xml, true, actions)
+	installReviewWorkflow(t, f.readFixture, "Account", `<rules><fullName>ReviewName</fullName><active>true</active><triggerType>onAllChanges</triggerType>`+criterion("FirstName", "Grace")+`<actions><type>FieldUpdate</type><name>Reviewed</name></actions></rules>`)
 	submit := func(id string) map[string]any { return approve(t, rep, `{"actionType":"Submit","contextId":"`+id+`"}`) }
 	businessRT := f.one("SELECT Id FROM RecordType WHERE SobjectType='Account' AND DeveloperName='Business_Account'", "Id")
 	business := f.created("Account", `{"Name":"Business","RecordTypeId":"`+businessRT+`","OwnerId":"`+rep.user+`"}`)
@@ -101,9 +103,9 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 		if result["instanceStatus"] != map[string]string{"Approve": "Approved", "Reject": "Rejected", "Removed": "Removed"}[answer] {
 			t.Fatal(result)
 		}
-		a := personRow(t, f, "SELECT Name,Tier__pc,PersonEmail FROM Account WHERE Id='"+id+"'")
+		a := personRow(t, f, "SELECT Name,Description,Tier__pc,PersonEmail FROM Account WHERE Id='"+id+"'")
 		c := personRow(t, f, "SELECT FirstName,LastName,Tier__c,Email FROM Contact WHERE Id='"+cid+"'")
-		if a["PersonEmail"] != "admin@example.org" || c["Email"] != a["PersonEmail"] || a["Tier__pc"] != c["Tier__c"] || answer == "Approve" && (a["Name"] != "Grace Jones" || c["FirstName"] != "Grace" || c["LastName"] != "Jones") || answer == "Reject" && c["Tier__c"] != "silver" || answer == "Removed" && c["LastName"] != "Recall" {
+		if a["PersonEmail"] != "admin@example.org" || c["Email"] != a["PersonEmail"] || a["Tier__pc"] != c["Tier__c"] || answer == "Approve" && (a["Description"] != "Reviewed" || a["Name"] != "Grace Jones" || c["FirstName"] != "Grace" || c["LastName"] != "Jones") || answer == "Reject" && c["Tier__c"] != "silver" || answer == "Removed" && (a["Name"] != "Recall" || c["LastName"] != "Recall") {
 			t.Error(a, c)
 		}
 		if code, v := f.do("DELETE", "sobjects/Account/"+id, "", false); code != 204 {
@@ -126,5 +128,23 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 	}
 	if len(f.rows("SELECT Id FROM ProcessInstance WHERE TargetObjectId='"+business+"'")) != 0 {
 		t.Fatal("failed action left a request")
+	}
+
+	// Let submission succeed and fail the final person field update instead.
+	businessXML = strings.Replace(businessXML, action("initialSubmissionActions", "Email"), "", 1)
+	businessXML = strings.Replace(businessXML, action("approvalActions", "First"), "", 1)
+	businessXML = strings.Replace(businessXML, step, criterion("RecordTypeId", "Business_Account"), 1)
+	businessXML = strings.Replace(businessXML, "Reviewer__pc</name><type>relatedUserField", usernameOf(f.readFixture, f.user)+"</name><type>user", 1)
+	installApprovalActions(t, f.readFixture, "Account.Business", businessXML, true, actions)
+	r := submit(business)
+	if r["instanceStatus"] != "Pending" {
+		t.Fatal(r)
+	}
+	item := workitem(r, 0)
+	if result := approve(t, f.readFixture, `{"actionType":"Approve","contextId":"`+item+`"}`); approvalError(result) != "INVALID_FIELD_FOR_INSERT_UPDATE" {
+		t.Fatal(result)
+	}
+	if f.one("SELECT Status FROM ProcessInstance WHERE TargetObjectId='"+business+"'", "Status") != "Pending" || len(f.rows("SELECT Id FROM ProcessInstanceWorkitem WHERE Id='"+item+"'")) != 1 {
+		t.Fatal("approval did not roll back")
 	}
 }

@@ -515,7 +515,10 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
 - **Workflow rules:** active rules run on every create and update through the
   API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
   the record or its master, re-evaluate rules, create tasks, and queue the
-  actions of time triggers. `Workflow` files deploy by merging; single rules, field
+  actions of time triggers. On any object, `RecordTypeId` criteria compare
+  comma-separated IDs (15 or 18 characters), developer names and labels without
+  regard to case or surrounding spaces. `equals` matches any entry and `notEqual`
+  matches none (assumed, D73-09). `Workflow` files deploy by merging; single rules, field
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).

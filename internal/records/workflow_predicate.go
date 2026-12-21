@@ -61,14 +61,21 @@ func workflowPredicate(tenant string, o Object, col string, f Field, c assignmen
 		col = "coalesce(" + col + ", '')"
 	}
 	blank := op == "notEqual" || op == "notContain" || op == "lessThan" || op == "lessOrEqual"
-	// Approval exports can name a record type by developer name across tenants.
+	// Workflow and approval criteria can mix record type IDs and names.
 	if f.Name == "RecordTypeId" && (op == "equals" || op == "notEqual") {
 		n := len(args)
-		pred := fmt.Sprintf("EXISTS (SELECT FROM sc_setup.record_types rt WHERE rt.tenant_id=$%d AND rt.sobject_type=$%d AND rt.id=%s AND (rt.id=$%d OR lower(rt.developer_name)=lower($%d)))", n+1, n+2, col, n+3, n+3)
+		values := strings.Split(c.Value, ",")
+		for i, value := range values {
+			values[i] = strings.TrimSpace(value)
+		}
+		pred := fmt.Sprintf(`EXISTS (SELECT FROM sc_setup.record_types rt
+ CROSS JOIN unnest($%d::text[]) AS criteria(value)
+ WHERE rt.tenant_id=$%d AND rt.sobject_type=$%d AND rt.id=%s
+ AND lower(criteria.value) IN (lower(rt.id), lower(left(rt.id,15)), lower(rt.developer_name), lower(rt.name)))`, n+3, n+1, n+2, col)
 		if op == "notEqual" {
 			pred = "NOT " + pred
 		}
-		return pred, append(args, tenant, o.Name, c.Value), nil
+		return pred, append(args, tenant, o.Name, values), nil
 	}
 	var pred string
 	var err error
