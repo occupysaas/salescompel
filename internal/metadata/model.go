@@ -151,9 +151,10 @@ type Object struct {
 }
 
 type Snapshot struct {
-	Tenant   string
-	Revision int64
-	Currency string
+	Tenant         string
+	Revision       int64
+	Currency       string
+	PersonAccounts bool
 	// MultiCurrency is the tenant's multi-currency switch; Currencies holds
 	// its CurrencyType rows when it is on (docs/compat D54-01 to D54-03).
 	MultiCurrency bool
