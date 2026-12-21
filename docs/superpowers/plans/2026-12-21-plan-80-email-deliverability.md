@@ -552,7 +552,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - A certain failure clears `handed_at` when it sets the row back to `pending`, also on shutdown; an uncertain one is `unknown`. If the result can't be stored, the mark stays and the lease ends as `unknown`.
 - Terminal results are logged by list ID and category. They don't go to the flow run log.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - `TestListEmailOneRecipientEach`: 3 people, 3 messages, each with one `RCPT`, one `To`, no `Cc` or `Bcc`, its own merged first name, its own `EmailMessage` and its own return address; the list is `Sent`.
   - `TestListEmailTwoWorkers`: 20 people, two workers: 20 messages with 20 different addresses.
   - `TestListEmailPrepareRollback`: a failure after the log insert leaves no `EmailMessage`, no outbox row and status `pending`; the fifth gives `failed` and a refund of 1 to the charged day.
@@ -574,8 +574,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 
   - The first case for kind `action` gives 2 messages and the third 2 as well, as today.
   - `TestListMailWaitsForOtherMail`: one flow message due later than 5 list messages goes first.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/mail/outbox ./internal/platform -run 'List' -count=1`. Expected: FAIL. **Step 3:** Implement.
-- [ ] **Step 4:** Tests pass, and the whole `internal/mail/outbox` package with its assertions unchanged; the checks. Commit `mail: send list emails at most once per person`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/mail/outbox ./internal/platform -run 'List' -count=1`. Expected: FAIL. **Step 3:** Implement.
+- [x] **Step 4:** Tests pass, and the whole `internal/mail/outbox` package with its assertions unchanged; the checks. Commit `mail: send list emails at most once per person`.
 
 ### Task 12: Setup page and bounce warning
 

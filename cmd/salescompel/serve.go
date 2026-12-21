@@ -250,6 +250,8 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		if err != nil {
 			return err
 		}
+		// List mail is tracked like direct mail (D80-09).
+		ws.SetBounceBase(bounces)
 		workerCount++
 		go func() {
 			err := ws.RunMailWorkers(workers, f.mailWorkers)
