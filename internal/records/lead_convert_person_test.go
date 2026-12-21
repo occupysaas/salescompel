@@ -25,7 +25,7 @@ func convertPersonFixture(b *binDB, lead, account, contact string) (ConvertResul
 func TestConvertLeadToPersonAccount(t *testing.T) {
 	b, _ := personFixture(t, "")
 	b.customObjects(nil, []metadata.FieldInput{{Object: "Lead", Name: "Tier__c", Label: "Tier", Type: "Text", Length: 40}})
-	lead := b.create("Lead", map[string]any{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "Email": "jo@example.org", "Phone": "123", "MobilePhone": "456", "Title": "Director", "Street": "Main", "City": "Boston", "State": "MA", "PostalCode": "02110", "Country": "US", "Tier__c": "gold"})
+	lead := b.create("Lead", map[string]any{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "Email": "jo@example.org", "Phone": "123", "Title": "Director", "Street": "Main", "City": "Boston", "State": "MA", "PostalCode": "02110", "Country": "US", "Tier__c": "gold"})
 	campaign := b.create("Campaign", map[string]any{"Name": "Spring"})
 	member := b.create("CampaignMember", map[string]any{"CampaignId": campaign, "LeadId": lead})
 	task := b.create("Task", map[string]any{"Subject": "Call", "WhoId": lead})
@@ -33,7 +33,10 @@ func TestConvertLeadToPersonAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for k, v := range map[string]string{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "PersonEmail": "jo@example.org", "Phone": "123", "PersonMobilePhone": "456", "PersonTitle": "Director", "PersonMailingStreet": "Main", "PersonMailingCity": "Boston", "PersonMailingState": "MA", "PersonMailingPostalCode": "02110", "PersonMailingCountry": "US", "Tier__pc": "gold", "PersonContactId": r.ContactID, "IsPersonAccount": "true"} {
+	if r.OpportunityID == nil || b.stored("Opportunity", "Name", *r.OpportunityID) != "Jo Lee" {
+		t.Fatal("expected opportunity named Jo Lee", r)
+	}
+	for k, v := range map[string]string{"FirstName": "Jo", "LastName": "Lee", "Salutation": "Dr.", "PersonEmail": "jo@example.org", "Phone": "123", "PersonTitle": "Director", "PersonMailingStreet": "Main", "PersonMailingCity": "Boston", "PersonMailingState": "MA", "PersonMailingPostalCode": "02110", "PersonMailingCountry": "US", "Tier__pc": "gold", "PersonContactId": r.ContactID, "IsPersonAccount": "true"} {
 		if got := b.stored("Account", k, r.AccountID); got != v {
 			t.Errorf("%s=%q want %q", k, got, v)
 		}
@@ -60,25 +63,39 @@ func TestConvertLeadWithCompanyStaysBusiness(t *testing.T) {
 func TestConvertLeadIntoExistingPersonAccount(t *testing.T) {
 	b, d := personFixture(t, "")
 	a := b.create("Account", d)
-	lead := b.create("Lead", map[string]any{"LastName": "Lee", "Company": "Shop"})
+	pc := b.stored("Account", "PersonContactId", a)
+	lead := b.create("Lead", map[string]any{"LastName": "Lee"})
 	other := b.create("Contact", map[string]any{"LastName": "Other"})
-	if _, err := convertPersonFixture(b, lead, a, other); err == nil {
-		t.Fatal("accepted unrelated contact")
+	var api *APIError
+	if _, err := convertPersonFixture(b, lead, a, other); !errors.As(err, &api) || api.Code != "INVALID_ID_FIELD" {
+		t.Fatalf("expected INVALID_ID_FIELD, got %v", err)
 	}
-	r, err := convertPersonFixture(b, lead, a, "")
-	if err != nil || r.ContactID != b.stored("Account", "PersonContactId", a) || b.count("select count(*) from contacts where tenant_id=$1 and account_id=$2", a) != 1 {
-		t.Fatal(r, err)
+	for _, contact := range []string{"", pc} {
+		if contact != "" {
+			lead = b.create("Lead", map[string]any{"LastName": "Lee"})
+		}
+		r, err := convertPersonFixture(b, lead, a, contact)
+		if err != nil || r.ContactID != pc || b.stored("Lead", "ConvertedContactId", lead) != pc || b.count("select count(*) from contacts where tenant_id=$1 and account_id=$2", a) != 1 {
+			t.Fatal(r, err)
+		}
 	}
 }
 
 func TestConvertLeadPersonWithoutSetting(t *testing.T) {
 	b := ruleFixture(t)
-	err := b.attempt(func(db database) error {
-		_, e := create(b.ctx, db, b.p, "Lead", map[string]any{"LastName": "Lee"})
-		return e
-	})
-	var api *APIError
-	if !errors.As(err, &api) || api.Code != "REQUIRED_FIELD_MISSING" {
-		t.Fatal(err)
+	for _, data := range []map[string]any{{"LastName": "Lee"}, {"LastName": "Lee", "Company": "   "}} {
+		err := b.attempt(func(db database) error {
+			_, e := create(b.ctx, db, b.p, "Lead", data)
+			return e
+		})
+		var api *APIError
+		if !errors.As(err, &api) || api.Code != "REQUIRED_FIELD_MISSING" {
+			t.Fatal(data, err)
+		}
+	}
+	lead := b.create("Lead", map[string]any{"LastName": "Lee", "Company": "Shop"})
+	r, err := convertPersonFixture(b, lead, "", "")
+	if err != nil || b.stored("Account", "Name", r.AccountID) != "Shop" || b.stored("Contact", "AccountId", r.ContactID) != r.AccountID {
+		t.Fatal(r, err)
 	}
 }

@@ -54,3 +54,7 @@ ALTER TABLE public.accounts ADD CONSTRAINT ck_accounts_person
  CHECK (is_person_account = (person_contact_id IS NOT NULL));
 CREATE UNIQUE INDEX ux_accounts_person_contact ON public.accounts(tenant_id,person_contact_id)
  WHERE person_contact_id IS NOT NULL;
+
+-- Company is required by the tenant catalog until person accounts are enabled.
+ALTER TABLE public.leads ALTER COLUMN company DROP NOT NULL;
+ALTER TABLE sc_bin.leads ALTER COLUMN company DROP NOT NULL;

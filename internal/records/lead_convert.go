@@ -176,6 +176,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	if err := t.moveConversionMembers(ctx, id, result.ContactID); err != nil {
 		return result, err
 	}
+	// Ignore OverwriteLeadSource for person accounts because their Contact is managed by the Account.
 	if req.ContactID != "" && personContact == "" && req.OverwriteLeadSource {
 		if err := t.overwriteContactLeadSource(ctx, result.ContactID, lead); err != nil {
 			return result, err

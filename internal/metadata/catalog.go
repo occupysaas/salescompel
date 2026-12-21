@@ -60,8 +60,6 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 					o.Fields[j].Nillable = true
 				}
 			}
-			mobile := Complete(std("MobilePhone", "Mobile Phone", "mobile_phone", fieldtype.Phone, 40))
-			o.Fields = append(o.Fields, withID(mobile, o.ID))
 		}
 		fileObjectFlags(&o)
 		recordObjectFlags(&o)

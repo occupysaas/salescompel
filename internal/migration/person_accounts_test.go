@@ -63,6 +63,7 @@ func TestPersonAccountsMigration(t *testing.T) {
 	column("sc_catalog.settings", "person_accounts", "boolean", true)
 	column("sc_setup.record_types", "is_person_type", "boolean", true)
 	for _, schema := range []string{"public", "sc_bin"} {
+		column(schema+".leads", "company", "character varying(255)", false)
 		column(schema+".contacts", "is_person_account", "boolean", true)
 		table := schema + ".accounts"
 		column(table, "is_person_account", "boolean", true)

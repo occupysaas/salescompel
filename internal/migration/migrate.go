@@ -303,12 +303,6 @@ func manifest() []change {
 	}
 	sum43 := sha256.Sum256(sql43)
 	m = append(m, change{Entry{43, "person accounts", hex.EncodeToString(sum43[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql43)); return err }})
-	sql44, err := sources.ReadFile("migrations/0044_person_leads.sql")
-	if err != nil {
-		panic(err)
-	}
-	sum44 := sha256.Sum256(sql44)
-	m = append(m, change{Entry{44, "person leads", hex.EncodeToString(sum44[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql44)); return err }})
 	return m
 
 }

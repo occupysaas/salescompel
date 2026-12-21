@@ -73,7 +73,7 @@ func (t *Tx) mappedPersonLead(lead map[string]any) map[string]any {
 	data := map[string]any{"Phone": lead["Phone"]}
 	for _, pair := range metadata.PersonFieldMap(t.catalog) {
 		value := contact[pair.Contact]
-		if value == nil && (pair.Contact == "MobilePhone" || strings.HasSuffix(pair.Contact, "__c")) {
+		if value == nil && strings.HasSuffix(pair.Contact, "__c") {
 			value = lead[pair.Contact]
 		}
 		if value != nil {
