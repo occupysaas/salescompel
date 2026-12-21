@@ -528,15 +528,15 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - `requestId` is 8 to 64 characters of `[A-Za-z0-9-]`. A race of two equal requests ends at the unique key; the loser reads the winner's list.
 - `GET candidate/listEmails` returns the newest 50. There is no paging; older lists are reached by ID.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - 3 good people, 1 opted out, 1 bounced, 1 without an address, 1 unknown ID: 201, 3 `pending`, 4 `skipped` with their reasons, `mass_used` 3.
   - `TestListEmailHiddenRecipient`: a private record, another tenant's ID and a random ID give the same reason. `TestListEmailHiddenBounce`: a sender without read access to `EmailBouncedDate` gets `not-eligible`, not `bounced`. (An opt-out can't be hidden by field, G80-23.)
   - 201 IDs, 0 IDs, an Account ID, `object` Account, a Lightning template: 400 and nothing stored. The same ID in 15 and 18 characters: one row.
   - Two eligible people with 1 left of the limit: refused with `MASS_MAIL_LIMIT_EXCEEDED`, no rows, usage unchanged.
   - `TestListEmailSameRequest`: twice in turn and twice at once give one list, one charge and the same ID; with other people 400.
   - Level `system` or no Send Email permission: refused. Another user's `GET` 404, an administrator's 200, no address in the answer. Of 51 lists the overview shows the newest 50.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/platform ./api -run 'ListEmail|OpenAPI' -count=1`. Expected: FAIL. **Step 3:** Implement.
-- [ ] **Step 4:** Tests pass, also the Node contract tests; the checks. Commit `platform: create and read list emails`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/platform ./api -run 'ListEmail|OpenAPI' -count=1`. Expected: FAIL. **Step 3:** Implement.
+- [x] **Step 4:** Tests pass, also the Node contract tests; the checks. Commit `platform: create and read list emails`.
 
 ### Task 11: Prepare and deliver list emails
 

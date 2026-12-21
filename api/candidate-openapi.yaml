@@ -3475,6 +3475,104 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/listEmails:
+    get:
+      operationId: candidateListEmailsList
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Lists the newest 50 list emails the caller may see, newest first, with their counts and without paging; older lists are read by ID (D80-16). A user sees their own lists; View All Data or Modify All Data sees every list of the organization (D80-21). No answer holds an address."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: '#/components/schemas/CandidateListEmail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateListEmailsCreate
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Stores a list email: one Classic text, HTML or custom template for 1 to 200 Contacts or Leads of the request's object (D80-16), and returns it with a status and reason per person. The checks run in this order: email turned on (400 UNKNOWN_EXCEPTION), the access level all (403 NO_MASS_MAIL_PERMISSION), the Send Email permission (403 INSUFFICIENT_ACCESS), the body (400 JSON_PARSER_ERROR, INVALID_INPUT or MALFORMED_ID), the template as the caller reads it (400 INVALID_INPUT), then the people. A person the caller can't read, a missing one and one of another organization are skipped alike as not-found; one without a usable address the caller can read as no-address; then opted-out and bounced, or not-eligible when the caller can't read EmailBouncedDate (D80-17). The same ID in 15 or 18 characters counts once. Every eligible person is charged to the daily MassEmail limit in the same transaction; a list that doesn't fit is refused as a whole with 400 MASS_MAIL_LIMIT_EXCEEDED and nothing is stored (D80-18). The same requestId from the same caller with the same content returns the stored list and charges nothing more; with other content it returns 400 INVALID_INPUT (D80-19). No answer holds an address."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateListEmailInput'
+      responses:
+        '201':
+          description: The stored list, also when the same request was stored before
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListEmailDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/listEmails/{id}:
+    get:
+      operationId: candidateListEmailsGet
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Returns one list email with a status and reason per person, by person ID only (D80-20). The ID may have 15 or 18 characters. A list is Running until nobody is pending or queued, then Sent. Only its sender and users with View All Data or Modify All Data see it; anyone else, an unknown ID and another organization's ID get 404 (D80-21)."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListEmailDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -14500,6 +14598,84 @@ components:
           enum: [none, system, all]
       required:
       - accessLevel
+      additionalProperties: false
+    CandidateListEmailInput:
+      type: object
+      properties:
+        requestId:
+          type: string
+          pattern: '^[A-Za-z0-9-]{8,64}$'
+        object:
+          enum: [Contact, Lead]
+        templateId:
+          type: string
+        recipientIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+      required:
+      - requestId
+      - object
+      - templateId
+      - recipientIds
+      additionalProperties: false
+    CandidateListEmail:
+      type: object
+      properties:
+        id: {type: string}
+        requestId: {type: string}
+        object:
+          enum: [Contact, Lead]
+        templateId: {type: string}
+        createdById: {type: string}
+        createdDate: {type: string}
+        status:
+          enum: [Running, Sent]
+        total: {type: integer}
+        pending: {type: integer}
+        queued: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        unknown: {type: integer}
+      required: [id, requestId, object, templateId, createdById, createdDate, status, total, pending, queued, sent, failed, skipped, unknown]
+      additionalProperties: false
+    CandidateListEmailDetail:
+      type: object
+      properties:
+        id: {type: string}
+        requestId: {type: string}
+        object:
+          enum: [Contact, Lead]
+        templateId: {type: string}
+        createdById: {type: string}
+        createdDate: {type: string}
+        status:
+          enum: [Running, Sent]
+        total: {type: integer}
+        pending: {type: integer}
+        queued: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        unknown: {type: integer}
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateListEmailRecipient'
+      required: [id, requestId, object, templateId, createdById, createdDate, status, total, pending, queued, sent, failed, skipped, unknown, recipients]
+      additionalProperties: false
+    CandidateListEmailRecipient:
+      type: object
+      properties:
+        id: {type: string}
+        status:
+          enum: [pending, queued, sent, failed, skipped, unknown]
+        reason:
+          type: [string, "null"]
+      required: [id, status, reason]
       additionalProperties: false
     CandidateWorkflowRule:
       type: object
