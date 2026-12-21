@@ -102,6 +102,10 @@ func (c *compiler) beforeElement(e *xmlOption) bool {
 		c.triggerStart(e)
 		return true
 	}
+	if k == "customErrors" && Supports(k) && c.customErrorAllowed() {
+		c.customErrors(e)
+		return true
+	}
 	if c.g.Trigger.Actions() {
 		if k != "recordUpdates" || e.field("inputReference") != "$Record" || !Supports(k) {
 			return false

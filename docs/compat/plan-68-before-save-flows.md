@@ -99,9 +99,9 @@ These change or confirm the design's decisions.
   `inputAssignments` (run as assignments to `$Record`). Create Records,
   Delete Records, any other Update Records, Action, Subflow, Screen and
   scheduled paths are refused with `unsupported-option`, "<kind> isn't
-  supported in before-save flows" (observation 1a). Custom Error is allowed
-  by Salesforce but has no runtime here: it is refused with `runtime-missing`
-  (G68-01). Assigning the whole `$Record` is refused with
+  supported in before-save flows" (observation 1a). Custom Error, which
+  Salesforce allows, was refused with `runtime-missing` (G68-01) until Plan
+  86 added it ([record](plan-86-flow-custom-errors.md)). Assigning the whole `$Record` is refused with
   `unsupported-option` (G68-02). An assignment to `$Record__Prior` or to an
   unknown `$Record` field is refused with `invalid-reference`, as
   Salesforce refuses both (1a, 1c).
@@ -178,7 +178,7 @@ before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
 
 | Id | Gap |
 |---|---|
-| G68-01 | Custom Error elements are refused at activation; Salesforce runs them (400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, its message). |
+| G68-01 | Closed by Plan 86. Custom Error elements were refused at activation; Salesforce runs them (400 `FIELD_CUSTOM_VALIDATION_EXCEPTION`, its message). |
 | G68-02 | Assigning the whole `$Record` is refused; Salesforce accepts it. |
 | G68-03 | Assignments to fields the record can't take are refused at activation; Salesforce fails the save with `INVALID_FIELD_FOR_INSERT_UPDATE` when the assignment runs. |
 | G68-04 | Flows without a trigger order run by deployment time of the active version, not activation time. |
@@ -188,6 +188,8 @@ before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
 | G68-08 | When a limit fails a batch, the other rows get the unit's error, not "This interview has been terminated…". |
 | G68-09 | No before-save flow runs on a roll-up master save; Salesforce runs them and keeps their changes. [Follow-up #156](https://github.com/occupysaas/salescompel/issues/156). |
 | G68-10 | A formula field of `$Record` reads as null, without an error. After-save flows, scheduled runs and processes read the calculated value ([D74-02a](plan-74-process-builder.md#decisions)). |
+
+G68-01 is closed by Plan 86; see its [record](plan-86-flow-custom-errors.md).
 
 ## Open questions
 

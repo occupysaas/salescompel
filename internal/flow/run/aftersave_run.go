@@ -47,6 +47,9 @@ func runAfterSave(ctx context.Context, a *records.Automation, q formula.Querier,
 	if r.limited {
 		return end, &records.LimitError{Message: limitMessage}
 	}
+	if i.custom != nil {
+		return end, i.custom
+	}
 	if faults := i.result.Errors; len(faults) > 0 {
 		code := "CANNOT_EXECUTE_FLOW_TRIGGER"
 		if i.elementKind == "subflows" || faults[0].StatusCode == "SELF_RESCHEDULING_ASYNC_PATH" {

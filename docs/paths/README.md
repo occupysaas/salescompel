@@ -15,6 +15,14 @@ Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintaine
 
 Plans 88–105 (roadmap §5 items 7–9: SOAP, Bulk API 1.0 and Data Loader; the event bus, Pub/Sub, Change Data Capture, Streaming and outbound messages; UI API, GraphQL, the Reports API, Chatter and Connect, Named Credentials and External Services) were added on 2026-12-21 by maintainer decision, ahead of the first release, which they never hold up. They form three new tracks, L, V and I. Plans 88, 91, 93, 98, 99, 102, 103 and 104 need nothing open and can start in parallel. Voting closed for items 7–9. [Design](../superpowers/specs/2026-12-21-integration-paths-design.md).
 
+Plan 86 (Custom Error elements in record-triggered flows, independent in track
+G) merged on 2026-12-21 ([#183](https://github.com/occupysaas/salescompel/pull/183),
+closing [#158](https://github.com/occupysaas/salescompel/issues/158)). Before-save
+and after-save flows that hold the element now activate, and the element fails
+the record with its messages. Before-delete flows still refuse it. No plan in
+the Needs table needs it.
+[Decisions, gaps and tests](../compat/plan-86-flow-custom-errors.md).
+
 Plan 74 (Process Builder, independent in track H) is implemented on branch
 `plan-74-process-builder` and awaits review. Active processes run on saves,
 launch flows and queue scheduled actions, and a process that can't run says

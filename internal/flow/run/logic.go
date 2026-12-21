@@ -185,6 +185,8 @@ func (r *runner) logic(g group) {
 			}
 			i.next = l.NextValue
 		}
+	case "customErrors":
+		r.customErrors(n, m)
 	}
 }
 
