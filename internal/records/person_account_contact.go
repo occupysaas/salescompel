@@ -48,7 +48,7 @@ func personContactGuard(ctx context.Context, db database, p Principal, op, id st
 }
 
 func accountAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
-	if data["IsPersonAccount"] != true {
+	if !p.Catalog.PersonAccounts || data["IsPersonAccount"] != true {
 		return nil
 	}
 	cid, _ := data["PersonContactId"].(string)

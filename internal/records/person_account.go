@@ -26,7 +26,6 @@ func isPersonRecordType(ctx context.Context, db database, p Principal, id string
 // Check the type before field resolution. A disabled snapshot does not
 // describe the person fields in the same request.
 func (s *saveState) checkDisabledPersonType(ctx context.Context) error {
-	s.hook.After = nil // no Account mirror snapshots or extra row locks when disabled
 	for key, v := range s.data {
 		if strings.EqualFold(key, "RecordTypeId") {
 			raw, _ := v.(string)
