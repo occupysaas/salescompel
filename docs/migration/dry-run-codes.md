@@ -432,6 +432,14 @@ A CSV file is for an object that SalesCompel does not have, and it has no rows.
 
 **To remove it:** Nothing is needed.
 
+## person-accounts-disabled
+
+The export has person accounts, and person accounts are not turned on. Run: `salescompel person-accounts enable --tenant <tenant>`
+
+**After a load:** The target cannot store these rows as person accounts. This is a blocker. The row count includes only Account rows with `IsPersonAccount` set to true or 1.
+
+**To remove it:** Replace `<tenant>` with the target tenant ID and run the command before loading. Enabling person accounts is permanent.
+
 ## field-absent
 
 A column has no field in the tenant and none in the metadata.
