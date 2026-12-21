@@ -123,6 +123,11 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.data["Name"] != nil {
 		s.supplied["Name"] = s.data["Name"]
 	}
+	// Install the mirror only for enabled tenants so other Account saves
+	// avoid both hook snapshots. Preserve any explicitly registered After.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.hook.After == nil {
+		s.hook.After = accountAfter
+	}
 	// Before acquires parent locks before the snapshot locks a child row.
 	if s.op == "update" && s.hook.After != nil {
 		var err error
