@@ -23,6 +23,8 @@ type SlotRow interface {
 	SetAutomation(field string, value any) error
 	// MasterSave reports the master save after a roll-up, which writes nothing.
 	MasterSave() bool
+	// Repeat reports a process-made save of a record that already entered.
+	Repeat() bool
 }
 
 type SlotFunc func(context.Context, *Automation, SlotRow) error
@@ -111,6 +113,7 @@ type slotRow struct {
 func (r *slotRow) LoadSnapshot(ctx context.Context) error { return r.s.slotSnapshot(ctx) }
 
 func (r *slotRow) Writable() bool   { return r.writable }
+func (r *slotRow) Repeat() bool     { return r.s.repeat }
 func (r *slotRow) MasterSave() bool { return !r.s.mask[StageSave] }
 func (r *slotRow) Object() string   { return r.s.object }
 func (r *slotRow) Op() string       { return r.s.op }

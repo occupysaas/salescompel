@@ -41,7 +41,13 @@ type chargeKey struct {
 	key   string
 }
 
+type recordHistory struct {
+	entries   map[string]int
+	processes map[processRecord]*processRuns
+}
+
 type saveContext struct {
+	recordHistory
 	workflowDefinitions workflowDefinitionCache
 	flowDefinitions     flowDefinitionCache
 	charged             map[chargeKey]bool
@@ -59,7 +65,6 @@ type saveContext struct {
 	dmlStatements int
 	dmlRows       int
 	depth         int
-	entries       map[string]int
 	// deleting holds the records whose before-delete automation is running.
 	deleting map[string]bool
 	now      time.Time // see instant
@@ -67,7 +72,7 @@ type saveContext struct {
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
 func BeginUnit(ctx context.Context) context.Context {
-	return context.WithValue(ctx, saveContextKey{}, &saveContext{entries: make(map[string]int)})
+	return context.WithValue(ctx, saveContextKey{}, &saveContext{recordHistory: recordHistory{entries: make(map[string]int)}})
 }
 
 // BeginCompositeUnit shares governor counters across subrequest chunks.
@@ -167,6 +172,7 @@ func (u *saveContext) resetChunk() {
 		return
 	}
 	clear(u.entries)
+	u.processes = nil
 	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0

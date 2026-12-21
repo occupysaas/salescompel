@@ -393,6 +393,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "assignment/bulk-rule-id",
     "assignment/queue-warning",
     "workflow/rule",
+    "process/rule",
     "import/dry-run-fixtures",
     "import/dry-run-read-only",
     "import/extract-salescompel",

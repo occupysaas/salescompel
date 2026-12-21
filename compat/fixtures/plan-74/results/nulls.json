@@ -1,0 +1,556 @@
+[
+ {
+  "label": "deploy nulls",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uab3AAA"
+     },
+     "Id": "300i8000007uab3AAA",
+     "DeveloperName": "P74_Nulls",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPQ7JAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uab3AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Nulls",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N c"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inMfAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N d"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inJRAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N b"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inL3AAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N a"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inOHAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inOHAAY?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inOHAAY"
+   },
+   "Description": "yes",
+   "Id": "006i8000003inOHAAY"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inMfAAI?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inMfAAI"
+   },
+   "Description": "yes",
+   "Id": "006i8000003inMfAAI"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inJRAAY?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inJRAAY"
+   },
+   "Description": "no",
+   "Id": "006i8000003inJRAAY"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inL3AAI?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inL3AAI"
+   },
+   "Description": "no",
+   "Id": "006i8000003inL3AAI"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N a",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inRVAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N c",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inT7AAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N b",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inWLAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N d",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inUjAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inRVAAY?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inRVAAY"
+   },
+   "Description": "no",
+   "Id": "006i8000003inRVAAY"
+  }
+ },
+ {
+  "label": "N a",
+  "value": {
+   "blank": "yes",
+   "zero or text": "no"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inT7AAI?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inT7AAI"
+   },
+   "Description": "no",
+   "Id": "006i8000003inT7AAI"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inWLAAY?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inWLAAY"
+   },
+   "Description": "yes",
+   "Id": "006i8000003inWLAAY"
+  }
+ },
+ {
+  "label": "N b",
+  "value": {
+   "blank": "no",
+   "zero or text": "yes"
+  }
+ },
+ {
+  "label": "N c",
+  "value": {
+   "blank": "yes",
+   "zero or text": "no"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inUjAAI?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inUjAAI"
+   },
+   "Description": "yes",
+   "Id": "006i8000003inUjAAI"
+  }
+ },
+ {
+  "label": "N d",
+  "value": {
+   "blank": "no",
+   "zero or text": "yes"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N e"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inXxAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N f"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ilwzAAA",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inXxAAI?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inXxAAI"
+   },
+   "Description": "yes",
+   "Id": "006i8000003inXxAAI"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ilwzAAA?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ilwzAAA"
+   },
+   "Description": "yes",
+   "Id": "006i8000003ilwzAAA"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N e",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ia1GAAQ",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N f",
+   "Amount": 0,
+   "P65Count__c": 0,
+   "NextStep": "t"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003inZZAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ia1GAAQ?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ia1GAAQ"
+   },
+   "Description": "yes",
+   "Id": "006i8000003ia1GAAQ"
+  }
+ },
+ {
+  "label": "N e",
+  "value": {
+   "blank": "yes",
+   "zero or text": "yes"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003inZZAAY?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003inZZAAY"
+   },
+   "Description": "no",
+   "Id": "006i8000003inZZAAY"
+  }
+ },
+ {
+  "label": "N f",
+  "value": {
+   "blank": "yes",
+   "zero or text": "no"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74N clear",
+   "Description": "start"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003iYlqAAE",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iYlqAAE?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iYlqAAE"
+   },
+   "Description": null,
+   "Id": "006i8000003iYlqAAE"
+  }
+ },
+ {
+  "label": "N clear",
+  "value": null
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uab3AAA"
+     },
+     "Id": "300i8000007uab3AAA",
+     "DeveloperName": "P74_Nulls",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPQ7JAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPQ7JAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uab3AAA",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Nulls",
+    204,
+    null
+   ]
+  ]
+ }
+]

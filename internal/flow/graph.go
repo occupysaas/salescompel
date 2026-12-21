@@ -13,6 +13,7 @@ type Graph struct {
 	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
+	Related                                         map[string]RelatedField // by reference, in processes only
 	ProcessType, TriggerType, RunInMode, APIVersion string
 	Start                                           string
 	Resources                                       map[string]*Resource
@@ -22,6 +23,7 @@ type Graph struct {
 type ResourceKind string
 
 const (
+	Outcome        ResourceKind = "rules"
 	ChoiceResource ResourceKind = "choices"
 	Variable       ResourceKind = "variables"
 	Constant       ResourceKind = "constants"
@@ -30,6 +32,7 @@ const (
 )
 
 type Resource struct {
+	Decision      string // owning decision for an outcome
 	Name          string
 	Kind          ResourceKind
 	Type          value.Type
@@ -50,6 +53,7 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
+	Wait        *Wait
 	Screen      *ScreenOp
 	Subflow     *SubflowOp
 	Action      *ActionOp
@@ -81,6 +85,7 @@ type CallParam struct {
 }
 type CallOutput struct{ Name, Target string }
 type SubflowOp struct {
+	Launch  bool // A process action that requires an active target.
 	Flow    string
 	Inputs  []CallParam
 	Outputs []CallOutput

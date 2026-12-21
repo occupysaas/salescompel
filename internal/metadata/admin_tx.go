@@ -372,6 +372,9 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	if e = deleteWorkflowTx(ctx, tx, tenant, o.Name); e != nil {
 		return e
 	}
+	if e = deleteProcessItemsTx(ctx, tx, tenant, o.Prefix); e != nil {
+		return e
+	}
 	if e = dropSearchObject(ctx, tx, tenant, o.ID); e != nil {
 		return e
 	}

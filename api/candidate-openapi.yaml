@@ -2803,6 +2803,74 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows/{apiName}/scheduled:
+    get:
+      operationId: candidateFlowsScheduledList
+      x-source: candidate
+      description: Lists at most 200 pending, running and failed items of the flow's scheduled work. Failed items come first, then the newest due first, and last the actions of a process that wait for a date. Requires Modify All Data.
+      parameters:
+      - name: apiName
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateFlowScheduled'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/flows/{apiName}/scheduled/{itemId}:
+    delete:
+      operationId: candidateFlowsScheduledDelete
+      x-source: candidate
+      description: Deletes a pending or failed item. A running item, or the flow's schedule itself, returns 409. Requires Modify All Data.
+      parameters:
+      - name: apiName
+        in: path
+        required: true
+        schema: {type: string}
+      - name: itemId
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '204':
+          description: Item deleted
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/screenFlows:
     get:
       operationId: candidateScreenFlowsList
@@ -14076,6 +14144,38 @@ components:
       - errorCode
       - message
       - report
+      additionalProperties: false
+    CandidateFlowScheduled:
+      type: object
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/CandidateFlowScheduledItem'
+      required: [items]
+      additionalProperties: false
+    CandidateFlowScheduledItem:
+      type: object
+      properties:
+        id: {type: string}
+        kind:
+          type: string
+          enum: [path, async, schedule, process]
+          description: process is a scheduled action of a process.
+        path:
+          type: string
+          description: '"" for a schedule. For a process, the names of the wait and its event, joined by a dot.'
+        recordId:
+          type: string
+          description: '"" for a schedule.'
+        dueAt:
+          type: [string, "null"]
+          description: RFC 3339 time. null for a process's action whose date is blank; it waits until the date is set.
+        state: {type: string, enum: [pending, running, failed]}
+        attempts: {type: integer}
+        error: {type: string}
+      required: [id, kind, path, recordId, dueAt, state, attempts, error]
       additionalProperties: false
     CandidateScreenMenu:
       type: object

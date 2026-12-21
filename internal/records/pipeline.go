@@ -121,6 +121,7 @@ type saveState struct {
 	mask                                stageMask
 	mode                                SaveMode
 	rules, slotChanged                  bool
+	repeat                              bool
 	resave                              bool   // the second save of an assignment or workflow rule
 	systemRecordType                    string // set by a workflow rule, whatever the user may choose
 	formulaDefaulted                    bool   // createDefaults evaluated the default formulas
@@ -244,6 +245,11 @@ func (s *saveState) runSaveStage(ctx context.Context, st Stage) error {
 }
 
 func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run func(context.Context, Stage) error) error {
+	processSave, _ := ctx.Value(processSaveKey{}).(bool)
+	if processSave {
+		// Automation started by this save gets its own provenance.
+		ctx = context.WithValue(ctx, processSaveKey{}, false)
+	}
 	s.ctx = transactionContext(ctx, s.db)
 	if unit(s.ctx) == nil {
 		s.ctx = BeginUnit(s.ctx)
@@ -253,8 +259,12 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 	u := unit(s.ctx)
 	if s.op == "update" && len(u.entries) > 0 {
 		if id, err := normalizeID(s.p, s.object, s.id); err == nil && u.entries[id] > 0 {
+			s.repeat = processSave
 			s.mask = maps.Clone(s.mask)
 			for st := range recursiveSaveSkipped {
+				if s.repeat && st == StageProcesses {
+					continue
+				}
 				delete(s.mask, st)
 			}
 		}

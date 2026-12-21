@@ -154,7 +154,9 @@ These change or confirm the design's decisions.
   (F1) is not enforced; its error text is unobserved.
 - **G67-08:** a merge field that follows a relationship from a record
   variable (`{!acct.Owner.Name}`) is refused at activation; only the record
-  variable's own fields can be referenced.
+  variable's own fields can be referenced. This holds for ordinary flows;
+  processes can read such fields
+  ([D74-01a](plan-74-process-builder.md#decisions)).
 
 - **G67-09:** no permission is needed to invoke a flow (D67-09c).
   A flow whose metadata sets `isAdditionalPermissionRequiredToRun` to `true`

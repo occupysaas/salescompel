@@ -9,10 +9,11 @@ import (
 )
 
 type childDefinition struct {
-	graph    *flow.Graph
-	version  int
-	inactive bool
-	problem  string
+	graph     *flow.Graph
+	invocable bool
+	version   int
+	inactive  bool
+	problem   string
 }
 
 func (r *runner) element(g group, original map[string]any) {
@@ -46,11 +47,11 @@ func (r *runner) childDefinition(name string) (childDefinition, error) {
 			return childDefinition{}, err
 		}
 	}
-	d := childDefinition{version: v.Number, inactive: found && !active}
+	d := childDefinition{invocable: v.ProcessType == "InvocableProcess", version: v.Number, inactive: found && !active}
 	switch {
 	case !found:
 		d.problem = fmt.Sprintf("The flow %s doesn't exist.", name)
-	case v.TriggerType != "" || v.ProcessType != "AutoLaunchedFlow":
+	case v.TriggerType != "" || v.RecordTriggerType != "" || (v.ProcessType != "AutoLaunchedFlow" && v.ProcessType != "InvocableProcess"):
 		d.problem = fmt.Sprintf("The flow %s can't be called as a subflow.", name)
 	default:
 		var report flow.Report
@@ -78,7 +79,10 @@ func (r *runner) subflow(g group) {
 	if d.version == 0 {
 		problem = n.Name + " (Subflow) - " + problem
 	}
-	if d.inactive && !r.auto.RunningUserModifyAllData() {
+	if d.invocable && !op.Launch {
+		problem = fmt.Sprintf("The flow %s can't be called as a subflow.", op.Flow)
+	}
+	if d.inactive && (op.Launch || !r.auto.RunningUserModifyAllData()) {
 		problem = fmt.Sprintf("The flow %s has no active version.", op.Flow)
 	}
 	if problem != "" {

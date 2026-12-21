@@ -39,12 +39,12 @@ func (e *xmlOption) field(k string) string {
 	return ""
 }
 func (e *xmlOption) index(i *int) {
-	e.Children = slices.DeleteFunc(e.Children, func(ch *xmlOption) bool { return ch.XMLName.Local == "processMetadataValues" })
 	e.order = *i
 	*i++
 	for _, ch := range e.Children {
 		ch.index(i)
 	}
+	e.Children = slices.DeleteFunc(e.Children, func(ch *xmlOption) bool { return ch.XMLName.Local == "processMetadataValues" })
 }
 
 type diagnostic struct {
@@ -52,25 +52,28 @@ type diagnostic struct {
 	reason Reason
 }
 type compiler struct {
-	refusedFields map[string]bool
-	autoSubflows  map[string]bool
-	resourceRefs  map[string][]string
-	formulaEnv    *formulaEnv
-	names         map[string]string
-	g             *Graph
-	snap          *metadata.Snapshot
-	element       *xmlOption
-	diagnostics   []diagnostic
+	processMeta                   map[string]*xmlOption
+	recordVariable, priorVariable string
+	refusedFields                 map[string]bool
+	autoSubflows                  map[string]bool
+	processWriters                map[string][]string
+	resourceRefs                  map[string][]string
+	formulaEnv                    *formulaEnv
+	names                         map[string]string
+	g                             *Graph
+	snap                          *metadata.Snapshot
+	element                       *xmlOption
+	diagnostics                   []diagnostic
 }
 
 func (c *compiler) reason(at *xmlOption, code, message string) {
 	c.diagnostics = append(c.diagnostics, diagnostic{at.order, Reason{c.element.XMLName.Local, c.element.field("name"), code, message}})
 }
 func (c *compiler) unsupported(at *xmlOption, option string) {
-	c.reason(at, CodeUnsupportedOption, option+" isn't supported in flows yet")
+	c.reason(at, CodeUnsupportedOption, c.sourceRef(option)+" isn't supported in flows yet")
 }
 func (c *compiler) invalid(at *xmlOption, ref string) {
-	c.reason(at, CodeInvalidReference, "Invalid flow reference: "+ref)
+	c.reason(at, CodeInvalidReference, "Invalid flow reference: "+c.sourceRef(ref))
 }
 
 const inertHeaders = "areMetricsLoggedToDataCloud isTemplate timeZoneSidKey isAdditionalPermissionRequiredToRun sourceTemplate migratedFromWorkflowRuleName customProperties"
@@ -105,13 +108,18 @@ func Compile(snap *metadata.Snapshot, content []byte) (*Graph, Report) {
 	if err != nil {
 		return nil, unreadable(err.Error())
 	}
-	i := 0
-	doc.index(&i)
 	g := &Graph{ProcessType: doc.field("processType"), RunInMode: doc.field("runInMode"), APIVersion: doc.field("apiVersion"), Resources: map[string]*Resource{}, Nodes: map[string]*Node{}}
 	c := compiler{resourceRefs: make(map[string][]string), g: g, snap: snap, names: make(map[string]string)}
+	if g.ProcessType == "Workflow" {
+		c.processMeta = processMetadata(&doc)
+	}
+	i := 0
+	doc.index(&i)
+	c.normalizeProcess(&doc)
 	c.declareTrigger(&doc)
 	c.declareSchedule(&doc)
 	triggered := c.declare(&doc)
+	c.declareProcessOutcomes(&doc)
 	c.declareCallOutputs(&doc)
 	c.declareLookupOutputs(&doc)
 	c.declareLoopItems(&doc)
@@ -247,6 +255,9 @@ func (c *compiler) checkElement(e *xmlOption) {
 		}
 		return
 	}
+	if g.IsProcess() && c.checkProcessElement(e) {
+		return
+	}
 	if k == "start" && g.Schedule != nil && Supports(k) {
 		c.scheduleStart(e)
 		return
@@ -254,7 +265,8 @@ func (c *compiler) checkElement(e *xmlOption) {
 	if g.Trigger != nil && c.beforeElement(e) {
 		return
 	}
-	if !Supports(k) {
+	// Only processes have waits, and checkProcessElement has handled those.
+	if !Supports(k) || k == "waits" {
 		c.reason(e, CodeRuntimeMissing, msgRuntimeMissing)
 		return
 	}
@@ -319,6 +331,7 @@ var schemas = map[string]string{
 	"inputAssignments":  "field value",
 	"outputAssignments": "field assignToReference",
 	"start":             placement + "connector triggerType recordTriggerType object",
+	"waitEvents":        "name label description conditionLogic conditions connector eventType inputParameters",
 	"scheduledPaths":    "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
 	"schedule":          "frequency startDate startTime",
 	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
@@ -348,7 +361,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 			c.element = e
 			continue
 		}
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths waitEvents filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
 			c.unsupported(ch, k)
 			continue
 		}

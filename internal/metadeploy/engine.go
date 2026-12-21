@@ -27,6 +27,8 @@ type Snapshot struct {
 	storedElements map[string][]string
 	// flows holds what validate knows of each flow (lower-case name), and
 	// flowDefinitions the flows whose definition this deploy carries.
+	launchDeps      map[string][]string
+	plans           *flowPlans
 	flows           map[string]*flowState
 	deployingFlows  map[string]bool
 	flowDefinitions map[string]bool
@@ -95,6 +97,7 @@ type operation struct {
 	index        int
 	deletion     bool
 	storedObject bool
+	launches     string // the process whose launches apply has to check
 	xml          string
 }
 

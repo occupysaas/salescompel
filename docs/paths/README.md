@@ -11,6 +11,13 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
+Plan 74 (Process Builder, independent in track H) is implemented on branch
+`plan-74-process-builder` and awaits review. Active processes run on saves,
+launch flows and queue scheduled actions, and a process that can't run says
+why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
+when it merges.
+[Decisions, gaps and tests](../compat/plan-74-process-builder.md).
+
 Plan 79 (email templates and attachments, track C) is implemented on branch
 `plan-79-email-templates`, awaiting review and CI
 ([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email

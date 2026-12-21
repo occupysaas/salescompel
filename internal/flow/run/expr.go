@@ -18,6 +18,7 @@ type evaluation struct {
 	active       map[string]bool
 	cache        map[string][]value.Value
 	dependencies map[string]map[string]bool
+	related      relatedRows
 }
 
 // An automatic output has no declared type until its call stores a value.
@@ -69,7 +70,7 @@ func (r *runner) read(m []*interview, op flow.Operand) []value.Value {
 	return r.evaluate(m).operand(op)
 }
 func (r *runner) evaluate(m []*interview) *evaluation {
-	return &evaluation{runner: r, members: m, active: map[string]bool{}, cache: map[string][]value.Value{}, dependencies: map[string]map[string]bool{}}
+	return &evaluation{runner: r, members: m, active: map[string]bool{}, cache: map[string][]value.Value{}, dependencies: map[string]map[string]bool{}, related: relatedRows{}}
 }
 func (e *evaluation) operand(op flow.Operand) []value.Value {
 	if op.Literal == nil {
@@ -115,6 +116,7 @@ func (e *evaluation) ref(name string) []value.Value {
 	e.active[name] = true
 	defer delete(e.active, name)
 	res := e.g.Resources[name]
+	rel, isRelated := e.g.Related[name]
 	switch {
 	case strings.HasPrefix(name, "$Flow."):
 		for j, i := range e.members {
@@ -124,6 +126,8 @@ func (e *evaluation) ref(name string) []value.Value {
 		for j, i := range e.members {
 			out[j] = i.values[name]
 		}
+	case isRelated:
+		e.relatedField(rel, out)
 	case res == nil:
 		base, _, _ := strings.Cut(name, ".")
 		f, ok := e.g.Fields[name]
@@ -138,6 +142,10 @@ func (e *evaluation) ref(name string) []value.Value {
 			if err != nil {
 				e.members[j].fail("UNKNOWN_EXCEPTION", err.Error())
 			}
+		}
+	case res.Kind == flow.Outcome:
+		for j, i := range e.members {
+			out[j] = value.Bool(i.values[res.Decision].Param() == name)
 		}
 	case res.Kind == flow.ScreenInput:
 		for j, i := range e.members {

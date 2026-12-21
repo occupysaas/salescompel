@@ -32,6 +32,7 @@
     "test/assignment-rules.spec.ts",
     "test/workflow-rules.spec.ts",
     "test/screen-flows.spec.ts",
+    "test/processes.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

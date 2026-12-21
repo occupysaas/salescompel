@@ -7,8 +7,11 @@ import (
 )
 
 type Trigger struct {
-	Paths     []ScheduledPath
-	AfterSave bool
+	Waits           []Wait
+	CancelVar       string
+	Paths           []ScheduledPath
+	Process, Repeat bool
+	AfterSave       bool
 	// BeforeDelete marks a flow that runs before a record is deleted. Its
 	// $Record is read-only and it has no $Record__Prior.
 	BeforeDelete       bool
@@ -28,20 +31,29 @@ type Trigger struct {
 func (t *Trigger) Actions() bool { return t.AfterSave || t.BeforeDelete }
 
 func (c *compiler) declareTrigger(doc *xmlOption) {
-	start := doc.child("start")
-	if start == nil || !listed("RecordBeforeSave RecordAfterSave RecordBeforeDelete", start.field("triggerType")) || c.g.ProcessType != "AutoLaunchedFlow" {
-		return
+	tr := c.g.Trigger
+	var object *xmlOption
+	if tr != nil && tr.Process {
+		c.element = c.processMeta["ObjectType"]
+		if c.element == nil {
+			c.element = doc
+		}
+		object = c.element
+	} else {
+		start := doc.child("start")
+		if start == nil || !listed("RecordBeforeSave RecordAfterSave RecordBeforeDelete", start.field("triggerType")) || c.g.ProcessType != "AutoLaunchedFlow" {
+			return
+		}
+		tr = &Trigger{Object: start.field("object"), AfterSave: start.field("triggerType") == "RecordAfterSave", BeforeDelete: start.field("triggerType") == "RecordBeforeDelete"}
+		c.g.Trigger = tr
+		c.element, object = start, start.at("object")
 	}
-	c.element = start
-	kind := start.field("triggerType")
-	tr := &Trigger{Object: start.field("object"), AfterSave: kind == "RecordAfterSave", BeforeDelete: kind == "RecordBeforeDelete"}
-	c.g.Trigger = tr
 	if tr.Object == "" {
-		c.invalid(start.at("object"), "object")
+		c.invalid(object, "object")
 	} else if c.snap != nil {
 		obj, err := c.snap.Object(tr.Object)
 		if err != nil {
-			c.invalid(start.at("object"), tr.Object)
+			c.invalid(object, tr.Object)
 		} else {
 			tr.Object = obj.Name
 		}
