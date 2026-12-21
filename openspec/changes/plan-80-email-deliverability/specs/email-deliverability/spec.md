@@ -11,7 +11,7 @@ Each org SHALL have one email access level: `none`, `system` or `all`.
 - **Queued mail.** Queued mail SHALL be checked when it is queued and again right before each delivery. A message refused at delivery SHALL fail for good and SHALL NOT be sent after the level is raised.
 - **Fail closed.** A missing or unknown level, and a message without a class, SHALL be refused.
 - **Database errors.** An error while reading the level SHALL NOT count as a refusal; queued mail SHALL be tried again.
-- **Order.** Invalid input to `emailSimple` SHALL be reported before the level.
+- **Order.** Invalid input to `emailSimple` or to a flow's Send Email action SHALL be reported before the level.
 - **Refusal.** A refused send SHALL answer `NO_MASS_MAIL_PERMISSION`, SHALL log no email and SHALL NOT use the daily allowance.
 - **Tenants.** Existing tenants and new tenants SHALL have the level `all`. Creating the catalog of a tenant that was upgraded without one SHALL keep its settings.
 - **Sender.** Flow error emails SHALL keep the From address they have without this change.
@@ -23,7 +23,7 @@ Each org SHALL have one email access level: `none`, `system` or `all`.
 
 #### Scenario: level lowered while mail waits
 
-- **WHEN** a flow queued an email at `all`, the level is lowered to `system` before delivery, and later raised to `all`
+- **WHEN** a flow queued an email at `all`, the level is lowered to `system`, a delivery is attempted and refused at that level, and the level is later raised to `all`
 - **THEN** the email is never sent and the flow's run log names the reason.
 
 #### Scenario: upgrade

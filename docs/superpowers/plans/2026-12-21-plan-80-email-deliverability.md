@@ -25,7 +25,7 @@
 
 Nothing here is `observed`.
 
-**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. So S1 to S12 come from search-result summaries of the named official pages. A decision that rests on them alone is marked **assumed (summary only)**; where a line cites only S1 to S12 and no mark, the same mark applies. S13 to S18 are the PDF guides Salesforce publishes. Task 1 read the parts named in the [record](../../compat/plan-80-email-deliverability.md), and only facts found there are `documented`. The RFCs and the IANA registry were read as far as the record says.
+**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. So S1 to S12 come from search-result summaries of the named official pages. A decision that rests on them alone is marked **assumed (summary only)**; where a line cites only S1 to S12 and no mark, the same mark applies. S13 to S18 are the PDF guides Salesforce publishes. In Task 3 S1 to S5, S7, one article of S6 and the page of the flow action were read in a browser; the record holds what they say and the marks that changed, and **it wins over the marks below**. Task 1 read the parts named in the [record](../../compat/plan-80-email-deliverability.md), and only facts found there are `documented`. The RFCs and the IANA registry were read as far as the record says.
 
 **Where a page couldn't be read** (decided on 2026-12-21), Tasks 2, 3 and 9 go on with the assumed value, and the gap stays in the record.
 
@@ -95,7 +95,7 @@ The record holds each as a D80 row with its mark.
   - The transaction that authorizes a queued message also stores `handed_at` on its outbox row, under the worker's own lease, and commits right before the handover. If the lease is lost, or the transaction fails, nothing is handed over. D80-19 uses this mark.
   - A queued message refused at delivery fails for good, with the category `blocked by the email access level`. It is never held back, so raising the level later doesn't release old mail.
   - A change takes effect for every message authorized after it commits. A message already handed to the transport can't be recalled.
-- **D80-05 The refusal** is `NO_MASS_MAIL_PERMISSION` with the message "This organization's email access level doesn't allow this email." (our wording). S14 documents the code for a sender without the permission to send. Its use for the level is known for Apex and workflow only (assumed, summary only, S2), and is assumed for `emailSimple` and flows. A summary of the Help page on the flow action says that at no access, without a template or logging, the flow runs on and sends nothing, and that with either it returns an error. We always return the error, so nobody takes unsent mail for sent (G80-03). The order for `emailSimple`: input errors first, because `http_actions.go:55` parses each input before it calls `SendEmail`; then transport off, access level, user permission, template recipient, attachments, allowance. For a flow action: transport off, access level, permission, input, as `QueueFlowEmail` checks today. A flow action fails as it does when email is off. A flow error email refused at `none` gets the existing status `off`, whose text says that email is turned off.
+- **D80-05 The refusal** is `NO_MASS_MAIL_PERMISSION` with the message "This organization's email access level doesn't allow this email." (our wording). S14 documents the code for a sender without the permission to send. Its use for the level is known for Apex and workflow only (assumed, summary only, S2), and is assumed for `emailSimple` and flows. A summary of the Help page on the flow action says that at no access, without a template or logging, the flow runs on and sends nothing, and that with either it returns an error. We always return the error, so nobody takes unsent mail for sent (G80-03). The order for `emailSimple`: input errors first, because `http_actions.go:55` parses each input before it calls `SendEmail`; then transport off, access level, user permission, template recipient, attachments, allowance. For a flow action: transport off, permission, input, as `QueueFlowEmail` checks today, then the access level (changed in Task 3: input errors come first here too, and an existing test holds that a refused input reads nothing). A flow action fails as it does when email is off. A flow error email refused at `none` gets the existing status `off`, whose text says that email is turned off.
 - **D80-06 Who changes it.** A user with Modify All Data, in Setup, or the operator with `SALESCOMPEL_EMAIL_ACCESS=none|system|all salescompel org set`. An unset variable leaves the level alone.
 
 ### Bounces
@@ -322,8 +322,8 @@ A reviewer tries each attack and names the test that stops it.
 ### Task 3: The access level gate
 
 **Files:**
-- Create: `internal/mail/gate/gate.go`, `gate_test.go`, `callers_test.go`; `internal/platform/email_access_test.go`
-- Modify: `internal/platform/email_send.go`, `flow_email.go`, `internal/flow/runlog/mail.go`, `internal/mail/outbox/worker.go`, `internal/metadata/org.go`, `cmd/salescompel/admin.go`; the fixtures that insert tenants by hand (`outbox/worker_test.go:91`, `runlog/mail_test.go:37`, `runlog/runlog_test.go:30,77`)
+- Create: `internal/mail/gate/gate.go`, `gate_test.go`, `callers_test.go`; `internal/platform/email_level_test.go`, `internal/mail/outbox/worker_access_test.go`, `cmd/salescompel/admin_email_test.go`
+- Modify: `internal/platform/email_send.go`, `flow_email.go`, `internal/flow/runlog/mail.go`, `internal/mail/outbox/worker.go`, `internal/metadata/org.go`, `cmd/salescompel/admin.go`; the fixtures that insert tenants by hand (`outbox/worker_test.go:91`, `runlog/mail_test.go:37`)
 
 **Behaviour:** D80-01, D80-03 to D80-06.
 
@@ -349,7 +349,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - **Flow error mail keeps its sender.** `errorMail()` reads the envelope address by asserting `EnvelopeFrom()` on `s.mailer` (`flow_error_email.go:12`), and a wrapped sender would lose it without an error. So `SetMailer`, `s.mailer` and `Options.Mailer` keep holding the raw transport, and the gate is built where a message is sent, in `SendEmail` and in the outbox worker. `queueMail` calls `gate.Check` only.
 - Hand-made test tenants get a settings row in the fixture. The gate is never loosened for them.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - `TestGateDecision`: the six cells of D80-03's table; the zero class, class 3, and the levels `""`, `"ALL"` and `"open"` are refused.
   - `TestGateFailsClosed`: no settings row gives `ErrBlocked`; a closed transaction gives an error that isn't `ErrBlocked`.
   - `TestOnlyGateSends` (Review Focus 1), with self-tests that `x.Send(ctx, m)`, `f := x.Send` and `mail.Sender.Send` are each reported, and a method declaration named `Send` is not. Today the repository has exactly the two uses named above.
@@ -362,10 +362,10 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestFlowErrorEmailSender`: with `SALESCOMPEL_SMTP_ENVELOPE_FROM` the queued and the delivered From are that address, without it the deployer's, as before this task.
   - `TestEmailSimpleBlocked` also sends an invalid address at `none`: the input error comes back, not the level's.
   - `org set`: `SALESCOMPEL_EMAIL_ACCESS=system` stores it, an unset variable leaves it, `open` fails and names the variable.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/flow/runlog ./internal/platform ./cmd/salescompel -run 'Gate|Blocked|Level|HandedAt|ErrorEmailSender|OrgSet' -count=1`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** The same command passes, and so do these packages without `-run`. Existing send tests pass with their assertions unchanged.
-- [ ] **Step 5:** The checks. Commit `mail: enforce the org's email access level on every send`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/flow/runlog ./internal/platform ./cmd/salescompel -run 'Gate|Blocked|Level|HandedAt|ErrorEmailSender|OrgSet' -count=1`. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** The same command passes, and so do these packages without `-run`. Existing send tests pass with their assertions unchanged.
+- [x] **Step 5:** The checks. Commit `mail: enforce the org's email access level on every send`.
 
 ### Task 4: Deliverability settings endpoint
 

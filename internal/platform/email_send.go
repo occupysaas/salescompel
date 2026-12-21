@@ -12,13 +12,17 @@ import (
 	"time"
 
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/gate"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 	soqleng "salescompel/internal/soql"
 )
 
 var (
-	errEmailOff        = &actionError{"UNKNOWN_EXCEPTION", "Email sending is not turned on for this SalesCompel deployment."}
+	errEmailOff = &actionError{"UNKNOWN_EXCEPTION", "Email sending is not turned on for this SalesCompel deployment."}
+	// errEmailLevel is the documented code for a sender who may not send; its
+	// use for the access level is D80-05.
+	errEmailLevel      = &actionError{"NO_MASS_MAIL_PERMISSION", "This organization's email access level doesn't allow this email."}
 	errEmailPermission = &actionError{"INSUFFICIENT_ACCESS", "You don't have permission to send email."}
 	errEmailAllowance  = &actionError{"EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR", "Probably Limit Exceeded or 0 recipients"}
 	// errEmailNotSent never carries the transport's error text.
@@ -42,19 +46,25 @@ var testHookEmailSent func() error
 var testHookAttachmentsRead func()
 
 // SendEmail sends one emailSimple input and, with Log, records it, in the
-// spec's order: transport, permission, allowance, then one records
-// transaction that checks the log targets, writes the log, sends and
-// commits. Any failure before the send completes rolls the log back and
-// refunds the allowance; a failure after it reports errEmailUnlogged.
+// spec's order: transport, access level, permission, allowance, then one
+// records transaction that checks the log targets, writes the log, checks the
+// access level again, sends and commits. Any failure before the send completes
+// rolls the log back and refunds the allowance; a failure after it reports
+// errEmailUnlogged.
 func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, in emailInput, now time.Time) *actionError {
 	if sender == nil || !sender.Enabled() {
 		return errEmailOff
 	}
-	if p.Location == nil {
-		// Operator code and tests pass an unresolved principal.
-		if err := s.within(ctx, p, func(_ *Store, resolved Principal) error { p = resolved; return nil }); err != nil {
-			return asActionError(err)
+	// Checked here so that a refusal takes no allowance, and again right before
+	// the send.
+	if err := s.within(ctx, p, func(s *Store, resolved Principal) error {
+		if p.Location == nil {
+			// Operator code and tests pass an unresolved principal.
+			p = resolved
 		}
+		return gate.Check(ctx, s.tx, p.Tenant, gate.User)
+	}); err != nil {
+		return asActionError(err)
 	}
 	if !p.Perms.System().EmailSingle {
 		return errEmailPermission
@@ -127,8 +137,12 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 				return err
 			}
 		}
+		permit, err := gate.New(sender).Authorize(txCtx, s.tx, p.Tenant, gate.User)
+		if err != nil {
+			return err
+		}
 		stopRequest()
-		err = sender.Send(ctx, msg)
+		err = permit.Deliver(ctx, msg)
 		commitTimer = time.AfterFunc(emailCommitBound, cancel)
 		if err != nil {
 			// Only the category: never the relay, addresses or reply text.
@@ -268,6 +282,9 @@ func asActionError(err error) *actionError {
 	var action *actionError
 	if errors.As(err, &action) {
 		return action
+	}
+	if errors.Is(err, gate.ErrBlocked) {
+		return errEmailLevel
 	}
 	var api *APIError
 	if errors.As(err, &api) && api.Status < 500 {

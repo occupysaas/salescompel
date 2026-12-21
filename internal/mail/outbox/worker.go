@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"salescompel/internal/flow/runlog"
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/gate"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 )
@@ -190,7 +191,8 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, boo
  message=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE o.message END,
  last_error=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN $6 ELSE o.last_error END,
  lease_owner=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $3 END,
- lease_until=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $4::timestamptz END,updated_at=$2
+ lease_until=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $4::timestamptz END,
+ handed_at=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN o.handed_at END,updated_at=$2
  FROM due d WHERE o.tenant_id=$1 AND o.id=d.id RETURNING `+rowColumns+`,o.state`,
 			tenant, now, token, now.Add(w.leaseDuration()), MaxAttempts, categoryExpired)
 		if e != nil {
@@ -239,14 +241,58 @@ func (w *Worker) logFailure(ctx context.Context, tx pgx.Tx, tenant string, c *cl
 	return runlog.Insert(ctx, tx, tenant, []records.FlowFailure{f}, nil)
 }
 
+// classes is the access class of each kind of queued mail. A kind that isn't
+// here has the zero class, which the gate refuses.
+var classes = map[string]gate.Class{"action": gate.User, "list": gate.User, "error": gate.System}
+
+// errLeaseLost means that the row is no longer this worker's to send.
+var errLeaseLost = errors.New("lease lost before the handover")
+
+// authorize checks the tenant's access level and marks the row as handed over,
+// in one transaction that commits before the send. Nothing may be sent when it
+// fails, also when only its commit did.
+func (w *Worker) authorize(ctx context.Context, tenant, token string, c *claimed) (*gate.Permit, error) {
+	ctx, cancel := context.WithTimeout(ctx, markLimit)
+	defer cancel()
+	var permit *gate.Permit
+	err := w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+		var err error
+		if permit, err = gate.New(w.Sender).Authorize(ctx, tx, tenant, classes[c.kind]); err != nil {
+			return err
+		}
+		t, err := tx.Exec(ctx, `UPDATE sc_flow.email_outbox SET handed_at=$4
+ WHERE tenant_id=$1 AND id=$2 AND state='sending' AND lease_owner=$3 AND lease_until>$4`, tenant, c.id, token, w.now())
+		if err == nil && t.RowsAffected() == 0 {
+			err = errLeaseLost
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return permit, nil
+}
+
 // deliver sends a leased row and records the outcome.
 func (w *Worker) deliver(ctx context.Context, tenant, token string, c *claimed) error {
 	var m mail.Message
 	if err := json.Unmarshal(c.message, &m); err != nil || m.Validate() != nil {
 		return w.finish(ctx, tenant, token, c, categoryInvalid, true)
 	}
+	permit, err := w.authorize(ctx, tenant, token, c)
+	switch {
+	case errors.Is(err, gate.ErrBlocked):
+		// Final: raising the level later must not release old mail.
+		return w.finish(ctx, tenant, token, c, gate.ErrBlocked.Error(), true)
+	case errors.Is(err, errLeaseLost):
+		log.Printf("mail worker %s: lost the lease of email %s for tenant %s before sending it", w.Name, c.id, tenant)
+		return nil
+	case err != nil:
+		// Not a refusal: the row keeps its lease and is reclaimed.
+		return fmt.Errorf("authorize email %s for tenant %s: %w", c.id, tenant, err)
+	}
 	sendCtx, cancel := context.WithTimeout(ctx, w.leaseDuration()/2)
-	err := w.send(sendCtx, m)
+	err = w.send(sendCtx, permit, m)
 	cancel()
 	if err == nil {
 		return w.finish(ctx, tenant, token, c, "", false)
@@ -257,7 +303,7 @@ func (w *Worker) deliver(ctx context.Context, tenant, token string, c *claimed) 
 	return w.finish(ctx, tenant, token, c, mail.Category(err), false)
 }
 
-func (w *Worker) send(ctx context.Context, m mail.Message) (err error) {
+func (w *Worker) send(ctx context.Context, permit *gate.Permit, m mail.Message) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			// The panic value could hold message data, so log only its type.
@@ -265,7 +311,7 @@ func (w *Worker) send(ctx context.Context, m mail.Message) (err error) {
 			err = errors.New("send panicked")
 		}
 	}()
-	return w.Sender.Send(ctx, m)
+	return permit.Deliver(ctx, m)
 }
 
 // markPause is the wait between tries to record an outcome.

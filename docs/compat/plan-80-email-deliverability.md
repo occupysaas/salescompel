@@ -1,7 +1,9 @@
 # Plan 80 — Email deliverability and list email: sources and decisions
 
-Status: 2026-12-21, sources read and decisions recorded. **Nothing in this
-record is implemented yet.** It is Task 1 of
+Status: 2026-12-21, sources read and decisions recorded. Built so far: the
+storage (Task 2) and the access level gate for single email, flow email and
+flow error email (Task 3: D80-01 to D80-05, and of D80-06 only `org set`).
+This record is Task 1 of
 [Plan 80](../superpowers/plans/2026-12-21-plan-80-email-deliverability.md);
 the plan holds the full design, this record the sources, the marks and the
 gaps. Plan 80 is a Short plan without a spec. Builds on
@@ -26,8 +28,11 @@ All on 2026-12-21.
   documentation host, which serves them to anyone. Their text was extracted
   and searched for the subjects of this plan; the pages named below were read,
   not the whole guides. Page numbers are the ones printed on the page.
-- **Help pages (S1 to S7, S9, S10, S12).** They loaded without their text, so
-  only search summaries are known.
+- **Help pages.** Read automatically they came without their text. In Task 3
+  S1 to S5, S7, the first article of S6 and the page of the flow action (S19)
+  were opened in a browser, and the parts on this plan's subjects were read.
+  Of the second page of S1, the second article of S6, and S9, S10 and S12 only
+  search summaries are known.
 - **`developer.salesforce.com` (S8, and the web versions of S11 and S13 to
   S18).** It refused automated reading (HTTP 403) and was not tried again.
 - **`admin.salesforce.com`.** It refused as well (HTTP 403).
@@ -44,6 +49,14 @@ No third-party page is the basis of a decision.
 
 | Ref | Source | What it says, in our words | Mark |
 |---|---|---|---|
+| S1 | Help, [Guidelines for Configuring Deliverability Settings](https://help.salesforce.com/s/articleView?id=sales.emailadmin_deliverability.htm&language=en_US&type=5) | Three levels. No access stops all outbound mail; password resets still go out. System email only lets automatically generated mail out, with new-user and password mail as the examples. All email lets everything out and is the default of a new org that isn't a sandbox. The app's Send Email action needs all email. A hard bounce shows an alert beside the address, a soft one doesn't, and others can't mail the address until it is updated or confirmed. | documented |
+| S2 | Help [000322724](https://help.salesforce.com/s/articleView?id=000322724&language=en_US&type=1), [000386989](https://help.salesforce.com/s/articleView?id=000386989&language=en_US&type=1) | The first names the level system email only as a common cause of `NO_MASS_MAIL_PERMISSION` for Apex mail. The second shows the same code around a workflow's email and puts it down to the single email permission; in the part read it doesn't name the level. | documented |
+| S3 | Help [000386131](https://help.salesforce.com/s/articleView?id=000386131&language=en_US&type=1) | A level of no access or system email only is a reason for a missing Send Email button. | documented |
+| S4 | Help [003037558](https://help.salesforce.com/s/articleView?id=003037558&language=en_US&type=1) | Apex exception mail goes out at every level, **no access included**, by design. Flow error mail isn't named in the part read. | documented |
+| S5 | Help, [bounce handling](https://help.salesforce.com/s/articleView?id=sf.emailadmin_bounce_enable.htm&language=en_US&type=5) | Soft: a temporary failure, such as a full mailbox or a server that is down. Hard: a permanent one, such as an address that doesn't exist. 4xx codes stand for soft and 5xx for hard bounces; but providers follow no single standard, the reports are interpreted, and not every unreachable domain counts as hard. Both kinds set `EmailMessage.IsBounced`; only a hard one marks the contact or lead and fills its date and reason. The reason is the text of the bounce reply. The activity timeline shows bounces for all mail except list email and mail from cases. | documented |
+| S6 | Help [000393553](https://help.salesforce.com/s/articleView?id=000393553&language=en_US&type=1) | The same two kinds. Hard: the domain doesn't exist or has no mail server, or the user name is wrong. | documented |
+| S7 | Help [005232543](https://help.salesforce.com/s/articleView?id=005232543&language=en_US&type=1) | A bounced mark keeps users from mailing the record until they confirm the address and save. After a change of the address through the API the two fields have to be blanked. | documented |
+| S19 | Help, [Send Email action](https://help.salesforce.com/s/articleView?id=platform.flow_ref_elements_actions_sendemail.htm&type=5) of flows | The level should be all email. At no access, a flow that sets neither a template nor logging runs on and sends nothing; with either, it returns an error. System email only isn't mentioned. | documented |
 | S13 | [Object Reference for the Salesforce Platform](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf), version 68.0 (Winter '27), last updated 2026-11-06 | **Contact** (pages 1395 to 1398): `EmailBouncedDate` is a dateTime and `EmailBouncedReason` a string; both are nillable and can be set on create and update, and both are filled after a hard bounce when bounce management is on. Changing the fields by hand doesn't start bounce handling. `HasOptedOutOfEmail` is a boolean with a default, for create and update. `IsEmailBounced` is a read-only boolean, true after a soft or a hard bounce. **Lead** (pages 3235 to 3237): the same three fields, but the two bounce fields can only be updated, not set on create, and the text says "bounced" without naming a kind. No length is given for the reason. **EmailMessage** (page 2059): `IsBounced` is a boolean with a default, for create and update. It needs bounce management, and is set in orgs that use Lightning threading, not in those that use Ref ID threading. **ListEmail** (pages 3365 to 3376): recipients come from single recipients and from list views or campaigns; duplicate and invalid ones are dropped. Status values Draft, Scheduled, Running, Sent, Limit Error, Canceled. `TotalSent` counts bounced, opted-out and invalid addresses too. In its counters, a hard bounce is a domain that doesn't exist or an unknown recipient, a soft one a full mailbox or a server that is down for a while; these counters belong to Account Engagement. The body holds up to 32,000 characters, the subject 3,000. Single recipients are contacts, leads or campaign members (page 3377). `ListEmailSentResult` is new in API 67.0 (page 3379). | documented |
 | S14 | [SOAP API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/apex_api.pdf), version 68.0, last updated 2026-12-17 | `NO_MASS_MAIL_PERMISSION` means that the sender lacks the permission: Mass Email for mass mail, Send Email for single mail (page 53). The access level isn't mentioned. `EMAIL_ADDRESS_BOUNCED`: mail to a recipient has bounced (page 46). `MASS_MAIL_LIMIT_EXCEEDED`: the daily mass email limit is used up until the next day (page 52). `sendEmail` handles bounces for contacts and leads only, and only when the recipient is given by ID; otherwise they go to the sender (page 340). Single email ignores the opt-out by default, mass email always honours it and still goes to everyone else (page 341). Addresses in single email are checked for a wrong format and an earlier bounce (page 345). Mass email takes up to 250 IDs of one object (page 348). | documented |
 | S15 | [REST API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf), version 68.0, last updated 2026-10-09 | `/limits` has `MassEmail`, the daily number of mass emails to external addresses through Apex or the APIs, apart from `SingleEmail` (page 140). The example shows `Max` and `Remaining` 5000 for `MassEmail` (page 37). Whether list email sent in the app shows in that entry isn't said. | documented |
@@ -62,28 +75,13 @@ Each row is `assumed (summary only)`.
 
 | Ref | Page | What the summary says |
 |---|---|---|
-| S1 | Help, [Guidelines for Configuring Deliverability Settings](https://help.salesforce.com/s/articleView?id=sales.emailadmin_deliverability.htm&language=en_US&type=5); [sandbox deliverability](https://help.salesforce.com/s/articleView?id=sf.data_sandbox_email_deliverability.htm&language=en_US&type=5) | Three levels. No access lets only password resets out; system email only lets automatic mail out, with new-user and password mail as the examples; all email lets everything out. New non-sandbox orgs start at all email, sandboxes at system email only. |
-| S2 | Help [000322724](https://help.salesforce.com/s/articleView?id=000322724&language=en_US&type=1), [000386989](https://help.salesforce.com/s/articleView?id=000386989&language=en_US&type=1) | `NO_MASS_MAIL_PERMISSION` for Apex mail and workflow actions, most often because of the level. |
-| S3 | Help [000386131](https://help.salesforce.com/s/articleView?id=000386131&language=en_US&type=1) | A restricted level hides the Send Email button. |
-| S4 | Help [003037558](https://help.salesforce.com/s/articleView?id=003037558&language=en_US&type=1) | Apex exception mail counts as a system notification and isn't stopped by the level. |
-| S5 | Help, [bounce handling](https://help.salesforce.com/s/articleView?id=sf.emailadmin_bounce_enable.htm&language=en_US&type=5) | Hard and soft bounces set `EmailMessage.IsBounced`; only hard ones fill the person's fields and show an alert. A full mailbox is soft. The reason is text from the bounce reply. |
-| S6 | Help [000393553](https://help.salesforce.com/s/articleView?id=000393553&language=en_US&type=1), [000159839](https://help.salesforce.com/s/articleView?id=000159839&language=en_US&type=1) | A bounced address can't be mailed until it is updated. The activity timeline shows no bounce for list and case email. Workflow alerts don't use bounce management. |
-| S7 | Help [005232543](https://help.salesforce.com/s/articleView?id=005232543&language=en_US&type=1) | Confirming or changing the address in the app clears the bounce. A change through the API doesn't; the two fields must be blanked. |
+| S1 | Help, [sandbox deliverability](https://help.salesforce.com/s/articleView?id=sf.data_sandbox_email_deliverability.htm&language=en_US&type=5) | New sandboxes start at system email only. The first page of S1, which was read, says the same. |
+| S6 | Help [000159839](https://help.salesforce.com/s/articleView?id=000159839&language=en_US&type=1) | Workflow alerts don't use bounce management. |
 | S8 | Field reference, [Contact](https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-contact.html), [Lead](https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-lead.html) | `EmailBouncedReason` has a length of 255. (The types are in S13.) |
 | S9 | Help, [list email considerations](https://help.salesforce.com/s/articleView?id=sales.email_list_email_considerations.htm&language=en_US&type=5) | Not sent to a person whose earlier email bounced, who has no address or who opted out. One record chosen twice gets one email; two records with the same address get one each. |
 | S10 | Help, [list email limitations](https://help.salesforce.com/s/articleView?language=en_US&id=limitations_email_list_email.htm&type=0), [limit types](https://help.salesforce.com/s/articleView?id=000386730&language=en_US&type=1), [000390814](https://help.salesforce.com/s/articleView?id=000390814&language=en_US&type=1) | Up to 200 people can be chosen by hand in a list view. A list over the limit goes to nobody, and unsent mail isn't kept for the next day. The last article has the counter restart by the org's time zone, against S16. |
 | S11 | [`ListEmail`](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-listemail.html), web version | Replaced by S13. |
 | S12 | Help, [enable list email](https://help.salesforce.com/s/articleView?id=email_list_email_enable.htm&language=en_US) | A separate permission for list email. |
-
-Two more summaries matter for a decision:
-
-- **Flow Send Email** (Help,
-  [Send Email action](https://help.salesforce.com/s/articleView?id=platform.flow_ref_elements_actions_sendemail.htm&type=5)):
-  at no access, a flow without a template and without logging runs on and
-  sends nothing; with either, it returns an error. Nothing is said about
-  system email only. See D80-05.
-- **Bounce codes:** one summary calls every 4xx code soft and every 5xx code
-  hard. See D80-10.
 
 ## Release notes
 
@@ -107,18 +105,18 @@ G80-11.
 
 | ID | Decision | Mark | Source or reason |
 |---|---|---|---|
-| D80-01 | Three access levels per org: `none`, `system`, `all`. A missing or unknown level refuses every message. | levels assumed (summary only); refusing on a missing level assumed | S1; fail closed |
-| D80-02 | Existing and new tenants get `all`. | assumed (summary only) for the default of a new org; assumed for existing ones | S1; the upgrade changes nothing that is sent |
-| D80-03 | Every message has a class. User mail (`emailSimple`, flow Send Email, list email) goes out only at `all`; system mail (flow error emails) at `system` and `all`. | what system mail is: assumed (summary only); flow error emails as system mail: assumed | S1, S4. The summaries give examples, no full list |
+| D80-01 | Three access levels per org: `none`, `system`, `all`. A missing or unknown level refuses every message. | levels documented; refusing on a missing level assumed | S1; fail closed |
+| D80-02 | Existing and new tenants get `all`. | documented for the default of a new org; assumed for existing ones | S1; the upgrade changes nothing that is sent |
+| D80-03 | Every message has a class. User mail (`emailSimple`, flow Send Email, list email) goes out only at `all`; system mail (flow error emails) at `system` and `all`. The level counts when a delivery is attempted: mail that waits while the level is lowered and raised again, with no attempt in between, is sent. | that `system` lets automatically generated mail out: documented; flow error emails as such mail, and stopping them at `none`: assumed | S1. **Differs from its nearest relative:** Apex exception mail goes out at `none` too (S4). S1 says that no access stops everything but password resets, and a test copy set to `none` must stay silent, so flow error mail stops there. The failure is in the flow run log all the same |
 | D80-04 | One gate checks the level when a message is queued and again right before each delivery. A message refused at delivery fails for good. | assumed | Our design |
-| D80-05 | The refusal is `NO_MASS_MAIL_PERMISSION` with our own text, for `emailSimple` and for flows, always as an error. | the code for a missing permission documented; for the level, assumed (summary only) for Apex and workflow, assumed for `emailSimple` and flows | S14, S2. **Differs from a summary:** a flow without template and logging is said to send nothing without an error. We report it, so nobody takes unsent mail for sent |
+| D80-05 | The refusal is `NO_MASS_MAIL_PERMISSION` with our own text, for `emailSimple` and for flows, always as an error. Input errors come first; for `emailSimple` the level comes before the user's permission, for a flow after it. | the code for a missing permission, and for the level in Apex: documented; for `emailSimple` and flows, and the order: assumed | S14, S2. **Differs from S19:** at no access a flow without template and logging sends nothing and reports no error. We report it, so nobody takes unsent mail for sent. **Changed in Task 3:** the order for flows |
 | D80-06 | Changed by a user with Modify All Data, or by the operator with `org set`. | assumed | Our design |
 | D80-07 | Bounces arrive in a mailbox the server polls over POP3. | assumed; the protocol documented | R3; no hosted service, no open port |
 | D80-08 | Tracked mail leaves from a one-time return address with a random token; only the token's hash is stored. | assumed; the limit of 64 octets and the alignment rule documented | R2, R5 |
-| D80-09 | Tracked: mail with exactly one recipient that belongs to a logged email, or to a Contact or Lead with that address. List email is tracked, flow mail isn't. | contacts and leads only: documented; the rest assumed | S14. S6 says that the timeline shows no bounce for list email, S9 that an earlier bounce stops one; we track it |
-| D80-10 | Only a delivery status report counts. Hard are `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10` and `5.2.1`; everything else is soft. | what the codes blame documented; the choice of hard codes assumed; a full mailbox as soft on a person assumed (summary only) | R1, R4, S5. S13 draws the same line for `ListEmail` counters. **Differs from a summary** that calls every 5xx hard: a hard mark stops mail to a person, so a fault that can be ours must not set it |
-| D80-11 | Every bounce sets `IsBounced` on the logged email. A hard one also sets the date and the reason on the person, if the address is still the same. No automation runs. | the fields, and hard only for Contact: documented; hard only for Lead, and soft setting `IsBounced`: assumed (summary only); no automation assumed | S13, S5 |
-| D80-12 | Changing Email through the API doesn't clear a bounce; the app's form and the "address is correct" button blank both fields. The dialog doesn't send to a bounced address until then. | that both fields can be updated: documented; the rest assumed (summary only), our dialog assumed | S13, S6, S7 |
+| D80-09 | Tracked: mail with exactly one recipient that belongs to a logged email, or to a Contact or Lead with that address. List email is tracked, flow mail isn't. | contacts and leads only: documented; the rest assumed | S14. S5 says that the timeline shows no bounce for list email, S9 that an earlier bounce stops one; we track it |
+| D80-10 | Only a delivery status report counts. Hard are `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10` and `5.2.1`; everything else is soft. | what the codes blame, and a full mailbox as soft: documented; the choice of hard codes assumed | R1, R4, S5, S6. S13 draws the same line for `ListEmail` counters. **Differs from S5,** which calls 5xx codes hard, though it also says that reports are interpreted: a hard mark stops mail to a person, so a fault that can be ours must not set it |
+| D80-11 | Every bounce sets `IsBounced` on the logged email. A hard one also sets the date and the reason on the person, if the address is still the same. No automation runs. | the fields, hard only for the person, and soft setting `IsBounced`: documented; no automation assumed | S13, S5 |
+| D80-12 | Changing Email through the API doesn't clear a bounce; the app's form and the "address is correct" button blank both fields. The dialog doesn't send to a bounced address until then. | that both fields can be updated and must be blanked through the API, and that a bounced address can't be mailed until it is updated or confirmed: documented; our form and dialog assumed | S13, S1, S7 |
 | D80-13 | The mailbox is read oldest first within fixed budgets. Only mail to a tokened address is deleted. | assumed | Our design |
 | D80-14 | The operator's mailbox setting is the only switch. Without it nothing is tracked. | assumed; **differs** from the documented setting per org, on by default | S17; G80-21 |
 | D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. `HasOptedOutOfEmail` is a checkbox and so has no field-level security here (G80-23); the bounce fields have it. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags. **Changed in Task 2:** access to the opt-out follows the object, not a field permission |
@@ -146,10 +144,10 @@ G80-11.
 
 | ID | Gap |
 |---|---|
-| G80-01 | The Help pages (S1 to S7, S9, S10, S12) and the field reference (S8) could not be read as pages. What only they say stays assumed: the levels and their defaults, the refusal by the level, the length of 255, what a soft bounce sets, how a bounce clears, and who a list email skips. |
+| G80-01 | Some Help pages (the second pages of S1 and S6; S9, S10, S12) and the field reference (S8) could not be read as pages, or not yet. What only they say stays assumed: the length of 255, who and how many a list email reaches, its own permission, and that workflow alerts don't use bounce management. |
 | G80-02 | No sandbox type, so no automatic `system` level for a test copy. |
-| G80-03 | What `emailSimple` answers under a restricted level isn't documented in what was read. A summary says a flow may send nothing without an error; ours always reports one (D80-05). |
-| G80-04 | Whether flow error emails follow the level isn't documented in what was read. |
+| G80-03 | What `emailSimple` answers through REST under a restricted level isn't documented in what was read, nor what a flow does at system email only. At no access a flow without template and logging is documented to send nothing without an error; ours always reports one (D80-05). |
+| G80-04 | Whether flow error emails follow the level isn't documented in what was read. Apex exception mail ignores it (S4); ours stops at `none` (D80-03). |
 | G80-05 | Bounces of messages with several recipients and of flow mail aren't tracked. |
 | G80-06 | `emailSimple` doesn't refuse a bounced address and doesn't check `HasOptedOutOfEmail`. The SOAP call checks for a bounced address (`EMAIL_ADDRESS_BOUNCED`) and ignores the opt-out by default (S14); what `emailSimple` does isn't documented (S18). |
 | G80-07 | Whether bounce marks run automation isn't documented in what was read; here they don't. |
@@ -174,8 +172,9 @@ G80-11.
 
 ## Not checked
 
-- Nothing was compared with a Salesforce org. Of the rows above, only the
-  storage of D80-01, D80-02, D80-08 and D80-15 is built and tested so far.
+- Nothing was compared with a Salesforce org. Of the rows above, only
+  D80-01 to D80-05 (without list email), `org set` of D80-06, and the storage
+  of D80-08 and D80-15 are built so far.
 - The release notes themselves, and everything named in G80-01.
 - The guides were searched for this plan's subjects and not read in full. That
   a guide is silent on something means only that the search found nothing.

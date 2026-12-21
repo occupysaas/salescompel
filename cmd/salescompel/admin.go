@@ -10,6 +10,7 @@ import (
 	"os"
 	"salescompel/internal/metadata"
 	"salescompel/internal/platform"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,6 +55,9 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 				return errors.New(limit.name + limit.mustHave)
 			}
 			*limit.to = int(n)
+		}
+		if d.EmailAccess = os.Getenv("SALESCOMPEL_EMAIL_ACCESS"); d.EmailAccess != "" && !slices.Contains(metadata.EmailAccessLevels, d.EmailAccess) {
+			return errors.New("SALESCOMPEL_EMAIL_ACCESS must be none, system or all")
 		}
 		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), d)
 	}
