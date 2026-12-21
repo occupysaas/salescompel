@@ -14,11 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Delete-triggered flows, Process Builder, approval
-  processes, Case assignment rules, and duplicate and matching rules are
-  stored but never run. An imported active one becomes inactive, and the dry
-  run reports it as a blocker. Lead assignment rules and Workflow Rules run
-  (see [What works](#what-works)). The others are on the
+- **Automation.** Approval processes, Case assignment
+  rules, and duplicate and matching rules are stored but never run. An
+  imported active one becomes inactive, and the dry run reports it as a
+  blocker. Lead assignment rules, Workflow Rules and processes (Process
+  Builder) run (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -45,9 +45,9 @@ report names every blocker for your data and metadata.
   [32](compat/plan-32-bulk-api.md)).
 - **Single sign-on.** SAML and OpenID Connect sign-in (G36-14,
   [record](compat/plan-36-application-shell.md)).
-- **Email beyond single messages.** Templates, attachments, mass email and
-  bounce or open tracking (G52-01, G52-03, G52-09,
-  [record](compat/plan-52-activity-email.md)).
+- **Email beyond single messages.** Mass and list email, and bounce or open
+  tracking (G52-03, G52-09, [record](compat/plan-52-activity-email.md);
+  [Plan 80](paths/plan-80-email-deliverability.md)).
 
 ## Gaps you're likely to hit
 
@@ -128,6 +128,13 @@ report names every blocker for your data and metadata.
 - Sign-in and API throttles are kept per server process, so several server
   processes multiply the limits (G48-03,
   [record](compat/plan-48-security-review.md)).
+- Email template folders aren't shared: a template in a `Shared` or
+  `Hidden` folder is visible only to administrators with View All Data or
+  Modify All Data (G79-05).
+- A file attached to a logged email is linked to it only when the sender
+  owns the file (G79-11). The link gives no access: a user who reads the
+  email sees the file only if they can read it some other way (G79-12,
+  [record](compat/plan-79-email-templates.md)).
 
 ### Sales app
 
@@ -141,7 +148,9 @@ report names every blocker for your data and metadata.
 - Opportunity stages are a fixed list, and the forecast category follows
   the stage (G38-01, G38-05, [record](compat/plan-38-opportunities.md)).
 - Files and notes can't be uploaded or edited in the app; it lists them
-  read-only (G45-06, [record](compat/plan-45-data-load.md)).
+  read-only (G45-06, [record](compat/plan-45-data-load.md)). The one
+  exception is the email dialog, which uploads attachments of up to about
+  750 KB each (G79-14, [record](compat/plan-79-email-templates.md)).
 - Quotes have no PDF and can't be emailed (G53-02, G53-03,
   [record](compat/plan-53-quotes.md)).
 - The language you pick is kept in your browser, not on your user record
@@ -176,6 +185,11 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (G62-02, G62-03, [record](compat/plan-62-validation-rules.md)).
 - Metadata API deploys and saves on the Validation Rules Setup page need the
   metadata worker running ([Deployment](deployment.md#metadata-worker)).
+- Email templates arrive only through Metadata API deploys. `EmailTemplate`
+  is read-only through REST, Composite, Collections and Bulk, and the app
+  has no template editor. Templates deployed before Plan 79 must be
+  deployed again (G79-06, G79-17,
+  [record](compat/plan-79-email-templates.md)).
 - Flows deploy and retrieve with numbered versions. An active autolaunched
   flow runs through the actions API: `GET /actions/custom/flow` lists the
   active flows, `GET /actions/custom/flow/{name}` describes one and `POST`
@@ -198,16 +212,24 @@ See the [record](compat/plan-43-reports-dashboards.md).
   time. A lookup in a loop is charged once per chunk across all passes at
   the same save depth for that flow version and element. The non-limit fault
   message is inferred, fault messages omit the Error ID, and other rows in
-  a failed batch receive the unit's limit error (G68-01 to G68-09,
+  a failed batch receive the unit's limit error. A formula field of `$Record`
+  reads as null in a before-save flow (G68-01 to G68-10,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
-  Data loads and roll-up master saves skip both kinds of flow. Delete-triggered flows ([#159, Plan 87](https://github.com/occupysaas/salescompel/issues/159))
-  and Custom Error ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
-  are refused at activation. DML in a loop costs one statement per chunk.
+  Data loads and roll-up master saves skip both kinds of flow. Custom Error
+  ([#158, Plan 86](https://github.com/occupysaas/salescompel/issues/158))
+  is refused at activation. DML in a loop costs one statement per chunk.
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no
   save. Later flows see an earlier flow's self-update through Get Records
   only (G69-01 to G69-08, [record](compat/plan-69-after-save-flows.md#gaps)).
+- Active before-delete record-triggered flows run before a record is
+  deleted, on REST, Collections, Composite and Bulk deletes. `$Record` is
+  read-only and their other elements work as in an after-save flow. A record
+  deleted with its parent runs no flow of its own. None of this was observed
+  on an org: the element set, the failure message, cascades and a flow that
+  deletes its own record are inferred (G87-01 to G87-10,
+  [record](compat/plan-87-delete-triggered-flows.md#gaps)).
 - Scheduled paths on after-save flows and schedule-triggered flows (Once,
   Daily, Weekly, in the org's time zone) run from scheduler workers that
   `serve` starts (`--scheduler-workers`, default 1). Scheduled work is stored
@@ -269,6 +291,22 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (`--scheduler-workers`, default 1). Without one, delayed actions wait. They
   run as the user whose save queued them, or else as the user who deployed the
   rule (G73-05). Rules don't run on data loads or lead conversion (G73-07).
+- A process runs only when every one of its elements can run. Otherwise it is
+  stored inactive, and the deploy, Setup → Flows and the dry run give the
+  reasons. Email alerts (they need templates,
+  [#141](https://github.com/occupysaas/salescompel/issues/141)), Apex, Chatter
+  posts, approvals, custom notifications, quick actions and Quip keep it
+  inactive. So do org-wide values such as `$User` and `$Label`, lookups with
+  several possible objects, and scheduled actions inside a process that other
+  processes launch. Processes started by a platform event don't run.
+  Processes don't run on data loads or roll-up master saves. Setup can't
+  create or edit them (G74-01 to G74-13,
+  [record](compat/plan-74-process-builder.md#gaps)).
+- A process's scheduled actions need a scheduler worker, as above. They run
+  under the version that queued them, also after the process is deactivated.
+  A version can't be deleted or replaced while it has actions that haven't
+  run. An edit that moves an action while the worker holds its lock can be
+  missed. Cancellations are recorded for the next worker transaction (G74-09).
 
 ### Migration
 
@@ -301,7 +339,7 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types,
-  processes, approval processes, Case assignment rules, and duplicate and
+  processes with an element that can't run, approval processes, Case assignment rules, and duplicate and
   matching rules (see above).
 - **Workflow rules, in part:** email alerts, outbound messages and the other
   actions that don't run are stored and come back on retrieve
@@ -320,7 +358,8 @@ restrictions are the exception, and the first item below.
   API. Active before- and after-save flows run on every create and update path.
   Scheduled paths and schedule-triggered flows run from the scheduler
   workers. Subflows and the Send Email action run in them, except before
-  save. Delete-triggered and screen flows, other core actions and Apex don't
+  save. Before-delete flows run when a record is deleted. Screen flows,
+  other core actions and Apex don't
   run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
@@ -344,10 +383,18 @@ restrictions are the exception, and the first item below.
 - **File and email flags:** `Attachment.IsPrivate` (G45-21), sharing types
   on file links beyond the stored value (G45-09), and `EmailMessage`
   `IsBounced` and `IsOpened` (G52-03).
+- **Email templates:** Lightning and Visualforce templates are stored and
+  returned on retrieve but never sent. Letterheads aren't applied and
+  template attachments aren't sent. Folder sharing (`sharedTo`) isn't
+  applied, so a template in a `Shared` or `Hidden` folder is visible to
+  administrators only (G79-01 to G79-05,
+  [`email-template-not-sent`](migration/dry-run-codes.md#email-template-not-sent),
+  [`email-template-partial`](migration/dry-run-codes.md#email-template-partial),
+  [`email-folder-admins-only`](migration/dry-run-codes.md#email-folder-admins-only)).
 - **Locale formatting:** a user's locale is stored, but the app doesn't
   format numbers and dates by it (G33-07).
 - **Presentation, configuration and settings:** imported list views,
-  layouts, tabs, apps, reports, dashboards, email templates, labels,
+  layouts, tabs, apps, reports, dashboards, letterheads, labels,
   translations, value sets, quick actions, paths, record types, queues and
   `*Settings` files
   ([`presentation-stored`](migration/dry-run-codes.md#presentation-stored),
@@ -427,6 +474,14 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   app's Lead form offers a checkbox to run the rule; other app saves don't
   assign. `AssignmentRule` is queryable read-only
   ([record](compat/plan-76-lead-assignment-rules.md)).
+- **Email templates and attachments:** Classic text, HTML and custom HTML
+  templates with `{!Object.Field}` merge fields, in `emailSimple` and in
+  the app's email dialog on Contact and Lead pages, and attachments of
+  files the sender can read, up to 10 files and 25 MB. A merge shows only
+  what the sender can read: a field hidden from the sender merges blank,
+  and a recipient the sender can't read refuses the send. A template in a
+  `Shared` or `Hidden` folder is visible to administrators only
+  ([record](compat/plan-79-email-templates.md)).
 - **Workflow rules:** active rules run on every create and update through the
   API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
   the record or its master, re-evaluate rules, create tasks, and queue the
@@ -434,6 +489,14 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).
+- **Processes (Process Builder):** active processes run on creates and, if
+  they are set to, updates through the API, Bulk jobs and the app, after
+  workflow rules and before after-save flows. They create and update records,
+  launch flows and other processes, send simple email, read fields of related
+  records, and queue scheduled actions that follow the record's dates. The
+  option to evaluate a record several times in one transaction works. Setup →
+  Flows lists them as processes, with their scheduled work, and turns them on
+  and off ([record](compat/plan-74-process-builder.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see
@@ -449,4 +512,4 @@ Every plan that closes or adds a gap updates this page in its documentation
 step. Found a gap that isn't listed? Open an
 [issue](https://github.com/occupysaas/salescompel/issues).
 
-Last reviewed 2026-12-19.
+Last reviewed 2026-12-20.

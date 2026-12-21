@@ -187,6 +187,7 @@ before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
 | G68-07 | Fault messages leave out Salesforce's `Error ID: …` suffix. |
 | G68-08 | When a limit fails a batch, the other rows get the unit's error, not "This interview has been terminated…". |
 | G68-09 | No before-save flow runs on a roll-up master save; Salesforce runs them and keeps their changes. [Follow-up #156](https://github.com/occupysaas/salescompel/issues/156). |
+| G68-10 | A formula field of `$Record` reads as null, without an error. After-save flows, scheduled runs and processes read the calculated value ([D74-02a](plan-74-process-builder.md#decisions)). |
 
 G68-01 is closed by Plan 86; see its [record](plan-86-flow-custom-errors.md).
 

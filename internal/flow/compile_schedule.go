@@ -162,6 +162,10 @@ func (c *compiler) timedPath(ch *xmlOption, tr *Trigger, p *ScheduledPath) {
 // Build path views after all nodes, resources and fields have been compiled.
 func (c *compiler) finishPaths(doc *xmlOption) {
 	tr := c.g.Trigger
+	if tr != nil && tr.Process {
+		c.finishWaits(doc)
+		return
+	}
 	if tr == nil || len(tr.Paths) == 0 {
 		return
 	}
@@ -170,29 +174,10 @@ func (c *compiler) finishPaths(doc *xmlOption) {
 	pathTrigger.Paths = nil
 	var pending []string
 	for _, p := range tr.Paths {
-		start := p.Graph.Start
-		*p.Graph = *c.g
-		p.Graph.Trigger = &pathTrigger
-		p.Graph.Start = start
-		pending = append(pending, start)
+		c.g.pathView(&p, &pathTrigger)
+		pending = append(pending, p.Graph.Start)
 	}
-	reachable := map[string]bool{}
-	for len(pending) > 0 {
-		name := pending[len(pending)-1]
-		pending = pending[:len(pending)-1]
-		n := c.g.Nodes[name]
-		if n == nil || reachable[name] {
-			continue
-		}
-		reachable[name] = true
-		pending = append(pending, n.Next, n.Fault, n.DefaultNext)
-		for _, rule := range n.Rules {
-			pending = append(pending, rule.Next)
-		}
-		if n.Loop != nil {
-			pending = append(pending, n.Loop.NextValue, n.Loop.NoMoreValues)
-		}
-	}
+	reachable := c.g.reachable(pending, nil)
 	for _, e := range doc.Children {
 		name := e.field("name")
 		if reachable[name] && e.XMLName.Local == "customErrors" {
@@ -222,4 +207,49 @@ func (c *compiler) referencesPrior(owner string, seen map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+func (g *Graph) pathView(p *ScheduledPath, tr *Trigger) {
+	start := p.Graph.Start
+	*p.Graph = *g
+	p.Graph.Trigger = tr
+	p.Graph.Start = start
+}
+
+// A stop node belongs to the result, but none of its outgoing edges are followed.
+func (g *Graph) reachable(pending []string, stop func(*Node) bool) map[string]bool {
+	reachable := map[string]bool{}
+	for len(pending) > 0 {
+		name := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		n := g.Nodes[name]
+		if n == nil || reachable[name] {
+			continue
+		}
+		reachable[name] = true
+		if stop != nil && stop(n) {
+			continue
+		}
+		pending = n.appendTargets(pending)
+	}
+	return reachable
+}
+
+// An empty target ends the path. A missing fault connector propagates the fault.
+func (n *Node) appendTargets(dst []string) []string {
+	if n.Fault != "" {
+		dst = append(dst, n.Fault)
+	}
+	switch {
+	case n.Kind == "decisions":
+		dst = append(dst, n.DefaultNext)
+		for _, r := range n.Rules {
+			dst = append(dst, r.Next)
+		}
+	case n.Loop != nil:
+		dst = append(dst, n.Loop.NextValue, n.Loop.NoMoreValues)
+	default:
+		dst = append(dst, n.Next)
+	}
+	return dst
 }

@@ -22,13 +22,18 @@ const afterPrefix = "We can't save this record because the “" + afterLabel + "
 func installAfterSaveFlow(t *testing.T, f readFixture, object, nodes string) {
 	t.Helper()
 	xml := "<Flow><label>" + afterLabel + "</label><processType>AutoLaunchedFlow</processType><start><triggerType>RecordAfterSave</triggerType><recordTriggerType>CreateAndUpdate</recordTriggerType><object>" + object + "</object><connector><targetReference>Step</targetReference></connector></start>" + nodes + "</Flow>"
+	activateWriteFlow(t, f, "AfterWrite", xml)
+}
+
+func activateWriteFlow(t *testing.T, f readFixture, name, xml string) {
+	t.Helper()
 	ctx := t.Context()
 	err := metadata.OwnerTx(ctx, f.s.pool, f.tenant, func(tx pgx.Tx) error {
-		n, _, err := flow.AddVersion(ctx, tx, "AfterWrite", []byte(xml), f.user)
+		n, _, err := flow.AddVersion(ctx, tx, name, []byte(xml), f.user)
 		if err != nil {
 			return err
 		}
-		report, err := flow.Activate(ctx, tx, "AfterWrite", n)
+		report, err := flow.Activate(ctx, tx, name, n)
 		if err == nil && !report.Supported {
 			return fmt.Errorf("activation: %+v", report.Reasons)
 		}
@@ -299,5 +304,63 @@ func TestAfterSaveDataLoadRunsNoFlow(t *testing.T) {
 	id := rest.created("Account", `{"Name":"P69 REST control","Description":"original"}`)
 	if got := rest.one("SELECT Description FROM Account WHERE Id = '"+id+"'", "Description"); got != "changed" {
 		t.Fatalf("REST account description = %q, want changed", got)
+	}
+}
+
+func TestProcessWritePaths(t *testing.T) {
+	f := newReadFixture(t)
+	xml := `<Flow><label>Process write paths</label><processType>Workflow</processType><startElementReference>Step</startElementReference>
+	<processMetadataValues><name>TriggerType</name><value><stringValue>onAllChanges</stringValue></value></processMetadataValues>
+	<processMetadataValues><name>ObjectType</name><value><stringValue>Opportunity</stringValue></value></processMetadataValues>
+	<processMetadataValues><name>ObjectVariable</name><value><elementReference>current</elementReference></value></processMetadataValues>
+	<processMetadataValues><name>OldObjectVariable</name><value><elementReference>prior</elementReference></value></processMetadataValues>
+	<variables><name>current</name><dataType>SObject</dataType><objectType>Opportunity</objectType></variables>
+	<variables><name>prior</name><dataType>SObject</dataType><objectType>Opportunity</objectType></variables>` +
+		strings.ReplaceAll(relatedTask(""), "$Record.", "current.") + "</Flow>"
+	activateWriteFlow(t, f, "WritePaths", xml)
+	want := map[string]string{}
+	want[f.created("Opportunity", f.oppBody("P74 REST"))] = "P74 REST"
+	sub := `{"referenceId":"first","method":"POST","url":"/services/data/v65.0/sobjects/Opportunity","body":` + f.oppBody("P74 Composite") + `}`
+	code, out := f.do("POST", "composite", `{"allOrNone":true,"compositeRequest":[`+sub+"]}", false)
+	if code != 200 {
+		t.Fatal(code, out)
+	}
+	res := out.(map[string]any)["compositeResponse"].([]any)[0].(map[string]any)
+	if res["httpStatusCode"] != float64(201) {
+		t.Fatal(res)
+	}
+	want[res["body"].(map[string]any)["id"].(string)] = "P74 Composite"
+	var rows []map[string]any
+	for i := range 200 {
+		rows = append(rows, f.oppRow(fmt.Sprintf("P74 Collection %03d", i)))
+	}
+	results := collectionRows(t, f, "POST", rows)
+	if len(results) != len(rows) {
+		t.Fatal(len(results))
+	}
+	for i, result := range results {
+		row := result.(map[string]any)
+		if row["success"] != true {
+			t.Fatal(i, row)
+		}
+		want[row["id"].(string)] = rows[i]["Name"].(string)
+	}
+	id := f.closedIngest(`{"object":"Opportunity","operation":"insert"}`, "Name,StageName,CloseDate\nP74 Bulk,Prospecting,2027-01-01\n")
+	f.runBulkJob(id)
+	job := f.bulkMap(f.bulkJSON("GET", "jobs/ingest/"+id, ""), 200)
+	if job["state"] != "JobComplete" || job["numberRecordsProcessed"] != float64(1) || job["numberRecordsFailed"] != float64(0) {
+		t.Fatal(job)
+	}
+	want[f.one("SELECT Id FROM Opportunity WHERE Name = 'P74 Bulk'", "Id")] = "P74 Bulk"
+	for _, result := range f.rows("SELECT Subject,WhatId FROM Task WHERE Subject LIKE 'P74 %'") {
+		row := result.(map[string]any)
+		id := row["WhatId"].(string)
+		if want[id] != row["Subject"] {
+			t.Fatalf("unexpected or duplicate task: %v", row)
+		}
+		delete(want, id)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing tasks on %d records", len(want))
 	}
 }

@@ -106,6 +106,11 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del {
 					checked.StoredElements = s.storedElements[storedKey(c)]
 				}
+				if !del && (c.Type == "Flow" || c.Type == "FlowDefinition") {
+					if err := s.checkFlowTargets(ctx, &checked); err != nil {
+						return err
+					}
+				}
 				if c.Type == "Workflow" {
 					checked.Catalog = &s.Snapshot
 					checked.Workflow = s.workflows[strings.ToLower(c.FullName)].deployed
@@ -138,7 +143,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
 					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
 				}
-				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "Workflow" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {
@@ -170,11 +175,15 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err := deletes(a.Pre, "destructiveChangesPre.xml"); err != nil {
 			return err
 		}
+		if err := s.planFlows(ctx, cs); err != nil {
+			return err
+		}
 		for _, c := range cs {
 			if err := visit(c, false); err != nil {
 				return err
 			}
 		}
+		orderLaunches(ops, s.launchDeps)
 		path := "destructiveChangesPost.xml"
 		if _, ok := a.Files[path]; !ok {
 			path = "destructiveChanges.xml"

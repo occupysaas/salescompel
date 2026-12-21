@@ -109,3 +109,21 @@ func TestCustomErrorRefusedElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// TestCustomErrorRefusedInProcess: Process Builder has no Custom Error action,
+// so a process that holds the element is refused although it runs on a save.
+func TestCustomErrorRefusedInProcess(t *testing.T) {
+	snap := processCatalog(t)
+	registerForTest(t, "customErrors")
+	const element = "<customErrors><name>X</name><customErrorMessages><errorMessage>No</errorMessage></customErrorMessages></customErrors>"
+	want := Reason{"customErrors", "X", CodeUnsupportedOption, "customErrors isn't supported in flows yet"}
+	for name, file := range map[string]string{
+		"record change": pbFile("onAllChanges", "now", "before", pbStart, pbFirst+element, false),
+		"invocable":     strings.Replace(pbFile("onAllChanges", "now", "before", pbStart, pbFirst+element, false), "<processType>Workflow<", "<processType>InvocableProcess<", 1),
+	} {
+		_, r := Compile(snap, []byte(file))
+		if !slices.Contains(r.Reasons, want) {
+			t.Errorf("%s: %+v, want %+v", name, r.Reasons, want)
+		}
+	}
+}

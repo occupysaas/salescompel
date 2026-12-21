@@ -198,7 +198,7 @@ func (t *Tx) saveMasterAlone(ctx context.Context, r masterRef, before, current m
 		return t.saveMaster(ctx, r, before, current, rows)
 	}
 	u := unit(ctx)
-	masters, entries, checks := maps.Clone(u.masters), maps.Clone(u.entries), u.postCommitChecks
+	masters, history, checks := maps.Clone(u.masters), u.recordHistory.clone(), u.postCommitChecks
 	restoreCredit := emailRollbackCredit(t.db)
 	sp, err := t.db.Begin(ctx)
 	if err != nil {
@@ -214,7 +214,7 @@ func (t *Tx) saveMasterAlone(ctx context.Context, r masterRef, before, current m
 	}
 	// Queries and statements stay counted, as after any partial rollback.
 	restoreCredit()
-	u.masters, u.entries, u.postCommitChecks = masters, entries, checks
+	u.masters, u.recordHistory, u.postCommitChecks = masters, history, checks
 	return err
 }
 

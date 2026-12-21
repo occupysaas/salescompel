@@ -77,6 +77,9 @@ func (t *Tx) UpdateIf(ctx context.Context, object, id string, data map[string]an
 // locks the row FOR NO KEY UPDATE (what the UPDATE takes anyway) and, when
 // the caller may edit it, lets check decide from the stamps.
 func runPrecondition(ctx context.Context, db database, p Principal, object, id string) error {
+	if err := checkProcessSource(ctx, db, p, object, id, true); err != nil {
+		return err
+	}
 	pc, _ := ctx.Value(preconditionKey{}).(*pendingCheck)
 	if pc == nil || pc.check == nil || !strings.EqualFold(pc.object, object) {
 		return nil

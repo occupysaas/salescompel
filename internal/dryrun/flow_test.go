@@ -119,8 +119,7 @@ func TestDryRunAcceptedFlowsNotInactive(t *testing.T) {
 func TestDryRunRefusedFlowStillInactive(t *testing.T) {
 	registerForTest(t)
 	for name, xml := range map[string]string{
-		"screen":       activeFlow("Flow", ""),
-		"beforeDelete": activeFlow("AutoLaunchedFlow", "RecordBeforeDelete"),
+		"screen": activeFlow("Flow", ""),
 	} {
 		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
 		if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
@@ -244,5 +243,23 @@ func TestDryRunSubflowReasonsCounted(t *testing.T) {
 	want := Codes["flow-inactive"] + " A (Subflow) - The flow Gone doesn't exist. B (Subflow) - The flow Gone doesn't exist. C (Subflow) - The flow Gone doesn't exist. And 1 more."
 	if len(v.Items) != 1 || v.Items[0].Message != want {
 		t.Fatalf("%+v\nwant %q", v.Items, want)
+	}
+}
+
+// An active before-delete flow that the checker accepts is not reported as
+// inactive; one the checker refuses still is.
+func TestDryRunDeleteFlows(t *testing.T) {
+	registerForTest(t)
+	flow.RegisterType("AutoLaunchedFlow", "RecordBeforeDelete")
+	t.Cleanup(func() { flow.UnregisterType("AutoLaunchedFlow", "RecordBeforeDelete") })
+	accepted := strings.Replace(activeFlow("AutoLaunchedFlow", "RecordBeforeDelete"), "<recordTriggerType>Create</recordTriggerType>", "<recordTriggerType>Delete</recordTriggerType>", 1)
+	v := flowCheck(t, "F", accepted, map[string][]byte{"flows/F.flow": []byte(accepted)})
+	if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+		t.Fatalf("%+v", v.Items)
+	}
+	refused := activeFlow("AutoLaunchedFlow", "RecordBeforeDelete") // a save event on a delete flow
+	v = flowCheck(t, "F", refused, map[string][]byte{"flows/F.flow": []byte(refused)})
+	if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
+		t.Fatalf("%+v", v.Items)
 	}
 }

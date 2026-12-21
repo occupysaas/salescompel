@@ -7,8 +7,14 @@ import (
 )
 
 type Trigger struct {
-	Paths              []ScheduledPath
-	AfterSave          bool
+	Waits           []Wait
+	CancelVar       string
+	Paths           []ScheduledPath
+	Process, Repeat bool
+	AfterSave       bool
+	// BeforeDelete marks a flow that runs before a record is deleted. Its
+	// $Record is read-only and it has no $Record__Prior.
+	BeforeDelete       bool
 	Object             string
 	OnCreate, OnUpdate bool
 	Filters            []Condition
@@ -18,20 +24,36 @@ type Trigger struct {
 	Order              *int
 }
 
+// Actions reports whether the flow may act on other records: its record
+// elements write through the save pipeline, and it may call subflows and
+// actions. An after-save and a before-delete flow may; a before-save flow
+// only changes its own record.
+func (t *Trigger) Actions() bool { return t.AfterSave || t.BeforeDelete }
+
 func (c *compiler) declareTrigger(doc *xmlOption) {
-	start := doc.child("start")
-	if start == nil || !listed("RecordBeforeSave RecordAfterSave", start.field("triggerType")) || c.g.ProcessType != "AutoLaunchedFlow" {
-		return
+	tr := c.g.Trigger
+	var object *xmlOption
+	if tr != nil && tr.Process {
+		c.element = c.processMeta["ObjectType"]
+		if c.element == nil {
+			c.element = doc
+		}
+		object = c.element
+	} else {
+		start := doc.child("start")
+		if start == nil || !listed("RecordBeforeSave RecordAfterSave RecordBeforeDelete", start.field("triggerType")) || c.g.ProcessType != "AutoLaunchedFlow" {
+			return
+		}
+		tr = &Trigger{Object: start.field("object"), AfterSave: start.field("triggerType") == "RecordAfterSave", BeforeDelete: start.field("triggerType") == "RecordBeforeDelete"}
+		c.g.Trigger = tr
+		c.element, object = start, start.at("object")
 	}
-	c.element = start
-	tr := &Trigger{Object: start.field("object"), AfterSave: start.field("triggerType") == "RecordAfterSave"}
-	c.g.Trigger = tr
 	if tr.Object == "" {
-		c.invalid(start.at("object"), "object")
+		c.invalid(object, "object")
 	} else if c.snap != nil {
 		obj, err := c.snap.Object(tr.Object)
 		if err != nil {
-			c.invalid(start.at("object"), tr.Object)
+			c.invalid(object, tr.Object)
 		} else {
 			tr.Object = obj.Name
 		}
@@ -39,7 +61,13 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 	for _, name := range []string{"$Record", "$Record__Prior"} {
 		kind := Variable
 		if name == "$Record__Prior" {
+			if tr.BeforeDelete {
+				continue // a record being deleted has no earlier version
+			}
 			kind = Constant
+		}
+		if tr.BeforeDelete {
+			kind = Constant // the record being deleted is read-only (D87-03)
 		}
 		c.names[name] = string(kind)
 		c.g.Resources[name] = &Resource{Name: name, Kind: kind, Type: value.Type{Kind: value.KRecord, Object: tr.Object}}
@@ -58,7 +86,7 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 func (c *compiler) refuseBefore(e *xmlOption, code string) {
 	c.element = e
 	if e.XMLName.Local == "scheduledPaths" {
-		c.reason(e, code, "Flows with the trigger type RecordBeforeSave can't have scheduled paths.")
+		c.reason(e, code, "Flows with the trigger type "+c.g.TriggerType+" can't have scheduled paths.")
 		return
 	}
 	c.reason(e, code, e.XMLName.Local+" isn't supported in before-save flows")
@@ -68,17 +96,17 @@ func (c *compiler) refuseBefore(e *xmlOption, code string) {
 func (c *compiler) beforeElement(e *xmlOption) bool {
 	k := e.XMLName.Local
 	if k == "start" {
-		if c.g.Trigger.AfterSave && !Supports(k) {
+		if c.g.Trigger.Actions() && !Supports(k) {
 			return false
 		}
 		c.triggerStart(e)
 		return true
 	}
-	if k == "customErrors" && Supports(k) {
+	if k == "customErrors" && Supports(k) && c.customErrorAllowed() {
 		c.customErrors(e)
 		return true
 	}
-	if c.g.Trigger.AfterSave {
+	if c.g.Trigger.Actions() {
 		if k != "recordUpdates" || e.field("inputReference") != "$Record" || !Supports(k) {
 			return false
 		}
@@ -128,6 +156,18 @@ func (c *compiler) triggerStart(e *xmlOption) {
 		tr.FilterLogic = "and"
 	}
 	tr.RequireChange = c.recordBool(e, "doesRequireRecordChangedToMeetCriteria")
+	if tr.BeforeDelete {
+		// A delete has one event. The start may name it or leave it out.
+		if event := e.field("recordTriggerType"); event != "Delete" && e.child("recordTriggerType") != nil {
+			c.unsupported(e.at("recordTriggerType"), "recordTriggerType")
+		}
+		if tr.RequireChange {
+			c.unsupported(e.at("doesRequireRecordChangedToMeetCriteria"), "doesRequireRecordChangedToMeetCriteria")
+		}
+		c.entryFilters(e, tr)
+		c.g.Start = c.connector(e, "connector")
+		return
+	}
 	switch e.field("recordTriggerType") {
 	case "Create":
 		tr.OnCreate = true

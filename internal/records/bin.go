@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -79,9 +80,24 @@ func cascadeSet(ctx context.Context, db database, p Principal, object, id string
 	}
 	var locked string
 	if err = db.QueryRow(ctx, "SELECT id FROM "+root.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, id).Scan(&locked); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			if changed := checkProcessSource(ctx, db, p, root.Name, id, false); changed != nil {
+				return nil, changed
+			}
+		}
 		return nil, dbError(err)
 	}
-	return cascadeFrom(ctx, db, p, binSet{root.Name: {id}}, true)
+	set, err := cascadeFrom(ctx, db, p, binSet{root.Name: {id}}, true)
+	if err != nil {
+		return nil, err
+	}
+	sources, _ := ctx.Value(processSourceKey{}).(processSources)
+	for _, id := range set[sources.object] {
+		if err := checkProcessSource(ctx, db, p, sources.object, id, false); err != nil {
+			return nil, err
+		}
+	}
+	return set, nil
 }
 
 // cascadeFrom extends the rows of start with their cascade children. With

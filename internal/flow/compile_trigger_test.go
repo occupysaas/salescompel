@@ -114,10 +114,69 @@ func TestBeforeSaveRefusals(t *testing.T) {
 	}
 }
 
-func TestBeforeDeleteStillRefused(t *testing.T) {
-	beforeCatalog(t)
-	_, r := Compile(nil, []byte(strings.Replace(string(beforeXML("Update", "", "")), "RecordBeforeSave", "RecordBeforeDelete", 1)))
-	if len(r.Reasons) != 1 || r.Reasons[0].Code != CodeRuntimeMissing {
+func deleteXML(start, body string) []byte {
+	return []byte("<Flow><processType>AutoLaunchedFlow</processType><start><triggerType>RecordBeforeDelete</triggerType><object>Account</object>" + start + "</start>" + body + "</Flow>")
+}
+
+func TestBeforeDeleteStartParsed(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordBeforeDelete")
+	filter := "<filters><field>Name</field><operator>EqualTo</operator><value><stringValue>x</stringValue></value></filters>"
+	// The start may name the delete event or leave it out.
+	for _, event := range []string{"<recordTriggerType>Delete</recordTriggerType>", ""} {
+		g, r := Compile(snap, deleteXML(event+filter, "<triggerOrder>5</triggerOrder>"))
+		if !r.Supported {
+			t.Fatalf("%q: %+v", event, r)
+		}
+		tr := g.Trigger
+		if !tr.BeforeDelete || tr.AfterSave || !tr.Actions() || tr.OnCreate || tr.OnUpdate || tr.Object != "Account" || len(tr.Filters) != 1 || *tr.Order != 5 {
+			t.Fatalf("%+v", tr)
+		}
+		// The record being deleted is read-only and has no earlier version.
+		if g.Resources["$Record"].Kind != Constant || g.Resources["$Record__Prior"] != nil {
+			t.Fatal(g.Resources)
+		}
+	}
+	// The record elements of an after-save flow are allowed, on other records and on this one.
+	other := "<recordUpdates><name>X</name><inputReference>$Record</inputReference><inputAssignments><field>Description</field><value><stringValue>bye</stringValue></value></inputAssignments></recordUpdates>"
+	if _, r := Compile(snap, deleteXML("<connector><targetReference>X</targetReference></connector>", other)); !r.Supported {
+		t.Fatal(r)
+	}
+}
+
+func TestBeforeDeleteRefusals(t *testing.T) {
+	snap := beforeCatalog(t)
+	registerTypeForTest(t, "AutoLaunchedFlow", "RecordBeforeDelete")
+	changed := "<filters><field>Name</field><operator>IsChanged</operator><value><booleanValue>true</booleanValue></value></filters>"
+	assign := "<assignments><name>X</name><assignmentItems><assignToReference>$Record.Description</assignToReference><operator>Assign</operator><value><stringValue>x</stringValue></value></assignmentItems></assignments>"
+	for name, xml := range map[string][]byte{
+		"a save event":           deleteXML("<recordTriggerType>Update</recordTriggerType>", ""),
+		"a changed record":       deleteXML("<doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>", ""),
+		"IsChanged":              deleteXML(changed, ""),
+		"a scheduled path":       deleteXML("<scheduledPaths><connector><targetReference>X</targetReference></connector><pathType>AsyncAfterCommit</pathType></scheduledPaths>", "<decisions><name>X</name></decisions>"),
+		"an assignment to it":    deleteXML("<connector><targetReference>X</targetReference></connector>", assign),
+		"the record before":      deleteXML("<connector><targetReference>X</targetReference></connector>", strings.Replace(assign, "$Record.Description", "$Record__Prior.Description", 1)),
+		"a delete on save event": []byte(strings.Replace(string(beforeXML("Delete", "", "")), "RecordBeforeDelete", "RecordBeforeSave", 1)),
+	} {
+		if _, r := Compile(snap, xml); r.Supported || len(r.Reasons) == 0 {
+			t.Errorf("%s was accepted: %+v", name, r)
+		}
+	}
+	// The reasons name what is wrong, not a side effect of it.
+	_, r := Compile(snap, deleteXML("<recordTriggerType>Update</recordTriggerType>", ""))
+	wantRecordReason(t, r, CodeUnsupportedOption, "recordTriggerType")
+	_, r = Compile(snap, deleteXML("<doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>", ""))
+	wantRecordReason(t, r, CodeUnsupportedOption, "doesRequireRecordChangedToMeetCriteria")
+	_, r = Compile(snap, deleteXML("<scheduledPaths><pathType>AsyncAfterCommit</pathType></scheduledPaths>", ""))
+	wantRecordReason(t, r, CodeUnsupportedOption, "RecordBeforeDelete can't have scheduled paths")
+	// Reading the earlier version of the record is refused too.
+	read := "<assignments><name>X</name><assignmentItems><assignToReference>V</assignToReference><operator>Assign</operator><value><elementReference>$Record__Prior.Name</elementReference></value></assignmentItems></assignments><variables><name>V</name><dataType>String</dataType></variables>"
+	if _, r = Compile(snap, deleteXML("<connector><targetReference>X</targetReference></connector>", read)); r.Supported {
+		t.Fatal("a read of $Record__Prior was accepted")
+	}
+	// Without the run package's registration the type stays refused.
+	UnregisterType("AutoLaunchedFlow", "RecordBeforeDelete")
+	if _, r := Compile(snap, deleteXML("", "")); len(r.Reasons) != 1 || r.Reasons[0].Code != CodeRuntimeMissing {
 		t.Fatal(r)
 	}
 }

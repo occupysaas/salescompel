@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"salescompel/internal/duplicates"
 	"slices"
 	"strings"
 	"testing"
@@ -410,6 +411,17 @@ func stubCheck(c mdapi.Component, snap metadata.Snapshot) metadeploy.Checked {
 				out.Outcome = metadeploy.OutcomeApplied
 			}
 		case !k.Stored():
+			out.Outcome = metadeploy.OutcomeApplied
+		}
+	case "DuplicateRule":
+		// the deploy check applies a rule it can run (Plan 77)
+		if r, err := duplicates.ParseDuplicateRule(c.FullName, c.Node); err == nil && r.Unsupported == "" && inCatalog(r.Object) {
+			out.Outcome = metadeploy.OutcomeApplied
+		} else if err == nil && r.Unsupported != "" {
+			out.Messages = []mdapi.DeployMessage{{ProblemType: "Info", Problem: "Stored by SalesCompel and returned on retrieve; not applied. " + r.Unsupported}}
+		}
+	case "MatchingRule", "MatchingRules":
+		if _, err := duplicates.ParseMatchingRules(c.FullName, c.Node); err == nil && inCatalog(c.FullName) {
 			out.Outcome = metadeploy.OutcomeApplied
 		}
 	}

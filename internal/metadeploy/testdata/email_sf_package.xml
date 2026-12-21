@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>P79Notes</members>
+        <members>P79Notes/P79Plain</members>
+        <members>P79Notes/P79Styled</members>
+        <members>unfiled$public/P79Loose</members>
+        <name>EmailTemplate</name>
+    </types>
+    <version>62.0</version>
+</Package>

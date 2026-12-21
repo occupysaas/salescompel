@@ -62,6 +62,10 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []
 	if tx != nil {
 		q = tx.FormulaQuerier()
 	}
+	// Reading related records needs the record transaction too.
+	if len(g.Related) > 0 && tx != nil {
+		return runBatch(ctx, tx, g, o, inputs, nil, now)
+	}
 	// Pure logic has no writes that need rollback.
 	for _, n := range g.Nodes {
 		if n.Boundary() && tx != nil {
@@ -87,6 +91,18 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 		}
 		r.members = append(r.members, &interview{index: j, guid: guids[j]})
 	}
+	var object string
+	if r.scheduled != nil {
+		switch { // a scheduled flow without an object has no records
+		case r.g.Schedule != nil:
+			object = r.g.Schedule.Object
+		case r.g.Trigger != nil:
+			object = r.g.Trigger.Object
+		}
+		if r.err = r.calculateScheduled(object); r.err != nil {
+			return
+		}
+	}
 	for _, i := range r.members {
 		if len(inputs) > MaxRequests {
 			i.fail(TooManyRequests.StatusCode, TooManyRequests.Message)
@@ -94,12 +110,6 @@ func (r *runner) attempt(inputs []map[string]json.RawMessage, guids []string, fa
 		}
 		r.start(i, inputs[i.index])
 		if r.scheduled != nil && r.scheduled[i.index] != nil {
-			var object string
-			if r.g.Schedule != nil {
-				object = r.g.Schedule.Object
-			} else {
-				object = r.g.Trigger.Object
-			}
 			r.store(i, "$Record", value.Rec(object, r.scheduled[i.index]))
 		}
 		guids[i.index] = i.guid

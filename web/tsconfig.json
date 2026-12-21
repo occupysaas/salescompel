@@ -20,6 +20,7 @@
     "test/campaigns.spec.ts",
     "test/activities.spec.ts",
     "test/email.spec.ts",
+    "test/email-template.spec.ts",
     "test/quotes.spec.ts",
     "test/record-types.spec.ts",
     "test/list-views.spec.ts",
@@ -31,6 +32,7 @@
     "test/assignment-rules.spec.ts",
     "test/workflow-rules.spec.ts",
     "test/screen-flows.spec.ts",
+    "test/processes.spec.ts",
     "test/connected-browser-config.test.ts"
   ]
 }

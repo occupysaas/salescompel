@@ -19,6 +19,7 @@ type interview struct {
 	index                int
 	next, guid           string
 	values               map[string]value.Value
+	wait                 *flow.Wait // where a process's run ended
 	loops                map[string]int
 	limited              bool
 	size                 int
