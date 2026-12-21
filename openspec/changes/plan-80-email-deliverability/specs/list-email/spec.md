@@ -40,13 +40,13 @@
 ### Requirement: Keep to a daily limit
 
 - List email SHALL count against `MassEmail`, 5,000 addresses per UTC day unless the operator sets another number, and SHALL NOT count against `SingleEmail`.
-- All eligible people SHALL be charged in the transaction that stores the list. A list that doesn't fit SHALL be refused as a whole.
+- All eligible people SHALL be charged in the transaction that stores the list. A list that doesn't fit SHALL be refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`.
 - A person skipped or failed before being queued SHALL be refunded to the day that was charged.
 
 #### Scenario: two lists at once
 
 - **WHEN** the maximum is 10 and two lists of 6 people are created at the same time
-- **THEN** exactly one is stored and 6 are counted.
+- **THEN** exactly one is stored, the other is refused with `MASS_MAIL_LIMIT_EXCEEDED`, and 6 are counted.
 
 ### Requirement: Never send twice
 

@@ -21,11 +21,13 @@
 **Brief:** [plan-80-email-deliverability.md](../../paths/plan-80-email-deliverability.md) ·
 **Issue:** [#142](https://github.com/occupysaas/salescompel/issues/142) · **Builds on:** Plan 79 ([record](../../compat/plan-79-email-templates.md)), Plan 52 ([record](../../compat/plan-52-activity-email.md)), Plan 71 (outbox and flow error emails).
 
-## Sources (read again in Task 1; no authorized org)
+## Sources (no authorized org)
 
 Nothing here is `observed`.
 
-**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. The Salesforce rows below come from search-result summaries of the named official pages, not from the pages. So every decision that rests on them is marked **assumed (summary only)** until Task 1 has read the page in a browser; only then may it become `documented`. Where a line cites only S1 to S12 and no mark, the same mark applies. The RFCs and the IANA registry were read directly, as far as each row says.
+**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. So S1 to S12 come from search-result summaries of the named official pages. A decision that rests on them alone is marked **assumed (summary only)**; where a line cites only S1 to S12 and no mark, the same mark applies. S13 to S18 are the PDF guides Salesforce publishes. Task 1 read the parts named in the [record](../../compat/plan-80-email-deliverability.md), and only facts found there are `documented`. The RFCs and the IANA registry were read as far as the record says.
+
+**Where a page couldn't be read** (decided on 2026-12-21), Tasks 2, 3 and 9 go on with the assumed value, and the gap stays in the record.
 
 | Ref | Source | What it settles |
 |---|---|---|
@@ -41,11 +43,17 @@ Nothing here is `observed`.
 | S10 | Help, [list email limitations](https://help.salesforce.com/s/articleView?language=en_US&id=limitations_email_list_email.htm&type=0), [limit types](https://help.salesforce.com/s/articleView?id=000386730&language=en_US&type=1), [000390814](https://help.salesforce.com/s/articleView?id=000390814&language=en_US&type=1); REST [limits](https://developer.salesforce.com/docs/platform/api-rest/guide/resources-limits.html) | List and mass email share a limit of 5,000 external addresses per GMT day, 10 in trial and developer orgs. Up to 200 people can be chosen by hand in a list view. Unsent mail isn't kept for the next day. `/limits` reports `MassEmail` apart from `SingleEmail`. |
 | S11 | [`ListEmail`](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-listemail.html) and its field reference | Status values Draft, Scheduled, Running, Sent, Limit Error, Canceled; `TotalSent`; the recipient objects. |
 | S12 | Help, [enable list email](https://help.salesforce.com/s/articleView?id=email_list_email_enable.htm&language=en_US) | A separate permission for list email. |
+| S13 | [Object Reference for the Salesforce Platform](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/object_reference.pdf), 68.0, 2026-11-06 | Types and flags of the person fields; `IsBounced`; `ListEmail`, its status values and its recipients. |
+| S14 | [SOAP API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/apex_api.pdf), 68.0, 2026-12-17 | `sendEmail`: status codes, opt-out, bounced addresses, what bounce management covers. |
+| S15 | [REST API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_rest.pdf), 68.0, 2026-10-09 | `MassEmail` and `SingleEmail` in `/limits`. |
+| S16 | [Apex Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_apex_developer_guide.pdf), 68.0, 2026-10-23 | The daily limit of mass and list email. |
+| S17 | [Metadata API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_meta.pdf), 68.0, 2026-12-11 | `EmailAdministrationSettings`: bounce handling is on by default. |
+| S18 | [Actions Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_action.pdf), 68.0, 2026-10-09 | `emailSimple` uses another API with a template or a logged email. |
 | R1 | [RFC 3464](https://www.rfc-editor.org/rfc/rfc3464.txt) | The `multipart/report` delivery report, sent in header and envelope to the return address; its `Action` and `Status`; reports are easy to forge. |
-| R2 | [RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.txt), read to character 200,000 | A local part has at most 64 octets and formally matters in case. Reports have an empty return path. A lost reply after the final dot leads to duplicates (4.5.3.2.6, 6.1). |
+| R2 | [RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.txt) | A local part has at most 64 octets and formally matters in case. Reports have an empty return path. A lost reply after the final dot leads to duplicates (4.5.3.2.6, 6.1). |
 | R3 | [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939.txt), [RFC 3834](https://www.rfc-editor.org/rfc/rfc3834.txt) | POP3 `UIDL`, `TOP`, the exclusive lock, deletion only at `QUIT`. Automatic replies go to the return path and carry `Auto-Submitted`. |
 | R4 | [RFC 3463](https://www.rfc-editor.org/rfc/rfc3463.txt), [RFC 7505](https://www.rfc-editor.org/rfc/rfc7505.txt), [IANA enhanced status codes](https://www.iana.org/assignments/smtp-enhanced-status-codes/smtp-enhanced-status-codes.xhtml) | What each status code blames. The recipient's address or mailbox: X.1.1, X.1.2, X.1.3, X.1.6, X.1.10 (its domain takes no mail), X.2.1. The sender: X.1.7, X.1.8, X.7.20 to X.7.27. Routing: X.4.4. Nothing in particular: X.0.0, X.1.0. |
-| R5 | [RFC 9989](https://www.rfc-editor.org/rfc/rfc9989.txt) (DMARC, replaces RFC 7489), read to character 100,000 | SPF helps DMARC only when the envelope sender's domain aligns with the From domain: the same organizational domain, or the same domain in strict mode. One aligned pass, by SPF or DKIM, is enough. |
+| R5 | [RFC 9989](https://www.rfc-editor.org/rfc/rfc9989.txt) (DMARC, replaces RFC 7489) | SPF helps DMARC only when the envelope sender's domain aligns with the From domain: the same organizational domain, or the same domain in strict mode. One aligned pass, by SPF or DKIM, is enough. |
 
 ## What the code does today
 
@@ -69,7 +77,7 @@ Every way out for mail, from reading the code:
 
 ## Decisions made while planning
 
-Task 1 records each as a D80 row.
+The record holds each as a D80 row with its mark.
 
 ### Access level
 
@@ -87,7 +95,7 @@ Task 1 records each as a D80 row.
   - The transaction that authorizes a queued message also stores `handed_at` on its outbox row, under the worker's own lease, and commits right before the handover. If the lease is lost, or the transaction fails, nothing is handed over. D80-19 uses this mark.
   - A queued message refused at delivery fails for good, with the category `blocked by the email access level`. It is never held back, so raising the level later doesn't release old mail.
   - A change takes effect for every message authorized after it commits. A message already handed to the transport can't be recalled.
-- **D80-05 The refusal** is `NO_MASS_MAIL_PERMISSION` with the message "This organization's email access level doesn't allow this email." (our wording). S2 names the code for Apex and workflow (assumed, summary only); its use for `emailSimple` and flows is assumed. The order for `emailSimple`: input errors first, because `http_actions.go:55` parses each input before it calls `SendEmail`; then transport off, access level, user permission, template recipient, attachments, allowance. For a flow action: transport off, access level, permission, input, as `QueueFlowEmail` checks today. A flow action fails as it does when email is off. A flow error email refused at `none` gets the existing status `off`, whose text says that email is turned off.
+- **D80-05 The refusal** is `NO_MASS_MAIL_PERMISSION` with the message "This organization's email access level doesn't allow this email." (our wording). S14 documents the code for a sender without the permission to send. Its use for the level is known for Apex and workflow only (assumed, summary only, S2), and is assumed for `emailSimple` and flows. A summary of the Help page on the flow action says that at no access, without a template or logging, the flow runs on and sends nothing, and that with either it returns an error. We always return the error, so nobody takes unsent mail for sent (G80-03). The order for `emailSimple`: input errors first, because `http_actions.go:55` parses each input before it calls `SendEmail`; then transport off, access level, user permission, template recipient, attachments, allowance. For a flow action: transport off, access level, permission, input, as `QueueFlowEmail` checks today. A flow action fails as it does when email is off. A flow error email refused at `none` gets the existing status `off`, whose text says that email is turned off.
 - **D80-06 Who changes it.** A user with Modify All Data, in Setup, or the operator with `SALESCOMPEL_EMAIL_ACCESS=none|system|all salescompel org set`. An unset variable leaves the level alone.
 
 ### Bounces
@@ -111,7 +119,7 @@ Task 1 records each as a D80 row.
   - **`SALESCOMPEL_SMTP_ENVELOPE_FROM`** keeps its meaning for all untracked mail. The order is: the message's own return address, then that variable, then the From address. With no bounce mailbox set, everything stays as today.
   - The relay must accept any sender below that address and pass it on unchanged. One that accepts a single sender refuses all tracked mail; one that rewrites the envelope sender sends it, and the bounces never arrive (G80-20). The deployment page tells operators to send a test message to an address that doesn't exist and wait for the mark.
   - The envelope sender's domain is the one SPF checks. For SPF to count for DMARC it must align with the From domain (R5), so the bounce address should be in the senders' own organizational domain. Otherwise the relay must sign with an aligned DKIM key.
-- **D80-09 What is tracked.** A message with exactly one envelope recipient that belongs to a logged `EmailMessage`, or to a Contact or Lead whose Email is that recipient. One token means one tenant, one address, and at most one message and one person. `emailSimple` with one address and list email are tracked. Several recipients, flow mail and flow error mail are not: with several recipients a token can't say who bounced, and S6 excludes alerts (G80-05). S6 also says that bounce information isn't shown for list email, while S9 and the brief use it; we track it (decision 6).
+- **D80-09 What is tracked.** A message with exactly one envelope recipient that belongs to a logged `EmailMessage`, or to a Contact or Lead whose Email is that recipient. One token means one tenant, one address, and at most one message and one person. `emailSimple` with one address and list email are tracked. Several recipients, flow mail and flow error mail are not: with several recipients a token can't say who bounced, and S6 excludes alerts (G80-05). Bounce management covers contacts and leads only (documented, S14). S6 also says that bounce information isn't shown for list email, while S9 and the brief use it; we track it (decision 6).
 - **D80-10 What counts as a bounce.** Only a `multipart/report` with `report-type=delivery-status` and exactly one tokened address in its outer `To`, `Delivered-To` or `X-Original-To` headers. The first recipient group with `Action: failed` counts. Everything else (delayed, delivered, relayed, expanded, an automatic reply, a malformed report) changes nothing, and is deleted if it came to a tokened address (D80-13).
 
   | Status | Kind |
@@ -119,15 +127,15 @@ Task 1 records each as a D80 row.
   | `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10`, `5.2.1` | hard |
   | everything else: any `4.x.x`, any other `5.x.x`, a missing or malformed status | soft |
 
-  The hard codes are those that R4 lays on the recipient's address or mailbox and that say it won't take mail. A hard bounce stops mail to a person, so a fault that can be ours must not cause one: `5.1.7` and `5.1.8` blame the sender's address, `5.7.x` the message or the sender's domain, `5.4.4` routing, `5.0.0` and `5.1.0` nothing in particular. `5.2.1` can also be temporary; then it comes as `4.2.1`, which is soft. The full mailbox (`5.2.2`) as soft is assumed (summary only, S5); the choice of codes is ours, from R4. A server that reports an unknown user without a precise code gives only a soft bounce (G80-22).
+  The hard codes are those that R4 lays on the recipient's address or mailbox and that say it won't take mail. A hard bounce stops mail to a person, so a fault that can be ours must not cause one: `5.1.7` and `5.1.8` blame the sender's address, `5.7.x` the message or the sender's domain, `5.4.4` routing, `5.0.0` and `5.1.0` nothing in particular. `5.2.1` can also be temporary; then it comes as `4.2.1`, which is soft. S13 describes the same line for `ListEmail` counts: hard is a domain that doesn't exist or an unknown recipient, soft is a full mailbox or a server that is down for a while (documented). That it holds for person marks too is assumed (summary only, S5), and so is `5.2.2` as soft. One summary calls every 5xx code hard; we don't follow it, because a hard mark stops mail to a person; the choice of codes is ours, from R4. A server that reports an unknown user without a precise code gives only a soft bounce (G80-22).
 - **D80-11 What a bounce writes.**
-  - Hard and soft: `IsBounced` true on the logged message (S5).
-  - Hard only: `EmailBouncedDate` (the processing time) and `EmailBouncedReason` on the person, only when the person's Email still equals the address that was sent to, with the row locked.
+  - Hard and soft: `IsBounced` true on the logged message. The field is documented (S13); that a soft bounce sets it is assumed (summary only, S5).
+  - Hard only: `EmailBouncedDate` (the processing time) and `EmailBouncedReason` on the person (hard only is documented for Contact, S13; S13 says just "bounced" for Lead), only when the person's Email still equals the address that was sent to, with the row locked.
   - The reason is the report's `Diagnostic-Code`, else its status: made valid UTF-8, control characters replaced, white space joined, cut to 255 characters. It is untrusted text and is shown as text only.
   - The writes use `updateRecord` with the system update stages, as `markConverted` does. Validation rules and automation don't run. No user made the change, and a flow that emails on update could otherwise mail a dead address in a loop (assumed, G80-07).
   - The token row is marked used in the same transaction. A second report for it does nothing.
   - **Finding the tenant.** `email_settings` has forced RLS, so a read by key outside a tenant's scope finds nothing, and the records login may read only `id` of `public.tenants` (`runtime_privileges.go:127-128`). The poller therefore lists the tenants as the outbox worker does (`worker.go:112`), reads each key in that tenant's own scope, and keeps key to tenant in memory for the round. The map is built at the first tokened address of a round and rebuilt at most once per round, when a key is missing, however many unknown keys arrive.
-- **D80-12 Clearing and warning.** The API doesn't clear a bounce when Email changes (S7); both fields can be blanked. The app's record form blanks them when the user changes Email. The email dialog warns, shows the date and reason, and doesn't send while the record's bounced Email is among the recipients. The recipients are To, Cc, Bcc **and** the record's own Email that a template adds: the server adds it (`addTemplateRecipient`, `email_send.go:184`) and the dialog shows it as `fixedRecipient`. The user confirms the address, which blanks the fields, or takes it out; with a template that means removing the template. `emailSimple` itself doesn't refuse a bounced address (G80-06).
+- **D80-12 Clearing and warning.** The API doesn't clear a bounce when Email changes (assumed, summary only, S7); both fields can be blanked. The app's record form blanks them when the user changes Email. The email dialog warns, shows the date and reason, and doesn't send while the record's bounced Email is among the recipients. The recipients are To, Cc, Bcc **and** the record's own Email that a template adds: the server adds it (`addTemplateRecipient`, `email_send.go:184`) and the dialog shows it as `fixedRecipient`. The user confirms the address, which blanks the fields, or takes it out; with a template that means removing the template. `emailSimple` itself doesn't refuse a bounced address (G80-06), although `sendEmail` has a code for it, `EMAIL_ADDRESS_BOUNCED` (documented, S14).
 - **D80-13 Mailbox handling.** The mailbox must serve this purpose alone. One poll a minute, backing off to 15 minutes on failure.
   - **Order and budget.** **Oldest unseen first**, so newer junk can't push a report out of the round forever. The headers are read first (`TOP n 0`), at most 2,000 messages per round; only mail to a tokened address is read further, up to 256 KiB, at most 200 per round. Messages put aside have a budget of their own, 50 per round, longest due first. So 100,000 foreign messages take 50 rounds after a restart, not 500. Limits on line length, header size, parts (20) and nesting (3).
   - **What is deleted.** Only mail to a tokened address, and then on **every** final result: applied, nothing to do (used token, deleted record, changed address), not a failure (`delayed`, `delivered` and the like), not a report, or not parseable. A result that wrote something is final once its transaction committed. Otherwise such mail would stay the oldest unseen and hide every newer bounce.
@@ -138,7 +146,14 @@ Task 1 records each as a D80 row.
 
 ### Person fields
 
-- **D80-15 New fields** on Contact and Lead: `HasOptedOutOfEmail` (checkbox, false), `EmailBouncedDate` (datetime), `EmailBouncedReason` (string 255). Standard User may edit and Read Only may read them, as for `ParentId` in `0029_account_hierarchy.sql`. A default layout nobody edited gains `HasOptedOutOfEmail`. Lead conversion copies the opt-out to a new Contact whether or not the converting user can see or edit the field, because losing it would mail someone who opted out; an existing Contact keeps its own (G80-19). Types assumed (summary only, S8); access, layout and conversion assumed.
+- **D80-15 New fields** on Contact and Lead: `HasOptedOutOfEmail` (checkbox, false), `EmailBouncedDate` (datetime), `EmailBouncedReason` (string 255). Standard User may edit and Read Only may read them, as for `ParentId` in `0029_account_hierarchy.sql`. A default layout nobody edited gains `HasOptedOutOfEmail`. Lead conversion copies the opt-out to a new Contact whether or not the converting user can see or edit the field, because losing it would mail someone who opted out; an existing Contact keeps its own (G80-19). Changed in Task 1: the flags follow S13.
+
+  | Field | Contact | Lead |
+  |---|---|---|
+  | `HasOptedOutOfEmail` | create, update | create, update |
+  | `EmailBouncedDate`, `EmailBouncedReason` | create, update | **update only** |
+
+  Creating a Lead with a bounce field is refused like any other field that can't be created. Types and flags are documented (S13). The length of 255 is assumed (summary only, S8). Access, layout and conversion are assumed.
 
 ### List email
 
@@ -146,10 +161,10 @@ Task 1 records each as a D80 row.
 - **D80-17 Who gets it.** Checked at `POST` and again before each person is queued:
   1. the sender can read the record: a missing, foreign or hidden ID gives `not-found`, all alike;
   2. the sender can read its Email and it is a usable address, else `no-address`;
-  3. not opted out, else `opted-out`; no `EmailBouncedDate`, else `bounced` (assumed, summary only, S9).
+  3. not opted out, else `opted-out`; no `EmailBouncedDate`, else `bounced`. That mass email always skips people who opted out is documented (S14), and so is that a list email drops duplicate and invalid recipients (S13). The opt-out for list email and the bounce rule are assumed (summary only, S9).
 
   Opt-out and bounce are read with system access, so a hidden field is still honoured. If the sender can't read that field, the reason is `not-eligible`. The same ID twice counts once; two people with one address each get one (S9). Opt-out, bounce and deletion are read once more right before delivery.
-- **D80-18 Limit** (decision 2). `MassEmail`: 5,000 addresses per UTC day (assumed, summary only, S10), changed with `SALESCOMPEL_DAILY_MASS_EMAILS … org set`, counted apart from `SingleEmail`. The whole number of eligible people is charged in the transaction that stores the list. If it doesn't fit, nothing is stored and the answer is `EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR`, as for single email. A person skipped later, before being queued, is refunded to the day that was charged. A queued message stays charged.
+- **D80-18 Limit** (decision 2). `MassEmail`: 5,000 addresses per UTC day, changed with `SALESCOMPEL_DAILY_MASS_EMAILS … org set`, counted apart from `SingleEmail`. The whole number of eligible people is charged in the transaction that stores the list. If it doesn't fit, nothing is stored and the answer is `MASS_MAIL_LIMIT_EXCEEDED`, the documented code for this limit (S14, S16). Changed in Task 1: the plan had single email's code. A person skipped later, before being queued, is refunded to the day that was charged. A queued message stays charged. The number, the GMT day, 10 for trial and developer orgs, one allowance for mass and list email, and counting an address each time are documented (S16); so is the `MassEmail` entry (S15). One Help article, known by summary only, has the day follow the org's time zone (S10); we follow S16.
 - **D80-19 At most once.** The promise is never twice, and unknown when we can't tell:
   - `requestId` is unique per sender. The same request again returns the same list; the same ID with other content is refused.
   - Preparing a person is one transaction: lock the pending row, check, merge, log, insert the outbox row, set `queued`. A crash rolls all of it back. A failed preparation is tried again after 1, 5, 15 and 40 minutes (`due_at`), so one short outage fails nobody; the fifth failure is final.
@@ -157,40 +172,40 @@ Task 1 records each as a D80 row.
   - A failure after the final dot without a reply is uncertain (R2). For list email it ends as `unknown` and isn't retried.
   - **An expired lease** of a list message without `handed_at` was never handed over, so it goes back to be sent. Only one with `handed_at` ends as `unknown`. A certain failure clears the mark before the retry.
   - **The crash window** runs from the commit of `handed_at` to the commit of the result. A worker that dies in it leaves the person `unknown`, even if it died before the first byte left. They may or may not have the message; nobody gets it twice from us. Flow mail keeps today's behaviour, which may send twice.
-- **D80-20 States.** List: `Running`, then `Sent` once nobody is pending or queued (S11's names). Recipient: `pending`, `queued`, `sent`, `failed`, `skipped`, `unknown`, with a reason. Lists are deleted after 90 days (assumed).
-- **D80-21 Access.** Sending needs the Send Email permission (`EmailSingle`), checked at `POST` and at each preparation; an inactive sender stops the rest. A list is visible to its sender and to users with View All Data or Modify All Data; anyone else gets 404. Recipient rows hold IDs, states and reasons, no addresses. S12's own permission is a gap (G80-12).
+- **D80-20 States.** List: `Running`, then `Sent` once nobody is pending or queued (two of the six documented values, S13). Recipient: `pending`, `queued`, `sent`, `failed`, `skipped`, `unknown`, with a reason. Lists are deleted after 90 days (assumed).
+- **D80-21 Access.** Sending needs the Send Email permission (`EmailSingle`), checked at `POST` and at each preparation; an inactive sender stops the rest. A list is visible to its sender and to users with View All Data or Modify All Data; anyone else gets 404. Recipient rows hold IDs, states and reasons, no addresses. A separate permission for mass email is documented (S14), one for list email is known by summary only (S12); both are a gap (G80-12).
 - **D80-22 One message per person.** One address in To, no Cc or Bcc, merged as the sender by Plan 79's `mergeTemplate`, logged by Plan 52's `logEmail`. The log holds the merged text, not raw merge fields. Classic text, HTML and custom templates only.
 
 ## Decisions needed
 
-"Decided" means settled for this plan, subject to what Task 1 reads. Numbers 4 and 5 are open.
+All are settled for this plan. Numbers 4 and 5 were decided on 2026-12-21.
 
 | # | Question | Answer or recommendation | State |
 |---|---|---|---|
 | 1 | How do bounces reach the server? | POP3 poll of a dedicated mailbox (D80-07). | Decided |
 | 2 | Does list email count against `DailySingleEmails` or an own limit? | An own `MassEmail` limit of 5,000 (D80-18). `/limits` then reports 5,000 instead of the trial value 10. | Decided |
 | 3 | `ListEmail` objects now? | Later (D80-16). The brief asks for sending and logging, and the objects bring scheduling, sharing and recipient sources. | Decided |
-| 4 | Add `HasOptedOutOfEmail` to Contact and Lead, which the brief doesn't name? | Recommended: yes. List email can't honour an opt-out that can't be stored. | **Open**, needed before Task 2 |
-| 5 | Two existing tests change what they expect: `internal/platform/bulk_query_test.go:101-104` removes the opt-out column from the observed Contact query because it was missing, and `internal/platform/http_limits_test.go:65` expects `MassEmail` 10. | Recommended: change both. The first then checks more of the observed query, the second gets an own test for the new value. | **Open**, needed before Task 2 (first test) and Task 9 (second) |
+| 4 | Add `HasOptedOutOfEmail` to Contact and Lead, which the brief doesn't name? | Yes. List email can't honour an opt-out that can't be stored. | Decided on 2026-12-21 |
+| 5 | Two existing tests change what they expect: `internal/platform/bulk_query_test.go:101-104` removes the opt-out column from the observed Contact query because it was missing, and `internal/platform/http_limits_test.go:65` expects `MassEmail` 10. | Yes, change both, and each keeps an exact assertion. The first then checks more of the observed query: the column and its exact value. The second expects exactly 5,000. | Decided on 2026-12-21 (Task 2, Task 9) |
 | 6 | Track bounces of list email although one article says they aren't shown? | Yes, as the brief and S9 imply (D80-09). | Decided |
 | 7 | Are flow error emails system mail, sent at `system` and stopped at `none`? | Yes (D80-03). | Decided |
 
 No task needs a change to the CI workflow, the repository scripts or the file-size allowlist.
 
-## Gaps (recorded in Task 1)
+## Gaps (details in the record)
 
 | # | Gap |
 |---|---|
-| G80-01 | The Salesforce pages could not be read as pages when this plan was written (see "Sources"). |
+| G80-01 | The Help pages (S1 to S7, S9, S10, S12) and the field reference (S8) could not be read as pages. What only they say stays assumed. |
 | G80-02 | No sandbox type, so no automatic `system` level for a test copy. |
-| G80-03 | The exact refusal of `emailSimple` under a restricted level isn't documented in what was read. |
+| G80-03 | The exact refusal of `emailSimple` under a restricted level isn't documented in what was read. A summary says a flow's send may be dropped without an error; ours always fails (D80-05). |
 | G80-04 | Whether flow error emails follow the level isn't documented in what was read. |
 | G80-05 | Bounces of messages with several recipients and of flow mail aren't tracked. |
-| G80-06 | `emailSimple` doesn't refuse a bounced address, and doesn't check `HasOptedOutOfEmail`. |
+| G80-06 | `emailSimple` doesn't refuse a bounced address, though the SOAP call checks for one (S14), and doesn't check `HasOptedOutOfEmail`, which the SOAP call ignores by default too. |
 | G80-07 | Whether bounce marks run automation isn't documented in what was read; here they don't. |
 | G80-08 | An address the relay refuses at once gives an error, not a bounce mark. |
 | G80-09 | No `IsEmailBounced` field, no copy of the bounce to the sender, no `EmailAdministrationSettings` metadata. |
-| G80-10 | Whether the two bounce fields are writeable on create isn't confirmed. |
+| G80-10 | Closed in Task 1: both bounce fields can be set on create for Contact and not for Lead (S13, D80-15). |
 | G80-11 | No `ListEmail`, `ListEmailRecipientSource` or `ListEmailIndividualRecipient` objects. |
 | G80-12 | No separate list email permission. |
 | G80-13 | No whole list view or campaign as the source, no schedule, cancel, draft, attachments or subject edit. |
@@ -265,22 +280,22 @@ A reviewer tries each attack and names the test that stops it.
 
 ### Task 1: Record and OpenSpec change
 
-**This task is a gate.** Tasks 2, 3 and 9 don't start before it has read S1, S2, S4, S8 and S10, on which the levels, the default, the refusal code, the field types and the limit rest. If one of those pages can't be read, the decision stays `assumed (summary only)` in the record, and starting without it is a decision to ask for, not to take.
+**This task is a gate.** It settles the levels, the default, the refusal code, the field types and the limit before Tasks 2, 3 and 9 start. Where a page couldn't be read, the decision stays `assumed (summary only)` and the gap stays in the record; those tasks may go on with the assumed value (decided on 2026-12-21).
 
 **Files:**
 - Create: `docs/compat/plan-80-email-deliverability.md`
 - Modify: `openspec/changes/plan-80-email-deliverability/*` where the reading changes a decision
 
-- [ ] **Step 1:** Read S1 to S12 in a browser, page text only. For each fact note URL, date and mark. Look first for: what `emailSimple` returns under a restricted level (G80-03), whether flow error emails follow the level (G80-04), create and update flags of the three person fields (G80-10), and the list email rule on bounces (S6 against S9). Read the rest of RFC 5321 and RFC 9989 as well. A page that can't be read stays a gap.
-- [ ] **Step 2:** Check the release notes since the roadmap's last review for deliverability, bounce and list email changes.
-- [ ] **Step 3:** Write the record in the shape of the Plan 79 record: sources, D80-01…22 with marks (`documented` only for what was read on the page itself), G80-01…22. Where the reading contradicts this plan, change the decision here, in the record and in the specs, and say so.
+- [x] **Step 1:** Read the sources and note URL, date and mark for each fact. S1 to S12 couldn't be read as pages; S13 to S18 were read instead. Looked for first: what `emailSimple` returns under a restricted level (G80-03), whether flow error emails follow the level (G80-04), create and update flags of the three person fields (G80-10), and the list email rule on bounces (S6 against S9). Read the rest of RFC 5321 and RFC 9989 as well. A page that can't be read stays a gap.
+- [x] **Step 2:** Check the release notes since the roadmap's last review for deliverability, bounce and list email changes. The pages couldn't be read; what search summaries say is in the record.
+- [x] **Step 3:** Write the record in the shape of the Plan 79 record: sources, D80-01…22 with marks (`documented` only for what was read on the page itself), G80-01…22. Where the reading contradicts this plan, change the decision here, in the record and in the specs, and say so.
 - [ ] **Step 4:** Check that every `D80-` and `G80-` number used in the plan, the change and the record exists in the record. Commit `docs(plan-80): record, decisions and OpenSpec change`.
 
 ### Task 2: Tables, person fields, the migration
 
 **Files:**
 - Create: `internal/migration/migrations/00NN_email_deliverability.sql`, `internal/migration/email_deliverability_test.go`, `internal/metadata/seed_person_email.go`
-- Modify: `internal/migration/migrate.go` (manifest entry), `internal/metadata/seed.go` (settings row, Contact fields), `internal/metadata/seed_lead.go`, `internal/layout/body.go:60-65` (Contact and Lead), `internal/platform/bulk_query_test.go:101-104` (decision 5, open), `compat/schemafixture/main.go` (new tables in `tenant-counts`)
+- Modify: `internal/migration/migrate.go` (manifest entry), `internal/metadata/seed.go` (settings row, Contact fields), `internal/metadata/seed_lead.go`, `internal/layout/body.go:60-65` (Contact and Lead), `internal/platform/bulk_query_test.go:101-104` (decision 5), `compat/schemafixture/main.go` (new tables in `tenant-counts`)
 
 **Behaviour:** "Storage" above and D80-02, D80-14, D80-15.
 - The upgrade loops over tenants as `0029_account_hierarchy.sql` does: it skips a tenant without a catalog for the field rows, but writes `email_settings` for **every** tenant, or such a tenant could never send.
@@ -290,6 +305,7 @@ A reviewer tries each attack and names the test that stops it.
 
 - [ ] **Step 1:** Failing tests:
   - `TestEmailDeliverabilityUpgrade`: a tenant from before the migration equals one seeded after it, for fields, permissions and layouts. Both have `all`, and different keys of 12 hex digits. An edited layout is unchanged.
+  - `TestPersonEmailFieldFlags`: describe gives the types and the create and update flags of D80-15's table. A Contact can be created with both bounce fields; a Lead with either is refused, and an update of them works.
   - `TestEmailSettingsProvisionAfterUpgrade`: a tenant without a catalog is upgraded, its level set to `none`, then `SeedTenant` runs: no error, one settings row, still `none` and the same key.
   - `TestEmailSettingsNoDefault`: an insert without `access_level` fails with `23502`, `'open'` with `23514`.
   - `TestEmailDeliverabilityIsolation`: for each of the four new tables tenant B reads 0 rows of tenant A, and an insert for A in B's scope fails with `42501`.
@@ -473,7 +489,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 
 **Files:**
 - Create: `internal/platform/mass_email_usage.go`, `mass_email_usage_test.go`
-- Modify: `internal/platform/http_limits.go`, `limits_defaults.go`, `http_limits_test.go:65` (decision 5, open), `internal/metadata/org.go`, `cmd/salescompel/admin.go`, the limits text in `api/candidate-openapi.yaml`
+- Modify: `internal/platform/http_limits.go`, `limits_defaults.go`, `http_limits_test.go:65` (decision 5: exactly 5,000), `internal/metadata/org.go`, `cmd/salescompel/admin.go`, the limits text in `api/candidate-openapi.yaml`
 
 **Behaviour:** D80-18. `reserveMassEmails(ctx, tx, tenant, n, now) (bool, error)` is one upsert like `reserveEmails`, but in the **caller's** transaction, so a rollback gives the charge back. A new day's row is written with `used` 0. `refundMassEmails` takes the charged day, not today.
 
@@ -500,7 +516,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - 3 good people, 1 opted out, 1 bounced, 1 without an address, 1 unknown ID: 201, 3 `pending`, 4 `skipped` with their reasons, `mass_used` 3.
   - `TestListEmailHiddenRecipient`: a private record, another tenant's ID and a random ID give the same reason. `TestListEmailHiddenOptOut`: `not-eligible`, not `opted-out`.
   - 201 IDs, 0 IDs, an Account ID, `object` Account, a Lightning template: 400 and nothing stored. The same ID in 15 and 18 characters: one row.
-  - Two eligible people with 1 left of the limit: refused, no rows, usage unchanged.
+  - Two eligible people with 1 left of the limit: refused with `MASS_MAIL_LIMIT_EXCEEDED`, no rows, usage unchanged.
   - `TestListEmailSameRequest`: twice in turn and twice at once give one list, one charge and the same ID; with other people 400.
   - Level `system` or no Send Email permission: refused. Another user's `GET` 404, an administrator's 200, no address in the answer. Of 51 lists the overview shows the newest 50.
 - [ ] **Step 2:** Run `go test -p 2 ./internal/platform ./api -run 'ListEmail|OpenAPI' -count=1`. Expected: FAIL. **Step 3:** Implement.

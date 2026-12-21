@@ -8,11 +8,11 @@ An org can't control whether SalesCompel sends mail at all, so a test copy of pr
 
 - **Access level.** Add an org setting with three levels: no access, system email only, all email. One gate checks it for every message, when it is queued and again when it is delivered. A missing or unknown level refuses. Existing and new tenants get "all email", so an upgrade changes nothing that is sent.
 - **Bounces.** Send tracked mail from a one-time return address and poll a mailbox over POP3 for delivery reports. A bounce sets `IsBounced` on the logged email; a permanent one also sets `EmailBouncedDate` and `EmailBouncedReason` on the Contact or Lead. Without a configured mailbox nothing changes.
-- **Person fields.** Add `HasOptedOutOfEmail`, `EmailBouncedDate` and `EmailBouncedReason` to Contact and Lead.
+- **Person fields.** Add `HasOptedOutOfEmail`, `EmailBouncedDate` and `EmailBouncedReason` to Contact and Lead. On Lead the two bounce fields can be updated but not set on create.
 - **List email.** Send one Classic template to up to 200 Contacts or Leads: one merged and logged message per person, a daily limit of its own (`MassEmail`), retries that never send twice, and a status per person.
 - **App.** Add a Setup page for the level, a warning before mail goes to a bounced address, and row selection with a list email dialog in Contact and Lead lists.
 
-The [compatibility record](../../../docs/compat/plan-80-email-deliverability.md), written in the plan's first task, holds the sources, decisions D80-01…22 and gaps G80-01…22. The [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80-email-deliverability.md) lists them until then. Two decisions are still open there: the opt-out field, which the brief doesn't name, and two changed test expectations.
+The [compatibility record](../../../docs/compat/plan-80-email-deliverability.md) holds the sources, decisions D80-01…22 and gaps G80-01…22, and says which are documented and which assumed. The [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80-email-deliverability.md) holds the design. Decided on 2026-12-21: `HasOptedOutOfEmail` is added although the brief doesn't name it, and two existing tests change what they expect, each keeping an exact assertion.
 
 ## Capabilities
 

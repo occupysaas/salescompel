@@ -42,6 +42,18 @@ Each org SHALL have one email access level: `none`, `system` or `all`.
 - **WHEN** a user without Modify All Data reads or changes the setting
 - **THEN** the answer is 403 and nothing changes.
 
+### Requirement: Store opt-out and bounce fields on people
+
+Contact and Lead SHALL have `HasOptedOutOfEmail` (boolean, false by default), `EmailBouncedDate` (datetime) and `EmailBouncedReason` (text, at most 255 characters).
+
+- `HasOptedOutOfEmail` SHALL be settable on create and update.
+- The two bounce fields SHALL be settable on create and update for Contact, and on update only for Lead.
+
+#### Scenario: create a Lead with a bounce date
+
+- **WHEN** an API client creates a Lead with `EmailBouncedDate`
+- **THEN** the create is refused and no Lead is stored.
+
 ### Requirement: Track bounces with one-time return addresses
 
 - **Tracked mail.** A message with exactly one recipient that belongs to a logged email, or to a Contact or Lead with that address, SHALL be sent from a return address holding a random token of 128 bits. Other mail SHALL keep its envelope sender.
