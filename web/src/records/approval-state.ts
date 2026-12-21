@@ -11,7 +11,9 @@ export type Post = (path: string, body: unknown) => Promise<unknown>;
 const str = (v: unknown) => typeof v === 'string' ? v : '';
 const name = (r: unknown, key: string) => str(((r as Row | null | undefined)?.[key] as Row | null | undefined)?.Name);
 const postApi: Post = (path, body) => api(path, 'POST', body);
-function approvalError(code: string) {
+function approvalError(code: string, message = '') {
+  if (code === 'INVALID_OPERATION' && message.startsWith("The submitter can't be the chosen approver")) return 'SUBMITTER_AS_APPROVER';
+  // On approval actions this cross-reference error comes from the approver access check in approval_lock.go.
   return code === 'INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY' ? 'APPROVER_NO_ACCESS' : code;
 }
 interface Result { success?: boolean; errors?: { statusCode?: string; message?: string }[] | null }
@@ -27,9 +29,10 @@ export class ApprovalState {
   private version = 0; private object = ''; private id = '';
   constructor(private query: Query = api, private post: Post = postApi, private user: () => Promise<SessionUser | null> = bootstrap,
     private patch: Post = (path, body) => api(path, 'PATCH', body)) {}
-  async users() {
+  async users(action: ApprovalAction) {
+    const exclude = action === 'Reassign' ? undefined : (await this.user())?.id;
     const list = await rows('SELECT Id, Name FROM User WHERE IsActive = true ORDER BY Name, Id', this.query);
-    return list.map(r => ({ id: str(r.Id), name: str(r.Name) }));
+    return list.filter(r => r.Id !== exclude).map(r => ({ id: str(r.Id), name: str(r.Name) }));
   }
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
@@ -75,18 +78,19 @@ export class ApprovalState {
         await this.open(this.object, this.id);
         return true;
       }
-      if (Array.from(comments).length > 4000) {
+      const trimmed = comments.trim();
+      if (Array.from(trimmed).length > 4000) {
         this.actionError = 'APPROVAL_COMMENT_TOO_LONG';
         return false;
       }
       const request: Row = { actionType: action, contextId };
       if (actor) request.nextApproverIds = [actor];
-      if (comments.trim()) request.comments = comments.trim();
+      if (trimmed) request.comments = trimmed;
       const [result] = await this.post('process/approvals', { requests: [request] }) as Result[];
       if (!result?.success) {
         const error = result?.errors?.[0];
         this.actionError = error?.statusCode === 'REQUIRED_FIELD_MISSING' && error.message?.includes('nextApproverIds')
-          ? 'CHOOSE_APPROVER' : approvalError(str(error?.statusCode) || 'REQUEST_FAILED');
+          ? 'CHOOSE_APPROVER' : approvalError(str(error?.statusCode) || 'REQUEST_FAILED', error?.message);
         return false;
       }
       await this.open(this.object, this.id);

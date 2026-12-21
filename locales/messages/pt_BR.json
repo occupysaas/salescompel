@@ -768,6 +768,7 @@
   "error.ENTITY_IS_LOCKED": "Um processo de aprovação bloqueou este registro.",
   "error.ALREADY_IN_PROCESS": "Este registro já aguarda aprovação.",
   "error.NO_APPLICABLE_PROCESS": "Nenhum processo de aprovação se aplica a este registro.",
+  "error.SUBMITTER_AS_APPROVER": "Quem enviou a solicitação não pode aprová-la. Escolha outra pessoa.",
   "error.APPROVER_NO_ACCESS": "O aprovador precisa de acesso de leitura a este registro.",
   "error.CHOOSE_APPROVER": "Escolha um aprovador para continuar.",
   "error.APPROVAL_COMMENT_TOO_LONG": "Os comentários podem ter até 4000 caracteres.",

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
-import { createSSRApp, h } from 'vue';
+import { mountSfc } from './support/sfc-renderer.ts';
+import { createSSRApp, h, nextTick } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 const RECORD = '001000000000001AAA', ME = '005000000000001AAA', BOSS = '005000000000002AAA', ITEM = '04i000000000001AAA';
@@ -29,7 +30,7 @@ test('Approval History: what the signed-in user can do, requests sent and histor
         { Id: ITEM, StepStatus: 'Pending', IsPending: true, ActorId: ME, Actor: { Name: 'Me' }, CreatedDate: '2026-12-20T10:01:00.000+0000' },
         { Id: '04h000000000001AAA', StepStatus: 'Started', IsPending: false, ActorId: BOSS, Actor: { Name: 'Boss <b>' }, Comments: 'please', CreatedDate: '2026-12-20T10:00:00.000+0000' }] } }] : [] };
       assert.match(q, /FROM ProcessInstanceWorkitem WHERE ProcessInstance\.TargetObjectId = '001000000000001AAA'/);
-      return { records: pending ? [{ Id: ITEM, ActorId: ME, ProcessInstance: { SubmittedById: BOSS } }] : [] };
+      return { records: pending ? [{ Id: ITEM, ActorId: ME, Actor: { Name: 'Alex' }, ProcessInstance: { SubmittedById: BOSS } }] : [] };
     };
     const sent: unknown[] = [];
     let answer: unknown = [{ success: true }];
@@ -56,7 +57,7 @@ test('Approval History: what the signed-in user can do, requests sent and histor
     const app = createSSRApp({ render: () => h(Panel, { object: 'Account', id: RECORD, state }) });
     app.use(i18n);
     const html = await renderToString(app);
-    assert.match(html, /Approval History/); assert.match(html, /data-approval="Reassign"/); assert.match(html, /data-approval="Approve"/); assert.match(html, /data-approval="Reject"/);
+    assert.match(html, /Approval History/); assert.match(html, /data-approval="Reassign" aria-label="Reassign Alex"/); assert.match(html, /data-approval="Approve"/); assert.match(html, /data-approval="Reject"/);
     assert.doesNotMatch(html, /data-approval="Submit"/); assert.doesNotMatch(html, /data-approval="Removed"/);
     assert.match(html, /Boss &lt;b&gt;/); assert.match(html, /Submitted/);
   } finally {
@@ -88,14 +89,14 @@ test('Items to Approve lists my work items with record names, falling back to th
   }
 });
 
-for (const scenario of ['retry', 'reassign', 'characters', 'discard', 'errors']) {
+for (const scenario of ['retry', 'reassign', 'characters', 'self', 'errors']) {
   test('Plan 75 approval panel ' + scenario, async () => {
     const vite = await server();
     try {
       const { ApprovalState } = await vite.ssrLoadModule('/src/records/approval-state.ts');
       const calls: unknown[] = [];
       const query = async (path: string) => ({ records: decodeURIComponent(path).includes('FROM User') ?
-        [{ Id: BOSS, Name: 'Boss' }] : decodeURIComponent(path).includes('FROM ProcessInstanceWorkitem') ?
+        [{ Id: ME, Name: 'Me' }, { Id: BOSS, Name: 'Boss' }] : decodeURIComponent(path).includes('FROM ProcessInstanceWorkitem') ?
           [{ Id: ITEM, ActorId: BOSS }] : [] });
       const state = new ApprovalState(query, async (_: string, body: unknown) => {
         calls.push(body);
@@ -110,29 +111,54 @@ for (const scenario of ['retry', 'reassign', 'characters', 'discard', 'errors'])
         assert.equal(denied.actionError, 'APPROVER_NO_ACCESS');
         assert.equal(await state.act('Submit', 'keep'), false);
         assert.equal(state.actionError, 'CHOOSE_APPROVER');
-        assert.deepEqual(await state.users(), [{ id: BOSS, name: 'Boss' }]);
+        assert.deepEqual(await state.users('Submit'), [{ id: BOSS, name: 'Boss' }]);
         assert.equal(await state.act('Submit', 'keep', BOSS), true);
         assert.deepEqual(calls[1], { requests: [{ actionType: 'Submit', contextId: RECORD, comments: 'keep', nextApproverIds: [BOSS] }] });
       } else if (scenario === 'reassign') {
-        assert.equal(state.workitem, '');
+        assert.equal((await state.users('Reassign'))[0].id, ME);
         assert.equal(await state.act('Reassign', '', ME, ITEM), true);
         assert.deepEqual(calls, [['sobjects/ProcessInstanceWorkitem/' + ITEM, { ActorId: ME }]]);
       } else if (scenario === 'characters') {
-        assert.equal(await state.act('Submit', '😀'.repeat(4000)), true);
+        assert.equal(await state.act('Submit', '  ' + '😀'.repeat(4000) + '\n'), true);
         assert.equal(await state.act('Submit', '😀'.repeat(4001)), false);
         assert.equal(calls.length, 1);
-      } else if (scenario === 'discard') {
-        const panel = await readFile(new URL('../src/records/ApprovalPanel.vue', import.meta.url), 'utf8');
-        assert.match(panel, /:dirty="dirty"/);
-        assert.match(panel, /comments.value.length > 0/);
-        assert.match(panel, /useModalLeaveGuard\(/);
-        assert.doesNotMatch(panel, /maxlength=/);
+      } else if (scenario === 'self') {
+        const error = { statusCode: 'INVALID_OPERATION', message: "The submitter can't be the chosen approver of step One." };
+        const refused = new ApprovalState(query, async () => [{ success: false, errors: [error] }], me);
+        await refused.open('Account', RECORD);
+        assert.equal(await refused.act('Submit', '', ME), false);
+        assert.equal(refused.actionError, 'SUBMITTER_AS_APPROVER');
+        error.message = 'Other operation';
+        await refused.act('Submit', '', ME);
+        assert.equal(refused.actionError, 'INVALID_OPERATION');
       } else {
         const { errorKey } = await vite.ssrLoadModule('/src/error-messages.ts');
-        for (const code of ['ENTITY_IS_LOCKED', 'ALREADY_IN_PROCESS', 'NO_APPLICABLE_PROCESS', 'APPROVER_NO_ACCESS', 'CHOOSE_APPROVER', 'APPROVAL_COMMENT_TOO_LONG']) {
+        for (const code of ['ENTITY_IS_LOCKED', 'ALREADY_IN_PROCESS', 'NO_APPLICABLE_PROCESS', 'APPROVER_NO_ACCESS', 'SUBMITTER_AS_APPROVER', 'CHOOSE_APPROVER', 'APPROVAL_COMMENT_TOO_LONG']) {
           assert.equal(errorKey(code), 'error.' + code);
         }
       }
     } finally { await vite.close(); }
   });
 }
+
+test('Plan 75 approval comments prompt on X and Escape', async t => {
+  const state = { canSubmit: true, pending: [], steps: [], cancel() {} };
+  const { root } = await mountSfc('/src/records/ApprovalPanel.vue', { object: 'Account', id: RECORD, state }, t);
+  await root.find('button').find(b => b.props['data-approval'] === 'Submit')!.props.onClick();
+  const [dialog, leave] = root.find('dialog');
+  const field = dialog!.find('textarea')[0]!;
+  assert.equal(field.hasAttribute('maxlength'), false);
+  Object.assign(field, { value: 'Please review' });
+  field.dispatch('input');
+  await nextTick();
+  const x = dialog!.find('button')[0]!;
+  for (const close of [() => x.props.onClick(), () => dialog!.props.onCancel({ preventDefault() {} })]) {
+    const pending = close();
+    await nextTick();
+    assert.equal(leave!.open, true);
+    await leave!.find('button')[1]!.props.onClick();
+    await pending;
+    assert.equal(leave!.open, false);
+    assert.equal(root.find('textarea')[0], field);
+  }
+});

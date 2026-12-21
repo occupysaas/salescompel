@@ -768,6 +768,7 @@
   "error.ENTITY_IS_LOCKED": "הרשומה נעולה על ידי תהליך אישור.",
   "error.ALREADY_IN_PROCESS": "הרשומה כבר ממתינה לאישור.",
   "error.NO_APPLICABLE_PROCESS": "אין תהליך אישור מתאים לרשומה זו.",
+  "error.SUBMITTER_AS_APPROVER": "מי שהגיש את הבקשה לא יכול לאשר אותה. יש לבחור אדם אחר.",
   "error.APPROVER_NO_ACCESS": "למאשר דרושה הרשאת קריאה לרשומה זו.",
   "error.CHOOSE_APPROVER": "יש לבחור מאשר כדי להמשיך.",
   "error.APPROVAL_COMMENT_TOO_LONG": "ניתן להזין עד 4000 תווים בהערה.",

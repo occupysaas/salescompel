@@ -768,6 +768,7 @@
   "error.ENTITY_IS_LOCKED": "Un processus d’approbation verrouille cet enregistrement.",
   "error.ALREADY_IN_PROCESS": "Cet enregistrement est déjà en attente d’approbation.",
   "error.NO_APPLICABLE_PROCESS": "Aucun processus d’approbation ne s’applique à cet enregistrement.",
+  "error.SUBMITTER_AS_APPROVER": "La personne qui a soumis la demande ne peut pas l’approuver. Choisissez une autre personne.",
   "error.APPROVER_NO_ACCESS": "L’approbateur doit avoir accès à cet enregistrement en lecture.",
   "error.CHOOSE_APPROVER": "Choisissez un approbateur pour continuer.",
   "error.APPROVAL_COMMENT_TOO_LONG": "Les commentaires sont limités à 4000 caractères.",

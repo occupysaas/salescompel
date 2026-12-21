@@ -768,6 +768,7 @@
   "error.ENTITY_IS_LOCKED": "Dieser Datensatz ist durch einen Genehmigungsprozess gesperrt.",
   "error.ALREADY_IN_PROCESS": "Dieser Datensatz wartet bereits auf Genehmigung.",
   "error.NO_APPLICABLE_PROCESS": "Für diesen Datensatz gilt kein Genehmigungsprozess.",
+  "error.SUBMITTER_AS_APPROVER": "Wer den Antrag eingereicht hat, kann ihn nicht genehmigen. Wählen Sie eine andere Person.",
   "error.APPROVER_NO_ACCESS": "Der Genehmiger benötigt Lesezugriff auf diesen Datensatz.",
   "error.CHOOSE_APPROVER": "Wählen Sie einen Genehmiger aus, um fortzufahren.",
   "error.APPROVAL_COMMENT_TOO_LONG": "Kommentare dürfen höchstens 4000 Zeichen enthalten.",

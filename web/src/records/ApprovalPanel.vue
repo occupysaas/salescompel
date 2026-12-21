@@ -32,7 +32,7 @@ async function pick() {
   picking.value = true;
   loadingUsers.value = true;
   try {
-    const list = await state.users();
+    const list = await state.users(action.value);
     if (current === generation) users.value = list;
   } catch (e) {
     if (current === generation) state.actionError = errorCode(e);
@@ -73,7 +73,7 @@ async function confirm() {
     </div>
     <div v-for="work in state.pending" :key="work.id">
       <bdi>{{ work.actor }}</bdi>
-      <button type="button" data-approval="Reassign" @click="start('Reassign', work.id)">{{ t('approval.reassign') }}</button>
+      <button type="button" data-approval="Reassign" :aria-label="t('approval.reassign') + ' ' + work.actor" @click="start('Reassign', work.id)">{{ t('approval.reassign') }}</button>
     </div>
     <div :aria-busy="state.loading">
       <p v-if="state.error" class="p-error" role="alert"><ErrorText :code="state.error" />
