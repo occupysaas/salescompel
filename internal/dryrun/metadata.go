@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
@@ -64,13 +65,13 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 	}
 	all := slices.Clone(r.Components)
 	for _, c := range code {
-		all = append(all, metadeploy.Checked{Component: c, Outcome: metadeploy.OutcomeStored})
+		all = append(all, codeChecked(c))
 	}
 	seen := map[string]bool{}
 	for _, c := range all {
 		seen[c.Component.Type+"/"+c.Component.FullName] = true
 	}
-	calls := flowTargets(r)
+	archiveCalls := sync.OnceValue(func() callTargets { return flowTargets(snap, r) })
 	createdObjects := map[string]bool{}
 	packages := map[string]int{}
 	var order []string
@@ -97,7 +98,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 		if cp.Type == "CustomObject" && c.Outcome == metadeploy.OutcomeApplied {
 			createdObjects[strings.ToLower(cp.FullName)] = true
 		}
-		if v.flowRuns(snap, c, r.Files, calls) {
+		if v.flowRuns(snap, c, r.Files, archiveCalls) {
 			continue
 		}
 		if cp.Type == "Workflow" && v.workflowRules(c, r.Files[cp.FileName], r.Catalog) {
@@ -182,7 +183,9 @@ func (v *MetadataView) fromRule(cp mdapi.Component, r rule, hasData func(string)
 
 func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool) {
 	cp := c.Component
-	if cp.Type == "ValidationRule" {
+	// Applied email templates and folders still report what is sent and who
+	// reads them (Plan 79), not the generic applied item.
+	if cp.Type == "ValidationRule" || cp.Type == "EmailTemplate" || cp.Type == "EmailFolder" {
 		v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
 		return
 	}

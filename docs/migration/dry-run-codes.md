@@ -174,6 +174,8 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 This also covers the flows that a subflow calls: the calling flow is reported when one of them is missing, calls itself, or can't be called because it has a trigger or screens. The import's version of a called flow counts before the one already stored.
 
+A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert, which needs email templates. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
+
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
 ## flow-stored
@@ -336,11 +338,11 @@ A profile or permission set holds entries that SalesCompel stores but does not e
 
 ## duplicate-rule-inactive
 
-The metadata holds an active duplicate rule or matching rule. A matching rule with status Active, Activating or Deactivating counts as active.
+The metadata holds an active duplicate rule or matching rule that SalesCompel stores but can't run. SalesCompel runs duplicate rules and matching rules, so most are applied and not reported. This code is left for a duplicate rule with conditions (`duplicateRuleFilter` items) or without a matching rule, and for a rule on a standard object SalesCompel lacks. The message gives the reason when the deploy check has one. A matching rule with status Active, Activating or Deactivating counts as active.
 
-**After a load:** The rule is stored but never runs, so duplicates are not caught. This is a blocker.
+**After a load:** The rule is stored but never runs, so the duplicates it would catch are not caught. This is a blocker.
 
-**To remove it:** Check for duplicates before the load, or accept the loss. A rule that is not active is `config-stored`.
+**To remove it:** Remove the conditions if the rule should run for every record, check for duplicates before the load, or accept the loss. A rule that is not active is `config-stored`. The data load itself never runs duplicate rules.
 
 ## object-kind-unsupported
 
@@ -358,9 +360,49 @@ The object is not in SalesCompel. In the metadata it is a standard object that S
 
 **To remove it:** Add the object to the metadata so Plan 35 creates it (custom objects only), or remove the CSV file if you accept the loss.
 
+## email-template-not-sent
+
+The metadata holds a Visualforce email template (`type` visualforce) or a Lightning email template (`uiType` SFX or SFX_Sample).
+
+**After a load:** The template is stored and comes back on retrieve, but SalesCompel never sends it. This is a warning.
+
+**To remove it:** Rebuild the template as a text, HTML or custom template with classic merge fields.
+
+## email-template-partial
+
+The metadata holds an email template that SalesCompel sends, but that names a letterhead or carries attachments (`letterhead`, `attachments` or `attachedDocuments`).
+
+**After a load:** The template sends with its subject and body. Its letterhead and its own attachments are stored and come back on retrieve, but they are not part of the email. This is a warning; the item is supported.
+
+**To remove it:** Attach the files when you send the email, or put the letterhead's content into the template's body.
+
+## email-template-supported
+
+The metadata holds a text, HTML or custom email template.
+
+**After a load:** The template deploys, reads as `EmailTemplate` and sends with classic merge fields. This is info; the item is supported.
+
+**To remove it:** Nothing is needed.
+
+## email-folder-admins-only
+
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is Shared or Hidden, or that names none.
+
+**After a load:** The folder deploys. Its templates are readable only by users with View All Data or Modify All Data, because who the folder is shared with is stored, not enforced, and access fails closed. This is a warning; the item is supported.
+
+**To remove it:** Make the folder public in the source org, or grant View All Data to the users who need its templates.
+
+## email-folder-supported
+
+The metadata holds an email folder (`EmailFolder` or `EmailTemplateFolder`) whose access type is public.
+
+**After a load:** The folder deploys, and every API-enabled user can read its templates. This is info; the item is supported.
+
+**To remove it:** Nothing is needed.
+
 ## presentation-stored
 
-The metadata holds list views, layouts, tabs, apps, reports, dashboards, email templates, labels, translations or similar presentation items.
+The metadata holds list views, layouts, tabs, apps, reports, dashboards, letterheads, labels, translations or similar presentation items.
 
 **After a load:** They are stored and come back on retrieve, but they have no effect in SalesCompel. This is a warning.
 

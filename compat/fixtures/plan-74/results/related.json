@@ -1,0 +1,301 @@
+[
+ {
+  "label": "deploy related",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uVzZAAU"
+     },
+     "Id": "300i8000007uVzZAAU",
+     "DeveloperName": "P74_Related",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPL4PAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uVzZAAU",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Related",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Account",
+  "body": {
+   "Name": "P74 parent",
+   "Description": "parent text"
+  },
+  "status": 201,
+  "response": {
+   "id": "001i800000EPAH7AAP",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74R set",
+   "AccountId": "001i800000EPAH7AAP"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ilCnAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ilCnAAI?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ilCnAAI"
+   },
+   "NextStep": "changed",
+   "Description": "[changed]",
+   "Id": "006i8000003ilCnAAI"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Account/001i800000EPAH7AAP?fields=Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Account",
+    "url": "/services/data/v67.0/sobjects/Account/001i800000EPAH7AAP"
+   },
+   "Description": "changed",
+   "Id": "001i800000EPAH7AAP"
+  }
+ },
+ {
+  "label": "R1 set parent, changed mid-run",
+  "value": [
+   {
+    "NextStep": "changed",
+    "Description": "[changed]"
+   },
+   "changed"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74R blank",
+   "NextStep": "start",
+   "Description": "start"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ilJFAAY",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ilJFAAY?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ilJFAAY"
+   },
+   "NextStep": null,
+   "Description": "[]",
+   "Id": "006i8000003ilJFAAY"
+  }
+ },
+ {
+  "label": "R2 blank parent, fields had values",
+  "value": {
+   "NextStep": null,
+   "Description": "[]"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Account",
+  "body": {
+   "Name": "P74 first",
+   "Description": "first"
+  },
+  "status": 201,
+  "response": {
+   "id": "001i800000EPL9FAAX",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Account",
+  "body": {
+   "Name": "P74 second",
+   "Description": "second"
+  },
+  "status": 201,
+  "response": {
+   "id": "001i800000EPK8MAAX",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74 none",
+   "AccountId": "001i800000EPL9FAAX"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ilKrAAI",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003ilKrAAI",
+  "body": {
+   "Name": "P74R old",
+   "AccountId": "001i800000EPK8MAAX"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ilKrAAI?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ilKrAAI"
+   },
+   "NextStep": "first",
+   "Description": null,
+   "Id": "006i8000003ilKrAAI"
+  }
+ },
+ {
+  "label": "R3 old parent",
+  "value": [
+   "ok",
+   {
+    "NextStep": "first",
+    "Description": null
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 1,
+   "totalSize": 1,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uVzZAAU"
+     },
+     "Id": "300i8000007uVzZAAU",
+     "DeveloperName": "P74_Related",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EPL4PAAX"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EPL4PAAX"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uVzZAAU",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Related",
+    204,
+    null
+   ]
+  ]
+ }
+]

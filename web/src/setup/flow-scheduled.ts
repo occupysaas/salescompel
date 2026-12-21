@@ -11,9 +11,9 @@ export interface ScheduledRow {
   canDelete: boolean;
 }
 
-/** The table rows: kind and state in words, the due time through format. */
+/** The table rows: kind and state in words, the due time through format, or what an item without one waits for. */
 export function scheduledRows(items: ScheduledItem[], t: Translate, format: (dueAt: string) => string): ScheduledRow[] {
-  return items.map(i => ({ id: i.id, kind: t(`setup.flows.scheduledKind.${i.kind}`), target: i.path, record: i.recordId, due: format(i.dueAt),
+  return items.map(i => ({ id: i.id, kind: t(`setup.flows.scheduledKind.${i.kind}`), target: i.path, record: i.recordId, due: i.dueAt === null ? t('setup.flows.scheduledNoDate') : format(i.dueAt),
     state: t(`setup.flows.scheduledState.${i.state}`), attempts: i.attempts, error: i.error, canDelete: i.state !== 'running' && i.kind !== 'schedule' }));
 }
 

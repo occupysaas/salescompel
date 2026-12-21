@@ -56,12 +56,18 @@ func (r *runner) logic(g group) {
 	case "decisions":
 		for _, i := range m {
 			i.next = n.DefaultNext
+			// A decision keeps only the name of its most recent outcome.
+			if _, taken := i.values[n.Name]; taken && r.g.IsProcess() {
+				r.store(i, n.Name, value.Text(""))
+			}
 		}
+		related := relatedRows{} // the rules are one element
 		for _, rule := range n.Rules {
 			if len(m) == 0 {
 				break
 			}
 			eval := r.evaluate(m)
+			eval.related = related
 			conditions := make([][]bool, len(m))
 			for _, cond := range rule.Conditions {
 				if cond.Operator == "WasVisited" || cond.Operator == "WasSelected" {
@@ -120,11 +126,22 @@ func (r *runner) logic(g group) {
 				}
 				if matches(rule.ConditionLogic, conditions[j]) {
 					i.next = rule.Next
+					if res := r.g.Resources[rule.Name]; res != nil && res.Kind == flow.Outcome {
+						r.store(i, n.Name, value.Text(rule.Name))
+						if r.limited {
+							return
+						}
+					}
 				} else {
 					pending = append(pending, i)
 				}
 			}
 			m = pending
+		}
+	case "waits":
+		// The events belong to the scheduler, so the interview ends here.
+		for _, i := range m {
+			i.wait, i.next = n.Wait, ""
 		}
 	case "loops":
 		l := n.Loop
@@ -168,6 +185,8 @@ func (r *runner) logic(g group) {
 			}
 			i.next = l.NextValue
 		}
+	case "customErrors":
+		r.customErrors(n, m)
 	}
 }
 

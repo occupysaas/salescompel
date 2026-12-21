@@ -142,6 +142,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		}
 		return s.parent(alias, pgx.Identifier{f.Column}.Sanitize(), po, level, depth)
 	}
+	if obj.Name == "EmailTemplate" {
+		return s.emailTemplateClause(alias, obj, level) // Plan 79, D79-08
+	}
 	if metadata.IsSetupObject(obj.Name) || column(obj, "OwnerId") == "" {
 		return "" // setup objects keep Plan 33's rules; they have no owner
 	}

@@ -1,0 +1,7 @@
+<html>
+<body>
+<p>Dear {!Contact.FirstName, customer},</p>
+<p>Your order note reads: <em>{!Contact.Description}</em></p>
+<p>Best wishes from the team at {!Account.Name}.</p>
+</body>
+</html>

@@ -178,15 +178,18 @@ export function refusedInputs(
     [{ ...base, senderType: "DefaultWorkflowUser" }, sender],
     [
       { ...base, emailTemplateId: "00X000000000000AAA" },
-      notSupported("templates"),
+      [
+        "REQUIRED_FIELD_MISSING",
+        "Because you specified an Email Template ID, the Recipient ID parameter is required.",
+      ],
     ],
     [
       { ...base, attachmentId: "069000000000000AAA" },
-      notSupported("attachments"),
+      ["INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"],
     ],
     [
       { ...base, attachmentIdCollection: ["069000000000000AAA"] },
-      notSupported("attachments"),
+      ["INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id"],
     ],
     [
       { ...base, addThreadingTokenToSubject: true },

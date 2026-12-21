@@ -33,7 +33,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
 		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "lead_statuses": true, "user_roles": true, "groups": true, "group_members": true,
-		"api_usage": true, "bin_purged": true, "currency_types": true, "email_usage": true, "assignment_rules": true, "assignment_rule_entries": true,
+		"api_usage": true, "bin_purged": true, "currency_types": true, "email_usage": true, "assignment_rules": true, "assignment_rule_entries": true, "email_folders": true, "email_templates": true,
 		"workflow_rules": true, "workflow_time_triggers": true, "workflow_action_refs": true, "workflow_actions": true}
 	// Metadata writes run in the owner worker. The runtime can enqueue jobs.
 	metadataRead := map[string]bool{"metadata_jobs": true, "metadata_components": true, "metadata_remainders": false, "record_types": true, "record_type_visibilities": true, "rollup_jobs": true}
@@ -84,8 +84,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			if metadataTable {
 				want[0], want[1] = readMetadata, table == "metadata_jobs"
 			} else if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses" ||
-				table == "assignment_rules" || table == "assignment_rule_entries" || table == "approval_processes" || (setupTables[table] && strings.HasPrefix(table, "workflow_"))) {
-				// Assignment rules (Plan 76) change only in the owner's metadata
+				table == "assignment_rules" || table == "assignment_rule_entries" || table == "email_folders" || table == "email_templates" || table == "approval_processes" || (setupTables[table] && strings.HasPrefix(table, "workflow_"))) {
+				// Assignment rules (Plan 76) and email templates (Plan 79) and approval processes (Plan 75) change only in the owner's metadata
 				// transactions; the runtime reads them.
 				want[0] = true
 			} else if schema == "sc_setup" && table == "currency_types" {

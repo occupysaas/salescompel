@@ -40,6 +40,8 @@ var skipNames = map[string]bool{
 	"ProcessDefinition": true, "ProcessInstance": true, "ProcessInstanceStep": true,
 	"ProcessInstanceWorkitem": true, "ProcessInstanceHistory": true, "ProcessInstanceNode": true,
 	"ProcessNode": true,
+	// Email templates move as metadata (Plan 79).
+	"EmailTemplate": true,
 }
 
 func skipped(name string) bool {

@@ -67,6 +67,8 @@ const (
 )
 
 type Options struct {
+	// DisplayParam names a normalized flow reference in diagnostics.
+	DisplayParam  func(string) string
 	TriggeredFlow bool
 	Params        map[string]Type
 	Context       Context

@@ -36,9 +36,9 @@ var (
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
 	// RecentlyViewed and the flow views are read-only views, not data.
-	// Assignment rules (Plan 76) and approval processes (Plan 75) move as
-	// metadata; approval history is not moved (G75-08).
-	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule",
+	// Assignment rules (Plan 76), email templates (Plan 79) and approval
+	// processes (Plan 75) move as metadata; approval history is not moved (G75-08).
+	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule", "EmailTemplate",
 		"ProcessDefinition", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"}
 	setupFirst = []string{"CampaignMemberStatus"}
 	priority   = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}

@@ -14,7 +14,6 @@ import {
   plan30Expected,
   plan30Sources,
 } from "./candidate-openapi-inventory-plan30.ts";
-
 import {
   plan32Expected,
   plan32Sources,
@@ -23,22 +22,18 @@ import {
   plan51Expected,
   plan51Sources,
 } from "./candidate-openapi-inventory-plan51.ts";
-
 import {
   plan62Expected,
   plan62Sources,
 } from "./candidate-openapi-inventory-plan62.ts";
-
 import {
   plan63Expected,
   plan63Sources,
 } from "./candidate-openapi-inventory-plan63.ts";
-
 import {
   plan64Expected,
   plan64Sources,
 } from "./candidate-openapi-inventory-plan64.ts";
-
 import {
   plan66Expected,
   plan66Sources,
@@ -47,7 +42,6 @@ import {
   plan71Expected,
   plan71Sources,
 } from "./candidate-openapi-inventory-plan71.ts";
-
 import {
   setupExpected,
   setupSources,
@@ -56,7 +50,7 @@ import {
   plan45Expected,
   plan45Sources,
 } from "./candidate-openapi-inventory-plan45.ts";
-
+import { plan79Expected } from "./candidate-openapi-inventory-plan79.ts";
 const expected = [
   ...earlier,
   ...plan30Expected,
@@ -80,6 +74,9 @@ const expected = [
   ],
   ...plan66Expected,
   ...plan71Expected,
+  ...plan76Expected,
+  ...plan79Expected,
+  ...plan73Expected,
   ...setupExpected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",

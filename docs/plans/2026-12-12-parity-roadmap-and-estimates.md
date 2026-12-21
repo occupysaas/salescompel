@@ -68,8 +68,8 @@ Items are from the first release roadmap §5, plus third-party clients (below).
 | 0. First release | Plans 40, 48–50; optional 52, 57–59 | 4–8 | 0.5–1 | 1–3 weeks |
 | 1. Declarative logic | Formulas, validation rules, rollups (1); common Flow and order of execution (2); remaining Flow, approvals, legacy rules, assignment (3). Scheduled as Plans 60–77 | 20–34 | 0.8–1.5 | 2–6 weeks |
 | 2. Sales features and cutover | Person Accounts, email deliverability, forecasting, territories (4); deltas and cutover rehearsal (5) | 9–15 | 0.8–1.5 | 1–3 weeks |
-| 3. Integrations and clients | SOAP and Data Loader (7); Pub/Sub, CDC, Streaming, outbound messages (8); UI API, GraphQL, Reports API, Connect, External Services (9); CLI matrix and proxy (12); third-party clients | 25–45 | 0.8–1.5 | 3–8 weeks |
-| 4. Code | Apex (6); source tracking, scratch orgs, sandboxes, packages (10) | 33–65 | 0.3–0.7 | 1.5–7 months |
+| 3. Integrations and clients | SOAP and Data Loader (7); Pub/Sub, CDC, Streaming, outbound messages (8); UI API, GraphQL, Reports API, Connect, External Services (9), scheduled as Plans 88–105; CLI matrix and proxy (12); third-party clients | 25–45 | 0.8–1.5 | 3–8 weeks |
+| 4. Code | Apex (6), scheduled as Plans 106–123; source tracking, scratch orgs, sandboxes, packages (10) | 33–65 | 0.3–0.7 | 1.5–7 months |
 | 5. Custom UI and packages | LWC, Aura, Visualforce, managed packages (11) | 20–45 | 0.3–0.7 | 1–5 months |
 | 6. Certification | Full M1R, full M0 profile, M9 (13) | 8–15 | 0.3–0.5 | 2–7 weeks |
 | **Total** | | **119–227** | | |

@@ -55,6 +55,11 @@ func (c *compiler) logic(e *xmlOption, n *Node) {
 }
 func (c *compiler) assignment(e *xmlOption, field, target, operator string) AssignItem {
 	left := c.reference(e.at(field), target, true)
+	if c.g.IsProcess() && operator != "Assign" && operator != "AssignCount" {
+		base, _, _ := strings.Cut(target, ".")
+		owner := c.element.field("name")
+		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+	}
 	v, right := c.requiredOperand(e, "value")
 	if !listed(assignOperators, operator) || left != nil && right != nil && !left.CanAssign(operator, *right) {
 		c.unsupported(e.at("operator"), operator)
@@ -70,6 +75,19 @@ func (c *compiler) requiredOperand(e *xmlOption, k string) (Operand, *value.Type
 	}
 	return c.operand(ch)
 }
+
+// Process Builder omits the value element to encode its null choice (N1).
+func (c *compiler) processOperand(e *xmlOption, key string, left *value.Type, allowNull bool) (Operand, *value.Type) {
+	if allowNull && c.g.IsProcess() && e.child(key) == nil {
+		var null value.Value
+		if left != nil {
+			null = value.Null(*left)
+		}
+		return Operand{Literal: &null}, left
+	}
+	return c.requiredOperand(e, key)
+}
+
 func (c *compiler) rule(e *xmlOption) Rule {
 	r := Rule{Name: e.field("name"), ConditionLogic: e.field("conditionLogic"), Next: c.connector(e, "connector")}
 	for _, ch := range e.Children {
@@ -78,9 +96,9 @@ func (c *compiler) rule(e *xmlOption) Rule {
 		}
 		cond := Condition{Left: ch.field("leftValueReference"), Operator: ch.field("operator")}
 
-		operand, right := c.requiredOperand(ch, "rightValue")
-		cond.Right = operand
 		if c.g.ProcessType == "Flow" && listed("WasVisited WasSelected WasSet", cond.Operator) {
+			operand, right := c.requiredOperand(ch, "rightValue")
+			cond.Right = operand
 			n := c.g.Nodes[cond.Left]
 			valid := cond.Operator == "WasVisited" && n != nil && n.Kind == "screens" || cond.Operator == "WasSelected" && c.g.Choices[cond.Left] != nil
 			if !valid || right != nil && (right.Kind != value.KBoolean || right.Collection) {
@@ -90,10 +108,12 @@ func (c *compiler) rule(e *xmlOption) Rule {
 			continue
 		}
 		left := c.reference(ch.at("leftValueReference"), cond.Left, false)
+		operand, right := c.processOperand(ch, "rightValue", left, listed("EqualTo NotEqualTo", cond.Operator))
+		cond.Right = operand
 		if cond.Operator == "IsChanged" && c.g.Trigger != nil {
-			if !strings.HasPrefix(cond.Left, "$Record.") || right == nil || right.Kind != value.KBoolean || right.Collection {
+			if !strings.HasPrefix(cond.Left, "$Record.") || strings.Count(cond.Left, ".") > 1 || right == nil || right.Kind != value.KBoolean || right.Collection {
 				c.unsupported(ch.at("operator"), cond.Operator)
-			} else if left != nil {
+			} else if left != nil || c.snap == nil {
 				c.reference(ch, "$Record__Prior."+strings.TrimPrefix(cond.Left, "$Record."), false)
 			}
 		} else if !listed(compareOperators, cond.Operator) || left != nil && right != nil && !left.CanCompare(cond.Operator, *right) {
@@ -150,4 +170,28 @@ func validConditionLogic(s string, count int) bool {
 		s = strings.TrimLeftFunc(s, unicode.IsSpace)
 	}
 	return depth == 0 && !needTerm
+}
+
+func (c *compiler) declareProcessOutcomes(doc *xmlOption) {
+	if !c.g.IsProcess() {
+		return
+	}
+	for _, e := range doc.Children {
+		if e.XMLName.Local != "decisions" {
+			continue
+		}
+		c.element = e
+		for _, rule := range e.Children {
+			name := rule.field("name")
+			if rule.XMLName.Local != "rules" || name == "" {
+				continue
+			}
+			if c.names[name] != "" {
+				c.invalid(rule, name)
+				continue
+			}
+			c.names[name] = "decisions"
+			c.g.Resources[name] = &Resource{Name: name, Kind: Outcome, Decision: e.field("name"), Type: value.Type{Kind: value.KBoolean}}
+		}
+	}
 }

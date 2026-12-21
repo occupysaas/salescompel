@@ -132,7 +132,8 @@ func TestEmailMessageDescribe(t *testing.T) {
 	for _, rel := range s.ChildRelationships("EmailMessage") {
 		children = append(children, rel.RelationshipName+" "+rel.ChildSObject+"."+rel.Field)
 	}
-	if !slices.Equal(children, []string{"EmailMessageRelations EmailMessageRelation.EmailMessageId"}) {
+	// Files on a logged email (Plan 79, D79-13).
+	if !slices.Equal(children, []string{"EmailMessageRelations EmailMessageRelation.EmailMessageId", "Attachments Attachment.ParentId", "ContentDocumentLinks ContentDocumentLink.LinkedEntityId"}) {
 		t.Errorf("EmailMessage child relationships %v", children)
 	}
 }
@@ -177,13 +178,20 @@ func TestEmailMessageRelationDescribe(t *testing.T) {
 	}
 }
 
-// Email objects are neither activity What targets, note parents nor file
-// targets, so adding them leaves those lookups as they were.
+// Email objects are neither activity What targets nor note parents. A logged
+// email may hold files (Plan 79, D79-13): EmailMessage is a file target,
+// EmailMessageRelation never is.
 func TestEmailObjectsOutsideOtherLookups(t *testing.T) {
 	s := Snapshot{Objects: StandardObjects()}
-	for _, lookup := range [][2]string{{"Task", "WhatId"}, {"Note", "ParentId"}, {"Attachment", "ParentId"}, {"ContentDocumentLink", "LinkedEntityId"}, {"ContentVersion", "FirstPublishLocationId"}} {
+	for _, lookup := range [][2]string{{"Task", "WhatId"}, {"Note", "ParentId"}} {
 		f, err := s.Field(lookup[0], lookup[1])
 		if err != nil || slices.Contains(f.ReferenceTo, "EmailMessage") || slices.Contains(f.ReferenceTo, "EmailMessageRelation") {
+			t.Errorf("%s.%s = %v (%v)", lookup[0], lookup[1], f.ReferenceTo, err)
+		}
+	}
+	for _, lookup := range [][2]string{{"Attachment", "ParentId"}, {"ContentDocumentLink", "LinkedEntityId"}, {"ContentVersion", "FirstPublishLocationId"}} {
+		f, err := s.Field(lookup[0], lookup[1])
+		if err != nil || !slices.Contains(f.ReferenceTo, "EmailMessage") || slices.Contains(f.ReferenceTo, "EmailMessageRelation") {
 			t.Errorf("%s.%s = %v (%v)", lookup[0], lookup[1], f.ReferenceTo, err)
 		}
 	}

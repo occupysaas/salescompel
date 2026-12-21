@@ -33,7 +33,7 @@ func (f *frame) writeCall(x *Call, t *typedNode, depth int, pick bool) {
 		}
 		ref, ok := x.Args[0].(*mergeField)
 		if !ok || !strings.HasPrefix(strings.ToLower(ref.name), "$record.") || strings.Count(ref.name, ".") != 1 {
-			f.fail(x.Args[0].Pos(), CodeWrongArgType, "Incorrect parameter type for function '%s()'. Expected a direct $Record field reference", x.Name)
+			f.fail(x.Args[0].Pos(), CodeWrongArgType, "Incorrect parameter type for function '%s()'. Expected a direct %s field reference", x.Name, f.opts.displayParam("$Record"))
 			return
 		}
 		child := f.visit(ref, depth+1, false)

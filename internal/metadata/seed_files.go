@@ -81,7 +81,10 @@ func resolvePolymorphic(objects []Object) {
 		if NoteParent(o) {
 			parents = append(parents, o.Name)
 		}
-		if Recyclable(o) && !IsFileObject(o.Name) && !IsEmailObject(o.Name) && o.Name != "Note" && o.Name != "OpportunityHistory" && o.Prefix != "" {
+		// A logged email may hold files (Plan 79, D79-13): EmailMessage is a
+		// file target, EmailMessageRelation is not. A file linked to an email
+		// is still not readable through the email (G79-12).
+		if Recyclable(o) && !IsFileObject(o.Name) && o.Name != "EmailMessageRelation" && o.Name != "Note" && o.Name != "OpportunityHistory" && o.Prefix != "" {
 			targets = append(targets, o.Name)
 		}
 	}

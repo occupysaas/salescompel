@@ -37,6 +37,7 @@ test("flows/* are required oauth coverage after the roll-up step", () => {
     "flows/run-autolaunched",
     "flows/before-save",
     "flows/after-save",
+    "flows/custom-error",
     "flows/scheduled-path",
     "flows/subflow-email",
     "flows/failure-log",

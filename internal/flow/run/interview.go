@@ -19,10 +19,12 @@ type interview struct {
 	index                int
 	next, guid           string
 	values               map[string]value.Value
+	wait                 *flow.Wait // where a process's run ended
 	loops                map[string]int
 	limited              bool
 	size                 int
 	result               Result
+	custom               *CustomError // set when a Custom Error element ended the interview
 }
 
 func (i *interview) done() bool { return i.result.OK || len(i.result.Errors) > 0 }
