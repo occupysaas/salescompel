@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
+	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -32,6 +34,23 @@ func (b Base) Mint(ctx context.Context, tx pgx.Tx, tenant string, t Target) (env
 		return "", err
 	}
 	return b.Tag(orgKey, token), nil
+}
+
+// Redeem looks up a token in tx, which must be scoped to tenant, locks it and
+// marks it used at now. known is false for a token the tenant doesn't have.
+// fresh is false when an earlier report used it.
+func Redeem(ctx context.Context, tx pgx.Tx, tenant, token string, now time.Time) (t Target, known, fresh bool, err error) {
+	hash := hashToken(token)
+	err = tx.QueryRow(ctx, `SELECT address,coalesce(person_id,''),coalesce(email_message_id,''),bounced_at IS NULL
+ FROM sc_flow.email_bounce_tokens WHERE tenant_id=$1 AND token_hash=$2 FOR UPDATE`, tenant, hash).Scan(&t.Address, &t.PersonID, &t.EmailMessageID, &fresh)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Target{}, false, false, nil
+	}
+	if err != nil || !fresh {
+		return Target{}, err == nil, false, err
+	}
+	_, err = tx.Exec(ctx, "UPDATE sc_flow.email_bounce_tokens SET bounced_at=$3 WHERE tenant_id=$1 AND token_hash=$2", tenant, hash, now)
+	return t, true, err == nil, err
 }
 
 func newToken() string {

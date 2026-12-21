@@ -221,6 +221,7 @@ No task needs a change to the CI workflow, the repository scripts or the file-si
 | G80-23 | Access to `HasOptedOutOfEmail` can't be limited by field, because checkboxes have no field-level security here. |
 | G80-24 | `CampaignMember.HasOptedOutOfEmail` stays false: the person's opt-out isn't copied to it. |
 | G80-25 | A data load can't set a Lead's bounce fields on create. |
+| G80-26 | Mail to a Lead that is converted before the bounce arrives marks only the converted Lead, and a conversion doesn't carry a mark over. The new Contact is marked by the next mail that bounces. |
 
 ## Storage
 
@@ -446,9 +447,12 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 **Behaviour:** D80-11 and the conversion of D80-15.
 - `records.MarkBounced(ctx, tx, mark)` runs as the tenant's default owner with system access and uses `updateRecord(…, maskSystemUpdate, …)` with the columns as extra values, as `markConverted` does. That mask has no hook, automation or trigger stage (`pipeline.go:103`, `slots.go:63`), but it keeps `StageValidate`, so the context also carries `systemWriteKey`, which skips validation rules (`validation_rules.go:16`). So the rule that a sent message is read-only (`email_message.go`) stays as it is for every other caller.
 - `platform.ApplyBounce(ctx, keys, report, now)` finds the tenant in the round's key map (D80-11, "Finding the tenant"), opens its transaction, locks the unused token row, marks message and person, and sets `bounced_at`. The result is `applied`, `nothing to do` (deleted record, changed address, used token) or `unknown` (key or token); an error means try again.
+- Changed while building: `records.MarkBounced` is a method of `Tx`. It locks the message's RelatedTo record, then the person, then the message, as the deletes of those records do. `bounce.Redeem` locks and uses the token. All tests are in `internal/platform/bounce_apply_test.go`, because they need a sent message.
+- Also changed: a hard failure of another recipient than the address the mail went to is soft (`Report.Recipient`, Task 6).
+- `EmailBouncedReason` is searchable like every other text field: it is one short, cleaned line, and search applies the field's permissions.
 - Conversion: `conversionFields` drops what the user can't edit and `Tx.Read` what they can't see (`lead_mapping.go`, `lead_convert.go:98-100`), and the Contact hook empties extra columns on a create (`pipeline_save.go:94`). So the opt-out doesn't go through the mapping. `convertLead` reads it from the locked Lead row and, when true, writes it on the new Contact with `updateRecord(…, maskSystemUpdate, …)` in the same transaction.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - Hard: `IsBounced` true; date equals the given clock; reason as parsed; `LastModifiedById` is the default owner. Soft: only `IsBounced`.
   - `TestBounceMarksOnlyItsPerson`: a second Contact with the same address is unchanged.
   - `TestBounceTokenOtherTenant`, `TestBounceUnknownToken`: no row changes in either tenant. These and all other tests of `ApplyBounce` use the records login (`TEST_RECORDS_URL`), not the owner, or RLS isn't tested.
@@ -458,9 +462,9 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestBounceDeletedRecords`: a deleted Contact or message gives no error, and the other one is still marked.
   - `TestBounceRunsNoAutomation`: an active validation rule that always fails doesn't stop the mark, and an after-save flow on Contact doesn't run.
   - `TestSentEmailStaysReadOnly`: a REST update of `IsBounced` is still refused.
-  - Conversion: an opted-out Lead gives an opted-out new Contact, also when the converting user has no edit right on Lead fields beyond the conversion; an existing Contact's value doesn't change in either direction.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/records ./internal/platform -run 'Bounce|SentEmail|Convert' -count=1`. Expected: FAIL. **Step 3:** Implement.
-- [ ] **Step 4:** Tests pass; the checks. Commit `records: mark bounced messages, contacts and leads`.
+  - Conversion: an opted-out Lead gives an opted-out new Contact, also when the converting user can't edit Contacts and a Contact rule refuses every save; an existing Contact's value doesn't change in either direction.
+- [x] **Step 2:** Run `go test -p 2 ./internal/records ./internal/platform -run 'Bounce|SentEmail|Convert' -count=1`. Expected: FAIL. **Step 3:** Implement.
+- [x] **Step 4:** Tests pass; the checks. Commit `records: mark bounced messages, contacts and leads`.
 
 ### Task 8: Poll the bounce mailbox
 

@@ -101,6 +101,9 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		if err != nil {
 			return result, err
 		}
+		if err = t.copyOptOut(ctx, id, result.ContactID); err != nil {
+			return result, err
+		}
 	}
 	campaigns, err := t.leadCampaigns(ctx, id)
 	if err != nil {

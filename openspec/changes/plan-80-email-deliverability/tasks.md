@@ -8,7 +8,7 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80
 - [x] Read and set the access level through an endpoint.
 - [x] Add one-time return addresses and tell uncertain send failures apart.
 - [x] Parse delivery status reports.
-- [ ] Mark bounced emails, Contacts and Leads.
+- [x] Mark bounced emails, Contacts and Leads.
 - [ ] Poll the bounce mailbox over POP3.
 - [ ] Count list email against its own daily limit.
 - [ ] Create and read list emails.

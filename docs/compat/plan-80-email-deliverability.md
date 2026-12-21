@@ -172,6 +172,7 @@ G80-11.
 | G80-23 | Access to `HasOptedOutOfEmail` can't be limited by field. Checkboxes have no field-level security in SalesCompel (`metadata.Permissionable` covers only nillable fields), so whoever can read or edit the Contact or Lead can read or edit its opt-out. |
 | G80-24 | `CampaignMember.HasOptedOutOfEmail` (Plan 41) stays false: the opt-out of the Contact or Lead isn't copied to it. |
 | G80-25 | A data load can't set the bounce fields of a Lead when it creates the record, because they can only be updated (D80-15). |
+| G80-26 | Mail to a Lead that is converted before the bounce arrives marks only the converted Lead, and a conversion doesn't carry a mark over. The new Contact is marked by the next mail that bounces. |
 
 ## Not checked
 
