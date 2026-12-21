@@ -415,8 +415,10 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - Create: `internal/mail/bounce/report.go`, `report_test.go`, `report_fuzz_test.go`, `testdata/*.eml` (written by us, `example.com` addresses)
 
 **Behaviour:** D80-10 and D80-11's reason text. `ParseReport(r io.Reader, base Base) (Report, error)` is pure: no database, no network, no log. `Report` has `OrgKey`, `Token`, `Kind` (`None`, `Soft`, `Hard`) and `Reason`. It never reads the returned original message.
+- Changed while building: at most 256 KiB are read and the rest is ignored, because a report may return the whole original with its attachments. A report whose status part lies complete within them counts; any other cut marks nothing. Parts behind the status part are not read, so the limit of 20 holds for those up to it. Only the report's own parts are looked at, so a status part nested at any depth is none.
+- Also changed: the type `message/global-delivery-status` counts as well (RFC 6533). A relay may use it for SMTPUTF8 mail, which Go's client asks for whenever the relay offers it. `Report` also has `Recipient`, the address that failed: a server may forward our mail to another address that is dead, and that must not give a hard mark to the person (Task 7).
 
-- [ ] **Step 1:** Failing tests, a table over files:
+- [x] **Step 1:** Failing tests, a table over files:
 
   | Input | Kind |
   |---|---|
@@ -432,8 +434,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestReason`: `smtp; 550 5.1.1 no such user` gives `550 5.1.1 no such user`; NUL, escape and newline become single spaces; invalid UTF-8 is replaced; 300 characters are cut to 255 characters, not octets.
   - `TestParseLimits`: over 256 KiB, over 20 parts, nesting over 3, a header block over 64 KiB, and a missing closing boundary end with an error or `None`, never with a panic.
   - `FuzzParseReport` with the files as seeds: no panic, reason at most 255 characters and valid UTF-8.
-- [ ] **Step 2:** Run `go test ./internal/mail/bounce -count=1`. Expected: FAIL. **Step 3:** Implement.
-- [ ] **Step 4:** Tests pass; run `go test ./internal/mail/bounce -run '^$' -fuzz FuzzParseReport -fuzztime 60s` once and note the result. The checks. Commit `mail: parse delivery status reports`.
+- [x] **Step 2:** Run `go test ./internal/mail/bounce -count=1`. Expected: FAIL. **Step 3:** Implement.
+- [x] **Step 4:** Tests pass; run `go test ./internal/mail/bounce -run '^$' -fuzz FuzzParseReport -fuzztime 60s` once and note the result. The checks. Commit `mail: parse delivery status reports`.
 
 ### Task 7: Write bounce marks
 
