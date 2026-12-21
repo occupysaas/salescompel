@@ -84,7 +84,7 @@ Flags describe the object. D78-04 still checks each record's kind.
 | Salutation | picklist | CUN | documented | Salutation |
 | PersonEmail | email | CUN | documented | Email |
 | PersonMobilePhone | phone | CUN | documented | MobilePhone |
-| PersonBirthDate | date | CUN | documented | S1 and SalesCompel use PersonBirthDate on Account and map it to Contact.Birthdate |
+| PersonBirthdate | date | CUN | assumed (no org) | The reference page (S1) writes PersonBirthDate. SalesCompel uses PersonBirthdate and maps it to Contact.Birthdate. |
 | PersonTitle, PersonDepartment | string | CUN | documented | Title, Department |
 | PersonMailingAddress | address | N | documented | MailingAddress, read compound, write parts |
 | PersonMailingStreet | textarea | CUN | documented | MailingStreet |
