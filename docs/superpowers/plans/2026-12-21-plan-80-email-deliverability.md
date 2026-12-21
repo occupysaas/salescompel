@@ -146,7 +146,7 @@ The record holds each as a D80 row with its mark.
 
 ### Person fields
 
-- **D80-15 New fields** on Contact and Lead: `HasOptedOutOfEmail` (checkbox, false), `EmailBouncedDate` (datetime), `EmailBouncedReason` (string 255). Standard User may edit and Read Only may read them, as for `ParentId` in `0029_account_hierarchy.sql`. A default layout nobody edited gains `HasOptedOutOfEmail`. Lead conversion copies the opt-out to a new Contact whether or not the converting user can see or edit the field, because losing it would mail someone who opted out; an existing Contact keeps its own (G80-19). Changed in Task 1: the flags follow S13.
+- **D80-15 New fields** on Contact and Lead: `HasOptedOutOfEmail` (checkbox, false), `EmailBouncedDate` (datetime), `EmailBouncedReason` (string 255). Standard User may edit and Read Only may read the two bounce fields, as for `ParentId` in `0029_account_hierarchy.sql`. Changed in Task 2: `HasOptedOutOfEmail` gets no field permission, because checkboxes have no field-level security here (`metadata.Permissionable`, G80-23); it follows the object permission. A default layout nobody edited gains `HasOptedOutOfEmail`. Lead conversion copies the opt-out to a new Contact whatever the converting user may see or edit, because losing it would mail someone who opted out; an existing Contact keeps its own (G80-19). Changed in Task 1: the flags follow S13.
 
   | Field | Contact | Lead |
   |---|---|---|
@@ -163,7 +163,7 @@ The record holds each as a D80 row with its mark.
   2. the sender can read its Email and it is a usable address, else `no-address`;
   3. not opted out, else `opted-out`; no `EmailBouncedDate`, else `bounced`. That mass email always skips people who opted out is documented (S14), and so is that a list email drops duplicate and invalid recipients (S13). The opt-out for list email and the bounce rule are assumed (summary only, S9).
 
-  Opt-out and bounce are read with system access, so a hidden field is still honoured. If the sender can't read that field, the reason is `not-eligible`. The same ID twice counts once; two people with one address each get one (S9). Opt-out, bounce and deletion are read once more right before delivery.
+  Opt-out and bounce are read with system access, so a hidden bounce is still honoured (an opt-out can't be hidden, G80-23). If the sender can't read that field, the reason is `not-eligible`. The same ID twice counts once; two people with one address each get one (S9). Opt-out, bounce and deletion are read once more right before delivery.
 - **D80-18 Limit** (decision 2). `MassEmail`: 5,000 addresses per UTC day, changed with `SALESCOMPEL_DAILY_MASS_EMAILS … org set`, counted apart from `SingleEmail`. The whole number of eligible people is charged in the transaction that stores the list. If it doesn't fit, nothing is stored and the answer is `MASS_MAIL_LIMIT_EXCEEDED`, the documented code for this limit (S14, S16). Changed in Task 1: the plan had single email's code. A person skipped later, before being queued, is refunded to the day that was charged. A queued message stays charged. The number, the GMT day, 10 for trial and developer orgs, one allowance for mass and list email, and counting an address each time are documented (S16); so is the `MassEmail` entry (S15). One Help article, known by summary only, has the day follow the org's time zone (S10); we follow S16.
 - **D80-19 At most once.** The promise is never twice, and unknown when we can't tell:
   - `requestId` is unique per sender. The same request again returns the same list; the same ID with other content is refused.
@@ -218,6 +218,9 @@ No task needs a change to the CI workflow, the repository scripts or the file-si
 | G80-20 | A relay that rewrites the envelope sender loses the bounces unnoticed; one that accepts a single sender refuses all tracked mail. The server can't detect the first. |
 | G80-21 | No bounce management setting per org; the operator's mailbox setting is for the whole server. |
 | G80-22 | A permanent failure reported without a precise code (`5.0.0`, or no code) marks only the message, not the person. |
+| G80-23 | Access to `HasOptedOutOfEmail` can't be limited by field, because checkboxes have no field-level security here. |
+| G80-24 | `CampaignMember.HasOptedOutOfEmail` stays false: the person's opt-out isn't copied to it. |
+| G80-25 | A data load can't set a Lead's bounce fields on create. |
 
 ## Storage
 
@@ -232,7 +235,7 @@ No task needs a change to the CI workflow, the repository scripts or the file-si
 | `sc_flow.email_outbox` | kind CHECK gains `list`; nullable `handed_at timestamptz`, `person_id`, `email_message_id`, `list_email_id`; CHECK that a `list` row has a person and a list |
 | `sc_setup.email_usage` | `mass_used integer NOT NULL DEFAULT 0`. `used` keeps having no default (`activity_email_test.go` checks that). |
 | `sc_catalog.settings` | `daily_mass_emails integer CHECK (daily_mass_emails > 0)`; NULL is 5,000 |
-| `public.contacts`, `public.leads` and their `sc_bin` tables | `has_opted_out_of_email boolean NOT NULL DEFAULT false`, `email_bounced_date timestamptz`, `email_bounced_reason varchar(255)` |
+| `public.contacts`, `public.leads` and their `sc_bin` tables | `has_opted_out_of_email boolean NOT NULL DEFAULT false`, `email_bounced_date timestamptz`, `email_bounced_reason varchar(255)`. In `sc_bin` the first is nullable and has no default, as every bin column; rows already there get false. |
 
 Record IDs stay in token and list rows after a record is deleted; they are looked up before use and a missing record is a no-op.
 
@@ -270,7 +273,7 @@ A reviewer tries each attack and names the test that stops it.
 8. **A hostile or broken mailbox server.** Endless lines, a wrong `STAT`, no answer: bytes per session and per line are bounded, and every command has a deadline. No password is sent before TLS unless `tls=none`. `TestPOP3Bounds`, `TestPOP3NeedsTLS`.
 9. **Lost mail.** A message without a tokened address, or one whose transaction failed, is never deleted: `TestPollKeepsForeignMail`, `TestPollKeepsOnDatabaseError`. A report that overtakes its token isn't lost: `TestPollReportBeforeToken`. A flooded mailbox, notices that aren't failures and messages that break the code delay reports and don't hide them: `TestPollLimits`, `TestPollNoticesDontWedge`, `TestPollPanicsDontWedge`.
 10. **Secrets.** `TestBounceConfigErrorsHideValues`, and `TestBounceLogsHoldNoSecrets`, which captures the log of a full round.
-11. **Reading through a list email.** Hidden, foreign and missing people look alike; a hidden opt-out is honoured but not named: `TestListEmailHiddenRecipient`, `TestListEmailHiddenOptOut`.
+11. **Reading through a list email.** Hidden, foreign and missing people look alike; a hidden bounce is honoured but not named: `TestListEmailHiddenRecipient`, `TestListEmailHiddenBounce`.
 12. **Sending twice.** Double `POST`, two workers, an expired lease before and after the handover, a lost reply, a shutdown during a send: `TestListEmailSameRequest`, `TestListEmailTwoWorkers`, `TestListLeaseExpiredBeforeHandover`, `TestListLeaseExpiredIsUnknown`, `TestListUncertainIsUnknown`, `TestListShutdownIsNotResent`.
 13. **Passing the limit.** Two lists together over the maximum: `TestMassEmailConcurrentReserve`.
 14. **Leaking addresses.** `TestListEmailOneRecipientEach` checks each message's envelope and headers.
@@ -294,8 +297,8 @@ A reviewer tries each attack and names the test that stops it.
 ### Task 2: Tables, person fields, the migration
 
 **Files:**
-- Create: `internal/migration/migrations/00NN_email_deliverability.sql`, `internal/migration/email_deliverability_test.go`, `internal/metadata/seed_person_email.go`
-- Modify: `internal/migration/migrate.go` (manifest entry), `internal/metadata/seed.go` (settings row, Contact fields), `internal/metadata/seed_lead.go`, `internal/layout/body.go:60-65` (Contact and Lead), `internal/platform/bulk_query_test.go:101-104` (decision 5), `compat/schemafixture/main.go` (new tables in `tenant-counts`)
+- Create: `internal/migration/migrations/00NN_email_deliverability.sql`, `internal/migration/email_deliverability_test.go`, `internal/metadata/seed_person_email.go`, `internal/platform/person_email_fields_test.go`
+- Modify: `internal/migration/migrate.go` (manifest entry), `internal/metadata/seed.go` (settings row, Contact fields), `internal/metadata/seed_lead.go`, `internal/layout/body.go:60-65` (Contact and Lead), `internal/platform/bulk_query_test.go:101-104` (decision 5), `compat/schemafixture/main.go` (new tables in `tenant-counts`), `api/candidate-openapi.yaml` (the closed Contact and Lead schemas), `internal/platform/roles_test.go` (the new tables), `internal/migration/leads_test.go` (grants of a later migration), `internal/metadata/seed_lead_test.go` (three more Lead fields), `internal/platform/oldest_upgrade_test.go` (the random bounce key), `internal/platform/testdata/describe-field-types.json` (three more Contact fields)
 
 **Behaviour:** "Storage" above and D80-02, D80-14, D80-15.
 - The upgrade loops over tenants as `0029_account_hierarchy.sql` does: it skips a tenant without a catalog for the field rows, but writes `email_settings` for **every** tenant, or such a tenant could never send.
@@ -303,18 +306,18 @@ A reviewer tries each attack and names the test that stops it.
 - `SeedTenant` writes the same settings row with `ON CONFLICT DO NOTHING`. OAuth app creation can insert a tenant before its catalog is seeded (`oauth_store.go:340`). The migration gives such a tenant a settings row, and creating its first user later runs `SeedTenant`, which would otherwise fail on the key. An existing level is kept.
 - A tenant row inserted after the upgrade has no settings until `SeedTenant` runs, so it can't send; it has no users either.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - `TestEmailDeliverabilityUpgrade`: a tenant from before the migration equals one seeded after it, for fields, permissions and layouts. Both have `all`, and different keys of 12 hex digits. An edited layout is unchanged.
   - `TestPersonEmailFieldFlags`: describe gives the types and the create and update flags of D80-15's table. A Contact can be created with both bounce fields; a Lead with either is refused, and an update of them works.
   - `TestEmailSettingsProvisionAfterUpgrade`: a tenant without a catalog is upgraded, its level set to `none`, then `SeedTenant` runs: no error, one settings row, still `none` and the same key.
   - `TestEmailSettingsNoDefault`: an insert without `access_level` fails with `23502`, `'open'` with `23514`.
   - `TestEmailDeliverabilityIsolation`: for each of the four new tables tenant B reads 0 rows of tenant A, and an insert for A in B's scope fails with `42501`.
-  - `TestPersonEmailBinColumns`: live and `sc_bin` columns agree; delete and undelete keep an opt-out and a bounce.
+  - `TestPersonEmailBinColumns`: live and `sc_bin` columns agree, and a record binned before the upgrade gets an opt-out of false. That delete and undelete keep an opt-out and a bounce is in `TestPersonEmailFieldFlags`.
   - `bulk_query_test.go`: only `ReportsTo.Email` is still removed from the observed header, and the row has `"false"` for `HasOptedOutOfEmail` in the observed column's place.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/migration ./internal/platform -run 'EmailDeliverability|EmailSettings|PersonEmail|TestQuery' -count=1`. Expected: FAIL, the relation doesn't exist.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the whole packages `internal/migration`, `internal/metadata`, `internal/layout`, `internal/records` and `internal/platform`. Any other changed expectation about Contact or Lead fields is listed in the commit message with its reason.
-- [ ] **Step 5:** The checks. Commit `migration: email settings, bounce tokens, list email and person email fields`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/migration ./internal/platform -run 'EmailDeliverability|EmailSettings|PersonEmail|TestQuery' -count=1`. Expected: FAIL, the relation doesn't exist.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run the whole packages `internal/migration`, `internal/metadata`, `internal/layout`, `internal/records` and `internal/platform`. Any other changed expectation about Contact or Lead fields is listed in the commit message with its reason.
+- [x] **Step 5:** The checks. Commit `migration: email settings, bounce tokens, list email and person email fields`.
 
 ### Task 3: The access level gate
 
@@ -452,7 +455,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestBounceDeletedRecords`: a deleted Contact or message gives no error, and the other one is still marked.
   - `TestBounceRunsNoAutomation`: an active validation rule that always fails doesn't stop the mark, and an after-save flow on Contact doesn't run.
   - `TestSentEmailStaysReadOnly`: a REST update of `IsBounced` is still refused.
-  - Conversion: an opted-out Lead gives an opted-out new Contact, also when the converting user can't edit `HasOptedOutOfEmail`, and when they can't read it; an existing Contact's value doesn't change in either direction.
+  - Conversion: an opted-out Lead gives an opted-out new Contact, also when the converting user has no edit right on Lead fields beyond the conversion; an existing Contact's value doesn't change in either direction.
 - [ ] **Step 2:** Run `go test -p 2 ./internal/records ./internal/platform -run 'Bounce|SentEmail|Convert' -count=1`. Expected: FAIL. **Step 3:** Implement.
 - [ ] **Step 4:** Tests pass; the checks. Commit `records: mark bounced messages, contacts and leads`.
 
@@ -514,7 +517,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 
 - [ ] **Step 1:** Failing tests:
   - 3 good people, 1 opted out, 1 bounced, 1 without an address, 1 unknown ID: 201, 3 `pending`, 4 `skipped` with their reasons, `mass_used` 3.
-  - `TestListEmailHiddenRecipient`: a private record, another tenant's ID and a random ID give the same reason. `TestListEmailHiddenOptOut`: `not-eligible`, not `opted-out`.
+  - `TestListEmailHiddenRecipient`: a private record, another tenant's ID and a random ID give the same reason. `TestListEmailHiddenBounce`: a sender without read access to `EmailBouncedDate` gets `not-eligible`, not `bounced`. (An opt-out can't be hidden by field, G80-23.)
   - 201 IDs, 0 IDs, an Account ID, `object` Account, a Lightning template: 400 and nothing stored. The same ID in 15 and 18 characters: one row.
   - Two eligible people with 1 left of the limit: refused with `MASS_MAIL_LIMIT_EXCEEDED`, no rows, usage unchanged.
   - `TestListEmailSameRequest`: twice in turn and twice at once give one list, one charge and the same ID; with other people 400.

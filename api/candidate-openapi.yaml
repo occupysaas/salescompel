@@ -16426,6 +16426,20 @@ components:
       required:
         - LastName
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16516,6 +16530,20 @@ components:
       additionalProperties: false
       required: []
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16798,6 +16826,20 @@ components:
         - LastName
         - AccountId
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         OwnerId:
           anyOf:
             - type: string
@@ -17057,6 +17099,20 @@ components:
       required:
         - attributes
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         Quotes:
           x-source: assumed
           anyOf:
@@ -25678,6 +25734,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         attributes:
           $ref: '#/components/schemas/LeadAttributes'
         Id:
@@ -25813,6 +25883,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         CampaignMembers:
           anyOf:
           - type: 'null'
@@ -25952,6 +26036,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
         Salutation:
           type:
           - string
@@ -26055,6 +26142,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         Salutation:
           type:
           - string

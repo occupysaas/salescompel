@@ -12,7 +12,7 @@ An org can't control whether SalesCompel sends mail at all, so a test copy of pr
 - **List email.** Send one Classic template to up to 200 Contacts or Leads: one merged and logged message per person, a daily limit of its own (`MassEmail`), retries that never send twice, and a status per person.
 - **App.** Add a Setup page for the level, a warning before mail goes to a bounced address, and row selection with a list email dialog in Contact and Lead lists.
 
-The [compatibility record](../../../docs/compat/plan-80-email-deliverability.md) holds the sources, decisions D80-01…22 and gaps G80-01…22, and says which are documented and which assumed. The [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80-email-deliverability.md) holds the design. Decided on 2026-12-21: `HasOptedOutOfEmail` is added although the brief doesn't name it, and two existing tests change what they expect, each keeping an exact assertion.
+The [compatibility record](../../../docs/compat/plan-80-email-deliverability.md) holds the sources, decisions D80-01…22 and gaps G80-01…25, and says which are documented and which assumed. The [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80-email-deliverability.md) holds the design. Decided on 2026-12-21: `HasOptedOutOfEmail` is added although the brief doesn't name it, and two existing tests change what they expect, each keeping an exact assertion.
 
 ## Capabilities
 

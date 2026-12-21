@@ -24,12 +24,12 @@
 
 - A person SHALL be skipped when the sender can't read the record, when there is no usable address the sender can read, when `HasOptedOutOfEmail` is true, or when the address bounced.
 - Missing, hidden and foreign records SHALL give the same reason.
-- An opt-out or bounce in a field hidden from the sender SHALL be honoured, and the reason SHALL NOT name it.
+- A bounce in a field hidden from the sender SHALL be honoured, and the reason SHALL NOT name it.
 - Opt-out and bounce SHALL be checked at the request, when the message is prepared and before it is delivered.
 
-#### Scenario: hidden opt-out
+#### Scenario: hidden bounce
 
-- **WHEN** a person opted out and the sender can't read `HasOptedOutOfEmail`
+- **WHEN** a person's address bounced and the sender can't read `EmailBouncedDate`
 - **THEN** the person is skipped with the reason `not-eligible`.
 
 #### Scenario: opt-out after the request

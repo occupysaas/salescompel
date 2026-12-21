@@ -121,7 +121,7 @@ G80-11.
 | D80-12 | Changing Email through the API doesn't clear a bounce; the app's form and the "address is correct" button blank both fields. The dialog doesn't send to a bounced address until then. | that both fields can be updated: documented; the rest assumed (summary only), our dialog assumed | S13, S6, S7 |
 | D80-13 | The mailbox is read oldest first within fixed budgets. Only mail to a tokened address is deleted. | assumed | Our design |
 | D80-14 | The operator's mailbox setting is the only switch. Without it nothing is tracked. | assumed; **differs** from the documented setting per org, on by default | S17; G80-21 |
-| D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags |
+| D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. `HasOptedOutOfEmail` is a checkbox and so has no field-level security here (G80-23); the bounce fields have it. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags. **Changed in Task 2:** access to the opt-out follows the object, not a field permission |
 | D80-16 | An own endpoint for 1 to 200 Contacts or Leads; no `ListEmail` objects. | 200 assumed (summary only); the endpoint assumed | S10. S14 allows 250 IDs in the SOAP call |
 | D80-17 | Skipped: people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: assumed (summary only); hidden fields assumed | S14, S13, S9 |
 | D80-18 | `MassEmail`: 5,000 addresses per UTC day, apart from `SingleEmail`; the operator can set another number. A list that doesn't fit is refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`. | the number, the GMT day, counting each address, the `/limits` entry and the code documented; refusing the whole list assumed (summary only); that `/limits` counts list email, and the operator's setting, assumed | S15, S16, S14, S10. **Changed in Task 1:** the plan had single email's code. **Conflict:** one article of S10 uses the org's time zone; we follow S16. Trial and developer orgs get 10 (S16); our default is a licensed org's |
@@ -168,11 +168,14 @@ G80-11.
 | G80-20 | A relay that rewrites the envelope sender loses the bounces unnoticed; one that accepts a single sender refuses all tracked mail. The server can't detect the first. |
 | G80-21 | No bounce management setting per org (S17 has one, on by default); the operator's mailbox setting is for the whole server. |
 | G80-22 | A permanent failure reported without a precise code (`5.0.0`, or no code) marks only the message, not the person. |
+| G80-23 | Access to `HasOptedOutOfEmail` can't be limited by field. Checkboxes have no field-level security in SalesCompel (`metadata.Permissionable` covers only nillable fields), so whoever can read or edit the Contact or Lead can read or edit its opt-out. |
+| G80-24 | `CampaignMember.HasOptedOutOfEmail` (Plan 41) stays false: the opt-out of the Contact or Lead isn't copied to it. |
+| G80-25 | A data load can't set the bounce fields of a Lead when it creates the record, because they can only be updated (D80-15). |
 
 ## Not checked
 
-- Nothing was compared with a Salesforce org, and no code of this plan exists
-  yet, so no test supports any row above.
+- Nothing was compared with a Salesforce org. Of the rows above, only the
+  storage of D80-01, D80-02, D80-08 and D80-15 is built and tested so far.
 - The release notes themselves, and everything named in G80-01.
 - The guides were searched for this plan's subjects and not read in full. That
   a guide is silent on something means only that the search found nothing.

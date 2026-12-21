@@ -46,7 +46,7 @@ Each org SHALL have one email access level: `none`, `system` or `all`.
 
 Contact and Lead SHALL have `HasOptedOutOfEmail` (boolean, false by default), `EmailBouncedDate` (datetime) and `EmailBouncedReason` (text, at most 255 characters).
 
-- `HasOptedOutOfEmail` SHALL be settable on create and update.
+- `HasOptedOutOfEmail` SHALL be settable on create and update by whoever can create or edit the record. It has no field-level security.
 - The two bounce fields SHALL be settable on create and update for Contact, and on update only for Lead.
 
 #### Scenario: create a Lead with a bounce date
@@ -131,9 +131,9 @@ Contact and Lead SHALL have `HasOptedOutOfEmail` (boolean, false by default), `E
 
 ### Requirement: Keep an opt-out on lead conversion
 
-Converting a Lead with `HasOptedOutOfEmail` true SHALL set it on a new Contact, whether or not the converting user can read or edit the field. An existing Contact SHALL keep its own value.
+Converting a Lead with `HasOptedOutOfEmail` true SHALL set it on a new Contact. An existing Contact SHALL keep its own value.
 
-#### Scenario: converter without field access
+#### Scenario: opted-out Lead becomes a new Contact
 
-- **WHEN** a user without access to `HasOptedOutOfEmail` converts an opted-out Lead into a new Contact
+- **WHEN** a user converts an opted-out Lead into a new Contact
 - **THEN** the Contact is opted out.

@@ -3,7 +3,7 @@
 See the [implementation plan](../../../docs/superpowers/plans/2026-12-21-plan-80-email-deliverability.md).
 
 - [x] Write the compatibility record and this change.
-- [ ] Add the settings, token and list email tables and the Contact and Lead fields.
+- [x] Add the settings, token and list email tables and the Contact and Lead fields.
 - [ ] Enforce the access level on every send path, at queue time and at delivery.
 - [ ] Read and set the access level through an endpoint.
 - [ ] Add one-time return addresses and tell uncertain send failures apart.
