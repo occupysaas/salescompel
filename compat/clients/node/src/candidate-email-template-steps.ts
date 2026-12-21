@@ -38,11 +38,17 @@ interface Person {
   account: string;
   contact: string;
   email: string;
+  phone: string;
   values: Values;
 }
 
 const TEXT = "email/P79Public/P79Text.email";
-const PHONE = "555-0179";
+/**
+ * A phone per Contact, each with its own exchange: two numbers that share
+ * one already match under the standard Contact matching rule, which with
+ * the shared first name would refuse the next Contact as a duplicate.
+ */
+const phone = (n: number) => `${551 + n}-0179`;
 
 const quoted = (ids: string[]) => ids.map((id) => `'${id}'`).join(", ");
 
@@ -89,9 +95,11 @@ export async function emailTemplateFlows(c: GateContext, o: Options) {
     assert.ok(row.success && row.id, object);
     return row.id;
   };
+  let people = 0;
   /** An Account and a Contact with an address the sink receives. */
   const person = async (label: string, as = conn): Promise<Person> => {
     const name = `${tag} ${label}`;
+    const own = phone(people++);
     const account = await created(as, "Account", { Name: name });
     accounts.push(account);
     const email = `p79-${suffix.toLowerCase()}-${label}@example.com`;
@@ -99,16 +107,16 @@ export async function emailTemplateFlows(c: GateContext, o: Options) {
       FirstName: "Ada",
       LastName: name,
       Email: email,
-      Phone: PHONE,
+      Phone: own,
       AccountId: account,
     });
     contacts.push(contact);
     const values = {
       "Contact.FirstName": "Ada",
-      "Contact.Phone": PHONE,
+      "Contact.Phone": own,
       "Account.Name": name,
     };
-    return { account, contact, email, values };
+    return { account, contact, email, phone: own, values };
   };
   const delivered = async (subject: string) => {
     const found = await waitForSinkMessages(
@@ -389,7 +397,10 @@ export async function emailTemplateFlows(c: GateContext, o: Options) {
     const hidden = { ...own.values, "Contact.Phone": null };
     const blank = await sendText(std.conn, textId, own, hidden);
     assert.ok(blank.mail.data.includes("Phone on file: none"));
-    assert.ok(!blank.mail.data.includes(PHONE), "the hidden phone is not sent");
+    assert.ok(
+      !blank.mail.data.includes(own.phone),
+      "the hidden phone is not sent",
+    );
     await restoreGrant();
     passed("fls");
   }, wipe);
