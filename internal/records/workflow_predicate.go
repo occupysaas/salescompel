@@ -31,11 +31,11 @@ func CheckWorkflowCriterion(o Object, c assignment.Criterion) error {
 	if !ok {
 		return fmt.Errorf("unknown workflow criterion field %q", c.Field)
 	}
-	_, _, err := workflowPredicate(o, "col", f, c, nil, time.Time{}, time.UTC)
+	_, _, err := workflowPredicate("", o, "col", f, c, nil, time.Time{}, time.UTC)
 	return err
 }
 
-func workflowPredicate(o Object, col string, f Field, c assignment.Criterion, args []any, now time.Time, loc *time.Location) (string, []any, error) {
+func workflowPredicate(tenant string, o Object, col string, f Field, c assignment.Criterion, args []any, now time.Time, loc *time.Location) (string, []any, error) {
 	k, op := f.Kind(), c.Operation
 	// A view date belongs to the reading user; the record has no such value.
 	if metadata.IsViewDateField(f.Name) || c.ValueField != "" || k == fieldtype.MultiselectPicklist || !rollupOperationAllowed(f, op) {
@@ -61,6 +61,15 @@ func workflowPredicate(o Object, col string, f Field, c assignment.Criterion, ar
 		col = "coalesce(" + col + ", '')"
 	}
 	blank := op == "notEqual" || op == "notContain" || op == "lessThan" || op == "lessOrEqual"
+	// Approval exports can name a record type by developer name across tenants.
+	if f.Name == "RecordTypeId" && (op == "equals" || op == "notEqual") {
+		n := len(args)
+		pred := fmt.Sprintf("EXISTS (SELECT FROM sc_setup.record_types rt WHERE rt.tenant_id=$%d AND rt.sobject_type=$%d AND rt.id=%s AND (rt.id=$%d OR lower(rt.developer_name)=lower($%d)))", n+1, n+2, col, n+3, n+3)
+		if op == "notEqual" {
+			pred = "NOT " + pred
+		}
+		return pred, append(args, tenant, o.Name, c.Value), nil
+	}
 	var pred string
 	var err error
 	if k == fieldtype.Date || k == fieldtype.DateTime {

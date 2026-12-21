@@ -49,6 +49,9 @@ func approvalProcessXML(boss, top, second string) string {
 // installApproval stores the Account workflow actions and one process file
 // as a deploy does.
 func installApproval(t *testing.T, f readFixture, fullName, xml string, active bool) string {
+	return installApprovalActions(t, f, fullName, xml, active, approvalActionsXML)
+}
+func installApprovalActions(t *testing.T, f readFixture, fullName, xml string, active bool, actions string) string {
 	t.Helper()
 	ctx := t.Context()
 	p, err := approval.Parse(fullName, []byte(xml))
@@ -57,7 +60,7 @@ func installApproval(t *testing.T, f readFixture, fullName, xml string, active b
 	}
 	var id string
 	err = metadata.OwnerTx(ctx, f.s.pool, f.tenant, func(tx pgx.Tx) error {
-		set, e := workflow.Parse(p.Object, []byte(approvalActionsXML))
+		set, e := workflow.Parse(p.Object, []byte(actions))
 		if e != nil {
 			return e
 		}

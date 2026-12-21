@@ -153,6 +153,15 @@ func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	if err = a.db().QueryRow(ctx, "SELECT id FROM "+a.object.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", a.caller.Tenant, a.target).Scan(&a.target); err != nil {
 		return dbError(err)
 	}
+	if a.object.Name == "Contact" && a.t.catalog.PersonAccounts {
+		var person bool
+		if err = a.db().QueryRow(ctx, "SELECT is_person_account FROM public.contacts WHERE tenant_id=$1 AND id=$2", a.caller.Tenant, a.target).Scan(&person); err != nil {
+			return dbError(err)
+		}
+		if person {
+			return invalid("FIELD_INTEGRITY_EXCEPTION", "Submit the person account for approval instead of its person contact.")
+		}
+	}
 	var pending bool
 	if err = a.db().QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=$2 AND status='Pending')`,
 		a.caller.Tenant, a.target).Scan(&pending); err != nil {

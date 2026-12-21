@@ -55,6 +55,10 @@ func (s *saveState) workflowRounds(ctx context.Context, set *workflow.Set, initi
 		if err != nil {
 			return nil, false, err
 		}
+		// Re-evaluated workflow rules and parent updates have no approval privilege.
+		if round == 0 && ctx.Value(approvalPersonTargetKey{}) != nil {
+			ctx = context.WithValue(ctx, approvalPersonTargetKey{}, "")
+		}
 		for _, m := range masters {
 			unit(ctx).writesMaster(m)
 			if _, err := s.systemResave(ctx, m.ref, m.data); err != nil {

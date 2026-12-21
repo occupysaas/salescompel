@@ -366,7 +366,7 @@ restrictions are the exception, and the first item below.
   assigned, email alerts don't run, portal submitters match nobody, and
   delegates, approval emails and `ProcessInstanceNode` are not modelled. A
   process that can't run is stored inactive. Approval history is not migrated
-  (G75-01 to G75-11, [record](compat/plan-75-approval-processes.md#gaps)).
+  (G75-01 to G75-13, [record](compat/plan-75-approval-processes.md#gaps)).
 - **Lead assignment rules, in part:** a rule that assigns to a queue is
   stored inactive and can't be activated (G76-01). An entry's notification
   email (`template`) and `notifyCcRecipients` are stored but no email is
@@ -524,6 +524,9 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   unanimous or first-response approvers (users, a user lookup field or the
   submitter's choice), entry and step criteria, and field updates and tasks as
   actions. Approval locks cover direct edits, deletes and lead conversion.
+  Submit a person account using its Account ID. While locked, even admins
+  cannot edit the pair or convert leads into it. Approval field updates
+  still mirror to its Contact. Undelete restores the pair without approval history.
   Opportunity products can still change a locked opportunity’s amount. Approval
   history is queryable with the record's sharing, a work item is reassigned by
   updating `ActorId`, and the app has Submit, Approve, Reject and Recall, an

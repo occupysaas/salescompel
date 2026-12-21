@@ -70,6 +70,21 @@ func personAccountCreateType(ctx context.Context, db database, p Principal, data
 	return isPersonRecordType(ctx, db, p, typ)
 }
 
+// Only a field update from the approval itself may edit a locked pair.
+// System resaves can bypass the ordinary access stage.
+type approvalPersonTargetKey struct{}
+
+func checkPersonLock(ctx context.Context, db database, tenant, id string) error {
+	var locked bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=$2 AND locked)`, tenant, id).Scan(&locked); err != nil {
+		return dbError(err)
+	}
+	if locked {
+		return errEntityLocked
+	}
+	return nil
+}
+
 func personAccountBefore(ctx context.Context, db database, p Principal, op, id string, data, extra map[string]any) error {
 	if !p.Catalog.PersonAccounts {
 		return nil
@@ -83,6 +98,11 @@ func personAccountBefore(ctx context.Context, db database, p Principal, op, id s
 			return err
 		}
 		person = old["IsPersonAccount"] == true
+		if person && ctx.Value(approvalPersonTargetKey{}) != id {
+			if err = checkPersonLock(ctx, db, p.Tenant, id); err != nil {
+				return err
+			}
+		}
 		if rt, set := data["RecordTypeId"]; set {
 			typ, _ := rt.(string)
 			target, e := isPersonRecordType(ctx, db, p, typ)

@@ -48,6 +48,10 @@ No CLI, plugin or library source was read.
 | D75-16 | Criteria formula errors abort submission or advancement. BackToPrevious skips steps without an approval. | assumed | A failed evaluation cannot authorize approval. A skipped step has no previous actors. |
 | D75-17 | Destructive deploy refuses to remove a field update referenced by a stored process, including by deleting its whole workflow. | assumed | Preserve action references for active and inactive processes. |
 | D75-18 | Record deletion removes approval history and pending work items, including for cascaded records. Undelete does not restore this history. | assumed | Avoid pending requests for missing targets. |
+| D75-19 | Submit the Account ID. Submitting its person Contact returns FIELD_INTEGRITY_EXCEPTION. History follows Account sharing and D75-18. | assumed | The Account owns the pair (D78-06). |
+| D75-20 | Locked person accounts refuse edits, owner transfers and conversion into the pair even for admins and current approvers. Only the approval's own field updates may edit the locked pair. | assumed | Stricter than D75-11 to protect the mirror. |
+| D75-21 | RecordTypeId equality and inequality accept the stored ID or developer name. Person criteria and mirrored user lookups use the enabled catalog. An unavailable PersonEmail criterion leaves the process inactive with approval-criteria-unsupported until redeployed. | assumed | Enablement does not change deployed process state. |
+| D75-22 | Person field actions mirror and regenerate Name. Setting a populated person field on a business account fails with INVALID_FIELD_FOR_INSERT_UPDATE and rolls back the request. | assumed | Same write rules as D78-04. |
 
 ## Gaps
 
@@ -64,3 +68,5 @@ No CLI, plugin or library source was read.
 | G75-09 | The submitter can't name themselves as the approver they choose (`nextApproverIds`). This is a deliberate safeguard, not observed behavior. |
 | G75-10 | Deleting an approval process that has requests is refused (assumed). |
 | G75-11 | OpportunityLineItem changes can affect Amount on a locked Opportunity. [Salesforce Help](https://help.salesforce.com/s/articleView?id=000335960&language=en_US&type=1) explains the calculation but I found no public rule on approval locks for these changes (2026-12-21). |
+| G75-12 | The app's approver and reassign pickers list all active users, without search. The approver picker excludes the current user. |
+| G75-13 | Undelete restores a person account and its Contact without requests or history because deletion removes the approval rows (D75-18). |

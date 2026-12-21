@@ -112,8 +112,13 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	}
 	var personContact string
 	if t.catalog.PersonAccounts {
-		if err = t.db.QueryRow(ctx, "SELECT coalesce(person_contact_id,'') FROM public.accounts WHERE tenant_id=$1 AND id=$2", p.Tenant, result.AccountID).Scan(&personContact); err != nil {
+		if err = t.db.QueryRow(ctx, "SELECT coalesce(person_contact_id,'') FROM public.accounts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, result.AccountID).Scan(&personContact); err != nil {
 			return result, dbError(err)
+		}
+	}
+	if req.AccountID != "" && personContact != "" {
+		if err = checkPersonLock(ctx, t.db, p.Tenant, result.AccountID); err != nil {
+			return result, err
 		}
 	}
 	if req.ContactID != "" {

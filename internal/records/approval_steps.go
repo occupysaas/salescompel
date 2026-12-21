@@ -331,7 +331,11 @@ func (a *approvalRun) actions(ctx context.Context, refs []workflow.ActionRef) er
 	s.workflowEnv = formula.Env{Now: a.now, Zone: zone, User: s.p.User}
 	s.before = s.workflowRow
 	r := workflow.Rule{ID: "approval:" + a.process.ID, Name: a.process.Name, Position: -1, Actions: refs}
-	others, wrote, err := s.workflowRounds(ctx, set, []workflow.Rule{r})
+	actionCtx := ctx
+	if a.object.Name == "Account" && s.p.Catalog.PersonAccounts {
+		actionCtx = context.WithValue(ctx, approvalPersonTargetKey{}, a.target)
+	}
+	others, wrote, err := s.workflowRounds(actionCtx, set, []workflow.Rule{r})
 	if err != nil {
 		return err
 	}
