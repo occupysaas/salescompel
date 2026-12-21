@@ -55,6 +55,10 @@ import {
   plan45Sources,
 } from "./candidate-openapi-inventory-plan45.ts";
 import { plan79Expected } from "./candidate-openapi-inventory-plan79.ts";
+import {
+  plan80Expected,
+  plan80Sources,
+} from "./candidate-openapi-inventory-plan80.ts";
 const expected = [
   ...earlier,
   ...plan30Expected,
@@ -80,6 +84,7 @@ const expected = [
   ...plan71Expected,
   ...plan76Expected,
   ...plan79Expected,
+  ...plan80Expected,
   ...plan73Expected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
@@ -204,24 +209,14 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], "observed");
       continue;
     }
-    if (plan45Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan45Sources[path]);
-      continue;
-    }
-    if (plan32Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan32Sources[path]);
-      continue;
-    }
-    if (plan62Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan62Sources[path]);
-      continue;
-    }
-    if (plan63Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan63Sources[path]);
-      continue;
-    }
-    if (plan64Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan64Sources[path]);
+    const planSource =
+      plan45Sources[path] ??
+      plan32Sources[path] ??
+      plan62Sources[path] ??
+      plan63Sources[path] ??
+      plan64Sources[path];
+    if (planSource) {
+      assert.equal(d.paths[path][method]["x-source"], planSource);
       continue;
     }
     if (path.startsWith("/services/data/v65.0/actions/custom")) {
@@ -235,11 +230,11 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan66Sources[path]);
       continue;
     }
-    if (plan71Sources[path]) {
-      assert.equal(d.paths[path][method]["x-source"], plan71Sources[path]);
-      continue;
-    }
-    const setupSource = plan73Sources[path] ?? plan76Sources[path];
+    const setupSource =
+      plan71Sources[path] ??
+      plan73Sources[path] ??
+      plan76Sources[path] ??
+      plan80Sources[path];
     if (setupSource) {
       assert.equal(d.paths[path][method]["x-source"], setupSource);
       continue;

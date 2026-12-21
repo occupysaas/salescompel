@@ -377,10 +377,10 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - `GET` and `PUT candidate/emailDeliverability`, Modify All Data only, as `serveFlowErrorEmail` does. The body is `{accessLevel}`; `GET` adds `bounceMailbox`, a boolean saying whether the operator set one up, never its address. `PUT` refuses a missing or unknown field and an unknown value with 400.
 - `candidate/email/settings` keeps its shape. `sendEmail` is true only when the user has the permission **and** the level is `all`, so today's app hides Send Email (S3).
 
-- [ ] **Step 1:** Failing tests: a round trip; 403 for a standard user on both methods; 400 for `"open"`, a missing field and an extra field, each leaving the row unchanged; 405 for `POST`; another tenant's level unchanged; `sendEmail` false at `none` and `system`, true at `all`.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/platform ./api -run 'Deliverability|EmailSettings|OpenAPI' -count=1`. Expected: FAIL (404).
-- [ ] **Step 3:** Implement, with the contract entry.
-- [ ] **Step 4:** Tests pass, also `node --import tsx --test test/candidate-openapi*.test.ts`. The checks. Commit `platform: read and set the email access level`.
+- [x] **Step 1:** Failing tests: a round trip; 403 for a standard user on both methods; 400 for `"open"`, a missing field and an extra field, each leaving the row unchanged; 405 for `POST`; another tenant's level unchanged; `sendEmail` false at `none` and `system`, true at `all`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/platform ./api -run 'Deliverability|EmailSettings|OpenAPI' -count=1`. Expected: FAIL (404).
+- [x] **Step 3:** Implement, with the contract entry.
+- [x] **Step 4:** Tests pass, also `node --import tsx --test test/candidate-openapi*.test.ts`. The checks. Commit `platform: read and set the email access level`.
 
 ### Task 5: Return addresses and certain failures
 

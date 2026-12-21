@@ -7,6 +7,7 @@ import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import { validationRuleOperations } from "./candidate-openapi-validation-rules.ts";
 import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
+import { deliverabilityOperations } from "./candidate-openapi-email-deliverability.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
@@ -51,6 +52,7 @@ export const candidateOperations: readonly (readonly [
   ...rollupOperations,
   ...defaultValueOperations,
   ...flowOperations,
+  ...deliverabilityOperations,
   ...assignmentRuleOperations,
   ...workflowRuleOperations,
   ...sessionOperations.map(

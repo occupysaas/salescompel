@@ -1,8 +1,9 @@
 # Plan 80 — Email deliverability and list email: sources and decisions
 
 Status: 2026-12-21, sources read and decisions recorded. Built so far: the
-storage (Task 2) and the access level gate for single email, flow email and
-flow error email (Task 3: D80-01 to D80-05, and of D80-06 only `org set`).
+storage (Task 2), the access level gate for single email, flow email and
+flow error email (Task 3: D80-01 to D80-05) and the ways to change the level
+(D80-06: `org set` in Task 3, the endpoint in Task 4; no Setup page yet).
 This record is Task 1 of
 [Plan 80](../superpowers/plans/2026-12-21-plan-80-email-deliverability.md);
 the plan holds the full design, this record the sources, the marks and the
@@ -173,8 +174,8 @@ G80-11.
 ## Not checked
 
 - Nothing was compared with a Salesforce org. Of the rows above, only
-  D80-01 to D80-05 (without list email), `org set` of D80-06, and the storage
-  of D80-08 and D80-15 are built so far.
+  D80-01 to D80-05 (without list email), D80-06 without its Setup page, and
+  the storage of D80-08 and D80-15 are built so far.
 - The release notes themselves, and everything named in G80-01.
 - The guides were searched for this plan's subjects and not read in full. That
   a guide is silent on something means only that the search found nothing.

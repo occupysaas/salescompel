@@ -801,7 +801,7 @@ paths:
     post:
       operationId: candidateInvokeEmailSimple
       x-source: docs/compat/plan-52-activity-email.md
-      description: "Sends one email per input and returns one result per input, in order (D52-02). 200 when every input succeeds, 400 when any fails; the other inputs still send. A body without an inputs array answers 400 BAD_REQUEST, Invalid Request Body. The sender needs the Send Email permission and the daily single-email allowance applies (D52-17)."
+      description: "Sends one email per input and returns one result per input, in order (D52-02). 200 when every input succeeds, 400 when any fails; the other inputs still send. A body without an inputs array answers 400 BAD_REQUEST, Invalid Request Body. The sender needs the Send Email permission and the daily single-email allowance applies (D52-17). When email is on and the organization's email access level is not all, a valid input fails with NO_MASS_MAIL_PERMISSION, nothing is sent or logged and no allowance is used (D80-05)."
       requestBody:
         required: true
         content:
@@ -841,7 +841,7 @@ paths:
     get:
       operationId: candidateEmailSettings
       x-source: docs/compat/plan-52-activity-email.md
-      description: "Whether outbound email is configured and whether the caller has the Send Email permission. Design choice for the web app; sending still authorizes every request."
+      description: "Whether outbound email is configured, and whether the caller may send it: the caller has the Send Email permission and the organization's email access level is all. Design choice for the web app; sending still authorizes every request."
       responses:
         "200":
           description: Current candidate response
@@ -3398,6 +3398,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CandidateFlowErrorEmail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/emailDeliverability:
+    get:
+      operationId: candidateEmailDeliverabilityGet
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Returns the organization's email access level and whether the operator set up a mailbox for bounces (D80-01, D80-06). none stops all email, system lets only email from SalesCompel itself out, all lets every email out. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateEmailDeliverability'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    put:
+      operationId: candidateEmailDeliverabilityPut
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Sets the email access level and returns the settings. It holds for every email authorized afterwards, queued ones included (D80-04). A missing or unknown value or an extra field returns 400 and changes nothing. Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateEmailDeliverabilityInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateEmailDeliverability'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -14420,6 +14481,25 @@ components:
             type: string
       required:
       - recipients
+      additionalProperties: false
+    CandidateEmailDeliverability:
+      type: object
+      properties:
+        accessLevel:
+          enum: [none, system, all]
+        bounceMailbox:
+          type: boolean
+      required:
+      - accessLevel
+      - bounceMailbox
+      additionalProperties: false
+    CandidateEmailDeliverabilityInput:
+      type: object
+      properties:
+        accessLevel:
+          enum: [none, system, all]
+      required:
+      - accessLevel
       additionalProperties: false
     CandidateWorkflowRule:
       type: object
