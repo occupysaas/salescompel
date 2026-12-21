@@ -46,8 +46,8 @@ account with the same fields and the same related records.
 
 ## Task 1: observation
 
-The trial org doesn't have person accounts, and Salesforce turns them on
-only through support. A scratch org can have them: a Developer Edition org
+The trial org lacks person accounts. Salesforce supports self-service
+enablement in Setup (S6). A scratch org can have them: a Developer Edition org
 can act as a Dev Hub, and the scratch org definition takes the
 `PersonAccounts` feature. Task 1 creates one and records, under
 CLEAN_ROOM.md:
@@ -100,8 +100,8 @@ assumed, and log the gap. Task 1 never blocks the plan.
   currency command. It is one owner transaction and can't be undone, as in
   Salesforce *(call: the brief asked whether SalesCompel should allow
   undoing it; matching Salesforce keeps exports and reloads symmetric)*.
-- It requires Contact sharing to be `ControlledByParent` and refuses with a
-  message that says so, as Salesforce does (to confirm in Task 1).
+- Allow Contact sharing `ControlledByParent` or both Account and Contact
+  `Private` (S6). Refuse other combinations.
 - It adds `sc_catalog.settings.person_accounts`, the person fields on Account,
   `IsPersonAccount` on Account and Contact, `PersonContactId` on Account and
   `IsPersonType` on RecordType. It creates an active Account record type
@@ -131,8 +131,9 @@ On Account when enabled: `IsPersonAccount`, `PersonContactId`, `FirstName`,
 `PersonBirthdate`, `PersonTitle`, `PersonDepartment`, `PersonLeadSource`,
 `PersonHasOptedOutOfEmail`, `PersonDoNotCall` and the `PersonMailing`
 address. The exact list is whatever of these Contact has in SalesCompel,
-checked against Task 1's describe. On a person account `Name` is generated
-from the name parts and is not writable; on a business account the person
+checked against Task 1's field table. Account describe keeps `Name` createable
+and updateable for business records (S1). On a person account `Name` is generated
+from first, middle, last and suffix where present, excluding salutation, and is not writable; on a business account the person
 fields are refused when set.
 
 A custom Contact field `X__c` appears on Account as `X__pc`. Creating,
@@ -176,8 +177,8 @@ refused.
 
 ### Sharing (D78-10)
 
-The person Contact is controlled by its Account through the existing
-`ControlledByParent` rule, which is required to turn person accounts on.
+Use the existing `ControlledByParent` rule when selected. When both objects
+are private, apply their private sharing rules.
 Owner changes on the Account move the Contact's owner in the same write.
 
 ### References to a person (D78-11)
@@ -222,8 +223,8 @@ becomes optional when the setting is on (to confirm in Task 1).
 - A person account's page shows the person fields, its activities, campaign
   history, opportunities and contact roles. The person Contact never has a
   page of its own: links to it open the Account.
-- The Contacts list shows person contacts with an indicator, as Salesforce
-  does (to confirm in Task 1).
+- Show person contacts with an indicator in Contacts list views. Exclude
+  them from Contacts Recently Viewed (S5).
 - All new text is in `locales/messages/` for every catalog.
 
 ### Duplicate rules
@@ -233,8 +234,8 @@ as a gap *(call: out of scope here; the brief doesn't ask for them)*.
 
 ## Testing
 
-- Unit and database tests for enable (idempotent, refused without
-  `ControlledByParent`), field mapping, each write path, refused direct
+- Unit and database tests for enable (idempotent, refused outside the two
+  sharing configurations in D78-01), field mapping, each write path, refused direct
   Contact writes, delete and undelete, lead conversion and load.
 - An upgrade test for the migration (roadmap §1, item 3).
 - Black-box: jsforce and simple-salesforce create, query and update a person
