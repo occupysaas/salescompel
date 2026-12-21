@@ -10,6 +10,7 @@ import (
 
 func init() {
 	h := campaignPersonHook("Contact")
+	h.Before = personContactGuard
 	h.Load = LoadKeep
 	registerHook("Contact", h)
 }

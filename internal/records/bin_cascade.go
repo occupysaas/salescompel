@@ -133,7 +133,7 @@ func collectCampaigns(ctx context.Context, db database, p Principal, sql string,
 }
 
 func init() {
-	registerHook("Account", Hook{Before: accountTree.before, BeforeDelete: accountBeforeDelete, Load: LoadKeep})
+	registerHook("Account", Hook{Before: accountBefore, After: accountAfter, BeforeDelete: accountBeforeDelete, Load: LoadKeep})
 }
 
 // accountBeforeDelete refuses to delete an Account with a closed-won

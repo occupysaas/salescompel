@@ -69,6 +69,11 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 			return dbError(pgx.ErrNoRows)
 		}
 	}
+	if s.object == "Account" && !s.p.Catalog.PersonAccounts {
+		if err = s.checkDisabledPersonType(ctx); err != nil {
+			return err
+		}
+	}
 	if s.data, err = canonicalFields(s.p, s.object, s.data); err != nil {
 		return err
 	}
@@ -82,7 +87,7 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 		defaultCurrency(s.p, s.o, s.data)
 	}
 	if s.mask[StagePrepare] {
-		if err = Validate(s.p, s.object, s.data, s.op == "create"); err != nil {
+		if err = s.validateHookInput(); err != nil {
 			if s.hook.ValidationError != nil {
 				return s.hook.ValidationError(s.data, err)
 			}
@@ -113,6 +118,10 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 		if err := s.hook.Before(ctx, s.db, s.p, s.op, id, s.data, s.extra); err != nil {
 			return err
 		}
+	}
+	// The generated Account name still participates in final required-field validation.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.data["Name"] != nil {
+		s.supplied["Name"] = s.data["Name"]
 	}
 	// Before acquires parent locks before the snapshot locks a child row.
 	if s.op == "update" && s.hook.After != nil {
