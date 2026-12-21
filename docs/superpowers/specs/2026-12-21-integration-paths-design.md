@@ -60,7 +60,7 @@ are #184–#201.
 
 ## Decisions
 
-- **Item 6 (Apex) is not scheduled** (maintainer, 2026-12-21).
+- **Item 6 (Apex) was left out at first** (maintainer, 2026-12-21), then scheduled the same day as Plans 106–123 ([design](2026-12-21-apex-paths-design.md)).
 - **Vote issues close once scheduled**, with a comment linking the plans, as
   for items 1–5.
 - **New labels `track:l`, `track:v`, `track:i`.** *(Call made in drafting.)*

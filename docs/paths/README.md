@@ -2,7 +2,7 @@
 
 Several people work on SalesCompel at once. This page splits the rest of the
 [first-release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
-(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 the sales and cutover Plans 78–85 and the integration Plans 88–105 into items you can claim, so two people never build the same
+(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 the sales and cutover Plans 78–85 the integration Plans 88–105 and the Apex Plans 106–123 into items you can claim, so two people never build the same
 thing or start something before what it needs has merged.
 
 Each item has a one-page brief in this folder and an open GitHub issue labeled
@@ -11,7 +11,9 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 
 ## Free today
 
-Plans 88–105 (roadmap §5 items 7–9: SOAP, Bulk API 1.0 and Data Loader; the event bus, Pub/Sub, Change Data Capture, Streaming and outbound messages; UI API, GraphQL, the Reports API, Chatter and Connect, Named Credentials and External Services) were added on 2026-12-21 by maintainer decision, ahead of the first release, which they never hold up. They form three new tracks, L, V and I. Plans 88, 91, 93, 98, 99, 102, 103 and 104 need nothing open and can start in parallel. Apex (item 6) is not scheduled yet. Voting closed for items 7–9. [Design](../superpowers/specs/2026-12-21-integration-paths-design.md).
+Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).
+
+Plans 88–105 (roadmap §5 items 7–9: SOAP, Bulk API 1.0 and Data Loader; the event bus, Pub/Sub, Change Data Capture, Streaming and outbound messages; UI API, GraphQL, the Reports API, Chatter and Connect, Named Credentials and External Services) were added on 2026-12-21 by maintainer decision, ahead of the first release, which they never hold up. They form three new tracks, L, V and I. Plans 88, 91, 93, 98, 99, 102, 103 and 104 need nothing open and can start in parallel. Voting closed for items 7–9. [Design](../superpowers/specs/2026-12-21-integration-paths-design.md).
 
 Plan 74 (Process Builder, independent in track H) is implemented on branch
 `plan-74-process-builder` and awaits review. Active processes run on saves,
@@ -254,6 +256,7 @@ except for items marked *independent*.
 | L — SOAP and Data Loader | Plan 88 SOAP login, describe and queries → Plan 89 SOAP writes → Plan 92 Data Loader; Plans 90 Enterprise WSDL and 91 Bulk API 1.0 (independent) | SOAP endpoints, `/services/async`, `compat/clients/` |
 | V — Events | Plan 93 Event bus and platform events; then Plans 94 Pub/Sub API, 95 Change Data Capture, 96 Streaming API, 97 Event-triggered automation and 98 Outbound messages (independent) | `internal/events`, the write path's outbox, delivery protocols |
 | I — Integration surfaces (each item independent) | Plan 99 UI API records; Plan 100 UI API lists; Plan 101 GraphQL; Plan 102 Reports API; Plan 103 Chatter and Connect; Plan 104 Named Credentials and callouts; Plan 105 External Services | varies; see each brief |
+| X — Apex | Plan 106 Parser and architecture → Plan 108 Type checking → Plan 109 Execution core → Plan 110 SOQL, SOSL and DML → Plan 111 Triggers; Plans 107 and 112–123 (independent) | `internal/apex`, the save pipeline, Tooling API |
 | O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
 | Plan | Track | Needs | Brief | Issue |
@@ -334,12 +337,30 @@ except for items marked *independent*.
 | 103 Chatter feeds and Connect REST | I (independent) | — | [brief](plan-103-chatter-connect.md) | [#199](https://github.com/occupysaas/salescompel/issues/199) |
 | 104 Named and External Credentials and HTTP callouts | I (independent) | — | [brief](plan-104-named-credentials-callouts.md) | [#200](https://github.com/occupysaas/salescompel/issues/200) |
 | 105 External Services | I (independent) | 104 | [brief](plan-105-external-services.md) | [#201](https://github.com/occupysaas/salescompel/issues/201) |
+| 106 Apex parser and runtime architecture | X | — | [brief](plan-106-apex-parser.md) | [#202](https://github.com/occupysaas/salescompel/issues/202) |
+| 107 Apex classes and triggers: storage and deploy | X (independent) | 106 | [brief](plan-107-apex-storage-deploy.md) | [#203](https://github.com/occupysaas/salescompel/issues/203) |
+| 108 Apex type checking and symbol resolution | X | 106 | [brief](plan-108-apex-type-checker.md) | [#204](https://github.com/occupysaas/salescompel/issues/204) |
+| 109 Apex execution core | X | 108 | [brief](plan-109-apex-interpreter.md) | [#205](https://github.com/occupysaas/salescompel/issues/205) |
+| 110 SOQL, SOSL and DML in Apex | X | 109 | [brief](plan-110-apex-database.md) | [#206](https://github.com/occupysaas/salescompel/issues/206) |
+| 111 Apex triggers in the order of execution | X | 110 | [brief](plan-111-apex-triggers.md) | [#207](https://github.com/occupysaas/salescompel/issues/207) |
+| 112 Apex standard library: core classes | X (independent) | 109 | [brief](plan-112-apex-system-library.md) | [#208](https://github.com/occupysaas/salescompel/issues/208) |
+| 113 Dynamic Apex, Schema and JSON | X (independent) | 110 | [brief](plan-113-apex-dynamic-json.md) | [#209](https://github.com/occupysaas/salescompel/issues/209) |
+| 114 Apex tests and code coverage | X (independent) | 110 | [brief](plan-114-apex-tests.md) | [#210](https://github.com/occupysaas/salescompel/issues/210) |
+| 115 Anonymous Apex and debug logs | X (independent) | 110 | [brief](plan-115-apex-anonymous-logs.md) | [#211](https://github.com/occupysaas/salescompel/issues/211) |
+| 116 Asynchronous Apex | X (independent) | 110 | [brief](plan-116-apex-async.md) | [#212](https://github.com/occupysaas/salescompel/issues/212) |
+| 117 Apex REST and SOAP web services | X (independent) | 110 | [brief](plan-117-apex-web-services.md) | [#213](https://github.com/occupysaas/salescompel/issues/213) |
+| 118 Invocable Apex and Apex actions | X (independent) | 110 | [brief](plan-118-apex-invocable.md) | [#214](https://github.com/occupysaas/salescompel/issues/214) |
+| 119 Apex callouts | X (independent) | 110, 104 | [brief](plan-119-apex-callouts.md) | [#215](https://github.com/occupysaas/salescompel/issues/215) |
+| 120 Email from Apex | X (independent) | 110 | [brief](plan-120-apex-email.md) | [#216](https://github.com/occupysaas/salescompel/issues/216) |
+| 121 Platform events in Apex | X (independent) | 111, 93 | [brief](plan-121-apex-platform-events.md) | [#217](https://github.com/occupysaas/salescompel/issues/217) |
+| 122 Apex resource limits and isolation | X (independent) | 109 | [brief](plan-122-apex-isolation.md) | [#218](https://github.com/occupysaas/salescompel/issues/218) |
+| 123 Open-source Apex as acceptance workloads | X (independent) | 114 | [brief](plan-123-apex-acceptance-workloads.md) | [#219](https://github.com/occupysaas/salescompel/issues/219) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
-Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12, and Plans 78–85 are items 4 and 5, scheduled on 2026-12-15, and Plans 88–105 are items 7–9, scheduled on 2026-12-21. Like the optional plans, they never hold up the first release. Apex (item 6) and items 10 onward come after it.
+Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12, and Plans 78–85 are items 4 and 5, scheduled on 2026-12-15, Plans 88–105 are items 7–9 and Plans 106–123 are item 6 (Apex), all scheduled on 2026-12-21. Like the optional plans, they never hold up the first release. Items 10 onward come after it.
 
 ## Claiming
 
@@ -377,7 +398,7 @@ An item is **free** when all of these hold:
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
 Independent items (Plans 31, 51 and 56, every track C, H, I and O item, Plans
-61, 62, 63, 66, 71, 86 and 87, Plans 90 and 91, Plans 94–98, and Plan 47) ignore the track
+61, 62, 63, 66, 71, 86 and 87, Plans 90 and 91, Plans 94–98, Plans 107 and 112–123, and Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 
