@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"salescompel/internal/mail"
 	"strings"
 	"testing"
 	"time"
@@ -150,12 +151,30 @@ func TestServeBadSMTPURLFails(t *testing.T) {
 	}
 }
 
-// Until the bounce mailbox is read, its settings stop the start.
-func TestServeRefusesBounceSettings(t *testing.T) {
-	for _, name := range []string{"SALESCOMPEL_BOUNCE_ADDRESS", "SALESCOMPEL_BOUNCE_MAILBOX_URL", "SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD"} {
-		_, _, err := emailFromEnv(func(k string) string { return map[string]string{name: "hunter2"}[k] })
-		if err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "hunter2") {
-			t.Errorf("%s: %v", name, err)
-		}
+// The settings stop the start unless email is on.
+func TestServeBounceConfig(t *testing.T) {
+	env := map[string]string{
+		"SALESCOMPEL_BOUNCE_ADDRESS": "bounces@example.com", "SALESCOMPEL_BOUNCE_MAILBOX_URL": "pop3s://box@mail.example.com", "SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD": "hunter2",
+	}
+	getenv := func(k string) string { return env[k] }
+	base, mailbox, err := bouncesFromEnv(getenv, mail.Disabled{})
+	if err == nil || base.Set() || mailbox != nil || !strings.Contains(err.Error(), "SALESCOMPEL_SMTP_URL") {
+		t.Fatalf("email off: %v", err)
+	}
+	env["SALESCOMPEL_SMTP_URL"] = "smtp://mail.example.com"
+	sender, _, err := emailFromEnv(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if base, mailbox, err = bouncesFromEnv(getenv, sender); err != nil || !base.Set() || mailbox == nil {
+		t.Fatalf("email on: %v", err)
+	}
+	if base, mailbox, err = bouncesFromEnv(func(string) string { return "" }, mail.Disabled{}); err != nil || base.Set() || mailbox != nil {
+		t.Fatalf("no settings: %v", err)
+	}
+	t.Setenv("SALESCOMPEL_BOUNCE_ADDRESS", "hunter2 at example")
+	t.Setenv("SALESCOMPEL_BOUNCE_MAILBOX_URL", "pop3://x@y.invalid")
+	if err = serve(nil, []string{"--assets="}, io.Discard); err == nil || !strings.Contains(err.Error(), "SALESCOMPEL_BOUNCE_ADDRESS") || strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("error: %v", err)
 	}
 }

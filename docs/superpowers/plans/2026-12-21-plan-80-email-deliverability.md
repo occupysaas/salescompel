@@ -473,13 +473,19 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - Modify: `internal/mail/config.go`, `cmd/salescompel/serve.go` (start the poller; the pool channel's size of 3 at `:198` grows with it)
 
 **Behaviour:** D80-08's settings and D80-13.
-- Commands: `USER`, `PASS`, `STLS`, `STAT`, `UIDL`, `LIST`, `TOP`, `RETR`, `DELE`, `QUIT`.
+- Commands: `USER`, `PASS`, `STLS`, `STAT`, `UIDL`, `TOP`, `RETR`, `DELE`, `QUIT`.
 - One process polls at a time through a database advisory lock; the others skip the round. A mailbox locked by someone else is a skipped round, not an error.
 - UIDs of foreign mail and of messages put aside are remembered in memory, with the time first seen, the failures and the next look, and forgotten when the mailbox no longer lists them. After a restart they are read again, foreign mail headers only. The three budgets are fields. A server without `TOP` gets `RETR`, cut at 256 KiB, which counts as a full read.
 - A tokened message is deleted on every final result of D80-13, and when its token is still unknown at the second look. Expired tokens are deleted hourly.
 - The poller starts only with bounce settings **and** SMTP on; settings without SMTP stop the start with a clear message. A panic in one message is caught and logged by type; that message is put aside, and the round goes on.
 
-- [ ] **Step 1:** Failing tests:
+- Changed while building: the settings are read in `internal/mail/bounce/config.go`, which knows both the address and the mailbox. No `LIST` and no `CAPA`: `STLS` is sent and must be accepted before `USER`, and a refused `TOP` means a server without it. A message is read with `TOP n 4000`, so its end doesn't have to be read. `STAT` and `UIDL` must agree.
+- A message whose reading ends the session counts as failed as well, so it blocks three rounds at most. A database error is logged by its SQLSTATE only.
+- Also changed: a settled message is remembered until the mailbox stops listing it, because only `QUIT` deletes. A later round checks its header and repeats `DELE`, 200 per round, after all other work. A round takes no more messages once half of its 15 minutes or of its 256 MiB is used, so it reaches `QUIT`. The header is checked in every session before anything is deleted, and another return address under a known UID is a new message, because a server may reuse the UID of a deleted one. Storing a report may take a minute; then it counts as failed.
+- Only CRLF ends a line. A bare LF and a dot inside a message must not end it, or its text would answer the next commands.
+- `bulk` ignores the bounce settings: it sends no tracked mail.
+
+- [x] **Step 1:** Failing tests:
   - `TestPOP3NeedsTLS`: without `STLS` on offer no `USER` is sent. `TestPOP3Bounds`: an endless line, a `STAT` that lies and a server that stops answering give an error (deadline injected).
   - `TestPollAppliesAndDeletes`: a sent message, a report built from the sink's `MAIL FROM`, one round: the Contact is marked and the mailbox is empty.
   - `TestPollKeepsForeignMail`: 2 rounds, the message is still there and was fetched once.
@@ -492,8 +498,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
   - `TestPollForeignCount`: 3 foreign messages, rounds over 2 hours: the count is logged at most once an hour, without addresses or subjects. Past the 100,000 limit (injected as 5) the round stops and says so.
   - `TestPollBackoff`: failures give waits of 1, 2, 4, 8, 15 and 15 minutes on the injected clock.
   - `TestBounceConfig…`: each half alone, a bad URL, a missing password; `TestBounceConfigErrorsHideValues`; `TestBounceLogsHoldNoSecrets`.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/platform ./cmd/salescompel -run 'POP3|Poll|BounceConfig|BounceLogs' -count=1`. Expected: FAIL. **Step 3:** Implement and remove Task 5's refusal.
-- [ ] **Step 4:** Tests pass; the checks. Commit `mail: poll a mailbox for bounces`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/mail/... ./internal/platform ./cmd/salescompel -run 'POP3|Poll|BounceConfig|BounceLogs' -count=1`. Expected: FAIL. **Step 3:** Implement and remove Task 5's refusal.
+- [x] **Step 4:** Tests pass; the checks. Commit `mail: poll a mailbox for bounces`.
 
 ### Task 9: The daily list email limit
 

@@ -4,8 +4,9 @@ Status: 2026-12-21, sources read and decisions recorded. Built so far: the
 storage (Task 2), the access level gate for single email, flow email and
 flow error email (Task 3: D80-01 to D80-05) and the ways to change the level
 (D80-06: `org set` in Task 3, the endpoint in Task 4; no Setup page yet).
-One-time return addresses exist (Task 5: D80-08, D80-09), but `serve` refuses
-the bounce settings until the mailbox is read, so no tracked mail leaves yet.
+Bounces work (Tasks 5 to 8: D80-07 to D80-11, D80-13, D80-14): with the bounce
+settings `serve` sends tracked mail with one-time return addresses, polls the
+mailbox and marks emails, Contacts and Leads. The app doesn't warn yet.
 This record is Task 1 of
 [Plan 80](../superpowers/plans/2026-12-21-plan-80-email-deliverability.md);
 the plan holds the full design, this record the sources, the marks and the

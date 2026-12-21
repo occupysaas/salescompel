@@ -81,11 +81,7 @@ func (k *BounceKeys) tenant(ctx context.Context, key string) (string, error) {
 func (k *BounceKeys) load(ctx context.Context) error {
 	found := map[string]string{}
 	err := pgx.BeginTxFunc(ctx, k.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, "SELECT id FROM public.tenants")
-		if err != nil {
-			return err
-		}
-		tenants, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		tenants, err := bounceTenants(ctx, tx)
 		if err != nil {
 			return err
 		}

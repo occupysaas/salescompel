@@ -81,7 +81,7 @@ func Start(t testing.TB, opts ...Option) *Sink {
 		o(s)
 	}
 	if s.useTLS || s.implicitTLS {
-		s.cert, s.pool = testCert(t)
+		s.cert, s.pool = Cert(t)
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -152,7 +152,8 @@ func (s *Sink) auth(line string) bool {
 	return s.authUser != "" && user == s.authUser && pass == s.authPass
 }
 
-func testCert(t testing.TB) (tls.Certificate, *x509.CertPool) {
+// Cert is a certificate for 127.0.0.1 and the pool that trusts it.
+func Cert(t testing.TB) (tls.Certificate, *x509.CertPool) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
