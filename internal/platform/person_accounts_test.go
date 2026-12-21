@@ -2,9 +2,12 @@ package platform
 
 import (
 	"fmt"
+	"github.com/jackc/pgx/v5"
 	"net/url"
 	"salescompel/internal/listviews"
+	"salescompel/internal/metadata"
 	"salescompel/internal/reports"
+	"salescompel/internal/search"
 	"testing"
 )
 
@@ -33,6 +36,7 @@ func personRow(t *testing.T, f writeFixture, q string) map[string]any {
 	return rows[0].(map[string]any)
 }
 func personSeed(t *testing.T, f writeFixture, rt string) string {
+	t.Helper()
 	return f.created("Account", fmt.Sprintf(`{"RecordTypeId":"%s","LastName":"Zelderson","PersonEmail":"zelda@example.org","PersonMobilePhone":"4155550187"}`, rt))
 }
 func TestPersonAccountReads(t *testing.T) {
@@ -72,10 +76,49 @@ func TestPersonAccountReads(t *testing.T) {
 	if e != nil || len(r.Rows) != 1 || r.Rows[0][0] != id || r.Rows[0][1] != a["PersonEmail"] {
 		t.Error(e, r)
 	}
+	checkPersonSearch(t, f, id)
+}
+func checkPersonSearch(t *testing.T, f writeFixture, id string) {
+	t.Helper()
 	for _, term := range []string{"zelda@example.org", "Zelderson", "4155550187"} {
 		rows := searchRows(t, f.readFixture, "search?q="+url.QueryEscape("FIND {"+term+"} RETURNING Account(Id), Contact(Id)"))
 		if len(rows) != 1 || rows[0].(map[string]any)["Id"] != id {
 			t.Errorf("SOSL %s got %v want only %s", term, rows, id)
 		}
+	}
+}
+
+func TestPersonAccountSearchRebuild(t *testing.T) {
+	f, rt := personPlatform(t)
+	id := personSeed(t, f, rt)
+	ctx := t.Context()
+	for _, stage := range []string{"Backfill", "IndexField"} {
+		t.Run(stage, func(t *testing.T) {
+			err := metadata.OwnerTx(ctx, f.s.pool, f.tenant, func(tx pgx.Tx) error {
+				snap, err := metadata.Load(ctx, tx, f.tenant)
+				if err != nil {
+					return err
+				}
+				if stage == "Backfill" {
+					if _, err := tx.Exec(ctx, "DELETE FROM sc_search.backfill WHERE tenant_id=$1", f.tenant); err != nil {
+						return err
+					}
+					return search.Backfill(ctx, tx, f.tenant, snap)
+				}
+				contact, err := snap.Object("Contact")
+				if err != nil {
+					return err
+				}
+				email, err := snap.Field("Contact", "Email")
+				if err != nil {
+					return err
+				}
+				return search.IndexField(ctx, tx, f.tenant, contact, email)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkPersonSearch(t, f, id)
+		})
 	}
 }

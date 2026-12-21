@@ -2,7 +2,6 @@ package platform
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -34,7 +33,9 @@ func personAutomation(t *testing.T, f writeFixture, path string) {
 	t.Helper()
 	switch path {
 	case "Flow":
-		nodes := strings.NewReplacer("MarkAccount", "Step", "$Record.AccountId", "$Record.Id", "Description", "PersonTitle").Replace(markAccount)
+		const nodes = `<recordUpdates><name>Step</name><object>Account</object>
+ <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.Id</elementReference></value></filters>
+ <inputAssignments><field>PersonTitle</field><value><stringValue>followed up</stringValue></value></inputAssignments></recordUpdates>`
 		installAfterSaveFlow(t, f.readFixture, "Account", nodes)
 	case "Workflow":
 		set, err := workflow.Parse("Account", []byte(`<Workflow>
@@ -71,14 +72,18 @@ func TestPersonAccountEveryWritePath(t *testing.T) {
 			f, rt := personPlatform(t)
 			personAutomation(t, f, path)
 			var id, cid string
-			for _, email := range []string{"first@example.org", "next@example.org"} {
-				got := personWrite(t, f, path, rt, id, email)
+			for _, input := range []struct{ email, mobile string }{{"first@example.org", "4155550101"}, {"next@example.org", "4155550102"}} {
+				email, mobile := input.email, input.mobile
+				got := personWrite(t, f, path, rt, id, email, mobile)
 				if id != "" && got != id {
 					t.Fatalf("updated %s instead of %s", got, id)
 				}
 				id = got
-				a := personRow(t, f, "SELECT PersonContactId,PersonEmail,PersonTitle,LastName FROM Account WHERE Id='"+id+"'")
-				c := personRow(t, f, "SELECT Id,Email,Title,LastName FROM Contact WHERE AccountId='"+id+"'")
+				a := personRow(t, f, "SELECT PersonContactId,PersonEmail,PersonMobilePhone,PersonTitle,LastName FROM Account WHERE Id='"+id+"'")
+				c := personRow(t, f, "SELECT Id,Email,MobilePhone,Title,LastName FROM Contact WHERE AccountId='"+id+"'")
+				if a["PersonMobilePhone"] != mobile || c["MobilePhone"] != mobile {
+					t.Fatal(a, c)
+				}
 				if a["PersonEmail"] != email || c["Email"] != email || a["PersonContactId"] != c["Id"] || cid != "" && cid != c["Id"] || a["LastName"] != "Person" || c["LastName"] != a["LastName"] || a["PersonTitle"] != c["Title"] {
 					t.Fatal(a, c)
 				}
@@ -91,10 +96,10 @@ func TestPersonAccountEveryWritePath(t *testing.T) {
 	}
 }
 
-func personWrite(t *testing.T, f writeFixture, path, rt, id, email string) string {
+func personWrite(t *testing.T, f writeFixture, path, rt, id, email, mobile string) string {
 	t.Helper()
 	method, url, expected := "POST", "sobjects/Account", 201
-	fields := `"PersonEmail":"` + email + `"`
+	fields := `"PersonEmail":"` + email + `","PersonMobilePhone":"` + mobile + `"`
 	if id == "" {
 		fields += `,"RecordTypeId":"` + rt + `","LastName":"Person"`
 	} else {
@@ -140,6 +145,8 @@ func personWrite(t *testing.T, f writeFixture, path, rt, id, email string) strin
 			}
 			return v["results"].([]any)[0].(map[string]any)["id"].(string)
 		}
+		request(method, url, "{"+fields+"}", expected)
+		return id
 	case "BulkInsert", "BulkUpsert":
 		p := bulkAs(t, f, f.user)
 		spec := bulk.JobSpec{Object: "Account", Operation: "insert"}
@@ -153,6 +160,8 @@ func personWrite(t *testing.T, f writeFixture, path, rt, id, email string) strin
 			spec.Operation, spec.ExternalIDField = "upsert", "Compat_Key__c"
 			header, row = "Compat_Key__c,RecordTypeId,LastName,PersonEmail", "person,"+rt+",Person,"+email
 		}
+		header += ",PersonMobilePhone"
+		row += "," + mobile
 		j := bulkRun(t, f, p, spec, header+"\n"+row+"\n")
 		if j.State != bulk.StateJobComplete || j.RecordsFailed != 0 || j.RecordsProcessed != 1 {
 			t.Fatal(j, bulkFile(t, f, p, j.ID, bulk.ResultFailed))
