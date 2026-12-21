@@ -87,7 +87,7 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 		defaultCurrency(s.p, s.o, s.data)
 	}
 	if s.mask[StagePrepare] {
-		if err = s.validateHookInput(); err != nil {
+		if err = s.validateHookInput(ctx); err != nil {
 			if s.hook.ValidationError != nil {
 				return s.hook.ValidationError(s.data, err)
 			}
@@ -159,6 +159,31 @@ func (s *saveState) createDefaults(ctx context.Context) error {
 		}
 	}
 	s.hidden = defaultsFor(s.p, s.o, s.data, given)
+	// A mirrored checkbox defaults to false. On business Accounts omit
+	// implicit person defaults, leaving explicit values for the hook to refuse.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts {
+		var defaults []string
+		for _, f := range metadata.PersonFieldMap(*s.p.Catalog) {
+			if _, sent := given[f.Account]; sent {
+				continue
+			}
+			_, visible := s.data[f.Account]
+			_, hidden := s.hidden[f.Account]
+			if visible || hidden {
+				defaults = append(defaults, f.Account)
+			}
+		}
+		if len(defaults) > 0 {
+			person, err := personAccountCreateType(ctx, s.db, s.p, s.data)
+			if err != nil || person {
+				return err
+			}
+			for _, name := range defaults {
+				delete(s.data, name)
+				delete(s.hidden, name)
+			}
+		}
+	}
 	return nil
 }
 

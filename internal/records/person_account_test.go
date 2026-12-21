@@ -1,8 +1,8 @@
 package records
 
 import (
+	"context"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"testing"
@@ -19,13 +19,11 @@ func personFixture(t *testing.T, sharing string) (*binDB, map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.customObjects(nil, []metadata.FieldInput{{Object: "Contact", Name: "Tier__c", Label: "Tier", Type: "Text", Length: 40}, {Object: "Account", Name: "Ext__c", Label: "Ext", Type: "Text", Length: 40, ExternalID: true}})
-	if err = metadata.OwnerTx(b.ctx, b.pool, b.p.Tenant, func(tx pgx.Tx) error {
-		_, e := metadata.AddRecordTypeFieldTx(b.ctx, tx, b.p.Tenant, "Account")
-		return e
-	}); err != nil {
-		t.Fatal(err)
-	}
+	b.customObjects(nil, []metadata.FieldInput{
+		{Object: "Contact", Name: "Flag__c", Label: "Flag", Type: "Checkbox"},
+		{Object: "Contact", Name: "Tier__c", Label: "Tier", Type: "Text", Length: 40},
+		{Object: "Account", Name: "Ext__c", Label: "Ext", Type: "Text", Length: 40, ExternalID: true},
+	})
 	if err = metadata.EnablePersonAccounts(b.ctx, b.pool, b.p.Tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +61,12 @@ func TestPersonAccountUpdateMirrors(t *testing.T) {
 	if b.count("select count(*) from contacts where tenant_id=$1 and account_id=$2 and email='new@example.org' and "+f.Column+"='gold' and last_name='Jones'", id) != 1 || b.text("select name from accounts where tenant_id=$1 and id=$2", id) != "Ada Jones" {
 		t.Fatal("update")
 	}
+	b.update("Account", id, map[string]any{"Flag__pc": true, "PersonEmail": nil})
+	flag, _ := b.p.Catalog.Field("Contact", "Flag__c")
+	if b.count("select count(*) from contacts where tenant_id=$1 and account_id=$2 and email is null and "+flag.Column, id) != 1 {
+		t.Fatal("expected checked flag and cleared email on Contact")
+	}
+
 }
 func TestPersonAccountNoOp(t *testing.T) {
 	b, d := personFixture(t, "")
@@ -120,14 +124,64 @@ func TestPersonAccountUpsertCreatesOneContact(t *testing.T) {
 		t.Fatal(next, newRow, e)
 	}
 }
+func TestBusinessAccountMissingNameBeforeFlows(t *testing.T) {
+	b, _ := personFixture(t, "")
+	t.Cleanup(resetSlotsForTest)
+	RegisterSlot(StageBeforeSaveFlows, "Account", func(context.Context, *Automation, SlotRow) error {
+		return errors.New("unexpected before flow")
+	})
+	personRefusal(b, "Account", "", map[string]any{"LastName": "Smith"}, "REQUIRED_FIELD_MISSING", "Required value is missing")
+}
+
 func TestPersonAccountRollbackLeavesNoContact(t *testing.T) {
-	b, d := personFixture(t, "")
-	b.installRule("Account", "Block", "ISNEW()", true, false)
-	ruleFailure(t, b.attempt(func(db database) error { _, e := create(b.ctx, db, b.p, "Account", d); return e }))
-	if b.count("select count(*) from contacts where tenant_id=$1") != 0 {
-		t.Fatal("orphan")
+	for _, tc := range []struct {
+		name string
+		size int
+	}{{"single", 1}, {"all-or-none", 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, d := personFixture(t, "")
+			stop := errors.New("reject last Account")
+			var ids []string
+			t.Cleanup(resetSlotsForTest)
+			RegisterSlot(StageAfterTriggers, "Account", func(_ context.Context, _ *Automation, row SlotRow) error {
+				ids = append(ids, row.ID())
+				if len(ids) == tc.size {
+					return stop
+				}
+				return nil
+			})
+			b.do(func(db database) {
+				ctx := BeginUnit(b.ctx)
+				// One savepoint covers every row of the all-or-none request.
+				if _, err := db.Exec(ctx, "SAVEPOINT request"); err != nil {
+					t.Fatal(err)
+				}
+				for i := 1; i <= tc.size; i++ {
+					_, err := create(ctx, db, b.p, "Account", d)
+					if i < tc.size && err != nil || i == tc.size && !errors.Is(err, stop) {
+						t.Fatalf("row %d: %v", i, err)
+					}
+				}
+				var pairs int
+				if err := db.QueryRow(ctx, `select count(*) from accounts a join contacts c using(tenant_id)
+		where a.tenant_id=$1 and a.id=any($2) and c.account_id=a.id and c.id=a.person_contact_id
+		and a.is_person_account and c.is_person_account`, b.p.Tenant, ids).Scan(&pairs); err != nil || pairs != tc.size {
+					t.Fatalf("before rollback got %d pairs, want %d: %v", pairs, tc.size, err)
+				}
+				if _, err := db.Exec(ctx, "ROLLBACK TO SAVEPOINT request"); err != nil {
+					t.Fatal(err)
+				}
+			})
+			if n := b.count("select count(*) from contacts where tenant_id=$1"); n != 0 {
+				t.Errorf("orphan Contacts: %d", n)
+			}
+			if n := b.count("select count(*) from accounts where tenant_id=$1 and is_person_account"); n != 0 {
+				t.Errorf("%d person Accounts survived", n)
+			}
+		})
 	}
 }
+
 func TestPersonAccountOwnerTransfer(t *testing.T) {
 	for _, mode := range []string{metadata.AccessControlledByParent, metadata.AccessNone} {
 		t.Run(mode, func(t *testing.T) {

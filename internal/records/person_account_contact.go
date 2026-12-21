@@ -22,6 +22,7 @@ func personContactGuard(ctx context.Context, db database, p Principal, op, id st
 		}
 		return nil
 	}
+	// Resaves can skip StagePrepare and its early direct-write check.
 	if data["IsPersonAccount"] == true {
 		return directPersonContactError()
 	}
