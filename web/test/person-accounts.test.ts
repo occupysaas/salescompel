@@ -30,9 +30,9 @@ test('PersonAccount form replaces Name with described person fields', () => {
 });
 
 
-test('Account picker isolates person and business writes and expands mailing address parts', async t => {
+test('Business save keeps PersonaScore and the Account picker isolates person and business writes and expands mailing address parts', async t => {
   const writes: unknown[] = [];
-  const fields = ['Name', 'LastName', 'PersonMailingAddress', 'PersonMailingCity', 'Industry'].map(name => ({
+  const fields = ['Name', 'LastName', 'PersonMailingAddress', 'PersonMailingCity', 'Industry', 'PersonaScore'].map(name => ({
     name, type: 'string', createable: true, compoundFieldName: name === 'PersonMailingCity' ? 'PersonMailingAddress' : null,
   }));
   const recordTypeInfos = ['Business_Account', 'PersonAccount'].map(developerName =>
@@ -54,13 +54,13 @@ test('Account picker isolates person and business writes and expands mailing add
   t.after(signOut);
   for (const type of recordTypeInfos) {
     const state = new FormState();
-    await state.open('Account', '', '', { Name: 'Business', LastName: 'Person', PersonMailingCity: 'Paris', Industry: 'Tech' });
+    await state.open('Account', '', '', { Name: 'Business', LastName: 'Person', PersonMailingCity: 'Paris', Industry: 'Tech', PersonaScore: '42' });
     assert.ok(state.needsRecordType);
     state.recordTypeId = type.recordTypeId;
     assert.equal(await state.save(), 'new');
   }
   assert.deepEqual(writes, [
-    { RecordTypeId: 'Business_Account', Name: 'Business', Industry: 'Tech' },
+    { RecordTypeId: 'Business_Account', Name: 'Business', Industry: 'Tech', PersonaScore: '42' },
     { RecordTypeId: 'PersonAccount', LastName: 'Person', PersonMailingCity: 'Paris' },
   ]);
 });
@@ -79,4 +79,35 @@ test('email picker reads the person indicator and retains the Contact id', async
   await bootstrap();
   t.after(signOut);
   assert.deepEqual(await contactRecipients(), [contact]);
+});
+
+test('only a person Account offers the email contact picker', async () => {
+  const { showContactPicker } = await import('../src/records/email-state.ts');
+  assert.ok(showContactPicker('Account', '003'));
+  for (const object of ['Account', 'Contact', 'Lead', 'Opportunity'])
+    assert.equal(showContactPicker(object, undefined), false);
+  assert.equal(showContactPicker('Opportunity', '003'), false);
+});
+
+test('Contact list adds missing outer fields without changing a nested SELECT', async () => {
+  const { contactQuery } = await import('../src/records/list-state.ts');
+  const nested = "(SELECT AccountId, IsPersonAccount FROM Children WHERE Name = 'x) FROM y')";
+  const fields = ['IsPersonAccount', 'AccountId'].map(name => ({ name }));
+  const query = 'SELECT Name, ' + nested + ', AccountId FROM Contact';
+  const expected = query.replace('AccountId FROM Contact', 'AccountId,IsPersonAccount FROM Contact');
+  assert.equal(contactQuery(query, fields), expected);
+  assert.equal(contactQuery(expected, fields), expected);
+  assert.equal(contactQuery(query, []), query);
+});
+
+test('person indicators use localized text alone inside native options', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = (name: string) => readFileSync(new URL('../src/records/' + name + '.vue', import.meta.url), 'utf8');
+  for (const name of ['FieldInput', 'PolyLookupInput', 'EmailDialog']) {
+    assert.match(source(name), /<option\b[^>]*>[^<]*<PersonIndicator\b[^>]*text-only/);
+    assert.doesNotMatch(source(name), /👤/);
+  }
+  assert.match(source('ObjectListView'), /<PersonIndicator\b/);
+  assert.match(source('PersonIndicator'), /v-if="textOnly".*t\('record.personAccount'\)/);
+  assert.match(source('PersonIndicator'), /role="img".*:aria-label="t\('record.personAccount'\)"/);
 });

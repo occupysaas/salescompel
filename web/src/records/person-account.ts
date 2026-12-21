@@ -4,9 +4,13 @@ import type { ViewSection } from './layout.ts';
 const preferred = ['Salutation', 'FirstName', 'LastName', 'PersonEmail', 'PersonMobilePhone',
   'PersonBirthdate', 'PersonTitle', 'PersonDepartment', 'PersonMailingAddress'];
 const shared = ['OwnerId', 'Phone', 'Description'];
+const mailingParts = ['PersonMailingStreet', 'PersonMailingCity', 'PersonMailingState',
+  'PersonMailingPostalCode', 'PersonMailingCountry'];
+const standard = new Set([...preferred, ...mailingParts, 'PersonHomePhone', 'PersonOtherPhone',
+  'PersonLeadSource', 'PersonHasOptedOutOfEmail', 'PersonDoNotCall']);
+
 export function personField(name: string) {
-  return preferred.includes(name) || name.endsWith('__pc') ||
-    (name.startsWith('Person') && name !== 'PersonContactId' && !name.endsWith('__c'));
+  return standard.has(name) || name.endsWith('__pc');
 }
 
 export function accountSections(base: ViewSection[], fields: Field[], person: boolean, edit = false): ViewSection[] {
@@ -16,8 +20,7 @@ export function accountSections(base: ViewSection[], fields: Field[], person: bo
   })).filter(i => i.fields.length)).filter(row => row.length) })).filter(s => s.rows.length);
 
   const names = fields.map(f => f.name);
-  const parts = fields.filter(f => f.compoundFieldName === 'PersonMailingAddress' ||
-    (f.name.startsWith('PersonMailing') && f.name !== 'PersonMailingAddress')).map(f => f.name);
+  const parts = names.filter(n => mailingParts.includes(n));
   const personal = [...new Set([...preferred, ...names.filter(personField)])].filter(n =>
     names.includes(n) && !(parts.includes(n) && names.includes('PersonMailingAddress')) &&
     !['IsPersonAccount', 'PersonContactId'].includes(n));

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import { ref, useId, watch } from 'vue';
 import { t } from '../i18n';
 import { objects } from '../app/catalog.ts';
@@ -41,6 +42,6 @@ function changeTarget(event: Event) {
       :aria-invalid="errorId ? true : undefined" :aria-describedby="errorId"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
     <LoadingSpinner v-if="loading" inline />
-    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}{{ o.person ? ' 👤 ' + t('record.personAccount') : '' }}</option></datalist>
+    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}<PersonIndicator v-if="o.person" text-only /></option></datalist>
   </div>
 </template>

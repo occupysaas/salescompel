@@ -58,3 +58,7 @@ export async function contactRecipients(): Promise<Recipient[]> {
   const query = `SELECT Id,Name,Email${flag} FROM Contact WHERE Email != null ORDER BY Name LIMIT 200`;
   return (await api<{ records: Recipient[] }>('query?q=' + encodeURIComponent(query))).records;
 }
+
+export function showContactPicker(object: string, personContactId?: string) {
+  return object === 'Account' && !!personContactId;
+}

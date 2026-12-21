@@ -116,13 +116,8 @@ export class ObjectListState {
       : { query: listQuery(this.object, cols, this.sort, this.direction), recentIds: undefined };
     if (version !== this.version) return;
     this.recentIds = compiled.recentIds;
-    let query = compiled.query;
-    if (this.object === 'Contact' && this.description?.fields.some(f => f.name === 'IsPersonAccount')) {
-      const extra = ['IsPersonAccount', 'AccountId'].filter(n =>
-        this.description?.fields.some(f => f.name === n) &&
-        !query.split(/\s+FROM\s+/i)[0].replace(/^SELECT\s+/i, '').split(',').some(c => c.trim() === n));
-      if (extra.length) query = query.replace(/\s+FROM\s+/i, ',' + extra.join(',') + ' FROM ');
-    }
+    const query = this.object === 'Contact'
+      ? contactQuery(compiled.query, this.description?.fields ?? []) : compiled.query;
     const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
     this.acceptPage(page, version);
     if (version !== this.version) return;
@@ -197,4 +192,25 @@ export function cell(object: string, row: RecordData, field: Field): { text: str
   if (object === 'Contact' && field.nameField && row.IsPersonAccount)
     return { text, person: true, to: row.AccountId ? '/r/Account/' + encodeURIComponent(String(row.AccountId)) : undefined };
   return field.nameField && row.Id ? { text, to: `/r/${encodeURIComponent(object)}/${encodeURIComponent(String(row.Id))}` } : { text };
+}
+
+// Inspect only the outer projection. A child query can select the same fields.
+export function contactQuery(query: string, fields: Pick<Field, 'name'>[]) {
+  if (!fields.some(f => f.name === 'IsPersonAccount')) return query;
+  const missing = new Set(['IsPersonAccount', 'AccountId'].filter(n => fields.some(f => f.name === n)));
+  let depth = 0;
+  for (const match of query.matchAll(/'(?:\\.|[^'\\])*'|[()]|[\w.]+/g)) {
+    const token = match[0];
+    if (token === '(') depth++;
+    else if (token === ')') depth--;
+    else if (!depth) {
+      if (token.toUpperCase() === 'FROM') {
+        if (!missing.size) return query;
+        const projection = query.slice(0, match.index).trimEnd();
+        return projection + ',' + [...missing].join(',') + query.slice(projection.length);
+      }
+      for (const name of missing) if (name.toLowerCase() === token.toLowerCase()) missing.delete(name);
+    }
+  }
+  return query;
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import ErrorText from '../app/ErrorText.vue';
 import PolyLookupInput from './PolyLookupInput.vue';
 import { valueDirection } from './direction.ts';
@@ -205,7 +206,7 @@ function checkDecimal(event: Event) {
       :disabled="disabled" />
     <datalist :id="listId">
       <option v-for="option in lookups" :key="option.id" :value="option.id">
-        {{ option.name }}{{ option.person ? ' 👤 ' + t('record.personAccount') : '' }}
+        {{ option.name }}<PersonIndicator v-if="option.person" text-only />
       </option>
     </datalist>
   </template>
