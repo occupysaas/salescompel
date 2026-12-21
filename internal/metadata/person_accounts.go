@@ -60,7 +60,7 @@ func personMirrors(s Snapshot) []personMirror {
 				continue
 			}
 			f.Name = strings.TrimSuffix(source, "__c") + "__pc"
-			f.Column += "_pc"
+			f.Column = personColumn(f.Column)
 		}
 		f.Nillable = true
 		mirrors = append(mirrors, personMirror{f, source})
@@ -89,3 +89,5 @@ func loadPersonAccounts(s *Snapshot) {
 		}
 	}
 }
+
+func personColumn(column string) string { return column + "_pc" }
