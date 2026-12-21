@@ -413,8 +413,9 @@ restrictions are the exception, and the first item below.
 ## What works
 
 Enable [person accounts](compat/plan-78-person-accounts.md) once per tenant
-with `salescompel person-accounts enable --tenant <id>`. Choose the person
-record type and supply LastName. Edit the Account to update its linked
+with `salescompel person-accounts enable --tenant <id>`. Supply LastName and
+set RecordTypeId to the person record type unless it is already your default
+for Account. Edit the Account to update its linked
 Contact. Use PersonContactId for campaign members and contact roles.
 A lead without a company can convert to a person account. The app opens
 the Account from person Contact links.

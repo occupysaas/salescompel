@@ -39,7 +39,7 @@ Review and full CI are pending.
 | D78-02 | assumed | Uniform nullable Account columns including bin, Contact flag and unique tenant/PersonContactId link avoid per-tenant DDL and prevent sharing one Contact across accounts. |
 | D78-03 | documented | S1–S3 give the fields below. Account.Name allows create/update generally. A person record derives it from first, middle, last and suffix where available. LastName is required for a person. Business records cannot set person fields. |
 | D78-03 | assumed | Mirror only available Contact fields. Maintain `X__c` → `X__pc` through Contact schema changes and reject independent Account deployment to keep one definition. |
-| D78-04 | assumed | Use RecordTypeId to select kind per S1. Reject changes between kinds because conversion is outside scope. Enforce S1 write restrictions by kind. |
+| D78-04 | assumed | Select the person type by RecordTypeId or the user’s default Account record type. In either case require LastName. Reject changes between kinds because conversion is outside scope. Enforce S1 write restrictions by kind. |
 | D78-05 | assumed | Account creates or updates one Contact atomically with matching fields, owner and currency. Skip Contact triggers, flows and validation rules to avoid duplicate side effects. Roll back both on failure. |
 | D78-06 | assumed | Reject direct person Contact writes and ordinary Contact assignments to person accounts to keep Account as the single writer. |
 | D78-07 | assumed | REST, Composite, Collections and Bulk API 2.0 use identical create/update/delete rules through the shared service. Upsert, load, conversion and automation also maintain the pair to prevent drift. |

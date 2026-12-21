@@ -16160,14 +16160,14 @@ components:
     AccountCreate:
       type: object
       additionalProperties: false
-      oneOf:
+      anyOf:
         - required: [Name]
           properties: { Name: { type: string } }
-        - required: [RecordTypeId, LastName]
-          properties: { RecordTypeId: { type: string }, LastName: { type: string } }
+        - required: [LastName]
+          properties: { LastName: { type: string } }
       properties:
         RecordTypeId:
-          x-source: documented
+          x-source: assumed
           type: string
         FirstName:
           x-source: documented
@@ -16336,7 +16336,7 @@ components:
       required: []
       properties:
         RecordTypeId:
-          x-source: documented
+          x-source: assumed
           type: string
         FirstName:
           x-source: documented
@@ -16505,7 +16505,7 @@ components:
       required: []
       properties:
         RecordTypeId:
-          x-source: documented
+          x-source: assumed
           type: string
         FirstName:
           x-source: documented
@@ -16813,7 +16813,7 @@ components:
           x-source: documented
           $ref: "#/components/schemas/AddressValue"
         RecordTypeId:
-          x-source: documented
+          x-source: assumed
           type: [string, "null"]
         FirstName:
           x-source: documented
@@ -17108,7 +17108,7 @@ components:
           x-source: documented
           $ref: "#/components/schemas/AddressValue"
         RecordTypeId:
-          x-source: documented
+          x-source: assumed
           type: [string, "null"]
         FirstName:
           x-source: documented

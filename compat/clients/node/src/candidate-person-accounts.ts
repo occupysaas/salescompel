@@ -3,19 +3,15 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import type { LifecycleOptions } from "./candidate-lifecycle.ts";
+import { provisionLoadTenant } from "./candidate-load-support.ts";
 import { ownerCommand } from "./candidate-schema-runtime.ts";
 import { pythonProbe } from "./candidate-opportunities.ts";
 import { sfAs } from "./candidate-permissions.ts";
 import { csvObjects, toCsv } from "./candidate-bulk-support.ts";
 
 export async function personAccounts(c: GateContext, o: LifecycleOptions) {
-  await ownerCommand(c, [
-    "person-accounts",
-    "enable",
-    "--tenant",
-    c.tenants.first,
-  ]);
-  const conn = o.admin;
+  const { id, conn, token } = await provisionLoadTenant(c, "P");
+  await ownerCommand(c, ["person-accounts", "enable", "--tenant", id]);
   const types = await conn.query<{ Id: string }>(
     "SELECT Id FROM RecordType WHERE SobjectType = 'Account' AND IsPersonType = true",
   );
@@ -42,7 +38,6 @@ export async function personAccounts(c: GateContext, o: LifecycleOptions) {
   } finally {
     await accounts.destroy(created.id);
   }
-  const token = conn.accessToken!;
   const probe = await pythonProbe(c, token, "--person-accounts", {
     COMPAT_PROBE_BODY: JSON.stringify({
       RecordTypeId,

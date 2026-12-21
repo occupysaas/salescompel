@@ -394,7 +394,8 @@ test("candidateContractShapes", async () => {
       },
     ],
     ["AccountCreate", { Name: "A", Compat_Text__c: null }, {}],
-    ["AccountCreate", person, { LastName: "Lane" }],
+    ["AccountCreate", person, { RecordTypeId: person.RecordTypeId }],
+    ["AccountCreate", { LastName: "Lane" }, {}],
     [
       "ContactCreate",
       { LastName: "Contact", AccountId: null },
