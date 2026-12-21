@@ -1,6 +1,8 @@
 {
   "recordType.choose": "Choisir un type d’enregistrement",
   "recordType.label": "Type d’enregistrement",
+  "email.chooseContact": "Choisir un contact",
+  "record.personAccount": "Compte individuel",
   "recordType.next": "Suivant",
   "quote.new": "Nouveau devis",
   "quote.startSync": "Démarrer la synchronisation",

@@ -1,3 +1,4 @@
+import { describe } from './metadata.ts';
 import { api, ApiError } from '../api.ts';
 import { onSessionEnded } from '../session.ts';
 
@@ -22,8 +23,10 @@ export function loadEmailSettings(): Promise<EmailSettings> {
 export const emailAllowed = (s: EmailSettings | null | undefined) => !!s?.enabled && !!s.sendEmail;
 
 /** Contact and Lead pages email the person; other records relate the email to themselves. */
-export function emailDefaults(object: string, record: { Id?: string; Email?: string }): { to: string; recipientId?: string; relatedRecordId?: string } {
+export function emailDefaults(object: string, record: { Id?: string; Email?: string; PersonContactId?: string }): { to: string; recipientId?: string; relatedRecordId?: string } {
   const id = record.Id ?? '';
+  if (object === 'Account' && record.PersonContactId)
+    return { to: record.Email ?? '', recipientId: record.PersonContactId, relatedRecordId: id };
   return object === 'Contact' || object === 'Lead'
     ? { to: record.Email ?? '', recipientId: id }
     : { to: '', relatedRecordId: id };
@@ -45,4 +48,17 @@ export async function sendEmail(form: EmailForm): Promise<void> {
   const error = new ApiError(200, first?.statusCode ?? 'REQUEST_FAILED');
   if (first?.message) error.message = first.message;
   throw error;
+}
+
+interface Recipient { Id: string; Name: string; Email: string; IsPersonAccount?: boolean }
+export async function contactRecipients(): Promise<Recipient[]> {
+  const fields = (await describe('Contact')).fields;
+  if (!fields.some(f => f.name === 'Email')) return [];
+  const flag = fields.some(f => f.name === 'IsPersonAccount') ? ',IsPersonAccount' : '';
+  const query = `SELECT Id,Name,Email${flag} FROM Contact WHERE Email != null ORDER BY Name LIMIT 200`;
+  return (await api<{ records: Recipient[] }>('query?q=' + encodeURIComponent(query))).records;
+}
+
+export function showContactPicker(object: string, personContactId?: string) {
+  return object === 'Account' && !!personContactId;
 }

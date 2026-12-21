@@ -421,6 +421,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "formula/jsforce-formula-field",
     "formula/default-values",
     "duplicates/jsforce-duplicate-rule",
+    "accounts/person-accounts",
     "limits/daily-allowance-jsforce",
     "limits/auth-throttle",
     "limits/user-throttle",

@@ -316,6 +316,7 @@ test("candidateContractShapes", async () => {
     },
   );
   assert.ok(check("FlowActionRequest", { inputs: Array(2001).fill({}) }));
+  const person = { RecordTypeId: "012000000000001", LastName: "Lane" };
   for (const [schema, good, bad] of [
     [
       "FlowActionRequest",
@@ -390,11 +391,15 @@ test("candidateContractShapes", async () => {
       },
     ],
     ["AccountCreate", { Name: "A", Compat_Text__c: null }, {}],
+    ["AccountCreate", person, { RecordTypeId: person.RecordTypeId }],
+    ["AccountCreate", { LastName: "Lane" }, {}],
     [
       "ContactCreate",
       { LastName: "Contact", AccountId: null },
       { FirstName: "only" },
     ],
+    ["AccountPatch", { PersonEmail: null }, { PersonContactId: null }],
+    ["ContactPatch", {}, { IsPersonAccount: true }],
     ["AccountPatch", { Compat_Key__c: null }, { Id: "readonly" }],
     ["ContactPatch", {}, { Unknown: "field" }],
     [

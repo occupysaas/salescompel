@@ -16,4 +16,4 @@ Parse deployed processes into `sc_setup.approval_processes` and serve them as th
 
 ## Impact
 
-Adds migration 0039 (the process and request tables, their views and the five catalog objects), the `internal/approval` package, a Metadata API applier and destructive handler for `ApprovalProcess`, the request runtime and record locks in `internal/records`, the `process/approvals` route and API description, dry-run codes, the app panel and Home list, and the skip lists of extract and load. Queues, the hierarchy field, delegates, approval emails and `ProcessInstanceNode` stay out of scope.
+Adds migration 0044 (the process and request tables, their views and the five catalog objects), the `internal/approval` package, a Metadata API applier and destructive handler for `ApprovalProcess`, the request runtime and record locks in `internal/records`, the `process/approvals` route and API description, dry-run codes, the app panel and Home list, and the skip lists of extract and load. Queues, the hierarchy field, delegates, approval emails and `ProcessInstanceNode` stay out of scope.

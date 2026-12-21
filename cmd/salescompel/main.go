@@ -76,6 +76,10 @@ func dispatch(args []string, out io.Writer) error {
 		return layoutCommand(ctx, s, args, out)
 	case "sharing":
 		return sharingCommand(ctx, s, args, out)
+	case "person-accounts":
+		personCtx, stop := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer stop()
+		return personAccountsCommand(personCtx, s, args)
 	case "currency":
 		// Enabling stamps every currency-bearing row of the tenant in one
 		// transaction, so it needs more than the 20-second command deadline.

@@ -1,6 +1,8 @@
 {
   "recordType.choose": "בחירת סוג רשומה",
   "recordType.label": "סוג רשומה",
+  "email.chooseContact": "בחירת איש קשר",
+  "record.personAccount": "חשבון אישי",
   "recordType.next": "הבא",
   "quote.new": "הצעת מחיר חדשה",
   "quote.startSync": "התחלת סנכרון",

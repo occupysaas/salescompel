@@ -297,6 +297,12 @@ func manifest() []change {
 	}
 	sum42 := sha256.Sum256(sql42)
 	m = append(m, change{Entry{42, "process items", hex.EncodeToString(sum42[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql42)); return err }})
+	sql43, err := sources.ReadFile("migrations/0043_person_accounts.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum43 := sha256.Sum256(sql43)
+	m = append(m, change{Entry{43, "person accounts", hex.EncodeToString(sum43[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql43)); return err }})
 	sql44, err := sources.ReadFile("migrations/0044_approval_processes.sql")
 	if err != nil {
 		panic(err)

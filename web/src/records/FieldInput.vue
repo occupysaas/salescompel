@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import ErrorText from '../app/ErrorText.vue';
 import PolyLookupInput from './PolyLookupInput.vue';
 import { valueDirection } from './direction.ts';
@@ -29,7 +30,7 @@ const props = defineProps<{
   display: unknown;
   locale: string;
   currency: string;
-  lookupOptions: { id: string; name: string }[];
+  lookupOptions: { id: string; name: string; person?: boolean }[];
   creating: boolean;
   error?: string;
 }>();
@@ -205,7 +206,7 @@ function checkDecimal(event: Event) {
       :disabled="disabled" />
     <datalist :id="listId">
       <option v-for="option in lookups" :key="option.id" :value="option.id">
-        {{ option.name }}
+        {{ option.name }}<PersonIndicator v-if="option.person" text-only />
       </option>
     </datalist>
   </template>

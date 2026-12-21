@@ -3,7 +3,7 @@
 See the [implementation plan](../../../docs/superpowers/plans/2026-12-20-plan-75-approval-processes.md).
 
 - [x] Write the design, the compatibility record and this change.
-- [x] Add the approval tables, views, catalog objects and migration 0039.
+- [x] Add the approval tables, views, catalog objects and migration 0044.
 - [x] Add the `internal/approval` package: parse, model and storage.
 - [x] Deploy, check, destructively delete and retrieve approval processes.
 - [x] Run requests: submit, approve, reject, recall, reassign; steps and actions.

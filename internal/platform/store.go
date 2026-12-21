@@ -136,3 +136,10 @@ func (s *Store) EnableMultiCurrency(ctx context.Context, tenant string) error {
 func (s *Store) SetOrgDefaults(ctx context.Context, tenant string, d metadata.OrgDefaults) error {
 	return metadata.SetOrgDefaults(ctx, s.pool, tenant, d)
 }
+
+func (s *Store) EnablePersonAccounts(ctx context.Context, tenant string) error {
+	if tenant == "" {
+		return errors.New("tenant required")
+	}
+	return metadata.EnablePersonAccounts(ctx, s.pool, tenant)
+}

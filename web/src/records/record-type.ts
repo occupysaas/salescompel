@@ -20,3 +20,7 @@ export function recordTypeName(description: Description, id: unknown) {
   const infos = description.recordTypeInfos ?? [];
   return infos.find(type => id == null ? type.master : type.recordTypeId === id)?.name ?? String(id ?? '');
 }
+
+export function isPersonType(info?: Pick<RecordTypeInfo, 'developerName'>): boolean {
+  return info?.developerName === 'PersonAccount';
+}
