@@ -152,3 +152,16 @@ func personAccountBefore(ctx context.Context, db database, p Principal, op, id s
 	}
 	return nil
 }
+
+// personContactBeforeDelete runs only for the locked root of a delete.
+// Contacts reached through AccountId leave with their Account.
+func personContactBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
+	var person bool
+	if err := db.QueryRow(ctx, "SELECT is_person_account FROM public.contacts WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&person); err != nil {
+		return dbError(err)
+	}
+	if person {
+		return invalid("DELETE_FAILED", "Cannot delete a person contact directly. Delete the person account instead.")
+	}
+	return nil
+}

@@ -68,6 +68,11 @@ func insideSet(context.Context, database, Principal, binSet, []string, *cascadeE
 // rows other than the root, then hands the roll-up masters of rd, the
 // delete's lock step (nil when it locked none), to the effects.
 func prepareCascade(ctx context.Context, db database, p Principal, object, root string, set binSet, rd *rollupDelete) (*cascadeEffects, error) {
+	if object == "Contact" && p.Catalog.PersonAccounts {
+		if err := personContactBeforeDelete(ctx, db, p, root); err != nil {
+			return nil, err
+		}
+	}
 	fx := &cascadeEffects{}
 	for _, name := range set.objects() {
 		cascade := cascadeDeletes[name]
