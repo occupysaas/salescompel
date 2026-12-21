@@ -45,7 +45,7 @@ func (l *Loader) loadRecords(ctx context.Context) error {
 		if file == nil {
 			continue
 		}
-		if err := l.loadObject(ctx, &cat, step, file); err != nil {
+		if err := l.loadObject(ctx, &cat, plan, step, file); err != nil {
 			return fmt.Errorf("records %s: %w", step.Object, err)
 		}
 	}
@@ -111,6 +111,7 @@ type objectLoad struct {
 	personCol, accountCol int
 	mirrorFields          []string
 	mirrorColumns         []Column
+	droppedColumns        []Column
 	l                     *Loader
 	step                  Step
 	shape                 *rowShape
@@ -121,7 +122,7 @@ type objectLoad struct {
 
 // loadObject loads one step: adopts the source prefix before the first
 // chunk, then streams the rows after the checkpoint in chunks.
-func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step Step, file *bundle.ObjectFile) error {
+func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, plan Plan, step Step, file *bundle.ObjectFile) error {
 	checkpoint, counts, done, found, err := l.readStep(ctx, step.Object)
 	if err != nil || done {
 		return err
@@ -160,7 +161,20 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 		ol.accountCol = colIndex(header, "AccountId")
 		if cat.PersonAccounts {
 			ol.mirrorFields = []string{"PersonContactId"}
+			var deferred []string
+			for _, s := range plan.Records {
+				if s.Object == "Account" {
+					deferred = s.Deferred
+					break
+				}
+			}
+			mirrored := map[string]bool{"AccountId": true}
 			for _, pair := range metadata.PersonFieldMap(*cat) {
+				mirrored[pair.Contact] = true
+				// Pass two supplies deferred values after the Contact merge.
+				if slices.Contains(deferred, pair.Account) {
+					continue
+				}
 				if i := colIndex(header, pair.Contact); i >= 0 && pair.Contact != "MailingAddress" {
 					field, err := cat.Field("Contact", pair.Contact)
 					if err != nil {
@@ -168,6 +182,11 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 					}
 					ol.mirrorFields = append(ol.mirrorFields, pair.Account)
 					ol.mirrorColumns = append(ol.mirrorColumns, Column{i, field})
+				}
+			}
+			for _, col := range slices.Concat(shape.cols, shape.late) {
+				if !mirrored[col.Field.Name] && PersonContactData(col.Field.Name) {
+					ol.droppedColumns = append(ol.droppedColumns, col)
 				}
 			}
 		}
@@ -242,6 +261,9 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	}
 	person := personRow(r.cells, ol.personCol)
 	if person && s.object.Name == "Contact" {
+		if ol.mirrorFields == nil {
+			return fail(kindFailed, "FEATURENOTENABLED", "IsPersonAccount")
+		}
 		return ol.mergePerson(ctx, tx, ops, b, r, key, out)
 	}
 	data, warns, fault, err := b.build(ctx, r.cells)

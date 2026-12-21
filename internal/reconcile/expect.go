@@ -130,6 +130,9 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 		if e.mode == "load" {
 			// The hook generates the Contact, including its own audit fields.
 			if person && (e.mirrored != nil && !e.mirrored[f.Name] || e.object == "Account" && f.Name == "Name") {
+				if e.mirrored != nil && v != "" && load.PersonContactData(f.Name) {
+					r.Rules[f.Name] = CodeLoadGap
+				}
 				r.NotCompared = append(r.NotCompared, f.Name)
 				continue
 			}
@@ -157,6 +160,14 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 			if len(f.ReferenceTo) > 0 || isUserField(f.Name) {
 				if err := e.reference(ctx, tx, &r, f, v); err != nil {
 					return Expected{}, err
+				}
+				// A business Account without a mapped type gets the load actor's default.
+				if e.object == "Account" && e.person >= 0 && f.Name == "RecordTypeId" && r.Values[f.Name] == "" {
+					_, def, err := records.AvailableRecordTypes(ctx, tx, e.tenant, e.actor, e.object)
+					if err != nil {
+						return Expected{}, err
+					}
+					r.Values[f.Name] = def
 				}
 				continue
 			}

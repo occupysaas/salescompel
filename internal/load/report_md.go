@@ -17,7 +17,7 @@ var codeMessages = map[string]string{
 	codeIDColumnMissing:      "The file has no Id column, so its rows cannot be loaded once only.",
 	codeSourceDeleted:        "The row was deleted in the source.",
 	codeMerged:               "The source Contact maps to the Contact created with its person account.",
-	codeDiffers:              "The Contact differs from its person account. The Account values were kept.",
+	codeDiffers:              "The listed Contact values differ from the Account or have no Account mirror. The Account values were kept.",
 	codeMissingAccount:       "AccountId does not map to a loaded person account.",
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",
 	"user-skipped":           "The users file skips this user; its records belong to the acting user.",
@@ -170,6 +170,13 @@ func renderWarnings(b *strings.Builder, r Report) int {
 				continue
 			}
 			p("- %s: %d × %s: %s%s\n", name, o.Warnings[code], code, message(code), rowsNote(o.FirstRows[code]))
+			if code == codeDiffers {
+				for _, key := range sortedKeys(o.FirstRows) {
+					if field, ok := strings.CutPrefix(key, code+":"); ok {
+						p("  - %s.%s%s\n", o.Object, field, rowsNote(o.FirstRows[key]))
+					}
+				}
+			}
 		}
 		for _, code := range sortedKeys(o.Skipped) {
 			if !blockerSkips[code] && code != codeNotLoaded {

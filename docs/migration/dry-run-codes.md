@@ -641,16 +641,31 @@ In pass 2 (references), the row was not loaded in pass 1, so there are no lookup
 
 ## person-contact-merged
 
-The loader mapped this Contact ID to the Contact created with its person account.
-References to the source Contact use that generated ID.
+The Contact row represents the same person as its Account.
+
+**After a load:** References to the source Contact use the ID of the Contact
+generated for the Account. The loader skips the duplicate insert.
+
+**To remove it:** No correction is needed. Keep the Contact row so the loader
+can map its source ID.
 
 ## person-contact-differs
 
-A mirrored Contact field differs from the Account value. The Account value wins.
-Correct the Account CSV before loading if the Contact value should win.
+A Contact value differs from its Account mirror, or a populated Contact field
+such as Phone or Description has no mirror. The warning lists affected fields
+and sample rows.
+
+**After a load:** The Account value wins. Contact-only values are lost.
+Load reconciliation reports these populated, unmirrored fields as `load-gap`.
+
+**To remove it:** Align mirrored values in both files. Preserve Contact-only
+data in an appropriate Account field before clearing the Contact cells.
 
 ## person-account-missing
 
 The loader could not find a person account for this Contact's AccountId.
-Include the matching Account row with IsPersonAccount set to true and resolve
-any Account load errors. The Contact row failed.
+
+**After a load:** The Contact row fails and its source ID remains unmapped.
+
+**To remove it:** Include the matching Account row with IsPersonAccount set
+to true and resolve any Account load errors.

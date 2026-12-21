@@ -9,7 +9,10 @@ import (
 
 func TestExportPersonAccountsRoundTrip(t *testing.T) {
 	loadTenant := func(path string) *loadFixture {
-		f := newLoadFixture(t, map[string]string{"Account.csv": "Id,LastName,PersonEmail,IsPersonAccount\n001000000000Ac1,One,a@example.org,true\n"})
+		f := newLoadFixture(t, map[string]string{
+			"Account.csv": "Id,LastName,PersonEmail,IsPersonAccount,Name\n001000000000Ac1,One,a@example.org,true,\n001000000000Ac2,,,false,Company\n",
+			"Contact.csv": "Id,AccountId,LastName,IsPersonAccount\n003000000000Co2,001000000000Ac2,Two,false\n",
+		})
 		if err := f.s.tenantTx(f.ctx, f.p.Tenant, func(tx pgx.Tx, _ metadata.Snapshot) error {
 			_, err := metadata.AddRecordTypeFieldTx(f.ctx, tx, f.p.Tenant, "Account")
 			return err
@@ -55,7 +58,7 @@ func TestExportPersonAccountsRoundTrip(t *testing.T) {
 		for _, name := range []string{"Account", "Contact"} {
 			found := false
 			for _, o := range r.Objects {
-				if o.Object == name && o.InputRows == 1 && o.Matched == 1 && o.Extras == 0 {
+				if o.Object == name && o.InputRows == 2 && o.Matched == 2 && o.Extras == 0 {
 					found = true
 				}
 			}

@@ -42,7 +42,7 @@ var (
 	priority    = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}
 	// extraEdges are ordering rules no lookup expresses: {before, after}.
 	// Members reference campaign statuses by label.
-	extraEdges  = [][2]string{{"Account", "Contact"}, {"CampaignMemberStatus", "CampaignMember"}}
+	extraEdges  = [][2]string{{"CampaignMemberStatus", "CampaignMember"}}
 	auditFields = map[string]bool{"OwnerId": true, "CreatedById": true, "LastModifiedById": true}
 	userTargets = map[string]bool{"User": true, "Group": true}
 )
@@ -140,6 +140,9 @@ func BuildPlan(cat metadata.Snapshot, objects []string) (Plan, error) {
 	}
 	extraDeps := func(n string) []string {
 		var r []string
+		if cat.PersonAccounts && n == "Contact" && nodes["Account"] {
+			r = append(r, "Account")
+		}
 		for _, x := range extraEdges {
 			if x[1] == n && nodes[x[0]] {
 				r = append(r, x[0])
