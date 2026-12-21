@@ -128,7 +128,7 @@ assumed, and log the gap. Task 1 never blocks the plan.
 On Account when enabled: `IsPersonAccount`, `PersonContactId`, `FirstName`,
 `LastName`, `Salutation`, `MiddleName` and `Suffix` if Contact has them,
 `PersonEmail`, `PersonMobilePhone`, `PersonHomePhone`, `PersonOtherPhone`,
-`PersonBirthdate`, `PersonTitle`, `PersonDepartment`, `PersonLeadSource`,
+`PersonBirthDate`, `PersonTitle`, `PersonDepartment`, `PersonLeadSource`,
 `PersonHasOptedOutOfEmail`, `PersonDoNotCall` and the `PersonMailing`
 address. The exact list is whatever of these Contact has in SalesCompel,
 checked against Task 1's field table. Account describe keeps `Name` createable

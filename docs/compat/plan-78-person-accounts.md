@@ -10,9 +10,9 @@ contract and its rationale. No row represents a live test.
 
 ## Sources
 
-Fetched with curl on 2026-12-21. S1–S4 and S7–S9 are Salesforce Object
-Reference field entries. For S5 and S6 curl returned the Help shell, so
-the article text was read through the public web index.
+Fetched on 2026-12-21. S1–S4 and S7–S9 are Salesforce Object
+Reference field entries. S5 and S6 returned only the Help shell.
+Neither article could be verified.
 
 | Ref | Public page | Evidence | Status |
 |---|---|---|---|
@@ -20,30 +20,26 @@ the article text was read through the public web index.
 | S2 | [Contact](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-contact.html) | Read-only person flag | documented |
 | S3 | [RecordType](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-recordtype.html) | Feature-dependent IsPersonType | documented |
 | S4 | [Lead](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-lead.html) | Company nullability and conversion | documented |
-| S5 | [Viewing contacts](https://help.salesforce.com/s/articleView?id=sales.contacts_view.htm&language=en_US&type=5) | List navigation and Recently Viewed exception | documented |
-| S6 | [Self-service enablement](https://help.salesforce.com/s/articleView?id=release-notes.rn_sales_accounts_enable_person_accounts.htm&language=en_US&release=238&type=5) | Sharing alternatives, existing Account record type and matching profile read access | documented |
+| S5 | [Viewing contacts](https://help.salesforce.com/s/articleView?id=sales.contacts_view.htm&language=en_US&type=5) | List navigation and Recently Viewed exception | assumed |
+| S6 | [Self-service enablement](https://help.salesforce.com/s/articleView?id=release-notes.rn_sales_accounts_enable_person_accounts.htm&language=en_US&type=5) | Sharing alternatives, existing Account record type and matching profile read access | assumed |
 | S7 | [CampaignMember](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-campaignmember.html) | ContactId targets Contact | documented |
 | S8 | [OpportunityContactRole](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-opportunitycontactrole.html) | ContactId targets Contact | documented |
 | S9 | [Task](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-task.html) | WhoId targets Contact or Lead | documented |
 
 ## Decisions
 
-Error pairs below are exact API status codes and messages. The sources
-do not establish their wording. Each failed write leaves the pair unchanged.
-
 | ID | Status | Contract and basis |
 |---|---|---|
-| D78-01 | documented | S6 permits Setup enablement with Contact ControlledByParent or both Account and Contact Private. S1 and S3 gate person fields on enablement. |
-| D78-01 | assumed | Enable once, idempotently, with no undo to preserve links. Seed PersonAccount and, if needed, Business_Account for tenants lacking types. Hide all new describe fields until enabled. Any disabled person path returns `FEATURENOTENABLED` — `Person accounts are not enabled for this organization.` per the plan's feature gate. |
+| D78-01 | documented | S1 and S3 gate person fields on enablement. |
+| D78-01 | assumed | S6 was unreadable. Retain the planned Setup options of Contact ControlledByParent or both Account and Contact Private pending verification. Enable once, idempotently, with no undo to preserve links. Seed PersonAccount and, if needed, Business_Account for tenants lacking types. Hide all new describe fields until enabled. Reject disabled person paths. |
 | D78-02 | assumed | Uniform nullable Account columns including bin, Contact flag and unique tenant/PersonContactId link avoid per-tenant DDL and prevent sharing one Contact across accounts. |
 | D78-03 | documented | S1–S3 give the fields below. Account.Name allows create/update generally. A person record derives it from first, middle, last and suffix where available. LastName is required for a person. Business records cannot set person fields. |
 | D78-03 | assumed | Mirror only available Contact fields. Maintain `X__c` → `X__pc` through Contact schema changes and reject independent Account deployment to keep one definition. |
-| D78-04 | assumed | Use RecordTypeId to select kind per S1. Reject either cross-kind change with `FIELD_INTEGRITY_EXCEPTION` — `Cannot change the record type between business and person accounts.` Conversion is outside scope. |
-| D78-04 | assumed | Person Name write → `INVALID_FIELD_FOR_INSERT_UPDATE` — `Unable to create/update fields: Name`. Business person-field write → `INVALID_FIELD_FOR_INSERT_UPDATE` — `Unable to create/update fields: LastName` or `Unable to create/update fields: PersonEmail`. Substitute the offending API name for other fields to identify the invalid input. |
+| D78-04 | assumed | Use RecordTypeId to select kind per S1. Reject changes between kinds because conversion is outside scope. Enforce S1 write restrictions by kind. |
 | D78-05 | assumed | Account creates or updates one Contact atomically with matching fields, owner and currency. Skip Contact triggers, flows and validation rules to avoid duplicate side effects. Roll back both on failure. |
-| D78-06 | assumed | Direct person Contact create or update → `FIELD_INTEGRITY_EXCEPTION` — `Cannot create or update a person contact directly. Use the person account instead.` Ordinary Contact assigned to a person Account → `FIELD_INTEGRITY_EXCEPTION` — `Cannot associate a contact with a person account.` Both enforce the single writer. |
+| D78-06 | assumed | Reject direct person Contact writes and ordinary Contact assignments to person accounts to keep Account as the single writer. |
 | D78-07 | assumed | REST, Composite, Collections and Bulk API 2.0 use identical create/update/delete rules through the shared service. Upsert, load, conversion and automation also maintain the pair to prevent drift. |
-| D78-08 | assumed | Direct person Contact delete → `DELETE_FAILED` — `Cannot delete a person contact directly. Delete the person account instead.` Cascade Account delete, SOAP undelete with original IDs and purge together to preserve references. |
+| D78-08 | assumed | Reject direct person Contact deletion. Cascade Account delete, SOAP undelete with original IDs and purge together to preserve references. |
 | D78-09 | assumed | SOQL on Account exposes and filters person columns. SOQL on Contact returns the row with Id = Account.PersonContactId, IsPersonAccount = true and AccountId = Account.Id, consistent with S1–S2. SOSL returning both objects yields only the Account once for matching name, email or phone to avoid duplicate hits. Account reports include it. |
 | D78-10 | assumed | Transfer both owners together. Use parent access under ControlledByParent and ordinary private sharing for both-private tenants to reuse existing access checks. |
 | D78-11 | assumed | Store the 003 PersonContactId in CampaignMember.ContactId, OpportunityContactRole.ContactId and Task.WhoId because S7–S9 accept Contact IDs and S1 supplies one. Resolve Event.WhoId and email recipients the same way. |
@@ -52,13 +48,28 @@ do not establish their wording. Each failed write leaves the pair unchanged.
 | D78-13 | assumed | Data Export includes Account.csv (Id, IsPersonAccount, PersonContactId, person fields) and Contact.csv (Id, IsPersonAccount, AccountId, mirrored fields). Each person contributes one row to each, both true, linked as in D78-09. Business flags are false. Expect the same shape on extract for round trips. |
 | D78-14 | assumed | Count person Accounts and block disabled targets with `person-accounts-disabled` (demand item 4), recommending `salescompel person-accounts enable --tenant <id>` before load to avoid losing person data. |
 | D78-15 | assumed | Load Account first, bind source person Contact ID to generated PersonContactId, never insert a second Contact. Report a missing Account as a failed Contact row. Warn on differences, Account wins. Reconcile both objects to detect dropped references. |
-| D78-16 | documented | S5 includes person accounts in Contacts list views, opens the Account on selection and excludes them from Contacts Recently Viewed. |
+| D78-16 | assumed | S5 was unreadable. Keep the planned Contacts list behavior pending verification. Include person accounts and open the Account on selection, but exclude them from Contacts Recently Viewed. |
 | D78-16 | assumed | Show an indicator by default and route all person Contact links to Account for one editing surface. Offer record type selection and a localized person form with name parts, email, phones, birthdate and mailing address. |
+
+## Write errors
+
+All pairs are assumed. No source verifies the exact wording. Failed writes
+leave both records unchanged. Replace `<field>` with the offending API
+name, such as `LastName` or `PersonEmail`.
+
+| Decision | Condition | Code | Message |
+|---|---|---|---|
+| D78-01 | Feature disabled | `FEATURENOTENABLED` | `Person accounts are not enabled for this organization.` |
+| D78-04 | Change account kind | `FIELD_INTEGRITY_EXCEPTION` | `Cannot change the record type between business and person accounts.` |
+| D78-04 | Write Name on a person account | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Unable to create/update fields: Name` |
+| D78-04 | Write a person field on a business account | `INVALID_FIELD_FOR_INSERT_UPDATE` | `Unable to create/update fields: <field>` |
+| D78-06 | Create or update a person Contact directly | `FIELD_INTEGRITY_EXCEPTION` | `Cannot create or update a person contact directly. Use the person account instead.` |
+| D78-06 | Assign an ordinary Contact to a person account | `FIELD_INTEGRITY_EXCEPTION` | `Cannot associate a contact with a person account.` |
+| D78-08 | Delete a person Contact directly | `DELETE_FAILED` | `Cannot delete a person contact directly. Delete the person account instead.` |
 
 ## D78-03 field comparison
 
-S1 individual field entries govern where its summary differs (the summary
-lists Update for PersonContactId and Nillable for LastName). C/U/N/D mean
+Use the individual LastName entry where S1’s summary lists Nillable. C/U/N/D mean
 createable, updateable, nillable and defaulted on create. A missing flag
 is false in that entry. The last column compares
 [seed.go](../../internal/metadata/seed.go) with the proposed map.
@@ -67,13 +78,13 @@ Flags describe the object. D78-04 still checks each record's kind.
 | Field on Account unless qualified | Type | Flags | Status | Local counterpart or action |
 |---|---|---|---|---|
 | Account.IsPersonAccount, Contact.IsPersonAccount, RecordType.IsPersonType | boolean | D | documented | New flags (S1–S3) |
-| PersonContactId | reference Contact | N | documented | Generated link |
-| Name | string | CU | documented | Existing Account field, generated on person records |
+| PersonContactId | reference Contact | UN | documented | S1 lists “Filter, Nillable, Update”. SalesCompel deliberately omits Update (N only) because the generated link is never caller-written. |
+| Name | string | CU | documented | S1 Account Name properties list “Create, Filter, Group, Sort, Update”. Generated on person records. |
 | FirstName, LastName | string | CUN, CU respectively | documented | Same names on Contact |
 | Salutation | picklist | CUN | documented | Salutation |
 | PersonEmail | email | CUN | documented | Email |
 | PersonMobilePhone | phone | CUN | documented | MobilePhone |
-| PersonBirthdate | date | CUN | documented | Birthdate |
+| PersonBirthDate | date | CUN | documented | S1 and SalesCompel use PersonBirthDate on Account and map it to Contact.Birthdate |
 | PersonTitle, PersonDepartment | string | CUN | documented | Title, Department |
 | PersonMailingAddress | address | N | documented | MailingAddress, read compound, write parts |
 | PersonMailingStreet | textarea | CUN | documented | MailingStreet |
@@ -114,4 +125,4 @@ Prefix each suffix with `Person`. Braces expand each listed component.
 | G78-05 | assumed | Contacts to Multiple Accounts needs a separate relationship model. |
 | G78-06 | assumed | Carry forward [G77-14](plan-77-duplicate-rules.md). No standard person-account rule is seeded. Plan 77's alert localization remains unchanged. |
 | G78-07 | assumed | No org. Verify describe, CRUD errors and automation, SOQL/SOSL, conversion, reference IDs and both CSVs against synthetic records before claiming parity. |
-| G78-08 | assumed | Enablement bootstraps missing types and does not model S6's profile prerequisite in this plan. |
+| G78-08 | assumed | Enablement bootstraps missing types and omits the unverified profile prerequisite (S6) in this plan. |
