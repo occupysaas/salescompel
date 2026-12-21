@@ -1,6 +1,8 @@
 {
   "recordType.choose": "Datensatztyp auswählen",
   "recordType.label": "Datensatztyp",
+  "email.chooseContact": "Kontakt auswählen",
+  "record.personAccount": "Personenkonto",
   "recordType.next": "Weiter",
   "quote.new": "Neues Angebot",
   "quote.startSync": "Synchronisierung starten",

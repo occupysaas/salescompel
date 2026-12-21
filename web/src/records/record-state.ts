@@ -1,5 +1,6 @@
 import { api, ApiError, type Description, type RecordData } from '../api.ts';
 import { describe, layouts } from './metadata.ts';
+import { accountSections } from './person-account.ts';
 import { sections, recordId, type ViewSection } from './layout.ts';
 import { fieldPath } from './columns.ts';
 import { corporateCurrency, readableRelated, errorCode, type StoredField, type RollupInfo, type ResolvedRelatedList } from './record-data.ts';
@@ -40,13 +41,26 @@ export class RecordState {
         object === 'Lead' ? api<{ records: LeadStatus[] }>(`query?q=${encodeURIComponent(leadStatusQuery)}`) : Promise.resolve({ records: [] }),
         object === 'Lead' ? Promise.all([api<{ convertLeads: boolean }>(leadPermissionsPath), describe('Account'), describe('Contact')]).catch(() => null) : Promise.resolve(null),
       ]);
-      const view = sections(l, 'detail');
+      if (version !== this.version) return;
+      if (object === 'Contact' && record.IsPersonAccount) {
+        this.record = record;
+        this.notFound = !record.AccountId;
+        this.loading = false;
+        return;
+      }
+      const base = sections(l, 'detail');
+      const view = object === 'Account' ? accountSections(base, d.fields, !!record.IsPersonAccount) : base;
+      const lists = l.layouts[0]?.relatedLists ?? [];
+      const contactLayout = object === 'Account' && record.PersonContactId ? await layouts('Contact').catch(() => null) : null;
+      const history = contactLayout?.layouts[0]?.relatedLists?.filter(rl =>
+        rl.field === 'ContactId' && ['CampaignMember', 'OpportunityContactRole'].includes(rl.sobject)
+        && !lists.some(item => item.name === rl.name)) ?? [];
       const visible = new Set(view.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
       const lookups = d.fields.filter(f => visible.has(f.name) && f.type === 'reference' && f.relationshipName);
       const paths = lookups.flatMap(f => (object === 'Task' || object === 'Event') && ['WhoId', 'WhatId'].includes(f.name)
         ? [fieldPath(f), `${f.relationshipName}.Type`] : [fieldPath(f)]);
       const [related, parents] = await Promise.all([
-        readableRelated(l.layouts[0]?.relatedLists ?? []),
+        readableRelated([...lists, ...history]),
         lookups.length ? api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(`SELECT Id,${paths.join(',')} FROM ${d.name} WHERE Id = '${id}'`)}`) : Promise.resolve({ records: [] }),
       ]);
       if (version !== this.version) return;

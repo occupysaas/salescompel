@@ -110,6 +110,7 @@ defineExpose({
           <td v-for="column in state.columns" :key="column.name">
             <RouterLink v-if="cell(state.object, row, column).to" :to="cell(state.object, row, column).to!"><bdi>{{ cell(state.object, row, column).text }}</bdi></RouterLink>
             <bdi v-else :dir="valueDirection(column)">{{ cell(state.object, row, column).text }}</bdi>
+            <span v-if="cell(state.object, row, column).person" role="img" :aria-label="t('record.personAccount')" :title="t('record.personAccount')"> 👤</span>
           </td>
         </tr></tbody>
       </table>

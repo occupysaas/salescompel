@@ -29,7 +29,7 @@ const props = defineProps<{
   display: unknown;
   locale: string;
   currency: string;
-  lookupOptions: { id: string; name: string }[];
+  lookupOptions: { id: string; name: string; person?: boolean }[];
   creating: boolean;
   error?: string;
 }>();
@@ -205,7 +205,7 @@ function checkDecimal(event: Event) {
       :disabled="disabled" />
     <datalist :id="listId">
       <option v-for="option in lookups" :key="option.id" :value="option.id">
-        {{ option.name }}
+        {{ option.name }}{{ option.person ? ' 👤 ' + t('record.personAccount') : '' }}
       </option>
     </datalist>
   </template>
