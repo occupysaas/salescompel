@@ -35,8 +35,10 @@ All on 2026-12-21.
 - **Help pages.** Read automatically they came without their text. In Task 3
   S1 to S5, S7, the first article of S6 and the page of the flow action (S19)
   were opened in a browser, and the parts on this plan's subjects were read.
-  Of the second page of S1, the second article of S6, and S9, S10 and S12 only
-  search summaries are known.
+  Before Task 9, on 2026-12-21, S9, S12, the first page of S10 and its article
+  000390814 were read in a browser as well. Of the second page of S1, the
+  second article of S6 and S10's article on limit types only search summaries
+  are known.
 - **`developer.salesforce.com` (S8, and the web versions of S11 and S13 to
   S18).** It refused automated reading (HTTP 403) and was not tried again.
 - **`admin.salesforce.com`.** It refused as well (HTTP 403).
@@ -82,10 +84,10 @@ Each row is `assumed (summary only)`.
 | S1 | Help, [sandbox deliverability](https://help.salesforce.com/s/articleView?id=sf.data_sandbox_email_deliverability.htm&language=en_US&type=5) | New sandboxes start at system email only. The first page of S1, which was read, says the same. |
 | S6 | Help [000159839](https://help.salesforce.com/s/articleView?id=000159839&language=en_US&type=1) | Workflow alerts don't use bounce management. |
 | S8 | Field reference, [Contact](https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-contact.html), [Lead](https://developer.salesforce.com/docs/platform/field-reference/references/field-reference/salesforce-field-reference-lead.html) | `EmailBouncedReason` has a length of 255. (The types are in S13.) |
-| S9 | Help, [list email considerations](https://help.salesforce.com/s/articleView?id=sales.email_list_email_considerations.htm&language=en_US&type=5) | Not sent to a person whose earlier email bounced, who has no address or who opted out. One record chosen twice gets one email; two records with the same address get one each. |
-| S10 | Help, [list email limitations](https://help.salesforce.com/s/articleView?language=en_US&id=limitations_email_list_email.htm&type=0), [limit types](https://help.salesforce.com/s/articleView?id=000386730&language=en_US&type=1), [000390814](https://help.salesforce.com/s/articleView?id=000390814&language=en_US&type=1) | Up to 200 people can be chosen by hand in a list view. A list over the limit goes to nobody, and unsent mail isn't kept for the next day. The last article has the counter restart by the org's time zone, against S16. |
+| S9 | Help, [list email considerations](https://help.salesforce.com/s/articleView?id=sales.email_list_email_considerations.htm&language=en_US&type=5) | Not sent to a person whose earlier email bounced, who has no address or who opted out. One record chosen twice gets one email; two records with the same address get one each. If the org enforces email privacy, people who declined processing or marketing, asked to be forgotten or have no Individual record are skipped too. The email's log keeps the template's merge fields, not the merged text. |
+| S10 | Help, [list email limitations](https://help.salesforce.com/s/articleView?language=en_US&id=limitations_email_list_email.htm&type=0), [limit types](https://help.salesforce.com/s/articleView?id=000386730&language=en_US&type=1), [000390814](https://help.salesforce.com/s/articleView?id=000390814&language=en_US&type=1) | Up to 200 people can be chosen by hand in a list view. List and mass email share the daily limit, typically 5,000 recipients, 10 external ones in trial and developer orgs. A list email's body holds up to 32,000 characters and its subject 3,000. A list over the limit goes to nobody, and unsent mail isn't kept for the next day. The last article has the counter restart by the org's time zone, against S16. |
 | S11 | [`ListEmail`](https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-listemail.html), web version | Replaced by S13. |
-| S12 | Help, [enable list email](https://help.salesforce.com/s/articleView?id=email_list_email_enable.htm&language=en_US) | A separate permission for list email. |
+| S12 | Help, [enable list email](https://help.salesforce.com/s/articleView?id=email_list_email_enable.htm&language=en_US) | A separate system permission, Allow sending of List Emails, given through a permission set. |
 
 ## Release notes
 
@@ -124,12 +126,12 @@ G80-11.
 | D80-13 | The mailbox is read oldest first within fixed budgets. At most 256 KiB of a message are read; a report counts when its status part lies complete within them. Only mail to a tokened address is deleted. | assumed | Our design |
 | D80-14 | The operator's mailbox setting is the only switch. Without it nothing is tracked. | assumed; **differs** from the documented setting per org, on by default | S17; G80-21 |
 | D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. `HasOptedOutOfEmail` is a checkbox and so has no field-level security here (G80-23); the bounce fields have it. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags. **Changed in Task 2:** access to the opt-out follows the object, not a field permission |
-| D80-16 | An own endpoint for 1 to 200 Contacts or Leads; no `ListEmail` objects. | 200 assumed (summary only); the endpoint assumed | S10. S14 allows 250 IDs in the SOAP call |
-| D80-17 | Skipped: people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: assumed (summary only); hidden fields assumed | S14, S13, S9 |
-| D80-18 | `MassEmail`: 5,000 addresses per UTC day, apart from `SingleEmail`; the operator can set another number. A list that doesn't fit is refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`. | the number, the GMT day, counting each address, the `/limits` entry and the code documented; refusing the whole list assumed (summary only); that `/limits` counts list email, and the operator's setting, assumed | S15, S16, S14, S10. **Changed in Task 1:** the plan had single email's code. **Conflict:** one article of S10 uses the org's time zone; we follow S16. Trial and developer orgs get 10 (S16); our default is a licensed org's |
+| D80-16 | An own endpoint for 1 to 200 Contacts or Leads; no `ListEmail` objects. | 200 documented; the endpoint assumed | S10. S14 allows 250 IDs in the SOAP call |
+| D80-17 | Skipped: people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: documented (S9, read 2026-12-21); hidden fields assumed | S14, S13, S9. S9's email privacy rules need the Individual object, which we don't have |
+| D80-18 | `MassEmail`: 5,000 addresses per UTC day, apart from `SingleEmail`; the operator can set another number. A list that doesn't fit is refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`. | the number, the GMT day, counting each address, the `/limits` entry and the code documented; refusing the whole list documented (S10, 000390814); that `/limits` counts list email, and the operator's setting, assumed | S15, S16, S14, S10. **Changed in Task 1:** the plan had single email's code. **Conflict:** one article of S10 uses the org's time zone; we follow S16. Trial and developer orgs get 10 (S16); our default is a licensed org's |
 | D80-19 | At most one message per person. If it can't be known whether the server took the message, the person ends as `unknown` and isn't sent to again. | assumed; the lost reply documented | R2 |
 | D80-20 | A list is `Running`, then `Sent`. Each person has a status and a reason. Lists are kept for 90 days. | the two names documented; the rest assumed | S13. Our count of sent mail leaves skipped people out, while `TotalSent` includes them |
-| D80-21 | Sending needs the Send Email permission. A list is visible to its sender and to users with View All Data or Modify All Data. | assumed; **differs** from the documented own permission for mass email | S14, S12; G80-12 |
+| D80-21 | Sending needs the Send Email permission. A list is visible to its sender and to users with View All Data or Modify All Data. | assumed; **differs** from the documented own permissions for mass email (S14) and list email (S12) | S14, S12; G80-12 |
 | D80-22 | One message per person with one address, merged as the sender and logged. Classic text, HTML and custom templates only. | no Visualforce in mass email documented; the rest assumed | S16, Plan 79 |
 
 ### Decided on 2026-12-21
@@ -148,7 +150,7 @@ G80-11.
 
 | ID | Gap |
 |---|---|
-| G80-01 | Some Help pages (the second pages of S1 and S6; S9, S10, S12) and the field reference (S8) could not be read as pages, or not yet. What only they say stays assumed: the length of 255, who and how many a list email reaches, its own permission, and that workflow alerts don't use bounce management. |
+| G80-01 | Some Help pages (the second pages of S1 and S6; S10's article on limit types) and the field reference (S8) could not be read as pages, or not yet. What only they say stays assumed: the length of 255 and that workflow alerts don't use bounce management. |
 | G80-02 | No sandbox type, so no automatic `system` level for a test copy. |
 | G80-03 | What `emailSimple` answers through REST under a restricted level isn't documented in what was read, nor what a flow does at system email only. At no access a flow without template and logging is documented to send nothing without an error; ours always reports one (D80-05). |
 | G80-04 | Whether flow error emails follow the level isn't documented in what was read. Apex exception mail ignores it (S4); ours stops at `none` (D80-03). |
@@ -161,7 +163,7 @@ G80-11.
 | G80-11 | No `ListEmail`, `ListEmailRecipientSource`, `ListEmailIndividualRecipient` or `ListEmailSentResult` objects. |
 | G80-12 | No separate permission for list email or mass email. |
 | G80-13 | No whole list view or campaign as the source, no schedule, cancel, draft, attachments or subject edit. `ListEmail`'s length limits (S13: body 32,000, subject 3,000) aren't applied. |
-| G80-14 | The log shows the merged text, where a summary of the reference product's list email shows raw merge fields. |
+| G80-14 | The log shows the merged text, where the reference product's list email log keeps the raw merge fields (S9). |
 | G80-15 | An `EmailMessage` stays logged when its list delivery fails later, as for flow mail (G71-12). |
 | G80-16 | Mailboxes that allow only OAuth sign-in can't be polled; no IMAP and no webhook. |
 | G80-17 | No open or click tracking, unsubscribe page or campaign email: out of the brief's scope. |

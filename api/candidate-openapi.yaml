@@ -867,7 +867,7 @@ paths:
     get:
       operationId: candidateLimits
       x-source: observed
-      description: "Org limits: 65 keys, each Max and Remaining. SingleEmail counts the emails sent through the emailSimple action and the platform's daily allowance (D52-17). DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
+      description: "Org limits: 65 keys, each Max and Remaining. SingleEmail counts the emails sent through the emailSimple action and the platform's daily allowance (D52-17). MassEmail counts list email recipients of the UTC day against their own maximum, 5000 unless the operator set another (D80-18). DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
       responses:
         "200":
           description: Current candidate response

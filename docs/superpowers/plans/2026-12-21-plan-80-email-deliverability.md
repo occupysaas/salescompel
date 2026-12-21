@@ -25,7 +25,7 @@
 
 Nothing here is `observed`.
 
-**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. So S1 to S12 come from search-result summaries of the named official pages. A decision that rests on them alone is marked **assumed (summary only)**; where a line cites only S1 to S12 and no mark, the same mark applies. S13 to S18 are the PDF guides Salesforce publishes. In Task 3 S1 to S5, S7, one article of S6 and the page of the flow action were read in a browser; the record holds what they say and the marks that changed, and **it wins over the marks below**. Task 1 read the parts named in the [record](../../compat/plan-80-email-deliverability.md), and only facts found there are `documented`. The RFCs and the IANA registry were read as far as the record says.
+**How these were read.** On 2026-12-21 every `developer.salesforce.com` page tried refused automated reading (HTTP 403), and `help.salesforce.com` pages loaded without their text. So S1 to S12 come from search-result summaries of the named official pages. A decision that rests on them alone is marked **assumed (summary only)**; where a line cites only S1 to S12 and no mark, the same mark applies. S13 to S18 are the PDF guides Salesforce publishes. In Task 3 S1 to S5, S7, one article of S6 and the page of the flow action were read in a browser, and before Task 9 S9, S12 and two pages of S10; the record holds what they say and the marks that changed, and **it wins over the marks below**. Task 1 read the parts named in the [record](../../compat/plan-80-email-deliverability.md), and only facts found there are `documented`. The RFCs and the IANA registry were read as far as the record says.
 
 **Where a page couldn't be read** (decided on 2026-12-21), Tasks 2, 3 and 9 go on with the assumed value, and the gap stays in the record.
 
@@ -161,7 +161,7 @@ The record holds each as a D80 row with its mark.
 - **D80-17 Who gets it.** Checked at `POST` and again before each person is queued:
   1. the sender can read the record: a missing, foreign or hidden ID gives `not-found`, all alike;
   2. the sender can read its Email and it is a usable address, else `no-address`;
-  3. not opted out, else `opted-out`; no `EmailBouncedDate`, else `bounced`. That mass email always skips people who opted out is documented (S14), and so is that a list email drops duplicate and invalid recipients (S13). The opt-out for list email and the bounce rule are assumed (summary only, S9).
+  3. not opted out, else `opted-out`; no `EmailBouncedDate`, else `bounced`. That mass email always skips people who opted out is documented (S14), and so is that a list email drops duplicate and invalid recipients (S13). The opt-out for list email and the bounce rule are documented (S9, read before Task 9).
 
   Opt-out and bounce are read with system access, so a hidden bounce is still honoured (an opt-out can't be hidden, G80-23). If the sender can't read that field, the reason is `not-eligible`. The same ID twice counts once; two people with one address each get one (S9). Opt-out, bounce and deletion are read once more right before delivery.
 - **D80-18 Limit** (decision 2). `MassEmail`: 5,000 addresses per UTC day, changed with `SALESCOMPEL_DAILY_MASS_EMAILS … org set`, counted apart from `SingleEmail`. The whole number of eligible people is charged in the transaction that stores the list. If it doesn't fit, nothing is stored and the answer is `MASS_MAIL_LIMIT_EXCEEDED`, the documented code for this limit (S14, S16). Changed in Task 1: the plan had single email's code. A person skipped later, before being queued, is refunded to the day that was charged. A queued message stays charged. The number, the GMT day, 10 for trial and developer orgs, one allowance for mass and list email, and counting an address each time are documented (S16); so is the `MassEmail` entry (S15). One Help article, known by summary only, has the day follow the org's time zone (S10); we follow S16.
@@ -173,7 +173,7 @@ The record holds each as a D80 row with its mark.
   - **An expired lease** of a list message without `handed_at` was never handed over, so it goes back to be sent. Only one with `handed_at` ends as `unknown`. A certain failure clears the mark before the retry.
   - **The crash window** runs from the commit of `handed_at` to the commit of the result. A worker that dies in it leaves the person `unknown`, even if it died before the first byte left. They may or may not have the message; nobody gets it twice from us. Flow mail keeps today's behaviour, which may send twice.
 - **D80-20 States.** List: `Running`, then `Sent` once nobody is pending or queued (two of the six documented values, S13). Recipient: `pending`, `queued`, `sent`, `failed`, `skipped`, `unknown`, with a reason. Lists are deleted after 90 days (assumed).
-- **D80-21 Access.** Sending needs the Send Email permission (`EmailSingle`), checked at `POST` and at each preparation; an inactive sender stops the rest. A list is visible to its sender and to users with View All Data or Modify All Data; anyone else gets 404. Recipient rows hold IDs, states and reasons, no addresses. A separate permission for mass email is documented (S14), one for list email is known by summary only (S12); both are a gap (G80-12).
+- **D80-21 Access.** Sending needs the Send Email permission (`EmailSingle`), checked at `POST` and at each preparation; an inactive sender stops the rest. A list is visible to its sender and to users with View All Data or Modify All Data; anyone else gets 404. Recipient rows hold IDs, states and reasons, no addresses. A separate permission for mass email is documented (S14), one for list email is documented as well (S12, read before Task 9); both are a gap (G80-12).
 - **D80-22 One message per person.** One address in To, no Cc or Bcc, merged as the sender by Plan 79's `mergeTemplate`, logged by Plan 52's `logEmail`. The log holds the merged text, not raw merge fields. Classic text, HTML and custom templates only.
 
 ## Decisions needed
@@ -509,13 +509,13 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 
 **Behaviour:** D80-18. `reserveMassEmails(ctx, tx, tenant, n, now) (bool, error)` is one upsert like `reserveEmails`, but in the **caller's** transaction, so a rollback gives the charge back. A new day's row is written with `used` 0. `refundMassEmails` takes the charged day, not today.
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - `/limits` `MassEmail`: Max 5000 and Remaining 5000; after reserving 3, 4997; `SingleEmail` unchanged by it, and the reverse.
   - `SALESCOMPEL_DAILY_MASS_EMAILS=10 … org set`: 10 fit, the 11th is refused and `mass_used` stays 10; `default` goes back to 5000.
   - `TestMassEmailConcurrentReserve`: maximum 10, two transactions of 6: exactly one succeeds, `mass_used` 6.
   - A rollback leaves 0. A refund after midnight lowers yesterday's row, never below 0.
-- [ ] **Step 2:** Run `go test -p 2 ./internal/platform ./cmd/salescompel -run 'MassEmail|Limits|OrgSet' -count=1`. Expected: FAIL. **Step 3:** Implement.
-- [ ] **Step 4:** Tests pass; the checks. Commit `platform: count list email against its own daily limit`.
+- [x] **Step 2:** Run `go test -p 2 ./internal/platform ./cmd/salescompel -run 'MassEmail|Limits|OrgSet' -count=1`. Expected: FAIL. **Step 3:** Implement.
+- [x] **Step 4:** Tests pass; the checks. Commit `platform: count list email against its own daily limit`.
 
 ### Task 10: Create and read list emails
 
@@ -524,7 +524,7 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - Modify: `internal/platform/http_setup_routes.go`, `api/candidate-openapi.yaml`, the Node operation list and `candidate-openapi-inventory-plan80.ts`
 
 **Behaviour:** D80-16, D80-17, D80-18, D80-20, D80-21.
-- `POST` order: email on, access level, permission, body, template (as the sender; Classic text, HTML or custom), people, charge, store. The rows and the charge are one transaction. A list whose people are all skipped is stored, charged 0 and is `Sent` with 0 sent.
+- `POST` order: email on, access level, permission, body, template (as the sender; Classic text, HTML or custom), people, store, charge. The rows and the charge are one transaction; the charge is its last write, because it locks the day's usage row that single email shares until the commit (Task 9 review). A list whose people are all skipped is stored, charged 0 and is `Sent` with 0 sent.
 - `requestId` is 8 to 64 characters of `[A-Za-z0-9-]`. A race of two equal requests ends at the unique key; the loser reads the winner's list.
 - `GET candidate/listEmails` returns the newest 50. There is no paging; older lists are reached by ID.
 

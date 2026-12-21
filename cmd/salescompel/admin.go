@@ -41,7 +41,8 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		}{{"SALESCOMPEL_DAILY_API_REQUESTS", &d.DailyAPIRequests, false, " must be a positive integer below 2147483648"},
 			{"SALESCOMPEL_DAILY_BULK_BATCHES", &d.DailyBulkBatches, true, " must be a positive integer below 2147483648, or default"},
 			{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", &d.DailyBulkQueryJobs, true, " must be a positive integer below 2147483648, or default"},
-			{"SALESCOMPEL_DAILY_SINGLE_EMAILS", &d.DailySingleEmails, true, " must be a positive integer below 2147483648, or default"}} {
+			{"SALESCOMPEL_DAILY_SINGLE_EMAILS", &d.DailySingleEmails, true, " must be a positive integer below 2147483648, or default"},
+			{"SALESCOMPEL_DAILY_MASS_EMAILS", &d.DailyMassEmails, true, " must be a positive integer below 2147483648, or default"}} {
 			v := os.Getenv(limit.name)
 			if v == "" {
 				continue
