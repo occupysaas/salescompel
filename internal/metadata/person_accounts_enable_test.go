@@ -2,6 +2,7 @@ package metadata_test
 
 import (
 	"errors"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	. "salescompel/internal/metadata"
 	"testing"
@@ -64,9 +65,24 @@ func TestEnablePersonAccounts(t *testing.T) {
 	if !s.PersonAccounts || s.Revision != before.Revision+1 {
 		t.Fatal(s.PersonAccounts, s.Revision)
 	}
+	rt, err := s.Field("Account", "RecordTypeId")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = OwnerTx(t.Context(), p, "people", func(tx pgx.Tx) error {
+		var stored string
+		col := pgx.Identifier{rt.Column}.Sanitize()
+		return tx.QueryRow(t.Context(), `INSERT INTO accounts(tenant_id,id,name,`+col+`)
+ SELECT tenant_id,'001000000000001AAA','Person',id FROM sc_setup.record_types
+ WHERE tenant_id='people' AND sobject_type='Account' AND developer_name='PersonAccount'
+ RETURNING `+col).Scan(&stored)
+	})
+	if err != nil {
+		t.Fatalf("insert Account with PersonAccount record type: %v", err)
+	}
 	checkTierPC(t, p, f, true)
 	var count int
-	err := p.QueryRow(t.Context(), `SELECT count(*) FROM sc_setup.record_types r
+	err = p.QueryRow(t.Context(), `SELECT count(*) FROM sc_setup.record_types r
  JOIN sc_setup.record_type_visibilities v ON v.tenant_id=r.tenant_id AND v.record_type_id=r.id
  JOIN sc_setup.profiles p ON p.tenant_id=v.tenant_id AND p.permission_set_id=v.parent_id
  WHERE r.tenant_id='people' AND r.sobject_type='Account' AND r.is_active AND v.visible AND p.name='System Administrator'
@@ -145,7 +161,17 @@ func TestEnablePersonAccountsExistingDefault(t *testing.T) {
 	if err != nil || n != 2 || valid != 2 {
 		t.Fatal(n, valid, err)
 	}
-	if _, err = CreateField(ctx, p, "people", FieldInput{Object: "Account", Name: "Direct__pc", Label: "Direct", Type: "Text", Length: 12}); err == nil {
-		t.Fatal("accepted direct __pc")
+	if _, err = CreateField(ctx, p, "people", FieldInput{Object: "Account", Name: "Direct__pc", Label: "Direct", Type: "Text", Length: 12}); err == nil || err.Error() != "invalid field name, label or type" {
+		t.Fatalf("Direct__pc rejection: %v", err)
+	}
+}
+
+func TestEnablePersonAccountsMissingAdmin(t *testing.T) {
+	p := personOrg(t, "", "")
+	if _, err := p.Exec(t.Context(), `UPDATE sc_setup.profiles SET name='Renamed' WHERE tenant_id='people' AND name='System Administrator'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnablePersonAccounts(t.Context(), p, "people"); err == nil || err.Error() != "System Administrator profile not found" {
+		t.Fatalf("missing profile error: %v", err)
 	}
 }

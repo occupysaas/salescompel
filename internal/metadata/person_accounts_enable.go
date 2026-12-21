@@ -43,7 +43,13 @@ func EnablePersonAccountsTx(ctx context.Context, tx pgx.Tx, tenant string) error
 	var hasTypes bool
 	err = tx.QueryRow(ctx, `SELECT permission_set_id,EXISTS(SELECT FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type='Account')
  FROM sc_setup.profiles WHERE tenant_id=$1 AND name='System Administrator'`, tenant).Scan(&admin, &hasTypes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errors.New("System Administrator profile not found")
+	}
 	if err != nil {
+		return err
+	}
+	if _, err = AddRecordTypeFieldTx(ctx, tx, tenant, "Account"); err != nil {
 		return err
 	}
 	addType := func(name, label string, person bool) error {
